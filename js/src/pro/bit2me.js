@@ -169,7 +169,7 @@ export default class bit2me extends bit2meRest {
         //
         const marketId = this.safeString(message, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const data = this.safeDict(message, 'data', {});
         const trade = this.parseWsTrade(data, market);
         if (!(symbol in this.trades)) {
@@ -264,8 +264,9 @@ export default class bit2me extends bit2meRest {
         let unifiedSymbol = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            unifiedSymbol = market['symbol'];
-            messageHash = messageHash + ':' + unifiedSymbol;
+            const marketSymbol = market['symbol'];
+            messageHash = 'orders:' + marketSymbol;
+            unifiedSymbol = marketSymbol;
         }
         const orders = await this.subscribePrivate('my-orders', messageHash, params);
         let finalLimit = limit;
@@ -309,7 +310,7 @@ export default class bit2me extends bit2meRest {
         const orders = this.orders;
         orders.append(order);
         client.resolve(orders, 'orders');
-        client.resolve(orders, 'orders:' + order['symbol']);
+        client.resolve(orders, 'orders:' + this.safeString(order, 'symbol', ''));
     }
     parseWsOrder(order, market = undefined) {
         //
@@ -390,8 +391,9 @@ export default class bit2me extends bit2meRest {
         let unifiedSymbol = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            unifiedSymbol = market['symbol'];
-            messageHash = messageHash + ':' + unifiedSymbol;
+            const marketSymbol = market['symbol'];
+            messageHash = 'myTrades:' + marketSymbol;
+            unifiedSymbol = marketSymbol;
         }
         const trades = await this.subscribePrivate('my-trades', messageHash, params);
         let finalLimit = limit;
@@ -430,7 +432,7 @@ export default class bit2me extends bit2meRest {
         const myTrades = this.myTrades;
         myTrades.append(trade);
         client.resolve(myTrades, 'myTrades');
-        client.resolve(myTrades, 'myTrades:' + trade['symbol']);
+        client.resolve(myTrades, 'myTrades:' + this.safeString(trade, 'symbol', ''));
     }
     /**
      * @method
@@ -600,7 +602,7 @@ export default class bit2me extends bit2meRest {
             'symbol': market['symbol'],
             'status': this.parseOrderStatus(this.safeString(data, 'status')),
         }, market);
-        this.settleRequest(client, 'canceled-order:' + orderId, order);
+        this.settleRequest(client, 'canceled-order:' + this.safeString(data, 'orderId', ''), order);
     }
     /**
      * @method
@@ -686,7 +688,7 @@ export default class bit2me extends bit2meRest {
             'symbol': market['id'],
         };
         const url = this.urls['api']['ws'];
-        const messageHash = 'canceled-all-orders:' + market['id'];
+        const messageHash = 'canceled-all-orders:' + this.safeString(market, 'id', '');
         return await this.watch(url, messageHash, this.extend(request, params), messageHash);
     }
     handleCancelAllOrders(client, message) {
@@ -708,12 +710,12 @@ export default class bit2me extends bit2meRest {
         for (let i = 0; i < ids.length; i++) {
             orders.push(this.safeOrder({
                 'info': message,
-                'id': ids[i],
-                'symbol': market['symbol'],
+                'id': this.safeString(ids, i),
+                'symbol': this.safeString(market, 'symbol'),
                 'status': 'canceled',
             }, market));
         }
-        this.settleRequest(client, 'canceled-all-orders:' + marketId, orders);
+        this.settleRequest(client, 'canceled-all-orders:' + this.safeString(message, 'symbol', ''), orders);
     }
     /**
      * @ignore
@@ -728,8 +730,7 @@ export default class bit2me extends bit2meRest {
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool(client.subscriptions, messageHash) === undefined) {
             // the token is valid for one minute, it is only used to open the session
             const response = await this.privatePostV1SigninApikey(params);
             //
@@ -753,7 +754,7 @@ export default class bit2me extends bit2meRest {
         const error = this.safeString(message, 'error');
         if (error === undefined) {
             // the future is reusable, every later authenticate() call awaits the same resolved value
-            const future = this.safeValue(client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve(message);
         }
         else {
@@ -797,20 +798,21 @@ export default class bit2me extends bit2meRest {
             const clientOrderIds = Object.keys(pending);
             for (let i = 0; i < clientOrderIds.length; i++) {
                 const clientOrderId = clientOrderIds[i];
-                if (pending[clientOrderId] === marketId) {
+                const pendingMarketId = this.safeString(pending, clientOrderId);
+                if (pendingMarketId === marketId) {
                     this.settleRequest(client, 'added-order:' + clientOrderId, undefined, exception);
                     this.options['pendingWsOrders'] = this.omit(this.options['pendingWsOrders'], clientOrderId);
                 }
             }
         }
         else if (event === 'canceled-order') {
-            this.settleRequest(client, 'canceled-order:' + this.safeString(message, 'orderId'), undefined, exception);
+            this.settleRequest(client, 'canceled-order:' + this.safeString(message, 'orderId', ''), undefined, exception);
         }
         else if (event === 'canceled-orders') {
             this.settleRequest(client, 'canceled-orders', undefined, exception);
         }
         else if (event === 'canceled-all-orders') {
-            this.settleRequest(client, 'canceled-all-orders:' + this.safeString(message, 'symbol'), undefined, exception);
+            this.settleRequest(client, 'canceled-all-orders:' + this.safeString(message, 'symbol', ''), undefined, exception);
         }
         else if (event === 'subscribe') {
             // a refused subscription names the channel and the symbol it was asked for
@@ -831,7 +833,7 @@ export default class bit2me extends bit2meRest {
                 if ((name === 'my-orders') || (name === 'my-trades')) {
                     // the private channels are account-wide, a symbol-scoped watchOrders / watchMyTrades waits on orders:SYMBOL / myTrades:SYMBOL
                     const scopedPrefix = messageHash + ':';
-                    const pendingHashes = Object.keys(client.futures);
+                    const pendingHashes = this.findMessageHashes(client, '');
                     for (let i = 0; i < pendingHashes.length; i++) {
                         const pendingHash = pendingHashes[i];
                         if (pendingHash.startsWith(scopedPrefix)) {
@@ -847,6 +849,7 @@ export default class bit2me extends bit2meRest {
                 }
             }
         }
+        return false;
     }
     handleMessage(client, message) {
         const event = this.safeString(message, 'event');
@@ -854,8 +857,7 @@ export default class bit2me extends bit2meRest {
             this.handleAuthenticate(client, message);
             return;
         }
-        const error = this.safeValue(message, 'error');
-        if (error !== undefined) {
+        if ((this.safeDict(message, 'error') !== undefined) || (this.safeString(message, 'error') !== undefined)) {
             this.handleErrorMessage(client, message);
             return;
         }
@@ -872,8 +874,8 @@ export default class bit2me extends bit2meRest {
             'subscribe': this.handleSubscriptionStatus,
             'unsubscribe': this.handleSubscriptionStatus,
         };
-        const method = this.safeValue(methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call(this, client, message);
         }
     }

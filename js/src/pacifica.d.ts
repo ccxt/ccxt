@@ -1,5 +1,5 @@
 import Exchange from './abstract/pacifica.js';
-import type { Market, TransferEntry, Balances, Int, OrderBook, OHLCV, Str, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, Num, int, Transaction, Currency, TradingFeeInterface, TradingFees, LedgerEntry, FundingRates, FundingRate, OpenInterests, Leverage, MarginMode, Tickers, Ticker, FundingHistory, OpenInterest } from './base/types.js';
+import type { Market, TransferEntry, Balances, Int, OrderBook, OHLCV, Str, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, Num, Bool, int, Transaction, Currency, TradingFeeInterface, TradingFees, LedgerEntry, FundingRates, FundingRate, OpenInterests, Leverage, MarginMode, Tickers, Ticker, FundingHistory, List, OpenInterest } from './base/types.js';
 /**
  * @class pacifica
  * @augments Exchange
@@ -112,7 +112,7 @@ export default class pacifica extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name pacifica#fetchTrades
@@ -167,8 +167,9 @@ export default class pacifica extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
-    createOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): [Dict, Str];
-    batchOrdersRequest(actions: any[]): Dict;
+    submitOrder(operationType: string, request: Dict): Promise<Dict>;
+    createOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): [Dict, string];
+    batchOrdersRequest(actions: Dict[]): Dict;
     createOrdersRequest(orders: OrderRequest[], params?: Dict): Dict;
     /**
      * @method
@@ -193,7 +194,7 @@ export default class pacifica extends Exchange {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrders(ids: string[], symbol?: Str, params?: Dict): Promise<Order[]>;
-    cancelOrdersRequest(ids: Str[], symbol?: Str, params?: Dict): Dict;
+    cancelOrdersRequest(ids: string[], symbol?: Str, params?: Dict): Dict;
     /**
      * @method
      * @name pacifica#cancelAllOrders
@@ -222,7 +223,7 @@ export default class pacifica extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
-    cancelOrderRequest(id: any, symbol?: Str, params?: Dict): Dict;
+    cancelOrderRequest(id: Str, symbol?: Str, params?: Dict): Dict;
     /**
      * @method
      * @name pacifica#editOrder
@@ -608,10 +609,10 @@ export default class pacifica extends Exchange {
      */
     revokeBuilderCode(builderCode: string, params?: Dict): Promise<Dict>;
     handleOriginAndSingleAddress(methodName: string, params: Dict): [Str, Dict];
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: Dict): any;
-    sortJsonKeys(value: any): any;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): number;
+    sortJsonKeys(value: unknown): unknown;
     prepareMessage(header: Dict, payload: Dict): string;
     signMessage(header: Dict, payload: Dict, privateKey: string): string;
     postActionRequest(operationType: string, sigPayload: Dict, params: Dict): Dict;

@@ -13,8 +13,8 @@ class bit2me extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bit2me',
             'name' => 'Bit2Me',
-            'countries' => array( 'ES' ), // Spain
-            'rateLimit' => 100, // 600 requests per minute on the starter tier
+            'countries' => array('ES'),
+            'rateLimit' => 100,
             'version' => 'v1',
             'certified' => false,
             'pro' => true,
@@ -124,49 +124,86 @@ class bit2me extends Exchange {
                 '1d' => '1440',
             ),
             'urls' => array(
-                'logo' => 'https://github.com/user-attachments/assets/d7c1790a-7e3d-453f-8c31-a7e800f56aaf', // todo: replace with a github-hosted banner
+                'logo' => 'https://github.com/user-attachments/assets/d7c1790a-7e3d-453f-8c31-a7e800f56aaf',
                 'api' => array(
                     'public' => 'https://gateway.bit2me.com',
                     'private' => 'https://gateway.bit2me.com',
                 ),
                 'www' => 'https://bit2me.com/',
-                'doc' => array(
-                    'https://api.bit2me.com/docs/pro/overview',
-                    'https://api.bit2me.com/docs',
-                ),
+                'doc' => array('https://api.bit2me.com/docs/pro/overview', 'https://api.bit2me.com/docs'),
                 'fees' => 'https://bit2me.com/fees',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'v2/trading/market-config' => array( 'cost' => 1 ),
-                        'v2/trading/tickers' => array( 'cost' => 1 ),
-                        'v2/trading/order-book' => array( 'cost' => 1 ),
-                        'v1/trading/candle' => array( 'cost' => 1 ),
-                        'v1/trading/trade/last' => array( 'cost' => 1 ),
-                        'v2/currency/assets' => array( 'cost' => 1 ),
-                        'v2/currency/assets/{symbol}' => array( 'cost' => 1 ),
-                        'v1/wallet/settings/assets' => array( 'cost' => 1 ),
+                        'v2/trading/market-config' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/trading/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/trading/order-book' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/candle' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/trade/last' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/currency/assets' => array(
+                            'cost' => 1,
+                        ),
+                        'v2/currency/assets/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/wallet/settings/assets' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'v1/trading/order' => array( 'cost' => 1 ),
-                        'v1/trading/order/{id}' => array( 'cost' => 1 ),
-                        'v1/trading/order/{id}/trades' => array( 'cost' => 1 ),
-                        'v1/trading/trade' => array( 'cost' => 1 ),
-                        'v1/trading/wallet/balance' => array( 'cost' => 1 ),
-                        'v1/trading/working-capital' => array( 'cost' => 1 ),
-                        'v1/trading/movement' => array( 'cost' => 1 ),
+                        'v1/trading/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/order/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/order/{id}/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/trade' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/wallet/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/working-capital' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/movement' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'v1/trading/order' => array( 'cost' => 1 ), // a list for oco orders
-                        'v1/trading/wallet/deposit' => array( 'cost' => 1 ),
-                        'v1/trading/wallet/withdraw' => array( 'cost' => 1 ),
-                        'v1/signin/apikey' => array( 'cost' => 1 ),
+                        'v1/trading/order' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/wallet/deposit' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/trading/wallet/withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/signin/apikey' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'v1/trading/order/{id}' => array( 'cost' => 1 ),
+                        'v1/trading/order/{id}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -265,9 +302,9 @@ class bit2me extends Exchange {
                 'fetchCurrencies' => array(
                     'includeTestnet' => false,
                 ),
-                'mica' => true, // MiCA compliant, USDT was delisted on 2025-03-21
-                'brokerId' => 'CCXT', // every order carries a clientOrderId of the form CCXT-<id>
-                'createMarketBuyOrderRequiresPrice' => true, // market buy orders with a price are converted to a cost (amount * price), without a price the amount is sent in the base currency
+                'mica' => true,
+                'brokerId' => 'CCXT',
+                'createMarketBuyOrderRequiresPrice' => true,
                 'accountsByType' => array(
                     'funding' => 'wallet',
                     'main' => 'wallet',
@@ -314,17 +351,17 @@ class bit2me extends Exchange {
             'exceptions' => array(
                 'exact' => array(
                     // http status codes returned in the body
-                    '400' => '\\ccxt\\BadRequest', // invalid or missing fields
-                    '401' => '\\ccxt\\AuthenticationError', // hmac or clock problem
-                    '403' => '\\ccxt\\AuthenticationError', // {"code":403,"description":"invalid credentials"}
-                    '404' => '\\ccxt\\BadRequest', // {"statusCode":404,"error":"Not Found","message":"Market not found for symbol FOO/BAR"}
-                    '406' => '\\ccxt\\ExchangeError', // business rule violation
-                    '412' => '\\ccxt\\InvalidOrder', // price or amount outside market min/max
-                    '417' => '\\ccxt\\BadRequest', // amount too low or too high
-                    '418' => '\\ccxt\\PermissionDenied', // api ban after rate-limit abuse
-                    '420' => '\\ccxt\\AuthenticationError', // invalid 2fa
-                    '423' => '\\ccxt\\PermissionDenied', // operation blocked
-                    '428' => '\\ccxt\\AuthenticationError', // step-up (totp) required
+                    '400' => '\\ccxt\\BadRequest',
+                    '401' => '\\ccxt\\AuthenticationError',
+                    '403' => '\\ccxt\\AuthenticationError',
+                    '404' => '\\ccxt\\BadRequest',
+                    '406' => '\\ccxt\\ExchangeError',
+                    '412' => '\\ccxt\\InvalidOrder',
+                    '417' => '\\ccxt\\BadRequest',
+                    '418' => '\\ccxt\\PermissionDenied',
+                    '420' => '\\ccxt\\AuthenticationError',
+                    '423' => '\\ccxt\\PermissionDenied',
+                    '428' => '\\ccxt\\AuthenticationError',
                     '429' => '\\ccxt\\RateLimitExceeded',
                     '500' => '\\ccxt\\ExchangeNotAvailable',
                     '502' => '\\ccxt\\ExchangeNotAvailable',
@@ -346,14 +383,14 @@ class bit2me extends Exchange {
                     'MISSING_FROM_POCKET_ID' => '\\ccxt\\BadRequest',
                     'NOT_ENOUGH_BALANCE' => '\\ccxt\\InsufficientFunds',
                     'NOT_ENOUGH_LIQUIDITY' => '\\ccxt\\InvalidOrder',
-                    'OCO_SIDE_NOT_ALLOWED' => '\\ccxt\\InvalidOrder', // {"statusCode":412,"message":"Only sell OCO orders are allowed","errorPayload":{"code":"OCO_SIDE_NOT_ALLOWED","side":"buy"}}
+                    'OCO_SIDE_NOT_ALLOWED' => '\\ccxt\\InvalidOrder',
                     'ONLY_LIMIT_ORDERS_ALLOWED' => '\\ccxt\\InvalidOrder',
                     'ORDER_AMOUNT_GREATER_MARKET_MAX' => '\\ccxt\\InvalidOrder',
                     'ORDER_AMOUNT_GREATER_TOTAL_AMOUNT_IN_PURCHASE' => '\\ccxt\\InvalidOrder',
                     'ORDER_AMOUNT_GREATER_TOTAL_AMOUNT_IN_SALE' => '\\ccxt\\InvalidOrder',
                     'ORDER_AMOUNT_LOWER_EQUAL_ZERO' => '\\ccxt\\InvalidOrder',
                     'ORDER_AMOUNT_LOWER_MARKET_MIN' => '\\ccxt\\InvalidOrder',
-                    'ORDER_NOT_FOUND' => '\\ccxt\\OrderNotFound', // {"statusCode":404,"error":"Not Found","message":"The order with ID ... was not found","errorPayload":{"code":"ORDER_NOT_FOUND"}}
+                    'ORDER_NOT_FOUND' => '\\ccxt\\OrderNotFound',
                     'ORDER_PRICE_LOWER_EQUAL_ZERO' => '\\ccxt\\InvalidOrder',
                     'ORDER_SIZE_LOWER_MARKET_MIN' => '\\ccxt\\InvalidOrder',
                     'ORDER_STOP_PRICE_LOWER_EQUAL_ZERO' => '\\ccxt\\InvalidOrder',
@@ -370,11 +407,11 @@ class bit2me extends Exchange {
                     'WITHDRAWS_DISABLED_TEMPORALLY' => '\\ccxt\\OnMaintenance',
                 ),
                 'broad' => array(
-                    'Market not found' => '\\ccxt\\BadSymbol', // {"statusCode":404,"error":"Not Found","message":"Market not found for symbol FOO/BAR"}
-                    'was not found' => '\\ccxt\\OrderNotFound', // {"statusCode":404,"error":"Not Found","message":"The ID ... was not found","errorPayload":null}
-                    'balance of the pocket is lower' => '\\ccxt\\InsufficientFunds', // {"statusCode":412,"error":"Precondition Failed","message":"The balance of the pocket is lower than the deposit amount"}
-                    'invalid credentials' => '\\ccxt\\AuthenticationError', // {"code":403,"description":"invalid credentials"}
-                    'Validation errors' => '\\ccxt\\BadRequest', // {"message":"Validation errors","errors":[...]}
+                    'Market not found' => '\\ccxt\\BadSymbol',
+                    'was not found' => '\\ccxt\\OrderNotFound',
+                    'balance of the pocket is lower' => '\\ccxt\\InsufficientFunds',
+                    'invalid credentials' => '\\ccxt\\AuthenticationError',
+                    'Validation errors' => '\\ccxt\\BadRequest',
                     'Invalid parameter' => '\\ccxt\\BadRequest',
                 ),
             ),
@@ -388,7 +425,7 @@ class bit2me extends Exchange {
          * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/market-config/get
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marketEnabled] filter by market state, one of 'enabled', 'enabled_at', 'frozen', 'restricted'
+         * @param {string} [$params.marketEnabled] filter by market state, one of 'enabled', 'enabled_at', 'frozen', 'restricted'
          * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicGetV2TradingMarketConfig($params);
@@ -423,8 +460,11 @@ class bit2me extends Exchange {
         $quoteId = $this->safe_string($parts, 1);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $status = $this->safe_string($market, 'marketEnabled');
-        $fees = $this->fees;
+        $tradingFees = $this->fees['trading'];
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $base . '/' . $quote,
@@ -449,8 +489,8 @@ class bit2me extends Exchange {
             'expiryDatetime' => null,
             'strike' => null,
             'optionType' => null,
-            'taker' => $fees['trading']['taker'],
-            'maker' => $fees['trading']['maker'],
+            'taker' => $this->safe_number($tradingFees, 'taker'),
+            'maker' => $this->safe_number($tradingFees, 'maker'),
             'precision' => array(
                 'amount' => $this->parse_number($this->parse_precision($this->safe_string($market, 'amountPrecision'))),
                 'price' => $this->parse_number($this->parse_precision($this->safe_string($market, 'pricePrecision'))),
@@ -486,12 +526,13 @@ class bit2me extends Exchange {
          * @see https://api.bit2me.com/docs/wallet/rest-overview
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->includeTestnet] default false, when true testnet $assets are included
+         * @param {boolean} [$params.includeTestnet] default false, when true testnet assets are included
          * @return {array} an associative dictionary of currencies
          */
         list($includeTestnet, $query) = $this->handle_option_bool_and_params($params, 'fetchCurrencies', 'includeTestnet', false);
+        $includeTestnetValue = ($includeTestnet) ? 'true' : 'false';
         $request = array(
-            'includeTestnet' => ($includeTestnet) ? 'true' : 'false',
+            'includeTestnet' => $includeTestnetValue,
         );
         $promises = array(
             $this->publicGetV2CurrencyAssets($this->extend($request, $query)),
@@ -539,7 +580,7 @@ class bit2me extends Exchange {
         $assets = $this->safe_dict($responses, 0, array());
         $settings = $this->safe_list($responses, 1, array());
         $settingsById = $this->index_by($settings, 'symbol');
-        $ids = is_array($assets) ? array_keys($assets) : array();
+        $ids = (is_array($assets) ? array_keys($assets) : array());
         $result = array();
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
@@ -547,9 +588,13 @@ class bit2me extends Exchange {
             $assetSettings = $this->safe_dict($settingsById, $id, array());
             // an operation that is not listed for an asset is not available for it
             $actions = $this->safe_list($assetSettings, 'actions', array());
-            $currency = $this->parse_currency($this->extend($asset, array( 'actions' => $actions )));
-            $code = $currency['code'];
-            $result[$code] = $currency;
+            $currency = $this->parse_currency($this->extend($asset, array(
+                'actions' => $actions,
+            )));
+            $code = $this->safe_string($currency, 'code');
+            if ($code !== null) {
+                $result[$code] = $currency;
+            }
         }
         return $result;
     }
@@ -562,8 +607,8 @@ class bit2me extends Exchange {
         $removedAt = $this->safe_string($rawCurrency, 'removedAt');
         $active = $enabled && ($removedAt === null);
         $actions = $this->safe_list($rawCurrency, 'actions', array());
-        $deposit = $this->in_array('deposit', $actions);
-        $withdraw = $this->in_array('withdrawal', $actions);
+        $deposit = in_array('deposit', $actions, true);
+        $withdraw = in_array('withdrawal', $actions, true);
         // the exponent is only published for a handful of assets, fall back to the usual decimals
         $defaultExponent = ($assetType === 'fiat') ? '2' : '8';
         $precision = $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'exponent', $defaultExponent)));
@@ -592,6 +637,7 @@ class bit2me extends Exchange {
                 ),
             );
         }
+        $currencyType = ($assetType === 'fiat') ? 'fiat' : 'crypto';
         return $this->safe_currency_structure(array(
             'info' => $rawCurrency,
             'id' => $id,
@@ -603,7 +649,7 @@ class bit2me extends Exchange {
             'networks' => $networks,
             'fee' => null,
             'precision' => $precision,
-            'type' => ($assetType === 'fiat') ? 'fiat' : 'crypto',
+            'type' => $currencyType,
             'limits' => array(
                 'amount' => array(
                     'min' => null,
@@ -627,7 +673,7 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/tickers/get
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a dictionary of [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
          */
@@ -656,13 +702,13 @@ class bit2me extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/tickers/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [$ticker structure](https://docs.ccxt.com/#/?id=$ticker-structure)
+         * @return {array} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -741,10 +787,10 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/order-book/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] not used by bit2me.fetchOrderBook, the endpoint always returns up to 100 levels per side
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by $market symbols
+         * @return {array} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by market symbols
          */
         $this->load_markets();
         $market = $this->market($symbol);
@@ -766,11 +812,11 @@ class bit2me extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/trade/last/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch, default 50, max 50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -795,7 +841,7 @@ class bit2me extends Exchange {
         $reversed = array();
         $length = count($response);
         for ($i = 0; $i < $length; $i++) {
-            $reversed[] = $response[$length - 1 - $i];
+            $reversed[] = $this->safe_list($response, $length - 1 - $i, array());
         }
         return $this->parse_trades($reversed, $market, $since, $limit);
     }
@@ -830,7 +876,7 @@ class bit2me extends Exchange {
         //         "symbol": "BTC/EUR"
         //     }
         //
-        if ((gettype($trade) === 'array' && array_keys($trade) === array_keys(array_keys($trade)))) {
+        if (gettype($trade) === 'array' && array_is_list($trade)) {
             $publicSide = $this->safe_string_lower($trade, 0);
             $publicPrice = $this->safe_string($trade, 1);
             $publicAmount = $this->safe_string($trade, 2);
@@ -893,17 +939,17 @@ class bit2me extends Exchange {
 
     public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch, default 1000, max 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $this->load_markets();
@@ -925,8 +971,11 @@ class bit2me extends Exchange {
         } else {
             // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
             $duration = $this->parse_timeframe($timeframe) * 1000;
-            $end = ($until !== null) ? $until : $this->milliseconds();
-            $request['startTime'] = $end - $requestLimit * $duration;
+            if ($until !== null) {
+                $request['startTime'] = $until - $requestLimit * $duration;
+            } else {
+                $request['startTime'] = $this->milliseconds() - $requestLimit * $duration;
+            }
         }
         if ($until !== null) {
             $request['endTime'] = $until;
@@ -962,7 +1011,7 @@ class bit2me extends Exchange {
          * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/balance/get
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->symbols] comma-separated currency codes, only those wallets are returned
+         * @param {string} [$params.symbols] comma-separated currency codes, only those wallets are returned
          * @return {array} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
          */
         $this->load_markets();
@@ -1009,26 +1058,30 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/post
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, required for limit orders, for $market buy orders it is used to compute the cost to spend ($amount * $price)
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders, for market buy orders it is used to compute the cost to spend (amount * price)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a stop-limit order is activated, requires a limit $price
-         * @param {float} [$params->stopLossPrice] the trigger $price of a stop loss, placed as a stop-limit order at the limit $price, or as the stop loss leg of an OCO when takeProfitPrice is also set
-         * @param {float} [$params->takeProfitPrice] the trigger $price of a take profit, placed as a stop-limit order at the limit $price, or as the take profit leg of an OCO when stopLossPrice is also set
-         * @param {float} [$params->stopLimitPrice] OCO only, the limit $price of the stop loss leg, defaults to the $price argument and then to stopLossPrice
-         * @param {float} [$params->cost] for $market orders only, the $amount to trade in units of the quote currency, overrides $amount
-         * @param {string} [$params->timeInForce] 'GTC' (default) or 'FOK' (limit orders only), IOC is not available on bit2me
-         * @param {boolean} [$params->postOnly] true to place a post-only limit order
-         * @param {string} [$params->clientOrderId] a unique identifier for the order
+         * @param {float} [$params.triggerPrice] the price at which a stop-limit order is activated, requires a limit price
+         * @param {float} [$params.stopLossPrice] the trigger price of a stop loss, placed as a stop-limit order at the limit price, or as the stop loss leg of an OCO when takeProfitPrice is also set
+         * @param {float} [$params.takeProfitPrice] the trigger price of a take profit, placed as a stop-limit order at the limit price, or as the take profit leg of an OCO when stopLossPrice is also set
+         * @param {float} [$params.stopLimitPrice] OCO only, the limit price of the stop loss leg, defaults to the price argument and then to stopLossPrice
+         * @param {float} [$params.cost] for market orders only, the amount to trade in units of the quote currency, overrides amount
+         * @param {string} [$params.timeInForce] 'GTC' (default) or 'FOK' (limit orders only), IOC is not available on bit2me
+         * @param {boolean} [$params.postOnly] true to place a post-only limit order
+         * @param {string} [$params.clientOrderId] a unique identifier for the order
          * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure), for an OCO the take profit leg is returned and both legs are available in info, cancelling one leg does not cancel the other
          */
         $this->load_markets();
         $market = $this->market($symbol);
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
         $response = $this->privatePostV1TradingOrder($request);
+        return $this->parse_create_order_response($response, $market);
+    }
+
+    public function parse_create_order_response(mixed $response, ?array $market): array {
         //
         // oco, the take profit limit leg first and the stop loss stop-limit leg second, linked by orderGroupId
         //
@@ -1037,7 +1090,7 @@ class bit2me extends Exchange {
         //         { "id": "514bf92e-...", "orderType": "stop-limit", "status": "inactive", "price": 50892.91, "stopPrice": 51630.49, "orderGroupId": "9a28690c-...", ... }
         //     ]
         //
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             $takeProfitLeg = $this->safe_dict($response, 0, array());
             $ocoOrder = $this->parse_order($takeProfitLeg, $market);
             $ocoOrder['info'] = $response;
@@ -1067,20 +1120,20 @@ class bit2me extends Exchange {
         //         "userId": "2bf436fc-43e6-459a-b647-6b446f72ad96"
         //     }
         //
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function create_order_request(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
          * @ignore
-         * helper function to build the $request body for createOrder
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * helper function to build the request body for createOrder
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} the $request body
+         * @return {array} the request body
          */
         $market = $this->market($symbol);
         $isMarketOrder = ($type === 'market');
@@ -1089,7 +1142,7 @@ class bit2me extends Exchange {
         $stopLimitPrice = $this->safe_string($params, 'stopLimitPrice');
         $isOco = ($stopLossPrice !== null) && ($takeProfitPrice !== null);
         // a lone stop loss or take profit is a stop-limit order, the exchange triggers it in either direction
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $triggerPrice = $this->safe_string_n($params, array('triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice'));
         $cost = $this->safe_string($params, 'cost');
         // every order placed through the library is tagged with the broker id, CCXT-<id>
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
@@ -1098,7 +1151,15 @@ class bit2me extends Exchange {
             $prefix = $brokerId . '-';
             $clientOrderId = $prefix . $this->uuid();
         }
-        $query = $this->omit($params, array( 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLimitPrice', 'cost', 'clientOrderId' ));
+        $query = $this->omit($params, array(
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLimitPrice',
+            'cost',
+            'clientOrderId',
+        ));
         $postOnly = false;
         list($postOnly, $query) = $this->handle_post_only($isMarketOrder, false, $query);
         $timeInForce = $this->safe_string_upper($query, 'timeInForce');
@@ -1121,21 +1182,23 @@ class bit2me extends Exchange {
             $request['stopPrice'] = $this->price_to_precision($symbol, $stopLossPrice);
             $stopLossLimit = $stopLimitPrice;
             if ($stopLossLimit === null) {
-                $stopLossLimit = ($price !== null) ? $this->number_to_string($price) : $stopLossPrice;
+                if ($price !== null) {
+                    $stopLossLimit = $this->number_to_string($price);
+                } else {
+                    $stopLossLimit = $stopLossPrice;
+                }
             }
             $request['stopLimitPrice'] = $this->price_to_precision($symbol, $stopLossLimit);
         } elseif ($isMarketOrder) {
             if ($triggerPrice !== null) {
                 throw new InvalidOrder($this->id . ' createOrder() does not support stop-market orders, use a limit price to place a stop-limit order');
             }
-            $quoteAmount = null;
             if ($cost !== null) {
-                $quoteAmount = $cost;
+                $request['amount'] = $this->cost_to_precision($symbol, $cost);
+                $request['amountInQuote'] = true;
             } elseif (($side === 'buy') && ($price !== null)) {
                 // the unified convention for market buy orders, the cost to spend is amount * price
                 $quoteAmount = Precise::string_mul($this->number_to_string($amount), $this->number_to_string($price));
-            }
-            if ($quoteAmount !== null) {
                 $request['amount'] = $this->cost_to_precision($symbol, $quoteAmount);
                 $request['amountInQuote'] = true;
             } else {
@@ -1167,31 +1230,35 @@ class bit2me extends Exchange {
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a market buy order by providing the $symbol and $cost
+         * create a market buy order by providing the symbol and cost
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/post
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
-        $query = $this->extend(array( 'cost' => $cost ), $params);
+        $query = $this->extend(array(
+            'cost' => $cost,
+        ), $params);
         return $this->create_order($symbol, 'market', 'buy', $cost, null, $query);
     }
 
     public function create_market_sell_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a market sell order by providing the $symbol and $cost
+         * create a market sell order by providing the symbol and cost
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/post
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
-        $query = $this->extend(array( 'cost' => $cost ), $params);
+        $query = $this->extend(array(
+            'cost' => $cost,
+        ), $params);
         return $this->create_order($symbol, 'market', 'sell', $cost, null, $query);
     }
 
@@ -1201,10 +1268,10 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/id/delete
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} [$symbol] not used by bit2me.cancelOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         $this->load_markets();
         $market = null;
@@ -1249,11 +1316,11 @@ class bit2me extends Exchange {
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/id/get
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
          *
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} [$symbol] not used by bit2me.fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] fetch the order by its client order $id instead of its $id
-         * @return {array} an [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @param {string} [$params.clientOrderId] fetch the order by its client order id instead of its id
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         $this->load_markets();
         $market = null;
@@ -1311,15 +1378,15 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve, default 100, max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
-         * @param {int} [$params->offset] the number of orders to skip, for pagination
-         * @param {string} [$params->status] only orders in exactly this status, one of 'open', 'inactive', 'filled', 'cancelled'
-         * @param {string} [$params->status_in] comma-separated statuses to include
-         * @param {string} [$params->clientOrderId] comma-separated client order ids to filter by
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
+         * @param {int} [$params.offset] the number of orders to skip, for pagination
+         * @param {string} [$params.status] only orders in exactly this status, one of 'open', 'inactive', 'filled', 'cancelled'
+         * @param {string} [$params.status_in] comma-separated statuses to include
+         * @param {string} [$params.clientOrderId] comma-separated client order ids to filter by
          * @return {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         $this->load_markets();
@@ -1336,9 +1403,12 @@ class bit2me extends Exchange {
         // startTime and endTime must always be sent together
         if (($since !== null) || ($until !== null)) {
             $start = ($since !== null) ? $since : 0;
-            $end = ($until !== null) ? $until : $this->milliseconds();
             $request['startTime'] = $this->iso8601($start);
-            $request['endTime'] = $this->iso8601($end);
+            if ($until !== null) {
+                $request['endTime'] = $this->iso8601($until);
+            } else {
+                $request['endTime'] = $this->iso8601($this->milliseconds());
+            }
         }
         $response = $this->privateGetV1TradingOrder($this->extend($request, $query));
         //
@@ -1372,15 +1442,15 @@ class bit2me extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently open orders, including stop-$limit orders waiting for their trigger
+         * fetch all unfilled currently open orders, including stop-limit orders waiting for their trigger
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
          *
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve, default 100, max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
          * @return {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         $request = array(
@@ -1395,11 +1465,11 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
          *
-         * @param {string} [$symbol] unified market $symbol of the market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve, default 100, max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
          * @return {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         $request = array(
@@ -1414,11 +1484,11 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
          *
-         * @param {string} [$symbol] unified market $symbol of the market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve, default 100, max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
          * @return {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         $request = array(
@@ -1433,11 +1503,11 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
          *
-         * @param {string} [$symbol] unified market $symbol of the market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve, default 100, max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch orders for
+         * @param {int} [$params.until] the latest time in ms to fetch orders for
          * @return {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         $request = array(
@@ -1449,7 +1519,7 @@ class bit2me extends Exchange {
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'open' => 'open',
-            'inactive' => 'open', // stop-limit order waiting for its trigger
+            'inactive' => 'open',
             'filled' => 'closed',
             'cancelled' => 'canceled',
         );
@@ -1538,12 +1608,12 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/trade/get
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve, default 50, max 50
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch trades for
-         * @param {int} [$params->offset] the number of trades to skip, for pagination
+         * @param {int} [$params.until] the latest time in ms to fetch trades for
+         * @param {int} [$params.offset] the number of trades to skip, for pagination
          * @return {Trade[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
          */
         $this->load_markets();
@@ -1560,9 +1630,12 @@ class bit2me extends Exchange {
         // startTime and endTime must always be sent together
         if (($since !== null) || ($until !== null)) {
             $start = ($since !== null) ? $since : 0;
-            $end = ($until !== null) ? $until : $this->milliseconds();
             $request['startTime'] = $this->iso8601($start);
-            $request['endTime'] = $this->iso8601($end);
+            if ($until !== null) {
+                $request['endTime'] = $this->iso8601($until);
+            } else {
+                $request['endTime'] = $this->iso8601($this->milliseconds());
+            }
         }
         $response = $this->privateGetV1TradingTrade($this->extend($request, $query));
         //
@@ -1601,12 +1674,12 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/id/trades/get
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [trade structures](https://docs.ccxt.com/#/?$id=trade-structure)
+         * @return {array[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
          */
         $this->load_markets();
         $market = null;
@@ -1647,35 +1720,34 @@ class bit2me extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer $currency internally between the bit2me wallet and the trading (pro) wallet
+         * transfer currency internally between the bit2me wallet and the trading (pro) wallet
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/deposit/post
          * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/withdraw/post
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount amount to $transfer
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
          * @param {string} $fromAccount 'funding' (the bit2me wallet) or 'spot' (the trading wallet)
          * @param {string} $toAccount 'funding' (the bit2me wallet) or 'spot' (the trading wallet)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [$transfer structure](https://docs.ccxt.com/#/?id=$transfer-structure)
+         * @return {array} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
          */
         $this->load_markets();
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $request = array(
             'currency' => $currency['id'],
             'amount' => $this->currency_to_precision($code, $amount),
         );
-        $response = null;
-        if (($fromId === 'wallet') && ($toId === 'trading')) {
-            $response = $this->privatePostV1TradingWalletDeposit($this->extend($request, $params));
-        } elseif (($fromId === 'trading') && ($toId === 'wallet')) {
-            $response = $this->privatePostV1TradingWalletWithdraw($this->extend($request, $params));
-        } else {
+        $deposit = ($fromId === 'wallet') && ($toId === 'trading');
+        $withdraw = ($fromId === 'trading') && ($toId === 'wallet');
+        if (!$deposit && !$withdraw) {
             throw new BadRequest($this->id . ' transfer() only supports transfers between the funding account (bit2me wallet) and the spot account (trading wallet)');
         }
+        $query = $this->extend($request, $params);
+        $response = $deposit ? $this->privatePostV1TradingWalletDeposit($query) : $this->privatePostV1TradingWalletWithdraw($query);
         //
         //     {
         //         "balance": 1350.5,
@@ -1701,12 +1773,12 @@ class bit2me extends Exchange {
          *
          * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/movement/get
          *
-         * @param {string} [$code] unified $currency $code of the $currency transferred
+         * @param {string} [$code] unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfer structures to retrieve, default 100, max 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for
-         * @param {string} [$params->movementType] 'deposit' or 'withdrawal', to fetch only one direction
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for
+         * @param {string} [$params.movementType] 'deposit' or 'withdrawal', to fetch only one direction
          * @return {array[]} a list of [transfer structures](https://docs.ccxt.com/#/?id=transfer-structure)
          */
         $this->load_markets();
@@ -1774,7 +1846,7 @@ class bit2me extends Exchange {
         //
         $currencyId = $this->safe_string($transfer, 'currency');
         $movementType = $this->safe_string($transfer, 'movementType');
-        $accountsById = $this->safe_dict($this->options, 'accountsById', array());
+        $accountsById = $this->options['accountsById'];
         $fromAccount = null;
         $toAccount = null;
         $id = null;
@@ -1837,7 +1909,7 @@ class bit2me extends Exchange {
             $this->check_required_credentials();
             // https://api.bit2me.com/docs/guides/authentication
             // message = nonce:path[:compactJsonBody] -> sha256 (binary) -> hmac-sha512 (base64)
-            $nonce = (string) $this->nonce();
+            $nonce = ((string) $this->nonce());
             $message = $nonce . ':' . $url;
             if (!$isGetOrDelete) {
                 // always send a json body, some http clients label an empty body as octet-stream and the gateway rejects it
@@ -1865,10 +1937,15 @@ class bit2me extends Exchange {
             throw new NotSupported($this->id . ' does not have a URL for ' . $apiName . ' endpoints');
         }
         $fullUrl = $apiUrl . $url;
-        return array( 'url' => $fullUrl, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $fullUrl,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -1884,7 +1961,7 @@ class bit2me extends Exchange {
         $errorPayload = $this->safe_dict($response, 'errorPayload', array());
         $payloadCode = $this->safe_string($errorPayload, 'code');
         if (($errorCode !== null) || ($errorsList !== null) || ($payloadCode !== null)) {
-            $message = $this->safe_string_n($response, array( 'message', 'description', 'error' ));
+            $message = $this->safe_string_n($response, array('message', 'description', 'error'));
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $payloadCode, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);

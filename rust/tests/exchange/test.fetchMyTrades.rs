@@ -3,26 +3,19 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchMyTrades(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchMyTrades".into());
-    let mut trades: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_trades", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), trades.clone(), symbol.clone()]);
-    let mut now: Value = Value::Int(exchange.milliseconds());
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1652: bool = true;
-        while { if !__for_first_1652 { i += 1; } __for_first_1652 = false; i < (trades.len() as i64) } {
-        testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trades.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone(), Value::Bool(false));
+    let mut method = Value::Str("fetchMyTrades".into());
+    let mut trades = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_trades", vec![symbol.clone()]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), trades.clone(), symbol.clone()]);
+    let mut now = exchange.milliseconds();
+    for i in 0i64..(trades.len() as i64) {
+        testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trades.read(&Value::Int(i)), symbol.clone(), Value::Int(now), Value::Bool(false));
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), trades.clone()]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), trades.clone()]);
     return Value::Bool(true);
-
-    Value::Null
 }

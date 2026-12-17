@@ -5,11 +5,11 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
 from ccxt.base.precise import Precise
 
 
@@ -47,7 +47,7 @@ class whitebit(ccxt.async_support.whitebit):
                     '1w': '604800',
                 },
                 'watchOrderBook': {
-                    'priceInterval': 0,  # "0" - no interval, available values - "0.00000001", "0.0000001", "0.000001", "0.00001", "0.0001", "0.001", "0.01", "0.1"
+                    'priceInterval': 0,
                 },
             },
             'streaming': {
@@ -56,10 +56,10 @@ class whitebit(ccxt.async_support.whitebit):
             'exceptions': {
                 'ws': {
                     'exact': {
-                        '1': BadRequest,  # { error: { code: 1, message: 'invalid argument' }, result: null, id: 1656404342 }
-                        '2': BadRequest,  # { error: { code: 2, message: 'internal error' }, result: null, id: 1656404075 }
-                        '4': BadRequest,  # { error: { code: 4, message: 'method not found' }, result: null, id: 1656404250 }
-                        '6': AuthenticationError,  # { error: { code: 6, message: 'require authentication' }, result: null, id: 1656404076 }
+                        '1': BadRequest,
+                        '2': BadRequest,
+                        '4': BadRequest,
+                        '6': AuthenticationError,
                     },
                 },
             },
@@ -121,23 +121,22 @@ class whitebit(ccxt.async_support.whitebit):
             data = params[i]
             marketId = self.safe_string(data, 7)
             market = self.safe_market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             messageHash = 'candles' + ':' + symbol
             parsed = self.parse_ohlcv(data, market)
-            if not (symbol in self.ohlcvs):
-                self.ohlcvs[symbol] = {}
-            if not ('unknown' in self.ohlcvs[symbol]):
+            symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+            if not ('unknown' in symbolOhlcvs):
                 limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-                stored = ArrayCacheByTimestamp(limit)
-                self.ohlcvs[symbol]['unknown'] = stored
-            ohlcv = self.ohlcvs[symbol]['unknown']
-            ohlcv.append(parsed)
-            client.resolve(ohlcv, messageHash)
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                self.ohlcvs[symbol]['unknown'] = ArrayCacheByTimestamp(limit)
+            stored = self.ohlcvs[symbol]['unknown']
+            stored.append(parsed)
+            client.resolve(stored, messageHash)
         return message
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.whitebit.com/public/websocket/#market-depth
 
@@ -155,12 +154,7 @@ class whitebit(ccxt.async_support.whitebit):
         defaultPriceInterval = self.safe_string(self.options['watchOrderBook'], 'priceInterval', '0')
         priceInterval = self.safe_string(params, 'priceInterval', defaultPriceInterval)
         paramsOmitted = self.omit(params, 'priceInterval')
-        reqParams = [
-            market['id'],
-            limitValue,
-            priceInterval,
-            True,  # true for allowing multiple subscriptions
-        ]
+        reqParams = [market['id'], limitValue, priceInterval, True]
         orderbook = await self.watch_public(messageHash, method, reqParams, paramsOmitted)
         return orderbook.limit()
 
@@ -226,12 +220,12 @@ class whitebit(ccxt.async_support.whitebit):
         messageHash = 'orderbook' + ':' + symbol
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         price = self.safe_float(delta, 0)
         amount = self.safe_float(delta, 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -268,7 +262,7 @@ class whitebit(ccxt.async_support.whitebit):
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, False)
         method = 'market_subscribe'
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         id = self.incrementing_nonce()
         messageHashes = []
         args = []
@@ -307,7 +301,7 @@ class whitebit(ccxt.async_support.whitebit):
         tickers = self.safe_list(message, 'params', [])
         marketId = self.safe_string(tickers, 0)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         rawTicker = self.safe_dict(tickers, 1, {})
         messageHash = 'ticker' + ':' + symbol
         ticker = self.parse_ticker(rawTicker, market)
@@ -315,7 +309,7 @@ class whitebit(ccxt.async_support.whitebit):
         # watchTicker
         client.resolve(ticker, messageHash)
         # watchTickers
-        messageHashes = list(client.futures.keys())
+        messageHashes = self.find_message_hashes(client, '')
         for i in range(0, len(messageHashes)):
             currentMessageHash = messageHashes[i]
             if currentMessageHash.find('tickers') >= 0 and currentMessageHash.find(symbol) >= 0:
@@ -384,27 +378,24 @@ class whitebit(ccxt.async_support.whitebit):
         params = self.safe_list(message, 'params', [])
         marketId = self.safe_string(params, 0)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        symbol = self.safe_string(market, 'symbol', '')
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         data = self.safe_list(params, 1, [])
         parsedTrades = self.parse_trades(data, market)
         # every re-subscribe replays the recent trades of the markets already subscribed
-        storedIds = {}
-        for i in range(0, len(stored)):
-            storedId = self.safe_string(stored[i], 'id')
-            if storedId is not None:
-                storedIds[storedId] = True
+        tradeIdPrefix = 'tradeId:' + symbol + ':'
         appended = 0
         for j in range(0, len(parsedTrades)):
-            trade = parsedTrades[j]
-            tradeId = self.safe_string(trade, 'id')
-            if (tradeId is not None) and self.safe_bool(storedIds, tradeId, False):
-                continue
-            stored.append(trade)
+            tradeId = self.safe_string(parsedTrades[j], 'id')
+            if tradeId is not None:
+                seenKey = tradeIdPrefix + tradeId
+                if self.safe_bool(self.options, seenKey, False):
+                    continue
+                self.options[seenKey] = True
+            stored.append(parsedTrades[j])
             appended = appended + 1
         if appended > 0:
             messageHash = 'trades:' + symbol
@@ -499,7 +490,7 @@ class whitebit(ccxt.async_support.whitebit):
             if feeCurrencyId is not None:
                 feeCurrencyCode = self.safe_currency_code(feeCurrencyId)
             else:
-                feeCurrencyCode = marketResolved['quote']
+                feeCurrencyCode = self.safe_string(marketResolved, 'quote')
             fee = {
                 'cost': feeCost,
                 'currency': feeCurrencyCode,
@@ -593,7 +584,9 @@ class whitebit(ccxt.async_support.whitebit):
             self.orders = ArrayCacheBySymbolById(limit)
         stored = self.orders
         status = self.safe_integer(params, 0)
-        parsed = self.parse_ws_order(self.extend(data, {'status': status}))
+        parsed = self.parse_ws_order(self.extend(data, {
+            'status': status,
+        }))
         stored.append(parsed)
         symbol = self.safe_string(parsed, 'symbol', '')
         messageHash = 'orders:' + symbol
@@ -643,7 +636,7 @@ class whitebit(ccxt.async_support.whitebit):
             amount = self.safe_string(order, 'amount')
         timestamp = self.safe_timestamp(order, 'ctime')
         lastTradeTimestamp = self.safe_timestamp(order, 'mtime')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         rawSide = self.safe_integer(order, 'side')
         side = 'buy'
         if rawSide == 1:
@@ -658,11 +651,10 @@ class whitebit(ccxt.async_support.whitebit):
         unifiedStatus = None
         if (status == 1) or (status == 2):
             unifiedStatus = 'open'
+        elif Precise.string_equals(remaining, '0'):
+            unifiedStatus = 'closed'
         else:
-            if Precise.string_equals(remaining, '0'):
-                unifiedStatus = 'closed'
-            else:
-                unifiedStatus = 'canceled'
+            unifiedStatus = 'canceled'
         return self.safe_order({
             'info': order,
             'symbol': symbol,
@@ -710,7 +702,7 @@ class whitebit(ccxt.async_support.whitebit):
         https://docs.whitebit.com/private/websocket/#balance-margin
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: spot or contract if not provided self.options['defaultType'] is used
+        :param str [params.type]: spot or contract if not provided this.options['defaultType'] is used
         :param bool [params.fetchBalanceSnapshot]: whether to fetch the initial balance snapshot over REST, default is True
         :param bool [params.awaitBalanceSnapshot]: whether to wait for the balance snapshot before providing updates, default is True
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
@@ -719,14 +711,13 @@ class whitebit(ccxt.async_support.whitebit):
             await self.load_markets()
         type, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, params)
         messageHash = 'wallet:'
-        method = None
+        method = 'balanceMargin_subscribe'
         if type == 'spot':
             method = 'balanceSpot_subscribe'
             messageHash += 'spot'
         else:
-            method = 'balanceMargin_subscribe'
             messageHash += 'margin'
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         client = self.client(url)
         self.set_balance_cache(client, type, messageHash)
         fetchBalanceSnapshot, paramsFetchBalanceSnapshot = self.handle_option_bool_and_params(paramsMarketType, 'watchBalance', 'fetchBalanceSnapshot', True)
@@ -737,7 +728,7 @@ class whitebit(ccxt.async_support.whitebit):
         # listing all tickers explicitly is rejected with "invalid argument"
         return await self.watch_private(messageHash, method, [], paramsAwaitBalanceSnapshot)
 
-    def set_balance_cache(self, client: Client, type: Str, subscriptionHash: str):
+    def set_balance_cache(self, client: Client, type: str, subscriptionHash: str):
         if subscriptionHash in client.subscriptions:
             return
         fetchBalanceSnapshot = self.handle_option('watchBalance', 'fetchBalanceSnapshot', True)
@@ -748,7 +739,9 @@ class whitebit(ccxt.async_support.whitebit):
                 self.spawn(self.load_balance_snapshot, client, messageHash, type, subscriptionHash)
 
     async def load_balance_snapshot(self, client: Client, messageHash: str, type: Str, subscriptionHash: str):
-        response = await self.fetch_balance({'type': type})
+        response = await self.fetch_balance({
+            'type': type,
+        })
         self.balance = self.extend(response, self.balance)
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
@@ -829,8 +822,8 @@ class whitebit(ccxt.async_support.whitebit):
             messageHash += 'margin'
         client.resolve(self.balance, messageHash)
 
-    async def watch_public(self, messageHash: str, method: str, reqParams: list[object] = [], params: dict = {}):
-        url = self.safe_string(self.urls['api'], 'ws')
+    async def watch_public(self, messageHash: str, method: str, reqParams: list, params: dict = {}) -> object:
+        url = self.urls['api']['ws']
         id = self.incrementing_nonce()
         request = {
             'id': id,
@@ -840,15 +833,14 @@ class whitebit(ccxt.async_support.whitebit):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def watch_multiple_subscription(self, messageHash: str, method: str, symbol: Str, isNested: bool = False, params: dict = {}):
+    async def watch_multiple_subscription(self, messageHash: str, method: str, symbol: Str, isNested: bool = False, params: dict = {}) -> object:
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         id = self.incrementing_nonce()
-        client = self.safe_value(self.clients, url)
         request = None
         marketIds = []
-        if client is None:
+        if (url is None) or not (url in self.clients):
             subscription = {}
             market = self.market(symbol)
             marketId = market['id']
@@ -865,7 +857,9 @@ class whitebit(ccxt.async_support.whitebit):
             message = self.extend(request, params)
             return await self.watch(url, messageHash, message, method, subscription)
         else:
-            subscription = self.safe_dict(client.subscriptions, method, {})
+            client = self.client(url)
+            subscriptions = client.subscriptions
+            subscription = self.safe_dict(subscriptions, method, {})
             hasSymbolSubscription = True
             market = self.market(symbol)
             marketId = market['id']
@@ -880,7 +874,8 @@ class whitebit(ccxt.async_support.whitebit):
             else:
                 # resubscribe
                 marketIdsNew = []
-                marketIdsNew = list(subscription.keys())
+                subscribed = self.extend({}, subscription)
+                marketIdsNew = list(subscribed.keys())
                 if isNested:
                     marketIdsNew = [marketIdsNew]
                 resubRequest = {
@@ -892,10 +887,10 @@ class whitebit(ccxt.async_support.whitebit):
                     del client.subscriptions[method]
                 return await self.watch(url, messageHash, resubRequest, method, subscription)
 
-    async def watch_private(self, messageHash: str, method: str, reqParams: list[object] = [], params: dict = {}):
+    async def watch_private(self, messageHash: str, method: str, reqParams: list, params: dict = {}) -> Balances:
         self.check_required_credentials()
         await self.authenticate()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         id = self.incrementing_nonce()
         request = {
             'id': id,
@@ -907,7 +902,7 @@ class whitebit(ccxt.async_support.whitebit):
 
     async def authenticate(self, params: dict = {}) -> float:
         self.check_required_credentials()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         client = self.client(url)
         subscribeHash = 'authenticated'
         # handleAuthenticate () resolves the handshake future with 1, so 1 is
@@ -928,7 +923,7 @@ class whitebit(ccxt.async_support.whitebit):
             # venue acks the authorize frame
             await client.future(messageHash)
             return authorized
-        authenticated = self.safe_value(client.subscriptions, subscribeHash)
+        authenticated = self.safe_dict(client.subscriptions, subscribeHash)
         if authenticated is not None:
             # a previous flight already completed the handshake on the client
             return authorized
@@ -953,10 +948,7 @@ class whitebit(ccxt.async_support.whitebit):
             request = {
                 'id': id,
                 'method': 'authorize',
-                'params': [
-                    token,
-                    'public',
-                ],
+                'params': [token, 'public'],
             }
             subscription = {
                 'id': id,
@@ -994,7 +986,7 @@ class whitebit(ccxt.async_support.whitebit):
         future.resolve(1)
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "error": { code: 1, message: "invalid argument" },
@@ -1032,7 +1024,7 @@ class whitebit(ccxt.async_support.whitebit):
             return
         id = self.safe_integer(message, 'id')
         if id is not None:
-            self.handle_subscription_status(client, message, id)
+            self.handle_subscription_status(client, message)
             return
         methods = {
             'market_update': self.handle_ticker,
@@ -1046,24 +1038,22 @@ class whitebit(ccxt.async_support.whitebit):
             'deals_update': self.handle_my_trades,
         }
         topic = self.safe_string(message, 'method')
-        method = self.safe_value(methods, topic)
-        if method is not None:
+        if (topic is not None) and (topic in methods):
+            method = methods[topic]
             method(client, message)
 
-    def handle_subscription_status(self, client: Client, message: dict, id: Int):
+    def handle_subscription_status(self, client: Client, message: dict):
+        id = self.safe_integer(message, 'id')
         # not every method stores its subscription
         # as an object so we can't do indeById here
         subs = client.subscriptions
         values = list(subs.values())
         for i in range(0, len(values)):
-            subscription = values[i]
-            if subscription is not True:
-                subId = self.safe_integer(subscription, 'id')
-                if (subId is not None) and (subId == id):
-                    method = self.safe_value(subscription, 'method')
-                    if method is not None:
-                        method(client, message)
-                        return
+            subscription = self.safe_dict(values, i, {})
+            subId = self.safe_integer(subscription, 'id')
+            if (subId is not None) and (subId == id) and ('method' in subscription):
+                self.handle_authenticate(client, message)
+                return
 
     def handle_pong(self, client: Client, message: dict) -> dict:
         client.lastPong = self.milliseconds()

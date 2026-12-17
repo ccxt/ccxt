@@ -3,23 +3,13 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub fn testMarginMode(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
-            m.insert("marginMode".to_string(), Value::Str("cross".into()));
-        m
-    });
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("symbol".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("BTC/USDT:USDT".into())), ("marginMode".to_string(), Value::Str("cross".into()))]));
+    let mut emptyAllowedFor = vec![Value::Str("symbol".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
 }

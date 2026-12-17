@@ -3,28 +3,21 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchOpenOrders(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchOpenOrders".into());
-    let mut orders: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_open_orders", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), orders.clone(), symbol.clone()]);
-    let mut now: Value = Value::Int(exchange.milliseconds());
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1658: bool = true;
-        while { if !__for_first_1658 { i += 1; } __for_first_1658 = false; i < (orders.len() as i64) } {
-        let mut order: Value = orders.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        testOrder(exchange.clone(), skippedProperties.clone(), method.clone(), order.clone(), symbol.clone(), now.clone());
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), order.clone(), Value::Str("status".into()).clone(), Value::from(vec![Value::Str("open".into())]).clone()]);
+    let mut method = Value::Str("fetchOpenOrders".into());
+    let mut orders = crate::live_dispatch::dispatch(&mut exchange, "fetch_open_orders", vec![symbol.clone()]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), orders.clone(), symbol.clone()]);
+    let mut now = exchange.milliseconds();
+    for i in 0i64..(orders.len() as i64) {
+        let mut order = orders.read(&Value::Int(i));
+        testOrder(exchange.clone(), skippedProperties.clone(), method.clone(), order.clone(), symbol.clone(), Value::Int(now));
+        crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), order.clone(), Value::Str("status".into()), Value::Array(vec![Value::Str("open".into())])]);
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), orders.clone()]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), orders.clone()]);
     return Value::Bool(true);
-
-    Value::Null
 }

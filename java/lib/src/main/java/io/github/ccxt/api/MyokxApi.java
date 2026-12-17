@@ -3267,6 +3267,17 @@ public class MyokxApi extends Okx
     }
 
     /**
+     * Calls the privateGetAffiliateInviteeRelation endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privateGetAffiliateInviteeRelation (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetAffiliateInviteeRelation", optionalArgs);
+    }
+
+    /**
      * Calls the privateGetAffiliateLinkList endpoint.
      *
      * @param optionalArgs the request parameters

@@ -13,7 +13,7 @@ export default class bitrue extends bitrueRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
-    parseWSBalances(balances: any[]): void;
+    parseWSBalances(balances: Dict[]): void;
     /**
      * @method
      * @name bitrue#watchOrders
@@ -30,8 +30,8 @@ export default class bitrue extends bitrueRest {
     parseWsOrder(order: Dict, market?: Market): Order;
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    findSwapMarketByWsBaseQuote(wsBaseQuote: Str): import("../base/types.js").MarketInterface | undefined;
-    parseContractBidsAsks(bidsAsks: any[], symbol: string): List;
+    findSwapMarketByWsBaseQuote(wsBaseQuote: string): Market;
+    parseContractBidsAsks(bidsAsks: List, symbol: string): List;
     convertFromRawQuantity(symbol: string, rawQuantity: Num): Num;
     /**
      * @ignore
@@ -66,7 +66,7 @@ export default class bitrue extends bitrueRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<boolean>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -92,9 +92,9 @@ export default class bitrue extends bitrueRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<boolean>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(tick: any, market?: Market): OHLCV;
+    parseWsOHLCV(tick: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name bitrue#watchTicker
@@ -106,7 +106,7 @@ export default class bitrue extends bitrueRest {
      */
     watchTicker(symbol: string, params?: Dict): Promise<Ticker>;
     handleTicker(client: Client, message: Dict): void;
-    parseWsTicker(tick: Dict, market: any, timestamp?: Int): Ticker;
+    parseWsTicker(tick: Dict, market: Market, timestamp?: Int): Ticker;
     parseWsOrderType(typeId: Str): Str;
     parseWsOrderStatus(status: Str): Str;
     handlePing(client: Client, message: Dict): void;

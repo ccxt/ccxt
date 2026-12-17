@@ -20,7 +20,7 @@ class btcbox extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'btcbox',
             'name' => 'BtcBox',
-            'countries' => array( 'JP' ),
+            'countries' => array('JP'),
             'rateLimit' => 1000,
             'version' => 'v1',
             'pro' => false,
@@ -129,32 +129,56 @@ class btcbox extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'depth' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
+                        'depth' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'balance' => array( 'cost' => 1 ),
-                        'order_history' => array( 'cost' => 1 ),
-                        'trade_add' => array( 'cost' => 1 ),
-                        'trade_cancel' => array( 'cost' => 1 ),
-                        'trade_list' => array( 'cost' => 1 ),
-                        'trade_view' => array( 'cost' => 1 ),
-                        'wallet' => array( 'cost' => 1 ),
+                        'balance' => array(
+                            'cost' => 1,
+                        ),
+                        'order_history' => array(
+                            'cost' => 1,
+                        ),
+                        'trade_add' => array(
+                            'cost' => 1,
+                        ),
+                        'trade_cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'trade_list' => array(
+                            'cost' => 1,
+                        ),
+                        'trade_view' => array(
+                            'cost' => 1,
+                        ),
+                        'wallet' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'webApi' => array(
                     'get' => array(
-                        'ajax/coin/coinInfo' => array( 'cost' => 1 ),
+                        'ajax/coin/coinInfo' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'webApiEnable' => true, // fetches from WEB
+                    'webApiEnable' => true,
                     'webApiRetries' => 3,
                 ),
             ),
@@ -224,12 +248,12 @@ class btcbox extends Exchange {
                 '104' => '\\ccxt\\AuthenticationError',
                 '105' => '\\ccxt\\PermissionDenied',
                 '106' => '\\ccxt\\InvalidNonce',
-                '107' => '\\ccxt\\InvalidOrder', // price should be an integer
+                '107' => '\\ccxt\\InvalidOrder',
                 '200' => '\\ccxt\\InsufficientFunds',
-                '201' => '\\ccxt\\InvalidOrder', // amount too small
-                '202' => '\\ccxt\\InvalidOrder', // price should be [0 : 1000000]
+                '201' => '\\ccxt\\InvalidOrder',
+                '202' => '\\ccxt\\InvalidOrder',
                 '203' => '\\ccxt\\OrderNotFound',
-                '401' => '\\ccxt\\OrderNotFound', // cancel canceled, closed or non-existent order
+                '401' => '\\ccxt\\OrderNotFound',
                 '402' => '\\ccxt\\DDoSProtection',
             ),
         ));
@@ -241,16 +265,17 @@ class btcbox extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for ace
+         * retrieves data on all markets for ace
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
         $promise1 = $this->publicGetTickers();
         $promise2 = $this->fetch_web_endpoint('fetchMarkets', 'webApiGetAjaxCoinCoinInfo', true);
-        list($response1, $response2) = Async\await(Promise\all(array( $promise1, $promise2 )));
+        list($response1, $response2) = Async\await(Promise\all(array($promise1, $promise2)));
         //
         $result2Data = $this->safe_dict($response2, 'data', array());
-        $marketIds = is_array($response1) ? array_keys($response1) : array();
+        $tickersById = $this->extend(array(), $response1);
+        $marketIds = (is_array($tickersById) ? array_keys($tickersById) : array());
         $markets = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
@@ -259,7 +284,7 @@ class btcbox extends Exchange {
             $quote = $this->safe_string($symbolParts, 1, '');
             $quoteId = strtolower($quote);
             $id = strtolower($baseCurr);
-            $res = $this->safe_dict($response1, $marketId, array());
+            $res = $this->safe_dict($tickersById, $marketId, array());
             $symbol = $baseCurr . '/' . $quote;
             $fee = ($id === 'BTC') ? $this->parse_number('0.0005') : $this->parse_number('0.0010');
             $details = $this->safe_dict($result2Data, $id, array());
@@ -382,17 +407,20 @@ class btcbox extends Exchange {
     }
 
     public function parse_balance(array $response): array {
-        $result = array( 'info' => $response );
-        $codes = is_array($this->currencies) ? array_keys($this->currencies) : array();
+        $result = array(
+            'info' => $response,
+        );
+        $codes = (is_array($this->currencies) ? array_keys($this->currencies) : array());
         for ($i = 0; $i < count($codes); $i++) {
             $code = $codes[$i];
             $currency = $this->currency($code);
             $currencyId = $this->safe_string($currency, 'id', '');
             $free = $currencyId . '_balance';
-            if (is_array($response) && array_key_exists($free ?? '', $response)) {
+            $freeValue = $this->safe_string($response, $free);
+            if ($freeValue !== null) {
                 $account = $this->account();
                 $used = $currencyId . '_lock';
-                $account['free'] = $this->safe_string($response, $free);
+                $account['free'] = $freeValue;
                 $account['used'] = $this->safe_string($response, $used);
                 $result[$code] = $account;
             }
@@ -411,7 +439,7 @@ class btcbox extends Exchange {
          * @see https://blog.btcbox.jp/en/archives/8762#toc13
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -430,10 +458,10 @@ class btcbox extends Exchange {
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc6
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -481,13 +509,13 @@ class btcbox extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc5
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -509,9 +537,9 @@ class btcbox extends Exchange {
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -537,7 +565,6 @@ class btcbox extends Exchange {
         $id = $this->safe_string($trade, 'tid');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'amount');
-        $type = null;
         $side = $this->safe_string($trade, 'type');
         return $this->safe_trade(array(
             'info' => $trade,
@@ -546,7 +573,7 @@ class btcbox extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $marketResolved['symbol'],
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $priceString,
@@ -562,15 +589,15 @@ class btcbox extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc7
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -606,13 +633,13 @@ class btcbox extends Exchange {
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc18
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -644,10 +671,10 @@ class btcbox extends Exchange {
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc17
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -669,11 +696,11 @@ class btcbox extends Exchange {
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
             // TODO: complete list
-            'part' => 'open', // partially or not at all executed
-            'all' => 'closed', // fully executed
+            'part' => 'open',
+            'all' => 'closed',
             'cancelled' => 'canceled',
-            'closed' => 'closed', // never encountered, seems to be bug in the doc
-            'no' => 'closed', // not clarified in the docs...
+            'closed' => 'closed',
+            'no' => 'closed',
         );
         if ($status === null) {
             return null;
@@ -749,10 +776,10 @@ class btcbox extends Exchange {
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc16
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -792,7 +819,7 @@ class btcbox extends Exchange {
         $symbolResolved = ($symbol === null) ? 'BTC/JPY' : $symbol;
         $market = $this->market($symbolResolved);
         $request = array(
-            'type' => $type, // 'open' or 'all'
+            'type' => $type,
             'coin' => $market['baseId'],
         );
         $response = Async\await($this->privatePostTradeList($this->extend($request, $params)));
@@ -827,11 +854,11 @@ class btcbox extends Exchange {
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc15
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_type('all', $symbol, $since, $limit, $params));
     }
@@ -846,11 +873,11 @@ class btcbox extends Exchange {
          *
          * @see https://blog.btcbox.jp/en/archives/8762#toc15
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return Async\await($this->fetch_orders_by_type('open', $symbol, $since, $limit, $params));
     }
@@ -861,7 +888,7 @@ class btcbox extends Exchange {
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -871,7 +898,7 @@ class btcbox extends Exchange {
                 $url = $apiUrl . '/' . $this->version . '/' . $path . '?' . $this->urlencode($params);
             }
         } elseif ($apiName === 'webApi') {
-            $url = $this->safe_string($this->urls, 'www', '') . '/' . $path;
+            $url = ($this->urls['www']) . '/' . $path;
         } else {
             $this->check_required_credentials();
             $nonce = $this->number_to_string($this->nonce());
@@ -886,12 +913,22 @@ class btcbox extends Exchange {
             $signedHeaders = array(
                 'Content-Type' => 'application/x-www-form-urlencoded',
             );
-            return array( 'url' => $url, 'method' => $method, 'body' => $signedBody, 'headers' => $signedHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $signedBody,
+                'headers' => $signedHeaders,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // resort to defaultErrorHandler
         }
@@ -909,20 +946,28 @@ class btcbox extends Exchange {
         throw new ExchangeError($feedback); // unknown message
     }
 
-    public function request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    public function request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()): PromiseInterface {
         return Async\async(self::do_request(...))($path, $api, $method, $params, $config);
     }
 
     private function do_request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
         $response = $this->do_fetch2($path, $api, $method, $params, $config);
-        if (gettype($response) === 'string') {
-            // sometimes the exchange returns whitespace prepended to json
-            $strippedResponse = $this->strip($response);
-            if (!$this->is_json_encoded_object($strippedResponse)) {
-                throw new ExchangeError($this->id . ' ' . $strippedResponse);
-            }
-            $response = json_decode($strippedResponse, $as_associative_array = true);
+        $text = $this->get_response_text($response);
+        if ($text === null) {
+            return $response;
         }
-        return $response;
+        return json_decode($text, $as_associative_array = true);
+    }
+
+    public function get_response_text(mixed $response): ?string {
+        if (!is_string($response)) {
+            return null;
+        }
+        // sometimes the exchange returns whitespace prepended to json
+        $strippedResponse = trim($response);
+        if (!$this->is_json_encoded_object($strippedResponse)) {
+            throw new ExchangeError($this->id . ' ' . $strippedResponse);
+        }
+        return $strippedResponse;
     }
 }

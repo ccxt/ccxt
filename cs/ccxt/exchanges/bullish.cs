@@ -7,595 +7,17 @@ public partial class bullish : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "bullish" },
-            { "name", "Bullish" },
-            { "countries", new List<object>() {"DE"} },
-            { "version", "v3" },
-            { "rateLimit", 20 },
-            { "pro", true },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", true },
-                { "margin", false },
-                { "swap", true },
-                { "future", true },
-                { "option", true },
-                { "addMargin", false },
-                { "borrowMargin", false },
-                { "cancelAllOrders", true },
-                { "cancelOrder", true },
-                { "cancelOrders", false },
-                { "createDepositAddress", false },
-                { "createLimitBuyOrder", true },
-                { "createLimitOrder", true },
-                { "createLimitSellOrder", true },
-                { "createMarketBuyOrder", true },
-                { "createMarketOrder", true },
-                { "createMarketSellOrder", true },
-                { "createOrder", true },
-                { "createPostOnlyOrder", true },
-                { "createTriggerOrder", true },
-                { "deposit", false },
-                { "editOrder", true },
-                { "fetchAccounts", true },
-                { "fetchBalance", true },
-                { "fetchBidsAsks", false },
-                { "fetchBorrowInterest", false },
-                { "fetchBorrowRateHistories", false },
-                { "fetchBorrowRateHistory", true },
-                { "fetchCanceledAndClosedOrders", true },
-                { "fetchCanceledOrders", true },
-                { "fetchClosedOrder", false },
-                { "fetchClosedOrders", true },
-                { "fetchCrossBorrowRate", false },
-                { "fetchCrossBorrowRates", false },
-                { "fetchCurrencies", true },
-                { "fetchDeposit", false },
-                { "fetchDepositAddress", true },
-                { "fetchDepositAddresses", false },
-                { "fetchDepositAddressesByNetwork", false },
-                { "fetchDeposits", false },
-                { "fetchDepositsWithdrawals", true },
-                { "fetchDepositWithdrawFee", false },
-                { "fetchDepositWithdrawFees", false },
-                { "fetchFundingHistory", false },
-                { "fetchFundingRate", false },
-                { "fetchFundingRateHistory", true },
-                { "fetchFundingRates", false },
-                { "fetchIndexOHLCV", false },
-                { "fetchIsolatedBorrowRate", false },
-                { "fetchIsolatedBorrowRates", false },
-                { "fetchL3OrderBook", false },
-                { "fetchLedger", false },
-                { "fetchLeverage", false },
-                { "fetchLeverageTiers", false },
-                { "fetchMarketLeverageTiers", false },
-                { "fetchMarkets", true },
-                { "fetchMarkOHLCV", false },
-                { "fetchMyTrades", true },
-                { "fetchOHLCV", true },
-                { "fetchOpenInterest", true },
-                { "fetchOpenInterestHistory", false },
-                { "fetchOpenInterests", false },
-                { "fetchOpenOrder", false },
-                { "fetchOpenOrders", true },
-                { "fetchOrder", true },
-                { "fetchOrderBook", true },
-                { "fetchOrderBooks", false },
-                { "fetchOrders", true },
-                { "fetchOrderTrades", true },
-                { "fetchPosition", false },
-                { "fetchPositionHistory", false },
-                { "fetchPositionMode", false },
-                { "fetchPositions", true },
-                { "fetchPositionsForSymbol", false },
-                { "fetchPositionsHistory", false },
-                { "fetchPositionsRisk", false },
-                { "fetchPremiumIndexOHLCV", false },
-                { "fetchStatus", false },
-                { "fetchTicker", true },
-                { "fetchTickers", false },
-                { "fetchTime", true },
-                { "fetchTrades", true },
-                { "fetchTradingFee", false },
-                { "fetchTradingFees", false },
-                { "fetchTradingLimits", false },
-                { "fetchTransactionFee", false },
-                { "fetchTransactionFees", false },
-                { "fetchTransactions", false },
-                { "fetchTransfers", true },
-                { "fetchWithdrawal", false },
-                { "fetchWithdrawals", false },
-                { "fetchWithdrawalWhitelist", false },
-                { "reduceMargin", false },
-                { "repayMargin", false },
-                { "setLeverage", false },
-                { "setMargin", false },
-                { "setMarginMode", false },
-                { "setPositionMode", false },
-                { "signIn", true },
-                { "transfer", true },
-                { "withdraw", true },
-                { "ws", true },
-            } },
-            { "timeframes", new Dictionary<string, object>() {
-                { "1m", "1m" },
-                { "5m", "5m" },
-                { "30m", "30m" },
-                { "1h", "1h" },
-                { "6h", "6h" },
-                { "12h", "12h" },
-                { "1d", "1d" },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/68f0686b-84f0-4da9-a751-f7089af3a9ed" },
-                { "api", new Dictionary<string, object>() {
-                    { "public", "https://api.exchange.bullish.com/trading-api" },
-                    { "private", "https://api.exchange.bullish.com/trading-api" },
-                } },
-                { "test", new Dictionary<string, object>() {
-                    { "public", "https://api.simnext.bullish-test.com/trading-api" },
-                    { "private", "https://api.simnext.bullish-test.com/trading-api" },
-                } },
-                { "www", "https://bullish.com/" },
-                { "referral", "" },
-                { "doc", new List<object>() {"https://api.exchange.bullish.com/docs/api/rest/"} },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "public", new Dictionary<string, object>() {
-                    { "get", new Dictionary<string, object>() {
-                        { "v1/nonce", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/time", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/assets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/assets/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/vol-grids", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/assets/{symbol}/vol-grid", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/markets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/markets/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets/{symbol}/orderbook/hybrid", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets/{symbol}/trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets/{symbol}/tick", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets/{symbol}/candle", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets/{symbol}/auctions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/markets/{symbol}/auctions/noii", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/markets/{symbol}/trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/markets/{symbol}/funding-rate", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/markets/{symbol}/auctions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/option-trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/index-prices", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/index-prices/{assetSymbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/expiry-prices/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/option-ladder", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/option-ladder/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                } },
-                { "private", new Dictionary<string, object>() {
-                    { "get", new Dictionary<string, object>() {
-                        { "v2/orders", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/history/orders", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/orders/{orderId}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/orders/client-order-id/{clientOrderId}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/amm-instructions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/amm-instructions/{instructionId}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/transactions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/limits/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/deposit-instructions/crypto/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/withdrawal-instructions/crypto/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/deposit-instructions/fiat/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/withdrawal-instructions/fiat/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/self-hosted/verification-attempts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/trades", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "v1/history/trades", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "v1/trades/{tradeId}", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "v1/trades/client-order-id/{clientOrderId}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/accounts/asset", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/accounts/asset/{symbol}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/users/logout", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/users/hmac/login", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/accounts/trading-accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/accounts/trading-accounts/{tradingAccountId}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/derivatives-positions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/derivatives-settlement", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/transfer", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/history/borrow-interest", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/mmp-configuration", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/otc-trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/otc-trades/{otcTradeId}", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/otc-trades/unconfirmed-trade", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/otc-trades/delegated-accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/idb/delegated-accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/idb/otc-trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                    { "post", new Dictionary<string, object>() {
-                        { "v2/orders", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "v2/command", new Dictionary<string, object>() {
-                            { "cost", 5 },
-                        } },
-                        { "v2/amm-instructions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/withdrawal", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/users/login", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/simulate-portfolio-margin", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/bulk-simulate-portfolio-margin", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/wallets/self-hosted/initiate", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/mmp-configuration", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/otc-trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/otc-command", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/idb/otc-trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v2/idb/otc-command", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                } },
-            } },
-            { "fees", new Dictionary<string, object>() {
-                { "trading", new Dictionary<string, object>() {
-                    { "tierBased", false },
-                    { "percentage", true },
-                    { "taker", this.parseNumber("0.001") },
-                    { "maker", this.parseNumber("0.001") },
-                } },
-            } },
-            { "precisionMode", TICK_SIZE },
-            { "options", new Dictionary<string, object>() {
-                { "timeDifference", 0 },
-                { "adjustForTimeDifference", false },
-                { "networks", new Dictionary<string, object>() {
-                    { "BTC", "BTC" },
-                    { "EOS", "EOS" },
-                    { "ERC20", "ETH" },
-                } },
-                { "defaultNetwork", "ERC20" },
-                { "defaultNetworks", new Dictionary<string, object>() {
-                    { "USDC", "ERC20" },
-                } },
-                { "tradingAccountId", null },
-            } },
-            { "features", new Dictionary<string, object>() {
-                { "default", new Dictionary<string, object>() {
-                    { "sandbox", true },
-                    { "createOrder", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "triggerPrice", true },
-                        { "triggerPriceType", null },
-                        { "triggerDirection", false },
-                        { "stopLossPrice", false },
-                        { "takeProfitPrice", false },
-                        { "attachedStopLossTakeProfit", null },
-                        { "timeInForce", new Dictionary<string, object>() {
-                            { "IOC", true },
-                            { "FOK", true },
-                            { "PO", true },
-                            { "GTD", false },
-                        } },
-                        { "hedged", false },
-                        { "trailing", false },
-                        { "leverage", false },
-                        { "marketBuyByCost", false },
-                        { "marketBuyRequiresPrice", false },
-                        { "selfTradePrevention", false },
-                        { "iceberg", false },
-                    } },
-                    { "createOrders", null },
-                    { "fetchMyTrades", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", 90 },
-                        { "symbolRequired", false },
-                        { "untilDays", 90 },
-                    } },
-                    { "fetchOrder", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", 90 },
-                        { "untilDays", 90 },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOpenOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", 90 },
-                        { "untilDays", 90 },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchCanceledAndClosedOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", 90 },
-                        { "untilDays", 90 },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchClosedOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", 1 },
-                        { "daysBackCanceled", 1 },
-                        { "untilDays", 1 },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchCanceledOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 100 },
-                        { "daysBack", 1 },
-                        { "untilDays", 1 },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOHLCV", new Dictionary<string, object>() {
-                        { "limit", 1000 },
-                    } },
-                } },
-                { "spot", new Dictionary<string, object>() {
-                    { "extends", "default" },
-                } },
-                { "swap", new Dictionary<string, object>() {
-                    { "linear", new Dictionary<string, object>() {
-                        { "extends", "default" },
-                    } },
-                    { "inverse", null },
-                } },
-                { "future", new Dictionary<string, object>() {
-                    { "linear", new Dictionary<string, object>() {
-                        { "extends", "default" },
-                    } },
-                    { "inverse", null },
-                } },
-            } },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {
-                    { "1", typeof(BadRequest) },
-                    { "5", typeof(InvalidOrder) },
-                    { "6", typeof(DuplicateOrderId) },
-                    { "13", typeof(BadRequest) },
-                    { "15", typeof(BadRequest) },
-                    { "18", typeof(BadRequest) },
-                    { "1002", typeof(BadRequest) },
-                    { "2001", typeof(BadRequest) },
-                    { "2002", typeof(BadRequest) },
-                    { "2003", typeof(BadRequest) },
-                    { "2004", typeof(BadRequest) },
-                    { "2005", typeof(ExchangeError) },
-                    { "2006", typeof(BadRequest) },
-                    { "2007", typeof(BadRequest) },
-                    { "2008", typeof(BadRequest) },
-                    { "2009", typeof(BadSymbol) },
-                    { "2010", typeof(AuthenticationError) },
-                    { "2011", typeof(AuthenticationError) },
-                    { "2012", typeof(BadRequest) },
-                    { "2013", typeof(InvalidOrder) },
-                    { "2015", typeof(OperationRejected) },
-                    { "2016", typeof(BadRequest) },
-                    { "2017", typeof(BadRequest) },
-                    { "2018", typeof(BadRequest) },
-                    { "2020", typeof(PermissionDenied) },
-                    { "2021", typeof(OperationRejected) },
-                    { "2029", typeof(InvalidNonce) },
-                    { "2035", typeof(InvalidNonce) },
-                    { "3001", typeof(InsufficientFunds) },
-                    { "3002", typeof(OrderNotFound) },
-                    { "3003", typeof(PermissionDenied) },
-                    { "3004", typeof(InsufficientFunds) },
-                    { "3005", typeof(InsufficientFunds) },
-                    { "3006", typeof(InsufficientFunds) },
-                    { "3007", typeof(DuplicateOrderId) },
-                    { "3031", typeof(BadRequest) },
-                    { "3032", typeof(BadRequest) },
-                    { "3033", typeof(PermissionDenied) },
-                    { "3034", typeof(RateLimitExceeded) },
-                    { "3035", typeof(RateLimitExceeded) },
-                    { "3047", typeof(OperationRejected) },
-                    { "3048", typeof(OperationRejected) },
-                    { "3049", typeof(OperationRejected) },
-                    { "3051", typeof(InsufficientFunds) },
-                    { "3052", typeof(InsufficientFunds) },
-                    { "3063", typeof(BadRequest) },
-                    { "3064", typeof(OrderNotFillable) },
-                    { "3065", typeof(MarketClosed) },
-                    { "3066", typeof(ExchangeError) },
-                    { "3067", typeof(MarketClosed) },
-                    { "6007", typeof(InvalidOrder) },
-                    { "6011", typeof(InvalidOrder) },
-                    { "6012", typeof(InvalidOrder) },
-                    { "6013", typeof(InvalidOrder) },
-                    { "8301", typeof(ExchangeError) },
-                    { "8305", typeof(ExchangeError) },
-                    { "8306", typeof(ExchangeError) },
-                    { "8307", typeof(ExchangeError) },
-                    { "8310", typeof(InvalidAddress) },
-                    { "8311", typeof(BadRequest) },
-                    { "8313", typeof(BadRequest) },
-                    { "8315", typeof(OperationRejected) },
-                    { "8316", typeof(OperationRejected) },
-                    { "8317", typeof(OperationRejected) },
-                    { "8318", typeof(NotSupported) },
-                    { "8319", typeof(NotSupported) },
-                    { "8320", typeof(InvalidAddress) },
-                    { "8322", typeof(BadRequest) },
-                    { "8327", typeof(AuthenticationError) },
-                    { "8329", typeof(ExchangeError) },
-                    { "8331", typeof(InvalidAddress) },
-                    { "8332", typeof(BadRequest) },
-                    { "8333", typeof(BadRequest) },
-                    { "8334", typeof(BadRequest) },
-                    { "8335", typeof(InvalidAddress) },
-                    { "8336", typeof(InvalidAddress) },
-                    { "8399", typeof(ExchangeError) },
-                } },
-                { "broad", new Dictionary<string, object>() {
-                    { "HttpInvalidParameterException", typeof(BadRequest) },
-                    { "UNAUTHORIZED_COMMAND", typeof(AuthenticationError) },
-                    { "QUERY_FILTER_ERROR", typeof(BadRequest) },
-                    { "INVALID_SYMBOL", typeof(BadSymbol) },
-                } },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "bullish" }, { "name", "Bullish" }, { "countries", new List<object>() { "DE" } }, { "version", "v3" }, { "rateLimit", 20 }, { "pro", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", false }, { "swap", true }, { "future", true }, { "option", true }, { "addMargin", false }, { "borrowMargin", false }, { "cancelAllOrders", true }, { "cancelOrder", true }, { "cancelOrders", false }, { "createDepositAddress", false }, { "createLimitBuyOrder", true }, { "createLimitOrder", true }, { "createLimitSellOrder", true }, { "createMarketBuyOrder", true }, { "createMarketOrder", true }, { "createMarketSellOrder", true }, { "createOrder", true }, { "createPostOnlyOrder", true }, { "createTriggerOrder", true }, { "deposit", false }, { "editOrder", true }, { "fetchAccounts", true }, { "fetchBalance", true }, { "fetchBidsAsks", false }, { "fetchBorrowInterest", false }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", true }, { "fetchCanceledAndClosedOrders", true }, { "fetchCanceledOrders", true }, { "fetchClosedOrder", false }, { "fetchClosedOrders", true }, { "fetchCrossBorrowRate", false }, { "fetchCrossBorrowRates", false }, { "fetchCurrencies", true }, { "fetchDeposit", false }, { "fetchDepositAddress", true }, { "fetchDepositAddresses", false }, { "fetchDepositAddressesByNetwork", false }, { "fetchDeposits", false }, { "fetchDepositsWithdrawals", true }, { "fetchDepositWithdrawFee", false }, { "fetchDepositWithdrawFees", false }, { "fetchFundingHistory", false }, { "fetchFundingRate", false }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", false }, { "fetchIndexOHLCV", false }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchL3OrderBook", false }, { "fetchLedger", false }, { "fetchLeverage", false }, { "fetchLeverageTiers", false }, { "fetchMarketLeverageTiers", false }, { "fetchMarkets", true }, { "fetchMarkOHLCV", false }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", true }, { "fetchOpenInterestHistory", false }, { "fetchOpenInterests", false }, { "fetchOpenOrder", false }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrderBooks", false }, { "fetchOrders", true }, { "fetchOrderTrades", true }, { "fetchPosition", false }, { "fetchPositionHistory", false }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPositionsForSymbol", false }, { "fetchPositionsHistory", false }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", false }, { "fetchTicker", true }, { "fetchTickers", false }, { "fetchTime", true }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchTradingLimits", false }, { "fetchTransactionFee", false }, { "fetchTransactionFees", false }, { "fetchTransactions", false }, { "fetchTransfers", true }, { "fetchWithdrawal", false }, { "fetchWithdrawals", false }, { "fetchWithdrawalWhitelist", false }, { "reduceMargin", false }, { "repayMargin", false }, { "setLeverage", false }, { "setMargin", false }, { "setMarginMode", false }, { "setPositionMode", false }, { "signIn", true }, { "transfer", true }, { "withdraw", true }, { "ws", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "5m", "5m" }, { "30m", "30m" }, { "1h", "1h" }, { "6h", "6h" }, { "12h", "12h" }, { "1d", "1d" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/68f0686b-84f0-4da9-a751-f7089af3a9ed" }, { "api", new Dictionary<string, object>() { { "public", "https://api.exchange.bullish.com/trading-api" }, { "private", "https://api.exchange.bullish.com/trading-api" } } }, { "test", new Dictionary<string, object>() { { "public", "https://api.simnext.bullish-test.com/trading-api" }, { "private", "https://api.simnext.bullish-test.com/trading-api" } } }, { "www", "https://bullish.com/" }, { "referral", "" }, { "doc", new List<object>() { "https://api.exchange.bullish.com/docs/api/rest/" } } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "v1/nonce", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/time", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/assets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/assets/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/vol-grids", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/assets/{symbol}/vol-grid", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/markets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/markets/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets/{symbol}/orderbook/hybrid", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets/{symbol}/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets/{symbol}/tick", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets/{symbol}/candle", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets/{symbol}/auctions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/markets/{symbol}/auctions/noii", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/markets/{symbol}/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/markets/{symbol}/funding-rate", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/markets/{symbol}/auctions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/option-trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/index-prices", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/index-prices/{assetSymbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/expiry-prices/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/option-ladder", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/option-ladder/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "v2/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/history/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/orders/{orderId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/orders/client-order-id/{clientOrderId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/amm-instructions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/amm-instructions/{instructionId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/transactions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/limits/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/deposit-instructions/crypto/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/withdrawal-instructions/crypto/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/deposit-instructions/fiat/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/withdrawal-instructions/fiat/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/self-hosted/verification-attempts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/trades", new Dictionary<string, object>() { { "cost", 5 } } }, { "v1/history/trades", new Dictionary<string, object>() { { "cost", 5 } } }, { "v1/trades/{tradeId}", new Dictionary<string, object>() { { "cost", 5 } } }, { "v1/trades/client-order-id/{clientOrderId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/accounts/asset", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/accounts/asset/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/users/logout", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/users/hmac/login", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/accounts/trading-accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/accounts/trading-accounts/{tradingAccountId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/derivatives-positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/derivatives-settlement", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/transfer", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/history/borrow-interest", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/mmp-configuration", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/otc-trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/otc-trades/{otcTradeId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/otc-trades/unconfirmed-trade", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/otc-trades/delegated-accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/idb/delegated-accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/idb/otc-trades", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "v2/orders", new Dictionary<string, object>() { { "cost", 5 } } }, { "v2/command", new Dictionary<string, object>() { { "cost", 5 } } }, { "v2/amm-instructions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/withdrawal", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/users/login", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/simulate-portfolio-margin", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/bulk-simulate-portfolio-margin", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/wallets/self-hosted/initiate", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/mmp-configuration", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/otc-trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/otc-command", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/idb/otc-trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "v2/idb/otc-command", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "tierBased", false }, { "percentage", true }, { "taker", this.parseNumber("0.001") }, { "maker", this.parseNumber("0.001") } } } } }, { "precisionMode", TICK_SIZE }, { "options", new Dictionary<string, object>() { { "timeDifference", 0 }, { "adjustForTimeDifference", false }, { "networks", new Dictionary<string, object>() { { "BTC", "BTC" }, { "EOS", "EOS" }, { "ERC20", "ETH" } } }, { "defaultNetwork", "ERC20" }, { "defaultNetworks", new Dictionary<string, object>() { { "USDC", "ERC20" } } }, { "tradingAccountId", null } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", true }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", true }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", null }, { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", true }, { "PO", true }, { "GTD", false } } }, { "hedged", false }, { "trailing", false }, { "leverage", false }, { "marketBuyByCost", false }, { "marketBuyRequiresPrice", false }, { "selfTradePrevention", false }, { "iceberg", false } } }, { "createOrders", null }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 90 }, { "symbolRequired", false }, { "untilDays", 90 } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 90 }, { "untilDays", 90 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 90 }, { "untilDays", 90 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchCanceledAndClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 90 }, { "untilDays", 90 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 1 }, { "daysBackCanceled", 1 }, { "untilDays", 1 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchCanceledOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 1 }, { "untilDays", 1 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 1000 } } } } }, { "spot", new Dictionary<string, object>() { { "extends", "default" } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "default" } } }, { "inverse", null } } }, { "future", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "default" } } }, { "inverse", null } } } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "1", typeof(BadRequest) }, { "5", typeof(InvalidOrder) }, { "6", typeof(DuplicateOrderId) }, { "13", typeof(BadRequest) }, { "15", typeof(BadRequest) }, { "18", typeof(BadRequest) }, { "1002", typeof(BadRequest) }, { "2001", typeof(BadRequest) }, { "2002", typeof(BadRequest) }, { "2003", typeof(BadRequest) }, { "2004", typeof(BadRequest) }, { "2005", typeof(ExchangeError) }, { "2006", typeof(BadRequest) }, { "2007", typeof(BadRequest) }, { "2008", typeof(BadRequest) }, { "2009", typeof(BadSymbol) }, { "2010", typeof(AuthenticationError) }, { "2011", typeof(AuthenticationError) }, { "2012", typeof(BadRequest) }, { "2013", typeof(InvalidOrder) }, { "2015", typeof(OperationRejected) }, { "2016", typeof(BadRequest) }, { "2017", typeof(BadRequest) }, { "2018", typeof(BadRequest) }, { "2020", typeof(PermissionDenied) }, { "2021", typeof(OperationRejected) }, { "2029", typeof(InvalidNonce) }, { "2035", typeof(InvalidNonce) }, { "3001", typeof(InsufficientFunds) }, { "3002", typeof(OrderNotFound) }, { "3003", typeof(PermissionDenied) }, { "3004", typeof(InsufficientFunds) }, { "3005", typeof(InsufficientFunds) }, { "3006", typeof(InsufficientFunds) }, { "3007", typeof(DuplicateOrderId) }, { "3031", typeof(BadRequest) }, { "3032", typeof(BadRequest) }, { "3033", typeof(PermissionDenied) }, { "3034", typeof(RateLimitExceeded) }, { "3035", typeof(RateLimitExceeded) }, { "3047", typeof(OperationRejected) }, { "3048", typeof(OperationRejected) }, { "3049", typeof(OperationRejected) }, { "3051", typeof(InsufficientFunds) }, { "3052", typeof(InsufficientFunds) }, { "3063", typeof(BadRequest) }, { "3064", typeof(OrderNotFillable) }, { "3065", typeof(MarketClosed) }, { "3066", typeof(ExchangeError) }, { "3067", typeof(MarketClosed) }, { "6007", typeof(InvalidOrder) }, { "6011", typeof(InvalidOrder) }, { "6012", typeof(InvalidOrder) }, { "6013", typeof(InvalidOrder) }, { "8301", typeof(ExchangeError) }, { "8305", typeof(ExchangeError) }, { "8306", typeof(ExchangeError) }, { "8307", typeof(ExchangeError) }, { "8310", typeof(InvalidAddress) }, { "8311", typeof(BadRequest) }, { "8313", typeof(BadRequest) }, { "8315", typeof(OperationRejected) }, { "8316", typeof(OperationRejected) }, { "8317", typeof(OperationRejected) }, { "8318", typeof(NotSupported) }, { "8319", typeof(NotSupported) }, { "8320", typeof(InvalidAddress) }, { "8322", typeof(BadRequest) }, { "8327", typeof(AuthenticationError) }, { "8329", typeof(ExchangeError) }, { "8331", typeof(InvalidAddress) }, { "8332", typeof(BadRequest) }, { "8333", typeof(BadRequest) }, { "8334", typeof(BadRequest) }, { "8335", typeof(InvalidAddress) }, { "8336", typeof(InvalidAddress) }, { "8399", typeof(ExchangeError) } } }, { "broad", new Dictionary<string, object>() { { "HttpInvalidParameterException", typeof(BadRequest) }, { "UNAUTHORIZED_COMMAND", typeof(AuthenticationError) }, { "QUERY_FILTER_ERROR", typeof(BadRequest) }, { "INVALID_SYMBOL", typeof(BadSymbol) } } } } } });
     }
 
     /**
-     * @method
-     * @name bullish#fetchTime
-     * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {int} the current integer timestamp in milliseconds from the exchange server
-     */
+    * @method
+    * @name bullish#fetchTime
+    * @description fetches the current integer timestamp in milliseconds from the exchange server
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--time
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {int} the current integer timestamp in milliseconds from the exchange server
+    */
     public async override Task<Int64> FetchTime(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -606,17 +28,17 @@ public partial class bullish : Exchange
         //         "timestamp": 1746475550999
         //     }
         //
-        return this.safeInteger(response, "timestamp") ?? 0;
+        return (this.safeInteger(response, "timestamp") ?? 0L);
     }
 
     /**
-     * @method
-     * @name bullish#fetchCurrencies
-     * @description fetches all available currencies on an exchange
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an associative dictionary of currencies
-     */
+    * @method
+    * @name bullish#fetchCurrencies
+    * @description fetches all available currencies on an exchange
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/assets
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an associative dictionary of currencies
+    */
     public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -665,49 +87,27 @@ public partial class bullish : Exchange
         //         }, ...
         //     ]
         //
-        return this.parseCurrencies(response);
+        return this.parseCurrencies(((IReadOnlyList<object>)response));
     }
 
     public override Dictionary<string, object> parseCurrency(object rawCurrency)
     {
-        string? id = this.safeString(rawCurrency, "symbol");
-        string? code = this.safeCurrencyCode(id);
-        string? name = this.safeString(rawCurrency, "name");
-        string? precision = this.safeString(rawCurrency, "precision");
-        return this.safeCurrencyStructure(new Dictionary<string, object>() {
-            { "id", id },
-            { "code", code },
-            { "name", name },
-            { "active", null },
-            { "deposit", null },
-            { "withdraw", null },
-            { "fee", this.safeNumber(rawCurrency, "minFee") },
-            { "precision", this.parseNumber(this.parsePrecision(precision)) },
-            { "limits", new Dictionary<string, object>() {
-                { "amount", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "withdraw", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "networks", new Dictionary<string, object>() {} },
-            { "type", "crypto" },
-            { "info", rawCurrency },
-        });
+        string id = this.safeString(rawCurrency, "symbol");
+        string code = this.safeCurrencyCode(id);
+        string name = this.safeString(rawCurrency, "name");
+        string precision = this.safeString(rawCurrency, "precision");
+        return this.safeCurrencyStructure(new Dictionary<string, object>() { { "id", id }, { "code", code }, { "name", name }, { "active", null }, { "deposit", null }, { "withdraw", null }, { "fee", this.safeNumber(rawCurrency, "minFee") }, { "precision", this.parseNumber(this.parsePrecision(precision)) }, { "limits", new Dictionary<string, object>() { { "amount", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "networks", new Dictionary<string, object>() {} }, { "type", "crypto" }, { "info", rawCurrency } });
     }
 
     /**
-     * @method
-     * @name bullish#fetchMarkets
-     * @description retrieves data on all markets for ace
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
+    * @method
+    * @name bullish#fetchMarkets
+    * @description retrieves data on all markets for ace
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.safeBool(this.options, "adjustForTimeDifference", false) == true))
@@ -936,152 +336,98 @@ public partial class bullish : Exchange
         //     }
         //
         string id = this.safeString(market, "symbol");
-        string? baseId = this.safeString(market, "baseSymbol");
-        string? quoteId = this.safeString(market, "quoteSymbol");
-        string? bs = this.safeCurrencyCode(baseId);
-        string? quote = this.safeCurrencyCode(quoteId);
-        if (((bs == null)) || ((quote == null)))
+        string baseId = this.safeString(market, "baseSymbol");
+        string quoteId = this.safeString(market, "quoteSymbol");
+        string baseVar = this.safeCurrencyCode(baseId);
+        string quote = this.safeCurrencyCode(quoteId);
+        if ((((baseVar == null)) || ((quote == null))))
         {
             return null;
         }
-        string symbol = ((bs + "/") + quote);
-        string? basePrecision = this.safeString(market, "basePrecision");
-        string? quotePrecision = this.safeString(market, "quotePrecision");
-        string? amountPrecision = this.safeString(market, "quantityPrecision");
-        string? pricePrecision = this.safeString(market, "pricePrecision");
-        string? costPrecision = this.safeString(market, "costPrecision");
-        string? minQuantityLimit = this.safeString(market, "minQuantityLimit");
-        string? maxQuantityLimit = this.safeString(market, "maxQuantityLimit");
-        string? minPriceLimit = this.safeString(market, "minPriceLimit");
-        string? maxPriceLimit = this.safeString(market, "maxPriceLimit");
-        string? minCostLimit = this.safeString(market, "minCostLimit");
-        string? maxCostLimit = this.safeString(market, "maxCostLimit");
-        string? settleId = this.safeString(market, "settlementAssetSymbol");
-        string? settle = this.safeCurrencyCode(settleId);
-        string? type = this.parseMarketType(this.safeString(market, "marketType"), "spot");
-        bool spot = false;
-        bool swap = false;
-        bool future = false;
-        bool option = false;
-        bool contract = true;
+        string symbol = ((baseVar + "/") + quote);
+        string basePrecision = this.safeString(market, "basePrecision");
+        string quotePrecision = this.safeString(market, "quotePrecision");
+        string amountPrecision = this.safeString(market, "quantityPrecision");
+        string pricePrecision = this.safeString(market, "pricePrecision");
+        string costPrecision = this.safeString(market, "costPrecision");
+        string minQuantityLimit = this.safeString(market, "minQuantityLimit");
+        string maxQuantityLimit = this.safeString(market, "maxQuantityLimit");
+        string minPriceLimit = this.safeString(market, "minPriceLimit");
+        string maxPriceLimit = this.safeString(market, "maxPriceLimit");
+        string minCostLimit = this.safeString(market, "minCostLimit");
+        string maxCostLimit = this.safeString(market, "maxCostLimit");
+        string settleId = this.safeString(market, "settlementAssetSymbol");
+        string settle = this.safeCurrencyCode(settleId);
+        string type = this.parseMarketType(this.safeString(market, "marketType"), "spot");
+        bool? spot = false;
+        bool? swap = false;
+        bool? future = false;
+        bool? option = false;
+        bool? contract = true;
         bool? linear = null;
         bool? inverse = null;
-        string? expiryDatetime = null;
+        string expiryDatetime = null;
         double? contractSize = null;
-        string? optionType = null;
+        string optionType = null;
         object strike = null;
         bool? margin = false;
-        if (type == "spot")
+        if ((type == "spot"))
         {
             spot = true;
             contract = false;
             margin = this.safeBool(market, "marginTradingEnabled");
-        } else
+        }
+        else if ((settle != null))
         {
             contractSize = this.safeNumber(market, "contractMultiplier");
-            symbol = ((((bs + "/") + quote) + ":") + settle);
+            symbol = ((((baseVar + "/") + quote) + ":") + settle);
             linear = (settle == quote);
-            inverse = linear != true;
-            if (type == "swap")
+            inverse = !((linear == true));
+            if ((type == "swap"))
             {
                 swap = true;
-            } else
+            }
+            else
             {
                 expiryDatetime = this.safeString(market, "expiryDatetime");
-                List<object> idParts = id.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
+                List<object> idParts = new List<object>((id).Split(new string[] { "-" }, StringSplitOptions.None));
                 string datePart = this.safeString(idParts, 2);
-                string? dateYmd = ((datePart == null) ? null : datePart.Substring(Math.Min(2, datePart.Length)));
-                symbol = symbol + ("-" + dateYmd);
-                if (type == "future")
+                string dateYmd = ((datePart == null) ? null : datePart.Substring(Math.Min(2, datePart.Length)));
+                symbol = ((((((baseVar + "/") + quote) + ":") + settle) + "-") + dateYmd);
+                if ((type == "future"))
                 {
                     future = true;
-                } else if (type == "option")
+                }
+                else if ((type == "option"))
                 {
                     option = true;
                     optionType = this.safeStringLower(market, "optionType");
                     strike = this.parseToNumeric(this.safeString(market, "optionStrikePrice"));
-                    symbol = symbol + ((("-" + this.numberToString(strike)) + "-") + this.safeString(idParts, 4));
+                    string optionSide = this.safeString(idParts, 4, "");
+                    symbol = ((((((((((baseVar + "/") + quote) + ":") + settle) + "-") + dateYmd) + "-") + this.numberToString(strike)) + "-") + optionSide);
                 }
             }
         }
-        IDictionary<string, object> tradingFees = this.safeDict(this.fees, "trading", new Dictionary<string, object>() {});
-        return this.safeMarketStructure(new Dictionary<string, object>() {
-            { "id", id },
-            { "symbol", symbol },
-            { "base", bs },
-            { "baseId", baseId },
-            { "quote", quote },
-            { "quoteId", quoteId },
-            { "settle", settle },
-            { "settleId", settleId },
-            { "type", type },
-            { "spot", spot },
-            { "margin", margin },
-            { "swap", swap },
-            { "future", future },
-            { "option", option },
-            { "contract", contract },
-            { "linear", linear },
-            { "inverse", inverse },
-            { "taker", (tradingFees != null && tradingFees.ContainsKey("taker") ? tradingFees["taker"] : null) },
-            { "maker", (tradingFees != null && tradingFees.ContainsKey("maker") ? tradingFees["maker"] : null) },
-            { "contractSize", contractSize },
-            { "expiry", this.parse8601(expiryDatetime) },
-            { "expiryDatetime", expiryDatetime },
-            { "strike", strike },
-            { "optionType", optionType },
-            { "limits", new Dictionary<string, object>() {
-                { "amount", new Dictionary<string, object>() {
-                    { "min", this.parseNumber(minQuantityLimit) },
-                    { "max", this.parseNumber(maxQuantityLimit) },
-                } },
-                { "price", new Dictionary<string, object>() {
-                    { "min", this.parseNumber(minPriceLimit) },
-                    { "max", this.parseNumber(maxPriceLimit) },
-                } },
-                { "cost", new Dictionary<string, object>() {
-                    { "min", this.parseNumber(minCostLimit) },
-                    { "max", this.parseNumber(maxCostLimit) },
-                } },
-                { "leverage", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-            } },
-            { "precision", new Dictionary<string, object>() {
-                { "amount", this.parseNumber(this.parsePrecision(amountPrecision)) },
-                { "price", this.parseNumber(this.parsePrecision(pricePrecision)) },
-                { "cost", this.parseNumber(this.parsePrecision(costPrecision)) },
-                { "base", this.parseNumber(this.parsePrecision(basePrecision)) },
-                { "quote", this.parseNumber(this.parsePrecision(quotePrecision)) },
-            } },
-            { "active", this.safeBool(market, "marketEnabled") },
-            { "created", null },
-            { "info", market },
-        });
+        IDictionary<string, object> tradingFees = ((IDictionary<string, object>)(this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null));
+        return this.safeMarketStructure(new Dictionary<string, object>() { { "id", id }, { "symbol", symbol }, { "base", baseVar }, { "baseId", baseId }, { "quote", quote }, { "quoteId", quoteId }, { "settle", settle }, { "settleId", settleId }, { "type", type }, { "spot", spot }, { "margin", margin }, { "swap", swap }, { "future", future }, { "option", option }, { "contract", contract }, { "linear", linear }, { "inverse", inverse }, { "taker", (tradingFees != null && tradingFees.ContainsKey("taker") ? tradingFees["taker"] : null) }, { "maker", (tradingFees != null && tradingFees.ContainsKey("maker") ? tradingFees["maker"] : null) }, { "contractSize", contractSize }, { "expiry", this.parse8601(expiryDatetime) }, { "expiryDatetime", expiryDatetime }, { "strike", strike }, { "optionType", optionType }, { "limits", new Dictionary<string, object>() { { "amount", new Dictionary<string, object>() { { "min", this.parseNumber(minQuantityLimit) }, { "max", this.parseNumber(maxQuantityLimit) } } }, { "price", new Dictionary<string, object>() { { "min", this.parseNumber(minPriceLimit) }, { "max", this.parseNumber(maxPriceLimit) } } }, { "cost", new Dictionary<string, object>() { { "min", this.parseNumber(minCostLimit) }, { "max", this.parseNumber(maxCostLimit) } } }, { "leverage", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "precision", new Dictionary<string, object>() { { "amount", this.parseNumber(this.parsePrecision(amountPrecision)) }, { "price", this.parseNumber(this.parsePrecision(pricePrecision)) }, { "cost", this.parseNumber(this.parsePrecision(costPrecision)) }, { "base", this.parseNumber(this.parsePrecision(basePrecision)) }, { "quote", this.parseNumber(this.parsePrecision(quotePrecision)) } } }, { "active", this.safeBool(market, "marketEnabled") }, { "created", null }, { "info", market } });
     }
 
-    public virtual string? parseMarketType(string? type = null, object defaultType = null)
+    public virtual string parseMarketType(string type = null, string defaultType = null)
     {
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "SPOT", "spot" },
-            { "PERPETUAL", "swap" },
-            { "DATED_FUTURE", "future" },
-            { "OPTION", "option" },
-        };
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "SPOT", "spot" }, { "PERPETUAL", "swap" }, { "DATED_FUTURE", "future" }, { "OPTION", "option" } };
         return this.safeString(types, type, defaultType);
     }
 
     /**
-     * @method
-     * @name bullish#fetchOrderBook
-     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/orderbook/hybrid
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return (not used by bullish)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
+    * @method
+    * @name bullish#fetchOrderBook
+    * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/orderbook/hybrid
+    * @param {string} symbol unified symbol of the market to fetch the order book for
+    * @param {int} [limit] the maximum amount of order book entries to return (not used by bullish)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+    */
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1090,9 +436,7 @@ public partial class bullish : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.publicGetV1MarketsSymbolOrderbookHybrid(this.extend(request, parameters));
         //
         //     {
@@ -1118,19 +462,19 @@ public partial class bullish : Exchange
     }
 
     /**
-     * @method
-     * @name bullish#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/trades
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-symbol-/trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch (max 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest trade to fetch
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
+    * @method
+    * @name bullish#fetchTrades
+    * @description get the list of most recent trades for a particular symbol
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/trades
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-symbol-/trades
+    * @param {string} symbol unified symbol of the market to fetch trades for
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum amount of trades to fetch (max 100)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+    */
     public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1138,20 +482,18 @@ public partial class bullish : Exchange
         {
             await this.loadMarkets();
         }
-        int maxLimit = 100;
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        Int64 maxLimit = 100L;
+        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
+        bool? paginate = _tuple1.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchTrades", since, paramsPaginate);
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchTrades", symbol, since, limit, paramsPagination, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPagination, maxLimit);
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
-        object paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
+        Dictionary<string, object> paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate);
         if ((limit != null))
         {
             request["_pageSize"] = this.getClosestLimit(limit);
@@ -1176,50 +518,50 @@ public partial class bullish : Exchange
     }
 
     /**
-     * @method
-     * @name bullish#fetchMyTrades
-     * @description fetch all trades made by the user
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/trades
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] the latest time in ms to fetch trades for
-     * @param {string} [params.orderId] the order id to fetch trades for
-     * @param {string} [params.clientOrderId] the client order id to fetch trades for
-     * @param {string} [params.tradingAccountId] the trading account id to fetch trades for
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name bullish#fetchMyTrades
+    * @description fetch all trades made by the user
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/trades
+    * @param {string} [symbol] unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] the latest time in ms to fetch trades for
+    * @param {string} [params.orderId] the order id to fetch trades for
+    * @param {string} [params.clientOrderId] the client order id to fetch trades for
+    * @param {string} [params.tradingAccountId] the trading account id to fetch trades for
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "tradingAccountId", tradingAccountId },
-        };
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "tradingAccountId", tradingAccountId } };
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        string? clientOrderId = this.safeString(parameters, "clientOrderId");
-        List<object> response = null;
+        string clientOrderId = this.safeString(parameters, "clientOrderId");
         if ((clientOrderId != null))
         {
-            response = await this.privateGetV1TradesClientOrderIdClientOrderId(this.extend(request, parameters));
-        } else
+            List<object> response = await this.privateGetV1TradesClientOrderIdClientOrderId(this.extend(request, parameters));
+            return this.parseTrades(response, market, since, limit);
+        }
+        else
         {
-            (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-            bool? paginate = paginateparamsPaginateVariable.Item1;
-            IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+            (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+            bool? paginate = _tuple2.Item1;
+            IDictionary<string, object> paramsPaginate = _tuple2.Item2;
             if ((paginate == true))
             {
                 Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchMyTrades", since, paramsPaginate);
-                return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPagination, 100));
+                return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPagination, 100);
             }
-            object paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate);
+            Dictionary<string, object> paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate);
             if ((limit != null))
             {
                 request["_pageSize"] = this.getClosestLimit(limit);
@@ -1244,24 +586,24 @@ public partial class bullish : Exchange
             //         }, ...
             //     ]
             //
-            response = await this.privateGetV1HistoryTrades(this.extend(request, paramsSinceAndUntil));
+            List<object> response = await this.privateGetV1HistoryTrades(this.extend(request, paramsSinceAndUntil));
+            return this.parseTrades(response, market, since, limit);
         }
-        return this.parseTrades(response, market, since, limit);
     }
 
     /**
-     * @method
-     * @name bullish#fetchOrderTrades
-     * @description fetch all the trades made from a single order
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/trades
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.clientOrderId] the client order id to fetch trades for
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name bullish#fetchOrderTrades
+    * @description fetch all the trades made from a single order
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/trades
+    * @param {string} id order id
+    * @param {string} symbol unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.clientOrderId] the client order id to fetch trades for
+    * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchOrderTrades(string id, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1269,7 +611,7 @@ public partial class bullish : Exchange
         {
             await this.loadMarkets();
         }
-        string? clientOrderId = this.safeString(parameters, "clientOrderId");
+        string clientOrderId = this.safeString(parameters, "clientOrderId");
         Dictionary<string, object> orderIdParams = new Dictionary<string, object>() {};
         if ((clientOrderId == null))
         {
@@ -1329,60 +671,44 @@ public partial class bullish : Exchange
         //         }, ...
         //     ]
         //
-        string? marketId = this.safeString(trade, "symbol");
+        string marketId = this.safeString(trade, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = this.safeString(marketResolved, "symbol");
+        string symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeInteger(trade, "createdAtTimestamp");
-        string? price = this.safeString(trade, "price");
-        string? amount = this.safeString(trade, "quantity");
-        string? side = this.safeStringLower(trade, "side");
+        string price = this.safeString(trade, "price");
+        string amount = this.safeString(trade, "quantity");
+        string side = this.safeStringLower(trade, "side");
         bool? isTaker = this.safeBool(trade, "isTaker", false);
-        string? currency = this.safeString(marketResolved, "quote");
-        string? code = this.safeCurrencyCode(currency);
+        string currency = this.safeString(marketResolved, "quote");
+        string code = this.safeCurrencyCode(currency);
         double? feeCost = this.safeNumber(trade, "quoteFee");
-        Dictionary<string, object> fee = null;
+        IDictionary<string, object> fee = null;
         if ((feeCost != null))
         {
-            fee = new Dictionary<string, object>() {
-                { "currency", code },
-                { "cost", feeCost },
-            };
+            fee = new Dictionary<string, object>() { { "currency", code }, { "cost", feeCost } };
         }
-        string? takerOrMaker = null;
+        string takerOrMaker = null;
         if ((isTaker == true))
         {
             takerOrMaker = "taker";
-        } else
+        }
+        else
         {
             takerOrMaker = "maker";
         }
-        string? orderId = this.safeString(trade, "orderId");
-        return this.safeTrade(new Dictionary<string, object>() {
-            { "info", trade },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "symbol", symbol },
-            { "id", this.safeString(trade, "tradeId") },
-            { "order", orderId },
-            { "type", null },
-            { "takerOrMaker", takerOrMaker },
-            { "side", side },
-            { "price", price },
-            { "amount", amount },
-            { "cost", null },
-            { "fee", fee },
-        }, marketResolved);
+        string orderId = this.safeString(trade, "orderId");
+        return this.safeTrade(new Dictionary<string, object>() { { "info", trade }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "symbol", symbol }, { "id", this.safeString(trade, "tradeId") }, { "order", orderId }, { "type", null }, { "takerOrMaker", takerOrMaker }, { "side", side }, { "price", price }, { "amount", amount }, { "cost", null }, { "fee", fee } }, marketResolved);
     }
 
     /**
-     * @method
-     * @name bullish#fetchTicker
-     * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/tick
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name bullish#fetchTicker
+    * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/tick
+    * @param {string} symbol unified symbol of the market to fetch the ticker for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1391,9 +717,7 @@ public partial class bullish : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.publicGetV1MarketsSymbolTick(this.extend(request, parameters));
         //
         //     {
@@ -1436,7 +760,7 @@ public partial class bullish : Exchange
         return this.parseTicker(response, market);
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1476,45 +800,23 @@ public partial class bullish : Exchange
         //         ]
         //     }
         //
-        string? marketId = this.safeString(ticker, "symbol");
+        string marketId = this.safeString(ticker, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(ticker, "createdAtTimestamp");
-        return this.safeTicker(new Dictionary<string, object>() {
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "high", this.safeString(ticker, "high") },
-            { "low", this.safeString(ticker, "low") },
-            { "bid", this.safeString2(ticker, "bid", "bestBid") },
-            { "bidVolume", this.safeString(ticker, "bidVolume") },
-            { "ask", this.safeString2(ticker, "ask", "bestAsk") },
-            { "askVolume", this.safeString(ticker, "askVolume") },
-            { "vwap", this.safeString(ticker, "vwap") },
-            { "open", this.safeString(ticker, "open") },
-            { "close", this.safeString(ticker, "close") },
-            { "last", this.safeString(ticker, "last") },
-            { "previousClose", null },
-            { "change", this.safeString(ticker, "change") },
-            { "percentage", this.safeString(ticker, "percentage") },
-            { "average", this.safeString(ticker, "average") },
-            { "baseVolume", this.safeString(ticker, "baseVolume") },
-            { "quoteVolume", this.safeString(ticker, "quoteVolume") },
-            { "markPrice", this.safeString(ticker, "markPrice") },
-            { "info", ticker },
-        }, marketResolved);
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", this.safeString(ticker, "high") }, { "low", this.safeString(ticker, "low") }, { "bid", this.safeString2(ticker, "bid", "bestBid") }, { "bidVolume", this.safeString(ticker, "bidVolume") }, { "ask", this.safeString2(ticker, "ask", "bestAsk") }, { "askVolume", this.safeString(ticker, "askVolume") }, { "vwap", this.safeString(ticker, "vwap") }, { "open", this.safeString(ticker, "open") }, { "close", this.safeString(ticker, "close") }, { "last", this.safeString(ticker, "last") }, { "previousClose", null }, { "change", this.safeString(ticker, "change") }, { "percentage", this.safeString(ticker, "percentage") }, { "average", this.safeString(ticker, "average") }, { "baseVolume", this.safeString(ticker, "baseVolume") }, { "quoteVolume", this.safeString(ticker, "quoteVolume") }, { "markPrice", this.safeString(ticker, "markPrice") }, { "info", ticker } }, marketResolved);
     }
 
-    public async override Task<object> safeDeterministicCall(object method, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
+    public async override Task<List<T>> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (Int64?, object) maxRetriesparamsMaxRetriesVariable = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", 3);
-        Int64? maxRetries = maxRetriesparamsMaxRetriesVariable.Item1;
-        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)maxRetriesparamsMaxRetriesVariable.Item2);
-        if ((!(method is "fetchOHLCV")) && (!(method is "fetchFundingRateHistory")) && (!(method is "fetchTrades")))
+        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", 3);
+        Int64? maxRetries = _tuple3.Item1;
+        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple3.Item2);
+        if (((((method is not "fetchOHLCV")) && ((method is not "fetchFundingRateHistory"))) && ((method is not "fetchTrades"))))
         {
-            throw new NotSupported ((((this.id + " safeDeterministicCall() does not support the ") + (method)) + " method")) ;
+            throw new NotSupported((((this.id + " safeDeterministicCall() does not support the ") + ((string)method)) + " method"));
         }
-        Int64 errors = 0;
+        Int64? errors = 0L;
         Dictionary<string, object> paramsOmitted = this.omit(paramsMaxRetries, "until");
         // the exchange returns the most recent data, so we do not need to pass until into paginated calls
         // the correct util value will be calculated inside of the method
@@ -1524,89 +826,97 @@ public partial class bullish : Exchange
             {
                 if ((method is "fetchOHLCV"))
                 {
-                    return ccxt.BaseExchange.FromOHLCVList(await this.FetchOHLCV(symbol,timeframe, since, limit, paramsOmitted));
-                } else if ((method is "fetchFundingRateHistory"))
-                {
-                    return ccxt.BaseExchange.FromFundingRateHistoryList(await this.FetchFundingRateHistory(symbol, since, limit, paramsOmitted));
-                } else
-                {
-                    return ccxt.BaseExchange.FromTradeList(await this.FetchTrades(symbol, since, limit, paramsOmitted));
+                    if ((symbol == null))
+                    {
+                        throw new ArgumentsRequired((this.id + " market() requires a symbol argument"));
+                    }
+                    return await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsOmitted);
                 }
-            } catch(Exception e)
+                else if ((method is "fetchFundingRateHistory"))
+                {
+                    return await methodEndpoint(symbol, since, limit, paramsOmitted);
+                }
+                else
+                {
+                    if ((symbol == null))
+                    {
+                        throw new ArgumentsRequired((this.id + " market() requires a symbol argument"));
+                    }
+                    return await methodEndpoint(symbol, since, limit, paramsOmitted);
+                }
+            }
+            catch (Exception e)
             {
-                if (e is RateLimitExceeded)
+                if (((e) is RateLimitExceeded))
                 {
                     throw e;
                 }
-                errors = (errors + 1);
-                if (((maxRetries == null || errors > maxRetries)))
+                errors = ((errors ?? 0L) + 1L);
+                if ((errors > maxRetries))
                 {
                     throw e;
                 }
             }
         }
-        return new List<object>() {};
+        return new List<T>();
     }
 
     /**
-     * @method
-     * @name bullish#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/candle
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch (max 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest entry
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-     */
+    * @method
+    * @name bullish#fetchOHLCV
+    * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/candle
+    * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+    * @param {string} timeframe the length of time each candle represents
+    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [limit] the maximum amount of candles to fetch (max 100)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest entry
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+    */
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        string timeframeVar = timeframe;
-        timeframeVar ??= "1m";
+        timeframe ??= "1m";
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        int maxLimit = 100;
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        Int64 maxLimit = 100L;
+        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        bool? paginate = _tuple4.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "timeBucket", this.safeString(this.timeframes, timeframeVar, timeframeVar) },
-            { "_pageSize", maxLimit },
-        };
-        IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("createdAtDatetime[lte]", request, paramsPaginate);
-        Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "timeBucket", this.safeString(this.timeframes, timeframe, timeframe) }, { "_pageSize", maxLimit } };
+        IList<object> _tuple5 = this.handleUntilOption("createdAtDatetime[lte]", request, paramsPaginate);
+        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
+        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
         Int64? untilParam = this.safeInteger(requestUntil, "createdAtDatetime[lte]");
-        object until = null;
+        Int64? until = null;
         if ((untilParam != null))
         {
             until = untilParam;
         }
-        int duration = this.parseTimeframe(timeframeVar);
-        Int64 maxDelta = (((Int64)duration * maxLimit) * 1000);
+        Int64 duration = this.parseTimeframe(timeframe);
+        Int64 maxDelta = ((duration * maxLimit) * 1000L);
         Int64? startTime = since;
         // both of since and until are required
-        if ((since == null) && (untilParam == null))
+        if (((since == null) && (untilParam == null)))
         {
             Int64 now = this.milliseconds();
             until = now;
             startTime = (now - maxDelta);
-        } else if (((since == null)) && ((untilParam != null)))
+        }
+        else if ((((since == null)) && ((untilParam != null))))
         {
-            startTime = (untilParam - maxDelta);
-        } else if ((untilParam == null))
+            startTime = ((untilParam ?? 0L) - maxDelta);
+        }
+        else if ((untilParam == null))
         {
             until = this.sum(startTime, maxDelta);
         }
@@ -1627,58 +937,56 @@ public partial class bullish : Exchange
         //         }, ...
         //     ]
         //
-        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(this.toArray(response), market,timeframeVar, since, limit));
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(response, market, timeframe, since, limit));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
-        return new List<object> {this.safeInteger(ohlcv, "createdAtTimestamp"), this.safeNumber(ohlcv, "open"), this.safeNumber(ohlcv, "high"), this.safeNumber(ohlcv, "low"), this.safeNumber(ohlcv, "close"), this.safeNumber(ohlcv, "volume")};
+        return new List<object>() { this.safeInteger(ohlcv, "createdAtTimestamp"), this.safeNumber(ohlcv, "open"), this.safeNumber(ohlcv, "high"), this.safeNumber(ohlcv, "low"), this.safeNumber(ohlcv, "close"), this.safeNumber(ohlcv, "volume") };
     }
 
     /**
-     * @method
-     * @name bullish#fetchFundingRateHistory
-     * @description fetches historical funding rate prices
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-symbol-/funding-rate
-     * @param {string} symbol unified symbol of the market to fetch the funding rate history for
-     * @param {int} [since] not sent to exchange api, exchange api always returns the most recent data, only used to filter exchange response
-     * @param {int} [limit] the maximum amount of funding rate structures to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
-     */
+    * @method
+    * @name bullish#fetchFundingRateHistory
+    * @description fetches historical funding rate prices
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/markets/-symbol-/funding-rate
+    * @param {string} symbol unified symbol of the market to fetch the funding rate history for
+    * @param {int} [since] not sent to exchange api, exchange api always returns the most recent data, only used to filter exchange response
+    * @param {int} [limit] the maximum amount of funding rate structures to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+    */
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchFundingRateHistory() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        int maxLimit = 100;
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        Int64 maxLimit = 100L;
+        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        bool? paginate = _tuple6.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchFundingRateHistory", since, paramsPaginate);
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", symbol, since, limit, paramsPagination, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPagination, maxLimit);
         }
         Dictionary<string, object> market = this.market(symbol);
-        if (!(this.safeBool(market, "swap", false) == true))
+        if (!(((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true)))
         {
-            throw new BadRequest ((this.id + " fetchFundingRateHistory() supports swap markets only")) ;
+            throw new BadRequest((this.id + " fetchFundingRateHistory() supports swap markets only"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((limit != null))
         {
             request["_pageSize"] = this.getClosestLimit(limit);
         }
-        object paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate, "updatedAtDatetime[gte]", "updatedAtDatetime[lte]");
+        Dictionary<string, object> paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsPaginate, "updatedAtDatetime[gte]", "updatedAtDatetime[lte]");
         List<object> response = await this.publicGetV1HistoryMarketsSymbolFundingRate(this.extend(request, paramsSinceAndUntil));
         //
         //     [
@@ -1692,70 +1000,62 @@ public partial class bullish : Exchange
         //         }, ...
         //     ]
         //
-        List<object> rates = new List<object>() {};
-        IList<object> result = this.toArray(response);
-        for (int i = 0; i < (result?.Count ?? 0); i++)
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>();
+        List<object> result = response;
+        for (int i = 0; i < (result).Count; i++)
         {
-            object entry = result[i];
-            string? datetime = this.safeString(entry, "updatedAtDatetime");
-            rates.Add(new Dictionary<string, object>() {
-                { "info", entry },
-                { "symbol", symbol },
-                { "fundingRate", this.safeNumber(entry, "fundingRate") },
-                { "timestamp", this.parse8601(datetime) },
-                { "datetime", datetime },
-            });
+            IDictionary<string, object> entry = ((IDictionary<string, object>)result[i]);
+            string datetime = this.safeString(entry, "updatedAtDatetime");
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() { { "info", entry }, { "symbol", symbol }, { "fundingRate", this.safeNumber(entry, "fundingRate") }, { "timestamp", this.parse8601(datetime) }, { "datetime", datetime } }));
         }
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(this.toArray(this.sortBy(rates, "timestamp")), this.safeString(market, "symbol"), since, limit));
+        return this.filterBySymbolSinceLimit(this.sortBy(rates, "timestamp"), ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)), since, limit);
     }
 
     /**
-     * @method
-     * @name bullish#fetchOrders
-     * @description fetches information on multiple orders made by the user
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve (5, 25, 50, 100, default is 25)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest order to fetch
-     * @param {string} [params.tradingAccountId] the trading account id (mandatory parameter)
-     * @param {string} [params.orderId] the id of the order to fetch for
-     * @param {string} [params.clientOrderId] the client id of the order to fetch for
-     * @param {string} [params.status] filter by order status, 'OPEN', 'CANCELLED', 'CLOSED', 'REJECTED'
-     * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#fetchOrders
+    * @description fetches information on multiple orders made by the user
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
+    * @param {string} symbol unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve (5, 25, 50, 100, default is 25)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest order to fetch
+    * @param {string} [params.tradingAccountId] the trading account id (mandatory parameter)
+    * @param {string} [params.orderId] the id of the order to fetch for
+    * @param {string} [params.clientOrderId] the client id of the order to fetch for
+    * @param {string} [params.status] filter by order status, 'OPEN', 'CANCELLED', 'CLOSED', 'REJECTED'
+    * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
         bool? paginate = this.safeBool(parameters, "paginate", false);
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchOrders", since, parameters);
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallDynamic("fetchOrders", symbol, since, limit, paramsPagination, 100));
+            return await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPagination, 100);
         }
         IDictionary<string, object> market = null;
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "tradingAccountId", tradingAccountId },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "tradingAccountId", tradingAccountId } };
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        object paramsSinceAndUntil = this.handleSinceAndUntil(since, parameters);
+        Dictionary<string, object> paramsSinceAndUntil = this.handleSinceAndUntil(since, parameters);
         if ((limit != null))
         {
             request["_pageSize"] = this.getClosestLimit(limit);
         }
-        (string?, IDictionary<string, object>) methodResolvedparamsMethodVariable = this.handleOptionStringAndParams(paramsSinceAndUntil, "fetchOrders", "method", "privateGetV2HistoryOrders");
-        string? methodResolved = methodResolvedparamsMethodVariable.Item1;
-        IDictionary<string, object> paramsMethod = (methodResolvedparamsMethodVariable.Item2);
-        List<object> response = new List<object>() {};
+        (string?, IDictionary<string, object>) _tuple7 = this.handleOptionStringAndParams(paramsSinceAndUntil, "fetchOrders", "method", "privateGetV2HistoryOrders");
+        string methodResolved = _tuple7.Item1;
+        IDictionary<string, object> paramsMethod = _tuple7.Item2;
         if ((methodResolved == "privateGetV2Orders"))
         {
             //
@@ -1787,212 +1087,203 @@ public partial class bullish : Exchange
             //         }
             //     ]
             //
-            response = await this.privateGetV2Orders(this.extend(request, paramsMethod));
-        } else if ((methodResolved == "privateGetV2HistoryOrders"))
-        {
-            response = await this.privateGetV2HistoryOrders(this.extend(request, paramsMethod));
-        } else
-        {
-            throw new BadRequest ((this.id + " fetchOrders() method parameter must be either \"privateGetV2Orders\" or \"privateGetV2HistoryOrders\"")) ;
+            List<object> response = await this.privateGetV2Orders(this.extend(request, paramsMethod));
+            return this.parseOrders(response, market, since, limit);
         }
-        return this.parseOrders(response, market, since, limit);
+        else if ((methodResolved == "privateGetV2HistoryOrders"))
+        {
+            List<object> response = await this.privateGetV2HistoryOrders(this.extend(request, paramsMethod));
+            return this.parseOrders(response, market, since, limit);
+        }
+        else
+        {
+            throw new BadRequest((this.id + " fetchOrders() method parameter must be either \"privateGetV2Orders\" or \"privateGetV2HistoryOrders\""));
+        }
     }
 
     public virtual Dictionary<string, object> handlePaginationParams(string method, Int64? since = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 ninetyDays = ((((90L * 24L) * 60) * 60) * 1000);
+        Int64 ninetyDays = ((((90L * 24L) * 60L) * 60L) * 1000L);
         Int64 now = this.milliseconds();
         Int64 allowedSince = (now - ninetyDays);
-        if (((since != null)) && (((since == null || since < allowedSince))))
+        if ((((since != null)) && ((since < allowedSince))))
         {
-            throw new BadRequest ((((this.id + " ") + method) + "() only allows fetching entries up to 90 days in the past")) ;
+            throw new BadRequest((((this.id + " ") + method) + "() only allows fetching entries up to 90 days in the past"));
         }
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "paginate");
-        Dictionary<string, object> paramsExtended = this.extend(paramsOmitted, new Dictionary<string, object>() {
-            { "paginationDirection", "backward" },
-        });
+        Dictionary<string, object> paramsExtended = this.extend(paramsOmitted, new Dictionary<string, object>() { { "paginationDirection", "backward" } });
         Int64? until = this.safeInteger(paramsExtended, "until");
         if ((until == null))
         {
-            return this.extend(paramsExtended, new Dictionary<string, object>() {
-                { "until", now },
-            });
+            return this.extend(paramsExtended, new Dictionary<string, object>() { { "until", now } });
         }
         return paramsExtended;
     }
 
-    public virtual object handleSinceAndUntil(object since = null, object parameters = null, object sinceKey = null, object untilKey = null)
+    public virtual Dictionary<string, object> handleSinceAndUntil(Int64? since = null, IDictionary<string, object> parameters = null, string sinceKey = "createdAtDatetime[gte]", string untilKey = "createdAtDatetime[lte]")
     {
         parameters ??= new Dictionary<string, object>();
         sinceKey ??= "createdAtDatetime[gte]";
         untilKey ??= "createdAtDatetime[lte]";
         Int64? untilParam = this.safeInteger(parameters, "until");
-        object until = null;
+        Int64? until = null;
         if ((untilParam != null))
         {
             until = untilParam;
         }
-        bool sinceFromUntil = ((since == null)) && ((untilParam != null));
-        object paramsResult = sinceFromUntil ? this.omit(parameters, "until") : parameters;
-        if (((since != null)) || ((untilParam != null)))
+        bool sinceFromUntil = (((since == null)) && ((untilParam != null)));
+        Dictionary<string, object> timeParams = new Dictionary<string, object>() {};
+        if ((((since != null)) || ((untilParam != null))))
         {
-            Int64 timeDelta = ((((7L * 24L) * 60) * 60) * 1000); // 7 days
-            object sinceResolved = since;
-            if (((since == null)) && ((untilParam != null)))
+            Int64 timeDelta = ((((7L * 24L) * 60L) * 60L) * 1000L);
+            Int64? sinceResolved = since;
+            if ((((since == null)) && ((untilParam != null))))
             {
-                sinceResolved = (untilParam - timeDelta);
+                sinceResolved = ((untilParam ?? 0L) - timeDelta);
             }
-            if (((since != null)) && ((untilParam == null)))
+            if ((((since != null)) && ((untilParam == null))))
             {
                 Int64 now = this.milliseconds();
                 Int64 latestSince = (now - timeDelta);
-                if (isGreaterThan(since, latestSince))
+                if ((since > latestSince))
                 {
                     until = now;
-                } else
+                }
+                else
                 {
                     until = this.sum(since, timeDelta);
                 }
             }
-            ((IDictionary<string,object>)paramsResult)[(string)sinceKey] = this.iso8601(sinceResolved);
-            ((IDictionary<string,object>)paramsResult)[(string)untilKey] = this.iso8601(until);
+            timeParams[sinceKey] = this.iso8601(sinceResolved);
+            timeParams[untilKey] = this.iso8601(until);
         }
+        Dictionary<string, object> merged = this.extend(parameters, timeParams);
+        Dictionary<string, object> paramsResult = ((sinceFromUntil) ? this.omit(merged, "until") : merged);
         return paramsResult;
     }
 
-    public virtual object getClosestLimit(Int64? limit)
+    public virtual Int64? getClosestLimit(Int64? limit)
     {
-        int pageSize = 5;
+        Int64? pageSize = 5L;
         if ((limit == null))
         {
             return pageSize;
         }
-        if (((limit > 5)) && (((limit == null || limit < 26))))
+        if ((((limit > 5L)) && ((limit < 26L))))
         {
-            pageSize = 25;
-        } else if (((limit > 25)) && (((limit == null || limit < 51))))
+            pageSize = 25L;
+        }
+        else if ((((limit > 25L)) && ((limit < 51L))))
         {
-            pageSize = 50;
-        } else if ((limit > 50))
+            pageSize = 50L;
+        }
+        else if ((limit > 50L))
         {
-            pageSize = 100;
+            pageSize = 100L;
         }
         return pageSize;
     }
 
     /**
-     * @method
-     * @name bullish#fetchOpenOrders
-     * @description fetch all unfilled currently open orders
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} params.tradingAccountId the trading account id (mandatory parameter)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#fetchOpenOrders
+    * @description fetch all unfilled currently open orders
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
+    * @param {string} symbol unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} params.tradingAccountId the trading account id (mandatory parameter)
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", "OPEN" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "OPEN" } };
         return await this.FetchOrders(symbol, since, limit, this.extend(request, parameters));
     }
 
     /**
-     * @method
-     * @name bullish#fetchCanceledOrders
-     * @description fetches information on multiple canceled orders made by the user
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
-     * @param {string} symbol unified market symbol of the canceled orders
-     * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the max number of canceled orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.tradingAccountId] the trading account id (mandatory parameter)
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#fetchCanceledOrders
+    * @description fetches information on multiple canceled orders made by the user
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
+    * @param {string} symbol unified market symbol of the canceled orders
+    * @param {int} [since] timestamp in ms of the earliest order
+    * @param {int} [limit] the max number of canceled orders to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.tradingAccountId] the trading account id (mandatory parameter)
+    * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchCanceledOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", "CANCELLED" },
-            { "method", "privateGetV2Orders" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "CANCELLED" }, { "method", "privateGetV2Orders" } };
         return await this.FetchOrders(symbol, since, limit, this.extend(request, parameters));
     }
 
     /**
-     * @method
-     * @name bullish#fetchClosedOrders
-     * @description fetches information on multiple closed orders made by the user
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
-     * @param {string} symbol unified market symbol of the closed orders
-     * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the max number of closed orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} params.tradingAccountId the trading account id (mandatory parameter)
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#fetchClosedOrders
+    * @description fetches information on multiple closed orders made by the user
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--orders
+    * @param {string} symbol unified market symbol of the closed orders
+    * @param {int} [since] timestamp in ms of the earliest order
+    * @param {int} [limit] the max number of closed orders to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} params.tradingAccountId the trading account id (mandatory parameter)
+    * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", "CLOSED" },
-            { "method", "privateGetV2Orders" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "CLOSED" }, { "method", "privateGetV2Orders" } };
         return await this.FetchOrders(symbol, since, limit, this.extend(request, parameters));
     }
 
     /**
-     * @method
-     * @name bullish#fetchCanceledAndClosedOrders
-     * @description fetches information on multiple canceled orders made by the user
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
-     * @param {string} symbol unified market symbol of the closed orders
-     * @param {int} [since] timestamp in ms of the earliest order
-     * @param {int} [limit] the max number of closed orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.tradingAccountId] the trading account id (mandatory parameter)
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#fetchCanceledAndClosedOrders
+    * @description fetches information on multiple canceled orders made by the user
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--history
+    * @param {string} symbol unified market symbol of the closed orders
+    * @param {int} [since] timestamp in ms of the earliest order
+    * @param {int} [limit] the max number of closed orders to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.tradingAccountId] the trading account id (mandatory parameter)
+    * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchCanceledAndClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", "CLOSED" },
-            { "method", "privateGetV2HistoryOrders" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "CLOSED" }, { "method", "privateGetV2HistoryOrders" } };
         return await this.FetchOrders(symbol, since, limit, this.extend(request, parameters));
     }
 
     /**
-     * @method
-     * @name bullish#fetchOrder
-     * @description fetches information on an order made by the user
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v2/orders/-orderId-
-     * @param {string} id the order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.traidingAccountId] the trading account id (mandatory parameter)
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#fetchOrder
+    * @description fetches information on an order made by the user
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v2/orders/-orderId-
+    * @param {string} id the order id
+    * @param {string} [symbol] unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.traidingAccountId] the trading account id (mandatory parameter)
+    * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "orderId", id },
-            { "tradingAccountId", tradingAccountId },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "orderId", id }, { "tradingAccountId", tradingAccountId } };
         Dictionary<string, object> response = await this.privateGetV2OrdersOrderId(this.extend(request, parameters));
         //
         //     {
@@ -2025,68 +1316,61 @@ public partial class bullish : Exchange
     }
 
     /**
-     * @method
-     * @name bullish#createOrder
-     * @description create a trade order
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/orders
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit' or 'STOP_LIMIT' or 'POST_ONLY'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.clientOrderId] a custom client order id
-     * @param {float} [params.triggerPrice] the price at which a stop order is triggered at
-     * @param {string} [params.timeInForce] the time in force for the order, either 'GTC' (Good Till Cancelled) or 'IOC' (Immediate or Cancel), default is 'GTC'
-     * @param {bool} [params.allowBorrow] if true, the order will be allowed to borrow assets to fulfill the order (default is false)
-     * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
-     * @param {string} params.traidingAccountId the trading account id (mandatory parameter)
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#createOrder
+    * @description create a trade order
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/orders
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market' or 'limit' or 'STOP_LIMIT' or 'POST_ONLY'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.clientOrderId] a custom client order id
+    * @param {float} [params.triggerPrice] the price at which a stop order is triggered at
+    * @param {string} [params.timeInForce] the time in force for the order, either 'GTC' (Good Till Cancelled) or 'IOC' (Immediate or Cancel), default is 'GTC'
+    * @param {bool} [params.allowBorrow] if true, the order will be allowed to borrow assets to fulfill the order (default is false)
+    * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
+    * @param {string} params.traidingAccountId the trading account id (mandatory parameter)
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "commandType", "V3CreateOrder" },
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "side", side.ToUpper() },
-            { "quantity", this.amountToPrecision(symbol, amount) },
-            { "tradingAccountId", tradingAccountId },
-        };
-        bool isMarketOrder = (((type == "market")) || (type == "MARKET"));
-        IList<object> postOnlyparamsPostOnlyVariable = (IList<object>)this.handlePostOnly(isMarketOrder, (type == "POST_ONLY"), parameters);
-        bool postOnly = (bool)postOnlyparamsPostOnlyVariable[0];
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)postOnlyparamsPostOnlyVariable[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "commandType", "V3CreateOrder" }, { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", ((side)).ToUpper() }, { "quantity", this.amountToPrecision(symbol, amount) }, { "tradingAccountId", tradingAccountId } };
+        bool isMarketOrder = ((((type == "market")) || (type == "MARKET")));
+        IList<object> _tuple8 = this.handlePostOnly(isMarketOrder, (type == "POST_ONLY"), parameters);
+        bool? postOnly = ((bool?)_tuple8[0]);
+        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple8[1]);
         string orderType = type;
-        if (postOnly)
+        if ((postOnly == true))
         {
             orderType = "POST_ONLY";
         }
-        (string?, IDictionary<string, object>) timeInForceparamsTimeInForceRawVariable = this.handleOptionStringAndParams(paramsPostOnly, "createOrder", "timeInForce", "GTC");
-        string? timeInForce = timeInForceparamsTimeInForceRawVariable.Item1;
-        IDictionary<string, object> paramsTimeInForceRaw = (timeInForceparamsTimeInForceRawVariable.Item2); // is mandatory
-        Dictionary<string, object> paramsTimeInForce = this.extend(paramsTimeInForceRaw, new Dictionary<string, object>() {
-            { "timeInForce", timeInForce.ToUpper() },
-        });
-        if (!isMarketOrder)
+        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(paramsPostOnly, "createOrder", "timeInForce", "GTC");
+        string timeInForce = _tuple9.Item1;
+        IDictionary<string, object> paramsTimeInForceRaw = _tuple9.Item2;
+        Dictionary<string, object> paramsTimeInForce = this.extend(paramsTimeInForceRaw, new Dictionary<string, object>() { { "timeInForce", (timeInForce).ToUpper() } });
+        if (!(isMarketOrder))
         {
             request["price"] = this.priceToPrecision(symbol, price);
         }
-        string? triggerPrice = this.safeString(paramsTimeInForce, "triggerPrice");
+        string triggerPrice = this.safeString(paramsTimeInForce, "triggerPrice");
         if ((triggerPrice != null))
         {
             if (isMarketOrder)
             {
-                throw new NotSupported ((this.id + " createOrder() does not support market trigger orders")) ;
+                throw new NotSupported((this.id + " createOrder() does not support market trigger orders"));
             }
             request["stopPrice"] = this.priceToPrecision(symbol, triggerPrice);
             orderType = "STOP_LIMIT";
         }
-        Dictionary<string, object> paramsOmitted = ((triggerPrice != null)) ? this.omit(paramsTimeInForce, "triggerPrice") : paramsTimeInForce;
-        request["type"] = orderType.ToUpper();
+        Dictionary<string, object> paramsOmitted = ((((triggerPrice != null))) ? this.omit(paramsTimeInForce, "triggerPrice") : paramsTimeInForce);
+        request["type"] = (orderType).ToUpper();
         Dictionary<string, object> response = await this.privatePostV2Orders(this.extend(request, paramsOmitted));
         //
         //     {
@@ -2100,41 +1384,38 @@ public partial class bullish : Exchange
     }
 
     /**
-     * @method
-     * @name bullish#editOrder
-     * @description edit a trade limit order
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-amend
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market to create an order in
-     * @param {string} [type] 'limit' or 'POST_ONLY'
-     * @param {string} [side] not used by bullish editOrder
-     * @param {float} [amount] how much of the currency you want to trade in units of the base currency
-     * @param {float} [price] the price for the order, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.traidingAccountId] the trading account id (mandatory parameter)
-     * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
-     * @param {string} [params.clientOrderId] a unique identifier for the order, automatically generated if not sent
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#editOrder
+    * @description edit a trade limit order
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-amend
+    * @param {string} id order id
+    * @param {string} [symbol] unified symbol of the market to create an order in
+    * @param {string} [type] 'limit' or 'POST_ONLY'
+    * @param {string} [side] not used by bullish editOrder
+    * @param {float} [amount] how much of the currency you want to trade in units of the base currency
+    * @param {float} [price] the price for the order, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.traidingAccountId] the trading account id (mandatory parameter)
+    * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
+    * @param {string} [params.clientOrderId] a unique identifier for the order, automatically generated if not sent
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "commandType", "V1AmendOrder" },
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "tradingAccountId", tradingAccountId },
-        };
-        string? clientOrderId = this.safeString(parameters, "clientOrderId");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "commandType", "V1AmendOrder" }, { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "tradingAccountId", tradingAccountId } };
+        string clientOrderId = this.safeString(parameters, "clientOrderId");
         if ((clientOrderId == null))
         {
             request["orderId"] = id;
         }
         if ((type != null))
         {
-            request["type"] = type.ToUpper();
+            request["type"] = (type).ToUpper();
         }
         bool? postOnly = this.safeBool(parameters, "postOnly", false);
         if ((postOnly == true))
@@ -2149,39 +1430,35 @@ public partial class bullish : Exchange
         {
             request["price"] = this.priceToPrecision(symbol, price);
         }
-        IDictionary<string, object> paramsOmitted = postOnly == true ? this.omit(parameters, "postOnly") : parameters;
+        IDictionary<string, object> paramsOmitted = ((((postOnly == true))) ? this.omit(parameters, "postOnly") : parameters);
         Dictionary<string, object> response = await this.privatePostV2Command(this.extend(request, paramsOmitted));
         return this.parseOrder(response, market);
     }
 
     /**
-     * @method
-     * @name bullish#cancelOrder
-     * @description cancels an open order
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-cancellations
-     * @param {string} [id] order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} params.commandType the command type, default is 'V3CancelOrder' (mandatory parameter)
-     * @param {string} [params.traidingAccountId] the trading account id (mandatory parameter)
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#cancelOrder
+    * @description cancels an open order
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-cancellations
+    * @param {string} [id] order id
+    * @param {string} symbol unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} params.commandType the command type, default is 'V3CancelOrder' (mandatory parameter)
+    * @param {string} [params.traidingAccountId] the trading account id (mandatory parameter)
+    * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " cancelOrder() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "tradingAccountId", tradingAccountId },
-            { "commandType", this.safeString(parameters, "commandType", "V3CancelOrder") },
-            { "orderId", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "tradingAccountId", tradingAccountId }, { "commandType", this.safeString(parameters, "commandType", "V3CancelOrder") }, { "orderId", id } };
         Dictionary<string, object> response = await this.privatePostV2Command(this.extend(request, parameters));
         //
         //     {
@@ -2195,30 +1472,30 @@ public partial class bullish : Exchange
     }
 
     /**
-     * @method
-     * @name bullish#cancelAllOrders
-     * @description cancel all open orders in a market
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-cancellations
-     * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} params.traidingAccountId the trading account id (mandatory parameter)
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name bullish#cancelAllOrders
+    * @description cancel all open orders in a market
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v2/command-cancellations
+    * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} params.traidingAccountId the trading account id (mandatory parameter)
+    * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "tradingAccountId", tradingAccountId },
-        };
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "tradingAccountId", tradingAccountId } };
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
             request["commandType"] = "V1CancelAllOrdersByMarket";
-        } else
+        }
+        else
         {
             request["commandType"] = "V1CancelAllOrders";
         }
@@ -2229,11 +1506,11 @@ public partial class bullish : Exchange
         //         "requestId": "633900538459062272"
         //     }
         //
-        List<object> orders = new List<object>() {response};
+        List<object> orders = new List<object>() { response };
         return this.parseOrders(orders, market);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // fetchOrders, fetchOrder
@@ -2284,28 +1561,29 @@ public partial class bullish : Exchange
         //         "requestId": "633900538459062272"
         //     }
         //
-        string? marketId = this.safeString(order, "symbol");
-        Dictionary<string, object> marketResolved = this.safeMarket(((market == null)) ? marketId : null, market);
-        string? symbol = this.safeSymbol(marketId, marketResolved);
-        string? id = this.safeString(order, "orderId");
+        string marketId = this.safeString(order, "symbol");
+        string marketIdArg = ((((market == null))) ? marketId : null);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketIdArg, market);
+        string symbol = this.safeSymbol(marketId, marketResolved);
+        string id = this.safeString(order, "orderId");
         Int64? timestamp = this.safeInteger(order, "createdAtTimestamp");
-        string? type = this.safeString(order, "type");
-        string? side = this.safeStringLower(order, "side");
-        string? price = this.safeString(order, "price");
-        string? amount = this.safeString(order, "quantity");
-        string? filled = this.safeString(order, "quantityFilled");
-        string? status = this.parseOrderStatus(this.safeString(order, "status"));
-        if (status == "closed")
+        string type = this.safeString(order, "type");
+        string side = this.safeStringLower(order, "side");
+        string price = this.safeString(order, "price");
+        string amount = this.safeString(order, "quantity");
+        string filled = this.safeString(order, "quantityFilled");
+        string status = this.parseOrderStatus(this.safeString(order, "status"));
+        if ((status == "closed"))
         {
-            string? statusReason = this.safeString(order, "statusReason");
-            if (statusReason == "User cancelled")
+            string statusReason = this.safeString(order, "statusReason");
+            if ((statusReason == "User cancelled"))
             {
                 status = "canceled";
             }
         }
-        string? timeInForce = this.safeString(order, "timeInForce");
-        string? stopPrice = this.safeString(order, "stopPrice");
-        string? cost = this.safeString(order, "quoteAmount");
+        string timeInForce = this.safeString(order, "timeInForce");
+        string stopPrice = this.safeString(order, "stopPrice");
+        string cost = this.safeString(order, "quoteAmount");
         Dictionary<string, object> fee = new Dictionary<string, object>() {};
         double? quoteFee = this.safeNumber(order, "quoteFee");
         if ((quoteFee != null))
@@ -2313,73 +1591,42 @@ public partial class bullish : Exchange
             fee["cost"] = quoteFee;
             fee["currency"] = (marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null);
         }
-        string? average = this.safeString(order, "averageFillPrice");
-        return this.safeOrder(new Dictionary<string, object>() {
-            { "id", id },
-            { "clientOrderId", this.safeString(order, "clientOrderId") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "lastTradeTimestamp", null },
-            { "status", status },
-            { "symbol", symbol },
-            { "type", this.parseOrderType(type) },
-            { "timeInForce", timeInForce },
-            { "postOnly", type == "POST_ONLY" },
-            { "side", side },
-            { "price", price },
-            { "triggerPrice", stopPrice },
-            { "amount", amount },
-            { "filled", filled },
-            { "remaining", null },
-            { "cost", cost },
-            { "trades", null },
-            { "fee", fee },
-            { "info", order },
-            { "average", average },
-        }, marketResolved);
+        string average = this.safeString(order, "averageFillPrice");
+        return this.safeOrder(new Dictionary<string, object>() { { "id", id }, { "clientOrderId", this.safeString(order, "clientOrderId") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", null }, { "status", status }, { "symbol", symbol }, { "type", this.parseOrderType(type) }, { "timeInForce", timeInForce }, { "postOnly", (type == "POST_ONLY") }, { "side", side }, { "price", price }, { "triggerPrice", stopPrice }, { "amount", amount }, { "filled", filled }, { "remaining", null }, { "cost", cost }, { "trades", null }, { "fee", fee }, { "info", order }, { "average", average } }, marketResolved);
     }
 
-    public virtual string? parseOrderStatus(string? status)
+    public virtual string parseOrderStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "OPEN", "open" },
-            { "CLOSED", "closed" },
-            { "CANCELLED", "canceled" },
-            { "REJECTED", "rejected" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "OPEN", "open" }, { "CLOSED", "closed" }, { "CANCELLED", "canceled" }, { "REJECTED", "rejected" } };
         return this.safeString(statuses, status, status);
     }
 
-    public virtual string? parseOrderType(string? type)
+    public virtual string parseOrderType(string type)
     {
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "LMT", "limit" },
-            { "MKT", "market" },
-            { "POST_ONLY", "limit" },
-            { "STOP_LIMIT", "limit" },
-        };
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "LMT", "limit" }, { "MKT", "market" }, { "POST_ONLY", "limit" }, { "STOP_LIMIT", "limit" } };
         return this.safeString(types, type, type);
     }
 
     /**
-     * @method
-     * @name bullish#fetchDepositsWithdrawals
-     * @description fetch history of deposits and withdrawals
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/wallets/transactions
-     * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
-     * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
-     * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name bullish#fetchDepositsWithdrawals
+    * @description fetch history of deposits and withdrawals
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/wallets/transactions
+    * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+    * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+    * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<List<ccxt.Transaction>> FetchDepositsWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
+        await this.loadMarkets();
+        await this.handleToken();
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
-        Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
+        IList<object> _tuple10 = this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
+        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple10[0]);
+        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple10[1]);
         Int64? until = this.safeInteger(requestUntil, "createdAtDatetime[lte]");
         if ((until != null))
         {
@@ -2434,43 +1681,38 @@ public partial class bullish : Exchange
     }
 
     /**
-     * @method
-     * @name bullish#withdraw
-     * @description make a withdrawal
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v1/wallets/withdrawal
-     * @param {string} code unified currency code
-     * @param {float} amount the amount to withdraw
-     * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @param {string} params.timestamp the timestamp of the withdrawal request (mandatory)
-     * @param {string} params.nonce the nonce of the withdrawal request (mandatory)
-     * @param {string} params.network network for withdraw (mandatory)
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name bullish#withdraw
+    * @description make a withdrawal
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v1/wallets/withdrawal
+    * @param {string} code unified currency code
+    * @param {float} amount the amount to withdraw
+    * @param {string} address the address to withdraw to
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+    * @param {string} params.timestamp the timestamp of the withdrawal request (mandatory)
+    * @param {string} params.nonce the nonce of the withdrawal request (mandatory)
+    * @param {string} params.network network for withdraw (mandatory)
+    * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
+        await this.loadMarkets();
+        await this.handleToken();
         // todo check this method properly
         Dictionary<string, object> currency = this.currency(code);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "command", new Dictionary<string, object>() {
-                { "commandType", "V1Withdraw" },
-                { "destinationId", address },
-                { "symbol", (currency.ContainsKey("id") ? currency["id"] : null) },
-                { "quantity", this.currencyToPrecision(code, amount) },
-            } },
-        };
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
-        string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "command", new Dictionary<string, object>() { { "commandType", "V1Withdraw" }, { "destinationId", address }, { "symbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "quantity", this.currencyToPrecision(code, amount) } } } };
+        (string?, IDictionary<string, object>) _tuple11 = this.handleNetworkCodeAndParams(parameters);
+        string networkCode = _tuple11.Item1;
+        IDictionary<string, object> paramsNetworkCode = _tuple11.Item2;
         if ((networkCode != null))
         {
             request["network"] = this.networkCodeToId(networkCode, code);
-        } else
+        }
+        else
         {
-            throw new ArgumentsRequired ((this.id + " withdraw() requires a network parameter")) ;
+            throw new ArgumentsRequired((this.id + " withdraw() requires a network parameter"));
         }
         Dictionary<string, object> response = await this.privatePostV1WalletsWithdrawal(this.extend(request, paramsNetworkCode));
         //
@@ -2486,7 +1728,7 @@ public partial class bullish : Exchange
         return ccxt.BaseExchange.ToTransaction(this.parseTransaction(response, currency));
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         //     {
@@ -2513,118 +1755,86 @@ public partial class bullish : Exchange
         //         }
         //     }
         //
-        string? id = this.safeString(transaction, "custodyTransactionId");
-        string? type = this.safeString(transaction, "direction");
+        string id = this.safeString(transaction, "custodyTransactionId");
+        string type = this.safeString(transaction, "direction");
         Int64? timestamp = this.parse8601(this.safeString(transaction, "createdAtDateTime"));
         Int64? updated = this.parse8601(this.safeString(transaction, "updatedAtDateTime"));
-        string? network = this.safeString(transaction, "network");
+        string network = this.safeString(transaction, "network");
         IDictionary<string, object> transactionDetails = this.safeDict(transaction, "transactionDetails");
-        string? txid = this.safeString(transactionDetails, "blockchainTxId");
-        string? address = this.safeString(transactionDetails, "address");
+        string txid = this.safeString(transactionDetails, "blockchainTxId");
+        string address = this.safeString(transactionDetails, "address");
         double? amount = this.safeNumber(transaction, "quantity");
-        string? currencyId = this.safeString(transaction, "symbol");
-        string? code = this.safeCurrencyCode(currencyId, currency);
-        string? status = this.safeString(transaction, "status");
+        string currencyId = this.safeString(transaction, "symbol");
+        string code = this.safeCurrencyCode(currencyId, currency);
+        string status = this.safeString(transaction, "status");
         List<object> sources = this.safeList(transactionDetails, "sources", new List<object>() {});
         IDictionary<string, object> source = this.safeDict(sources, 0, new Dictionary<string, object>() {});
-        string? sourceAddress = this.safeString(source, "address");
-        Dictionary<string, object> fee = new Dictionary<string, object>() {
-            { "currency", null },
-            { "cost", null },
-            { "rate", null },
-        };
+        string sourceAddress = this.safeString(source, "address");
+        Dictionary<string, object> fee = new Dictionary<string, object>() { { "currency", null }, { "cost", null }, { "rate", null } };
         double? feeCost = this.safeNumber(transaction, "fee");
         if ((feeCost != null))
         {
             fee["cost"] = feeCost;
             fee["currency"] = code;
         }
-        return new Dictionary<string, object>() {
-            { "id", id },
-            { "txid", txid },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "network", this.networkIdToCode(network, code) },
-            { "addressFrom", sourceAddress },
-            { "address", address },
-            { "addressTo", address },
-            { "amount", amount },
-            { "type", this.parseTransactionType(type) },
-            { "currency", code },
-            { "status", this.parseTransactionStatus(status) },
-            { "updated", updated },
-            { "tagFrom", null },
-            { "tag", null },
-            { "tagTo", null },
-            { "comment", null },
-            { "internal", null },
-            { "fee", fee },
-            { "info", transaction },
-        };
+        return new Dictionary<string, object>() { { "id", id }, { "txid", txid }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "network", this.networkIdToCode(network, code) }, { "addressFrom", sourceAddress }, { "address", address }, { "addressTo", address }, { "amount", amount }, { "type", this.parseTransactionType(type) }, { "currency", code }, { "status", this.parseTransactionStatus(status) }, { "updated", updated }, { "tagFrom", null }, { "tag", null }, { "tagTo", null }, { "comment", null }, { "internal", null }, { "fee", fee }, { "info", transaction } };
     }
 
-    public virtual string? parseTransactionType(string? type)
+    public virtual string parseTransactionType(string type)
     {
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "DEPOSIT", "deposit" },
-            { "WITHDRAW", "withdrawal" },
-        };
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "DEPOSIT", "deposit" }, { "WITHDRAW", "withdrawal" } };
         return this.safeString(types, type, type);
     }
 
-    public virtual string? parseTransactionStatus(string? status)
+    public virtual string parseTransactionStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "COMPLETE", "ok" },
-            { "FAILED", "failed" },
-            { "PENDING", "pending" },
-            { "CANCELLED", "canceled" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "COMPLETE", "ok" }, { "FAILED", "failed" }, { "PENDING", "pending" }, { "CANCELLED", "canceled" } };
         return this.safeString(statuses, status, status);
     }
 
-    public async virtual Task<string?> loadAccount(object parameters = null)
+    public async virtual Task<string> loadAccount(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) tradingAccountIdOptionparamsTradingAccountIdVariable = this.handleOptionStringAndParams(parameters, "loadAccount", "tradingAccountId");
-        string? tradingAccountIdOption = tradingAccountIdOptionparamsTradingAccountIdVariable.Item1;
-        IDictionary<string, object> paramsTradingAccountId = (tradingAccountIdOptionparamsTradingAccountIdVariable.Item2);
-        string? tradingAccountId = tradingAccountIdOption;
+        (string?, IDictionary<string, object>) _tuple12 = this.handleOptionStringAndParams(parameters, "loadAccount", "tradingAccountId");
+        string tradingAccountIdOption = _tuple12.Item1;
+        IDictionary<string, object> paramsTradingAccountId = _tuple12.Item2;
+        string tradingAccountId = tradingAccountIdOption;
         if ((tradingAccountId == null))
         {
             List<object> response = await this.privateGetV1AccountsTradingAccounts(paramsTradingAccountId);
-            IList<object> accounts = this.toArray(response);
-            for (int i = 0; i < (accounts?.Count ?? 0); i++)
+            List<object> accounts = response;
+            for (int i = 0; i < (accounts).Count; i++)
             {
                 IDictionary<string, object> account = this.safeDict(accounts, i);
-                string? name = this.safeString(account, "tradingAccountName");
-                if (name == "Primary Account")
+                string name = this.safeString(account, "tradingAccountName");
+                if ((name == "Primary Account"))
                 {
                     tradingAccountId = this.safeString(account, "tradingAccountId");
                     break;
                 }
             }
         }
-        if ((tradingAccountId == null))
+        if ((tradingAccountId != null))
         {
-            throw new ArgumentsRequired ((this.id + " loadAccount() requires a tradingAccountId parameter in options[\"tradingAccountId\"] or params[\"tradingAccountId\"], fetchAccounts() was not able to find the Primary account")) ;
+            this.options["tradingAccountId"] = tradingAccountId;
+            return this.safeString(this.options, "tradingAccountId");
         }
-        this.options["tradingAccountId"] = tradingAccountId;
-        return this.safeString(this.options, "tradingAccountId");
+        throw new ArgumentsRequired((this.id + " loadAccount() requires a tradingAccountId parameter in options[\"tradingAccountId\"] or params[\"tradingAccountId\"], fetchAccounts() was not able to find the Primary account"));
     }
 
     /**
-     * @method
-     * @name bullish#fetchAccounts
-     * @description fetch all the accounts associated with a profile
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--trading-accounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
-     */
+    * @method
+    * @name bullish#fetchAccounts
+    * @description fetch all the accounts associated with a profile
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#tag--trading-accounts
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
+    */
     public async override Task<List<ccxt.Account>> FetchAccounts(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
+        await this.loadMarkets();
+        await this.handleToken();
         List<object> response = await this.privateGetV1AccountsTradingAccounts(parameters);
         //
         //     [
@@ -2705,37 +1915,31 @@ public partial class bullish : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToAccountList(this.parseAccounts(response, parameters));
+        return this.parseAccounts(response, parameters);
     }
 
-    public override object parseAccount(object account)
+    public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
     {
-        return new Dictionary<string, object>() {
-            { "id", this.safeString(account, "tradingAccountId") },
-            { "type", null },
-            { "code", null },
-            { "info", account },
-        };
+        return new Dictionary<string, object>() { { "id", this.safeString(account, "tradingAccountId") }, { "type", null }, { "code", null }, { "info", account } };
     }
 
     /**
-     * @method
-     * @name bullish#fetchDepositAddress
-     * @description fetch the deposit address for a currency associated with this account
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/wallets/deposit-instructions/crypto/-symbol-
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.network] network for deposit address
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
-     */
+    * @method
+    * @name bullish#fetchDepositAddress
+    * @description fetch the deposit address for a currency associated with this account
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/wallets/deposit-instructions/crypto/-symbol-
+    * @param {string} code unified currency code
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.network] network for deposit address
+    * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
+    */
     public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
+        await this.loadMarkets();
+        await this.handleToken();
         Dictionary<string, object> currency = this.currency(code);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (currency.ContainsKey("id") ? currency["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
         List<object> response = await this.privateGetV1WalletsDepositInstructionsCryptoSymbol(this.extend(request, parameters));
         //
         //     [
@@ -2746,29 +1950,29 @@ public partial class bullish : Exchange
         //         }
         //     ]
         //
-        IList<object> safeResponse = this.toArray(response);
-        int length = (safeResponse?.Count ?? 0);
+        List<object> safeResponse = response;
+        Int64 length = (safeResponse).Count;
         IDictionary<string, object> data = this.safeDict(safeResponse, 0, new Dictionary<string, object>() {});
-        (string?, object) networkAndParams = this.handleNetworkCodeAndParams(parameters);
-        string? networkParam = networkAndParams.Item1;
+        (string?, IDictionary<string, object>) networkAndParams = this.handleNetworkCodeAndParams(parameters);
+        string networkParam = networkAndParams.Item1;
         bool networkDefinedByUser = (networkParam != null);
-        string? network = networkParam;
-        if ((length > 1) || (networkDefinedByUser))
+        string network = networkParam;
+        if ((((length > 1L)) || (networkDefinedByUser)))
         {
             // some currencies have multiple networks
             if ((network == null))
             {
                 // use default network if not specified and multiple are available
-                network = this.safeString(this.safeDict(this.options, "defaultNetworks", new Dictionary<string, object>() {}), code, this.safeString(this.options, "defaultNetwork"));
+                network = this.safeString((this.options != null && this.options.ContainsKey("defaultNetworks") ? this.options["defaultNetworks"] : null), code, this.safeString(this.options, "defaultNetwork"));
             }
             if ((network != null))
             {
                 // find the entry that matches the network or return first entry if not found and user did not specify a network
-                for (int i = 0; i < (safeResponse?.Count ?? 0); i++)
+                for (int i = 0; i < (safeResponse).Count; i++)
                 {
                     IDictionary<string, object> entry = this.safeDict(safeResponse, i, new Dictionary<string, object>() {});
-                    string? networkId = this.safeString(entry, "network");
-                    string? networkCode = this.networkIdToCode(networkId, code);
+                    string networkId = this.safeString(entry, "network");
+                    string networkCode = this.networkIdToCode(networkId, code);
                     if ((network == networkCode))
                     {
                         data = entry;
@@ -2777,56 +1981,50 @@ public partial class bullish : Exchange
                 }
                 if (networkDefinedByUser)
                 {
-                    data = new Dictionary<string, object>() {}; // return an empty structure if the user-defined network was not found
+                    data = new Dictionary<string, object>() {};
                 }
             }
         }
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(data, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(this.extend(new Dictionary<string, object>() {}, data), currency));
     }
 
-    public override Dictionary<string, object> parseDepositAddress(object depositAddress, Dictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
     {
-        string? id = this.safeString(depositAddress, "symbol");
-        string? network = this.safeString(depositAddress, "network");
-        string? code = this.safeCurrencyCode(id, currency);
-        return new Dictionary<string, object>() {
-            { "info", depositAddress },
-            { "currency", code },
-            { "network", this.networkIdToCode(network, code) },
-            { "address", this.safeString(depositAddress, "address") },
-            { "tag", null },
-        };
+        string id = this.safeString(depositAddress, "symbol");
+        string network = this.safeString(depositAddress, "network");
+        string code = this.safeCurrencyCode(id, currency);
+        return new Dictionary<string, object>() { { "info", depositAddress }, { "currency", code }, { "network", this.networkIdToCode(network, code) }, { "address", this.safeString(depositAddress, "address") }, { "tag", null } };
     }
 
     /**
-     * @method
-     * @name bullish#fetchBalance
-     * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/accounts/asset
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/accounts/asset/-symbol-
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} params.tradingAccountId the trading account id (mandatory parameter)
-     * @param {string} [params.code] unified currency code, default is undefined
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
-     */
+    * @method
+    * @name bullish#fetchBalance
+    * @description query for balance and get the amount of funds available for trading or funds locked in orders
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/accounts/asset
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/accounts/asset/-symbol-
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} params.tradingAccountId the trading account id (mandatory parameter)
+    * @param {string} [params.code] unified currency code, default is undefined
+    * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+    */
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "tradingAccountId", tradingAccountId },
-        };
-        object response = null;
-        string? code = this.safeString(parameters, "code");
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "tradingAccountId", tradingAccountId } };
+        string code = this.safeString(parameters, "code");
         if ((code != null))
         {
-            request["symbol"] = getValue(this.currency(code), "id");
-            response = await this.privateGetV1AccountsAssetSymbol(this.extend(request, parameters));
-            return ccxt.BaseExchange.ToBalances(this.parseBalanceForSingleCurrency(response,code));
-        } else
+            Dictionary<string, object> currency = this.currency(code);
+            request["symbol"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
+            Dictionary<string, object> response = await this.privateGetV1AccountsAssetSymbol(this.extend(request, parameters));
+            return ccxt.BaseExchange.ToBalances(this.parseBalanceForSingleCurrency(response, code));
+        }
+        else
         {
-            response = await this.privateGetV1AccountsAsset(this.extend(request, parameters));
+            List<object> response = await this.privateGetV1AccountsAsset(this.extend(request, parameters));
             //
             //     [
             //         {
@@ -2847,58 +2045,53 @@ public partial class bullish : Exchange
         }
     }
 
-    public virtual object parseBalanceForSingleCurrency(object response, string code)
+    public virtual Dictionary<string, object> parseBalanceForSingleCurrency(IDictionary<string, object> response, string code)
     {
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         Dictionary<string, object> account = this.account();
         account["free"] = this.safeString(response, "availableQuantity");
         account["used"] = this.safeString(response, "lockedQuantity");
-        result[(string)code] = account;
+        result[code] = account;
         return this.safeBalance(result);
     }
 
-    public virtual Dictionary<string, object> parseBalanceList(object response)
+    public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
-        IList<object> rows = this.toArray(response);
-        for (int i = 0; i < (rows?.Count ?? 0); i++)
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
+        IList<object> rows = response;
+        for (int i = 0; i < (rows).Count; i++)
         {
             IDictionary<string, object> balance = this.safeDict(rows, i);
-            string? symbol = this.safeString(balance, "assetSymbol");
-            string? code = this.safeCurrencyCode(symbol);
+            string symbol = this.safeString(balance, "assetSymbol");
+            string code = this.safeCurrencyCode(symbol);
             Dictionary<string, object> account = this.account();
             account["total"] = this.safeString(balance, "availableQuantity");
             account["used"] = this.safeString(balance, "lockedQuantity");
             if ((code != null))
             {
-                result[(string)code] = account;
+                result[code] = account;
             }
         }
         return this.safeBalance(result);
     }
 
     /**
-     * @method
-     * @name bullish#fetchPositions
-     * @description fetch all open positions
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/derivatives-positions
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} params.tradingAccountId the trading account id
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
-     */
+    * @method
+    * @name bullish#fetchPositions
+    * @description fetch all open positions
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/derivatives-positions
+    * @param {string[]|undefined} symbols list of unified market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} params.tradingAccountId the trading account id
+    * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+    */
     public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "tradingAccountId", tradingAccountId },
-        };
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "tradingAccountId", tradingAccountId } };
         List<object> response = await this.privateGetV1DerivativesPositions(this.extend(request, parameters));
         //
         //     [
@@ -2921,10 +2114,10 @@ public partial class bullish : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToPositionList(this.filterByArrayPositions(this.parsePositions(response, this.toArray(symbols)), "symbol", symbols));
+        return ccxt.BaseExchange.ToPositionList(this.filterByArrayPositions(this.parsePositions(response, symbols), "symbol", symbols));
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         //
         //     [
@@ -2948,96 +2141,62 @@ public partial class bullish : Exchange
         //     ]
         //
         Dictionary<string, object> marketResolved = this.safeMarket(this.safeString(position, "symbol"), market);
-        string? symbol = this.safeString(marketResolved, "symbol");
+        string symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeInteger(position, "createdAtTimestamp");
-        string? side = this.safeString(position, "side");
-        return this.safePosition(new Dictionary<string, object>() {
-            { "info", position },
-            { "id", null },
-            { "symbol", symbol },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "lastUpdateTimestamp", this.safeInteger(position, "updatedAtTimestamp") },
-            { "hedged", null },
-            { "side", this.parsePositionSide(side) },
-            { "contracts", this.safeNumber(position, "quantity") },
-            { "contractSize", null },
-            { "entryPrice", null },
-            { "markPrice", null },
-            { "lastPrice", null },
-            { "notional", this.safeNumber(position, "notional") },
-            { "leverage", null },
-            { "collateral", null },
-            { "initialMargin", null },
-            { "initialMarginPercentage", null },
-            { "maintenanceMargin", null },
-            { "maintenanceMarginPercentage", null },
-            { "unrealizedPnl", null },
-            { "liquidationPrice", null },
-            { "marginMode", null },
-            { "marginRatio", null },
-            { "percentage", null },
-            { "stopLossPrice", null },
-            { "takeProfitPrice", null },
-        });
+        string side = this.safeString(position, "side");
+        return this.safePosition(new Dictionary<string, object>() { { "info", position }, { "id", null }, { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastUpdateTimestamp", this.safeInteger(position, "updatedAtTimestamp") }, { "hedged", null }, { "side", this.parsePositionSide(side) }, { "contracts", this.safeNumber(position, "quantity") }, { "contractSize", null }, { "entryPrice", null }, { "markPrice", null }, { "lastPrice", null }, { "notional", this.safeNumber(position, "notional") }, { "leverage", null }, { "collateral", null }, { "initialMargin", null }, { "initialMarginPercentage", null }, { "maintenanceMargin", null }, { "maintenanceMarginPercentage", null }, { "unrealizedPnl", null }, { "liquidationPrice", null }, { "marginMode", null }, { "marginRatio", null }, { "percentage", null }, { "stopLossPrice", null }, { "takeProfitPrice", null } });
     }
 
-    public virtual string? parsePositionSide(string? side)
+    public virtual string parsePositionSide(string side)
     {
-        Dictionary<string, object> sides = new Dictionary<string, object>() {
-            { "BUY", "long" },
-            { "SELL", "short" },
-        };
+        Dictionary<string, object> sides = new Dictionary<string, object>() { { "BUY", "long" }, { "SELL", "short" } };
         return this.safeString(sides, side, side);
     }
 
     /**
-     * @method
-     * @name bullish#fetchTransfers
-     * @description fetch a history of internal transfers made on an account
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/transfer
-     * @param {string} code unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
-     * @param {int} [limit] the maximum number of transfer structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} params.until the latest time in ms to fetch transfers for (default time now)
-     * @param {string} params.tradingAccountId the trading account id
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
-     */
+    * @method
+    * @name bullish#fetchTransfers
+    * @description fetch a history of internal transfers made on an account
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/transfer
+    * @param {string} code unified currency code of the currency transferred
+    * @param {int} [since] the earliest time in ms to fetch transfers for
+    * @param {int} [limit] the maximum number of transfer structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} params.until the latest time in ms to fetch transfers for (default time now)
+    * @param {string} params.tradingAccountId the trading account id
+    * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
+    */
     public async override Task<List<ccxt.TransferEntry>> FetchTransfers(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
-        int maxLimit = 100;
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
+        Int64 maxLimit = 100L;
+        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
+        bool? paginate = _tuple13.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple13.Item2;
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchTransfers", since, paramsPaginate);
-            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallDynamic("fetchTransfers", code, since, limit, paramsPagination, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPagination, maxLimit);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "tradingAccountId", tradingAccountId },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "tradingAccountId", tradingAccountId } };
         IDictionary<string, object> currency = null;
         if ((code != null))
         {
             currency = this.currency(code);
-            request["assetSymbol"] = (currency.ContainsKey("id") ? currency["id"] : null);
+            request["assetSymbol"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
         }
         Int64? until = this.safeInteger(paramsPaginate, "until");
         // since and until are mandatory for this endpoint, set until to now if both are undefined
-        bool untilMissing = ((since == null)) && ((until == null));
+        bool untilMissing = (((since == null)) && ((until == null)));
         IDictionary<string, object> paramsUntil = paramsPaginate;
         if (untilMissing)
         {
-            paramsUntil = this.extend(paramsPaginate, new Dictionary<string, object>() {
-                { "until", this.milliseconds() },
-            });
+            paramsUntil = this.extend(paramsPaginate, new Dictionary<string, object>() { { "until", this.milliseconds() } });
         }
-        object paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsUntil);
+        Dictionary<string, object> paramsSinceAndUntil = this.handleSinceAndUntil(since, paramsUntil);
         if ((limit != null))
         {
             request["_pageSize"] = this.getClosestLimit(limit);
@@ -3059,34 +2218,29 @@ public partial class bullish : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToTransferEntryList(this.parseTransfers(response, currency, since, limit));
+        return this.parseTransfers(response, currency, since, limit);
     }
 
     /**
-     * @method
-     * @name bullish#transfer
-     * @description transfer currency internally between wallets on the same account
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v1/command-commandType-V1TransferAsset
-     * @param {string} code unified currency codeåå
-     * @param {float} amount amount to transfer
-     * @param {string} fromAccount account ID to transfer from
-     * @param {string} toAccount account ID to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
-     */
+    * @method
+    * @name bullish#transfer
+    * @description transfer currency internally between wallets on the same account
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#post-/v1/command-commandType-V1TransferAsset
+    * @param {string} code unified currency codeåå
+    * @param {float} amount amount to transfer
+    * @param {string} fromAccount account ID to transfer from
+    * @param {string} toAccount account ID to transfer to
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+    */
     public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
+        await this.loadMarkets();
+        await this.handleToken();
         // todo check this method properly
         Dictionary<string, object> currency = this.currency(code);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "commandType", "V2TransferAsset" },
-            { "assetSymbol", (currency.ContainsKey("id") ? currency["id"] : null) },
-            { "quantity", this.currencyToPrecision(code, amount) },
-            { "fromTradingAccountId", fromAccount },
-            { "toTradingAccountId", toAccount },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "commandType", "V2TransferAsset" }, { "assetSymbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "quantity", this.currencyToPrecision(code, amount) }, { "fromTradingAccountId", fromAccount }, { "toTradingAccountId", toAccount } };
         Dictionary<string, object> response = await this.privatePostV2Command(this.extend(request, parameters));
         //
         //     {
@@ -3104,10 +2258,10 @@ public partial class bullish : Exchange
             transfer["amount"] = amount;
             transfer["currency"] = code;
         }
-        return ccxt.BaseExchange.ToTransferEntry(transfer);
+        return new ccxt.TransferEntry(transfer);
     }
 
-    public override Dictionary<string, object> parseTransfer(object transfer, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
     {
         //
         // fetchTransfers
@@ -3131,69 +2285,52 @@ public partial class bullish : Exchange
         //     }
         //
         Int64? timestamp = this.safeInteger(transfer, "createdAtTimestamp");
-        string? currencyId = this.safeString(transfer, "assetSymbol");
-        string? status = this.safeString(transfer, "status");
+        string currencyId = this.safeString(transfer, "assetSymbol");
+        string status = this.safeString(transfer, "status");
         if ((status == null))
         {
             status = this.safeString(transfer, "message");
         }
-        return new Dictionary<string, object>() {
-            { "id", this.safeString(transfer, "requestId") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "currency", this.safeCurrencyCode(currencyId, currency) },
-            { "amount", this.safeNumber(transfer, "quantity") },
-            { "fromAccount", this.safeString(transfer, "fromTradingAccountId") },
-            { "toAccount", this.safeString(transfer, "toTradingAccountId") },
-            { "status", this.parseTransferStatus(status) },
-            { "info", transfer },
-        };
+        return new Dictionary<string, object>() { { "id", this.safeString(transfer, "requestId") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "currency", this.safeCurrencyCode(currencyId, currency) }, { "amount", this.safeNumber(transfer, "quantity") }, { "fromAccount", this.safeString(transfer, "fromTradingAccountId") }, { "toAccount", this.safeString(transfer, "toTradingAccountId") }, { "status", this.parseTransferStatus(status) }, { "info", transfer } };
     }
 
-    public virtual string? parseTransferStatus(string? status)
+    public virtual string parseTransferStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "CLOSED", "ok" },
-            { "OPEN", "pending" },
-            { "REJECTED", "failed" },
-            { "Command acknowledged - TransferAsset", "ok" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "CLOSED", "ok" }, { "OPEN", "pending" }, { "REJECTED", "failed" }, { "Command acknowledged - TransferAsset", "ok" } };
         return this.safeString(statuses, status, status);
     }
 
     /**
-     * @method
-     * @name bullish#fetchBorrowRateHistory
-     * @description retrieves a history of a currencies borrow interest rate at specific time slots
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/borrow-interest
-     * @param {string} code unified currency code
-     * @param {int} [since] timestamp for the earliest borrow rate
-     * @param {int} [limit] the maximum number of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure} to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} params.until the latest time in ms to fetch entries for
-     * @param {string} params.tradingAccountId the trading account id
-     * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
-     */
-    public async virtual Task<List<Dictionary<string, object>>> FetchBorrowRateHistory(string code, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
+    * @method
+    * @name bullish#fetchBorrowRateHistory
+    * @description retrieves a history of a currencies borrow interest rate at specific time slots
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/history/borrow-interest
+    * @param {string} code unified currency code
+    * @param {int} [since] timestamp for the earliest borrow rate
+    * @param {int} [limit] the maximum number of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure} to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} params.until the latest time in ms to fetch entries for
+    * @param {string} params.tradingAccountId the trading account id
+    * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
+    */
+    public async virtual Task<List<Dictionary<string, object>>> FetchBorrowRateHistory(string code, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await Task.WhenAll(new Task[] {this.loadMarkets(), this.handleToken()});
-        string? tradingAccountId = await this.loadAccount(parameters);
+        await this.loadMarkets();
+        await this.handleToken();
+        string tradingAccountId = await this.loadAccount(parameters);
         Dictionary<string, object> currency = this.currency(code);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "assetSymbol", (currency.ContainsKey("id") ? currency["id"] : null) },
-            { "tradingAccountId", tradingAccountId },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "assetSymbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "tradingAccountId", tradingAccountId } };
         Int64 now = this.milliseconds();
         Int64? startTimestamp = since;
-        IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
-        Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
+        IList<object> _tuple14 = this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
+        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
+        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
         Int64? until = this.safeInteger(requestUntil, "createdAtDatetime[lte]");
         // current endpoint requires both since and until parameters
         if ((since == null))
         {
-            startTimestamp = (now - ((((1000L * 60L) * 60) * 24) * 90)); // Only the last 90 days of data is available for querying
+            startTimestamp = (now - ((((1000L * 60L) * 60L) * 24L) * 90L));
         }
         if ((until == null))
         {
@@ -3214,7 +2351,7 @@ public partial class bullish : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToDictList(this.parseBorrowRateHistory(response,code, since, limit));
+        return this.parseBorrowRateHistory(response, code, since, limit);
     }
 
     public override Dictionary<string, object> parseBorrowRate(object info, Dictionary<string, object> currency = null)
@@ -3230,31 +2367,24 @@ public partial class bullish : Exchange
         //     }
         //
         Int64? timestamp = this.safeInteger(info, "createdAtTimestamp");
-        string? currencyId = this.safeString(info, "assetSymbol");
-        return new Dictionary<string, object>() {
-            { "currency", this.safeCurrencyCode(currencyId, currency) },
-            { "rate", this.safeNumber(info, "borrowedQuantity") },
-            { "period", 86400000 },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "info", info },
-        };
+        string currencyId = this.safeString(info, "assetSymbol");
+        return new Dictionary<string, object>() { { "currency", this.safeCurrencyCode(currencyId, currency) }, { "rate", this.safeNumber(info, "borrowedQuantity") }, { "period", 86400000 }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "info", info } };
     }
 
     public virtual Int64? getTimestamp()
     {
-        return ((Int64?)((object)((this.milliseconds() - this.safeInteger(this.options, "timeDifference", 0)))));
+        return (this.milliseconds() - (this.safeInteger(this.options, "timeDifference", 0) ?? 0L));
     }
 
     /**
-     * @method
-     * @name bullish#fetchOpenInterest
-     * @description fetches the open interest of a specific market
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/tick
-     * @param {string} symbol unified symbol of the market to fetch the open interest for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name bullish#fetchOpenInterest
+    * @description fetches the open interest of a specific market
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/tick
+    * @param {string} symbol unified symbol of the market to fetch the open interest for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.OpenInterest> FetchOpenInterest(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3263,9 +2393,7 @@ public partial class bullish : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.publicGetV1MarketsSymbolTick(this.extend(request, parameters));
         //
         //     {
@@ -3305,7 +2433,7 @@ public partial class bullish : Exchange
         //         ]
         //     }
         //
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(response, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(response, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -3348,62 +2476,45 @@ public partial class bullish : Exchange
         //         ]
         //     }
         //
-        string? openInterest = this.safeString(interest, "openInterest");
-        return this.safeOpenInterest(new Dictionary<string, object>() {
-            { "info", interest },
-            { "symbol", this.safeString(market, "symbol") },
-            { "openInterestAmount", openInterest },
-            { "openInterestValue", null },
-            { "timestamp", this.safeString(interest, "createdAtTimestamp") },
-            { "datetime", this.safeString(interest, "createdAtDatetime") },
-            { "baseVolume", openInterest },
-            { "quoteVolume", null },
-        }, market);
+        string openInterest = this.safeString(interest, "openInterest");
+        return this.safeOpenInterest(new Dictionary<string, object>() { { "info", interest }, { "symbol", this.safeString(market, "symbol") }, { "openInterestAmount", openInterest }, { "openInterestValue", null }, { "timestamp", this.safeString(interest, "createdAtTimestamp") }, { "datetime", this.safeString(interest, "createdAtDatetime") }, { "baseVolume", openInterest }, { "quoteVolume", null } }, market);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
-        api ??= new List<object>();
+        api ??= new List<object>() { "public" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
-        Dictionary<string, object> requestHeaders = null;
-        string? requestBody = null;
-        object request = this.omit(parameters, this.extractParams(path));
+        string apiName = ((string)api[0]);
+        IDictionary<string, object> requestHeaders = null;
+        string requestBody = null;
+        Dictionary<string, object> request = this.omit(parameters, this.extractParams(path));
         string endpoint = ("/" + this.implodeParams(path, parameters));
-        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
+        string apiUrl = this.safeString(this.urlsApi, apiName);
         if ((apiUrl == null))
         {
-            throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         string url = (apiUrl + endpoint);
-        if (apiName == "private")
+        if ((apiName == "private"))
         {
             this.checkRequiredCredentials();
             string nonce = this.microseconds().ToString();
-            string timestamp = ((object)this.getTimestamp()).ToString();
+            string timestamp = this.getTimestamp().ToString();
             Dictionary<string, object> headers = new Dictionary<string, object>() {};
             if ((method == "GET"))
             {
                 string payload = ((((timestamp + nonce) + method) + "/trading-api/") + path);
-                string signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256, "hex");
-                headers = new Dictionary<string, object>() {
-                    { "BX-TIMESTAMP", timestamp },
-                    { "BX-NONCE", nonce },
-                    { "BX-SIGNATURE", signature },
-                };
-            } else if ((method == "POST"))
+                string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((payload) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256, "hex");
+                headers = new Dictionary<string, object>() { { "BX-TIMESTAMP", timestamp }, { "BX-NONCE", nonce }, { "BX-SIGNATURE", signature } };
+            }
+            else if ((method == "POST"))
             {
                 requestBody = this.json(parameters);
                 string payload = (((((timestamp + nonce) + method) + "/trading-api/") + path) + requestBody);
-                string signature = this.hmac(this.encode(this.hash(this.encode(payload), sha256, "hex")), this.encode(this.secret), sha256, "hex");
-                headers = new Dictionary<string, object>() {
-                    { "BX-TIMESTAMP", timestamp },
-                    { "BX-NONCE", nonce },
-                    { "BX-SIGNATURE", signature },
-                    { "Content-Type", "application/json" },
-                };
-                string? rateLimitToken = this.safeString(request, "rateLimitToken");
+                string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((((string)this.hash(payload, sha256, "hex"))) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256, "hex");
+                headers = new Dictionary<string, object>() { { "BX-TIMESTAMP", timestamp }, { "BX-NONCE", nonce }, { "BX-SIGNATURE", signature }, { "Content-Type", "application/json" } };
+                string rateLimitToken = this.safeString(request, "rateLimitToken");
                 if ((rateLimitToken != null))
                 {
                     headers["BX-RATE-LIMIT-TOKEN"] = rateLimitToken;
@@ -3412,41 +2523,36 @@ public partial class bullish : Exchange
             if ((path == "v1/users/hmac/login"))
             {
                 headers["BX-PUBLIC-KEY"] = this.apiKey;
-            } else
+            }
+            else
             {
-                object token = this.token;
-                if (((token == null)))
+                if ((((this.token == null)) || ((this.token is ""))))
                 {
-                    throw new AuthenticationError ((this.id + " requires a token, please call signIn() first")) ;
+                    throw new AuthenticationError((this.id + " requires a token, please call signIn() first"));
                 }
-                headers["Authorization"] = ("Bearer " + (token));
+                headers["Authorization"] = ("Bearer " + ((string)this.token));
             }
             requestHeaders = headers;
         }
         if ((method == "GET"))
         {
             string query = this.urlencode(request);
-            if (query.Length > 0)
+            if (((query).Length > 0L))
             {
-                url = url + ("?" + query);
+                url += ("?" + query);
             }
         }
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", requestBody },
-            { "headers", requestHeaders },
-        };
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", requestBody }, { "headers", requestHeaders } };
     }
 
     /**
-     * @method
-     * @name bullish#signIn
-     * @description sign in, must be called prior to using other authenticated methods
-     * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--add-authenticated-request-header
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns response from exchange
-     */
+    * @method
+    * @name bullish#signIn
+    * @description sign in, must be called prior to using other authenticated methods
+    * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--add-authenticated-request-header
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns response from exchange
+    */
     public async override Task<object> signIn(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3458,33 +2564,40 @@ public partial class bullish : Exchange
         //         "token": "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJiMXgtYXV0aC1zZXJ2aWNlIiwic3ViIjoiNDY0OTc4MzAiLCJleHAiOjE3NDczMzgzNDMsIlNUQUdFIjoiQVVUSEVOVElDQVRFRF9XSVRIX0JMT0NLQ0hBSU4ifQ.5FSyrihzc1wsJqAY8pVX36Y4ZXg3HopLJypPEbHg5bBK8FbL_oLxkj6zM_iOYL2a1x6-ICG0pQjr8hF_k8Yg-w"
         //     }
         //
-        string? token = this.safeString(response, "token");
+        string token = this.safeString(response, "token");
         this.options["authorizer"] = this.safeString(response, "authorizer");
-        this.token = token;
-        this.options["tokenExpires"] = this.sum(this.milliseconds(), (((1000L * 60L) * 60) * 24)); // token expires in 24 hours
+        if ((token != null))
+        {
+            this.token = token;
+        }
+        else
+        {
+            this.token = "";
+        }
+        this.options["tokenExpires"] = this.sum(this.milliseconds(), (((1000L * 60L) * 60L) * 24L));
         return token;
     }
 
-    public async virtual Task<string?> handleToken(IDictionary<string, object> parameters = null)
+    public async virtual Task<string> handleToken(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Int64 now = this.milliseconds();
-        object token = this.token;
         Int64? tokenExpires = this.safeInteger(this.options, "tokenExpires");
-        if (((token == null)) || ((tokenExpires == null)) || (((tokenExpires == null || now > tokenExpires))))
+        if ((((((this.token == null)) || ((this.token is ""))) || ((tokenExpires == null))) || ((now > tokenExpires))))
         {
-            return ((string?)((object)(await this.signIn())));
-        } else
+            return ((string)await this.signIn());
+        }
+        else
         {
-            return ((string?)((object)(this.token)));
+            return ((string)this.token);
         }
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;  // fallback to default error handler
+            return null;
         }
         //
         //         {
@@ -3499,24 +2612,25 @@ public partial class bullish : Exchange
         //             "errorCodeName": "ORDER_SIZE_OUTSIDE_VALID_RANGE"
         //         }
         //
-        string? codeError = this.safeString(response, "errorCode");
-        string? type = this.safeString(response, "type");
-        if (((codeError != null) && codeError != "0" && codeError != "1001") || ((type != null) && type == "HttpInvalidParameterException"))
+        string codeError = this.safeString(response, "errorCode");
+        string type = this.safeString(response, "type");
+        if ((((((codeError != null) && (codeError != "0")) && (codeError != "1001"))) || (((type != null) && (type == "HttpInvalidParameterException")))))
         {
-            string? message = "";
-            string? errorCodeName = this.safeString(response, "errorCodeName");
+            string message = null;
+            string errorCodeName = this.safeString(response, "errorCodeName");
             if ((errorCodeName != null))
             {
                 message = errorCodeName;
-            } else
+            }
+            else
             {
                 message = type;
             }
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), codeError, feedback);
-            throw new ExchangeError (feedback) ;
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), message, feedback);
+            this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), message, feedback);
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), codeError, feedback);
+            throw new ExchangeError(feedback);
         }
         return null;
     }

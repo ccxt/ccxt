@@ -18,7 +18,7 @@ function test_is_dictionary() {
         'a' => 1,
     )));
     // populated list is not a dict
-    assert(!$exchange->is_dictionary([1, 2, 3]));
+    assert(!$exchange->is_dictionary(array(1, 2, 3)));
     // null is not a dict, in js typeof null is object so the explicit
     // null check matters, see https://github.com/ccxt/ccxt/pull/29704
     assert(!$exchange->is_dictionary(null));

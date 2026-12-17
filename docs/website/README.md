@@ -92,7 +92,20 @@ so build it without a token.
   rewrites to PostHog, so ad blockers that drop `*.posthog.com` still let them through.
   `src/proxy.ts` leaves that path out of locale routing.
 - **Automatic:** `$pageview` and `$pageleave` on every client-side navigation, autocapture
-  of clicks, and `$web_vitals`.
+  of clicks, `$web_vitals`, and `$exception` for unhandled browser errors (`capture_exceptions`,
+  plus `src/app/global-error.tsx` for errors the root error boundary catches).
+- **Server** (`src/lib/posthog-server.ts`, `posthog-node`, same token and switch): personless
+  events only (`$process_person_profile: false`, GeoIP off), never an IP, a question or an
+  answer.
+  - Error tracking: `onRequestError` in `src/instrumentation.ts` (Server Components, route
+    handlers, Server Actions; only the method and route path go with it), uncaught
+    exceptions and unhandled rejections, and failed health-monitor sweeps. Each goes with its
+    class and stack frames only: a `beforeSend` hook replaces the error message with the class
+    name, since a message can quote paths or upstream text.
+  - Logs: warn/error records in PostHog Logs with `service.name` `ccxt-docs` (native
+    `posthog-node` logs, no OpenTelemetry packages).
+  - LLM analytics: one `$ai_generation` per Ask-AI request (`src/app/api/chat/route.ts`):
+    model, provider, input/output tokens, latency, finish reason, steps, error class.
 - **Explicit events** (`src/lib/analytics.ts`, sent with `track()`):
 
 | Event | Properties | Where |

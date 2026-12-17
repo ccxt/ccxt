@@ -70,6 +70,27 @@
         ],
         "createOrder": [
             {
+                "description": "limit order with attached stop loss and take profit",
+                "method": "createOrder",
+                "url": "https://api-evm.orderly.org/v1/algo/order",
+                "input": [
+                    "BTC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.00025,
+                    45000,
+                    {
+                        "stopLoss": {
+                            "triggerPrice": 44000
+                        },
+                        "takeProfit": {
+                            "triggerPrice": 60000
+                        }
+                    }
+                ],
+                "output": "{\"algo_type\":\"BRACKET\",\"child_orders\":[{\"algo_type\":\"POSITIONAL_TP_SL\",\"child_orders\":[{\"algo_type\":\"STOP_LOSS\",\"reduce_only\":true,\"side\":\"SELL\",\"trigger_price\":\"44000\",\"type\":\"CLOSE_POSITION\"},{\"algo_type\":\"TAKE_PROFIT\",\"reduce_only\":true,\"side\":\"SELL\",\"trigger_price\":\"60000\",\"type\":\"CLOSE_POSITION\"}],\"reduce_only\":false,\"symbol\":\"PERP_BTC_USDC\"}],\"order_tag\":\"CCXTMODE\",\"price\":\"45000\",\"quantity\":\"0.00025\",\"side\":\"BUY\",\"symbol\":\"PERP_BTC_USDC\",\"type\":\"LIMIT\"}"
+            },
+            {
                 "description": "swap market buy",
                 "method": "createOrder",
                 "url": "https://api-evm.orderly.org/v1/order",

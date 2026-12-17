@@ -1,5 +1,5 @@
 import blofinRest from '../blofin.js';
-import type { Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, Dict } from '../base/types.js';
+import type { Dictionary, Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, Dict, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class blofin extends blofinRest {
     describe(): Dict;
@@ -37,7 +37,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name blofin#unWatchTradesForSymbols
@@ -47,7 +47,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -95,7 +95,6 @@ export default class blofin extends blofinRest {
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     handleTicker(client: Client, message: Dict): void;
-    parseWsTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
      * @name blofin#watchBidsAsks
@@ -131,7 +130,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     /**
      * @method
      * @name blofin#unWatchOHLCV
@@ -142,7 +141,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name blofin#unWatchOHLCVForSymbols
@@ -152,7 +151,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<any>;
+    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
@@ -208,7 +207,6 @@ export default class blofin extends blofinRest {
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
     handlePositions(client: Client, message: Dict): void;
-    parseWsPosition(position: Dict, market?: Market): Position;
     /**
      * @method
      * @name blofin#watchFundingRate
@@ -220,11 +218,11 @@ export default class blofin extends blofinRest {
      */
     watchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
     handleFundingRate(client: Client, message: Dict): void;
-    watchMultipleWrapper(isPublic: boolean, channelName: string, callerMethodName: string, symbolsArray?: any, params?: Dict): Promise<any>;
-    unsubscribeMultipleWrapper(channelName: string, callerMethodName: string, symbolsArray: any, params?: Dict): Promise<any>;
+    watchMultipleWrapper(isPublic: boolean, channelName: string, callerMethodName: string, symbolsArray?: NullableList, params?: Dict): Promise<unknown>;
+    unsubscribeMultipleWrapper(channelName: string, callerMethodName: string, symbolsArray: List, params?: Dict): Promise<unknown>;
     handleUnsubscription(client: Client, message: Dict): void;
     getSubscriptionRequest(args: List): Dict;
     handleTextMessage(client: Client, message: string): void;
     handleMessage(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
 }

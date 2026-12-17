@@ -3,54 +3,25 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub fn testDepositWithdrawal(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value, mut now: Value) {
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("id".to_string(), Value::Str("1234".into()));
-            m.insert("txid".to_string(), Value::Str("0x1345FEG45EAEF7".into()));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into()));
-            m.insert("network".to_string(), Value::Str("ERC20".into()));
-            m.insert("address".to_string(), Value::Str("0xEFE3487358AEF352345345".into()));
-            m.insert("addressTo".to_string(), Value::Str("0xEFE3487358AEF352345123".into()));
-            m.insert("addressFrom".to_string(), Value::Str("0xEFE3487358AEF352345456".into()));
-            m.insert("tag".to_string(), Value::Str("smth".into()));
-            m.insert("tagTo".to_string(), Value::Str("smth".into()));
-            m.insert("tagFrom".to_string(), Value::Str("smth".into()));
-            m.insert("type".to_string(), Value::Str("deposit".into()));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("currency".to_string(), Value::Str("USDT".into()));
-            m.insert("status".to_string(), Value::Str("ok".into()));
-            m.insert("updated".to_string(), Value::Int(1502962946233));
-            m.insert("fee".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("address".into()), Value::Str("addressTo".into()), Value::Str("addressFrom".into()), Value::Str("tag".into()), Value::Str("tagTo".into()), Value::Str("tagFrom".into())]); // below we still do assertion for to/from
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone()]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("currency")).cloned().unwrap_or(Value::Null).clone(), requestedCode.clone()]);
-    crate::tests_support::shared::assert_unified_network_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), exchange.safe_string(&entry, Value::Str("network".into()), &[]).clone()]);
-    //
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()).clone(), Value::from(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into()), Value::Str("rejected".into()), Value::Str("canceled".into())]).clone()]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()).clone(), Value::from(vec![Value::Str("deposit".into()), Value::Str("withdrawal".into())]).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into()).clone()]);
-    if (entry.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str() == Some("deposit")) {
-        crate::tests_support::shared::assert_type(exchange.clone(), &[skippedProperties.clone(), entry.clone(), Value::Str("addressFrom".into()).clone(), format.clone()]);
-    }  else {
-        crate::tests_support::shared::assert_type(exchange.clone(), &[skippedProperties.clone(), entry.clone(), Value::Str("addressTo".into()).clone(), format.clone()]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("id".to_string(), Value::Str("1234".into())), ("txid".to_string(), Value::Str("0x1345FEG45EAEF7".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into())), ("network".to_string(), Value::Str("ERC20".into())), ("address".to_string(), Value::Str("0xEFE3487358AEF352345345".into())), ("addressTo".to_string(), Value::Str("0xEFE3487358AEF352345123".into())), ("addressFrom".to_string(), Value::Str("0xEFE3487358AEF352345456".into())), ("tag".to_string(), Value::Str("smth".into())), ("tagTo".to_string(), Value::Str("smth".into())), ("tagFrom".to_string(), Value::Str("smth".into())), ("type".to_string(), Value::Str("deposit".into())), ("amount".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("currency".to_string(), Value::Str("USDT".into())), ("status".to_string(), Value::Str("ok".into())), ("updated".to_string(), Value::Int(1502962946233i64)), ("fee".to_string(), Value::Map(indexmap::IndexMap::new()))]));
+    let mut emptyAllowedFor = vec![Value::Str("address".into()), Value::Str("addressTo".into()), Value::Str("addressFrom".into()), Value::Str("tag".into()), Value::Str("tagTo".into()), Value::Str("tagFrom".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone()]);
+    crate::tests_support::shared::assert_currency_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("currency"), requestedCode.clone()]);
+    crate::tests_support::shared::assert_unified_network_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), exchange.safe_string(&entry, Value::Str("network".into()), &[])]);
+    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into()), Value::Str("rejected".into()), Value::Str("canceled".into())])]);
+    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()), Value::Array(vec![Value::Str("deposit".into()), Value::Str("withdrawal".into())])]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_fee_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into())]);
+    if (entry.key_read("type") == Value::Str("deposit".into())) {
+        crate::tests_support::shared::assert_type(&exchange, &[skippedProperties.clone(), entry.clone(), Value::Str("addressFrom".into()), format.clone()]);
+    } else {
+        crate::tests_support::shared::assert_type(&exchange, &[skippedProperties.clone(), entry.clone(), Value::Str("addressTo".into()), format.clone()]);
     }
 }

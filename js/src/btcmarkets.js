@@ -314,17 +314,19 @@ export default class btcmarkets extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        let response = undefined;
+        const response = await this.fetchTransferHistory(method, this.extend(request, params));
+        return this.parseTransactions(response, currency, since, limit);
+    }
+    async fetchTransferHistory(method, request) {
         if (method === 'privateGetTransfers') {
-            response = await this.privateGetTransfers(this.extend(request, params));
+            return await this.privateGetTransfers(request);
         }
         else if (method === 'privateGetDeposits') {
-            response = await this.privateGetDeposits(this.extend(request, params));
+            return await this.privateGetDeposits(request);
         }
         else {
-            response = await this.privateGetWithdrawals(this.extend(request, params));
+            return await this.privateGetWithdrawals(request);
         }
-        return this.parseTransactions(response, currency, since, limit);
     }
     /**
      * @method
@@ -524,7 +526,7 @@ export default class btcmarkets extends Exchange {
             return undefined;
         }
         const symbol = base + '/' + quote;
-        const fees = this.safeDict(this.safeDict(this.options, 'fees', {}), quote, this.fees);
+        const fees = this.safeDict(this.options['fees'], quote, this.fees);
         const pricePrecision = this.parseNumber(this.parsePrecision(this.safeString(market, 'priceDecimals')));
         const minAmount = this.safeNumber(market, 'minOrderAmount');
         const maxAmount = this.safeNumber(market, 'maxOrderAmount');
@@ -861,10 +863,10 @@ export default class btcmarkets extends Exchange {
         const marketResolved = this.safeMarket(marketId, market, '-');
         let feeCurrencyCode = undefined;
         if (marketResolved['quote'] === 'AUD') {
-            feeCurrencyCode = marketResolved['quote'];
+            feeCurrencyCode = this.safeString(marketResolved, 'quote');
         }
         else {
-            feeCurrencyCode = marketResolved['base'];
+            feeCurrencyCode = this.safeString(marketResolved, 'base');
         }
         let side = this.safeString(trade, 'side');
         if (side === 'Bid') {
@@ -951,12 +953,13 @@ export default class btcmarkets extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const sideValue = (side === 'buy') ? 'Bid' : 'Ask';
         const request = {
             'marketId': market['id'],
             // 'price': this.priceToPrecision (symbol, price),
             'amount': this.amountToPrecision(symbol, amount),
             // 'type': 'Limit', // "Limit", "Market", "Stop Limit", "Stop", "Take Profit"
-            'side': (side === 'buy') ? 'Bid' : 'Ask',
+            'side': sideValue,
             // 'triggerPrice': this.priceToPrecision (symbol, triggerPrice), // required for Stop, Stop Limit, Take Profit orders
             // 'targetAmount': this.amountToPrecision (symbol, targetAmount), // target amount when a desired target outcome is required for order execution
             // 'timeInForce': 'GTC', // GTC, FOK, IOC
@@ -1014,7 +1017,7 @@ export default class btcmarkets extends Exchange {
         }
         let paramsTriggerPrice = params;
         if (triggerPriceIsRequired) {
-            paramsTriggerPrice = this.omit(params, 'triggerPrice');
+            paramsTriggerPrice = this.omit(paramsTriggerPrice, 'triggerPrice');
         }
         const paramsOmitted = this.omit(paramsTriggerPrice, 'clientOrderId');
         const response = await this.privatePostOrders(this.extend(request, paramsOmitted));
@@ -1129,14 +1132,14 @@ export default class btcmarkets extends Exchange {
         let currency = undefined;
         let cost = undefined;
         if (market['quote'] === 'AUD') {
-            currency = this.safeString(market, 'quote');
+            currency = market['quote'];
             cost = this.costToPrecision(symbol, Precise.stringMul(this.numberToString(amount), this.numberToString(price)));
         }
         else {
-            currency = this.safeString(market, 'base');
+            currency = market['base'];
             cost = this.amountToPrecision(symbol, amount);
         }
-        const rate = this.safeValue(market, takerOrMaker);
+        const rate = this.safeNumber(market, takerOrMaker);
         const rateCost = Precise.stringMul(this.numberToString(rate), cost);
         let feeCost = this.feeToPrecision(symbol, rateCost);
         if (feeCost === undefined) {

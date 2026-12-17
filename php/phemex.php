@@ -13,7 +13,7 @@ class phemex extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'phemex',
             'name' => 'Phemex',
-            'countries' => array( 'CN' ), // China
+            'countries' => array('CN'),
             'rateLimit' => 120.5,
             'version' => 'v1',
             'certified' => false,
@@ -150,168 +150,420 @@ class phemex extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'cfg/v2/products' => array( 'cost' => 5 ), // spot + contracts
-                        'cfg/fundingRates' => array( 'cost' => 5 ),
-                        'products' => array( 'cost' => 5 ), // contracts only
-                        'nomics/trades' => array( 'cost' => 5 ), // ?market=<symbol>&since=<since>
-                        'md/kline' => array( 'cost' => 5 ), // ?from=1589811875&resolution=1800&symbol=sBTCUSDT&to=1592457935
-                        'md/v2/kline/list' => array( 'cost' => 5 ), // perpetual api ?symbol=<symbol>&to=<to>&from=<from>&resolution=<resolution>
-                        'md/v2/kline' => array( 'cost' => 5 ), // ?symbol=<symbol>&resolution=<resolution>&limit=<limit>
-                        'md/v2/kline/last' => array( 'cost' => 5 ), // perpetual ?symbol=<symbol>&resolution=<resolution>&limit=<limit>
-                        'md/orderbook' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'md/trade' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'md/spot/ticker/24hr' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'exchange/public/cfg/chain-settings' => array( 'cost' => 5 ), // ?currency=<currency>
+                        'cfg/v2/products' => array(
+                            'cost' => 5,
+                        ),
+                        'cfg/fundingRates' => array(
+                            'cost' => 5,
+                        ),
+                        'products' => array(
+                            'cost' => 5,
+                        ),
+                        'nomics/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'md/kline' => array(
+                            'cost' => 5,
+                        ),
+                        'md/v2/kline/list' => array(
+                            'cost' => 5,
+                        ),
+                        'md/v2/kline' => array(
+                            'cost' => 5,
+                        ),
+                        'md/v2/kline/last' => array(
+                            'cost' => 5,
+                        ),
+                        'md/orderbook' => array(
+                            'cost' => 5,
+                        ),
+                        'md/trade' => array(
+                            'cost' => 5,
+                        ),
+                        'md/spot/ticker/24hr' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/public/cfg/chain-settings' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'v1' => array(
                     'get' => array(
-                        'md/fullbook' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'md/orderbook' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'md/trade' => array( 'cost' => 5 ), // ?symbol=<symbol>&id=<id>
-                        'md/ticker/24hr' => array( 'cost' => 5 ), // ?symbol=<symbol>&id=<id>
-                        'md/ticker/24hr/all' => array( 'cost' => 5 ), // ?id=<id>
-                        'md/spot/ticker/24hr' => array( 'cost' => 5 ), // ?symbol=<symbol>&id=<id>
-                        'md/spot/ticker/24hr/all' => array( 'cost' => 5 ), // ?symbol=<symbol>&id=<id>
-                        'exchange/public/products' => array( 'cost' => 5 ), // contracts only
-                        'api-data/public/data/funding-rate-history' => array( 'cost' => 5 ),
+                        'md/fullbook' => array(
+                            'cost' => 5,
+                        ),
+                        'md/orderbook' => array(
+                            'cost' => 5,
+                        ),
+                        'md/trade' => array(
+                            'cost' => 5,
+                        ),
+                        'md/ticker/24hr' => array(
+                            'cost' => 5,
+                        ),
+                        'md/ticker/24hr/all' => array(
+                            'cost' => 5,
+                        ),
+                        'md/spot/ticker/24hr' => array(
+                            'cost' => 5,
+                        ),
+                        'md/spot/ticker/24hr/all' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/public/products' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/public/data/funding-rate-history' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'v2' => array(
                     'get' => array(
-                        'public/products' => array( 'cost' => 5 ),
-                        'public/products-plus' => array( 'cost' => 5 ),
-                        'public/index-sources' => array( 'cost' => 5 ), // ?symbol=<symbol>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'md/v2/orderbook' => array( 'cost' => 5 ), // ?symbol=<symbol>&id=<id>
-                        'md/v2/trade' => array( 'cost' => 5 ), // ?symbol=<symbol>&id=<id>
-                        'md/v2/ticker/24hr' => array( 'cost' => 5 ), // ?symbol=<symbol>&id=<id>
-                        'md/v2/ticker/24hr/all' => array( 'cost' => 5 ), // ?id=<id>
-                        'api-data/public/data/funding-rate-history' => array( 'cost' => 5 ),
+                        'public/products' => array(
+                            'cost' => 5,
+                        ),
+                        'public/products-plus' => array(
+                            'cost' => 5,
+                        ),
+                        'public/index-sources' => array(
+                            'cost' => 5,
+                        ),
+                        'md/v2/orderbook' => array(
+                            'cost' => 5,
+                        ),
+                        'md/v2/trade' => array(
+                            'cost' => 5,
+                        ),
+                        'md/v2/ticker/24hr' => array(
+                            'cost' => 5,
+                        ),
+                        'md/v2/ticker/24hr/all' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/public/data/funding-rate-history' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
                         // spot
-                        'spot/orders/active' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID>
+                        'spot/orders/active' => array(
+                            'cost' => 1,
+                        ),
                         // 'spot/orders/active': 5, // ?symbol=<symbol>&clOrDID=<clOrdID>
-                        'spot/orders' => array( 'cost' => 1 ), // ?symbol=<symbol>
-                        'spot/wallets' => array( 'cost' => 5 ), // ?currency=<currency>
-                        'exchange/spot/order' => array( 'cost' => 5 ), // ?symbol=<symbol>&ordStatus=<ordStatus5,orderStatus2>ordType=<ordType5,orderType2>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'exchange/spot/order/trades' => array( 'cost' => 5 ), // ?symbol=<symbol>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'exchange/order/v2/orderList' => array( 'cost' => 5 ), // ?symbol=<symbol>&currency=<currency>&ordStatus=<ordStatus>&ordType=<ordType>&start=<start>&end=<end>&offset=<offset>&limit=<limit>&withCount=<withCount></withCount>
-                        'exchange/order/v2/tradingList' => array( 'cost' => 5 ), // ?symbol=<symbol>&currency=<currency>&execType=<execType>&offset=<offset>&limit=<limit>&withCount=<withCount>
+                        'spot/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/wallets' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/spot/order' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/spot/order/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/order/v2/orderList' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/order/v2/tradingList' => array(
+                            'cost' => 5,
+                        ),
                         // swap
-                        'accounts/accountPositions' => array( 'cost' => 1 ), // ?currency=<currency>
-                        'g-accounts/accountPositions' => array( 'cost' => 1 ), // ?currency=<currency>
-                        'g-accounts/positions' => array( 'cost' => 25 ), // ?currency=<currency>
-                        'g-accounts/risk-unit' => array( 'cost' => 1 ),
-                        'api-data/futures/funding-fees' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/g-futures/funding-fees' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/futures/orders' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/g-futures/orders' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/futures/orders/by-order-id' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/g-futures/orders/by-order-id' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/futures/trades' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/g-futures/trades' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/futures/trading-fees' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/g-futures/trading-fees' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/futures/v2/tradeAccountDetail' => array( 'cost' => 5 ), // ?currency=<currency>&type=<type>&limit=<limit>&offset=<offset>&start=<start>&end=<end>&withCount=<withCount>
-                        'api-data/g-futures/closedPosition' => array( 'cost' => 5 ),
-                        'g-orders/activeList' => array( 'cost' => 1 ), // ?symbol=<symbol>
-                        'orders/activeList' => array( 'cost' => 1 ), // ?symbol=<symbol>
-                        'exchange/order/list' => array( 'cost' => 5 ), // ?symbol=<symbol>&start=<start>&end=<end>&offset=<offset>&limit=<limit>&ordStatus=<ordStatus>&withCount=<withCount>
-                        'exchange/order' => array( 'cost' => 5 ), // ?symbol=<symbol>&orderID=<orderID5,orderID2>
+                        'accounts/accountPositions' => array(
+                            'cost' => 1,
+                        ),
+                        'g-accounts/accountPositions' => array(
+                            'cost' => 1,
+                        ),
+                        'g-accounts/positions' => array(
+                            'cost' => 25,
+                        ),
+                        'g-accounts/risk-unit' => array(
+                            'cost' => 1,
+                        ),
+                        'api-data/futures/funding-fees' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/g-futures/funding-fees' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/futures/orders' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/g-futures/orders' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/futures/orders/by-order-id' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/g-futures/orders/by-order-id' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/futures/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/g-futures/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/futures/trading-fees' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/g-futures/trading-fees' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/futures/v2/tradeAccountDetail' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/g-futures/closedPosition' => array(
+                            'cost' => 5,
+                        ),
+                        'g-orders/activeList' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/activeList' => array(
+                            'cost' => 1,
+                        ),
+                        'exchange/order/list' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/order' => array(
+                            'cost' => 5,
+                        ),
                         // 'exchange/order': 5, // ?symbol=<symbol>&clOrdID=<clOrdID5,clOrdID2>
-                        'exchange/order/trade' => array( 'cost' => 5 ), // ?symbol=<symbol>&start=<start>&end=<end>&limit=<limit>&offset=<offset>&withCount=<withCount>
-                        'phemex-user/users/children' => array( 'cost' => 5 ), // ?offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'phemex-user/wallets/v2/depositAddress' => array( 'cost' => 5 ), // ?_t=1592722635531&currency=USDT
-                        'phemex-user/wallets/tradeAccountDetail' => array( 'cost' => 5 ), // ?bizCode=&currency=&end=1642443347321&limit=10&offset=0&side=&start=1&type=4&withCount=true
-                        'phemex-deposit/wallets/api/depositAddress' => array( 'cost' => 5 ), // ?currency=<currency>&chainName=<chainName>
-                        'phemex-deposit/wallets/api/depositHist' => array( 'cost' => 5 ), // ?currency=<currency>&offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'phemex-deposit/wallets/api/chainCfg' => array( 'cost' => 5 ), // ?currency=<currency>
-                        'phemex-withdraw/wallets/api/withdrawHist' => array( 'cost' => 5 ), // ?currency=<currency>&chainName=<chainNameList>&offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'phemex-withdraw/wallets/api/asset/info' => array( 'cost' => 5 ), // ?currency=<currency>&amount=<amount>
-                        'phemex-user/order/closedPositionList' => array( 'cost' => 5 ), // ?currency=USD&limit=10&offset=0&symbol=&withCount=true
-                        'exchange/margins/transfer' => array( 'cost' => 5 ), // ?start=<start>&end=<end>&offset=<offset>&limit=<limit>&withCount=<withCount>
-                        'exchange/wallets/confirm/withdraw' => array( 'cost' => 5 ), // ?code=<withdrawConfirmCode>
-                        'exchange/wallets/withdrawList' => array( 'cost' => 5 ), // ?currency=<currency>&limit=<limit>&offset=<offset>&withCount=<withCount>
-                        'exchange/wallets/depositList' => array( 'cost' => 5 ), // ?currency=<currency>&offset=<offset>&limit=<limit>
-                        'exchange/wallets/v2/depositAddress' => array( 'cost' => 5 ), // ?currency=<currency>
-                        'api-data/spots/funds' => array( 'cost' => 5 ), // ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'api-data/spots/orders' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/spots/orders/by-order-id' => array( 'cost' => 5 ), // ?symbol=<symbol>&oderId=<orderID>&clOrdID=<clOrdID>
-                        'api-data/spots/pnls' => array( 'cost' => 5 ),
-                        'api-data/spots/trades' => array( 'cost' => 5 ), // ?symbol=<symbol>
-                        'api-data/spots/trades/by-order-id' => array( 'cost' => 5 ), // ?symbol=<symbol>&oderId=<orderID>&clOrdID=<clOrdID>
-                        'assets/convert' => array( 'cost' => 5 ), // ?startTime=<startTime>&endTime=<endTime>&limit=<limit>&offset=<offset>
+                        'exchange/order/trade' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-user/users/children' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-user/wallets/v2/depositAddress' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-user/wallets/tradeAccountDetail' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-deposit/wallets/api/depositAddress' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-deposit/wallets/api/depositHist' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-deposit/wallets/api/chainCfg' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-withdraw/wallets/api/withdrawHist' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-withdraw/wallets/api/asset/info' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-user/order/closedPositionList' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/margins/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/confirm/withdraw' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/withdrawList' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/depositList' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/v2/depositAddress' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/spots/funds' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/spots/orders' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/spots/orders/by-order-id' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/spots/pnls' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/spots/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'api-data/spots/trades/by-order-id' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/convert' => array(
+                            'cost' => 5,
+                        ),
                         // transfer
-                        'assets/transfer' => array( 'cost' => 5 ), // ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'assets/spots/sub-accounts/transfer' => array( 'cost' => 5 ), // ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'assets/futures/sub-accounts/transfer' => array( 'cost' => 5 ), // ?currency=<currency>&start=<start>&end=<end>&limit=<limit>&offset=<offset>
-                        'assets/quote' => array( 'cost' => 5 ), // ?fromCurrency=<currency>&toCurrency=<currency>&amountEv=<amount>
+                        'assets/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/spots/sub-accounts/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/futures/sub-accounts/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/quote' => array(
+                            'cost' => 5,
+                        ),
                         // deposit/withdraw
                         // copy trade
-                        'phemex-lb/public/api/trader/performance-info' => array( 'cost' => 5 ), // ?strategyIds=<strategyIds>&pageNum=<pageNum>&pageSize=<pageSize>
+                        'phemex-lb/public/api/trader/performance-info' => array(
+                            'cost' => 5,
+                        ),
                         // uta
-                        'uta-api/risk/risk-mode' => array( 'cost' => 5 ),
-                        'uta-api/risk/risk-units' => array( 'cost' => 5 ), // ?currency=<currency>&riskType=<riskType>
-                        'uta-biz/assets' => array( 'cost' => 5 ), // ?currency=<currency>
-                        'uta-funds/contract/borrow' => array( 'cost' => 5 ), // ?currency=<currency>&start=<start>&end=<end>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'uta-funds/contract/payback' => array( 'cost' => 5 ), // ?currency=<currency>&start=<start>&end=<end>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'uta-funds/contract/borrow/interests' => array( 'cost' => 5 ), // ?currency=<currency>&start=<start>&end=<end>&pageNum=<pageNum>&pageSize=<pageSize>
-                        'uta-exchanger/assets/convert' => array( 'cost' => 5 ), // ?fromCurrency=<currency>&toCurrency=<currency>&start=<start>&end=<end>&offset=<offset>&limit=<limit>
+                        'uta-api/risk/risk-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'uta-api/risk/risk-units' => array(
+                            'cost' => 5,
+                        ),
+                        'uta-biz/assets' => array(
+                            'cost' => 5,
+                        ),
+                        'uta-funds/contract/borrow' => array(
+                            'cost' => 5,
+                        ),
+                        'uta-funds/contract/payback' => array(
+                            'cost' => 5,
+                        ),
+                        'uta-funds/contract/borrow/interests' => array(
+                            'cost' => 5,
+                        ),
+                        'uta-exchanger/assets/convert' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'post' => array(
                         // spot
-                        'spot/orders' => array( 'cost' => 1 ),
+                        'spot/orders' => array(
+                            'cost' => 1,
+                        ),
                         // swap
-                        'orders' => array( 'cost' => 1 ),
-                        'g-orders' => array( 'cost' => 1 ),
-                        'positions/assign' => array( 'cost' => 5 ), // ?symbol=<symbol>&posBalance=<posBalance>&posBalanceEv=<posBalanceEv>
-                        'exchange/wallets/transferOut' => array( 'cost' => 5 ),
-                        'exchange/wallets/transferIn' => array( 'cost' => 5 ),
-                        'exchange/margins' => array( 'cost' => 5 ),
-                        'exchange/wallets/createWithdraw' => array( 'cost' => 5 ), // ?otpCode=<otpCode>
-                        'exchange/wallets/cancelWithdraw' => array( 'cost' => 5 ),
-                        'exchange/wallets/createWithdrawAddress' => array( 'cost' => 5 ), // ?otpCode={optCode}
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'g-orders' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/assign' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/transferOut' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/transferIn' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/margins' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/createWithdraw' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/cancelWithdraw' => array(
+                            'cost' => 5,
+                        ),
+                        'exchange/wallets/createWithdrawAddress' => array(
+                            'cost' => 5,
+                        ),
                         // transfer
-                        'assets/transfer' => array( 'cost' => 5 ),
-                        'assets/spots/sub-accounts/transfer' => array( 'cost' => 5 ), // for sub-account only
-                        'assets/futures/sub-accounts/transfer' => array( 'cost' => 5 ), // for sub-account only
-                        'assets/universal-transfer' => array( 'cost' => 5 ), // for Main account only
-                        'assets/convert' => array( 'cost' => 5 ),
+                        'assets/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/spots/sub-accounts/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/futures/sub-accounts/transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/universal-transfer' => array(
+                            'cost' => 5,
+                        ),
+                        'assets/convert' => array(
+                            'cost' => 5,
+                        ),
                         // withdraw
-                        'phemex-withdraw/wallets/api/createWithdraw' => array( 'cost' => 5 ), // ?currency=<currency>&address=<address>&amount=<amount>&addressTag=<addressTag>&chainName=<chainName>
-                        'phemex-withdraw/wallets/api/cancelWithdraw' => array( 'cost' => 5 ), // ?id=<id>
+                        'phemex-withdraw/wallets/api/createWithdraw' => array(
+                            'cost' => 5,
+                        ),
+                        'phemex-withdraw/wallets/api/cancelWithdraw' => array(
+                            'cost' => 5,
+                        ),
                         // uta
-                        'uta-account/switch-mode' => array( 'cost' => 5 ), // ?riskMode=<riskMode>
-                        'uta-funds/contract/payback' => array( 'cost' => 5 ), // body: currency, amountRv
+                        'uta-account/switch-mode' => array(
+                            'cost' => 5,
+                        ),
+                        'uta-funds/contract/payback' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'put' => array(
                         // spot
-                        'spot/orders/create' => array( 'cost' => 1 ), // ?symbol=<symbol>&trigger=<trigger>&clOrdID=<clOrdID>&priceEp=<priceEp>&baseQtyEv=<baseQtyEv>&quoteQtyEv=<quoteQtyEv>&stopPxEp=<stopPxEp>&text=<text>&side=<side>&qtyType=<qtyType>&ordType=<ordType>&timeInForce=<timeInForce>&execInst=<execInst>
-                        'spot/orders' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID>&origClOrdID=<origClOrdID>&clOrdID=<clOrdID>&priceEp=<priceEp>&baseQtyEV=<baseQtyEV>&quoteQtyEv=<quoteQtyEv>&stopPxEp=<stopPxEp>
+                        'spot/orders/create' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/orders' => array(
+                            'cost' => 1,
+                        ),
                         // swap
-                        'orders/replace' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID>&origClOrdID=<origClOrdID>&clOrdID=<clOrdID>&price=<price>&priceEp=<priceEp>&orderQty=<orderQty>&stopPx=<stopPx>&stopPxEp=<stopPxEp>&takeProfit=<takeProfit>&takeProfitEp=<takeProfitEp>&stopLoss=<stopLoss>&stopLossEp=<stopLossEp>&pegOffsetValueEp=<pegOffsetValueEp>&pegPriceType=<pegPriceType>
-                        'g-orders/replace' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID>&origClOrdID=<origClOrdID>&clOrdID=<clOrdID>&price=<price>&priceEp=<priceEp>&orderQty=<orderQty>&stopPx=<stopPx>&stopPxEp=<stopPxEp>&takeProfit=<takeProfit>&takeProfitEp=<takeProfitEp>&stopLoss=<stopLoss>&stopLossEp=<stopLossEp>&pegOffsetValueEp=<pegOffsetValueEp>&pegPriceType=<pegPriceType>
-                        'g-orders/create' => array( 'cost' => 1 ),
-                        'positions/leverage' => array( 'cost' => 5 ), // ?symbol=<symbol>&leverage=<leverage>&leverageEr=<leverageEr>
-                        'g-positions/leverage' => array( 'cost' => 5 ), // ?symbol=<symbol>&leverage=<leverage>&leverageEr=<leverageEr>
-                        'g-positions/switch-pos-mode-sync' => array( 'cost' => 5 ), // ?symbol=<symbol>&targetPosMode=<targetPosMode>
-                        'positions/riskLimit' => array( 'cost' => 5 ), // ?symbol=<symbol>&riskLimit=<riskLimit>&riskLimitEv=<riskLimitEv>
+                        'orders/replace' => array(
+                            'cost' => 1,
+                        ),
+                        'g-orders/replace' => array(
+                            'cost' => 1,
+                        ),
+                        'g-orders/create' => array(
+                            'cost' => 1,
+                        ),
+                        'positions/leverage' => array(
+                            'cost' => 5,
+                        ),
+                        'g-positions/leverage' => array(
+                            'cost' => 5,
+                        ),
+                        'g-positions/switch-pos-mode-sync' => array(
+                            'cost' => 5,
+                        ),
+                        'positions/riskLimit' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'delete' => array(
                         // spot
-                        'spot/orders' => array( 'cost' => 2 ), // ?symbol=<symbol>&orderID=<orderID>
-                        'spot/orders/all' => array( 'cost' => 2 ), // ?symbol=<symbol>&untriggered=<untriggered>
+                        'spot/orders' => array(
+                            'cost' => 2,
+                        ),
+                        'spot/orders/all' => array(
+                            'cost' => 2,
+                        ),
                         // 'spot/orders': 5, // ?symbol=<symbol>&clOrdID=<clOrdID>
                         // swap
-                        'orders/cancel' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID>
-                        'orders' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID1>,<orderID2>,<orderID3>
-                        'orders/all' => array( 'cost' => 3 ), // ?symbol=<symbol>&untriggered=<untriggered>&text=<text>
-                        'g-orders/cancel' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID>
-                        'g-orders' => array( 'cost' => 1 ), // ?symbol=<symbol>&orderID=<orderID1>,<orderID2>,<orderID3>
-                        'g-orders/all' => array( 'cost' => 3 ), // ?symbol=<symbol>&untriggered=<untriggered>&text=<text>
+                        'orders/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/all' => array(
+                            'cost' => 3,
+                        ),
+                        'g-orders/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'g-orders' => array(
+                            'cost' => 1,
+                        ),
+                        'g-orders/all' => array(
+                            'cost' => 3,
+                        ),
                     ),
                 ),
             ),
@@ -337,8 +589,8 @@ class phemex extends Exchange {
                             'index' => true,
                         ),
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -359,7 +611,7 @@ class phemex extends Exchange {
                         'marginMode' => false,
                         'limit' => 200,
                         'daysBack' => 100000,
-                        'untilDays' => 2, // todo implement
+                        'untilDays' => 2,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -439,170 +691,170 @@ class phemex extends Exchange {
             'exceptions' => array(
                 'exact' => array(
                     // not documented
-                    '401' => '\\ccxt\\AuthenticationError', // {"code":"401","msg":"401 Failed to load API KEY."}
-                    '412' => '\\ccxt\\BadRequest', // {"code":412,"msg":"Missing parameter - resolution","data":null}
-                    '6001' => '\\ccxt\\BadRequest', // {"error":{"code":6001,"message":"invalid argument"},"id":null,"result":null}
+                    '401' => '\\ccxt\\AuthenticationError',
+                    '412' => '\\ccxt\\BadRequest',
+                    '6001' => '\\ccxt\\BadRequest',
                     // documented
-                    '19999' => '\\ccxt\\BadRequest', // REQUEST_IS_DUPLICATED Duplicated request ID
-                    '10001' => '\\ccxt\\DuplicateOrderId', // OM_DUPLICATE_ORDERID Duplicated order ID
-                    '10002' => '\\ccxt\\OrderNotFound', // OM_ORDER_NOT_FOUND Cannot find order ID
-                    '10003' => '\\ccxt\\CancelPending', // OM_ORDER_PENDING_CANCEL Cannot cancel while order is already in pending cancel status
-                    '10004' => '\\ccxt\\CancelPending', // OM_ORDER_PENDING_REPLACE Cannot cancel while order is already in pending cancel status
-                    '10005' => '\\ccxt\\CancelPending', // OM_ORDER_PENDING Cannot cancel while order is already in pending cancel status
-                    '11001' => '\\ccxt\\InsufficientFunds', // TE_NO_ENOUGH_AVAILABLE_BALANCE Insufficient available balance
-                    '11002' => '\\ccxt\\InvalidOrder', // TE_INVALID_RISK_LIMIT Invalid risk limit value
-                    '11003' => '\\ccxt\\InsufficientFunds', // TE_NO_ENOUGH_BALANCE_FOR_NEW_RISK_LIMIT Insufficient available balance
-                    '11004' => '\\ccxt\\InvalidOrder', // TE_INVALID_LEVERAGE invalid input or new leverage is over maximum allowed leverage
-                    '11005' => '\\ccxt\\InsufficientFunds', // TE_NO_ENOUGH_BALANCE_FOR_NEW_LEVERAGE Insufficient available balance
-                    '11006' => '\\ccxt\\ExchangeError', // TE_CANNOT_CHANGE_POSITION_MARGIN_WITHOUT_POSITION Position size is zero. Cannot change margin
-                    '11007' => '\\ccxt\\ExchangeError', // TE_CANNOT_CHANGE_POSITION_MARGIN_FOR_CROSS_MARGIN Cannot change margin under CrossMargin
-                    '11008' => '\\ccxt\\ExchangeError', // TE_CANNOT_REMOVE_POSITION_MARGIN_MORE_THAN_ADDED exceeds the maximum removable Margin
-                    '11009' => '\\ccxt\\ExchangeError', // TE_CANNOT_REMOVE_POSITION_MARGIN_DUE_TO_UNREALIZED_PNL exceeds the maximum removable Margin
-                    '11010' => '\\ccxt\\InsufficientFunds', // TE_CANNOT_ADD_POSITION_MARGIN_DUE_TO_NO_ENOUGH_AVAILABLE_BALANCE Insufficient available balance
-                    '11011' => '\\ccxt\\InvalidOrder', // TE_REDUCE_ONLY_ABORT Cannot accept reduce only order
-                    '11012' => '\\ccxt\\InvalidOrder', // TE_REPLACE_TO_INVALID_QTY Order quantity Error
-                    '11013' => '\\ccxt\\InvalidOrder', // TE_CONDITIONAL_NO_POSITION Position size is zero. Cannot determine conditional order's quantity
-                    '11014' => '\\ccxt\\InvalidOrder', // TE_CONDITIONAL_CLOSE_POSITION_WRONG_SIDE Close position conditional order has the same side
-                    '11015' => '\\ccxt\\InvalidOrder', // TE_CONDITIONAL_TRIGGERED_OR_CANCELED
-                    '11016' => '\\ccxt\\BadRequest', // TE_ADL_NOT_TRADING_REQUESTED_ACCOUNT Request is routed to the wrong trading engine
-                    '11017' => '\\ccxt\\ExchangeError', // TE_ADL_CANNOT_FIND_POSITION Cannot find requested position on current account
-                    '11018' => '\\ccxt\\ExchangeError', // TE_NO_NEED_TO_SETTLE_FUNDING The current account does not need to pay a funding fee
-                    '11019' => '\\ccxt\\ExchangeError', // TE_FUNDING_ALREADY_SETTLED The current account already pays the funding fee
-                    '11020' => '\\ccxt\\ExchangeError', // TE_CANNOT_TRANSFER_OUT_DUE_TO_BONUS Withdraw to wallet needs to remove all remaining bonus. However if bonus is used by position or order cost, withdraw fails.
-                    '11021' => '\\ccxt\\ExchangeError', // TE_INVALID_BONOUS_AMOUNT // Grpc command cannot be negative number Invalid bonus amount
-                    '11022' => '\\ccxt\\AccountSuspended', // TE_REJECT_DUE_TO_BANNED Account is banned
-                    '11023' => '\\ccxt\\ExchangeError', // TE_REJECT_DUE_TO_IN_PROCESS_OF_LIQ Account is in the process of liquidation
-                    '11024' => '\\ccxt\\ExchangeError', // TE_REJECT_DUE_TO_IN_PROCESS_OF_ADL Account is in the process of auto-deleverage
-                    '11025' => '\\ccxt\\BadRequest', // TE_ROUTE_ERROR Request is routed to the wrong trading engine
-                    '11026' => '\\ccxt\\ExchangeError', // TE_UID_ACCOUNT_MISMATCH
-                    '11027' => '\\ccxt\\BadSymbol', // TE_SYMBOL_INVALID Invalid number ID or name
-                    '11028' => '\\ccxt\\BadSymbol', // TE_CURRENCY_INVALID Invalid currency ID or name
-                    '11029' => '\\ccxt\\ExchangeError', // TE_ACTION_INVALID Unrecognized request type
-                    '11030' => '\\ccxt\\ExchangeError', // TE_ACTION_BY_INVALID
-                    '11031' => '\\ccxt\\InvalidOrder', // TE_SO_NUM_EXCEEDS Number of total conditional orders exceeds the max limit
-                    '11032' => '\\ccxt\\InvalidOrder', // TE_AO_NUM_EXCEEDS Number of total active orders exceeds the max limit
-                    '11033' => '\\ccxt\\DuplicateOrderId', // TE_ORDER_ID_DUPLICATE Duplicated order ID
-                    '11034' => '\\ccxt\\InvalidOrder', // TE_SIDE_INVALID Invalid side
-                    '11035' => '\\ccxt\\InvalidOrder', // TE_ORD_TYPE_INVALID Invalid OrderType
-                    '11036' => '\\ccxt\\InvalidOrder', // TE_TIME_IN_FORCE_INVALID Invalid TimeInForce
-                    '11037' => '\\ccxt\\InvalidOrder', // TE_EXEC_INST_INVALID Invalid ExecType
-                    '11038' => '\\ccxt\\InvalidOrder', // TE_TRIGGER_INVALID Invalid trigger type
-                    '11039' => '\\ccxt\\InvalidOrder', // TE_STOP_DIRECTION_INVALID Invalid stop direction type
-                    '11040' => '\\ccxt\\InvalidOrder', // TE_NO_MARK_PRICE Cannot get valid mark price to create conditional order
-                    '11041' => '\\ccxt\\InvalidOrder', // TE_NO_INDEX_PRICE Cannot get valid index price to create conditional order
-                    '11042' => '\\ccxt\\InvalidOrder', // TE_NO_LAST_PRICE Cannot get valid last market price to create conditional order
-                    '11043' => '\\ccxt\\InvalidOrder', // TE_RISING_TRIGGER_DIRECTLY Conditional order would be triggered immediately
-                    '11044' => '\\ccxt\\InvalidOrder', // TE_FALLING_TRIGGER_DIRECTLY Conditional order would be triggered immediately
-                    '11045' => '\\ccxt\\InvalidOrder', // TE_TRIGGER_PRICE_TOO_LARGE Conditional order trigger price is too high
-                    '11046' => '\\ccxt\\InvalidOrder', // TE_TRIGGER_PRICE_TOO_SMALL Conditional order trigger price is too low
-                    '11047' => '\\ccxt\\InvalidOrder', // TE_BUY_TP_SHOULD_GT_BASE TakeProfile BUY conditional order trigger price needs to be greater than reference price
-                    '11048' => '\\ccxt\\InvalidOrder', // TE_BUY_SL_SHOULD_LT_BASE StopLoss BUY condition order price needs to be less than the reference price
-                    '11049' => '\\ccxt\\InvalidOrder', // TE_BUY_SL_SHOULD_GT_LIQ StopLoss BUY condition order price needs to be greater than liquidation price or it will not trigger
-                    '11050' => '\\ccxt\\InvalidOrder', // TE_SELL_TP_SHOULD_LT_BASE TakeProfile SELL conditional order trigger price needs to be less than reference price
-                    '11051' => '\\ccxt\\InvalidOrder', // TE_SELL_SL_SHOULD_LT_LIQ StopLoss SELL condition order price needs to be less than liquidation price or it will not trigger
-                    '11052' => '\\ccxt\\InvalidOrder', // TE_SELL_SL_SHOULD_GT_BASE StopLoss SELL condition order price needs to be greater than the reference price
-                    '11053' => '\\ccxt\\InvalidOrder', // TE_PRICE_TOO_LARGE
-                    '11054' => '\\ccxt\\InvalidOrder', // TE_PRICE_WORSE_THAN_BANKRUPT Order price cannot be more aggressive than bankrupt price if this order has instruction to close a position
-                    '11055' => '\\ccxt\\InvalidOrder', // TE_PRICE_TOO_SMALL Order price is too low
-                    '11056' => '\\ccxt\\InvalidOrder', // TE_QTY_TOO_LARGE Order quantity is too large
-                    '11057' => '\\ccxt\\InvalidOrder', // TE_QTY_NOT_MATCH_REDUCE_ONLY Does not allow ReduceOnly order without position
-                    '11058' => '\\ccxt\\InvalidOrder', // TE_QTY_TOO_SMALL Order quantity is too small
-                    '11059' => '\\ccxt\\InvalidOrder', // TE_TP_SL_QTY_NOT_MATCH_POS Position size is zero. Cannot accept any TakeProfit or StopLoss order
-                    '11060' => '\\ccxt\\InvalidOrder', // TE_SIDE_NOT_CLOSE_POS TakeProfit or StopLoss order has wrong side. Cannot close position
-                    '11061' => '\\ccxt\\CancelPending', // TE_ORD_ALREADY_PENDING_CANCEL Repeated cancel request
-                    '11062' => '\\ccxt\\InvalidOrder', // TE_ORD_ALREADY_CANCELED Order is already canceled
-                    '11063' => '\\ccxt\\InvalidOrder', // TE_ORD_STATUS_CANNOT_CANCEL Order is not able to be canceled under current status
-                    '11064' => '\\ccxt\\InvalidOrder', // TE_ORD_ALREADY_PENDING_REPLACE Replace request is rejected because order is already in pending replace status
-                    '11065' => '\\ccxt\\InvalidOrder', // TE_ORD_REPLACE_NOT_MODIFIED Replace request does not modify any parameters of the order
-                    '11066' => '\\ccxt\\InvalidOrder', // TE_ORD_STATUS_CANNOT_REPLACE Order is not able to be replaced under current status
-                    '11067' => '\\ccxt\\InvalidOrder', // TE_CANNOT_REPLACE_PRICE Market conditional order cannot change price
-                    '11068' => '\\ccxt\\InvalidOrder', // TE_CANNOT_REPLACE_QTY Condtional order for closing position cannot change order quantity, since the order quantity is determined by position size already
-                    '11069' => '\\ccxt\\ExchangeError', // TE_ACCOUNT_NOT_IN_RANGE The account ID in the request is not valid or is not in the range of the current process
-                    '11070' => '\\ccxt\\BadSymbol', // TE_SYMBOL_NOT_IN_RANGE The symbol is invalid
-                    '11071' => '\\ccxt\\InvalidOrder', // TE_ORD_STATUS_CANNOT_TRIGGER
-                    '11072' => '\\ccxt\\InvalidOrder', // TE_TKFR_NOT_IN_RANGE The fee value is not valid
-                    '11073' => '\\ccxt\\InvalidOrder', // TE_MKFR_NOT_IN_RANGE The fee value is not valid
-                    '11074' => '\\ccxt\\InvalidOrder', // TE_CANNOT_ATTACH_TP_SL Order request cannot contain TP/SL parameters when the account already has positions
-                    '11075' => '\\ccxt\\InvalidOrder', // TE_TP_TOO_LARGE TakeProfit price is too large
-                    '11076' => '\\ccxt\\InvalidOrder', // TE_TP_TOO_SMALL TakeProfit price is too small
-                    '11077' => '\\ccxt\\InvalidOrder', // TE_TP_TRIGGER_INVALID Invalid trigger type
-                    '11078' => '\\ccxt\\InvalidOrder', // TE_SL_TOO_LARGE StopLoss price is too large
-                    '11079' => '\\ccxt\\InvalidOrder', // TE_SL_TOO_SMALL StopLoss price is too small
-                    '11080' => '\\ccxt\\InvalidOrder', // TE_SL_TRIGGER_INVALID Invalid trigger type
-                    '11081' => '\\ccxt\\InvalidOrder', // TE_RISK_LIMIT_EXCEEDS Total potential position breaches current risk limit
-                    '11082' => '\\ccxt\\InsufficientFunds', // TE_CANNOT_COVER_ESTIMATE_ORDER_LOSS The remaining balance cannot cover the potential unrealized PnL for this new order
-                    '11083' => '\\ccxt\\InvalidOrder', // TE_TAKE_PROFIT_ORDER_DUPLICATED TakeProfit order already exists
-                    '11084' => '\\ccxt\\InvalidOrder', // TE_STOP_LOSS_ORDER_DUPLICATED StopLoss order already exists
-                    '11085' => '\\ccxt\\DuplicateOrderId', // TE_CL_ORD_ID_DUPLICATE ClOrdId is duplicated
-                    '11086' => '\\ccxt\\InvalidOrder', // TE_PEG_PRICE_TYPE_INVALID PegPriceType is invalid
-                    '11087' => '\\ccxt\\InvalidOrder', // TE_BUY_TS_SHOULD_LT_BASE The trailing order's StopPrice should be less than the current last price
-                    '11088' => '\\ccxt\\InvalidOrder', // TE_BUY_TS_SHOULD_GT_LIQ The traling order's StopPrice should be greater than the current liquidation price
-                    '11089' => '\\ccxt\\InvalidOrder', // TE_SELL_TS_SHOULD_LT_LIQ The traling order's StopPrice should be greater than the current last price
-                    '11090' => '\\ccxt\\InvalidOrder', // TE_SELL_TS_SHOULD_GT_BASE The traling order's StopPrice should be less than the current liquidation price
-                    '11091' => '\\ccxt\\InvalidOrder', // TE_BUY_REVERT_VALUE_SHOULD_LT_ZERO The PegOffset should be less than zero
-                    '11092' => '\\ccxt\\InvalidOrder', // TE_SELL_REVERT_VALUE_SHOULD_GT_ZERO The PegOffset should be greater than zero
-                    '11093' => '\\ccxt\\InvalidOrder', // TE_BUY_TTP_SHOULD_ACTIVATE_ABOVE_BASE The activation price should be greater than the current last price
-                    '11094' => '\\ccxt\\InvalidOrder', // TE_SELL_TTP_SHOULD_ACTIVATE_BELOW_BASE The activation price should be less than the current last price
-                    '11095' => '\\ccxt\\InvalidOrder', // TE_TRAILING_ORDER_DUPLICATED A trailing order exists already
-                    '11096' => '\\ccxt\\InvalidOrder', // TE_CLOSE_ORDER_CANNOT_ATTACH_TP_SL An order to close position cannot have trailing instruction
-                    '11097' => '\\ccxt\\BadRequest', // TE_CANNOT_FIND_WALLET_OF_THIS_CURRENCY This crypto is not supported
-                    '11098' => '\\ccxt\\BadRequest', // TE_WALLET_INVALID_ACTION Invalid action on wallet
-                    '11099' => '\\ccxt\\ExchangeError', // TE_WALLET_VID_UNMATCHED Wallet operation request has a wrong wallet vid
-                    '11100' => '\\ccxt\\InsufficientFunds', // TE_WALLET_INSUFFICIENT_BALANCE Wallet has insufficient balance
-                    '11101' => '\\ccxt\\InsufficientFunds', // TE_WALLET_INSUFFICIENT_LOCKED_BALANCE Locked balance in wallet is not enough for unlock/withdraw request
-                    '11102' => '\\ccxt\\BadRequest', // TE_WALLET_INVALID_DEPOSIT_AMOUNT Deposit amount must be greater than zero
-                    '11103' => '\\ccxt\\BadRequest', // TE_WALLET_INVALID_WITHDRAW_AMOUNT Withdraw amount must be less than zero
-                    '11104' => '\\ccxt\\BadRequest', // TE_WALLET_REACHED_MAX_AMOUNT Deposit makes wallet exceed max amount allowed
-                    '11105' => '\\ccxt\\InsufficientFunds', // TE_PLACE_ORDER_INSUFFICIENT_BASE_BALANCE Insufficient funds in base wallet
-                    '11106' => '\\ccxt\\InsufficientFunds', // TE_PLACE_ORDER_INSUFFICIENT_QUOTE_BALANCE Insufficient funds in quote wallet
-                    '11107' => '\\ccxt\\ExchangeError', // TE_CANNOT_CONNECT_TO_REQUEST_SEQ TradingEngine failed to connect with CrossEngine
-                    '11108' => '\\ccxt\\InvalidOrder', // TE_CANNOT_REPLACE_OR_CANCEL_MARKET_ORDER Cannot replace/amend market order
-                    '11109' => '\\ccxt\\InvalidOrder', // TE_CANNOT_REPLACE_OR_CANCEL_IOC_ORDER Cannot replace/amend ImmediateOrCancel order
-                    '11110' => '\\ccxt\\InvalidOrder', // TE_CANNOT_REPLACE_OR_CANCEL_FOK_ORDER Cannot replace/amend FillOrKill order
-                    '11111' => '\\ccxt\\InvalidOrder', // TE_MISSING_ORDER_ID OrderId is missing
-                    '11112' => '\\ccxt\\InvalidOrder', // TE_QTY_TYPE_INVALID QtyType is invalid
-                    '11113' => '\\ccxt\\BadRequest', // TE_USER_ID_INVALID UserId is invalid
-                    '11114' => '\\ccxt\\InvalidOrder', // TE_ORDER_VALUE_TOO_LARGE Order value is too large
-                    '11115' => '\\ccxt\\InvalidOrder', // TE_ORDER_VALUE_TOO_SMALL Order value is too small
-                    '11116' => '\\ccxt\\InvalidOrder', // TE_BO_NUM_EXCEEDS Details: the total count of brakcet orders should equal or less than 5
-                    '11117' => '\\ccxt\\InvalidOrder', // TE_BO_CANNOT_HAVE_BO_WITH_DIFF_SIDE Details: all bracket orders should have the same Side.
-                    '11118' => '\\ccxt\\InvalidOrder', // TE_BO_TP_PRICE_INVALID Details: bracker order take profit price is invalid
-                    '11119' => '\\ccxt\\InvalidOrder', // TE_BO_SL_PRICE_INVALID Details: bracker order stop loss price is invalid
-                    '11120' => '\\ccxt\\InvalidOrder', // TE_BO_SL_TRIGGER_PRICE_INVALID Details: bracker order stop loss trigger price is invalid
-                    '11121' => '\\ccxt\\InvalidOrder', // TE_BO_CANNOT_REPLACE Details: cannot replace bracket order.
-                    '11122' => '\\ccxt\\InvalidOrder', // TE_BO_BOTP_STATUS_INVALID Details: bracket take profit order status is invalid
-                    '11123' => '\\ccxt\\InvalidOrder', // TE_BO_CANNOT_PLACE_BOTP_OR_BOSL_ORDER Details: cannot place bracket take profit order
-                    '11124' => '\\ccxt\\InvalidOrder', // TE_BO_CANNOT_REPLACE_BOTP_OR_BOSL_ORDER Details: cannot place bracket stop loss order
-                    '11125' => '\\ccxt\\InvalidOrder', // TE_BO_CANNOT_CANCEL_BOTP_OR_BOSL_ORDER Details: cannot cancel bracket sl/tp order
-                    '11126' => '\\ccxt\\InvalidOrder', // TE_BO_DONOT_SUPPORT_API Details: doesn't support bracket order via API
-                    '11128' => '\\ccxt\\InvalidOrder', // TE_BO_INVALID_EXECINST Details: ExecInst value is invalid
-                    '11129' => '\\ccxt\\InvalidOrder', // TE_BO_MUST_BE_SAME_SIDE_AS_POS Details: bracket order should have the same side as position's side
-                    '11130' => '\\ccxt\\InvalidOrder', // TE_BO_WRONG_SL_TRIGGER_TYPE Details: bracket stop loss order trigger type is invalid
-                    '11131' => '\\ccxt\\InvalidOrder', // TE_BO_WRONG_TP_TRIGGER_TYPE Details: bracket take profit order trigger type is invalid
-                    '11132' => '\\ccxt\\InvalidOrder', // TE_BO_ABORT_BOSL_DUE_BOTP_CREATE_FAILED Details: cancel bracket stop loss order due failed to create take profit order.
-                    '11133' => '\\ccxt\\InvalidOrder', // TE_BO_ABORT_BOSL_DUE_BOPO_CANCELED Details: cancel bracket stop loss order due main order canceled.
-                    '11134' => '\\ccxt\\InvalidOrder', // TE_BO_ABORT_BOTP_DUE_BOPO_CANCELED Details: cancel bracket take profit order due main order canceled.
+                    '19999' => '\\ccxt\\BadRequest',
+                    '10001' => '\\ccxt\\DuplicateOrderId',
+                    '10002' => '\\ccxt\\OrderNotFound',
+                    '10003' => '\\ccxt\\CancelPending',
+                    '10004' => '\\ccxt\\CancelPending',
+                    '10005' => '\\ccxt\\CancelPending',
+                    '11001' => '\\ccxt\\InsufficientFunds',
+                    '11002' => '\\ccxt\\InvalidOrder',
+                    '11003' => '\\ccxt\\InsufficientFunds',
+                    '11004' => '\\ccxt\\InvalidOrder',
+                    '11005' => '\\ccxt\\InsufficientFunds',
+                    '11006' => '\\ccxt\\ExchangeError',
+                    '11007' => '\\ccxt\\ExchangeError',
+                    '11008' => '\\ccxt\\ExchangeError',
+                    '11009' => '\\ccxt\\ExchangeError',
+                    '11010' => '\\ccxt\\InsufficientFunds',
+                    '11011' => '\\ccxt\\InvalidOrder',
+                    '11012' => '\\ccxt\\InvalidOrder',
+                    '11013' => '\\ccxt\\InvalidOrder',
+                    '11014' => '\\ccxt\\InvalidOrder',
+                    '11015' => '\\ccxt\\InvalidOrder',
+                    '11016' => '\\ccxt\\BadRequest',
+                    '11017' => '\\ccxt\\ExchangeError',
+                    '11018' => '\\ccxt\\ExchangeError',
+                    '11019' => '\\ccxt\\ExchangeError',
+                    '11020' => '\\ccxt\\ExchangeError',
+                    '11021' => '\\ccxt\\ExchangeError',
+                    '11022' => '\\ccxt\\AccountSuspended',
+                    '11023' => '\\ccxt\\ExchangeError',
+                    '11024' => '\\ccxt\\ExchangeError',
+                    '11025' => '\\ccxt\\BadRequest',
+                    '11026' => '\\ccxt\\ExchangeError',
+                    '11027' => '\\ccxt\\BadSymbol',
+                    '11028' => '\\ccxt\\BadSymbol',
+                    '11029' => '\\ccxt\\ExchangeError',
+                    '11030' => '\\ccxt\\ExchangeError',
+                    '11031' => '\\ccxt\\InvalidOrder',
+                    '11032' => '\\ccxt\\InvalidOrder',
+                    '11033' => '\\ccxt\\DuplicateOrderId',
+                    '11034' => '\\ccxt\\InvalidOrder',
+                    '11035' => '\\ccxt\\InvalidOrder',
+                    '11036' => '\\ccxt\\InvalidOrder',
+                    '11037' => '\\ccxt\\InvalidOrder',
+                    '11038' => '\\ccxt\\InvalidOrder',
+                    '11039' => '\\ccxt\\InvalidOrder',
+                    '11040' => '\\ccxt\\InvalidOrder',
+                    '11041' => '\\ccxt\\InvalidOrder',
+                    '11042' => '\\ccxt\\InvalidOrder',
+                    '11043' => '\\ccxt\\InvalidOrder',
+                    '11044' => '\\ccxt\\InvalidOrder',
+                    '11045' => '\\ccxt\\InvalidOrder',
+                    '11046' => '\\ccxt\\InvalidOrder',
+                    '11047' => '\\ccxt\\InvalidOrder',
+                    '11048' => '\\ccxt\\InvalidOrder',
+                    '11049' => '\\ccxt\\InvalidOrder',
+                    '11050' => '\\ccxt\\InvalidOrder',
+                    '11051' => '\\ccxt\\InvalidOrder',
+                    '11052' => '\\ccxt\\InvalidOrder',
+                    '11053' => '\\ccxt\\InvalidOrder',
+                    '11054' => '\\ccxt\\InvalidOrder',
+                    '11055' => '\\ccxt\\InvalidOrder',
+                    '11056' => '\\ccxt\\InvalidOrder',
+                    '11057' => '\\ccxt\\InvalidOrder',
+                    '11058' => '\\ccxt\\InvalidOrder',
+                    '11059' => '\\ccxt\\InvalidOrder',
+                    '11060' => '\\ccxt\\InvalidOrder',
+                    '11061' => '\\ccxt\\CancelPending',
+                    '11062' => '\\ccxt\\InvalidOrder',
+                    '11063' => '\\ccxt\\InvalidOrder',
+                    '11064' => '\\ccxt\\InvalidOrder',
+                    '11065' => '\\ccxt\\InvalidOrder',
+                    '11066' => '\\ccxt\\InvalidOrder',
+                    '11067' => '\\ccxt\\InvalidOrder',
+                    '11068' => '\\ccxt\\InvalidOrder',
+                    '11069' => '\\ccxt\\ExchangeError',
+                    '11070' => '\\ccxt\\BadSymbol',
+                    '11071' => '\\ccxt\\InvalidOrder',
+                    '11072' => '\\ccxt\\InvalidOrder',
+                    '11073' => '\\ccxt\\InvalidOrder',
+                    '11074' => '\\ccxt\\InvalidOrder',
+                    '11075' => '\\ccxt\\InvalidOrder',
+                    '11076' => '\\ccxt\\InvalidOrder',
+                    '11077' => '\\ccxt\\InvalidOrder',
+                    '11078' => '\\ccxt\\InvalidOrder',
+                    '11079' => '\\ccxt\\InvalidOrder',
+                    '11080' => '\\ccxt\\InvalidOrder',
+                    '11081' => '\\ccxt\\InvalidOrder',
+                    '11082' => '\\ccxt\\InsufficientFunds',
+                    '11083' => '\\ccxt\\InvalidOrder',
+                    '11084' => '\\ccxt\\InvalidOrder',
+                    '11085' => '\\ccxt\\DuplicateOrderId',
+                    '11086' => '\\ccxt\\InvalidOrder',
+                    '11087' => '\\ccxt\\InvalidOrder',
+                    '11088' => '\\ccxt\\InvalidOrder',
+                    '11089' => '\\ccxt\\InvalidOrder',
+                    '11090' => '\\ccxt\\InvalidOrder',
+                    '11091' => '\\ccxt\\InvalidOrder',
+                    '11092' => '\\ccxt\\InvalidOrder',
+                    '11093' => '\\ccxt\\InvalidOrder',
+                    '11094' => '\\ccxt\\InvalidOrder',
+                    '11095' => '\\ccxt\\InvalidOrder',
+                    '11096' => '\\ccxt\\InvalidOrder',
+                    '11097' => '\\ccxt\\BadRequest',
+                    '11098' => '\\ccxt\\BadRequest',
+                    '11099' => '\\ccxt\\ExchangeError',
+                    '11100' => '\\ccxt\\InsufficientFunds',
+                    '11101' => '\\ccxt\\InsufficientFunds',
+                    '11102' => '\\ccxt\\BadRequest',
+                    '11103' => '\\ccxt\\BadRequest',
+                    '11104' => '\\ccxt\\BadRequest',
+                    '11105' => '\\ccxt\\InsufficientFunds',
+                    '11106' => '\\ccxt\\InsufficientFunds',
+                    '11107' => '\\ccxt\\ExchangeError',
+                    '11108' => '\\ccxt\\InvalidOrder',
+                    '11109' => '\\ccxt\\InvalidOrder',
+                    '11110' => '\\ccxt\\InvalidOrder',
+                    '11111' => '\\ccxt\\InvalidOrder',
+                    '11112' => '\\ccxt\\InvalidOrder',
+                    '11113' => '\\ccxt\\BadRequest',
+                    '11114' => '\\ccxt\\InvalidOrder',
+                    '11115' => '\\ccxt\\InvalidOrder',
+                    '11116' => '\\ccxt\\InvalidOrder',
+                    '11117' => '\\ccxt\\InvalidOrder',
+                    '11118' => '\\ccxt\\InvalidOrder',
+                    '11119' => '\\ccxt\\InvalidOrder',
+                    '11120' => '\\ccxt\\InvalidOrder',
+                    '11121' => '\\ccxt\\InvalidOrder',
+                    '11122' => '\\ccxt\\InvalidOrder',
+                    '11123' => '\\ccxt\\InvalidOrder',
+                    '11124' => '\\ccxt\\InvalidOrder',
+                    '11125' => '\\ccxt\\InvalidOrder',
+                    '11126' => '\\ccxt\\InvalidOrder',
+                    '11128' => '\\ccxt\\InvalidOrder',
+                    '11129' => '\\ccxt\\InvalidOrder',
+                    '11130' => '\\ccxt\\InvalidOrder',
+                    '11131' => '\\ccxt\\InvalidOrder',
+                    '11132' => '\\ccxt\\InvalidOrder',
+                    '11133' => '\\ccxt\\InvalidOrder',
+                    '11134' => '\\ccxt\\InvalidOrder',
                     // not documented
-                    '30000' => '\\ccxt\\BadRequest', // {"code":30000,"msg":"Please double check input arguments","data":null}
-                    '30018' => '\\ccxt\\BadRequest', // {"code":30018,"msg":"phemex.data.size.uplimt","data":null}
-                    '34003' => '\\ccxt\\PermissionDenied', // {"code":34003,"msg":"Access forbidden","data":null}
-                    '35104' => '\\ccxt\\InsufficientFunds', // {"code":35104,"msg":"phemex.spot.wallet.balance.notenough","data":null}
-                    '39995' => '\\ccxt\\RateLimitExceeded', // {"code": "39995","msg": "Too many requests."}
-                    '39996' => '\\ccxt\\PermissionDenied', // {"code": "39996","msg": "Access denied."}
-                    '39997' => '\\ccxt\\BadSymbol', // {"code":39997,"msg":"Symbol not listed sMOVRUSDT","data":null}
+                    '30000' => '\\ccxt\\BadRequest',
+                    '30018' => '\\ccxt\\BadRequest',
+                    '34003' => '\\ccxt\\PermissionDenied',
+                    '35104' => '\\ccxt\\InsufficientFunds',
+                    '39995' => '\\ccxt\\RateLimitExceeded',
+                    '39996' => '\\ccxt\\PermissionDenied',
+                    '39997' => '\\ccxt\\BadSymbol',
                 ),
                 'broad' => array(
-                    '401 Insufficient privilege' => '\\ccxt\\PermissionDenied', // {"code": "401","msg": "401 Insufficient privilege."}
-                    '401 Request IP mismatch' => '\\ccxt\\PermissionDenied', // {"code": "401","msg": "401 Request IP mismatch."}
-                    'Failed to find api-key' => '\\ccxt\\AuthenticationError', // {"msg":"Failed to find api-key 1c5ec63fd-660d-43ea-847a-0d3ba69e106e","code":10500}
-                    'Missing required parameter' => '\\ccxt\\BadRequest', // {"msg":"Missing required parameter","code":10500}
-                    'API Signature verification failed' => '\\ccxt\\AuthenticationError', // {"msg":"API Signature verification failed.","code":10500}
-                    'Api key not found' => '\\ccxt\\AuthenticationError', // {"msg":"Api key not found 698dc9e3-6faa-4910-9476-12857e79e198","code":"10500"}
+                    '401 Insufficient privilege' => '\\ccxt\\PermissionDenied',
+                    '401 Request IP mismatch' => '\\ccxt\\PermissionDenied',
+                    'Failed to find api-key' => '\\ccxt\\AuthenticationError',
+                    'Missing required parameter' => '\\ccxt\\BadRequest',
+                    'API Signature verification failed' => '\\ccxt\\AuthenticationError',
+                    'Api key not found' => '\\ccxt\\AuthenticationError',
                 ),
             ),
             'options' => array(
-                'brokerId' => 'CCXT123456', // updated from CCXT to CCXT123456
-                'x-phemex-request-expiry' => 60, // in seconds
+                'brokerId' => 'CCXT123456',
+                'x-phemex-request-expiry' => 60,
                 'createOrderByQuoteRequiresPrice' => true,
                 'networks' => array(
                     'TRC20' => 'TRX',
@@ -646,13 +898,13 @@ class phemex extends Exchange {
         if ($value === null) {
             return $value;
         }
-        $parts = explode(',', $value);
+        $parts = explode(',', ($value));
         $valueOption = implode('', $parts);
-        $parts = explode(' ', $valueOption);
+        $parts = explode(' ', ($valueOption));
         return $this->safe_number($parts, 0);
     }
 
-    public function parse_swap_market(array $market) {
+    public function parse_swap_market(array $market): array {
         //
         //     {
         //         "symbol":"BTCUSD", //
@@ -718,7 +970,8 @@ class phemex extends Exchange {
         if ($settleId !== $quoteId) {
             $inverse = true;
             // some unhandled cases
-            if (!(is_array($market) && array_key_exists('baseCurrency' ?? '', $market)) && $base === $quote) {
+            $marketBaseCurrency = $this->safe_string($market, 'baseCurrency');
+            if (($marketBaseCurrency === null) && $base === $quote) {
                 $base = $settle;
             }
         }
@@ -734,7 +987,7 @@ class phemex extends Exchange {
         $contractSize = null;
         if ($settle === 'USDT') {
             $contractSize = $this->parse_number('1');
-        } elseif (mb_strpos($contractSizeString, ' ') !== -1) {
+        } elseif (mb_strpos($contractSizeString, ' ') !== false) {
             // "1 USD"
             // "0.005 ETH"
             $parts = explode(' ', $contractSizeString);
@@ -744,9 +997,11 @@ class phemex extends Exchange {
             $contractSize = $this->parse_number($contractSizeString);
         }
         $isLinear = !$inverse;
+        $baseSymbol = ($base !== null) ? $base : '';
+        $settleSymbol = ($settle !== null) ? $settle : '';
         return $this->safe_market_structure(array(
             'id' => $id,
-            'symbol' => $base . '/' . $quote . ':' . $settle,
+            'symbol' => $baseSymbol . '/' . $quote . ':' . $settleSymbol,
             'base' => $base,
             'quote' => $quote,
             'settle' => $settle,
@@ -800,7 +1055,7 @@ class phemex extends Exchange {
         ));
     }
 
-    public function parse_spot_market(array $market) {
+    public function parse_spot_market(array $market): array {
         //
         //     {
         //         "symbol":"sBTCUSDT",
@@ -912,7 +1167,7 @@ class phemex extends Exchange {
          * @see https://phemex-docs.github.io/#query-product-information-3
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $v2ProductsPromise = $this->v2GetPublicProducts($params);
         //
@@ -1065,7 +1320,7 @@ class phemex extends Exchange {
         //     }
         //
         $v1ProductsPromise = $this->v1GetExchangePublicProducts($params);
-        list($v2Products, $v1Products) = array( $v2ProductsPromise, $v1ProductsPromise );
+        list($v2Products, $v1Products) = array($v2ProductsPromise, $v1ProductsPromise);
         $v1ProductsData = $this->safe_list($v1Products, 'data', array());
         //
         //     {
@@ -1103,12 +1358,12 @@ class phemex extends Exchange {
         //     }
         //
         $v2ProductsData = $this->safe_dict($v2Products, 'data', array());
-        $products = $this->safe_list($v2ProductsData, 'products', array());
+        $spotProducts = $this->safe_list($v2ProductsData, 'products', array());
         $perpetualProductsV2 = $this->safe_list($v2ProductsData, 'perpProductsV2', array());
-        $products = $this->array_concat($products, $perpetualProductsV2);
-        $riskLimits = $this->safe_list($v2ProductsData, 'riskLimits', array());
+        $products = array_merge($spotProducts, $perpetualProductsV2);
+        $riskLimitsV1 = $this->safe_list($v2ProductsData, 'riskLimits', array());
         $riskLimitsV2 = $this->safe_list($v2ProductsData, 'riskLimitsV2', array());
-        $riskLimits = $this->array_concat($riskLimits, $riskLimitsV2);
+        $riskLimits = array_merge($riskLimitsV1, $riskLimitsV2);
         $currencies = $this->safe_list($v2ProductsData, 'currencies', array());
         $riskLimitsById = $this->index_by($riskLimits, 'symbol');
         $v1ProductsById = $this->index_by($v1ProductsData, 'symbol');
@@ -1123,16 +1378,20 @@ class phemex extends Exchange {
                 $market = $this->extend($market, $riskLimitValues);
                 $v1ProductsValues = $this->safe_dict($v1ProductsById, $id, array());
                 $market = $this->extend($market, $v1ProductsValues);
-                $market = $this->parse_swap_market($market);
+                $swapMarket = $this->parse_swap_market($market);
+                if ($swapMarket !== null) {
+                    $result[] = $swapMarket;
+                }
             } else {
                 $baseCurrency = $this->safe_string($market, 'baseCurrency');
                 $currencyValues = $this->safe_dict($currenciesByCode, $baseCurrency, array());
                 $valueScale = $this->safe_string($currencyValues, 'valueScale', '8');
-                $market = $this->extend($market, array( 'valueScale' => $valueScale ));
-                $market = $this->parse_spot_market($market);
-            }
-            if ($market !== null) {
-                $result[] = $market;
+                $spotMarket = $this->parse_spot_market($this->extend($market, array(
+                    'valueScale' => $valueScale,
+                )));
+                if ($spotMarket !== null) {
+                    $result[] = $spotMarket;
+                }
             }
         }
         return $result;
@@ -1140,9 +1399,9 @@ class phemex extends Exchange {
 
     public function fetch_currencies($params = array()): array {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         $response = $this->v2GetPublicProducts($params);
         //
@@ -1168,7 +1427,7 @@ class phemex extends Exchange {
         $id = $this->safe_string($rawCurrency, 'currency');
         $code = $this->safe_currency_code($id);
         $valueScaleString = $this->safe_string($rawCurrency, 'valueScale');
-        $valueScale = intval($valueScaleString);
+        $valueScale = $this->safe_integer($rawCurrency, 'valueScale');
         $minValueEv = $this->safe_string($rawCurrency, 'minValueEv');
         $maxValueEv = $this->safe_string($rawCurrency, 'maxValueEv');
         $minAmount = null;
@@ -1211,8 +1470,8 @@ class phemex extends Exchange {
             throw new ArgumentsRequired($this->id . ' customParseBidAsk() requires a market argument');
         }
         $amount = $this->safe_string($bidask, $amountKey);
-        if ($this->safe_bool($market, 'spot', false)) {
-            $amount = $this->from_ev($amount, $market);
+        if ($market['spot']) {
+            $amount = $this->from_ev($this->safe_string($bidask, $amountKey), $market);
         }
         return array(
             $this->parse_number($this->from_ep($this->safe_string($bidask, $priceKey), $market)),
@@ -1227,7 +1486,7 @@ class phemex extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'nonce' => null,
         );
-        $sides = array( $bidsKey, $asksKey );
+        $sides = array($bidsKey, $asksKey);
         for ($i = 0; $i < count($sides); $i++) {
             $side = $sides[$i];
             $orders = array();
@@ -1247,10 +1506,10 @@ class phemex extends Exchange {
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryorderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order $book for
-         * @param {int} [$limit] the maximum amount of order $book entries to return
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
+         * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-$book-structure order $book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1258,19 +1517,22 @@ class phemex extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'id': 123456789, // optional request id
         );
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
-        if (($this->safe_bool($market, 'linear', false)) && $isStableSettled) {
+        if (($market['linear']) && $isStableSettled) {
             $response = $this->v2GetMdV2Orderbook($this->extend($request, $params));
+            return $this->parse_order_book_response($response, $symbol, $market);
+        } elseif (($limit !== null) && ($limit <= 30)) {
+            $response = $this->v1GetMdOrderbook($this->extend($request, $params));
+            return $this->parse_order_book_response($response, $symbol, $market);
         } else {
-            if (($limit !== null) && ($limit <= 30)) {
-                $response = $this->v1GetMdOrderbook($this->extend($request, $params));
-            } else {
-                $response = $this->v1GetMdFullbook($this->extend($request, $params));
-            }
+            $response = $this->v1GetMdFullbook($this->extend($request, $params));
+            return $this->parse_order_book_response($response, $symbol, $market);
         }
+    }
+
+    public function parse_order_book_response(array $response, string $symbol, ?array $market): array {
         //
         //     {
         //         "error": null,
@@ -1301,33 +1563,35 @@ class phemex extends Exchange {
         $timestamp = $this->safe_integer_product($result, 'timestamp', 0.000001);
         $orderbook = $this->custom_parse_order_book($book, $symbol, $timestamp, 'bids', 'asks', 0, 1, $market);
         $nonce = $this->safe_integer($result, 'sequence');
-        return $this->extend($orderbook, array( 'nonce' => $nonce ));
+        return $this->extend($orderbook, array(
+            'nonce' => $nonce,
+        ));
     }
 
     public function to_en(mixed $n, ?int $scale): ?float {
-        if (($n === null) || ($scale === null)) {
+        $stringN = $this->number_to_string($n);
+        if (($stringN === null) || ($scale === null)) {
             return null;
         }
-        $stringN = $this->number_to_string($n);
         $precise = new Precise($stringN);
-        $precise->decimals = $this->sum($precise->decimals, $scale * -1);
+        $precise->decimals = ($precise->decimals + $this->parse_to_int($scale * -1));
         $precise->reduce();
-        $preciseString = (string) $precise;
+        $preciseString = ((string) $precise);
         return $this->parse_to_numeric($preciseString);
     }
 
-    public function to_ev(mixed $amount, ?array $market = null) {
-        if (($amount === null) || ($market === null)) {
+    public function to_ev(mixed $amount, ?array $market = null): string|float|null {
+        if ($market === null) {
             return $amount;
         }
-        return $this->to_en($amount, $this->safe_integer($market, 'valueScale'));
+        return $this->to_en($amount, $this->safe_integer($this->safe_dict($market, 'info'), 'valueScale'));
     }
 
-    public function to_ep(mixed $price, ?array $market = null) {
-        if (($price === null) || ($market === null)) {
+    public function to_ep(mixed $price, ?array $market = null): string|float|null {
+        if ($market === null) {
             return $price;
         }
-        return $this->to_en($price, $this->safe_integer($market, 'priceScale'));
+        return $this->to_en($price, $this->safe_integer($this->safe_dict($market, 'info'), 'priceScale'));
     }
 
     public function from_en(?string $en, ?int $scale): ?string {
@@ -1335,30 +1599,30 @@ class phemex extends Exchange {
             return null;
         }
         $precise = new Precise($en);
-        $precise->decimals = $this->sum($precise->decimals, $scale);
+        $precise->decimals = ($precise->decimals + $this->parse_to_int($scale));
         $precise->reduce();
-        return (string) $precise;
+        return ((string) $precise);
     }
 
     public function from_ep(?string $ep, ?array $market = null): ?string {
         if (($ep === null) || ($market === null)) {
             return $ep;
         }
-        return $this->from_en($ep, $this->safe_integer($market, 'priceScale'));
+        return $this->from_en($ep, $this->safe_integer($this->safe_dict($market, 'info'), 'priceScale'));
     }
 
     public function from_ev(?string $ev, ?array $market = null): ?string {
         if (($ev === null) || ($market === null)) {
             return $ev;
         }
-        return $this->from_en($ev, $this->safe_integer($market, 'valueScale'));
+        return $this->from_en($ev, $this->safe_integer($this->safe_dict($market, 'info'), 'valueScale'));
     }
 
     public function from_er(?string $er, ?array $market = null): ?string {
         if (($er === null) || ($market === null)) {
             return $er;
         }
-        return $this->from_en($er, $this->safe_integer($market, 'ratioScale'));
+        return $this->from_en($er, $this->safe_integer($this->safe_dict($market, 'info'), 'ratioScale'));
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1376,7 +1640,7 @@ class phemex extends Exchange {
         //     ]
         //
         $baseVolume = null;
-        if (($market !== null) && ($this->safe_bool($market, 'spot', false))) {
+        if (($market !== null) && ($market['spot'])) {
             $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ohlcv, 7), $market));
         } else {
             $baseVolume = $this->safe_number($ohlcv, 7);
@@ -1393,17 +1657,17 @@ class phemex extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#querykline
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-kline
          *
-         * @param {string} $symbol unified $symbol of the $market $to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle $to fetch
-         * @param {int} [$limit] the maximum amount of candles $to fetch
-         * @param {array} [$params] extra parameters specific $to the exchange API endpoint
-         * @param {int} [$params->until] *USDT settled/ linear swaps only* end time in ms
+         * @param {int} [$since] *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.until] *USDT settled/ linear swaps only* end time in ms
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1416,7 +1680,7 @@ class phemex extends Exchange {
             'resolution' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
         $until = $this->safe_integer_2($params, 'until', 'to');
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
         $usesSpecialFromToEndpoint = ((($this->safe_bool($market, 'linear', false)) || $isStableSettled)) && (($since !== null) || ($until !== null));
@@ -1427,35 +1691,40 @@ class phemex extends Exchange {
         $limitResolved = ($limit === null) ? $maxLimit : min($limit, $maxLimit);
         $request['limit'] = $limitResolved;
         $sinceSeconds = null;
-        if (($this->safe_bool($market, 'linear', false)) || $isStableSettled) {
+        if (($market['linear']) || $isStableSettled) {
             if (($until !== null) || ($since !== null)) {
                 $candleDuration = $this->parse_timeframe($timeframe);
                 if ($since !== null) {
-                    $fromSeconds = (int) round($since / 1000);
+                    $fromSeconds = $this->parse_to_int(((int) round($since / 1000)));
                     $sinceSeconds = $fromSeconds;
                     $request['from'] = $fromSeconds;
                     if ($until !== null) {
-                        $request['to'] = (int) round($until / 1000);
+                        $request['to'] = ((int) round($until / 1000));
                     } else {
                         // when since is defined 'to' is mandatory
                         $now = $this->seconds();
-                        $to = $this->parse_to_int($this->parse_to_int($fromSeconds) . ($maxLimit * $candleDuration));
+                        $to = $this->parse_to_int($this->parse_to_int($fromSeconds) + ($maxLimit * $candleDuration));
                         $request['to'] = ($to > $now) ? $now : $to;
                     }
                 } elseif ($until !== null) {
                     // when 'to' is defined since is mandatory
-                    $untilSeconds = (int) round($until / 1000);
+                    $untilSeconds = $this->parse_to_int(((int) round($until / 1000)));
                     $sinceSeconds = $untilSeconds - ($maxLimit * $candleDuration);
                     $request['from'] = $sinceSeconds;
                     $request['to'] = $untilSeconds;
                 }
-                $response = $this->publicGetMdV2KlineList($this->extend($request, $paramsOmitted));
-            } else {
-                $response = $this->publicGetMdV2KlineLast($this->extend($request, $paramsOmitted));
+                $listResponse = $this->publicGetMdV2KlineList($this->extend($request, $paramsOmitted));
+                $listData = $this->safe_dict($listResponse, 'data', array());
+                $listRows = $this->safe_list($listData, 'rows', array());
+                // the from/to endpoint works in seconds and the parser receives that value
+                return $this->parse_ohlcvs($listRows, $market, $timeframe, $sinceSeconds, $userLimit);
             }
-        } else {
-            $response = $this->publicGetMdV2Kline($this->extend($request, $paramsOmitted));
+            $lastResponse = $this->publicGetMdV2KlineLast($this->extend($request, $paramsOmitted));
+            $lastData = $this->safe_dict($lastResponse, 'data', array());
+            $lastRows = $this->safe_list($lastData, 'rows', array());
+            return $this->parse_ohlcvs($lastRows, $market, $timeframe, $since, $userLimit);
         }
+        $response = $this->publicGetMdV2Kline($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "code":0,
@@ -1472,12 +1741,7 @@ class phemex extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         $rows = $this->safe_list($data, 'rows', array());
-        // the from/to endpoint works in seconds and the parser receives that value
-        $sinceResolved = $since;
-        if ($usesSpecialFromToEndpoint) {
-            $sinceResolved = $sinceSeconds;
-        }
-        return $this->parse_ohlcvs($rows, $market, $timeframe, $sinceResolved, $userLimit);
+        return $this->parse_ohlcvs($rows, $market, $timeframe, $since, $userLimit);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1536,12 +1800,13 @@ class phemex extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.000001);
         $last = $this->from_ep($this->safe_string_2($ticker, 'lastEp', 'closeRp'), $marketResolved);
         $quoteVolume = $this->from_er($this->safe_string_2($ticker, 'turnoverEv', 'turnoverRv'), $marketResolved);
-        $baseVolume = $this->safe_string($ticker, 'volume');
-        if ($baseVolume === null) {
+        $volume = $this->safe_string($ticker, 'volume');
+        $baseVolume = $volume;
+        if ($volume === null) {
             $baseVolume = $this->from_ev($this->safe_string_2($ticker, 'volumeEv', 'volumeRq'), $marketResolved);
         }
         $open = $this->from_ep($this->safe_string($ticker, 'openEp'), $marketResolved);
@@ -1559,7 +1824,7 @@ class phemex extends Exchange {
             'open' => $open,
             'close' => $last,
             'last' => $last,
-            'previousClose' => null, // previous day close
+            'previousClose' => null,
             'change' => null,
             'percentage' => null,
             'average' => null,
@@ -1571,13 +1836,13 @@ class phemex extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query24hrsticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1585,17 +1850,18 @@ class phemex extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'id': 123456789, // optional request id
         );
-        if ($this->safe_bool($market, 'swap', false)) {
-            if (($this->safe_bool($market, 'inverse', false)) || $market['settle'] === 'USD') {
-                $response = $this->v1GetMdTicker24hr($this->extend($request, $params));
-            } else {
-                $response = $this->v2GetMdV2Ticker24hr($this->extend($request, $params));
+        if ($market['swap']) {
+            if (($market['inverse']) || $market['settle'] === 'USD') {
+                $v1Response = $this->v1GetMdTicker24hr($this->extend($request, $params));
+                $v1Result = $this->safe_dict($v1Response, 'result', array());
+                return $this->parse_ticker($v1Result, $market);
             }
-        } else {
-            $response = $this->v1GetMdSpotTicker24hr($this->extend($request, $params));
+            $v2Response = $this->v2GetMdV2Ticker24hr($this->extend($request, $params));
+            $v2Result = $this->safe_dict($v2Response, 'result', array());
+            return $this->parse_ticker($v2Result, $market);
         }
+        $response = $this->v1GetMdSpotTicker24hr($this->extend($request, $params));
         //
         // spot
         //
@@ -1646,15 +1912,15 @@ class phemex extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://phemex-docs.github.io/#$query-24-hours-ticker-for-all-$symbols-2     // spot
-         * @see https://phemex-docs.github.io/#$query-24-ticker-for-all-$symbols             // linear
-         * @see https://phemex-docs.github.io/#$query-24-hours-ticker-for-all-$symbols       // inverse
+         * @see https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols-2     // spot
+         * @see https://phemex-docs.github.io/#query-24-ticker-for-all-symbols             // linear
+         * @see https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols       // inverse
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1669,26 +1935,30 @@ class phemex extends Exchange {
         $query = $this->omit($paramsSubType, 'type');
         if ($type === 'spot') {
             $response = $this->v1GetMdSpotTicker24hrAll($query);
+            $result = $this->safe_list($response, 'result', array());
+            return $this->parse_tickers($result, $symbols);
         } elseif ($subType === 'inverse' || $this->safe_string($market, 'settle') === 'USD') {
             $response = $this->v1GetMdTicker24hrAll($query);
+            $result = $this->safe_list($response, 'result', array());
+            return $this->parse_tickers($result, $symbols);
         } else {
             $response = $this->v2GetMdV2Ticker24hrAll($query);
+            $result = $this->safe_list($response, 'result', array());
+            return $this->parse_tickers($result, $symbols);
         }
-        $result = $this->safe_list($response, 'result', array());
-        return $this->parse_tickers($result, $symbols);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#querytrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1696,15 +1966,16 @@ class phemex extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'id': 123456789, // optional request id
         );
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
-        if (($this->safe_bool($market, 'linear', false)) && $isStableSettled) {
-            $response = $this->v2GetMdV2Trade($this->extend($request, $params));
-        } else {
-            $response = $this->v1GetMdTrade($this->extend($request, $params));
+        if (($market['linear']) && $isStableSettled) {
+            $v2Response = $this->v2GetMdV2Trade($this->extend($request, $params));
+            $v2Result = $this->safe_dict($v2Response, 'result', array());
+            $v2Trades = $this->safe_list_2($v2Result, 'trades', 'trades_p', array());
+            return $this->parse_trades($v2Trades, $market, $since, $limit);
         }
+        $response = $this->v1GetMdTrade($this->extend($request, $params));
         //
         //     {
         //         "error": null,
@@ -1908,6 +2179,9 @@ class phemex extends Exchange {
         //     "ptFeeRv": "0.110012249248",
         //     "ptPriceRp": "0.876524893"
         //
+        $priceString = null;
+        $amountString = null;
+        $timestamp = null;
         $id = null;
         $side = null;
         $costString = null;
@@ -1918,22 +2192,27 @@ class phemex extends Exchange {
         $feeCurrencyCode = null;
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $orderId = null;
         $takerOrMaker = null;
-        if ((gettype($trade) === 'array' && array_keys($trade) === array_keys(array_keys($trade)))) {
-            $tradeLength = count($trade);
+        if (gettype($trade) === 'array' && array_is_list($trade)) {
+            $tradeList = $trade;
+            $tradeLength = count($tradeList);
             $timestamp = $this->safe_integer_product($trade, 0, 0.000001);
             if ($tradeLength > 4) {
                 $id = $this->safe_string($trade, $tradeLength - 4);
             }
             $side = $this->safe_string_lower($trade, $tradeLength - 3);
-            $priceString = $this->safe_string($trade, $tradeLength - 2);
-            $amountString = $this->safe_string($trade, $tradeLength - 1);
-            $priceAmount = $trade[$tradeLength - 2];
-            if ((is_float($priceAmount) || is_int($priceAmount))) {
-                $priceString = $this->from_ep($priceString, $marketResolved);
-                $amountString = $this->from_ev($amountString, $marketResolved);
+            $priceIndex = $tradeLength - 2;
+            $amountIndex = $tradeLength - 1;
+            $priceString = $this->safe_string($trade, $priceIndex);
+            $amountString = $this->safe_string($trade, $amountIndex);
+            // v1 rows (spot, inverse, USD-settled) carry scaled integers, v2 USDT/USDC rows carry plain strings
+            $tradeSettle = $this->safe_string($marketResolved, 'settle');
+            $isStableSettled = ($tradeSettle === 'USDT') || ($tradeSettle === 'USDC');
+            if (!$isStableSettled) {
+                $priceString = $this->from_ep($this->safe_string($trade, $priceIndex), $marketResolved);
+                $amountString = $this->from_ev($this->safe_string($trade, $amountIndex), $marketResolved);
             }
         } else {
             $timestamp = $this->safe_integer_product($trade, 'transactTimeNs', 0.000001);
@@ -1958,11 +2237,12 @@ class phemex extends Exchange {
                 $priceString = $this->safe_string($trade, 'execPriceRp');
                 $amountString = $this->safe_string($trade, 'execQtyRq');
                 $costString = $this->safe_string($trade, 'execValueRv');
-                $feeCostString = $this->omit_zero($this->safe_string($trade, 'execFeeRv'));
+                $execFeeRv = $this->omit_zero($this->safe_string($trade, 'execFeeRv'));
                 $feeRateString = $this->safe_string($trade, 'feeRateRr');
-                if ($feeCostString !== null) {
+                if ($execFeeRv !== null) {
                     $currencyId = $this->safe_string($trade, 'currency');
                     $feeCurrencyCode = $this->safe_currency_code($currencyId);
+                    $feeCostString = $execFeeRv;
                 } else {
                     $ptFeeRv = $this->omit_zero($this->safe_string($trade, 'ptFeeRv'));
                     if ($ptFeeRv !== null) {
@@ -1981,10 +2261,10 @@ class phemex extends Exchange {
                 $amountString = $this->from_ev($this->safe_string($trade, 'execBaseQtyEv'), $marketResolved);
                 $amountString = $this->safe_string($trade, 'execQty', $amountString);
                 $costString = $this->from_er($this->safe_string_2($trade, 'execQuoteQtyEv', 'execValueEv'), $marketResolved);
-                $feeCostString = $this->from_er($this->omit_zero($this->safe_string($trade, 'execFeeEv')), $marketResolved);
+                $feeCostString = $this->omit_zero($this->from_er($this->safe_string($trade, 'execFeeEv'), $marketResolved));
                 if ($feeCostString !== null) {
                     $feeRateString = $this->from_er($this->safe_string($trade, 'feeRateEr'), $marketResolved);
-                    if ($this->safe_bool($marketResolved, 'spot', false)) {
+                    if ($marketResolved['spot']) {
                         $feeCurrencyCode = $this->safe_currency_code($this->safe_string($trade, 'feeCurrency'));
                     } else {
                         $info = $this->safe_dict($marketResolved, 'info');
@@ -1994,9 +2274,10 @@ class phemex extends Exchange {
                         }
                     }
                 } else {
-                    $feeCostString = $this->safe_string($trade, 'ptFeeRv');
-                    if ($feeCostString !== null) {
+                    $ptFeeRvString = $this->safe_string($trade, 'ptFeeRv');
+                    if ($ptFeeRvString !== null) {
                         $feeCurrencyCode = 'PT';
+                        $feeCostString = $ptFeeRvString;
                     }
                 }
             }
@@ -2049,7 +2330,9 @@ class phemex extends Exchange {
         //     }
         //
         $timestamp = null;
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $data = $this->safe_list($response, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $balance = $this->safe_dict($data, $i);
@@ -2111,7 +2394,9 @@ class phemex extends Exchange {
         //         }
         //     }
         //
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $data = $this->safe_dict($response, 'data', array());
         $balance = $this->safe_dict($data, 'account', array());
         $currencyId = $this->safe_string($balance, 'currency');
@@ -2137,16 +2422,16 @@ class phemex extends Exchange {
          * @see https://phemex-docs.github.io/#query-trading-account-and-positions
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] spot or swap
-         * @param {string} [$params->code] *swap only* $currency $code of the balance to query (USD, USDT, etc), default is USDT
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] spot or swap
+         * @param {string} [$params.code] *swap only* currency code of the balance to query (USD, USDT, etc), default is USDT
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
         $code = $this->safe_string($paramsMarketType, 'code');
-        $paramsOmitted = $this->omit($paramsMarketType, array( 'code' ));
+        $paramsOmitted = $this->omit($paramsMarketType, array('code'));
         $request = array();
         if (($type !== 'spot') && ($type !== 'swap')) {
             throw new BadRequest($this->id . ' does not support ' . $type . ' markets, only spot and swap');
@@ -2160,23 +2445,23 @@ class phemex extends Exchange {
                 } else {
                     $coin = $settle;
                 }
-                $currency = $this->currency($coin);
-                $request['currency'] = $currency['id'];
-                if ($currency['id'] === 'USDT') {
-                    $response = $this->privateGetGAccountsAccountPositions($this->extend($request, $paramsSettle));
-                } else {
-                    $response = $this->privateGetAccountsAccountPositions($this->extend($request, $paramsSettle));
+                $swapCurrency = $this->currency($coin);
+                $request['currency'] = $swapCurrency['id'];
+                if ($swapCurrency['id'] === 'USDT') {
+                    $usdtResponse = $this->privateGetGAccountsAccountPositions($this->extend($request, $paramsSettle));
+                    return $this->parse_swap_balance($usdtResponse);
                 }
-            } else {
-                $currency = $this->safe_string($paramsSettle, 'currency');
-                if ($currency === null) {
-                    throw new ArgumentsRequired($this->id . ' fetchBalance() requires a code parameter or a currency or settle parameter for ' . $type . ' type');
-                }
-                $response = $this->privateGetSpotWallets($this->extend($request, $paramsSettle));
+                $swapResponse = $this->privateGetAccountsAccountPositions($this->extend($request, $paramsSettle));
+                return $this->parse_swap_balance($swapResponse);
             }
-        } else {
-            $response = $this->privateGetSpotWallets($this->extend($request, $paramsOmitted));
+            $currency = $this->safe_string($paramsSettle, 'currency');
+            if ($currency === null) {
+                throw new ArgumentsRequired($this->id . ' fetchBalance() requires a code parameter or a currency or settle parameter for ' . $type . ' type');
+            }
+            $walletResponse = $this->privateGetSpotWallets($this->extend($request, $paramsSettle));
+            return $this->parse_swap_balance($walletResponse);
         }
+        $response = $this->privateGetSpotWallets($this->extend($request, $paramsOmitted));
         //
         // usdt
         //   {
@@ -2294,9 +2579,6 @@ class phemex extends Exchange {
         //         }
         //     }
         //
-        if ($type === 'swap') {
-            return $this->parse_swap_balance($response);
-        }
         return $this->parse_spot_balance($response);
     }
 
@@ -2339,7 +2621,7 @@ class phemex extends Exchange {
             'Limit' => 'limit',
             'Market' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_time_in_force(?string $timeInForce): ?string {
@@ -2416,7 +2698,7 @@ class phemex extends Exchange {
         }
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->from_ep($this->safe_string($order, 'priceEp'), $marketResolved);
         $amount = $this->from_ev($this->safe_string($order, 'baseQtyEv'), $marketResolved);
         $remaining = $this->omit_zero($this->from_ev($this->safe_string($order, 'leavesBaseQtyEv'), $marketResolved));
@@ -2584,8 +2866,9 @@ class phemex extends Exchange {
         $status = $this->parse_order_status($this->safe_string($order, 'ordStatus'));
         $side = $this->parse_order_side($this->safe_string_lower($order, 'side'));
         $type = $this->parse_order_type($this->safe_string($order, 'orderType'));
-        $price = $this->safe_string($order, 'priceRp');
-        if ($price === null) {
+        $priceRp = $this->safe_string($order, 'priceRp');
+        $price = $priceRp;
+        if ($priceRp === null) {
             $price = $this->from_ep($this->safe_string($order, 'priceEp'), $marketResolved);
         }
         $amount = $this->safe_number_2($order, 'orderQty', 'orderQtyRq');
@@ -2658,7 +2941,7 @@ class phemex extends Exchange {
 
     public function parse_order(array $order, ?array $market = null): array {
         $isSwap = $this->safe_bool($market, 'swap', false);
-        $hasPnl = (is_array($order) && array_key_exists('closedPnl' ?? '', $order)) || (is_array($order) && array_key_exists('closedPnlRv' ?? '', $order)) || (is_array($order) && array_key_exists('totalPnlRv' ?? '', $order));
+        $hasPnl = (is_array($order) && array_key_exists('closedPnl', $order)) || (is_array($order) && array_key_exists('closedPnlRv', $order)) || (is_array($order) && array_key_exists('totalPnlRv', $order));
         if (($isSwap) || $hasPnl) {
             return $this->parse_swap_order($order, $market);
         }
@@ -2672,20 +2955,20 @@ class phemex extends Exchange {
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#place-order
          * @see https://phemex-docs.github.io/#place-order-http-put-prefered-3
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->trigger] trigger $price for conditional orders
-         * @param {array} [$params->takeProfit] *swap only* *$takeProfit object in $params* containing the $triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {array} [$params->stopLoss] *swap only* *$stopLoss object in $params* containing the $triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {string} [$params->posSide] *swap only* "Merged" for one way mode, "Long" for buy $side of $hedged mode, "Short" for sell $side of $hedged mode
-         * @param {bool} [$params->hedged] *swap only* true for $hedged mode, false for one way mode, default is false
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.trigger] trigger price for conditional orders
+         * @param {array} [$params.takeProfit] *swap only* *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {array} [$params.stopLoss] *swap only* *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {string} [$params.posSide] *swap only* "Merged" for one way mode, "Long" for buy side of hedged mode, "Short" for sell side of hedged mode
+         * @param {bool} [$params.hedged] *swap only* true for hedged mode, false for one way mode, default is false
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2696,30 +2979,8 @@ class phemex extends Exchange {
         $request = array(
             // common
             'symbol' => $market['id'],
-            'side' => $requestSide, // Sell, Buy
-            'ordType' => $typeValue, // Market, Limit, Stop, StopLimit, MarketIfTouched, LimitIfTouched (additionally for contract-markets: MarketAsLimit, StopAsLimit, MarketIfTouchedAsLimit)
-            // 'stopPxEp': this.toEp (stopPx, market), // for conditional orders
-            // 'priceEp': this.toEp (price, market), // required for limit orders
-            // 'timeInForce': 'GoodTillCancel', // GoodTillCancel, PostOnly, ImmediateOrCancel, FillOrKill
-            // ----------------------------------------------------------------
-            // spot
-            // 'qtyType': 'ByBase', // ByBase, ByQuote
-            // 'quoteQtyEv': this.toEp (cost, market),
-            // 'baseQtyEv': this.toEv (amount, market),
-            // 'trigger': 'ByLastPrice', // required for conditional orders
-            // ----------------------------------------------------------------
-            // swap
-            // 'clOrdID': this.uuid (), // max length 40
-            // 'orderQty': this.amountToPrecision (amount, symbol),
-            // 'reduceOnly': false,
-            // 'closeOnTrigger': false, // implicit reduceOnly and cancel other orders in the same direction
-            // 'takeProfitEp': this.toEp (takeProfit, market),
-            // 'stopLossEp': this.toEp (stopLossEp, market),
-            // 'triggerType': 'ByMarkPrice', // ByMarkPrice, ByLastPrice
-            // 'pegOffsetValueEp': integer, // Trailing offset from current price. Negative value when position is long, positive when position is short
-            // 'pegPriceType': 'TrailingStopPeg', // TrailingTakeProfitPeg
-            // 'text': 'comment',
-            // 'posSide': Position direction - "Merged" for oneway mode , "Long" / "Short" for hedge mode
+            'side' => $requestSide,
+            'ordType' => $typeValue,
         );
         $clientOrderId = $this->safe_string_2($params, 'clOrdID', 'clientOrderId');
         $stopLoss = $this->safe_dict($params, 'stopLoss');
@@ -2736,8 +2997,8 @@ class phemex extends Exchange {
         } else {
             $request['clOrdID'] = $clientOrderId;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clOrdID', 'clientOrderId' )) : $params;
-        $triggerPrice = $this->safe_string_n($paramsOmitted, array( 'stopPx', 'stopPrice', 'triggerPrice' ));
+        $paramsOmitted = $this->omit($params, array('clOrdID', 'clientOrderId'));
+        $triggerPrice = $this->safe_string_n($paramsOmitted, array('stopPx', 'stopPrice', 'triggerPrice'));
         if ($triggerPrice !== null) {
             if ($isStableSettled) {
                 $request['stopPxRp'] = $this->price_to_precision($symbol, $triggerPrice);
@@ -2745,8 +3006,8 @@ class phemex extends Exchange {
                 $request['stopPxEp'] = $this->to_ep($triggerPrice, $market);
             }
         }
-        $orderParams = $this->omit($paramsOmitted, array( 'stopPx', 'stopPrice', 'stopLoss', 'takeProfit', 'triggerPrice' ));
-        if ($this->safe_bool($market, 'spot', false)) {
+        $orderParams = $this->omit($paramsOmitted, array('stopPx', 'stopPrice', 'stopLoss', 'takeProfit', 'triggerPrice'));
+        if ($market['spot']) {
             $qtyType = $this->safe_string($orderParams, 'qtyType', 'ByBase');
             if (($typeValue === 'Market') || ($typeValue === 'Stop') || ($typeValue === 'MarketIfTouched')) {
                 if ($price !== null) {
@@ -2763,7 +3024,11 @@ class phemex extends Exchange {
             }
             $request['qtyType'] = $qtyType;
             if ($qtyType === 'ByQuote') {
-                $cost = $this->safe_number($orderParams, 'cost');
+                $costParam = $this->safe_number($orderParams, 'cost');
+                $cost = $amount;
+                if ($costParam !== null) {
+                    $cost = $this->safe_number($orderParams, 'cost');
+                }
                 $orderParams = $this->omit($orderParams, 'cost');
                 if ($this->safe_bool($this->options, 'createOrderByQuoteRequiresPrice', false)) {
                     if ($price !== null) {
@@ -2771,18 +3036,17 @@ class phemex extends Exchange {
                         $priceString = $this->number_to_string($price);
                         $quoteAmount = Precise::string_mul($amountString, $priceString);
                         $cost = $this->parse_number($quoteAmount);
-                    } elseif ($cost === null) {
+                    } elseif ($costParam === null) {
                         throw new ArgumentsRequired($this->id . ' createOrder() ' . $qtyType . ' requires a price argument or a cost parameter');
                     }
                 }
-                $cost = ($cost === null) ? $amount : $cost;
                 $costString = $this->cost_to_precision($symbol, $cost);
                 $request['quoteQtyEv'] = $this->to_ev($costString, $market);
             } else {
                 $amountString = $this->amount_to_precision($symbol, $amount);
                 $request['baseQtyEv'] = $this->to_ev($amountString, $market);
             }
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+        } elseif ($market['swap']) {
             $hedged = $this->safe_bool($orderParams, 'hedged', false);
             $orderParams = $this->omit($orderParams, 'hedged');
             $posSide = $this->safe_string_lower($orderParams, 'posSide');
@@ -2817,7 +3081,7 @@ class phemex extends Exchange {
                 list($triggerDirection, $paramsTriggerDirection) = $this->handle_param_string($orderParams, 'triggerDirection');
                 $orderParams = $paramsTriggerDirection;
                 if ($triggerDirection === null) {
-                    throw new ArgumentsRequired($this->id . " createOrder() also requires a 'triggerDirection' parameter with either 'ascending' or 'descending' value");
+                    throw new ArgumentsRequired($this->id . ' createOrder() also requires a \'triggerDirection\' parameter with either \'ascending\' or \'descending\' value');
                 }
                 // the flow defined per https://phemex-docs.github.io/#more-order-type-examples
                 if ($triggerDirection === 'ascending' || $triggerDirection === 'up') {
@@ -2902,12 +3166,16 @@ class phemex extends Exchange {
             $orderParams = $this->omit($orderParams, 'stopLossPrice');
         }
         if ($isStableSettled) {
-            $response = $this->privatePostGOrders($this->extend($request, $orderParams));
-        } elseif ($this->safe_bool($market, 'contract', false)) {
-            $response = $this->privatePostOrders($this->extend($request, $orderParams));
-        } else {
-            $response = $this->privatePostSpotOrders($this->extend($request, $orderParams));
+            $gResponse = $this->privatePostGOrders($this->extend($request, $orderParams));
+            $gData = $this->safe_dict($gResponse, 'data', array());
+            return $this->parse_order($this->extend(array(), $gData), $market);
         }
+        if ($market['contract']) {
+            $contractResponse = $this->privatePostOrders($this->extend($request, $orderParams));
+            $contractData = $this->safe_dict($contractResponse, 'data', array());
+            return $this->parse_order($this->extend(array(), $contractData), $market);
+        }
+        $response = $this->privatePostSpotOrders($this->extend($request, $orderParams));
         //
         // spot
         //
@@ -2985,7 +3253,7 @@ class phemex extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -2994,25 +3262,26 @@ class phemex extends Exchange {
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#amend-order-by-orderid
          *
-         * @param {string} $id cancel order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id cancel order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->posSide] either 'Merged' or 'Long' or 'Short'
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.posSide] either 'Merged' or 'Long' or 'Short'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $market['symbol'];
         $request = array(
             'symbol' => $market['id'],
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clOrdID');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'clOrdID' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'clOrdID'));
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
         if ($clientOrderId !== null) {
@@ -3022,24 +3291,24 @@ class phemex extends Exchange {
         }
         if ($price !== null) {
             if ($isStableSettled) {
-                $request['priceRp'] = $this->price_to_precision($market['symbol'], $price);
+                $request['priceRp'] = $this->price_to_precision($precisionSymbol, $price);
             } else {
                 $request['priceEp'] = $this->to_ep($price, $market);
             }
         }
         // Note the uppercase 'V' in 'baseQtyEV' request. that is exchange's requirement at this moment. However, to avoid mistakes from user side, let's support lowercased 'baseQtyEv' too
         $finalQty = $this->safe_string($paramsOmitted, 'baseQtyEv');
-        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'baseQtyEv' ));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('baseQtyEv'));
         if ($finalQty !== null) {
             $request['baseQtyEV'] = $finalQty;
         } elseif ($amount !== null) {
             if ($isStableSettled) {
-                $request['orderQtyRq'] = $this->amount_to_precision($market['symbol'], $amount);
+                $request['orderQtyRq'] = $this->amount_to_precision($precisionSymbol, $amount);
             } else {
                 $request['baseQtyEV'] = $this->to_ev($amount, $market);
             }
         }
-        $triggerPrice = $this->safe_string_n($paramsOmitted2, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
+        $triggerPrice = $this->safe_string_n($paramsOmitted2, array('triggerPrice', 'stopPx', 'stopPrice'));
         if ($triggerPrice !== null) {
             if ($isStableSettled) {
                 $request['stopPxRp'] = $this->price_to_precision($symbol, $triggerPrice);
@@ -3047,20 +3316,24 @@ class phemex extends Exchange {
                 $request['stopPxEp'] = $this->to_ep($triggerPrice, $market);
             }
         }
-        $paramsOmitted3 = $this->omit($paramsOmitted2, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
+        $paramsOmitted3 = $this->omit($paramsOmitted2, array('triggerPrice', 'stopPx', 'stopPrice'));
         if ($isStableSettled) {
             $posSide = $this->safe_string($paramsOmitted3, 'posSide');
             if ($posSide === null) {
                 $request['posSide'] = 'Merged';
             }
             $response = $this->privatePutGOrdersReplace($this->extend($request, $paramsOmitted3));
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data), $market);
+        } elseif ($market['swap']) {
             $response = $this->privatePutOrdersReplace($this->extend($request, $paramsOmitted3));
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data), $market);
         } else {
             $response = $this->privatePutSpotOrders($this->extend($request, $paramsOmitted3));
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data), $market);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -3069,11 +3342,11 @@ class phemex extends Exchange {
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#cancel-single-order-by-orderid
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->posSide] either 'Merged' or 'Long' or 'Short'
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.posSide] either 'Merged' or 'Long' or 'Short'
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -3086,7 +3359,7 @@ class phemex extends Exchange {
             'symbol' => $market['id'],
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clOrdID');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'clOrdID' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'clOrdID'));
         if ($clientOrderId !== null) {
             $request['clOrdID'] = $clientOrderId;
         } else {
@@ -3099,24 +3372,28 @@ class phemex extends Exchange {
                 $request['posSide'] = 'Merged';
             }
             $response = $this->privateDeleteGOrdersCancel($this->extend($request, $paramsOmitted));
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data), $market);
+        } elseif ($market['swap']) {
             $response = $this->privateDeleteOrdersCancel($this->extend($request, $paramsOmitted));
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data), $market);
         } else {
             $response = $this->privateDeleteSpotOrders($this->extend($request, $paramsOmitted));
+            $data = $this->safe_dict($response, 'data', array());
+            return $this->parse_order($this->extend(array(), $data), $market);
         }
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#cancelall
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
@@ -3126,18 +3403,16 @@ class phemex extends Exchange {
         }
         $market = $this->market($symbol);
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $request = array(
             'symbol' => $market['id'],
-            // 'untriggerred': false, // false to cancel non-conditional orders, true to cancel conditional orders
-            // 'text': 'up to 40 characters max',
         );
         if ($trigger) {
             $request['untriggerred'] = $trigger;
         }
         $marketSettle = $this->safe_string($market, 'settle');
         if ($marketSettle === 'USDT' || $marketSettle === 'USDC') {
-            $response = $this->privateDeleteGOrdersAll($this->extend($request, $paramsOmitted));
+            $gResponse = $this->privateDeleteGOrdersAll($this->extend($request, $paramsOmitted));
             //
             //    {
             //        code: '0',
@@ -3145,27 +3420,37 @@ class phemex extends Exchange {
             //        data: '1'
             //    }
             //
-        } elseif ($this->safe_bool($market, 'swap', false)) {
-            $response = $this->privateDeleteOrdersAll($this->extend($request, $paramsOmitted));
-            //
-            //    {
-            //        code: '0',
-            //        msg: '',
-            //        data: '1'
-            //    }
-            //
-        } else {
-            $response = $this->privateDeleteSpotOrdersAll($this->extend($request, $paramsOmitted));
-            //
-            //    {
-            //        code: '0',
-            //        msg: '',
-            //        data: {
-            //            total: '1'
-            //        }
-            //    }
-            //
+            return array(
+                $this->safe_order(array(
+                    'info' => $gResponse,
+                )),
+            );
         }
+        if ($market['swap']) {
+            $swapResponse = $this->privateDeleteOrdersAll($this->extend($request, $paramsOmitted));
+            //
+            //    {
+            //        code: '0',
+            //        msg: '',
+            //        data: '1'
+            //    }
+            //
+            return array(
+                $this->safe_order(array(
+                    'info' => $swapResponse,
+                )),
+            );
+        }
+        $response = $this->privateDeleteSpotOrdersAll($this->extend($request, $paramsOmitted));
+        //
+        //    {
+        //        code: '0',
+        //        msg: '',
+        //        data: {
+        //            total: '1'
+        //        }
+        //    }
+        //
         return array(
             $this->safe_order(array(
                 'info' => $response,
@@ -3175,14 +3460,13 @@ class phemex extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://phemex-docs.github.io/#query-orders-by-ids
          *
-         * fetches information on an $order made by the user
-         * @param {string} $id the $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * fetches information on an order made by the user
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -3195,7 +3479,7 @@ class phemex extends Exchange {
             'symbol' => $market['id'],
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clOrdID');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'clOrdID' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'clOrdID'));
         if ($clientOrderId !== null) {
             $request['clOrdID'] = $clientOrderId;
         } else {
@@ -3204,15 +3488,20 @@ class phemex extends Exchange {
         $marketSettle = $this->safe_string($market, 'settle');
         if ($marketSettle === 'USDT' || $marketSettle === 'USDC') {
             $response = $this->privateGetApiDataGFuturesOrdersByOrderId($this->extend($request, $paramsOmitted));
-        } elseif ($this->safe_bool($market, 'spot', false)) {
+            return $this->parse_fetch_order_response($response, $market, $symbol, $id, $clientOrderId);
+        } elseif ($market['spot']) {
             $response = $this->privateGetApiDataSpotsOrdersByOrderId($this->extend($request, $paramsOmitted));
+            return $this->parse_fetch_order_response($response, $market, $symbol, $id, $clientOrderId);
         } else {
             $response = $this->privateGetExchangeOrder($this->extend($request, $paramsOmitted));
+            return $this->parse_fetch_order_response($response, $market, $symbol, $id, $clientOrderId);
         }
-        $data = $this->safe_value($response, 'data', array());
-        $order = $data;
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $numOrders = count($data);
+    }
+
+    public function parse_fetch_order_response(array $response, ?array $market, string $symbol, string $id, ?string $clientOrderId): array {
+        $dataList = $this->safe_list($response, 'data');
+        if ($dataList !== null) {
+            $numOrders = count($dataList);
             if ($numOrders < 1) {
                 if ($clientOrderId !== null) {
                     throw new OrderNotFound($this->id . ' fetchOrder() ' . $symbol . ' order with clientOrderId ' . $clientOrderId . ' not found');
@@ -3220,9 +3509,12 @@ class phemex extends Exchange {
                     throw new OrderNotFound($this->id . ' fetchOrder() ' . $symbol . ' order with id ' . $id . ' not found');
                 }
             }
-            $order = $this->safe_dict($data, 0, array());
-        } elseif ($this->safe_bool($market, 'spot', false)) {
-            $rows = $this->safe_list($data, 'rows', array());
+            $order = $this->safe_dict($dataList, 0, array());
+            return $this->parse_order($this->extend(array(), $order), $market);
+        }
+        $dataDict = $this->safe_dict($response, 'data', array());
+        if ($this->safe_bool($market, 'spot', false)) {
+            $rows = $this->safe_list($dataDict, 'rows', array());
             $numRows = count($rows);
             if ($numRows < 1) {
                 if ($clientOrderId !== null) {
@@ -3232,8 +3524,9 @@ class phemex extends Exchange {
                 }
             }
             $order = $this->safe_dict($rows, 0, array());
+            return $this->parse_order($this->extend(array(), $order), $market);
         }
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $dataDict), $market);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3242,11 +3535,11 @@ class phemex extends Exchange {
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryorder
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -3268,13 +3561,23 @@ class phemex extends Exchange {
         if ($marketSettle === 'USDT' || $marketSettle === 'USDC') {
             $request['currency'] = $marketSettle;
             $response = $this->privateGetExchangeOrderV2OrderList($this->extend($request, $params));
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+            return $this->parse_orders_response($response, $market, $since, $limit);
+        } elseif ($market['swap']) {
             $response = $this->privateGetExchangeOrderList($this->extend($request, $params));
+            return $this->parse_orders_response($response, $market, $since, $limit);
         } else {
             $response = $this->privateGetApiDataSpotsOrders($this->extend($request, $params));
+            return $this->parse_orders_response($response, $market, $since, $limit);
         }
-        $data = $this->safe_value($response, 'data', array());
-        $rows = $this->safe_list($data, 'rows', $data);
+    }
+
+    public function parse_orders_response(array $response, ?array $market, ?int $since, ?int $limit): array {
+        $dataList = $this->safe_list($response, 'data');
+        if ($dataList !== null) {
+            return $this->parse_orders($dataList, $market, $since, $limit);
+        }
+        $dataDict = $this->safe_dict($response, 'data');
+        $rows = $this->safe_list($dataDict, 'rows', array());
         return $this->parse_orders($rows, $market, $since, $limit);
     }
 
@@ -3286,11 +3589,11 @@ class phemex extends Exchange {
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#spotListAllOpenOrder
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3309,23 +3612,19 @@ class phemex extends Exchange {
         try {
             if ($marketSettle === 'USDT' || $marketSettle === 'USDC') {
                 $response = $this->privateGetGOrdersActiveList($this->extend($request, $params));
-            } elseif ($this->safe_bool($market, 'swap', false)) {
+                return $this->parse_orders_response($response, $market, $since, $limit);
+            } elseif ($market['swap']) {
                 $response = $this->privateGetOrdersActiveList($this->extend($request, $params));
+                return $this->parse_orders_response($response, $market, $since, $limit);
             } else {
                 $response = $this->privateGetSpotOrders($this->extend($request, $params));
+                return $this->parse_orders_response($response, $market, $since, $limit);
             }
         } catch (Exception $e) {
             if ($e instanceof OrderNotFound) {
                 return array();
             }
             throw $e;
-        }
-        $data = $this->safe_value($response, 'data', array());
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            return $this->parse_orders($data, $market, $since, $limit);
-        } else {
-            $rows = $this->safe_list($data, 'rows', array());
-            return $this->parse_orders($rows, $market, $since, $limit);
         }
     }
 
@@ -3335,15 +3634,15 @@ class phemex extends Exchange {
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryorder
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#queryorder
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedgedd-Perpetual-API.md#query-closed-orders-by-$symbol
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedgedd-Perpetual-API.md#query-closed-orders-by-symbol
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#spotDataOrdersByIds
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->settle] the settlement currency to fetch orders for
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.settle] the settlement currency to fetch orders for
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3352,8 +3651,7 @@ class phemex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $request = array(
-        );
+        $request = array();
         if ($market !== null) {
             $request['symbol'] = $market['id'];
         }
@@ -3365,12 +3663,14 @@ class phemex extends Exchange {
         }
         if (($symbol === null) || ($this->safe_string($market, 'settle') === 'USDT')) {
             $request['currency'] = $this->safe_string($params, 'settle', 'USDT');
-            $response = $this->privateGetExchangeOrderV2OrderList($this->extend($request, $params));
-        } elseif ($market !== null && ($this->safe_bool($market, 'swap', false))) {
-            $response = $this->privateGetExchangeOrderList($this->extend($request, $params));
-        } else {
-            $response = $this->privateGetExchangeSpotOrder($this->extend($request, $params));
+            $v2Response = $this->privateGetExchangeOrderV2OrderList($this->extend($request, $params));
+            return $this->parse_orders_response($v2Response, $market, $since, $limit);
         }
+        if ($market !== null && ($market['swap'])) {
+            $swapResponse = $this->privateGetExchangeOrderList($this->extend($request, $params));
+            return $this->parse_orders_response($swapResponse, $market, $since, $limit);
+        }
+        $response = $this->privateGetExchangeSpotOrder($this->extend($request, $params));
         //
         // spot
         //
@@ -3407,13 +3707,13 @@ class phemex extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_value($response, 'data', array());
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            return $this->parse_orders($data, $market, $since, $limit);
-        } else {
-            $rows = $this->safe_list($data, 'rows', array());
-            return $this->parse_orders($rows, $market, $since, $limit);
+        $dataList = $this->safe_list($response, 'data');
+        if ($dataList !== null) {
+            return $this->parse_orders($dataList, $market, $since, $limit);
         }
+        $dataDict = $this->safe_dict($response, 'data');
+        $rows = $this->safe_list($dataDict, 'rows', array());
+        return $this->parse_orders($rows, $market, $since, $limit);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3424,11 +3724,11 @@ class phemex extends Exchange {
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query-user-trade
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#spotDataTradesHist
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3457,13 +3757,17 @@ class phemex extends Exchange {
             $request['start'] = $since;
         }
         if ($isUSDTSettled) {
-            $response = $this->privateGetExchangeOrderV2TradingList($this->extend($request, $paramsMarketType));
-        } elseif ($type === 'swap') {
-            $request['tradeType'] = 'Trade';
-            $response = $this->privateGetExchangeOrderTrade($this->extend($request, $paramsMarketType));
-        } else {
-            $response = $this->privateGetExchangeSpotOrderTrades($this->extend($request, $paramsMarketType));
+            $usdtResponse = $this->privateGetExchangeOrderV2TradingList($this->extend($request, $paramsMarketType));
+            $usdtData = $this->safe_list($usdtResponse, 'data', array());
+            return $this->parse_trades($usdtData, $market, $since, $limitResolved);
         }
+        if ($type === 'swap') {
+            $request['tradeType'] = 'Trade';
+            $swapResponse = $this->privateGetExchangeOrderTrade($this->extend($request, $paramsMarketType));
+            $swapData = $this->safe_list($this->safe_dict($swapResponse, 'data', array()), 'rows', array());
+            return $this->parse_trades($swapData, $market, $since, $limitResolved);
+        }
+        $response = $this->privateGetExchangeSpotOrderTrades($this->extend($request, $paramsMarketType));
         //
         // spot
         //
@@ -3568,21 +3872,17 @@ class phemex extends Exchange {
         //     }
         // }
         //
-        if ($isUSDTSettled) {
-            $data = $this->safe_list($response, 'data', array());
-        } else {
-            $data = $this->safe_list($this->safe_dict($response, 'data', array()), 'rows', array());
-        }
+        $data = $this->safe_list($this->safe_dict($response, 'data', array()), 'rows', array());
         return $this->parse_trades($data, $market, $since, $limitResolved);
     }
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit $address for a $currency associated with this account
-         * @param {string} $code unified $currency $code
+         * fetch the deposit address for a currency associated with this account
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] the chain name to fetch the deposit $address e.g. ETH, TRX, EOS, SOL, etc.
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @param {string} [$params.network] the chain name to fetch the deposit address e.g. ETH, TRX, EOS, SOL, etc.
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3591,9 +3891,9 @@ class phemex extends Exchange {
         $request = array(
             'currency' => $currency['id'],
         );
-        $defaultNetworks = $this->safe_dict($this->options, 'defaultNetworks');
+        $defaultNetworks = $this->options['defaultNetworks'];
         $defaultNetwork = $this->safe_string_upper($defaultNetworks, $code);
-        $networks = $this->safe_dict($this->options, 'networks', array());
+        $networks = $this->options['networks'];
         $network = $this->safe_string_upper_2($params, 'network', 'chainName', $defaultNetwork);
         $paramsOmitted = $this->omit($params, 'network');
         if ($network !== null) {
@@ -3636,11 +3936,11 @@ class phemex extends Exchange {
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all deposits made to an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3677,11 +3977,11 @@ class phemex extends Exchange {
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all withdrawals made from an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3806,13 +4106,12 @@ class phemex extends Exchange {
         //
         $id = $this->safe_string($transaction, 'id');
         $address = $this->safe_string($transaction, 'address');
-        $tag = null;
         $txid = $this->safe_string($transaction, 'txHash');
         $currencyId = $this->safe_string($transaction, 'currency');
         $currencyResolved = $this->safe_currency($currencyId, $currency);
-        $code = $currencyResolved['code'];
+        $code = $this->safe_string($currencyResolved, 'code');
         $networkId = $this->safe_string($transaction, 'chainName');
-        $timestamp = $this->safe_integer_n($transaction, array( 'createdAt', 'submitedAt', 'submittedAt' ));
+        $timestamp = $this->safe_integer_n($transaction, array('createdAt', 'submitedAt', 'submittedAt'));
         $type = $this->safe_string_lower($transaction, 'type');
         $feeCost = $this->parse_number($this->from_en($this->safe_string($transaction, 'feeEv'), $this->safe_integer($currencyResolved, 'valueScale')));
         if ($feeCost === null) {
@@ -3841,8 +4140,8 @@ class phemex extends Exchange {
             'address' => $address,
             'addressTo' => $address,
             'addressFrom' => null,
-            'tag' => $tag,
-            'tagTo' => $tag,
+            'tag' => null,
+            'tagTo' => null,
             'tagFrom' => null,
             'type' => $type,
             'amount' => $amount,
@@ -3857,24 +4156,24 @@ class phemex extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-trading-account-and-$positions
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query-account-$positions
-         * @see https://phemex-docs.github.io/#query-account-$positions-with-unrealized-pnl
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-trading-account-and-positions
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query-account-positions
+         * @see https://phemex-docs.github.io/#query-account-positions-with-unrealized-pnl
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->code] the $currency $code to fetch $positions for, USD, BTC or USDT, USDT is the default
-         * @param {string} [$params->method] *USDT contracts only* 'privateGetGAccountsAccountPositions' or 'privateGetGAccountsPositions' default is 'privateGetGAccountsAccountPositions'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
+         * @param {string} [$params.code] the currency code to fetch positions for, USD, BTC or USDT, USDT is the default
+         * @param {string} [$params.method] *USDT contracts only* 'privateGetGAccountsAccountPositions' or 'privateGetGAccountsPositions' default is 'privateGetGAccountsAccountPositions'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $symbolsNormalized = $this->market_symbols($symbols);
         $code = $this->safe_string_2($params, 'currency', 'code', 'USDT');
-        $paramsOmitted = $this->omit($params, array( 'currency', 'code' ));
+        $paramsOmitted = $this->omit($params, array('currency', 'code'));
         $paramsSettle = $paramsOmitted;
         $settle = null;
         $market = null;
@@ -3902,13 +4201,13 @@ class phemex extends Exchange {
         if ($isUSDTSettled) {
             list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsSubType, 'fetchPositions', 'method', 'privateGetGAccountsAccountPositions');
             if ($method === 'privateGetGAccountsAccountPositions') {
-                $response = $this->privateGetGAccountsAccountPositions($this->extend($request, $paramsMethod));
-            } else {
-                $response = $this->privateGetGAccountsPositions($this->extend($request, $paramsMethod));
+                $accountPositionsResponse = $this->privateGetGAccountsAccountPositions($this->extend($request, $paramsMethod));
+                return $this->parse_positions_response($accountPositionsResponse, $symbolsNormalized);
             }
-        } else {
-            $response = $this->privateGetAccountsAccountPositions($this->extend($request, $paramsSubType));
+            $positionsResponse = $this->privateGetGAccountsPositions($this->extend($request, $paramsMethod));
+            return $this->parse_positions_response($positionsResponse, $symbolsNormalized);
         }
+        $response = $this->privateGetAccountsAccountPositions($this->extend($request, $paramsSubType));
         //
         //     {
         //         "code":0,"msg":"",
@@ -3985,6 +4284,10 @@ class phemex extends Exchange {
         //         }
         //     }
         //
+        return $this->parse_positions_response($response, $symbolsNormalized);
+    }
+
+    public function parse_positions_response(array $response, ?array $symbols): array {
         $data = $this->safe_dict($response, 'data', array());
         $positions = $this->safe_list($data, 'positions', array());
         $result = array();
@@ -3992,21 +4295,21 @@ class phemex extends Exchange {
             $position = $positions[$i];
             $result[] = $this->parse_position($position);
         }
-        return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
+        return $this->filter_by_array_positions($result, 'symbol', $symbols);
     }
 
     public function fetch_position_history(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical $positions
+         * fetches historical positions
          *
-         * @see https://phemex-docs.github.io/#query-closed-$positions
+         * @see https://phemex-docs.github.io/#query-closed-positions
          *
-         * @param {string} $symbol unified contract $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
+         * @param {string} $symbol unified contract symbol
+         * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum amount of records to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch $positions for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {int} [$params.until] the latest time in ms to fetch positions for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4048,7 +4351,7 @@ class phemex extends Exchange {
         //    }
         //
         $data = $this->safe_list($response, 'data', array());
-        $positions = $this->parse_positions($data, array( $symbolValue ));
+        $positions = $this->parse_positions($data, array($symbolValue));
         return $this->filter_by_symbol_since_limit($positions, $symbolValue, $since, $limit);
     }
 
@@ -4149,7 +4452,7 @@ class phemex extends Exchange {
         //
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $collateral = $this->safe_string_2($position, 'positionMargin', 'positionMarginRv');
         $notionalString = $this->safe_string_2($position, 'value', 'valueRv');
         $maintenanceMarginPercentageString = $this->safe_string_2($position, 'maintMarginReq', 'maintMarginReqRr');
@@ -4158,11 +4461,11 @@ class phemex extends Exchange {
         $initialMarginPercentageString = Precise::string_div($initialMarginString, $notionalString);
         $liquidationPrice = $this->safe_number_2($position, 'liquidationPrice', 'liquidationPriceRp');
         $markPriceString = $this->safe_string_2($position, 'markPrice', 'markPriceRp');
-        $contracts = $this->safe_string_n($position, array( 'size', 'sizeRq', 'closedSizeRq' ));
+        $contracts = $this->safe_string_n($position, array('size', 'sizeRq', 'closedSizeRq'));
         $contractSize = $this->safe_number($marketResolved, 'contractSize');
         $contractSizeString = $this->number_to_string($contractSize);
         $leverage = $this->parse_number(Precise::string_abs(($this->safe_string_2($position, 'leverage', 'leverageRr'))));
-        $entryPriceString = $this->safe_string_n($position, array( 'avgEntryPrice', 'avgEntryPriceRp', 'openPrice' ));
+        $entryPriceString = $this->safe_string_n($position, array('avgEntryPrice', 'avgEntryPriceRp', 'openPrice'));
         $rawSide = $this->safe_string($position, 'side');
         $side = null;
         if ($rawSide !== null) {
@@ -4174,7 +4477,7 @@ class phemex extends Exchange {
         // Linear long contract:  unRealizedPnl = (posSize * contractSize) * markPrice - (posSize * contractSize) * avgEntryPrice
         // Linear short contract:  unRealizedPnl = (posSize * contractSize) * avgEntryPrice - (posSize * contractSize) * markPrice
         $priceDiff = null;
-        if ($this->safe_bool($marketResolved, 'linear', false)) {
+        if ($marketResolved['linear']) {
             if ($side === 'long') {
                 $priceDiff = Precise::string_sub($markPriceString, $entryPriceString);
             } else {
@@ -4193,6 +4496,7 @@ class phemex extends Exchange {
         $apiUnrealizedPnl = $this->safe_string($position, 'unRealisedPnlRv', $unrealizedPnl);
         $marginRatio = Precise::string_div($maintenanceMarginString, $collateral);
         $isCross = $this->safe_bool($position, 'crossMargin', false);
+        $marginMode = $isCross ? 'cross' : 'isolated';
         $timestamp = $this->safe_integer($position, 'openedTimeNs');
         $lastUpdateTimestamp = $this->safe_integer($position, 'updatedTimeNs', $this->safe_integer_product($position, 'transactTimeNs', 0.000001));
         return $this->safe_position(array(
@@ -4207,7 +4511,7 @@ class phemex extends Exchange {
             'liquidationPrice' => $liquidationPrice,
             'collateral' => $this->parse_number($collateral),
             'notional' => $this->parse_number($notionalString),
-            'markPrice' => $this->parse_number($markPriceString), // markPrice lags a bit ¯\_(ツ)_/¯
+            'markPrice' => $this->parse_number($markPriceString),
             'lastPrice' => null,
             'entryPrice' => $this->parse_number($entryPriceString),
             'exitPrice' => $this->safe_number($position, 'closePrice'),
@@ -4219,7 +4523,7 @@ class phemex extends Exchange {
             'marginRatio' => $this->parse_number($marginRatio),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'marginMode' => $isCross ? 'cross' : 'isolated',
+            'marginMode' => $marginMode,
             'side' => $side,
             'hedged' => $this->safe_string($position, 'posMode') === 'Hedged',
             'percentage' => null,
@@ -4234,11 +4538,11 @@ class phemex extends Exchange {
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#futureDataFundingFeesHist
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a symbol argument');
@@ -4249,8 +4553,6 @@ class phemex extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            // 'limit': 20, // Page size default 20, max 200
-            // 'offset': 0, // Page start default 0
         );
         if ($limit !== null) {
             if ($limit > 200) {
@@ -4261,10 +4563,10 @@ class phemex extends Exchange {
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = $marketSettle === 'USDT' || $marketSettle === 'USDC';
         if ($isStableSettled) {
-            $response = $this->privateGetApiDataGFuturesFundingFees($this->extend($request, $params));
-        } else {
-            $response = $this->privateGetApiDataFuturesFundingFees($this->extend($request, $params));
+            $gResponse = $this->privateGetApiDataGFuturesFundingFees($this->extend($request, $params));
+            return $this->parse_funding_history_response($gResponse, $market);
         }
+        $response = $this->privateGetApiDataFuturesFundingFees($this->extend($request, $params));
         //
         //     {
         //         "code": 0,
@@ -4287,6 +4589,10 @@ class phemex extends Exchange {
         //         }
         //     }
         //
+        return $this->parse_funding_history_response($response, $market);
+    }
+
+    public function parse_funding_history_response(array $response, ?array $market): array {
         $data = $this->safe_dict($response, 'data', array());
         $rows = $this->safe_list($data, 'rows', array());
         $result = array();
@@ -4308,7 +4614,7 @@ class phemex extends Exchange {
         return $result;
     }
 
-    public function parse_funding_fee_to_precision(mixed $value, ?array $market = null, ?string $currencyCode = null) {
+    public function parse_funding_fee_to_precision(?string $value, ?array $market = null, ?string $currencyCode = null): ?string {
         if ($value === null || $currencyCode === null || $market === null) {
             return $value;
         }
@@ -4327,26 +4633,26 @@ class phemex extends Exchange {
     public function fetch_funding_rate(string $symbol, $params = array()): array {
         /**
          * fetch the current funding rate
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
             'symbol' => $market['id'],
         );
-        $response = array();
-        if (!$this->safe_bool($market, 'linear', false)) {
-            $response = $this->v1GetMdTicker24hr($this->extend($request, $params));
-        } else {
-            $response = $this->v2GetMdV2Ticker24hr($this->extend($request, $params));
+        if (!$market['linear']) {
+            $v1Response = $this->v1GetMdTicker24hr($this->extend($request, $params));
+            $v1Result = $this->safe_dict($v1Response, 'result', array());
+            return $this->parse_funding_rate($v1Result, $market);
         }
+        $response = $this->v2GetMdV2Ticker24hr($this->extend($request, $params));
         //
         //     {
         //         "error": null,
@@ -4447,10 +4753,10 @@ class phemex extends Exchange {
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#assign-position-balance-in-isolated-marign-mode
          *
-         * @param {string} $symbol unified $market $symbol of the $market to set margin in
-         * @param {float} $amount the $amount to set the margin to
+         * @param {string} $symbol unified market symbol of the market to set margin in
+         * @param {float} $amount the amount to set the margin to
          * @param {array} [$params] parameters specific to the exchange API endpoint
-         * @return {array} A ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @return {array} A {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4505,14 +4811,14 @@ class phemex extends Exchange {
         );
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): array {
         /**
          * set margin mode to 'cross' or 'isolated'
          *
-         * @see https://phemex-docs.github.io/#set-$leverage
+         * @see https://phemex-docs.github.io/#set-leverage
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -4523,7 +4829,7 @@ class phemex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' setMarginMode() supports swap contracts only');
         }
         $marginModeValue = strtolower($marginMode);
@@ -4534,7 +4840,7 @@ class phemex extends Exchange {
             'symbol' => $market['id'],
         );
         $isCross = $marginModeValue === 'cross';
-        if ($this->in_array($market['settle'], array( 'USDT', 'USDC' ))) {
+        if (in_array($market['settle'], array('USDT', 'USDC'), true)) {
             $currentLeverage = $this->safe_string($params, 'leverage');
             if ($currentLeverage === null) {
                 throw new ArgumentsRequired($this->id . ' setMarginMode() requires a "leverage" parameter for USDT markets');
@@ -4553,9 +4859,9 @@ class phemex extends Exchange {
         return $this->privatePutPositionsLeverage($this->extend($request, $params));
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
-         * set $hedged to true or false for a $market
+         * set hedged to true or false for a market
          *
          * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#switch-position-mode-synchronously
          *
@@ -4586,9 +4892,9 @@ class phemex extends Exchange {
     public function fetch_leverage_tiers(?array $symbols = null, $params = array()): array {
         /**
          * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures~, indexed by $market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4686,8 +4992,8 @@ class phemex extends Exchange {
 
     public function parse_market_leverage_tiers(mixed $info, ?array $market = null): array {
         /**
-         * @param {array} $info Exchange $market response for 1 $market
-         * @param {array} $market CCXT $market
+         * @param {object} info Exchange market response for 1 market
+         * @param {object} market CCXT market
          */
         //
         //     {
@@ -4706,11 +5012,11 @@ class phemex extends Exchange {
         $tiers = array();
         $minNotional = 0;
         for ($i = 0; $i < count($riskLimits); $i++) {
-            $tier = $this->safe_dict($riskLimits, $i);
+            $tier = $this->safe_dict($riskLimits, $i, array());
             $maxNotional = $this->safe_integer($tier, 'limit');
             $minNotionalResponse = $minNotional; // java req
             $tiers[] = array(
-                'tier' => $this->sum($i, 1),
+                'tier' => ($i + 1),
                 'symbol' => $this->safe_symbol($marketId, $marketResolved),
                 'currency' => $marketResolved['settle'],
                 'minNotional' => $minNotionalResponse,
@@ -4742,20 +5048,22 @@ class phemex extends Exchange {
             $this->check_required_credentials();
             $timestamp = $this->seconds();
             $xPhemexRequestExpiry = $this->safe_integer($this->options, 'x-phemex-request-expiry', 60);
-            $expiry = $this->sum($timestamp, $xPhemexRequestExpiry);
-            $expiryString = (string) $expiry;
+            $expiry = ($timestamp + $xPhemexRequestExpiry);
+            $expiryString = ((string) $expiry);
             $privateHeaders['x-phemex-access-token'] = $this->apiKey;
             $privateHeaders['x-phemex-request-expiry'] = $expiryString;
             $payload = '';
             if ($method === 'POST') {
+                $payload = $this->json($params);
                 $isOrderPlacement = ($path === 'g-orders') || ($path === 'spot/orders') || ($path === 'orders');
                 if ($isOrderPlacement) {
                     if ($this->safe_string($params, 'clOrdID') === null) {
                         $id = $this->safe_string($this->options, 'brokerId', 'CCXT123456');
-                        $params['clOrdID'] = $id . $this->uuid16();
+                        $payload = $this->json($this->extend($params, array(
+                            'clOrdID' => $id . $this->uuid16(),
+                        )));
                     }
                 }
-                $payload = $this->json($params);
                 $requestBody = $payload;
                 $privateHeaders['Content-Type'] = 'application/json';
             }
@@ -4773,22 +5081,27 @@ class phemex extends Exchange {
             $bodyResolved = $requestBody;
         }
         $requestHeaders = ($apiName === 'private') ? $privateHeaders : null;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#set-$leverage
+         * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#set-leverage
          *
-         * @param {float} $leverage the rate of $leverage, 100 > $leverage > -100 excluding numbers between -1 to 1
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage, 100 > leverage > -100 excluding numbers between -1 to 1
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->hedged] set to true if hedged position mode is enabled (by default long and short $leverage are set to the same value)
-         * @param {float} [$params->longLeverageRr] *hedged mode only* set the $leverage for long positions
-         * @param {float} [$params->shortLeverageRr] *hedged mode only* set the $leverage for short positions
-         * @return {array} $response from the exchange
+         * @param {bool} [$params.hedged] set to true if hedged position mode is enabled (by default long and short leverage are set to the same value)
+         * @param {float} [$params.longLeverageRr] *hedged mode only* set the leverage for long positions
+         * @param {float} [$params.shortLeverageRr] *hedged mode only* set the leverage for short positions
+         * @return {array} response from the exchange
          */
         // WARNING: THIS WILL INCREASE LIQUIDATION PRICE FOR OPEN ISOLATED LONG POSITIONS
         // AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
@@ -4818,34 +5131,32 @@ class phemex extends Exchange {
                 $request['longLeverageRr'] = $longVar;
                 $request['shortLeverageRr'] = $shortVar;
             }
-            $response = $this->privatePutGPositionsLeverage($this->extend($request, $params));
-        } else {
-            $request['leverage'] = $leverage;
-            $response = $this->privatePutPositionsLeverage($this->extend($request, $params));
+            return $this->privatePutGPositionsLeverage($this->extend($request, $params));
         }
-        return $response;
+        $request['leverage'] = $leverage;
+        return $this->privatePutPositionsLeverage($this->extend($request, $params));
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
-         * @see https://phemex-docs.github.io/#$transfer-between-spot-and-futures
-         * @see https://phemex-docs.github.io/#universal-$transfer-main-account-only-$transfer-between-sub-to-main-main-to-sub-or-sub-to-sub
+         * @see https://phemex-docs.github.io/#transfer-between-spot-and-futures
+         * @see https://phemex-docs.github.io/#universal-transfer-main-account-only-transfer-between-sub-to-main-main-to-sub-or-sub-to-sub
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount amount to $transfer
-         * @param {string} $fromAccount account to $transfer from
-         * @param {string} $toAccount account to $transfer to
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
+         * @param {string} $fromAccount account to transfer from
+         * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->bizType] for transferring between main and sub-acounts either 'SPOT' or 'PERPETUAL' default is 'SPOT'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @param {string} [$params.bizType] for transferring between main and sub-acounts either 'SPOT' or 'PERPETUAL' default is 'SPOT'
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $scaledAmmount = $this->to_en($amount, $this->safe_integer($currency, 'valueScale'));
@@ -4879,7 +5190,7 @@ class phemex extends Exchange {
             //
             $data = $this->safe_dict($response, 'data', array());
             $transfer = $this->parse_transfer($data, $currency);
-        } else { // sub account transfer
+        } else {
             $request = array(
                 'fromUserId' => $fromId,
                 'toUserId' => $toId,
@@ -4897,36 +5208,38 @@ class phemex extends Exchange {
             //
             $transfer = $this->parse_transfer($response);
         }
-        $transferOptions = $this->safe_dict($this->options, 'transfer', array());
+        $transferOptions = $this->options['transfer'];
         $fillResponseFromRequest = $this->safe_bool($transferOptions, 'fillResponseFromRequest', true);
         if ($fillResponseFromRequest) {
+            $transferOverrides = array();
             if ($this->safe_string($transfer, 'fromAccount') === null) {
-                $transfer['fromAccount'] = $fromAccount;
+                $transferOverrides['fromAccount'] = $fromAccount;
             }
             if ($this->safe_string($transfer, 'toAccount') === null) {
-                $transfer['toAccount'] = $toAccount;
+                $transferOverrides['toAccount'] = $toAccount;
             }
             if ($this->safe_string($transfer, 'amount') === null) {
-                $transfer['amount'] = $amount;
+                $transferOverrides['amount'] = $amount;
             }
             if ($this->safe_string($transfer, 'currency') === null) {
-                $transfer['currency'] = $code;
+                $transferOverrides['currency'] = $code;
             }
+            return $this->extend($transfer, $transferOverrides);
         }
         return $transfer;
     }
 
     public function fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch a history of internal $transfers made on an account
+         * fetch a history of internal transfers made on an account
          *
          * @see https://phemex-docs.github.io/#query-transfer-history
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
-         * @param {int} [$since] the earliest time in ms to fetch $transfers for
-         * @param {int} [$limit] the maximum number of  $transfers structures to retrieve
+         * @param {string} $code unified currency code of the currency transferred
+         * @param {int} [$since] the earliest time in ms to fetch transfers for
+         * @param {int} [$limit] the maximum number of  transfers structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5028,10 +5341,10 @@ class phemex extends Exchange {
 
     public function parse_transfer_status(?string $status): ?string {
         $statuses = array(
-            '3' => 'rejected', // 'Rejected',
-            '6' => 'canceled', // 'Got error and wait for recovery',
-            '10' => 'ok', // 'Success',
-            '11' => 'failed', // 'Failed',
+            '3' => 'rejected',
+            '6' => 'canceled',
+            '10' => 'ok',
+            '11' => 'failed',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -5042,13 +5355,13 @@ class phemex extends Exchange {
          *
          * @see https://phemex-docs.github.io/#query-funding-rate-history-2
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {int} [$params->until] $timestamp in ms of the latest funding rate
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -5059,7 +5372,7 @@ class phemex extends Exchange {
         $market = $this->market($symbol);
         $marketSettle = $this->safe_string($market, 'settle');
         $isUsdtSettled = $marketSettle === 'USDT' || $marketSettle === 'USDC';
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
@@ -5083,10 +5396,10 @@ class phemex extends Exchange {
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $paramsPaginate);
         if ($isUsdtSettled) {
-            $response = $this->v2GetApiDataPublicDataFundingRateHistory($this->extend($requestUntil, $paramsUntil));
-        } else {
-            $response = $this->v1GetApiDataPublicDataFundingRateHistory($this->extend($requestUntil, $paramsUntil));
+            $v2Response = $this->v2GetApiDataPublicDataFundingRateHistory($this->extend($requestUntil, $paramsUntil));
+            return $this->parse_funding_rate_history_response($v2Response, $symbol, $since, $limit);
         }
+        $response = $this->v1GetApiDataPublicDataFundingRateHistory($this->extend($requestUntil, $paramsUntil));
         //
         //    {
         //        "code":"0",
@@ -5103,6 +5416,10 @@ class phemex extends Exchange {
         //        }
         //    }
         //
+        return $this->parse_funding_rate_history_response($response, $symbol, $since, $limit);
+    }
+
+    public function parse_funding_rate_history_response(array $response, ?string $symbol, ?int $since, ?int $limit): array {
         $data = $this->safe_dict($response, 'data', array());
         $rates = $this->safe_list($data, 'rows', array());
         $result = array();
@@ -5125,14 +5442,14 @@ class phemex extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://phemex-docs.github.io/#create-withdraw-$request
+         * @see https://phemex-docs.github.io/#create-withdraw-request
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} [$params->network] unified network $code
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} [$params.network] unified network code
          * @return {array} a {@link https://github.com/ccxt/ccxt/wiki/Manual#transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
@@ -5148,8 +5465,8 @@ class phemex extends Exchange {
         }
         $stableCoins = $this->safe_list($this->options, 'stableCoins', array());
         if ($networkId === null) {
-            if (!($this->in_array($code, $stableCoins))) {
-                $networkId = $currency['id'];
+            if (!(in_array($code, $stableCoins, true))) {
+                $networkId = $this->safe_string($currency, 'id', $currency['id']);
             } else {
                 throw new ArgumentsRequired($this->id . ' withdraw () requires an extra argument params["network"]');
             }
@@ -5201,15 +5518,15 @@ class phemex extends Exchange {
          *
          * @see https://phemex-docs.github.io/#query-24-hours-ticker
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchOpenInterest is only supported for contract markets.');
         }
         $request = array(
@@ -5269,7 +5586,7 @@ class phemex extends Exchange {
             'info' => $interest,
             'symbol' => $this->safe_symbol($id, $market),
             'baseVolume' => $this->safe_string($interest, 'volumeRq'),
-            'quoteVolume' => null,  // deprecated
+            'quoteVolume' => null,
             'openInterestAmount' => $this->safe_string($interest, 'openInterestRv'),
             'openInterestValue' => null,
             'timestamp' => $timestamp,
@@ -5287,7 +5604,7 @@ class phemex extends Exchange {
          * @param {string} $toCode the currency that you want to buy and convert into
          * @param {float} $amount how much you want to trade in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=conversion-structure conversion structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5325,16 +5642,16 @@ class phemex extends Exchange {
 
     public function create_convert_trade(string $id, string $fromCode, string $toCode, ?float $amount = null, $params = array()): array {
         /**
-         * convert from one currency $to another
+         * convert from one currency to another
          *
          * @see https://phemex-docs.github.io/#convert
          *
-         * @param {string} $id the $id of the trade that you want $to make
-         * @param {string} $fromCode the currency that you want $to sell and convert from
-         * @param {string} $toCode the currency that you want $to buy and convert into
-         * @param {float} [$amount] how much you want $to trade in units of the from currency
-         * @param {array} [$params] extra parameters specific $to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=conversion-structure conversion structure~
+         * @param {string} $id the id of the trade that you want to make
+         * @param {string} $fromCode the currency that you want to sell and convert from
+         * @param {string} $toCode the currency that you want to buy and convert into
+         * @param {float} [$amount] how much you want to trade in units of the from currency
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5380,14 +5697,14 @@ class phemex extends Exchange {
          *
          * @see https://phemex-docs.github.io/#query-convert-history
          *
-         * @param {string} [$code] the unified currency $code
+         * @param {string} [$code] the unified currency code
          * @param {int} [$since] the earliest time in ms to fetch conversions for
          * @param {int} [$limit] the maximum number of conversion structures to retrieve, default 20, max 200
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->until] the end time in ms
-         * @param {string} [$params->fromCurrency] the currency that you sold and converted from
-         * @param {string} [$params->toCurrency] the currency that you bought and converted into
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=conversion-structure conversion structures~
+         * @param {string} [$params.until] the end time in ms
+         * @param {string} [$params.fromCurrency] the currency that you sold and converted from
+         * @param {string} [$params.toCurrency] the currency that you bought and converted into
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=conversion-structure conversion structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -5507,24 +5824,24 @@ class phemex extends Exchange {
 
     public function fetch_positions_adl_rank(?array $symbols = null, $params = array()): array {
         /**
-         * fetches the auto deleveraging $rank and risk percentage for a list of $symbols
+         * fetches the auto deleveraging rank and risk percentage for a list of symbols
          *
          * @see https://phemex-docs.github.io/#query-account-positions
          * @see https://phemex-docs.github.io/#query-trading-account-and-positions
          * @see https://phemex-docs.github.io/#query-account-positions-with-unrealized-pnl
          *
-         * @param {string[]} [$symbols] list of unified $market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->code] the $currency $code to fetch $ranks for, USD, BTC or USDT, USDT is the default
-         * @param {string} [$params->method] *USDT contracts only* 'privateGetGAccountsAccountPositions' or 'privateGetGAccountsPositions' default is 'privateGetGAccountsAccountPositions'
-         * @return {array} an array of ~@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures~
+         * @param {string} [$params.code] the currency code to fetch ranks for, USD, BTC or USDT, USDT is the default
+         * @param {string} [$params.method] *USDT contracts only* 'privateGetGAccountsAccountPositions' or 'privateGetGAccountsPositions' default is 'privateGetGAccountsAccountPositions'
+         * @return {array} an array of {@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         $code = $this->safe_string_2($params, 'currency', 'code', 'USDT');
-        $paramsOmitted = $this->omit($params, array( 'currency', 'code' ));
+        $paramsOmitted = $this->omit($params, array('currency', 'code'));
         $paramsSettle = $paramsOmitted;
         $settle = null;
         $market = null;
@@ -5552,10 +5869,10 @@ class phemex extends Exchange {
         if ($isUSDTSettled) {
             list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsSubType, 'fetchPositionsADLRank', 'method', 'privateGetGAccountsAccountPositions');
             if ($method === 'privateGetGAccountsAccountPositions') {
-                $response = $this->privateGetGAccountsAccountPositions($this->extend($request, $paramsMethod));
-            } else {
-                $response = $this->privateGetGAccountsPositions($this->extend($request, $paramsMethod));
+                $accountPositionsResponse = $this->privateGetGAccountsAccountPositions($this->extend($request, $paramsMethod));
+                return $this->parse_positions_adl_rank_response($accountPositionsResponse, $symbolsNormalized);
             }
+            $gPositionsResponse = $this->privateGetGAccountsPositions($this->extend($request, $paramsMethod));
             //
             //     {
             //         "code": 0,
@@ -5622,98 +5939,101 @@ class phemex extends Exchange {
             //         }
             //     }
             //
-        } else {
-            $response = $this->privateGetAccountsAccountPositions($this->extend($request, $paramsSubType));
-            //
-            //     {
-            //         "code": 0,
-            //         "msg": "",
-            //         "data": {
-            //             "account": {
-            //                 "userID": 940666,
-            //                 "accountId": 9406660001,
-            //                 "currency": "BTC",
-            //                 "accountBalanceEv": 50050270,
-            //                 "totalUsedBalanceEv": 58,
-            //                 "bonusBalanceEv": 0
-            //             },
-            //             "positions": [
-            //                 {
-            //                     "userID": 940666,
-            //                     "accountID": 9406660001,
-            //                     "symbol": "BTCUSD",
-            //                     "currency": "BTC",
-            //                     "side": "Buy",
-            //                     "positionStatus": "Normal",
-            //                     "crossMargin": false,
-            //                     "leverageEr": -2000000000,
-            //                     "leverage": -20.00000000,
-            //                     "initMarginReqEr": 5000000,
-            //                     "initMarginReq": 0.05000000,
-            //                     "maintMarginReqEr": 500000,
-            //                     "maintMarginReq": 0.00500000,
-            //                     "riskLimitEv": 150000000000,
-            //                     "riskLimit": 1500.00000000,
-            //                     "size": 1,
-            //                     "value": 0.00001128,
-            //                     "valueEv": 1128,
-            //                     "avgEntryPriceEp": 886524823,
-            //                     "avgEntryPrice": 88652.48230000,
-            //                     "posCostEv": 58,
-            //                     "posCost": 5.8E-7,
-            //                     "assignedPosBalanceEv": 58,
-            //                     "assignedPosBalance": 5.8E-7,
-            //                     "bankruptCommEv": 1,
-            //                     "bankruptComm": 1E-8,
-            //                     "bankruptPriceEp": 100000,
-            //                     "bankruptPrice": 10.00000000,
-            //                     "positionMarginEv": 57,
-            //                     "positionMargin": 5.7E-7,
-            //                     "liquidationPriceEp": 100000,
-            //                     "liquidationPrice": 10.00000000,
-            //                     "deleveragePercentileEr": 0,
-            //                     "deleveragePercentile": 0E-8,
-            //                     "buyValueToCostEr": 5123000,
-            //                     "buyValueToCost": 0.05123000,
-            //                     "sellValueToCostEr": 5117000,
-            //                     "sellValueToCost": 0.05117000,
-            //                     "markPriceEp": 886028000,
-            //                     "markPrice": 88602.80000000,
-            //                     "estimatedOrdLossEv": 0,
-            //                     "estimatedOrdLoss": 0E-8,
-            //                     "usedBalanceEv": 58,
-            //                     "usedBalance": 5.8E-7,
-            //                     "cumClosedPnlEv": 127,
-            //                     "cumFundingFeeEv": -146,
-            //                     "cumTransactFeeEv": 3,
-            //                     "transactTimeNs": 1767177964554892106,
-            //                     "takerFeeRateEr": 60000,
-            //                     "makerFeeRateEr": 10000,
-            //                     "term": 2,
-            //                     "lastTermEndTimeNs": 1716225275381802994,
-            //                     "lastFundingTimeNs": 1767168000000000000,
-            //                     "curTermRealisedPnlEv": -1,
-            //                     "execSeq": 1104909332,
-            //                     "freeQty": -1,
-            //                     "freeCostEv": 0,
-            //                     "buyLeavesValueEv": 0,
-            //                     "sellLeavesValueEv": 0,
-            //                     "buyLeavesQty": 0,
-            //                     "sellLeavesQty": 0
-            //                 }
-            //             ]
-            //         }
-            //     }
-            //
+            return $this->parse_positions_adl_rank_response($gPositionsResponse, $symbolsNormalized);
         }
+        $response = $this->privateGetAccountsAccountPositions($this->extend($request, $paramsSubType));
+        //
+        //     {
+        //         "code": 0,
+        //         "msg": "",
+        //         "data": {
+        //             "account": {
+        //                 "userID": 940666,
+        //                 "accountId": 9406660001,
+        //                 "currency": "BTC",
+        //                 "accountBalanceEv": 50050270,
+        //                 "totalUsedBalanceEv": 58,
+        //                 "bonusBalanceEv": 0
+        //             },
+        //             "positions": [
+        //                 {
+        //                     "userID": 940666,
+        //                     "accountID": 9406660001,
+        //                     "symbol": "BTCUSD",
+        //                     "currency": "BTC",
+        //                     "side": "Buy",
+        //                     "positionStatus": "Normal",
+        //                     "crossMargin": false,
+        //                     "leverageEr": -2000000000,
+        //                     "leverage": -20.00000000,
+        //                     "initMarginReqEr": 5000000,
+        //                     "initMarginReq": 0.05000000,
+        //                     "maintMarginReqEr": 500000,
+        //                     "maintMarginReq": 0.00500000,
+        //                     "riskLimitEv": 150000000000,
+        //                     "riskLimit": 1500.00000000,
+        //                     "size": 1,
+        //                     "value": 0.00001128,
+        //                     "valueEv": 1128,
+        //                     "avgEntryPriceEp": 886524823,
+        //                     "avgEntryPrice": 88652.48230000,
+        //                     "posCostEv": 58,
+        //                     "posCost": 5.8E-7,
+        //                     "assignedPosBalanceEv": 58,
+        //                     "assignedPosBalance": 5.8E-7,
+        //                     "bankruptCommEv": 1,
+        //                     "bankruptComm": 1E-8,
+        //                     "bankruptPriceEp": 100000,
+        //                     "bankruptPrice": 10.00000000,
+        //                     "positionMarginEv": 57,
+        //                     "positionMargin": 5.7E-7,
+        //                     "liquidationPriceEp": 100000,
+        //                     "liquidationPrice": 10.00000000,
+        //                     "deleveragePercentileEr": 0,
+        //                     "deleveragePercentile": 0E-8,
+        //                     "buyValueToCostEr": 5123000,
+        //                     "buyValueToCost": 0.05123000,
+        //                     "sellValueToCostEr": 5117000,
+        //                     "sellValueToCost": 0.05117000,
+        //                     "markPriceEp": 886028000,
+        //                     "markPrice": 88602.80000000,
+        //                     "estimatedOrdLossEv": 0,
+        //                     "estimatedOrdLoss": 0E-8,
+        //                     "usedBalanceEv": 58,
+        //                     "usedBalance": 5.8E-7,
+        //                     "cumClosedPnlEv": 127,
+        //                     "cumFundingFeeEv": -146,
+        //                     "cumTransactFeeEv": 3,
+        //                     "transactTimeNs": 1767177964554892106,
+        //                     "takerFeeRateEr": 60000,
+        //                     "makerFeeRateEr": 10000,
+        //                     "term": 2,
+        //                     "lastTermEndTimeNs": 1716225275381802994,
+        //                     "lastFundingTimeNs": 1767168000000000000,
+        //                     "curTermRealisedPnlEv": -1,
+        //                     "execSeq": 1104909332,
+        //                     "freeQty": -1,
+        //                     "freeCostEv": 0,
+        //                     "buyLeavesValueEv": 0,
+        //                     "sellLeavesValueEv": 0,
+        //                     "buyLeavesQty": 0,
+        //                     "sellLeavesQty": 0
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        return $this->parse_positions_adl_rank_response($response, $symbolsNormalized);
+    }
+
+    public function parse_positions_adl_rank_response(array $response, ?array $symbols): array {
         $data = $this->safe_dict($response, 'data', array());
         $ranks = $this->safe_list($data, 'positions', array());
         $result = array();
         for ($i = 0; $i < count($ranks); $i++) {
-            $rank = $ranks[$i];
-            $result[] = $this->parse_adl_rank($rank);
+            $result[] = $this->parse_adl_rank($this->extend(array(), $ranks[$i]));
         }
-        return $this->filter_by_array_adl_ranks($result, 'symbol', $symbolsNormalized, false);
+        return $this->filter_by_array_adl_ranks($result, 'symbol', $symbols);
     }
 
     public function parse_adl_rank(array $info, ?array $market = null): array {
@@ -5845,8 +6165,8 @@ class phemex extends Exchange {
         );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
-        if ($response === null) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
+        if (($response === null) || ($response === null) || (gettype($response) === 'array' && array_is_list($response))) {
             return null; // fallback to default error handler
         }
         //

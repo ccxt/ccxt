@@ -12,11 +12,11 @@ use React\Promise;
 include_once PATH_TO_CCXT . '/test/exchange/base/test_liquidation.php';
 
 function test_watch_liquidations($exchange, $skipped_properties, $symbol) {
-    // log (symbol.green, 'watching trades...')
     return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
+        // log (symbol.green, 'watching trades...')
         $method = 'watchLiquidations';
         // we have to skip some exchanges here due to the frequency of trading
-        $skipped_exchanges = [];
+        $skipped_exchanges = array();
         if ($exchange->in_array($exchange->id, $skipped_exchanges)) {
             $m1 = ($exchange->id . ' ' . $method . '() test skipped');
             var_dump($m1);
@@ -27,14 +27,14 @@ function test_watch_liquidations($exchange, $skipped_properties, $symbol) {
             var_dump($m2);
             return false;
         }
-        $response = [];
+        $response = array();
         $now = round(microtime(true) * 1000);
         $ends = $now + 10000;
         while ($now < $ends) {
             try {
-                $response = \React\Async\await($exchange->$method($symbol));
+                $response = Async\await($exchange->$method($symbol));
                 $now = round(microtime(true) * 1000);
-                $is_array = gettype($response) === 'array' && array_is_list($response);
+                $is_array = (gettype($response) === 'array' && array_is_list($response));
                 assert($is_array, 'response must be an array');
                 $m3 = ($exchange->id . ' ' . $method . '() returned ' . count($response) . ' liquidations');
                 var_dump($m3);
@@ -42,7 +42,7 @@ function test_watch_liquidations($exchange, $skipped_properties, $symbol) {
                 for ($i = 0; $i < count($response); $i++) {
                     test_liquidation($exchange, $skipped_properties, $method, $response[$i], $symbol);
                 }
-            } catch(\Throwable $e) {
+            } catch (\Throwable $e) {
                 if (!($e instanceof NetworkError)) {
                     throw $e;
                 }

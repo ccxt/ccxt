@@ -3,26 +3,20 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIo() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleex".into()));
-        m
-    }));
-    let mut ms: i64 = exchange.milliseconds();
-    let mut fileName: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str("ccxt-test-io-".into()), Value::Str(format!("{}", ms).into())).into()), ".ccxtfile");
-    // upper tmp dir
-    let mut tempDir: Option<String> = exchange.get_temp_dir().as_str().map(str::to_owned);
-    assert!(ccxt::runtime::is_true(&(((tempDir.is_some()) && (tempDir.as_deref() != Some(""))))));
-    let mut filePath: String = format!("{}{}", tempDir.as_deref().unwrap_or("null"), fileName); // '../../../../../../../../../../../../tmp/' + fileName;
-    let mut fileContent: Value = Value::Str("hello world".into());
-    assert!(ccxt::runtime::is_true(&(exchange.write_file(Value::from(filePath.as_str()), fileContent.clone()))));
-    assert!(ccxt::runtime::is_true(&(exchange.exists_file(Value::from(filePath.as_str())))));
-    let mut readContent: Value = exchange.read_file(Value::from(filePath));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&readContent, &fileContent)))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut ms = exchange.milliseconds();
+    let mut fileName = format!("{}{}", Value::from(format!("{}{}", Value::Str("ccxt-test-io-".into()), Value::from(Value::Int(ms).to_string()))), Value::Str(".ccxtfile".into()));
+    let mut tempDir = exchange.get_temp_dir();
+    assert!(((tempDir != Value::Null) && (tempDir != Value::Str("".into()))));
+    let mut filePath = format!("{}{}", tempDir, Value::from(fileName.clone()));
+    let mut fileContent = Value::Str("hello world".into());
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.write_file(Value::from(filePath.clone()), fileContent.clone())));
+    assert!(crate::test_helpers::Truthy::truthy(&exchange.exists_file(Value::from(filePath.clone()))));
+    let mut readContent = exchange.read_file(Value::from(filePath.clone()));
+    assert!((readContent == fileContent));
 }

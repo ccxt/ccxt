@@ -25,7 +25,7 @@ public partial class BaseExchange
     public static string keccak() => "keccak";
     public static string secp256k1() => "secp256k1";
 
-    public static string p256() => "p256";
+    private static string p256() => "p256";
 
     public static string Hmac(object request2, object secret2, Delegate algorithm2 = null, string digest = "hex")
     {
@@ -192,7 +192,7 @@ public partial class BaseExchange
         }
         else if (algoType == "Ed")
         {
-            signature = Exchange.Base64ToBase64Url(Exchange.Eddsa(token, secret) as string);
+            signature = Exchange.Base64ToBase64Url(Eddsa(token, secret) as string);
         }
         else
         {
@@ -202,21 +202,21 @@ public partial class BaseExchange
         return res;
     }
 
-    public static byte[] SignSHA256(string data)
+    private static byte[] SignSHA256(string data)
     {
         using var encryptor = SHA256.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignSHA1(string data)
+    private static byte[] SignSHA1(string data)
     {
         using var encryptor = SHA1.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignKeccak(object data2)
+    private static byte[] SignKeccak(object data2)
     {
         byte[] msg;
         if (data2 is string)
@@ -232,80 +232,56 @@ public partial class BaseExchange
         return hash;
     }
 
-    public static byte[] SignSHA384(string data)
+    private static byte[] SignSHA384(string data)
     {
         using var encryptor = SHA384.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignSHA512(string data)
+    private static byte[] SignSHA512(string data)
     {
         using var encryptor = SHA512.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignMD5(string data)
+    private static byte[] SignMD5(string data)
     {
         using var encryptor = MD5.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignHMACSHA256(string data, byte[] secret)
-    {
-        return SignHMACSHA256(Encoding.UTF8.GetBytes(data), secret);
-    }
-    public static byte[] SignHMACSHA256(byte[] data, byte[] secret)
+    private static byte[] SignHMACSHA256(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACSHA256(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public static byte[] SignHMACSHA384(string data, byte[] secret)
-    {
-        return SignHMACSHA384(Encoding.UTF8.GetBytes(data), secret);
-    }
-
-    public static byte[] SignHMACSHA384(byte[] data, byte[] secret)
+    private static byte[] SignHMACSHA384(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACSHA384(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public static byte[] SignHMACSHA512(string data, byte[] secret)
-    {
-        return SignHMACSHA512(Encoding.UTF8.GetBytes(data), secret);
-    }
-
-    public static byte[] SignHMACSHA512(byte[] data, byte[] secret)
+    private static byte[] SignHMACSHA512(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACSHA512(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public static byte[] SignHMACSHA1(string data, byte[] secret)
-    {
-        return SignHMACSHA1(Encoding.UTF8.GetBytes(data), secret);
-    }
-
-    public static byte[] SignHMACSHA1(byte[] data, byte[] secret)
+    private static byte[] SignHMACSHA1(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACSHA1(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public static byte[] SignHMACMD5(string data, byte[] secret)
-    {
-        return SignHMACMD5(Encoding.UTF8.GetBytes(data), secret);
-    }
-
-    public static byte[] SignHMACMD5(byte[] data, byte[] secret)
+    private static byte[] SignHMACMD5(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACMD5(secret);
         var resultBytes = encryptor.ComputeHash(data);
@@ -445,14 +421,6 @@ public partial class BaseExchange
         }
     }
 
-    public static byte[] StringToByteArray(string hex)
-    {
-        return Enumerable.Range(0, hex.Length)
-                         .Where(x => x % 2 == 0)
-                         .Select(x => Convert.ToByte(hex.Substring(x, 2), 16))
-                         .ToArray();
-    }
-
     // every return path of Ecdsa is the fresh { r, s, v } row it builds (or a throw), so the
     // declared type names the box the value already has; the wrapper forwards it unchanged
     public Dictionary<string, object> ecdsa(object request, object secret, Delegate alg = null, Delegate hash = null) => Ecdsa(request, secret, alg, hash);
@@ -509,7 +477,7 @@ public partial class BaseExchange
 
     public string eddsa(object request, object secret, object alg = null) => Eddsa(request, secret, alg);
 
-    public static string Eddsa(object request, object secret, object alg = null)
+    private static string Eddsa(object request, object secret, object alg = null)
     {
         alg ??= "ed25519";
         byte[] msg;
@@ -553,7 +521,7 @@ public partial class BaseExchange
         return tableEntry;
     }).ToArray();
 
-    public static Int64 CalculateCrc32(string data, bool signed, int? bound = null)
+    private static Int64 CalculateCrc32(string data, bool signed, int? bound = null)
     {
         var arrayOfBytes = Encoding.ASCII.GetBytes(data);
         var result = ~arrayOfBytes.Aggregate(0xFFFFFFFF, (checksumRegister, currentByte) =>
@@ -765,7 +733,7 @@ public partial class BaseExchange
     }
 
 
-    public static byte[] SignP256(object msg, string pemPrivateKey, string hashName, out int recoveryId)
+    private static byte[] SignP256(object msg, string pemPrivateKey, string hashName, out int recoveryId)
     {
         // Create the ECDSA signer
         var curveParams = NistNamedCurves.GetByName("P-256");

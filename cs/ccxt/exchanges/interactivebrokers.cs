@@ -7,973 +7,18 @@ public partial class interactivebrokers : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "interactivebrokers" },
-            { "name", "Interactive Brokers" },
-            { "countries", new List<object>() {"US"} },
-            { "version", "v1" },
-            { "rateLimit", ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(100, 1.2) },
-            { "pro", true },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", true },
-                { "margin", true },
-                { "swap", true },
-                { "future", true },
-                { "option", false },
-                { "addMargin", false },
-                { "cancelAllOrders", false },
-                { "cancelOrder", true },
-                { "cancelOrders", false },
-                { "createDepositAddress", false },
-                { "createOrder", true },
-                { "deposit", false },
-                { "editOrder", true },
-                { "fetchAccounts", true },
-                { "fetchBalance", true },
-                { "fetchBidsAsks", true },
-                { "fetchBorrowRateHistory", false },
-                { "fetchBorrowRates", false },
-                { "fetchBorrowRatesPerSymbol", false },
-                { "fetchCanceledAndClosedOrders", true },
-                { "fetchCanceledOrders", true },
-                { "fetchClosedOrder", false },
-                { "fetchClosedOrders", true },
-                { "fetchCurrencies", false },
-                { "fetchDeposit", false },
-                { "fetchDepositAddress", false },
-                { "fetchDepositAddresses", false },
-                { "fetchDepositAddressesByNetwork", false },
-                { "fetchDeposits", false },
-                { "fetchFundingHistory", false },
-                { "fetchFundingRate", false },
-                { "fetchFundingRateHistory", false },
-                { "fetchFundingRates", false },
-                { "fetchIndexOHLCV", false },
-                { "fetchL2OrderBook", false },
-                { "fetchLastPrices", true },
-                { "fetchLedger", false },
-                { "fetchLedgerEntry", false },
-                { "fetchLeverageTiers", false },
-                { "fetchMarketLeverageTiers", false },
-                { "fetchMarkets", true },
-                { "fetchMarkOHLCV", false },
-                { "fetchMarkPrice", true },
-                { "fetchMarkPrices", true },
-                { "fetchMyTrades", true },
-                { "fetchOHLCV", true },
-                { "fetchOpenInterest", true },
-                { "fetchOpenInterests", true },
-                { "fetchOpenOrder", false },
-                { "fetchOpenOrders", true },
-                { "fetchOrder", true },
-                { "fetchOrderBook", false },
-                { "fetchOrderBooks", false },
-                { "fetchOrders", true },
-                { "fetchPosition", false },
-                { "fetchPositions", true },
-                { "fetchPositionsForSymbol", true },
-                { "fetchPositionsRisk", false },
-                { "fetchPremiumIndexOHLCV", false },
-                { "fetchStatus", true },
-                { "fetchTickers", true },
-                { "fetchTime", false },
-                { "fetchTrades", false },
-                { "fetchTradingFee", false },
-                { "fetchTradingFees", false },
-                { "fetchTradingLimits", false },
-                { "fetchTransactions", false },
-                { "fetchTransfers", false },
-                { "fetchWithdrawal", false },
-                { "fetchWithdrawals", false },
-                { "reduceMargin", false },
-                { "setLeverage", false },
-                { "setMarginMode", false },
-                { "setPositionMode", false },
-                { "signIn", true },
-                { "transfer", false },
-                { "withdraw", false },
-            } },
-            { "timeframes", new Dictionary<string, object>() {
-                { "1m", "1min" },
-                { "2m", "2min" },
-                { "3m", "3min" },
-                { "5m", "5min" },
-                { "10m", "10min" },
-                { "15m", "15min" },
-                { "30m", "30min" },
-                { "1h", "1h" },
-                { "2h", "2h" },
-                { "3h", "3h" },
-                { "4h", "4h" },
-                { "8h", "8h" },
-                { "1d", "1d" },
-                { "1w", "1w" },
-                { "1M", "1m" },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/47a035dd-6321-4321-adf5-19a6072e5540" },
-                { "api", new Dictionary<string, object>() {
-                    { "webapi", "https://api.ibkr.com/" },
-                    { "private", "https://api.ibkr.com/v1/api/" },
-                } },
-                { "www", "https://www.interactivebrokers.com/" },
-                { "referral", "" },
-                { "doc", new List<object>() {"https://www.interactivebrokers.com/docs/web-api/introduction", "https://ndcdyn.interactivebrokers.com/oauth/?loginType=1&action=OAUTH&clt=0&RL=1&ip2loc=US#/configuration", "https://github.com/Voyz/ibind/blob/master/docs/oauth/oauth_1a.md#enabling_oauth1a"} },
-                { "fees", "https://www.interactivebrokers.com/en/index.php?f=1590&p=crypto" },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "webapi", new Dictionary<string, object>() {
-                    { "get", new Dictionary<string, object>() {
-                        { "v1/api/iserver/account/pnl/partitioned", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/acesws/:accountId/signatures-and-owners", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/search/:searchPattern", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/summary/balances", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/summary/margins", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/summary/market_value", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/summary", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/summary/available_funds", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/mta", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/alert/:alertId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/alerts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/currency/pairs", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/exchangerate", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/contract/:conid/info", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/secdef/info", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/trsrv/secdef", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/contract/:conid/info-and-rules", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/trsrv/all-conids", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/contract/:conid/algos", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/secdef/bond-filters", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/trsrv/futures", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/secdef/search", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/trsrv/stocks", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/secdef/strikes", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/trsrv/secdef/schedule", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/forecast/category/tree", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/forecast/contract/details", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/forecast/contract/rules", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/forecast/contract/schedules", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/forecast/contract/market", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/group", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/presets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/models", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/deliveryoptions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/disclaimer/:typecode", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/settings", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/unreadnumber", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/notifications", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/marketdata/unsubscribeall", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/marketdata/history", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/marketdata/snapshot", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/orders", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/order/status/:orderId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/trades", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/allocation", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/meta", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/ledger", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/summary", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/position/:conid", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/positions/:pageId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio2/:accountId/positions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/positions/:conid", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/combo/positions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/subaccounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/subaccounts2", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/sso/validate", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/scanner/params", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/watchlist", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/watchlists", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/details", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/status", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/login-messages", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/login-messages", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/tasks", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/status", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/kyc", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/client-instructions/:clientInstructionId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/instructions/:instructionId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/instruction-sets/:instructionSetId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/statements/available", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-documents/available", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/trade-confirmations/available", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/enumerations/complex-asset-transfer", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/enumerations/:enumerationType", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/forms", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/participating-banks", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/requests", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/forms/required-forms", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/requests/:requestId/status", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/validations/usernames/:username", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/list", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/lists/ids", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/restriction", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/ids", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/user", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/account", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/restriction-scope", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-vouchers/:requestId/download", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-vouchers/dividends", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-vouchers/active-countries", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-vouchers/years", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-vouchers/:requestId/state", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/echo/https", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/md/regsnapshot", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/contract/trading-schedule", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                    { "post", new Dictionary<string, object>() {
-                        { "v1/api/oauth/request_token", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/oauth/access_token", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/oauth/live_session_token", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/sso-browser-sessions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/sso-sessions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "oauth2/api/v1/token", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/dynaccount", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/alert/activate", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/alert", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/contract/rules", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/secdef/search", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/group", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/group/delete", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/group/single", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/allocation/presets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/fa-preset/get", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/accounts-details", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/invest-divest", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/is-full-master", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/cash-analyzer", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/rebalance/to-existing-targets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/rebalance/to-new-targets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/rebalance/to-specific-targets", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/list", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/positions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/summary", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/save", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/fa-preset/save", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:modelCode/orders", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/submit-transfers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/invest-divest-positions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fa/model/tws-invest-divest", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/settings/:typecode", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/deliveryoptions/device", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/marketdata/unsubscribe", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/reply/:replyId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/notification", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/order/:orderId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/orders/whatif", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/questions/suppress/reset", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/orders", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/questions/suppress", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/portfolio/:accountId/positions/invalidate", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/pa/performance", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/pa/allperiods", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/pa/allocation", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/pa/transactions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/scanner/run", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/tickle", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/auth/status", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/auth/ssodh/init", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/watchlist", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/tasks", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/documents", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/instructions/cancel", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/bank-instructions:bulk", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/instructions/cancel:bulk", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/external-asset-transfers:bulk", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v2/external-asset-transfers:bulk", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/external-cash-transfers:bulk", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/internal-asset-transfers:bulk", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/internal-cash-transfers:bulk", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/instructions/query", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/bank-instructions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/external-cash-transfers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/internal-cash-transfers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/external-asset-transfers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v2/external-asset-transfers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/internal-asset-transfers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/bank-instructions/query", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/external-cash-transfers/query", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-documents", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/trade-confirmations", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/statements", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/restrictions/verify", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/balances/query", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/tax-vouchers", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/echo/signed-jwt", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/logout", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                    { "put", new Dictionary<string, object>() {
-                        { "v1/api/iserver/account/allocation/group", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/disclaimer/:typecode", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/notifications/:notificationId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/deliveryoptions/email", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                    { "delete", new Dictionary<string, object>() {
-                        { "v1/api/iserver/account/:accountId/alert/:alertId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/fyi/deliveryoptions/:deviceId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/account/:accountId/order/:orderId", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "v1/api/iserver/watchlist", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                    { "patch", new Dictionary<string, object>() {
-                        { "gw/api/v1/accounts", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/status", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/accounts/:accountId/tasks", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                        { "gw/api/v1/requests/:requestId/status", new Dictionary<string, object>() {
-                            { "cost", 1 },
-                        } },
-                    } },
-                } },
-            } },
-            { "fees", new Dictionary<string, object>() {
-                { "trading", new Dictionary<string, object>() {
-                    { "feeSide", "get" },
-                    { "tierBased", false },
-                    { "percentage", true },
-                    { "taker", this.parseNumber("0.002") },
-                    { "maker", this.parseNumber("0.002") },
-                } },
-            } },
-            { "precisionMode", TICK_SIZE },
-            { "requiredCredentials", new Dictionary<string, object>() {
-                { "apiKey", false },
-                { "secret", false },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "accountId", null },
-                { "accounts", new List<object>() {} },
-                { "useGateway", false },
-                { "gatewayUrl", "https://localhost:5000/" },
-                { "gatewayKeepAlive", true },
-                { "gatewayKeepAliveInterval", 60000 },
-                { "gatewayAuthCheckInterval", 120000 },
-                { "autoRegainSession", 0 },
-                { "gatewayReauthenticate", true },
-                { "gatewayReauthenticateRetries", 5 },
-                { "gatewayReauthenticateDelay", 1000 },
-                { "gatewayAuthenticatedTimestamp", null },
-                { "gatewaySessionLostTimestamp", null },
-                { "gatewayRegainScheduled", false },
-                { "gatewaySessionEstablished", false },
-                { "gatewayKeepAliveStarted", false },
-                { "fetchPortfolioAccounts", new Dictionary<string, object>() {
-                    { "method", "privateGetPortfolioAccounts" },
-                } },
-                { "realm", "limited_poa" },
-                { "signaturePemPath", null },
-                { "encryptionPemPath", null },
-                { "dhParamPemPath", null },
-                { "dhGen", this.convertToBigInt("2") },
-                { "liveSessionToken", null },
-                { "liveSessionTokenExpiration", null },
-                { "accessTokenSecretHex", null },
-                { "liveSessionTokenRefreshMargin", 60000 },
-                { "signInInitRequest", new Dictionary<string, object>() {
-                    { "publish", true },
-                    { "compete", true },
-                } },
-                { "serviceAccountsLoaded", false },
-                { "queryAccountsFirst", new Dictionary<string, object>() {
-                    { "retries", 3 },
-                    { "retryDelay", 1000 },
-                } },
-                { "fetchMarkets", new Dictionary<string, object>() {
-                    { "exchanges", new Dictionary<string, object>() {
-                        { "STK", new List<object>() {"NYSE"} },
-                    } },
-                    { "types", new List<object>() {"crypto", "forex", "swap", "future", "cfd", "stock"} },
-                    { "stockAmountIncrement", "1" },
-                    { "forexAmountIncrement", "1" },
-                    { "cryptoAmountIncrement", "0.00000001" },
-                    { "contractAmountIncrement", "1" },
-                    { "bondAmountIncrement", "1" },
-                    { "bondSymbols", new List<object>() {"US-T"} },
-                    { "bondFilters", new Dictionary<string, object>() {} },
-                    { "cryptoSpotSymbols", new List<object>() {"BTC", "ETH", "LTC", "BCH", "SOL", "XRP", "ADA", "DOGE", "AVAX", "LINK"} },
-                    { "cryptoCoinbasePerpSymbols", new Dictionary<string, object>() {
-                        { "BIP", "BTC" },
-                        { "ETP", "ETH" },
-                        { "SLP", "SOL" },
-                        { "XPP", "XRP" },
-                        { "ADP", "ADA" },
-                        { "AVP", "AVAX" },
-                        { "BCP", "BCH" },
-                        { "DOP", "DOGE" },
-                        { "ENA", "ENA" },
-                        { "HEP", "HBAR" },
-                        { "HYP", "HYPE" },
-                        { "LCP", "LTC" },
-                        { "LNP", "LINK" },
-                        { "NER", "NEAR" },
-                        { "OND", "ONDO" },
-                        { "PEP", "1000PEPE" },
-                        { "POP", "DOT" },
-                        { "SHP", "1000SHIB" },
-                        { "SUP", "SUI" },
-                        { "XLP", "XLM" },
-                        { "ZEC", "ZEC" },
-                        { "BIT", "BTC" },
-                        { "ET", "ETH" },
-                        { "AVA", "AVAX" },
-                        { "BTI", "BTC" },
-                        { "DOG", "DOGE" },
-                        { "SHB", "1000SHIB" },
-                        { "HYF", "HYPE" },
-                        { "LC", "LTC" },
-                        { "SUI", "SUI" },
-                        { "XRL", "XRP" },
-                        { "BCH", "BCH" },
-                    } },
-                    { "cryptoCmeFutureSymbols", new Dictionary<string, object>() {
-                        { "BRR", "BTC" },
-                        { "ETHUSDRR", "ETH" },
-                        { "SOL", "SOL" },
-                        { "XRP", "XRP" },
-                        { "LNK", "LINK" },
-                        { "XLM", "XLM" },
-                        { "ADA", "ADA" },
-                        { "MBT", "BTC" },
-                        { "MET", "ETH" },
-                        { "EEM", "ETH" },
-                        { "MSL", "SOL" },
-                        { "MXP", "XRP" },
-                        { "MLN", "LINK" },
-                        { "MXL", "XLM" },
-                    } },
-                    { "cryptoCboeFutureSymbols", new Dictionary<string, object>() {
-                        { "PBT", "BTC" },
-                        { "PET", "ETH" },
-                    } },
-                    { "cfdExchanges", new List<object>() {"IBUSCFD", "IBCFD"} },
-                    { "forexCurrencies", new List<object>() {"USD"} },
-                    { "defaultMinCost", 1 },
-                    { "endpointRetries", 3 },
-                    { "retryDelay", 1000 },
-                } },
-                { "fetchTickers", new Dictionary<string, object>() {
-                    { "fields", new List<object>() {"31", "55", "70", "71", "82", "83", "84", "85", "86", "88", "6457", "6509", "7058", "7295", "7296", "7635", "7741", "7762"} },
-                    { "retries", 5 },
-                    { "retryDelay", 500 },
-                } },
-                { "fetchOHLCV", new Dictionary<string, object>() {
-                    { "limit", 1000 },
-                } },
-                { "fetchOrders", new Dictionary<string, object>() {
-                    { "force", true },
-                    { "retryDelay", 500 },
-                } },
-                { "fetchBalance", new Dictionary<string, object>() {
-                    { "positions", true },
-                    { "positionAssetClasses", new List<object>() {"CRYPTO"} },
-                    { "openOrders", true },
-                } },
-                { "fetchMyTrades", new Dictionary<string, object>() {
-                    { "days", 7 },
-                    { "transactionsDays", 90 },
-                    { "transactionsCurrency", "USD" },
-                } },
-                { "createOrder", new Dictionary<string, object>() {
-                    { "autoConfirmOrderReplies", true },
-                    { "maxReplies", 10 },
-                } },
-            } },
-            { "features", new Dictionary<string, object>() {
-                { "default", new Dictionary<string, object>() {
-                    { "sandbox", true },
-                    { "createOrder", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "triggerPrice", true },
-                        { "triggerPriceType", null },
-                        { "triggerDirection", false },
-                        { "stopLossPrice", false },
-                        { "takeProfitPrice", false },
-                        { "attachedStopLossTakeProfit", null },
-                        { "timeInForce", new Dictionary<string, object>() {
-                            { "IOC", true },
-                            { "FOK", false },
-                            { "PO", false },
-                            { "GTD", false },
-                        } },
-                        { "hedged", false },
-                        { "trailing", true },
-                        { "leverage", false },
-                        { "marketBuyRequiresPrice", false },
-                        { "marketBuyByCost", false },
-                        { "selfTradePrevention", false },
-                        { "iceberg", false },
-                    } },
-                    { "createOrders", null },
-                    { "fetchMyTrades", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", null },
-                        { "daysBack", 7 },
-                        { "untilDays", null },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOrder", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOpenOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", null },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", null },
-                        { "daysBack", 1 },
-                        { "untilDays", null },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchClosedOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", null },
-                        { "daysBack", 1 },
-                        { "daysBackCanceled", 1 },
-                        { "untilDays", null },
-                        { "trigger", false },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOHLCV", new Dictionary<string, object>() {
-                        { "limit", 1000 },
-                    } },
-                } },
-                { "spot", new Dictionary<string, object>() {
-                    { "extends", "default" },
-                } },
-                { "swap", new Dictionary<string, object>() {
-                    { "linear", null },
-                    { "inverse", null },
-                } },
-                { "future", new Dictionary<string, object>() {
-                    { "linear", null },
-                    { "inverse", null },
-                } },
-            } },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {
-                    { "503", typeof(OperationFailed) },
-                } },
-                { "broad", new Dictionary<string, object>() {
-                    { "insufficient funds in your", typeof(InsufficientFunds) },
-                    { " doesn't exist", typeof(OrderNotFound) },
-                    { "Please query /accounts first", typeof(AuthenticationError) },
-                    { "Cash Quantity cannot be used for this order", typeof(InvalidOrder) },
-                    { "No Contracts retrieved", typeof(NullResponse) },
-                    { "Finished: EMPTY response is received", typeof(NullResponse) },
-                } },
-            } },
-            { "commonCurrencies", new Dictionary<string, object>() {} },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "interactivebrokers" }, { "name", "Interactive Brokers" }, { "countries", new List<object>() { "US" } }, { "version", "v1" }, { "rateLimit", 120 }, { "pro", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", true }, { "swap", true }, { "future", true }, { "option", false }, { "addMargin", false }, { "cancelAllOrders", false }, { "cancelOrder", true }, { "cancelOrders", false }, { "createDepositAddress", false }, { "createOrder", true }, { "deposit", false }, { "editOrder", true }, { "fetchAccounts", true }, { "fetchBalance", true }, { "fetchBidsAsks", true }, { "fetchBorrowRateHistory", false }, { "fetchBorrowRates", false }, { "fetchBorrowRatesPerSymbol", false }, { "fetchCanceledAndClosedOrders", true }, { "fetchCanceledOrders", true }, { "fetchClosedOrder", false }, { "fetchClosedOrders", true }, { "fetchCurrencies", false }, { "fetchDeposit", false }, { "fetchDepositAddress", false }, { "fetchDepositAddresses", false }, { "fetchDepositAddressesByNetwork", false }, { "fetchDeposits", false }, { "fetchFundingHistory", false }, { "fetchFundingRate", false }, { "fetchFundingRateHistory", false }, { "fetchFundingRates", false }, { "fetchIndexOHLCV", false }, { "fetchL2OrderBook", false }, { "fetchLastPrices", true }, { "fetchLedger", false }, { "fetchLedgerEntry", false }, { "fetchLeverageTiers", false }, { "fetchMarketLeverageTiers", false }, { "fetchMarkets", true }, { "fetchMarkOHLCV", false }, { "fetchMarkPrice", true }, { "fetchMarkPrices", true }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", true }, { "fetchOpenInterests", true }, { "fetchOpenOrder", false }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", false }, { "fetchOrderBooks", false }, { "fetchOrders", true }, { "fetchPosition", false }, { "fetchPositions", true }, { "fetchPositionsForSymbol", true }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", true }, { "fetchTickers", true }, { "fetchTime", false }, { "fetchTrades", false }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchTradingLimits", false }, { "fetchTransactions", false }, { "fetchTransfers", false }, { "fetchWithdrawal", false }, { "fetchWithdrawals", false }, { "reduceMargin", false }, { "setLeverage", false }, { "setMarginMode", false }, { "setPositionMode", false }, { "signIn", true }, { "transfer", false }, { "withdraw", false } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1min" }, { "2m", "2min" }, { "3m", "3min" }, { "5m", "5min" }, { "10m", "10min" }, { "15m", "15min" }, { "30m", "30min" }, { "1h", "1h" }, { "2h", "2h" }, { "3h", "3h" }, { "4h", "4h" }, { "8h", "8h" }, { "1d", "1d" }, { "1w", "1w" }, { "1M", "1m" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/47a035dd-6321-4321-adf5-19a6072e5540" }, { "api", new Dictionary<string, object>() { { "webapi", "https://api.ibkr.com/" }, { "private", "https://api.ibkr.com/v1/api/" } } }, { "www", "https://www.interactivebrokers.com/" }, { "referral", "" }, { "doc", new List<object>() { "https://www.interactivebrokers.com/docs/web-api/introduction", "https://ndcdyn.interactivebrokers.com/oauth/?loginType=1&action=OAUTH&clt=0&RL=1&ip2loc=US#/configuration", "https://github.com/Voyz/ibind/blob/master/docs/oauth/oauth_1a.md#enabling_oauth1a" } }, { "fees", "https://www.interactivebrokers.com/en/index.php?f=1590&p=crypto" } } }, { "api", new Dictionary<string, object>() { { "webapi", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "v1/api/iserver/account/pnl/partitioned", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/acesws/:accountId/signatures-and-owners", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/search/:searchPattern", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/summary/balances", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/summary/margins", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/summary/market_value", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/summary", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/summary/available_funds", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/mta", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/alert/:alertId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/alerts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/currency/pairs", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/exchangerate", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/contract/:conid/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/secdef/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/trsrv/secdef", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/contract/:conid/info-and-rules", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/trsrv/all-conids", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/contract/:conid/algos", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/secdef/bond-filters", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/trsrv/futures", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/secdef/search", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/trsrv/stocks", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/secdef/strikes", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/trsrv/secdef/schedule", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/forecast/category/tree", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/forecast/contract/details", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/forecast/contract/rules", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/forecast/contract/schedules", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/forecast/contract/market", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/group", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/presets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/models", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/deliveryoptions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/disclaimer/:typecode", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/settings", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/unreadnumber", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/notifications", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/marketdata/unsubscribeall", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/marketdata/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/marketdata/snapshot", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/order/status/:orderId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/allocation", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/meta", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/ledger", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/summary", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/position/:conid", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/positions/:pageId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio2/:accountId/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/positions/:conid", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/combo/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/subaccounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/subaccounts2", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/sso/validate", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/scanner/params", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/watchlist", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/watchlists", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/details", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/login-messages", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/login-messages", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/tasks", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/kyc", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/client-instructions/:clientInstructionId", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/instructions/:instructionId", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/instruction-sets/:instructionSetId", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/statements/available", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-documents/available", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/trade-confirmations/available", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/enumerations/complex-asset-transfer", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/enumerations/:enumerationType", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/forms", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/participating-banks", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/requests", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/forms/required-forms", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/requests/:requestId/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/validations/usernames/:username", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/list", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/lists/ids", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/restriction", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/ids", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/user", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/account", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/restriction-scope", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-vouchers/:requestId/download", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-vouchers/dividends", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-vouchers/active-countries", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-vouchers/years", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-vouchers/:requestId/state", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/echo/https", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/md/regsnapshot", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/contract/trading-schedule", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "v1/api/oauth/request_token", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/oauth/access_token", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/oauth/live_session_token", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/sso-browser-sessions", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/sso-sessions", new Dictionary<string, object>() { { "cost", 1 } } }, { "oauth2/api/v1/token", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/dynaccount", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/alert/activate", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/alert", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/contract/rules", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/secdef/search", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/group", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/group/delete", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/group/single", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/allocation/presets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/fa-preset/get", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/accounts-details", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/invest-divest", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/is-full-master", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/cash-analyzer", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/rebalance/to-existing-targets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/rebalance/to-new-targets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/rebalance/to-specific-targets", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/list", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/summary", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/save", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/fa-preset/save", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:modelCode/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/submit-transfers", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/invest-divest-positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fa/model/tws-invest-divest", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/settings/:typecode", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/deliveryoptions/device", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/marketdata/unsubscribe", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/reply/:replyId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/notification", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/order/:orderId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/orders/whatif", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/questions/suppress/reset", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/questions/suppress", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/portfolio/:accountId/positions/invalidate", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/pa/performance", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/pa/allperiods", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/pa/allocation", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/pa/transactions", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/scanner/run", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/tickle", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/auth/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/auth/ssodh/init", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/watchlist", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/tasks", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/documents", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/instructions/cancel", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/bank-instructions:bulk", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/instructions/cancel:bulk", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/external-asset-transfers:bulk", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v2/external-asset-transfers:bulk", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/external-cash-transfers:bulk", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/internal-asset-transfers:bulk", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/internal-cash-transfers:bulk", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/instructions/query", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/bank-instructions", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/external-cash-transfers", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/internal-cash-transfers", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/external-asset-transfers", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v2/external-asset-transfers", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/internal-asset-transfers", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/bank-instructions/query", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/external-cash-transfers/query", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-documents", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/trade-confirmations", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/statements", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/restrictions/verify", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/balances/query", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/tax-vouchers", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/echo/signed-jwt", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/logout", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "put", new Dictionary<string, object>() { { "v1/api/iserver/account/allocation/group", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/disclaimer/:typecode", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/notifications/:notificationId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/deliveryoptions/email", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "delete", new Dictionary<string, object>() { { "v1/api/iserver/account/:accountId/alert/:alertId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/fyi/deliveryoptions/:deviceId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/account/:accountId/order/:orderId", new Dictionary<string, object>() { { "cost", 1 } } }, { "v1/api/iserver/watchlist", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "patch", new Dictionary<string, object>() { { "gw/api/v1/accounts", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/status", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/accounts/:accountId/tasks", new Dictionary<string, object>() { { "cost", 1 } } }, { "gw/api/v1/requests/:requestId/status", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "feeSide", "get" }, { "tierBased", false }, { "percentage", true }, { "taker", this.parseNumber("0.002") }, { "maker", this.parseNumber("0.002") } } } } }, { "precisionMode", TICK_SIZE }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", false }, { "secret", false } } }, { "options", new Dictionary<string, object>() { { "accountId", null }, { "accounts", new List<object>() {} }, { "useGateway", false }, { "gatewayUrl", "https://localhost:5000/" }, { "gatewayKeepAlive", true }, { "gatewayKeepAliveInterval", 60000 }, { "gatewayAuthCheckInterval", 120000 }, { "autoRegainSession", 0 }, { "gatewayReauthenticate", true }, { "gatewayReauthenticateRetries", 5 }, { "gatewayReauthenticateDelay", 1000 }, { "gatewayAuthenticatedTimestamp", null }, { "gatewaySessionLostTimestamp", null }, { "gatewayRegainScheduled", false }, { "gatewaySessionEstablished", false }, { "gatewayKeepAliveStarted", false }, { "fetchPortfolioAccounts", new Dictionary<string, object>() { { "method", "privateGetPortfolioAccounts" } } }, { "realm", "limited_poa" }, { "signaturePemPath", null }, { "encryptionPemPath", null }, { "dhParamPemPath", null }, { "dhGen", this.convertToBigInt("2") }, { "liveSessionToken", null }, { "liveSessionTokenExpiration", null }, { "accessTokenSecretHex", null }, { "liveSessionTokenRefreshMargin", 60000 }, { "signInInitRequest", new Dictionary<string, object>() { { "publish", true }, { "compete", true } } }, { "serviceAccountsLoaded", false }, { "queryAccountsFirst", new Dictionary<string, object>() { { "retries", 3 }, { "retryDelay", 1000 } } }, { "fetchMarkets", new Dictionary<string, object>() { { "exchanges", new Dictionary<string, object>() { { "STK", new List<object>() { "NYSE" } } } }, { "types", new List<object>() { "crypto", "forex", "swap", "future", "cfd", "stock" } }, { "stockAmountIncrement", "1" }, { "forexAmountIncrement", "1" }, { "cryptoAmountIncrement", "0.00000001" }, { "contractAmountIncrement", "1" }, { "bondAmountIncrement", "1" }, { "bondSymbols", new List<object>() { "US-T" } }, { "bondFilters", new Dictionary<string, object>() {} }, { "cryptoSpotSymbols", new List<object>() { "BTC", "ETH", "LTC", "BCH", "SOL", "XRP", "ADA", "DOGE", "AVAX", "LINK" } }, { "cryptoCoinbasePerpSymbols", new Dictionary<string, object>() { { "BIP", "BTC" }, { "ETP", "ETH" }, { "SLP", "SOL" }, { "XPP", "XRP" }, { "ADP", "ADA" }, { "AVP", "AVAX" }, { "BCP", "BCH" }, { "DOP", "DOGE" }, { "ENA", "ENA" }, { "HEP", "HBAR" }, { "HYP", "HYPE" }, { "LCP", "LTC" }, { "LNP", "LINK" }, { "NER", "NEAR" }, { "OND", "ONDO" }, { "PEP", "1000PEPE" }, { "POP", "DOT" }, { "SHP", "1000SHIB" }, { "SUP", "SUI" }, { "XLP", "XLM" }, { "ZEC", "ZEC" }, { "BIT", "BTC" }, { "ET", "ETH" }, { "AVA", "AVAX" }, { "BTI", "BTC" }, { "DOG", "DOGE" }, { "SHB", "1000SHIB" }, { "HYF", "HYPE" }, { "LC", "LTC" }, { "SUI", "SUI" }, { "XRL", "XRP" }, { "BCH", "BCH" } } }, { "cryptoCmeFutureSymbols", new Dictionary<string, object>() { { "BRR", "BTC" }, { "ETHUSDRR", "ETH" }, { "SOL", "SOL" }, { "XRP", "XRP" }, { "LNK", "LINK" }, { "XLM", "XLM" }, { "ADA", "ADA" }, { "MBT", "BTC" }, { "MET", "ETH" }, { "EEM", "ETH" }, { "MSL", "SOL" }, { "MXP", "XRP" }, { "MLN", "LINK" }, { "MXL", "XLM" } } }, { "cryptoCboeFutureSymbols", new Dictionary<string, object>() { { "PBT", "BTC" }, { "PET", "ETH" } } }, { "cfdExchanges", new List<object>() { "IBUSCFD", "IBCFD" } }, { "forexCurrencies", new List<object>() { "USD" } }, { "defaultMinCost", 1 }, { "endpointRetries", 3 }, { "retryDelay", 1000 } } }, { "fetchTickers", new Dictionary<string, object>() { { "fields", new List<object>() { "31", "55", "70", "71", "82", "83", "84", "85", "86", "88", "6457", "6509", "7058", "7295", "7296", "7635", "7741", "7762" } }, { "retries", 5 }, { "retryDelay", 500 } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 1000 } } }, { "fetchOrders", new Dictionary<string, object>() { { "force", true }, { "retryDelay", 500 } } }, { "fetchBalance", new Dictionary<string, object>() { { "positions", true }, { "positionAssetClasses", new List<object>() { "CRYPTO" } }, { "openOrders", true } } }, { "fetchMyTrades", new Dictionary<string, object>() { { "days", 7 }, { "transactionsDays", 90 }, { "transactionsCurrency", "USD" } } }, { "createOrder", new Dictionary<string, object>() { { "autoConfirmOrderReplies", true }, { "maxReplies", 10 } } } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", true }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", true }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", null }, { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", false }, { "PO", false }, { "GTD", false } } }, { "hedged", false }, { "trailing", true }, { "leverage", false }, { "marketBuyRequiresPrice", false }, { "marketBuyByCost", false }, { "selfTradePrevention", false }, { "iceberg", false } } }, { "createOrders", null }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", null }, { "daysBack", 7 }, { "untilDays", null }, { "symbolRequired", false } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", null }, { "daysBack", 1 }, { "untilDays", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", null }, { "daysBack", 1 }, { "daysBackCanceled", 1 }, { "untilDays", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 1000 } } } } }, { "spot", new Dictionary<string, object>() { { "extends", "default" } } }, { "swap", new Dictionary<string, object>() { { "linear", null }, { "inverse", null } } }, { "future", new Dictionary<string, object>() { { "linear", null }, { "inverse", null } } } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "503", typeof(OperationFailed) } } }, { "broad", new Dictionary<string, object>() { { "insufficient funds in your", typeof(InsufficientFunds) }, { " doesn't exist", typeof(OrderNotFound) }, { "Please query /accounts first", typeof(AuthenticationError) }, { "Cash Quantity cannot be used for this order", typeof(InvalidOrder) }, { "No Contracts retrieved", typeof(NullResponse) }, { "Finished: EMPTY response is received", typeof(NullResponse) } } } } }, { "commonCurrencies", new Dictionary<string, object>() {} } });
     }
 
     /**
-     * @method
-     * @name interactivebrokers#signIn
-     * @description obtains a live session token via the oauth 1.0a diffie-hellman exchange and opens the brokerage session, must be called prior to using other authenticated methods (called automatically by authenticate)
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/authentication/oauth-1-0-a/req-live-session-token
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
-     */
+    * @method
+    * @name interactivebrokers#signIn
+    * @description obtains a live session token via the oauth 1.0a diffie-hellman exchange and opens the brokerage session, must be called prior to using other authenticated methods (called automatically by authenticate)
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/authentication/oauth-1-0-a/req-live-session-token
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} response from the exchange
+    */
     public async override Task<object> signIn(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -981,26 +26,24 @@ public partial class interactivebrokers : Exchange
         {
             return await this.ibkrGatewaySignIn(parameters);
         }
-        string? encryptionPemPath = this.safeString(this.options, "encryptionPemPath");
-        string? dhParamPemPath = this.safeString(this.options, "dhParamPemPath");
-        if (!isTrue(encryptionPemPath) || !isTrue(dhParamPemPath))
+        string encryptionPemPath = this.safeString(this.options, "encryptionPemPath", "");
+        string dhParamPemPath = this.safeString(this.options, "dhParamPemPath", "");
+        if ((((encryptionPemPath == "")) || ((dhParamPemPath == ""))))
         {
-            throw new ArgumentsRequired ((this.id + " supports two different authentication methods. You can either use the gateway or oauth 1.0 (if your account allows it) by providing encryptionPemPath and dhParamPemPath in options. Please check the FAQ for more details")) ;
+            throw new ArgumentsRequired((this.id + " supports two different authentication methods. You can either use the gateway or oauth 1.0 (if your account allows it) by providing encryptionPemPath and dhParamPemPath in options. Please check the FAQ for more details"));
         }
         this.ibkrCheckOauthCredentials();
         await this.initFileSystem();
         string encryptionKey = ((string)this.readFile(encryptionPemPath));
-        object dhPrime = this.convertToBigInt(("0x" + (this.readDhParam(dhParamPemPath))));
+        System.Numerics.BigInteger dhPrime = this.convertToBigInt(("0x" + this.readDhParam(dhParamPemPath)));
         // the access token secret is encrypted with the consumer's public encryption key
-        object decrypted = this.decryptPrivateKey(encryptionKey, this.secret);
-        object accessTokenSecretHex = this.binaryToBase16(decrypted);
-        this.options["accessTokenSecretHex"] = accessTokenSecretHex; // prepended to the signature base string in sign ()
-        this.options["serviceAccountsLoaded"] = false; // a new brokerage session needs iserver/accounts again
-        object dhRandom = this.convertToBigInt(("0x" + this.randomBytes(32)));
-        object dhChallenge = this.modPow((this.options != null && this.options.ContainsKey("dhGen") ? this.options["dhGen"] : null), dhRandom, dhPrime);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "diffie_hellman_challenge", this.intToBase16(dhChallenge) },
-        };
+        byte[] decrypted = this.decryptPrivateKey(encryptionKey, this.secret);
+        string accessTokenSecretHex = this.binaryToBase16(decrypted);
+        this.options["accessTokenSecretHex"] = accessTokenSecretHex;
+        this.options["serviceAccountsLoaded"] = false;
+        System.Numerics.BigInteger dhRandom = this.convertToBigInt(("0x" + this.randomBytes(32)));
+        System.Numerics.BigInteger dhChallenge = this.modPow((this.options != null && this.options.ContainsKey("dhGen") ? this.options["dhGen"] : null), dhRandom, dhPrime);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "diffie_hellman_challenge", this.intToBase16(dhChallenge) } };
         Dictionary<string, object> response = await this.webapiPostV1ApiOauthLiveSessionToken(this.extend(request, parameters));
         //
         //     {
@@ -1009,32 +52,33 @@ public partial class interactivebrokers : Exchange
         //         "live_session_token_expiration": 1714661586311
         //     }
         //
-        string? dhResponse = this.safeString(response, "diffie_hellman_response");
-        object sharedSecret = this.modPow(this.convertToBigInt(("0x" + dhResponse)), dhRandom, dhPrime);
+        string dhResponse = this.safeString(response, "diffie_hellman_response", "");
+        System.Numerics.BigInteger sharedSecret = this.modPow(this.convertToBigInt(("0x" + dhResponse)), dhRandom, dhPrime);
         string liveSessionToken = this.hmac(this.base16ToBinary(accessTokenSecretHex), this.bigToBytes(sharedSecret), sha1, "base64");
-        string check = this.hmac(this.encode((this.options != null && this.options.ContainsKey("consumer_key") ? this.options["consumer_key"] : null)), this.base64ToBinary(liveSessionToken), sha1, "hex");
+        string consumerKey = this.safeString(this.options, "consumer_key", "");
+        string check = this.hmac(System.Text.Encoding.UTF8.GetBytes((consumerKey) ?? ""), this.base64ToBinary(liveSessionToken), sha1, "hex");
         if ((check != this.safeString(response, "live_session_token_signature")))
         {
-            throw new AuthenticationError ((this.id + " signIn() live session token validation failed")) ;
+            throw new AuthenticationError((this.id + " signIn() live session token validation failed"));
         }
         this.options["liveSessionToken"] = liveSessionToken;
         this.options["liveSessionTokenExpiration"] = this.safeInteger(response, "live_session_token_expiration");
         // open the brokerage session
-        IDictionary<string, object> initRequest = this.safeDict(this.options, "signInInitRequest", new Dictionary<string, object>() {});
+        IDictionary<string, object> initRequest = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("signInInitRequest") ? this.options["signInInitRequest"] : null));
         await this.webapiPostV1ApiIserverAuthSsodhInit(initRequest);
         await this.fetchServiceAccounts();
         return response;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#authenticate
-     * @description signs in when there is no live session token yet or the current one is about to expire
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {string} the live session token
-     */
-    public async virtual Task<string?> authenticate(IDictionary<string, object> parameters = null)
+    * @method
+    * @name interactivebrokers#authenticate
+    * @description signs in when there is no live session token yet or the current one is about to expire
+    * @ignore
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {string} the live session token
+    */
+    public async virtual Task<string> authenticate(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if (this.ibkrIsAuthenticated())
@@ -1049,8 +93,8 @@ public partial class interactivebrokers : Exchange
         {
             Int64? pollInterval = this.safeInteger(this.options, "signInPollInterval", 100);
             Int64? maxWait = this.safeInteger(this.options, "signInMaxWait", 60000);
-            Int64 waited = 0;
-            while ((this.safeBool(this.options, "signInInProgress", false) == true) && ((waited < maxWait)))
+            Int64? waited = 0L;
+            while (((this.safeBool(this.options, "signInInProgress", false) == true) && ((waited < maxWait))))
             {
                 await this.sleep(pollInterval);
                 waited = this.sum(waited, pollInterval);
@@ -1064,7 +108,8 @@ public partial class interactivebrokers : Exchange
         try
         {
             await this.signIn(parameters);
-        } catch(Exception e)
+        }
+        catch (Exception e)
         {
             this.options["signInInProgress"] = false;
             throw e;
@@ -1074,15 +119,15 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrIsAuthenticated
-     * @description true when the current session can be used without signing in again, with options.useGateway the gateway session was confirmed authenticated within options.gatewayAuthCheckInterval ms, otherwise the oauth live session token is fresh
-     * @ignore
-     * @returns {boolean} whether the current session can be used
-     */
+    * @method
+    * @name interactivebrokers#ibkrIsAuthenticated
+    * @description true when the current session can be used without signing in again, with options.useGateway the gateway session was confirmed authenticated within options.gatewayAuthCheckInterval ms, otherwise the oauth live session token is fresh
+    * @ignore
+    * @returns {boolean} whether the current session can be used
+    */
     public virtual bool ibkrIsAuthenticated()
     {
-        if (!(this.safeBool(this.options, "useGateway", false) == true))
+        if (!((this.safeBool(this.options, "useGateway", false) == true)))
         {
             return this.ibkrHasFreshSessionToken();
         }
@@ -1092,23 +137,24 @@ public partial class interactivebrokers : Exchange
             return false;
         }
         Int64? checkInterval = this.safeInteger(this.options, "gatewayAuthCheckInterval", 120000);
-        return isLessThan(this.milliseconds(), this.sum(authenticatedTimestamp, checkInterval));
+        Int64 validUntil = this.parseToInt(this.sum(authenticatedTimestamp, checkInterval));
+        return (this.milliseconds() < validUntil);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewaySignIn
-     * @description checks that the client portal gateway session is authenticated (taking the brokerage session back via ssodh/init options.autoRegainSession seconds after it was lost), loads the trading accounts and starts the keep-alive loop
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} the iserver/auth/status response
-     */
-    public async virtual Task<object> ibkrGatewaySignIn(object parameters = null)
+    * @method
+    * @name interactivebrokers#ibkrGatewaySignIn
+    * @description checks that the client portal gateway session is authenticated (taking the brokerage session back via ssodh/init options.autoRegainSession seconds after it was lost), loads the trading accounts and starts the keep-alive loop
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} the iserver/auth/status response
+    */
+    public async virtual Task<Dictionary<string, object>> ibkrGatewaySignIn(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object response = await this.webapiPostV1ApiIserverAuthStatus(parameters);
+        Dictionary<string, object> response = await this.webapiPostV1ApiIserverAuthStatus(parameters);
         //
         //     {
         //         "authenticated": true,
@@ -1125,40 +171,44 @@ public partial class interactivebrokers : Exchange
         bool? authenticated = this.safeBool(response, "authenticated", false);
         bool? established = this.safeBool(this.options, "gatewaySessionEstablished", false);
         bool? openOnStart = this.safeBool(this.options, "gatewayReauthenticate", true);
-        if (authenticated != true && established != true && (openOnStart == true))
+        if (((!((authenticated == true)) && !((established == true))) && (openOnStart == true)))
         {
             // the first sign in of this instance opens the brokerage session right away
             response = await this.ibkrGatewayRegainSession(parameters);
             authenticated = this.safeBool(response, "authenticated", false);
-            if (authenticated != true)
+            if (!((authenticated == true)))
             {
                 string gatewayUrl = this.safeString(this.options, "gatewayUrl");
-                throw new AuthenticationError (((((this.id + " the client portal gateway session is not authenticated, log in at ") + gatewayUrl) + " in a browser, ") + this.json(response))) ;
+                throw new AuthenticationError(((((this.id + " the client portal gateway session is not authenticated, log in at ") + gatewayUrl) + " in a browser, ") + this.json(response)));
             }
         }
-        if (authenticated != true)
+        if (!((authenticated == true)))
         {
             // the sso login is alive but the brokerage session is not (e.g. taken over by a login with the same username elsewhere, or after the daily reset)
-            Int64? lostTimestamp = ((Int64)this.ibkrGatewayOnSessionLost());
-            object regainDelay = this.ibkrGatewayRegainDelay();
-            if (isLessThanOrEqual(regainDelay, 0))
+            Int64? lostTimestamp = this.ibkrGatewayOnSessionLost();
+            Int64? regainDelay = this.ibkrGatewayRegainDelay();
+            if ((regainDelay <= 0L))
             {
                 string gatewayUrl = this.safeString(this.options, "gatewayUrl");
-                throw new AuthenticationError (((((this.id + " the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), log in again at ") + gatewayUrl) + " in a browser or set options.autoRegainSession to take it back automatically, ") + this.json(response))) ;
+                throw new AuthenticationError(((((this.id + " the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), log in again at ") + gatewayUrl) + " in a browser or set options.autoRegainSession to take it back automatically, ") + this.json(response)));
             }
-            object regainTimestamp = this.sum(lostTimestamp, regainDelay);
-            if (isLessThan(this.milliseconds(), regainTimestamp))
+            Int64 regainTimestamp = this.parseToInt(this.sum(lostTimestamp, regainDelay));
+            if ((this.milliseconds() < regainTimestamp))
             {
-                throw new AuthenticationError (((((this.id + " the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), it will be taken back at ") + this.iso8601(regainTimestamp)) + " (options.autoRegainSession), ") + this.json(response))) ;
+                string regainTime = this.iso8601(regainTimestamp);
+                string regainDatetime = ((((regainTime != null))) ? regainTime : "");
+                throw new AuthenticationError(((((this.id + " the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), it will be taken back at ") + regainDatetime) + " (options.autoRegainSession), ") + this.json(response)));
             }
             response = await this.ibkrGatewayRegainSession(parameters);
             authenticated = this.safeBool(response, "authenticated", false);
-            if (authenticated != true)
+            if (!((authenticated == true)))
             {
                 // try again options.autoRegainSession seconds later
                 this.options["gatewaySessionLostTimestamp"] = this.milliseconds();
                 this.ibkrGatewayScheduleRegain();
-                throw new AuthenticationError (((((this.id + " failed to take back the brokerage session of the client portal gateway, retrying at ") + this.iso8601(this.sum(this.milliseconds(), regainDelay))) + " (options.autoRegainSession), ") + this.json(response))) ;
+                string retryTime = this.iso8601((this.milliseconds() + (regainDelay ?? 0L)));
+                string retryDatetime = ((((retryTime != null))) ? retryTime : "");
+                throw new AuthenticationError(((((this.id + " failed to take back the brokerage session of the client portal gateway, retrying at ") + retryDatetime) + " (options.autoRegainSession), ") + this.json(response)));
             }
         }
         this.options["gatewaySessionLostTimestamp"] = null;
@@ -1171,96 +221,102 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayRegainSession
-     * @description opens the brokerage session of the client portal gateway with POST iserver/auth/ssodh/init (taking it over from any other login with the same username) and polls iserver/auth/status until it is authenticated
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} the last iserver/auth/status response
-     */
-    public async virtual Task<object> ibkrGatewayRegainSession(object parameters = null)
+    * @method
+    * @name interactivebrokers#ibkrGatewayRegainSession
+    * @description opens the brokerage session of the client portal gateway with POST iserver/auth/ssodh/init (taking it over from any other login with the same username) and polls iserver/auth/status until it is authenticated
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/initialize-session
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} the last iserver/auth/status response
+    */
+    public async virtual Task<Dictionary<string, object>> ibkrGatewayRegainSession(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IDictionary<string, object> initRequest = this.safeDict(this.options, "signInInitRequest", new Dictionary<string, object>() {});
+        IDictionary<string, object> initRequest = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("signInInitRequest") ? this.options["signInInitRequest"] : null));
         await this.webapiPostV1ApiIserverAuthSsodhInit(initRequest);
         Int64? retries = this.safeInteger(this.options, "gatewayReauthenticateRetries", 5);
         Int64? retryDelay = this.safeInteger(this.options, "gatewayReauthenticateDelay", 1000);
-        Dictionary<string, object> response = new Dictionary<string, object>() {};
-        for (int i = 0; (i < retries); i++)
+        for (int i = 0; i < ((int)(retries ?? 0L)); i++)
         {
             await this.sleep(retryDelay);
-            response = await this.webapiPostV1ApiIserverAuthStatus(parameters);
-            if ((this.safeBool(response, "authenticated", false) == true))
+            Dictionary<string, object> response = await this.webapiPostV1ApiIserverAuthStatus(parameters);
+            if (((this.safeBool(response, "authenticated", false) == true) || ((i >= ((retries ?? 0L) - 1L)))))
             {
-                break;
+                return response;
             }
         }
-        return response;
+        return new Dictionary<string, object>() {};
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayRegainDelay
-     * @description options.autoRegainSession in milliseconds, 0 when the lost brokerage session must not be taken back
-     * @ignore
-     * @returns {int} the delay in milliseconds
-     */
-    public virtual object ibkrGatewayRegainDelay()
+    * @method
+    * @name interactivebrokers#ibkrGatewayRegainDelay
+    * @description options.autoRegainSession in milliseconds, 0 when the lost brokerage session must not be taken back
+    * @ignore
+    * @returns {int} the delay in milliseconds
+    */
+    public virtual Int64? ibkrGatewayRegainDelay()
     {
         double? seconds = this.safeNumber(this.options, "autoRegainSession", 0);
-        if (((seconds == null)) || (isLessThanOrEqual(seconds, 0)))
+        if ((((seconds == null)) || ((seconds <= 0.0))))
         {
-            return 0;
+            return 0L;
         }
-        return this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(seconds, 1000));
+        return this.parseToInt(((seconds ?? 0.0) * 1000.0));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayOnSessionLost
-     * @description marks the brokerage session as lost and schedules taking it back, see options.autoRegainSession
-     * @ignore
-     * @returns {int} the timestamp when the session was found lost
-     */
-    public virtual object ibkrGatewayOnSessionLost()
+    * @method
+    * @name interactivebrokers#ibkrGatewayOnSessionLost
+    * @description marks the brokerage session as lost and schedules taking it back, see options.autoRegainSession
+    * @ignore
+    * @returns {int} the timestamp when the session was found lost
+    */
+    public virtual Int64? ibkrGatewayOnSessionLost()
     {
         this.options["gatewayAuthenticatedTimestamp"] = null;
-        Int64? lostTimestamp = this.safeInteger(this.options, "gatewaySessionLostTimestamp");
-        if ((lostTimestamp == null))
+        Int64? lostTimestamp = this.milliseconds();
+        Int64? storedTimestamp = this.safeInteger(this.options, "gatewaySessionLostTimestamp");
+        if ((storedTimestamp == null))
         {
-            lostTimestamp = this.milliseconds();
             this.options["gatewaySessionLostTimestamp"] = lostTimestamp;
             this.ibkrGatewayScheduleRegain();
+        }
+        else
+        {
+            lostTimestamp = storedTimestamp;
         }
         return lostTimestamp;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayScheduleRegain
-     * @description schedules taking the lost brokerage session back options.autoRegainSession seconds after it was lost, so it is regained even when no private calls are made, the synchronous python and php versions take it back on the next private call instead
-     * @ignore
-     * @returns {boolean} true if it was scheduled
-     */
+    * @method
+    * @name interactivebrokers#ibkrGatewayScheduleRegain
+    * @description schedules taking the lost brokerage session back options.autoRegainSession seconds after it was lost, so it is regained even when no private calls are made, the synchronous python and php versions take it back on the next private call instead
+    * @ignore
+    * @returns {boolean} true if it was scheduled
+    */
     public virtual bool ibkrGatewayScheduleRegain()
     {
-        object regainDelay = this.ibkrGatewayRegainDelay();
-        if ((isLessThanOrEqual(regainDelay, 0)) || (this.safeBool(this.options, "gatewayRegainScheduled", false) == true))
+        Int64? regainDelay = this.ibkrGatewayRegainDelay();
+        if ((((regainDelay <= 0L)) || (this.safeBool(this.options, "gatewayRegainScheduled", false) == true)))
         {
             return false;
         }
-        Int64? lostTimestamp = this.safeInteger(this.options, "gatewaySessionLostTimestamp", this.milliseconds());
-        object wait = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))(this.sum(lostTimestamp, regainDelay), this.milliseconds());
-        if (isLessThanOrEqual(wait, 0))
+        Int64 now = this.milliseconds();
+        Int64? lostTimestamp = this.safeInteger(this.options, "gatewaySessionLostTimestamp", now);
+        Int64 regainTimestamp = this.parseToInt(this.sum(lostTimestamp, regainDelay));
+        Int64? wait = regainDelay;
+        if ((regainTimestamp > now))
         {
-            wait = regainDelay;
+            wait = (regainTimestamp - now);
         }
         try
         {
             this.delay(wait, this.ibkrGatewayRegainLoop);
             this.options["gatewayRegainScheduled"] = true;
-        } catch(Exception e)
+        }
+        catch (Exception e)
         {
             this.options["gatewayRegainScheduled"] = false;
             return false;
@@ -1269,36 +325,38 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayRegainLoop
-     * @description takes the lost brokerage session back, rescheduled every options.autoRegainSession seconds until it succeeds, stops when it is set to 0 or the instance is closed
-     * @ignore
-     * @returns {undefined}
-     */
+    * @method
+    * @name interactivebrokers#ibkrGatewayRegainLoop
+    * @description takes the lost brokerage session back, rescheduled every options.autoRegainSession seconds until it succeeds, stops when it is set to 0 or the instance is closed
+    * @ignore
+    * @returns {undefined}
+    */
     public async virtual Task<object> ibkrGatewayRegainLoop()
     {
         this.options["gatewayRegainScheduled"] = false;
         bool? useGateway = this.safeBool(this.options, "useGateway", false);
         Int64? lostTimestamp = this.safeInteger(this.options, "gatewaySessionLostTimestamp");
-        if (useGateway != true || ((lostTimestamp == null)) || (isLessThanOrEqual(this.ibkrGatewayRegainDelay(), 0)))
+        Int64? regainDelay = this.ibkrGatewayRegainDelay();
+        if (((!((useGateway == true)) || ((lostTimestamp == null))) || ((regainDelay <= 0L))))
         {
-            return null;  // already regained, or disabled
+            return null;
         }
         try
         {
             await this.authenticate();
-        } catch(Exception e)
+        }
+        catch (Exception e)
         {
-            if (e is ExchangeClosedByUser)
+            if (((e) is ExchangeClosedByUser))
             {
                 return null;
             }
             if (this.verbose)
             {
-                this.log(("ibkrGatewayRegainLoop failed " + (this.exceptionMessage(e))));
+                this.log(("ibkrGatewayRegainLoop failed " + this.exceptionMessage(e)));
             }
             // e.g. the sso login is lost too (http 401), retry until it is logged in again at options.gatewayUrl
-            if (!(this.safeInteger(this.options, "gatewaySessionLostTimestamp") == null))
+            if ((this.safeInteger(this.options, "gatewaySessionLostTimestamp") != null))
             {
                 this.ibkrGatewayScheduleRegain();
             }
@@ -1307,25 +365,26 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayStartKeepAlive
-     * @description schedules the keep-alive loop once, see options.gatewayKeepAlive
-     * @ignore
-     * @returns {boolean} true if the loop is running
-     */
+    * @method
+    * @name interactivebrokers#ibkrGatewayStartKeepAlive
+    * @description schedules the keep-alive loop once, see options.gatewayKeepAlive
+    * @ignore
+    * @returns {boolean} true if the loop is running
+    */
     public virtual bool ibkrGatewayStartKeepAlive()
     {
         bool? keepAlive = this.safeBool(this.options, "gatewayKeepAlive", true);
-        if (keepAlive != true || (this.safeBool(this.options, "gatewayKeepAliveStarted", false) == true))
+        if ((!((keepAlive == true)) || (this.safeBool(this.options, "gatewayKeepAliveStarted", false) == true)))
         {
-            return ((bool)((object)(keepAlive))!);
+            return (keepAlive == true);
         }
         Int64? interval = this.safeInteger(this.options, "gatewayKeepAliveInterval", 60000);
         try
         {
             this.delay(interval, this.ibkrGatewayKeepAlive);
             this.options["gatewayKeepAliveStarted"] = true;
-        } catch(Exception e)
+        }
+        catch (Exception e)
         {
             // the synchronous python and php versions have no event loop to schedule on, the session is
             // then kept alive by the private calls, which re-check iserver/auth/status every gatewayAuthCheckInterval ms
@@ -1336,18 +395,18 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayKeepAlive
-     * @description keeps the client portal gateway session alive with POST /tickle every options.gatewayKeepAliveInterval ms and tracks its authentication status, stops when options.gatewayKeepAlive is set to false or the instance is closed
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-session-token
-     * @returns {undefined}
-     */
+    * @method
+    * @name interactivebrokers#ibkrGatewayKeepAlive
+    * @description keeps the client portal gateway session alive with POST /tickle every options.gatewayKeepAliveInterval ms and tracks its authentication status, stops when options.gatewayKeepAlive is set to false or the instance is closed
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-session-token
+    * @returns {undefined}
+    */
     public async virtual Task<object> ibkrGatewayKeepAlive()
     {
         bool? useGateway = this.safeBool(this.options, "useGateway", false);
         bool? keepAlive = this.safeBool(this.options, "gatewayKeepAlive", true);
-        if (useGateway != true || keepAlive != true)
+        if ((!((useGateway == true)) || !((keepAlive == true))))
         {
             this.options["gatewayKeepAliveStarted"] = false;
             return null;
@@ -1373,14 +432,16 @@ public partial class interactivebrokers : Exchange
                 {
                     this.options["gatewayAuthenticatedTimestamp"] = this.milliseconds();
                 }
-            } else
+            }
+            else
             {
                 // e.g. taken over by a login with the same username elsewhere, see options.autoRegainSession
                 this.ibkrGatewayOnSessionLost();
             }
-        } catch(Exception e)
+        }
+        catch (Exception e)
         {
-            if (e is ExchangeClosedByUser)
+            if (((e) is ExchangeClosedByUser))
             {
                 this.options["gatewayKeepAliveStarted"] = false;
                 return null;
@@ -1389,7 +450,7 @@ public partial class interactivebrokers : Exchange
             this.options["gatewayAuthenticatedTimestamp"] = null;
             if (this.verbose)
             {
-                this.log(("ibkrGatewayKeepAlive tickle failed " + (this.exceptionMessage(e))));
+                this.log(("ibkrGatewayKeepAlive tickle failed " + this.exceptionMessage(e)));
             }
         }
         Int64? interval = this.safeInteger(this.options, "gatewayKeepAliveInterval", 60000);
@@ -1398,15 +459,15 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrHasFreshSessionToken
-     * @description true when a live session token is set and is not about to expire
-     * @ignore
-     * @returns {boolean} whether the current live session token can be used
-     */
+    * @method
+    * @name interactivebrokers#ibkrHasFreshSessionToken
+    * @description true when a live session token is set and is not about to expire
+    * @ignore
+    * @returns {boolean} whether the current live session token can be used
+    */
     public virtual bool ibkrHasFreshSessionToken()
     {
-        string? liveSessionToken = this.safeString(this.options, "liveSessionToken");
+        string liveSessionToken = this.safeString(this.options, "liveSessionToken");
         if ((liveSessionToken == null))
         {
             return false;
@@ -1417,67 +478,66 @@ public partial class interactivebrokers : Exchange
             return true;
         }
         Int64? refreshMargin = this.safeInteger(this.options, "liveSessionTokenRefreshMargin", 60000);
-        return isLessThan(this.sum(this.milliseconds(), refreshMargin), expiration);
+        return (((this.milliseconds() + (refreshMargin ?? 0L))) < expiration);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#loadAccountId
-     * @description returns the account id from params, options, or the first account returned by fetchAccounts
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.accountId] the account id to use
-     * @returns {Array} the account id and the params without accountId
-     */
-    public async virtual Task<object> loadAccountId(object parameters = null)
+    * @method
+    * @name interactivebrokers#loadAccountId
+    * @description returns the account id from params, options, or the first account returned by fetchAccounts
+    * @ignore
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.accountId] the account id to use
+    * @returns {Array} the account id and the params without accountId
+    */
+    public async virtual Task<List<object>> loadAccountId(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> accountIdFromParamsqueryVariable = (IList<object>)this.handleOptionAndParams(parameters, "loadAccountId", "accountId");
-        var accountIdFromParams = accountIdFromParamsqueryVariable[0];
-        IDictionary<string, object> query = ((IDictionary<string, object>)accountIdFromParamsqueryVariable[1]);
-        object accountId = accountIdFromParams;
+        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "loadAccountId", "accountId");
+        string accountIdFromParams = _tuple1.Item1;
+        IDictionary<string, object> query = _tuple1.Item2;
+        string accountId = accountIdFromParams;
         if ((accountId == null))
         {
-            ccxt.BaseExchange.FromAccountList(await this.FetchAccounts());
+            await this.FetchAccounts();
             accountId = this.safeString(this.options, "accountId");
         }
         if ((accountId == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires an accountId in params[\"accountId\"] or options[\"accountId\"], fetchAccounts() returned no accounts")) ;
+            throw new ArgumentsRequired((this.id + " requires an accountId in params[\"accountId\"] or options[\"accountId\"], fetchAccounts() returned no accounts"));
         }
-        return new List<object>() {accountId, query};
+        return new List<object>() { accountId, query };
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchBalance
-     * @description query for balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the ledger, the crypto holdings from the positions and the locked ('used') amounts from the open orders of the current brokerage session
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-portfolio-ledger
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.accountId] the account id, defaults to options["accountId"] or the selected account
-     * @param {boolean} [params.positions] add the holdings of options.fetchBalance.positionAssetClasses (crypto by default) as balances, default true
-     * @param {boolean} [params.openOrders] compute the locked ('used') amounts from the open orders, default true
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchBalance
+    * @description query for balance and get the amount of funds available for trading or funds locked in orders, the cash comes from the ledger, the crypto holdings from the positions and the locked ('used') amounts from the open orders of the current brokerage session
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-portfolio-ledger
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.accountId] the account id, defaults to options["accountId"] or the selected account
+    * @param {boolean} [params.positions] add the holdings of options.fetchBalance.positionAssetClasses (crypto by default) as balances, default true
+    * @param {boolean} [params.openOrders] compute the locked ('used') amounts from the open orders, default true
+    * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+    */
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
-        var accountIdaccountQueryVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdaccountQueryVariable)[0];
-        var accountQuery = ((IList<object>) accountIdaccountQueryVariable)[1];
-        IList<object> withPositionspositionsQueryVariable = (IList<object>)this.handleOptionAndParams(accountQuery, "fetchBalance", "positions", true);
-        var withPositions = withPositionspositionsQueryVariable[0];
-        var positionsQuery = withPositionspositionsQueryVariable[1];
-        IList<object> withOpenOrdersqueryVariable = (IList<object>)this.handleOptionAndParams(positionsQuery, "fetchBalance", "openOrders", true);
-        var withOpenOrders = withOpenOrdersqueryVariable[0];
-        var query = withOpenOrdersqueryVariable[1];
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "accountId", accountId },
-        };
-        if (isTrue(withPositions) || isTrue(withOpenOrders))
+        IList<object> _tuple2 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple2[0]);
+        IDictionary<string, object> accountQuery = ((IDictionary<string, object>)_tuple2[1]);
+        Dictionary<string, object> accountParams = this.extend(new Dictionary<string, object>() {}, accountQuery);
+        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(accountParams, "fetchBalance", "positions", true);
+        bool? withPositions = _tuple3.Item1;
+        IDictionary<string, object> positionsQuery = _tuple3.Item2;
+        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(positionsQuery, "fetchBalance", "openOrders", true);
+        bool? withOpenOrders = _tuple4.Item1;
+        IDictionary<string, object> query = _tuple4.Item2;
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId } };
+        if (((withPositions == true) || (withOpenOrders == true)))
         {
             // the conids of the positions and orders are resolved to currencies via the markets
             if ((this.markets == null))
@@ -1485,17 +545,24 @@ public partial class interactivebrokers : Exchange
                 await this.loadMarkets();
             }
         }
-        List<object> promises = new List<object>() {};
-        promises.Add(this.webapiGetV1ApiPortfolioAccountIdLedger(this.extend(request, query)));
-        if (isTrue(withPositions))
+        Task<Dictionary<string, object>>? _pt5 = null;
+        Task<List<object>>? _pt6 = null;
+        Task<List<object>>? _pt7 = null;
+        List<Task> promises = new List<Task>();
+        promises.Add(_pt5 = this.webapiGetV1ApiPortfolioAccountIdLedger(this.extend(request, query)));
+        if ((withPositions == true))
         {
-            promises.Add(this.webapiGetV1ApiPortfolio2AccountIdPositions(request));
+            promises.Add(_pt6 = this.webapiGetV1ApiPortfolio2AccountIdPositions(request));
         }
-        if (isTrue(withOpenOrders))
+        if ((withOpenOrders == true))
         {
-            promises.Add(this.fetchLiveOrdersRaw());
+            promises.Add(_pt7 = this.fetchLiveOrdersRaw());
         }
-        List<object> results = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> results = new List<object>();
+        if (_pt5 != null) { results.Add(_pt5.Result); }
+        if (_pt6 != null) { results.Add(_pt6.Result); }
+        if (_pt7 != null) { results.Add(_pt7.Result); }
         IDictionary<string, object> response = this.safeDict(results, 0, new Dictionary<string, object>() {});
         //
         //     {
@@ -1522,16 +589,14 @@ public partial class interactivebrokers : Exchange
         //         "BASE": { ... }
         //     }
         //
-        Dictionary<string, object> balanceResponse = new Dictionary<string, object>() {
-            { "ledger", response },
-        };
-        Int64? index = 1;
-        if (isTrue(withPositions))
+        Dictionary<string, object> balanceResponse = new Dictionary<string, object>() { { "ledger", response } };
+        Int64? index = 1L;
+        if ((withPositions == true))
         {
             balanceResponse["positions"] = this.safeList(results, index);
-            index = (index + 1);
+            index = ((index ?? 0L) + 1L);
         }
-        if (isTrue(withOpenOrders))
+        if ((withOpenOrders == true))
         {
             // the 'orders' key is present only when the open orders were fetched, then the currencies without open orders get used = 0
             balanceResponse["orders"] = this.safeList(results, index);
@@ -1539,7 +604,7 @@ public partial class interactivebrokers : Exchange
         return ccxt.BaseExchange.ToBalances(this.parseBalance(balanceResponse));
     }
 
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         //
         //     {
@@ -1551,15 +616,13 @@ public partial class interactivebrokers : Exchange
         IDictionary<string, object> ledger = this.safeDict(response, "ledger", response);
         List<object> positions = this.safeList(response, "positions", new List<object>() {});
         List<object> orders = this.safeList(response, "orders", new List<object>() {});
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         // cash, from the ledger
         List<object> currencyIds = new List<object>(ledger.Keys);
-        for (int i = 0; i < currencyIds.Count; i++)
+        for (int i = 0; i < (currencyIds).Count; i++)
         {
-            string? currencyId = ((string)currencyIds[i]);
-            if (currencyId == "BASE")
+            string currencyId = ((string)currencyIds[i]);
+            if ((currencyId == "BASE"))
             {
                 continue;
             }
@@ -1571,97 +634,103 @@ public partial class interactivebrokers : Exchange
             string code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> account = this.account();
             account["total"] = this.safeString(balance, "cashbalance");
-            result[(string)code] = account;
+            result[code] = account;
         }
         // holdings, from the positions
-        IDictionary<string, object> balanceOptions = this.safeDict(this.options, "fetchBalance", new Dictionary<string, object>() {});
-        List<object> positionAssetClasses = this.safeList(balanceOptions, "positionAssetClasses", new List<object>() {"CRYPTO"});
-        for (int i = 0; i < positions.Count; i++)
+        IDictionary<string, object> balanceOptions = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchBalance") ? this.options["fetchBalance"] : null));
+        List<object> positionAssetClasses = this.safeList(balanceOptions, "positionAssetClasses", new List<object>() { "CRYPTO" });
+        for (int i = 0; i < (positions).Count; i++)
         {
-            object position = positions[i];
+            IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             // portfolio2 positions have "secType", the cached portfolio positions have "assetClass"
-            string? assetClass = this.safeString2(position, "secType", "assetClass");
-            if (!this.inArray(assetClass, positionAssetClasses))
+            string assetClass = this.safeString2(position, "secType", "assetClass");
+            if (!(this.inArray(assetClass, positionAssetClasses)))
             {
                 continue;
             }
-            string? code = this.ibkrBalanceCode(position);
-            if (((code == null)) || ((result != null && code != null && result.ContainsKey(code))))
+            string code = this.ibkrBalanceCode(position);
+            if ((((code == null)) || ((result != null && code != null && result.ContainsKey(code)))))
             {
                 continue;
             }
             Dictionary<string, object> account = this.account();
             account["total"] = this.safeString(position, "position");
-            result[(string)code] = account;
+            result[code] = account;
         }
         // locked amounts, from the open orders: buy orders lock remaining * price of the quote currency, sell orders lock the remaining base amount
         Dictionary<string, object> used = new Dictionary<string, object>() {};
-        for (int i = 0; i < orders.Count; i++)
+        for (int i = 0; i < (orders).Count; i++)
         {
-            object order = orders[i];
-            string? status = this.parseOrderStatus(this.safeString2(order, "status", "order_status"));
-            if (status != "open")
+            IDictionary<string, object> order = ((IDictionary<string, object>)orders[i]);
+            string status = this.parseOrderStatus(this.safeString2(order, "status", "order_status"));
+            if ((status != "open"))
             {
                 continue;
             }
-            string? marketId = this.safeString(order, "conid");
+            string marketId = this.safeString(order, "conid");
             Dictionary<string, object> market = this.safeMarket(marketId);
-            if ((this.safeBool(market, "contract", false) == true))
+            if (((market != null && market.ContainsKey("contract") ? market["contract"] : null) is true))
             {
                 continue;
             }
-            string? remaining = this.safeString2(order, "remainingQuantity", "size");
-            if (((remaining == null)) || !Precise.stringGt(remaining, "0"))
+            string remaining = this.safeString2(order, "remainingQuantity", "size");
+            if ((((remaining == null)) || !(Precise.stringGt(remaining, "0"))))
             {
                 continue;
             }
-            string? side = this.safeStringUpper(order, "side");
-            string? code = null;
-            string? amount = null;
-            if ((side == "BUY") || (side == "B"))
+            string side = this.safeStringUpper(order, "side");
+            string code = null;
+            string amount = null;
+            if ((((side == "BUY")) || ((side == "B"))))
             {
-                string? price = ((string)this.omitZero(this.safeString2(order, "price", "limit_price")));
+                string price = this.omitZero(this.safeString2(order, "price", "limit_price"));
                 if ((price == null))
                 {
                     continue;
                 }
-                string? cashCurrencyId = this.safeString(order, "cashCcy");
+                string cashCurrencyId = this.safeString(order, "cashCcy");
                 if ((cashCurrencyId != null))
                 {
                     code = this.safeCurrencyCode(cashCurrencyId);
-                } else
+                }
+                else
                 {
                     code = this.safeString(market, "quote");
                 }
                 amount = Precise.stringMul(remaining, price);
-            } else if ((side == "SELL") || (side == "S"))
+            }
+            else if ((((side == "SELL")) || ((side == "S"))))
             {
                 code = this.safeString(market, "base");
                 amount = remaining;
             }
-            if (((code == null)) || !((result != null && code != null && result.ContainsKey(code))))
+            if ((((code == null)) || !(((result != null && code != null && result.ContainsKey(code))))))
             {
                 continue;
             }
-            string? previous = this.safeString(used, code, "0");
-            used[(string)code] = Precise.stringAdd(previous, amount);
+            string previous = this.safeString(used, code, "0");
+            used[code] = Precise.stringAdd(previous, amount);
         }
         List<object> usedCodes = new List<object>(used.Keys);
-        for (int i = 0; i < usedCodes.Count; i++)
+        for (int i = 0; i < (usedCodes).Count; i++)
         {
-            string? code = ((string)usedCodes[i]);
-            ((IDictionary<string,object>)(code != null && result.ContainsKey(code) ? result[code] : null))["used"] = (code != null && used.ContainsKey(code) ? used[code] : null);
+            string code = ((string)usedCodes[i]);
+            Dictionary<string, object> usedAccount = this.extend(new Dictionary<string, object>() {}, this.safeDict(result, code, new Dictionary<string, object>() {}));
+            usedAccount["used"] = (used != null && code != null && used.ContainsKey(code) ? used[code] : null);
+            result[code] = usedAccount;
         }
         // every currency of the ledger and the positions gets a 'used' when the open orders were fetched, so that 'free' is computed
-        if (inOp(response, "orders"))
+        if ((response != null && response.ContainsKey("orders")))
         {
             List<object> codes = new List<object>(result.Keys);
-            for (int i = 0; i < codes.Count; i++)
+            for (int i = 0; i < (codes).Count; i++)
             {
-                string? code = ((string)codes[i]);
-                if (((code != "info")) && ((this.safeString((code != null && result.ContainsKey(code) ? result[code] : null), "used") == null)))
+                string code = ((string)codes[i]);
+                if ((((code != "info")) && ((this.safeString((result != null && code != null && result.ContainsKey(code) ? result[code] : null), "used") == null))))
                 {
-                    ((IDictionary<string,object>)(code != null && result.ContainsKey(code) ? result[code] : null))["used"] = "0";
+                    Dictionary<string, object> zeroAccount = this.extend(new Dictionary<string, object>() {}, this.safeDict(result, code, new Dictionary<string, object>() {}));
+                    zeroAccount["used"] = "0";
+                    result[code] = zeroAccount;
                 }
             }
         }
@@ -1672,44 +741,44 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrBalanceCode
-     * @description resolves the currency code of a position held as a balance, BTC for the BTC crypto, AAPL for the AAPL shares
-     * @ignore
-     * @param {object} position a raw position from portfolio2/{accountId}/positions
-     * @returns {string|undefined} the currency code
-     */
-    public virtual string? ibkrBalanceCode(object position)
+    * @method
+    * @name interactivebrokers#ibkrBalanceCode
+    * @description resolves the currency code of a position held as a balance, BTC for the BTC crypto, AAPL for the AAPL shares
+    * @ignore
+    * @param {object} position a raw position from portfolio2/{accountId}/positions
+    * @returns {string|undefined} the currency code
+    */
+    public virtual string ibkrBalanceCode(IDictionary<string, object> position)
     {
-        string? marketId = this.safeString(position, "conid");
+        string marketId = this.safeString(position, "conid");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? bs = this.safeString(market, "base");
-        if ((bs != null))
+        string baseVar = this.safeString(market, "base");
+        if ((baseVar != null))
         {
-            return bs;
+            return baseVar;
         }
-        string? description = this.safeString2(position, "ticker", "description");
+        string description = this.safeString2(position, "ticker", "description");
         if ((description == null))
         {
             return null;
         }
-        string? assetClass = this.safeString2(position, "secType", "assetClass");
-        List<object> parts = description.Split(new [] {" "}, StringSplitOptions.None).ToList<object>();
-        if (assetClass == "CRYPTO")
+        string assetClass = this.safeString2(position, "secType", "assetClass");
+        List<object> parts = new List<object>((description).Split(new string[] { " " }, StringSplitOptions.None));
+        if ((assetClass == "CRYPTO"))
         {
             // "ETH CRYPTO" -> ETH
-            return this.safeCurrencyCode((parts != null && 0 < parts.Count ? parts[0] : null));
+            return this.safeCurrencyCode(parts[0]);
         }
-        return String.Join(".", parts.ToArray());  // 'BRK B' -> 'BRK.B', as in parseMarket
+        return String.Join(".", parts);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#beforeClose
-     * @description stops the client portal gateway keep-alive and session-regain loops when close () is called, otherwise the scheduled tickles keep the event loop alive after close ()
-     * @ignore
-     * @returns {undefined}
-     */
+    * @method
+    * @name interactivebrokers#beforeClose
+    * @description stops the client portal gateway keep-alive and session-regain loops when close () is called, otherwise the scheduled tickles keep the event loop alive after close ()
+    * @ignore
+    * @returns {undefined}
+    */
     public override object beforeClose()
     {
         this.options["gatewayKeepAlive"] = false;
@@ -1722,136 +791,149 @@ public partial class interactivebrokers : Exchange
         reload ??= false;
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
-        return ((IDictionary<string, object>)((object)(await base.loadMarkets(reload, parameters))));
+        return await base.loadMarkets(reload, parameters);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMarkets
-     * @description retrieves data on the market types of options.fetchMarkets.types: stocks of options.fetchMarkets.exchanges.STK, crypto of options.fetchMarkets.cryptoSpotSymbols, fx pairs of options.fetchMarkets.forexCurrencies, coinbase derivatives perp-style futures discovered with the market scanner (as swap, e.g. BTC/USD:USD), dated coinbase derivatives futures (scanned) and CME and CFE crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols (as future, e.g. BTC/USD:USD-261127) and cfds of options.fetchMarkets.cfdExchanges (as swap, e.g. AAPL/USD:USD), bonds of options.fetchMarkets.bondSymbols are loaded only with 'bond' in options.fetchMarkets.types (as spot, e.g. US-T-4.125-270131.SMART/USD), the market id is the IBKR conid
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-info-and-rules
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-future-by-symbol
-     * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-currency-pairs
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-instrument-definition
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
+    * @method
+    * @name interactivebrokers#fetchMarkets
+    * @description retrieves data on the market types of options.fetchMarkets.types: stocks of options.fetchMarkets.exchanges.STK, crypto of options.fetchMarkets.cryptoSpotSymbols, fx pairs of options.fetchMarkets.forexCurrencies, coinbase derivatives perp-style futures discovered with the market scanner (as swap, e.g. BTC/USD:USD), dated coinbase derivatives futures (scanned) and CME and CFE crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols (as future, e.g. BTC/USD:USD-261127) and cfds of options.fetchMarkets.cfdExchanges (as swap, e.g. AAPL/USD:USD), bonds of options.fetchMarkets.bondSymbols are loaded only with 'bond' in options.fetchMarkets.types (as spot, e.g. US-T-4.125-270131.SMART/USD), the market id is the IBKR conid
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-info-and-rules
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-future-by-symbol
+    * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-currency-pairs
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-instrument-definition
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         List<object> types = this.safeList(options, "types", new List<object>() {});
-        List<object> promises = new List<object>() {};
+        Task<IList<object>>? _pt8 = null;
+        Task<IList<object>>? _pt9 = null;
+        Task<IList<object>>? _pt10 = null;
+        Task<List<object>>? _pt11 = null;
+        Task<IList<object>>? _pt12 = null;
+        Task<List<object>>? _pt13 = null;
+        List<Task> promises = new List<Task>();
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
         if (this.inArray("stock", types))
         {
-            promises.Add(this.fetchStockMarkets(parameters));
+            promises.Add(_pt8 = this.fetchStockMarkets(parameters));
         }
         if (this.inArray("crypto", types))
         {
-            promises.Add(this.fetchCryptoMarkets(parameters));
+            promises.Add(_pt9 = this.fetchCryptoMarkets(parameters));
         }
         if (this.inArray("forex", types))
         {
-            promises.Add(this.fetchForexMarkets(parameters));
+            promises.Add(_pt10 = this.fetchForexMarkets(parameters));
         }
-        if (this.inArray("swap", types) || this.inArray("future", types))
+        if ((this.inArray("swap", types) || this.inArray("future", types)))
         {
             // the swaps and the futures come from the same scans and requests
-            promises.Add(this.fetchFuturesAndSwapMarkets(parameters));
+            promises.Add(_pt11 = this.fetchFuturesAndSwapMarkets(parameters));
         }
         if (this.inArray("cfd", types))
         {
-            promises.Add(this.fetchCfdMarkets(parameters));
+            promises.Add(_pt12 = this.fetchCfdMarkets(parameters));
         }
         if (this.inArray("bond", types))
         {
-            promises.Add(this.fetchBondMarkets(parameters));
+            promises.Add(_pt13 = this.fetchBondMarkets(parameters));
         }
-        List<object> results = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> results = new List<object>();
+        if (_pt8 != null) { results.Add(_pt8.Result); }
+        if (_pt9 != null) { results.Add(_pt9.Result); }
+        if (_pt10 != null) { results.Add(_pt10.Result); }
+        if (_pt11 != null) { results.Add(_pt11.Result); }
+        if (_pt12 != null) { results.Add(_pt12.Result); }
+        if (_pt13 != null) { results.Add(_pt13.Result); }
         List<object> markets = this.arraysConcat(results);
-        // toArray is the identity on a list, it types the result as a list for the statically typed ports
-        return ccxt.BaseExchange.ToMarketInterfaceList(this.toArray(this.ibkrDisambiguateContractSymbols(markets)));
+        return ccxt.BaseExchange.ToMarketInterfaceList(this.ibkrDisambiguateContractSymbols(markets));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrDisambiguateContractSymbols
-     * @description gives a unique symbol to the contract markets that share a symbol with an earlier market, e.g. the GRAYSCALE BITCOIN MINI ETF CFD (ticker BTC) and the BTC perp-style future both map to BTC/USD:USD, the cfd becomes BTC.IBUSCFD/USD:USD
-     * @ignore
-     * @param {object[]} markets parsed markets
-     * @returns {object[]} the markets with unique symbols
-     */
-    public virtual List<object> ibkrDisambiguateContractSymbols(object markets)
+    * @method
+    * @name interactivebrokers#ibkrDisambiguateContractSymbols
+    * @description gives a unique symbol to the contract markets that share a symbol with an earlier market, e.g. the GRAYSCALE BITCOIN MINI ETF CFD (ticker BTC) and the BTC perp-style future both map to BTC/USD:USD, the cfd becomes BTC.IBUSCFD/USD:USD
+    * @ignore
+    * @param {object[]} markets parsed markets
+    * @returns {object[]} the markets with unique symbols
+    */
+    public virtual List<object> ibkrDisambiguateContractSymbols(IList<object> markets)
     {
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < getArrayLength(markets); i++)
+        List<object> result = new List<object>();
+        for (int i = 0; i < (markets).Count; i++)
         {
-            Dictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, getValue(markets, i));
+            IDictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, markets[i]);
             string symbol = this.safeString(market, "symbol");
             bool? isContract = this.safeBool(market, "contract", false);
-            if ((((symbol != null) && (seen?.ContainsKey(symbol) == true))) && (isContract == true))
+            if ((((seen != null && symbol != null && seen.ContainsKey(symbol))) && (isContract == true)))
             {
                 IDictionary<string, object> info = this.safeDict(market, "info", new Dictionary<string, object>() {});
-                string? listingExchange = this.safeString2(info, "listingExchange", "exchange", "default");
-                string? marketBase = this.safeString(market, "base");
-                string? marketBaseId = this.safeString(market, "baseId");
+                string listingExchange = this.safeString2(info, "listingExchange", "exchange", "default");
+                string marketBase = this.safeString(market, "base", "");
+                string marketBaseId = this.safeString(market, "baseId", "");
                 bool? isFuture = this.safeBool(market, "future", false);
                 // keeps the quote, settle and the expiry suffix of futures, e.g. /USD:USD-261127
-                List<object> symbolParts = symbol.Split(new [] {"/"}, StringSplitOptions.None).ToList<object>();
-                string quoteAndSettle = ("/" + ((symbolParts != null && 1 < symbolParts.Count ? symbolParts[1] : null)));
-                object bs = (marketBase == null ? null : marketBase + "." + listingExchange);
-                if ((isFuture == true) && ((marketBaseId != marketBase)))
+                List<object> symbolParts = new List<object>((symbol).Split(new string[] { "/" }, StringSplitOptions.None));
+                string quotePart = this.safeString(symbolParts, 1, "");
+                string quoteAndSettle = ("/" + quotePart);
+                string baseVar = ((marketBase + ".") + listingExchange);
+                if (((isFuture == true) && ((marketBaseId != marketBase))))
                 {
                     // the futures of the same base and expiry (BRR, MBT, BFF) are told apart by the IBKR ticker, e.g. BTC.MBT/USD:USD-261127
-                    bs = (marketBase == null ? null : marketBase + "." + marketBaseId);
+                    baseVar = ((marketBase + ".") + marketBaseId);
                 }
-                object newSymbol = (bs == null ? null : bs + quoteAndSettle);
-                if ((newSymbol is string inOpKey0 && seen.ContainsKey(inOpKey0)))
+                string newSymbol = (baseVar + quoteAndSettle);
+                if ((seen != null && newSymbol != null && seen.ContainsKey(newSymbol)))
                 {
-                    bs = (marketBase == null ? null : marketBase + "." + this.safeString(market, "id"));
-                    newSymbol = ((object)(bs == null ? null : bs + quoteAndSettle));
+                    string marketId = this.safeString(market, "id", "");
+                    baseVar = ((marketBase + ".") + marketId);
+                    newSymbol = (baseVar + quoteAndSettle);
                 }
-                market = this.extend(market, new Dictionary<string, object>() {
-                    { "symbol", newSymbol },
-                    { "base", bs },
-                });
+                market = this.extend(market, new Dictionary<string, object>() { { "symbol", newSymbol }, { "base", baseVar } });
             }
             string finalSymbol = this.safeString(market, "symbol");
-            seen[(string)finalSymbol] = true;
+            seen[finalSymbol] = true;
             result.Add(market);
         }
         return result;
     }
 
-    public async virtual Task<object> fetchSecWithDetails(IDictionary<string, object> plainEntries)
+    public async virtual Task<List<object>> fetchSecWithDetails(IDictionary<string, object> plainEntries)
     {
         List<object> detailIds = new List<object>(plainEntries.Keys);
-        List<object> entries = new List<object>() {};
-        int numDetails = detailIds.Count;
-        if ((numDetails == 0))
+        List<object> entries = new List<object>();
+        Int64 numDetails = (detailIds).Count;
+        if ((numDetails == 0L))
         {
             return entries;
         }
-        int chunkSize = 330; // above this number, response becomes unreliable
-        List<object> promises = new List<object>() {};
-        object offset = 0;
-        while (isLessThan(offset, numDetails))
+        Int64 chunkSize = 330L;
+        List<Task<object>> promises = new List<Task<object>>();
+        List<object> chunk = new List<object>();
+        for (int k = 0; k < ((int)numDetails); k++)
         {
-            object end = mathMin(this.sum(offset, chunkSize), numDetails);
-            List<object> chunk = ((List<object>)this.arraySlice(detailIds, offset, end));
-            Dictionary<string, object> secdefRequest = new Dictionary<string, object>() {
-                { "conids", String.Join(",", chunk.ToArray()) },
-            };
-            promises.Add(this.marketsEndpointCall(secdefRequest, "webapiGetV1ApiTrsrvSecdef", new Dictionary<string, object>() {}));
-            offset = end;
+            string detailId = this.safeString(detailIds, k, "");
+            chunk.Add(detailId);
+            Int64 chunkLength = (chunk).Count;
+            if ((((chunkLength == chunkSize)) || ((k == (numDetails - 1L)))))
+            {
+                Dictionary<string, object> secdefRequest = new Dictionary<string, object>() { { "conids", String.Join(",", chunk) } };
+                promises.Add(this.marketsEndpointCall(secdefRequest, "webapiGetV1ApiTrsrvSecdef", new Dictionary<string, object>() {}));
+                chunk = new List<object>();
+            }
         }
-        List<object> responses = await promiseAll(promises);
+        List<object> responses = new List<object>(await Task.WhenAll(promises));
         //
         //     {
         //         "secdef": [
@@ -1867,124 +949,113 @@ public partial class interactivebrokers : Exchange
         //         ]
         //     }
         //
-        for (int i = 0; i < (responses?.Count ?? 0); i++)
+        for (int i = 0; i < (responses).Count; i++)
         {
             List<object> secdefs = this.safeList(responses[i], "secdef", new List<object>() {});
-            for (int j = 0; j < secdefs.Count; j++)
+            for (int j = 0; j < (secdefs).Count; j++)
             {
-                object secdef = secdefs[j];
-                string? conid = this.safeString(secdef, "conid");
-                IDictionary<string, object> entry = this.safeDict(plainEntries, conid);
+                IDictionary<string, object> secdef = ((IDictionary<string, object>)secdefs[j]);
+                IDictionary<string, object> entry = this.safeDict(plainEntries, this.safeString(secdef, "conid", ""));
                 entries.Add(this.extend(entry, secdef));
             }
         }
         return entries;
     }
 
-    public async virtual Task<object> fetchForexMarkets(object parameters = null)
+    public async virtual Task<IList<object>> fetchForexMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         List<object> forexCurrencies = this.safeList(options, "forexCurrencies", new List<object>() {});
-        List<object> promises = new List<object>() {};
-        for (int i = 0; i < forexCurrencies.Count; i++)
+        List<Task<object>> promises = new List<Task<object>>();
+        for (int i = 0; i < (forexCurrencies).Count; i++)
         {
-            object fxCurrency = forexCurrencies[i];
-            Dictionary<string, object> pairsRequest = new Dictionary<string, object>() {
-                { "currency", fxCurrency },
-            };
+            string fxCurrency = this.safeString(forexCurrencies, i, "");
+            Dictionary<string, object> pairsRequest = new Dictionary<string, object>() { { "currency", fxCurrency } };
             promises.Add(this.marketsEndpointCall(this.extend(pairsRequest, parameters), "webapiGetV1ApiIserverCurrencyPairs", new Dictionary<string, object>() {}));
         }
-        List<object> fxResults = await promiseAll(promises);
-        for (int i = 0; i < (fxResults?.Count ?? 0); i++)
+        List<object> fxResults = new List<object>(await Task.WhenAll(promises));
+        for (int i = 0; i < (fxResults).Count; i++)
         {
             object pairsResponse = fxResults[i];
-            object fxCurrency = (forexCurrencies != null && i < forexCurrencies.Count ? forexCurrencies[i] : null);
+            string fxCurrency = this.safeString(forexCurrencies, i);
             List<object> pairs = this.safeList(pairsResponse, fxCurrency, new List<object>() {});
-            for (int j = 0; j < pairs.Count; j++)
+            for (int j = 0; j < (pairs).Count; j++)
             {
-                object pair = pairs[j];
-                string? conid = this.safeString(pair, "conid");
+                IDictionary<string, object> pair = this.safeDict(pairs, j, new Dictionary<string, object>() {});
+                string conid = this.safeString(pair, "conid");
                 if ((conid != null))
                 {
-                    entries[(string)conid] = pair;
+                    entries[conid] = pair;
                 }
             }
         }
-        List<object> detailMarkets = ((List<object>)await this.fetchSecWithDetails(entries));
+        List<object> detailMarkets = await this.fetchSecWithDetails(entries);
         return this.parseMarkets(detailMarkets);
     }
 
-    public async virtual Task<object> fetchCryptoMarkets(object parameters = null)
+    public async virtual Task<IList<object>> fetchCryptoMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         List<object> cryptoSpotSymbols = this.safeList(options, "cryptoSpotSymbols", new List<object>() {});
-        List<object> promises = new List<object>() {};
-        for (int i = 0; i < cryptoSpotSymbols.Count; i++)
+        List<Task<object>> promises = new List<Task<object>>();
+        for (int i = 0; i < (cryptoSpotSymbols).Count; i++)
         {
-            object cryptoSymbol = cryptoSpotSymbols[i];
-            Dictionary<string, object> searchRequest = new Dictionary<string, object>() {
-                { "symbol", cryptoSymbol },
-                { "secType", "CRYPTO" },
-            };
+            string cryptoSymbol = this.safeString(cryptoSpotSymbols, i, "");
+            Dictionary<string, object> searchRequest = new Dictionary<string, object>() { { "symbol", cryptoSymbol }, { "secType", "CRYPTO" } };
             promises.Add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new List<object>() {}));
         }
-        List<object> results = await promiseAll(promises);
-        List<object> neededSecTypes = new List<object>() {"CRYPTO"}; // CFD, OPT - they should already be fetched in other calls
-        for (int i = 0; i < (results?.Count ?? 0); i++)
+        List<object> results = new List<object>(await Task.WhenAll(promises));
+        List<object> neededSecTypes = new List<object>() { "CRYPTO" };
+        for (int i = 0; i < (results).Count; i++)
         {
-            object result = results[i];
-            for (int j = 0; j < getArrayLength(result); j++)
+            List<object> result = this.safeList(results, i, new List<object>() {});
+            for (int j = 0; j < (result).Count; j++)
             {
-                object entry = getValue(result, j);
+                IDictionary<string, object> entry = ((IDictionary<string, object>)result[j]);
                 List<object> sections = this.safeList(entry, "sections", new List<object>() {});
-                for (int k = 0; k < sections.Count; k++)
+                for (int k = 0; k < (sections).Count; k++)
                 {
-                    string? secType = this.safeString(sections[k], "secType");
+                    string secType = this.safeString(sections[k], "secType");
                     if (this.inArray(secType, neededSecTypes))
                     {
-                        string? conid = this.safeString(entry, "conid");
+                        string conid = this.safeString(entry, "conid");
                         if ((conid != null))
                         {
-                            entries[(string)conid] = entry;
+                            entries[conid] = entry;
                         }
                     }
                 }
             }
         }
-        List<object> detailMarkets = ((List<object>)await this.fetchSecWithDetails(entries));
+        List<object> detailMarkets = await this.fetchSecWithDetails(entries);
         return this.parseMarkets(detailMarkets);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCoinbaseDerivativesSymbols
-     * @description discovers the coinbase derivatives (COINDERIV) futures symbols with the market scanner, the MOST_ACTIVE scan misses the contracts that have not traded yet, so it is merged with the NOT_YET_TRADED_TODAY scan
-     * @ignore
-     * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
-     * @returns {string[]} the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
-     */
-    public async virtual Task<object> fetchCoinbaseDerivativesSymbols()
+    * @method
+    * @name interactivebrokers#fetchCoinbaseDerivativesSymbols
+    * @description discovers the coinbase derivatives (COINDERIV) futures symbols with the market scanner, the MOST_ACTIVE scan misses the contracts that have not traded yet, so it is merged with the NOT_YET_TRADED_TODAY scan
+    * @ignore
+    * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
+    * @returns {string[]} the unique IBKR symbols, e.g. [ 'BIP', 'ETP', 'BIT', ... ]
+    */
+    public async virtual Task<List<object>> fetchCoinbaseDerivativesSymbols()
     {
-        List<object> scanTypes = new List<object>() {"MOST_ACTIVE", "NOT_YET_TRADED_TODAY"}; // these two ones cover all coinbase symbols
-        List<object> result = new List<object>() {};
+        List<object> scanTypes = new List<object>() { "MOST_ACTIVE", "NOT_YET_TRADED_TODAY" };
+        List<object> result = new List<object>();
         // the scans are run one by one, the scanner rejects concurrent requests
-        for (int i = 0; i < (scanTypes?.Count ?? 0); i++)
+        for (int i = 0; i < (scanTypes).Count; i++)
         {
-            if ((i != 0))
+            if ((i != 0L))
             {
-                await this.sleep(1000); // wait for 1 second before running the next scan
+                await this.sleep(1000);
             }
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "instrument", "FUT.US" },
-                { "location", "FUT.COINDERIV" },
-                { "type", scanTypes[i] },
-                { "filter", new List<object>() {} },
-            };
-            object response = await this.marketsEndpointCall(request, "webapiPostV1ApiIserverScannerRun", new Dictionary<string, object>() {});
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument", "FUT.US" }, { "location", "FUT.COINDERIV" }, { "type", scanTypes[i] }, { "filter", new List<object>() {} } };
+            IDictionary<string, object> response = ((IDictionary<string, object>)await this.marketsEndpointCall(request, "webapiPostV1ApiIserverScannerRun", new Dictionary<string, object>() {}));
             //
             //     {
             //         "contracts": [
@@ -2004,12 +1075,12 @@ public partial class interactivebrokers : Exchange
             //     }
             //
             List<object> contracts = this.safeList(response, "contracts", new List<object>() {});
-            for (int j = 0; j < contracts.Count; j++)
+            for (int j = 0; j < (contracts).Count; j++)
             {
-                object contract = contracts[j];
-                string? listingExchange = this.safeString(contract, "listing_exchange");
-                string? symbol = this.safeString(contract, "symbol");
-                if (((symbol != null)) && (listingExchange == "COINDERIV") && !this.inArray(symbol, result))
+                IDictionary<string, object> contract = ((IDictionary<string, object>)contracts[j]);
+                string listingExchange = this.safeString(contract, "listing_exchange");
+                string symbol = this.safeString(contract, "symbol");
+                if (((((symbol != null)) && ((listingExchange == "COINDERIV"))) && !(this.inArray(symbol, result))))
                 {
                     result.Add(symbol);
                 }
@@ -2019,32 +1090,39 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchFuturesAndSwapMarkets
-     * @description retrieves the coinbase derivatives (COINDERIV) perp-style futures (as swaps) and dated futures, whose symbols are discovered with the market scanner, together with the CME and CFE dated crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols, the swaps are kept with 'swap' in options.fetchMarkets.types and the futures with 'future'
-     * @ignore
-     * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-future-by-symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async virtual Task<object> fetchFuturesAndSwapMarkets(object parameters = null)
+    * @method
+    * @name interactivebrokers#fetchFuturesAndSwapMarkets
+    * @description retrieves the coinbase derivatives (COINDERIV) perp-style futures (as swaps) and dated futures, whose symbols are discovered with the market scanner, together with the CME and CFE dated crypto futures of options.fetchMarkets.cryptoCmeFutureSymbols, the swaps are kept with 'swap' in options.fetchMarkets.types and the futures with 'future'
+    * @ignore
+    * @see https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/#scanner-run
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-future-by-symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async virtual Task<List<object>> fetchFuturesAndSwapMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         List<object> types = this.safeList(options, "types", new List<object>() {});
         IDictionary<string, object> cryptoCmeFutureSymbols = this.safeDict(options, "cryptoCmeFutureSymbols", new Dictionary<string, object>() {});
         IDictionary<string, object> cryptoCboeFutureSymbols = this.safeDict(options, "cryptoCboeFutureSymbols", new Dictionary<string, object>() {});
-        List<object> coinbaseDerivSymbols = ((List<object>)await this.fetchCoinbaseDerivativesSymbols());
+        List<object> coinbaseDerivSymbols = await this.fetchCoinbaseDerivativesSymbols();
         List<object> cmeSymbols = new List<object>(cryptoCmeFutureSymbols.Keys);
         List<object> cfeSymbols = new List<object>(cryptoCboeFutureSymbols.Keys);
-        List<object> targetSymbols = this.arraysConcat(new List<object>() {coinbaseDerivSymbols, cmeSymbols, cfeSymbols});
-        List<string> symbols = this.unique(targetSymbols);
-        string joined = String.Join(",", symbols.ToArray()); // c# fix, todo investigate
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbols", joined },
-        };
-        object response = await this.marketsEndpointCall(this.extend(request, parameters), "webapiGetV1ApiTrsrvFutures", new Dictionary<string, object>() {});
+        List<object> targetSymbols = this.arraysConcat(new List<object>() { coinbaseDerivSymbols, cmeSymbols, cfeSymbols });
+        List<object> symbols = new List<object>();
+        Int64 targetSymbolsLength = (targetSymbols).Count;
+        for (int i = 0; i < ((int)targetSymbolsLength); i++)
+        {
+            string targetSymbol = this.safeString(targetSymbols, i, "");
+            if (!(this.inArray(targetSymbol, symbols)))
+            {
+                symbols.Add(targetSymbol);
+            }
+        }
+        string joined = String.Join(",", symbols);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbols", joined } };
+        IDictionary<string, object> response = ((IDictionary<string, object>)await this.marketsEndpointCall(this.extend(request, parameters), "webapiGetV1ApiTrsrvFutures", new Dictionary<string, object>() {}));
         //
         //     {
         //         "MBT": [
@@ -2063,45 +1141,45 @@ public partial class interactivebrokers : Exchange
         // (for swaps, the date is "20301220")
         //
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbols?.Count ?? 0); i++)
+        for (int i = 0; i < (symbols).Count; i++)
         {
-            List<object> contracts = this.safeList(response, (symbols != null && i < symbols.Count ? symbols[i] : null), new List<object>() {});
-            for (int j = 0; j < contracts.Count; j++)
+            List<object> contracts = this.safeList(response, symbols[i], new List<object>() {});
+            for (int j = 0; j < (contracts).Count; j++)
             {
-                object contract = contracts[j];
-                string? conid = this.safeString(contract, "conid");
+                IDictionary<string, object> contract = ((IDictionary<string, object>)contracts[j]);
+                string conid = this.safeString(contract, "conid");
                 if ((conid != null))
                 {
-                    entries[(string)conid] = contract;
+                    entries[conid] = contract;
                 }
             }
         }
-        List<object> details = ((List<object>)await this.fetchSecWithDetails(entries));
+        List<object> details = await this.fetchSecWithDetails(entries);
         // generic tickers (e.g. SOL, XRP, ADA, XLM) are queried by bare symbol, so trsrv/futures can return
         // unrelated contracts listed on other venues (e.g. EUREX), only the crypto futures venues are kept
-        List<object> allowedVenues = new List<object>() {"CME", "CFE", "COINDERIV"};
-        List<object> detailMarkets = new List<object>() {};
-        for (int i = 0; i < (details?.Count ?? 0); i++)
+        List<object> allowedVenues = new List<object>() { "CME", "CFE", "COINDERIV" };
+        List<object> detailMarkets = new List<object>();
+        for (int i = 0; i < (details).Count; i++)
         {
-            object detail = details[i];
-            string? venue = this.safeString(detail, "listingExchange");
+            string venue = this.safeString(details[i], "listingExchange");
             if (this.inArray(venue, allowedVenues))
             {
-                detailMarkets.Add(detail);
+                detailMarkets.Add(this.safeDict(details, i));
             }
         }
         IList<object> markets = this.parseMarkets(detailMarkets);
         bool withSwaps = this.inArray("swap", types);
         bool withFutures = this.inArray("future", types);
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (markets?.Count ?? 0); i++)
+        List<object> result = new List<object>();
+        for (int i = 0; i < (markets).Count; i++)
         {
-            object market = markets[i];
-            string? parsedType = this.safeString(market, "type");
-            if (withSwaps && (parsedType == "swap"))
+            IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
+            string parsedType = this.safeString(market, "type");
+            if ((withSwaps && ((parsedType == "swap"))))
             {
                 result.Add(market);
-            } else if (withFutures && (parsedType == "future"))
+            }
+            else if ((withFutures && ((parsedType == "future"))))
             {
                 result.Add(market);
             }
@@ -2110,51 +1188,50 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCfdMarkets
-     * @description retrieves the cfd contracts listed on options.fetchMarkets.cfdExchanges
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async virtual Task<object> fetchCfdMarkets(object parameters = null)
+    * @method
+    * @name interactivebrokers#fetchCfdMarkets
+    * @description retrieves the cfd contracts listed on options.fetchMarkets.cfdExchanges
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-conids-by-exchange
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async virtual Task<IList<object>> fetchCfdMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         List<object> cfdExchanges = this.safeList(options, "cfdExchanges", new List<object>() {});
-        List<object> promises = new List<object>() {};
-        for (int i = 0; i < cfdExchanges.Count; i++)
+        List<Task<object>> promises = new List<Task<object>>();
+        for (int i = 0; i < (cfdExchanges).Count; i++)
         {
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "exchange", cfdExchanges[i] },
-                { "assetClass", "CFD" },
-            };
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "exchange", this.safeString(cfdExchanges, i, "") }, { "assetClass", "CFD" } };
             promises.Add(this.marketsEndpointCall(request, "webapiGetV1ApiTrsrvAllConids", new List<object>() {}));
         }
-        List<object> responses = await promiseAll(promises);
-        for (int i = 0; i < (responses?.Count ?? 0); i++)
+        List<object> responses = new List<object>(await Task.WhenAll(promises));
+        for (int i = 0; i < (responses).Count; i++)
         {
-            object cfds = responses[i];
-            for (int j = 0; j < getArrayLength(cfds); j++)
+            List<object> cfds = this.safeList(responses, i, new List<object>() {});
+            for (int j = 0; j < (cfds).Count; j++)
             {
-                object cfd = getValue(cfds, j);
+                IDictionary<string, object> cfd = ((IDictionary<string, object>)cfds[j]);
                 string conid = this.safeString(cfd, "conid");
-                entries[(string)conid] = cfd;
+                entries[conid] = cfd;
             }
         }
-        List<object> detailMarkets = ((List<object>)await this.fetchSecWithDetails(entries));
+        List<object> detailMarkets = await this.fetchSecWithDetails(entries);
         // keep the order of options.fetchMarkets.cfdExchanges, the first exchange wins the plain symbol on collisions
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < cfdExchanges.Count; i++)
+        List<object> result = new List<object>();
+        Int64 detailMarketsLength = (detailMarkets).Count;
+        for (int i = 0; i < (cfdExchanges).Count; i++)
         {
-            for (int j = 0; j < (detailMarkets?.Count ?? 0); j++)
+            string cfdExchange = this.safeString(cfdExchanges, i, "");
+            for (int j = 0; j < ((int)detailMarketsLength); j++)
             {
-                object detail = detailMarkets[j];
-                if (isEqual(this.safeString(detail, "listingExchange"), cfdExchanges[i]))
+                string listingExchange = this.safeString(detailMarkets[j], "listingExchange", "");
+                if ((listingExchange == cfdExchange))
                 {
-                    result.Add(detail);
+                    result.Add(this.safeDict(detailMarkets, j));
                 }
             }
         }
@@ -2162,64 +1239,59 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchBondMarkets
-     * @description retrieves the bonds of the issuers of options.fetchMarkets.bondSymbols, narrowed by options.fetchMarkets.bondFilters
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-info-and-rules
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async virtual Task<object> fetchBondMarkets(object parameters = null)
+    * @method
+    * @name interactivebrokers#fetchBondMarkets
+    * @description retrieves the bonds of the issuers of options.fetchMarkets.bondSymbols, narrowed by options.fetchMarkets.bondFilters
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-contract-symbols-from-body
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-bond-filters
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-contracts/get-info-and-rules
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async virtual Task<List<object>> fetchBondMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         List<object> bondSymbols = this.safeList(options, "bondSymbols", new List<object>() {});
         IDictionary<string, object> bondFilters = this.safeDict(options, "bondFilters", new Dictionary<string, object>() {});
-        List<object> searchPromises = new List<object>() {};
-        for (int i = 0; i < bondSymbols.Count; i++)
+        List<Task<object>> searchPromises = new List<Task<object>>();
+        for (int i = 0; i < (bondSymbols).Count; i++)
         {
-            Dictionary<string, object> searchRequest = new Dictionary<string, object>() {
-                { "symbol", bondSymbols[i] },
-                { "secType", "BOND" },
-            };
+            Dictionary<string, object> searchRequest = new Dictionary<string, object>() { { "symbol", this.safeString(bondSymbols, i, "") }, { "secType", "BOND" } };
             searchPromises.Add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new List<object>() {}));
         }
-        List<object> searchResults = await promiseAll(searchPromises);
+        List<object> searchResults = new List<object>(await Task.WhenAll(searchPromises));
         // the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
         List<object> filterIds = new List<object>(bondFilters.Keys);
-        List<object> filterParts = new List<object>() {};
-        for (int i = 0; i < filterIds.Count; i++)
+        List<object> filterParts = new List<object>();
+        for (int i = 0; i < (filterIds).Count; i++)
         {
             string filterId = ((string)filterIds[i]);
-            filterParts.Add(((filterId + ":") + this.safeString(bondFilters, filterId)));
+            string filterValue = this.safeString(bondFilters, filterId, "");
+            filterParts.Add(((filterId + ":") + filterValue));
         }
-        int filterPartsLength = (filterParts?.Count ?? 0);
-        List<object> contractPromises = new List<object>() {};
-        for (int i = 0; i < (searchResults?.Count ?? 0); i++)
+        Int64 filterPartsLength = (filterParts).Count;
+        List<Task<object>> contractPromises = new List<Task<object>>();
+        for (int i = 0; i < (searchResults).Count; i++)
         {
-            object searchResult = searchResults[i];
-            for (int j = 0; j < getArrayLength(searchResult); j++)
+            List<object> searchResult = this.safeList(searchResults, i, new List<object>() {});
+            for (int j = 0; j < (searchResult).Count; j++)
             {
-                List<object> issuers = this.safeList(getValue(searchResult, j), "issuers", new List<object>() {});
-                for (int k = 0; k < issuers.Count; k++)
+                List<object> issuers = this.safeList(searchResult[j], "issuers", new List<object>() {});
+                for (int k = 0; k < (issuers).Count; k++)
                 {
-                    Dictionary<string, object> contractsRequest = new Dictionary<string, object>() {
-                        { "sectype", "BOND" },
-                        { "issuerId", this.safeString(issuers[k], "id") },
-                    };
-                    if (filterPartsLength > 0)
+                    Dictionary<string, object> contractsRequest = new Dictionary<string, object>() { { "sectype", "BOND" }, { "issuerId", this.safeString(issuers[k], "id") } };
+                    if ((filterPartsLength > 0L))
                     {
-                        contractsRequest["filters"] = String.Join(",", filterParts.ToArray());
+                        contractsRequest["filters"] = String.Join(",", filterParts);
                     }
                     contractPromises.Add(this.marketsEndpointCall(contractsRequest, "webapiGetV1ApiIserverSecdefInfo", new List<object>() {}));
                 }
             }
         }
-        List<object> contractResults = await promiseAll(contractPromises);
+        List<object> contractResults = new List<object>(await Task.WhenAll(contractPromises));
         //
         //  [
         //    {
@@ -2473,128 +1545,138 @@ public partial class interactivebrokers : Exchange
         //    }
         //  ]
         //
-        for (int i = 0; i < (contractResults?.Count ?? 0); i++)
+        for (int i = 0; i < (contractResults).Count; i++)
         {
-            object contracts = contractResults[i];
-            for (int j = 0; j < getArrayLength(contracts); j++)
+            List<object> contracts = this.safeList(contractResults, i, new List<object>() {});
+            for (int j = 0; j < (contracts).Count; j++)
             {
-                object contract = getValue(contracts, j);
-                string? conid = this.safeString(contract, "conid");
+                IDictionary<string, object> contract = ((IDictionary<string, object>)contracts[j]);
+                string conid = this.safeString(contract, "conid");
                 if ((conid != null))
                 {
-                    entries[(string)conid] = contract;
+                    entries[conid] = contract;
                 }
             }
         }
-        List<object> detailMarkets = ((List<object>)await this.fetchSecWithDetails(entries));
+        List<object> detailMarkets = await this.fetchSecWithDetails(entries);
         IList<object> markets = this.parseMarkets(detailMarkets);
         // bonds sharing the issuer, coupon and maturity (e.g. a bill and a strip) are told apart by the conid, e.g. US-T-270215-265342934.SMART/USD
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (markets?.Count ?? 0); i++)
+        List<object> result = new List<object>();
+        for (int i = 0; i < (markets).Count; i++)
         {
-            Dictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, markets[i]);
-            string symbol = this.safeString(market, "symbol");
-            if (((symbol != null) && (seen?.ContainsKey(symbol) == true)))
+            IDictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, markets[i]);
+            string symbol = this.safeString(market, "symbol", "");
+            if ((seen != null && symbol != null && seen.ContainsKey(symbol)))
             {
-                string bs = ((this.safeString(market, "base") + "-") + this.safeString(market, "id"));
-                symbol = ((((bs + ".") + this.safeString((market.ContainsKey("info") ? market["info"] : null), "exchange", "SMART")) + "/") + this.safeString(market, "quote"));
-                market = this.extend(market, new Dictionary<string, object>() {
-                    { "symbol", symbol },
-                    { "base", bs },
-                });
+                string marketBase = this.safeString(market, "base", "");
+                string marketId = this.safeString(market, "id", "");
+                string marketQuote = this.safeString(market, "quote", "");
+                string listingExchange = this.safeString(this.safeDict(market, "info", new Dictionary<string, object>() {}), "exchange", "SMART");
+                string baseVar = ((marketBase + "-") + marketId);
+                symbol = ((((baseVar + ".") + listingExchange) + "/") + marketQuote);
+                market = this.extend(market, new Dictionary<string, object>() { { "symbol", symbol }, { "base", baseVar } });
             }
-            seen[(string)symbol] = true;
+            seen[symbol] = true;
             result.Add(market);
         }
         return result;
     }
 
-    public async virtual Task<object> fetchStockMarkets(object parameters = null)
+    public async virtual Task<IList<object>> fetchStockMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         IDictionary<string, object> exchangesDict = this.safeDict(options, "exchanges", new Dictionary<string, object>() {});
         List<object> stockExchanges = this.safeList(exchangesDict, "STK", new List<object>() {});
-        for (int j = 0; j < stockExchanges.Count; j++)
+        for (int j = 0; j < (stockExchanges).Count; j++)
         {
-            object exchange = stockExchanges[j];
-            Dictionary<string, object> stockRequest = new Dictionary<string, object>() {
-                { "exchange", exchange },
-                { "assetClass", "STK" },
-            };
-            object stocks = await this.marketsEndpointCall(this.extend(stockRequest, parameters), "webapiGetV1ApiTrsrvAllConids", new List<object>() {});
+            string exchange = this.safeString(stockExchanges, j, "");
+            Dictionary<string, object> stockRequest = new Dictionary<string, object>() { { "exchange", exchange }, { "assetClass", "STK" } };
+            IList<object> stocks = ((IList<object>)await this.marketsEndpointCall(this.extend(stockRequest, parameters), "webapiGetV1ApiTrsrvAllConids", new List<object>() {}));
             //
             //     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
             //
-            for (int k = 0; k < getArrayLength(stocks); k++)
+            for (int k = 0; k < (stocks).Count; k++)
             {
-                object stock = getValue(stocks, k);
-                string? stockConid = this.safeString(stock, "conid");
+                IDictionary<string, object> stock = ((IDictionary<string, object>)stocks[k]);
+                string stockConid = this.safeString(stock, "conid");
                 if ((stockConid != null))
                 {
-                    entries[(string)stockConid] = stock;
+                    entries[stockConid] = stock;
                 }
             }
         }
-        List<object> markets = ((List<object>)await this.fetchSecWithDetails(entries));
+        List<object> markets = await this.fetchSecWithDetails(entries);
         return this.parseMarkets(markets);
     }
 
     public async virtual Task<object> marketsEndpointCall(IDictionary<string, object> request, string ep, object defaultValue = null)
     {
-        IDictionary<string, object> opts = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        IDictionary<string, object> opts = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         Int64? retries = this.safeInteger(opts, "endpointRetries", 3);
-        object retryDelay = this.safeInteger(opts, "retryDelay", 1000);
-        for (int i = 0; (i < retries); i++)
+        Int64? retryDelay = this.safeInteger(opts, "retryDelay", 1000);
+        for (int i = 0; i < ((int)(retries ?? 0L)); i++)
         {
-            bool isLastRetry = ((i >= (retries - 1)));
-            object data = null;
+            bool isLastRetry = ((i >= ((retries ?? 0L) - 1L)));
             try
             {
-                if ((ep == "webapiGetV1ApiTrsrvSecdef"))
+                if ((ep == "webapiPostV1ApiIserverScannerRun"))
                 {
-                    data = await this.webapiGetV1ApiTrsrvSecdef(request);
-                } else if ((ep == "webapiPostV1ApiIserverScannerRun"))
-                {
-                    retryDelay = mathMax(retryDelay, 1000);
-                    data = await this.webapiPostV1ApiIserverScannerRun(request);
-                } else if ((ep == "webapiGetV1ApiTrsrvFutures"))
-                {
-                    data = await this.webapiGetV1ApiTrsrvFutures(request);
-                } else if ((ep == "webapiPostV1ApiIserverSecdefSearch"))
-                {
-                    data = await this.webapiPostV1ApiIserverSecdefSearch(request);
-                } else if ((ep == "webapiGetV1ApiTrsrvAllConids"))
-                {
-                    data = await this.webapiGetV1ApiTrsrvAllConids(request);
-                } else if ((ep == "webapiGetV1ApiIserverCurrencyPairs"))
-                {
-                    data = await this.webapiGetV1ApiIserverCurrencyPairs(request);
-                } else if ((ep == "webapiGetV1ApiIserverSecdefInfo"))
-                {
-                    data = await this.webapiGetV1ApiIserverSecdefInfo(request);
+                    retryDelay = Math.Max((retryDelay ?? 0L), 1000L);
                 }
-            } catch(Exception e)
-            {
-                if (e is NullResponse)
+                object data = await this.ibkrRequestMarkets(request, ep);
+                if ((data != null))
                 {
-                    data = defaultValue;
-                }
-                if ((data == null))
-                {
-                    if (isLastRetry)
-                    {
-                        throw e;
-                    }
-                    await this.sleep(retryDelay);
+                    return data;
                 }
             }
-            if ((data != null))
+            catch (Exception e)
             {
-                return data;
+                if (((((e) is NullResponse)) && ((defaultValue != null))))
+                {
+                    return defaultValue;
+                }
+                if (isLastRetry)
+                {
+                    throw e;
+                }
+                await this.sleep(retryDelay);
             }
+        }
+        return null;
+    }
+
+    public async virtual Task<object> ibkrRequestMarkets(IDictionary<string, object> request, string ep)
+    {
+        if ((ep == "webapiGetV1ApiTrsrvSecdef"))
+        {
+            return await this.webapiGetV1ApiTrsrvSecdef(request);
+        }
+        else if ((ep == "webapiPostV1ApiIserverScannerRun"))
+        {
+            return await this.webapiPostV1ApiIserverScannerRun(request);
+        }
+        else if ((ep == "webapiGetV1ApiTrsrvFutures"))
+        {
+            return await this.webapiGetV1ApiTrsrvFutures(request);
+        }
+        else if ((ep == "webapiPostV1ApiIserverSecdefSearch"))
+        {
+            return await this.webapiPostV1ApiIserverSecdefSearch(request);
+        }
+        else if ((ep == "webapiGetV1ApiTrsrvAllConids"))
+        {
+            return await this.webapiGetV1ApiTrsrvAllConids(request);
+        }
+        else if ((ep == "webapiGetV1ApiIserverCurrencyPairs"))
+        {
+            return await this.webapiGetV1ApiIserverCurrencyPairs(request);
+        }
+        else if ((ep == "webapiGetV1ApiIserverSecdefInfo"))
+        {
+            return await this.webapiGetV1ApiIserverSecdefInfo(request);
         }
         return null;
     }
@@ -2913,57 +1995,61 @@ public partial class interactivebrokers : Exchange
         //        "isEventContract": false
         //    }
         //
-        string? assetClass = this.safeString(market, "assetClass");
-        bool isCrypto = (assetClass == "CRYPTO");
-        bool isForex = (assetClass == "CASH");
-        bool isStock = (assetClass == "STK");
-        bool isBond = (assetClass == "BOND");
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
+        string assetClass = this.safeString(market, "assetClass");
+        bool isCrypto = ((assetClass == "CRYPTO"));
+        bool isForex = ((assetClass == "CASH"));
+        bool isStock = ((assetClass == "STK"));
+        bool isBond = ((assetClass == "BOND"));
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         string baseTickerId = this.safeString2(market, "ticker", "symbol");
-        string? listingExchange = this.safeString2(market, "listingExchange", "exchange", "default");
+        string listingExchange = this.safeString2(market, "listingExchange", "exchange", "default");
         if (isBond)
         {
             // bonds trade across many venues (BONDDESKG, TRADEWEBG, ...) and are routed by SMART, the listing exchange is an arbitrary one of them
             listingExchange = this.safeString(market, "exchange", "SMART");
         }
-        string? name = this.safeString(market, "name", "");
-        string nameLower = name.ToLower();
+        string name = this.safeString(market, "name", "");
+        string nameLower = (name).ToLower();
         // coinbase derivatives perp-style futures are listed as FUT with a far (2030) nominal expiry, they are rolled with a funding adjustment, so they are unified as swaps
         // cfds are undated, cash-settled linear contracts on a stock, etf or index, also unified as swaps
         // the other FUT contracts (CME and coinbase derivatives dated crypto futures) are unified as futures
-        bool isCfd = (assetClass == "CFD");
-        bool isFut = (assetClass == "FUT");
-        string? expirationDate = this.safeString2(market, "expirationDate", "expiry"); // 20261127
-        bool isCoinbaseDerivatives = (listingExchange == "COINDERIV");
-        bool isCme = (listingExchange == "CME");
-        bool isCfe = (listingExchange == "CFE");
+        bool isCfd = ((assetClass == "CFD"));
+        bool isFut = ((assetClass == "FUT"));
+        string expirationDate = this.safeString2(market, "expirationDate", "expiry");
+        bool isCoinbaseDerivatives = ((listingExchange == "COINDERIV"));
+        bool isCme = ((listingExchange == "CME"));
+        bool isCfe = ((listingExchange == "CFE"));
         // checking for 'Perpetual' or 'Perp Style' in the name is weaker
-        bool isCoinbasePerp = isCoinbaseDerivatives && (expirationDate == "20301220"); // five year PERP cycle end
-        bool isPerpetual = isCoinbasePerp; // no other perp providers
-        bool isPerp = (isFut && isPerpetual) || isCfd;
-        bool isFuture = isFut && !isPerpetual;
-        bool isContract = isFuture || isPerp;
-        bool isSpot = !isContract;
-        string? id = this.safeString(market, "conid");
-        string? quoteId = this.safeString(market, "currency");
-        string? quote = this.safeCurrencyCode(quoteId);
+        bool isCoinbasePerp = (isCoinbaseDerivatives && ((expirationDate == "20301220")));
+        bool isPerpetual = isCoinbasePerp;
+        bool isPerp = (((isFut && isPerpetual)) || isCfd);
+        bool isFuture = (isFut && !(isPerpetual));
+        bool isContract = (isFuture || isPerp);
+        bool isSpot = !(isContract);
+        string id = this.safeString(market, "conid");
+        string quoteId = this.safeString(market, "currency");
+        string quote = this.safeCurrencyCode(quoteId);
         List<object> incrementRules = this.safeList(market, "incrementRules", new List<object>() {});
         IDictionary<string, object> firstRule = this.safeDict(incrementRules, 0, new Dictionary<string, object>() {});
-        string? incrementTickSize = this.safeString(firstRule, "increment");
-        string? amountPrecision = null;
+        string incrementTickSize = this.safeString(firstRule, "increment");
+        string amountPrecision = null;
         if (isCrypto)
         {
             amountPrecision = this.safeString(options, "cryptoAmountIncrement", "0.00000001");
-        } else if (isForex)
+        }
+        else if (isForex)
         {
             amountPrecision = this.safeString(options, "forexAmountIncrement", "1");
-        } else if (isBond)
+        }
+        else if (isBond)
         {
             amountPrecision = this.safeString(options, "bondAmountIncrement", "1");
-        } else if (isContract)
+        }
+        else if (isContract)
         {
             amountPrecision = this.safeString(options, "contractAmountIncrement", "1");
-        } else
+        }
+        else
         {
             amountPrecision = this.safeString(options, "stockAmountIncrement", "1");
         }
@@ -2971,177 +2057,147 @@ public partial class interactivebrokers : Exchange
         IDictionary<string, object> cryptoCmeFutureSymbols = this.safeDict(options, "cryptoCmeFutureSymbols", new Dictionary<string, object>() {});
         IDictionary<string, object> cryptoCboeFutureSymbols = this.safeDict(options, "cryptoCboeFutureSymbols", new Dictionary<string, object>() {});
         string microNanoPrefix = "";
-        object bs = this.safeCurrencyCode(baseTickerId);
-        string? contractSize = null;
+        string baseVar = this.safeCurrencyCode(baseTickerId);
+        string contractSize = null;
         Int64? expiry = null;
         if (isFut)
         {
             if (isCoinbaseDerivatives)
             {
-                bs = this.safeString(cryptoCoinbasePerpSymbols, baseTickerId, baseTickerId);
-            } else if (isCme)
+                baseVar = this.safeString(cryptoCoinbasePerpSymbols, baseTickerId, baseTickerId);
+            }
+            else if (isCme)
             {
-                bs = this.safeString(cryptoCmeFutureSymbols, baseTickerId, baseTickerId);
-            } else if (isCfe)
+                baseVar = this.safeString(cryptoCmeFutureSymbols, baseTickerId, baseTickerId);
+            }
+            else if (isCfe)
             {
-                bs = this.safeString(cryptoCboeFutureSymbols, baseTickerId, baseTickerId);
+                baseVar = this.safeString(cryptoCboeFutureSymbols, baseTickerId, baseTickerId);
             }
         }
-        if (isPerp && !isCfd)
+        if ((isPerp && !(isCfd)))
         {
-            if (nameLower.StartsWith("nano "))
+            if ((nameLower).StartsWith("nano "))
             {
                 microNanoPrefix = "NANO.";
             }
-            contractSize = this.safeString(market, "multiplier"); // 0.01 BTC for BIP
-        } else if (isFuture)
+            contractSize = this.safeString(market, "multiplier");
+        }
+        else if (isFuture)
         {
-            if (nameLower.StartsWith("nano "))
+            if ((nameLower).StartsWith("nano "))
             {
                 microNanoPrefix = "NANO.";
-            } else if (nameLower.StartsWith("micro "))
+            }
+            else if ((nameLower).StartsWith("micro "))
             {
                 microNanoPrefix = "MICRO.";
-            } else if (((name?.IndexOf("New York Variant", StringComparison.Ordinal) ?? -1) != -1))
+            }
+            else if (((name).IndexOf("New York Variant") != (-1L)))
             {
                 microNanoPrefix = "NEWYORK.";
             }
-            contractSize = this.safeString(market, "multiplier"); // 0.1 BTC for MBT, 5 BTC for BRR
+            contractSize = this.safeString(market, "multiplier");
             if ((expirationDate != null))
             {
-                string expiryDatetime = (((((((expirationDate == null) ? null : expirationDate.Substring(0, Math.Min(4, expirationDate.Length))) + "-") + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(4, expirationDate.Length), Math.Min(6, expirationDate.Length) - Math.Min(4, expirationDate.Length)))) + "-") + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(6, expirationDate.Length), Math.Min(8, expirationDate.Length) - Math.Min(6, expirationDate.Length)))) + "T00:00:00Z");
+                string expiryDatetime = (((((((expirationDate == null) ? null : expirationDate.Substring(0, Math.Min(4, expirationDate.Length))) + "-") + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(4, expirationDate.Length), Math.Max(0, Math.Min(6, expirationDate.Length) - Math.Min(4, expirationDate.Length))))) + "-") + ((expirationDate == null) ? null : expirationDate.Substring(Math.Min(6, expirationDate.Length), Math.Max(0, Math.Min(8, expirationDate.Length) - Math.Min(6, expirationDate.Length))))) + "T00:00:00Z");
                 expiry = this.parse8601(expiryDatetime);
             }
-        } else if (isBond)
+        }
+        else if (isBond)
         {
             // every bond of an issuer has the same ticker, the coupon and the maturity tell them apart, US-T-4.125-270131 (US-T-270114 without a coupon)
-            bs = baseTickerId;
-            string? coupon = this.safeString(market, "coupon", ""); // "No Coupon" for bills and strips
-            if ((coupon != "") && (((coupon?.IndexOf(" ", StringComparison.Ordinal) ?? -1) == -1)))
+            baseVar = baseTickerId;
+            string coupon = this.safeString(market, "coupon", "");
+            if ((((coupon != "")) && (((coupon).IndexOf(" ") == (-1L)))))
             {
-                bs = ((object)(bs == null ? null : bs + "-" + coupon));
+                baseVar = ((baseVar + "-") + coupon);
             }
-            string? maturityDate = this.safeString(market, "maturityDate"); // 20270131
+            string maturityDate = this.safeString(market, "maturityDate");
             if ((maturityDate != null))
             {
-                bs = ((object)(bs == null ? null : bs + "-" + (string)(object)(((maturityDate == null) ? null : maturityDate.Substring(Math.Min(2, maturityDate.Length), Math.Min(8, maturityDate.Length) - Math.Min(2, maturityDate.Length))))));
-            }
-        } else if (isStock || isCfd)
-        {
-            // stock and cfd tickers are not currencies, skip commonCurrencies remapping, 'BRK B' -> 'BRK.B'
-            List<object> tickerParts = baseTickerId.Split(new [] {" "}, StringSplitOptions.None).ToList<object>();
-            bs = String.Join(".", tickerParts.ToArray());
-            if (isCfd)
-            {
-                contractSize = "1"; // one cfd is one share or index point, the multiplier is reported as 0 or 1
-            }
-        } else
-        {
-            if (!isSpot)
-            {
-                contractSize = this.safeString(this.options, "defaultContractSize", "1");
+                baseVar = ((baseVar + "-") + ((maturityDate == null) ? null : maturityDate.Substring(Math.Min(2, maturityDate.Length), Math.Max(0, Math.Min(8, maturityDate.Length) - Math.Min(2, maturityDate.Length)))));
             }
         }
-        object symbol = ((object)(bs == null ? null : bs + "." + microNanoPrefix + listingExchange + "/" + quote)); // specific to IBKR
-        string? settleId = null;
-        string? settle = null;
+        else if ((isStock || isCfd))
+        {
+            // stock and cfd tickers are not currencies, skip commonCurrencies remapping, 'BRK B' -> 'BRK.B'
+            List<object> tickerParts = new List<object>((baseTickerId).Split(new string[] { " " }, StringSplitOptions.None));
+            baseVar = String.Join(".", tickerParts);
+            if (isCfd)
+            {
+                contractSize = "1";
+            }
+        }
+        else if (!(isSpot))
+        {
+            contractSize = this.safeString(this.options, "defaultContractSize", "1");
+        }
+        if ((((baseVar == null)) || ((quote == null))))
+        {
+            return null;
+        }
+        string symbol = (((((baseVar + ".") + microNanoPrefix) + listingExchange) + "/") + quote);
+        string settleId = null;
+        string settle = null;
         if (isContract)
         {
             settleId = quoteId;
             settle = quote;
-            symbol = ((object)(symbol == null ? null : symbol + ":" + settle));
+            symbol = ((symbol + ":") + settle);
             if (isFuture)
             {
-                symbol = ((object)(symbol == null ? null : symbol + "-" + (string)(object)(this.yymmdd(expiry))));
+                symbol = ((symbol + "-") + this.yymmdd(expiry));
             }
         }
         string marketType = "spot";
         if (isPerp)
         {
             marketType = "swap";
-        } else if (isFuture)
+        }
+        else if (isFuture)
         {
             marketType = "future";
         }
-        return this.safeMarketStructure(new Dictionary<string, object>() {
-            { "id", id },
-            { "symbol", symbol },
-            { "quote", quote },
-            { "quoteId", quoteId },
-            { "base", bs },
-            { "baseId", baseTickerId },
-            { "settle", settle },
-            { "settleId", settleId },
-            { "type", marketType },
-            { "spot", isSpot },
-            { "margin", false },
-            { "swap", isPerp },
-            { "future", isFuture },
-            { "option", false },
-            { "active", true },
-            { "contract", isContract },
-            { "linear", isContract ? true : null },
-            { "inverse", isContract ? false : null },
-            { "contractSize", this.parseNumber(contractSize) },
-            { "expiry", expiry },
-            { "expiryDatetime", this.iso8601(expiry) },
-            { "strike", null },
-            { "optionType", null },
-            { "precision", new Dictionary<string, object>() {
-                { "amount", this.parseNumber(amountPrecision) },
-                { "price", this.parseNumber(incrementTickSize) },
-            } },
-            { "limits", new Dictionary<string, object>() {
-                { "leverage", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "amount", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "price", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "cost", new Dictionary<string, object>() {
-                    { "min", this.safeNumber(options, "defaultMinCost", 1) },
-                    { "max", null },
-                } },
-            } },
-            { "created", null },
-            { "info", market },
-        });
+        bool? linear = ((isContract) ? true : null);
+        bool? inverse = ((isContract) ? false : null);
+        return this.safeMarketStructure(new Dictionary<string, object>() { { "id", id }, { "symbol", symbol }, { "quote", quote }, { "quoteId", quoteId }, { "base", baseVar }, { "baseId", baseTickerId }, { "settle", settle }, { "settleId", settleId }, { "type", marketType }, { "spot", isSpot }, { "margin", false }, { "swap", isPerp }, { "future", isFuture }, { "option", false }, { "active", true }, { "contract", isContract }, { "linear", linear }, { "inverse", inverse }, { "contractSize", this.parseNumber(contractSize) }, { "expiry", expiry }, { "expiryDatetime", this.iso8601(expiry) }, { "strike", null }, { "optionType", null }, { "precision", new Dictionary<string, object>() { { "amount", this.parseNumber(amountPrecision) }, { "price", this.parseNumber(incrementTickSize) } } }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "amount", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "price", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "cost", new Dictionary<string, object>() { { "min", this.safeNumber(options, "defaultMinCost", 1) }, { "max", null } } } } }, { "created", null }, { "info", market } });
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchTickers
-     * @description fetches price tickers for multiple markets, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
-     * @param {string[]} symbols unified symbols of the markets to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.fields] comma-separated snapshot field ids, max 50
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchTickers
+    * @description fetches price tickers for multiple markets, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
+    * @param {string[]} symbols unified symbols of the markets to fetch the ticker for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.fields] comma-separated snapshot field ids, max 50
+    * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbols == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchTickers() requires a symbols argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchTickers() requires a symbols argument"));
         }
         await this.authenticate();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
-        var fieldsqueryVariable = this.handleOptionAndParams(parameters, "fetchTickers", "fields");
-        var fields = ((IList<object>) fieldsqueryVariable)[0];
-        var query = ((IList<object>) fieldsqueryVariable)[1];
-        string fieldsString = String.Join(",", ((IList<object>)fields).ToArray());
-        object response = await this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, query);
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        IList<object> _tuple14 = this.handleOptionAndParams(parameters, "fetchTickers", "fields");
+        object fields = _tuple14[0];
+        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple14[1]);
+        List<object> fieldsList = this.safeStringList(new List<object>() { fields }, new List<object>() { 0 });
+        string fieldsString = "";
+        if ((fieldsList != null))
+        {
+            fieldsString = String.Join(",", fieldsList);
+        }
+        List<object> readyFields = new List<object>() { "31", "84", "86" };
+        List<object> response = await this.ibkrFetchSnapshot(symbolsNormalized, fieldsString, readyFields, query);
         //
         //     [
         //         {
@@ -3164,103 +2220,99 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrFetchSnapshot
-     * @description fetches a market data snapshot, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
-     * @param {string[]} symbols unified market symbols
-     * @param {string} fields comma-separated snapshot field ids
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string[]} [readyFields] the snapshot is ready once every item has at least one of these fields, default [ '31', '84', '86' ]
-     * @returns {object[]} the raw snapshot items
-     */
-    public async virtual Task<object> ibkrFetchSnapshot(object symbols, object fields, object parameters = null, object readyFields = null)
+    * @method
+    * @name interactivebrokers#ibkrFetchSnapshot
+    * @description fetches a market data snapshot, the first snapshot request only subscribes to the market data, so the request is retried until data arrives
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
+    * @param {string[]} symbols unified market symbols
+    * @param {string} fields comma-separated snapshot field ids
+    * @param {string[]} readyFields the snapshot is ready once every item has at least one of these fields
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} the raw snapshot items
+    */
+    public async virtual Task<List<object>> ibkrFetchSnapshot(IList<object> symbols, string fields, IList<object> readyFields, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> conids = new List<object>() {};
-        for (int i = 0; i < getArrayLength(symbols); i++)
+        List<object> conids = new List<object>();
+        for (int i = 0; i < (symbols).Count; i++)
         {
-            Dictionary<string, object> market = this.market(getValue(symbols, i));
+            Dictionary<string, object> market = this.market(((string)symbols[i]));
             conids.Add(this.safeString(market, "id", ""));
         }
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchTickers", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchTickers") ? this.options["fetchTickers"] : null));
         Int64? retries = this.safeInteger(options, "retries", 5);
         Int64? retryDelay = this.safeInteger(options, "retryDelay", 500);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "conids", String.Join(",", conids.ToArray()) },
-            { "fields", fields },
-        };
-        object response = new List<object>() {};
-        for (int i = 0; (i <= retries); i++)
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "conids", String.Join(",", conids) }, { "fields", fields } };
+        for (int i = 0; i <= ((int)(retries ?? 0L)); i++)
         {
-            response = ((object)await this.webapiGetV1ApiIserverMarketdataSnapshot(this.extend(request, parameters)));
-            if (this.ibkrSnapshotReady(response, readyFields))
+            List<object> response = await this.webapiGetV1ApiIserverMarketdataSnapshot(this.extend(request, parameters));
+            if ((this.ibkrSnapshotReady(response, readyFields) || ((i >= retries))))
             {
-                break;
+                return response;
             }
-            if ((i < retries))
-            {
-                await this.sleep(retryDelay);
-            }
+            await this.sleep(retryDelay);
         }
-        return response;
+        return new List<object>();
     }
 
-    public virtual bool ibkrSnapshotReady(object response, object readyFields = null)
+    public virtual bool ibkrSnapshotReady(IList<object> response, IList<object> fieldIds)
     {
-        int numItems = getArrayLength(response);
-        if ((numItems == 0))
+        Int64 numFields = (fieldIds).Count;
+        if (((response) is IList<object>))
         {
-            return false;
-        }
-        object fieldIds = ((readyFields == null)) ? new List<object>() {"31", "84", "86"} : readyFields;
-        for (int i = 0; i < getArrayLength(response); i++)
-        {
-            object item = getValue(response, i);
-            bool found = false;
-            for (int j = 0; j < getArrayLength(fieldIds); j++)
-            {
-                if ((this.safeString(item, getValue(fieldIds, j)) != null))
-                {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found)
+            Int64 numItems = (response).Count;
+            if ((numItems == 0L))
             {
                 return false;
             }
+            for (int i = 0; i < ((int)numItems); i++)
+            {
+                bool? found = false;
+                for (int j = 0; j < ((int)numFields); j++)
+                {
+                    if ((this.safeString(response[i], fieldIds[j]) != null))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!((found == true)))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
-        return true;
+        return false;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchBidsAsks
-     * @description fetches the bid and ask price and volume for multiple markets
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
-     * @param {string[]} symbols unified symbols of the markets to fetch the bids and asks for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.fields] comma-separated snapshot field ids, default '84,85,86,88'
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchBidsAsks
+    * @description fetches the bid and ask price and volume for multiple markets
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
+    * @param {string[]} symbols unified symbols of the markets to fetch the bids and asks for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.fields] comma-separated snapshot field ids, default '84,85,86,88'
+    * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Tickers> FetchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbols == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchBidsAsks() requires a symbols argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchBidsAsks() requires a symbols argument"));
         }
         await this.authenticate();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
-        string? fields = this.safeString(parameters, "fields", "84,85,86,88");
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        string fields = this.safeString(parameters, "fields", "84,85,86,88");
         Dictionary<string, object> query = this.omit(parameters, "fields");
-        object response = await this.ibkrFetchSnapshot(symbolsNormalized, fields, query, new List<object>() {"84", "86"});
+        List<object> response = await this.ibkrFetchSnapshot(symbolsNormalized, fields, new List<object>() { "84", "86" }, query);
         //
         //     [ { "84": "82836.00", "85": "0.00018171", "86": "82843.75", "88": "0.27167244", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -3268,20 +2320,20 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchLastPrices
-     * @description fetches the last price for multiple markets
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
-     * @param {string[]} symbols unified symbols of the markets to fetch the last prices for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [last price structures]{@link https://docs.ccxt.com/?id=last-price-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchLastPrices
+    * @description fetches the last price for multiple markets
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
+    * @param {string[]} symbols unified symbols of the markets to fetch the last prices for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [last price structures]{@link https://docs.ccxt.com/?id=last-price-structure}
+    */
     public async override Task<ccxt.LastPrices> FetchLastPrices(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbols == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchLastPrices() requires a symbols argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchLastPrices() requires a symbols argument"));
         }
         await this.authenticate();
         if ((this.markets == null))
@@ -3289,51 +2341,44 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        object response = await this.ibkrFetchSnapshot(symbolsNormalized, "31", parameters, new List<object>() {"31"});
+        List<object> response = await this.ibkrFetchSnapshot(symbolsNormalized, "31", new List<object>() { "31" }, parameters);
         //
         //     [ { "31": "82838.50", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
-        return ccxt.BaseExchange.ToLastPrices(this.parseLastPrices(response, symbolsNormalized));
+        return new ccxt.LastPrices(this.parseLastPrices(response, symbolsNormalized));
     }
 
-    public override object parseLastPrice(object entry, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseLastPrice(IDictionary<string, object> entry, IDictionary<string, object> market = null)
     {
-        string? marketId = this.safeString(entry, "conid");
+        string marketId = this.safeString(entry, "conid");
         Dictionary<string, object> resolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(entry, "_updated");
-        return new Dictionary<string, object>() {
-            { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "price", this.parseNumber(this.ibkrParseValue(this.safeString(entry, "31"))) },
-            { "side", null },
-            { "info", entry },
-        };
+        return new Dictionary<string, object>() { { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "price", this.parseNumber(this.ibkrParseValue(this.safeString(entry, "31"))) }, { "side", null }, { "info", entry } };
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMarkPrices
-     * @description fetches the mark price for multiple markets
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
-     * @param {string[]} symbols unified symbols of the markets to fetch the mark prices for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchMarkPrices
+    * @description fetches the mark price for multiple markets
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
+    * @param {string[]} symbols unified symbols of the markets to fetch the mark prices for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Tickers> FetchMarkPrices(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbols == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchMarkPrices() requires a symbols argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchMarkPrices() requires a symbols argument"));
         }
         await this.authenticate();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
-        object response = await this.ibkrFetchSnapshot(symbolsNormalized, "7635", parameters, new List<object>() {"7635"});
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        List<object> response = await this.ibkrFetchSnapshot(symbolsNormalized, "7635", new List<object>() { "7635" }, parameters);
         //
         //     [ { "7635": "82840.25", "conidEx": "479624278", "_updated": 1791449398940, "conid": 479624278 } ]
         //
@@ -3341,20 +2386,20 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOpenInterests
-     * @description retrieves the open interest of multiple futures or swap markets
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
-     * @param {string[]} symbols unified symbols of the markets to fetch the open interest for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchOpenInterests
+    * @description retrieves the open interest of multiple futures or swap markets
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-snapshot
+    * @param {string[]} symbols unified symbols of the markets to fetch the open interest for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
+    */
     public async override Task<ccxt.OpenInterests> FetchOpenInterests(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbols == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchOpenInterests() requires a symbols argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchOpenInterests() requires a symbols argument"));
         }
         await this.authenticate();
         if ((this.markets == null))
@@ -3362,53 +2407,46 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
+        for (int i = 0; i < (symbolsNormalized).Count; i++)
         {
-            Dictionary<string, object> market = this.market(symbolsNormalized[i]);
-            if (!(((market.ContainsKey("contract") ? market["contract"] : null) as bool?) == true))
+            Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
+            if (!(((market != null && market.ContainsKey("contract") ? market["contract"] : null) is true)))
             {
-                throw new BadRequest ((((this.id + " fetchOpenInterests() supports contract markets only, ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " is not a contract market")) ;
+                throw new BadRequest((((this.id + " fetchOpenInterests() supports contract markets only, ") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + " is not a contract market"));
             }
         }
         // 7697 futures open interest, 7638 option open interest, 31 last price for the open interest value
-        object response = await this.ibkrFetchSnapshot(symbolsNormalized, "31,7697,7638", parameters, new List<object>() {"7697", "7638"});
+        List<object> response = await this.ibkrFetchSnapshot(symbolsNormalized, "31,7697,7638", new List<object>() { "7697", "7638" }, parameters);
         //
         //     [ { "31": "82838.50", "7697": "12345", "conidEx": "770561201", "_updated": 1791449398940, "conid": 770561201 } ]
         //
-        return ccxt.BaseExchange.ToOpenInterests(this.parseOpenInterests(response, symbolsNormalized));
+        return new ccxt.OpenInterests(this.parseOpenInterests(response, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
     {
-        string? marketId = this.safeString(interest, "conid");
+        string marketId = this.safeString(interest, "conid");
         Dictionary<string, object> resolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(interest, "_updated");
-        string? openInterest = this.ibkrParseValue(this.safeString2(interest, "7697", "7638"));
-        string? last = this.ibkrParseValue(this.safeString(interest, "31"));
-        string? contractSize = this.safeString(resolved, "contractSize");
-        string? openInterestValue = null;
-        if (((openInterest != null)) && ((last != null)) && ((contractSize != null)))
+        string openInterest = this.ibkrParseValue(this.safeString2(interest, "7697", "7638"));
+        string last = this.ibkrParseValue(this.safeString(interest, "31"));
+        string contractSize = this.safeString(resolved, "contractSize");
+        string openInterestValue = null;
+        if (((((openInterest != null)) && ((last != null))) && ((contractSize != null))))
         {
             openInterestValue = Precise.stringMul(Precise.stringMul(openInterest, contractSize), last);
         }
-        return this.safeOpenInterest(new Dictionary<string, object>() {
-            { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) },
-            { "openInterestAmount", this.parseNumber(openInterest) },
-            { "openInterestValue", this.parseNumber(openInterestValue) },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "info", interest },
-        }, resolved);
+        return this.safeOpenInterest(new Dictionary<string, object>() { { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) }, { "openInterestAmount", this.parseNumber(openInterest) }, { "openInterestValue", this.parseNumber(openInterestValue) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "info", interest } }, resolved);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchStatus
-     * @description the status of the brokerage session, 'ok' when authenticated and connected
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchStatus
+    * @description the status of the brokerage session, 'ok' when authenticated and connected
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-brokerage-status
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+    */
     public async override Task<ccxt.Status> FetchStatus(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3427,109 +2465,82 @@ public partial class interactivebrokers : Exchange
         //
         bool? authenticated = this.safeBool(response, "authenticated", false);
         bool? connected = this.safeBool(response, "connected", false);
-        string status = ((authenticated == true) && (connected == true)) ? "ok" : "error";
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        string status = (((((authenticated == true) && (connected == true)))) ? "ok" : "error");
+        return new ccxt.Status(new Dictionary<string, object>() { { "status", status }, { "updated", null }, { "eta", null }, { "url", null }, { "info", response } });
     }
 
-    public virtual string? ibkrParseValue(object value)
+    public virtual string ibkrParseValue(string value)
     {
         // snapshot values are formatted strings: "C82838.50" (prior close), "H1.2" (halted), "+1.04", "1.5%", "1M", "1,234", "$11,000K" (bond sizes, the principal amount)
-        if (((value == null)) || ((value is "")) || ((value is "N/A")))
+        if (((((value == null)) || ((value == ""))) || ((value == "N/A"))))
         {
             return null;
         }
-        List<object> valueParts = ((string)value).Split(new [] {","}, StringSplitOptions.None).ToList<object>();
-        string? result = String.Join("", valueParts.ToArray());
-        if (result.StartsWith("C") || result.StartsWith("H") || result.StartsWith("+") || result.StartsWith("$"))
+        List<object> valueParts = new List<object>((value).Split(new string[] { "," }, StringSplitOptions.None));
+        string result = String.Join("", valueParts);
+        if (((((result).StartsWith("C") || (result).StartsWith("H")) || (result).StartsWith("+")) || (result).StartsWith("$")))
         {
             result = ((result == null) ? null : result.Substring(Math.Min(1, result.Length)));
         }
-        if (result.EndsWith("%"))
+        if ((result).EndsWith("%"))
         {
-            result = ((result == null) ? null : result.Substring(0, Math.Max(Math.Min(((result.Length - 1) < 0 ? result.Length + ((result.Length - 1)) : (result.Length - 1)), result.Length), 0)));
+            result = ((result != null && (((int)((result).Length - 1L))) is var _se15) ? result.Substring(0, Math.Max(Math.Min((_se15 < 0 ? result.Length + _se15 : _se15), result.Length), 0)) : null);
         }
-        string? multiplier = null;
-        if (result.EndsWith("K"))
+        string multiplier = null;
+        if ((result).EndsWith("K"))
         {
             multiplier = "1000";
-        } else if (result.EndsWith("M"))
+        }
+        else if ((result).EndsWith("M"))
         {
             multiplier = "1000000";
-        } else if (result.EndsWith("B"))
+        }
+        else if ((result).EndsWith("B"))
         {
             multiplier = "1000000000";
         }
         if ((multiplier != null))
         {
-            string? scaled = Precise.stringMul(((result == null) ? null : result.Substring(0, Math.Max(Math.Min(((result.Length - 1) < 0 ? result.Length + ((result.Length - 1)) : (result.Length - 1)), result.Length), 0))), multiplier);
-            if ((scaled == null))
-            {
-                return null;
-            }
-            result = scaled;
+            return Precise.stringMul(((result != null && (((int)((result).Length - 1L))) is var _se16) ? result.Substring(0, Math.Max(Math.Min((_se16 < 0 ? result.Length + _se16 : _se16), result.Length), 0)) : null), multiplier);
         }
-        if (result == "")
+        if ((result == ""))
         {
             return null;
         }
         return result;
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
-        string? marketId = this.safeString(ticker, "conid");
+        string marketId = this.safeString(ticker, "conid");
         Dictionary<string, object> resolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(ticker, "_updated");
-        object last = this.ibkrParseValue(this.safeString(ticker, "7296")); // 31 might contain symbol
+        string last = this.ibkrParseValue(this.safeString(ticker, "7296"));
         if ((last == null))
         {
             // if precise fields are not provided, use generic "last price" field
             last = this.ibkrParseValue(this.safeString(ticker, "31"));
         }
-        return this.safeTicker(new Dictionary<string, object>() {
-            { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "high", this.ibkrParseValue(this.safeString(ticker, "70")) },
-            { "low", this.ibkrParseValue(this.safeString(ticker, "71")) },
-            { "bid", this.ibkrParseValue(this.safeString(ticker, "84")) },
-            { "bidVolume", this.ibkrParseValue(this.safeString(ticker, "88")) },
-            { "ask", this.ibkrParseValue(this.safeString(ticker, "86")) },
-            { "askVolume", this.ibkrParseValue(this.safeString(ticker, "85")) },
-            { "vwap", null },
-            { "open", this.ibkrParseValue(this.safeString(ticker, "7295")) },
-            { "close", last },
-            { "last", last },
-            { "previousClose", this.ibkrParseValue(this.safeString(ticker, "7741")) },
-            { "change", this.ibkrParseValue(this.safeString(ticker, "82")) },
-            { "percentage", this.ibkrParseValue(this.safeString(ticker, "83")) },
-            { "average", null },
-            { "baseVolume", this.ibkrParseValue(this.safeString(ticker, "7762")) },
-            { "quoteVolume", null },
-            { "markPrice", this.ibkrParseValue(this.safeString(ticker, "7635")) },
-            { "indexPrice", null },
-            { "info", ticker },
-        }, resolved);
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", this.ibkrParseValue(this.safeString(ticker, "70")) }, { "low", this.ibkrParseValue(this.safeString(ticker, "71")) }, { "bid", this.ibkrParseValue(this.safeString(ticker, "84")) }, { "bidVolume", this.ibkrParseValue(this.safeString(ticker, "88")) }, { "ask", this.ibkrParseValue(this.safeString(ticker, "86")) }, { "askVolume", this.ibkrParseValue(this.safeString(ticker, "85")) }, { "vwap", null }, { "open", this.ibkrParseValue(this.safeString(ticker, "7295")) }, { "close", last }, { "last", last }, { "previousClose", this.ibkrParseValue(this.safeString(ticker, "7741")) }, { "change", this.ibkrParseValue(this.safeString(ticker, "82")) }, { "percentage", this.ibkrParseValue(this.safeString(ticker, "83")) }, { "average", null }, { "baseVolume", this.ibkrParseValue(this.safeString(ticker, "7762")) }, { "quoteVolume", null }, { "markPrice", this.ibkrParseValue(this.safeString(ticker, "7635")) }, { "indexPrice", null }, { "info", ticker } }, resolved);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-history
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch, max 1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.outsideRth] include data outside regular trading hours
-     * @param {string} [params.source] 'Last', 'Bid_Ask' or 'Midpoint'
-     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-     */
+    * @method
+    * @name interactivebrokers#fetchOHLCV
+    * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-market-data/get-md-history
+    * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+    * @param {string} timeframe the length of time each candle represents
+    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [limit] the maximum amount of candles to fetch, max 1000
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.outsideRth] include data outside regular trading hours
+    * @param {string} [params.source] 'Last', 'Bid_Ask' or 'Midpoint'
+    * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+    */
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        string timeframeVar = timeframe;
-        timeframeVar ??= "1m";
+        timeframe ??= "1m";
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
         if ((this.markets == null))
@@ -3537,22 +2548,34 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Int64? maxLimit = this.safeInteger(this.safeDict(this.options, "fetchOHLCV", new Dictionary<string, object>() {}), "limit", 1000);
-        object requestLimit = ((limit == null)) ? maxLimit : mathMin(limit, maxLimit);
-        int duration = this.parseTimeframe(timeframeVar);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "conid", (market.ContainsKey("id") ? market["id"] : null) },
-            { "bar", this.safeString(this.timeframes, timeframeVar, timeframeVar) },
-        };
+        Int64? maxLimit = 1000L;
+        Int64? configuredLimit = this.safeInteger((this.options != null && this.options.ContainsKey("fetchOHLCV") ? this.options["fetchOHLCV"] : null), "limit");
+        if ((configuredLimit != null))
+        {
+            maxLimit = configuredLimit;
+        }
+        Int64? requestLimit = maxLimit;
+        if ((limit != null))
+        {
+            requestLimit = Math.Min((limit ?? 0L), (maxLimit ?? 0L));
+        }
+        Int64 duration = this.parseTimeframe(timeframe);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "conid", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "bar", this.safeString(this.timeframes, timeframe, timeframe) } };
         if ((since != null))
         {
             // startTime is exclusive, the first returned bar opens strictly after it, so the request starts one bar earlier
             // and the extra leading bar is removed by filterBySinceLimit in parseOHLCVs
-            request["startTime"] = this.ibkrFormatTime((since - (duration * 1000L)));
-            request["direction"] = "1"; // forward from startTime, by default startTime is the end of the range
-            requestLimit = mathMin(add(requestLimit, 1), maxLimit);
+            request["startTime"] = this.ibkrFormatTime(((since ?? 0L) - (duration * 1000L)));
+            request["direction"] = "1";
+            if ((limit != null))
+            {
+                if ((limit < maxLimit))
+                {
+                    requestLimit = ((limit ?? 0L) + 1L);
+                }
+            }
         }
-        request["period"] = this.ibkrPeriod(duration, requestLimit);
+        request["period"] = this.ibkrPeriod(duration, (requestLimit ?? 0L));
         Dictionary<string, object> response = await this.webapiGetV1ApiIserverMarketdataHistory(this.extend(request, parameters));
         //
         //     {
@@ -3565,87 +2588,92 @@ public partial class interactivebrokers : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(data, market,timeframeVar, since, limit));
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(data, market, timeframe, since, limit));
     }
 
-    public virtual string? ibkrPeriod(object duration, object limit)
+    public virtual string ibkrPeriod(Int64 duration, Int64 limit)
     {
         // duration of one bar in seconds, the period is expressed in the largest fitting unit
-        object total = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(duration, limit);
-        if (isLessThan(duration, 3600))
+        Int64 total = (duration * limit);
+        if ((duration < 3600L))
         {
-            return (this.numberToString(this.parseToInt(divide(total, 60))) + "min");
-        } else if (isLessThan(duration, 86400))
+            return (this.numberToString(this.parseToInt((((double)total) / 60.0))) + "min");
+        }
+        else if ((duration < 86400L))
         {
-            return (this.numberToString(this.parseToInt(divide(total, 3600))) + "h");
-        } else if (isLessThan(duration, 604800))
+            return (this.numberToString(this.parseToInt((((double)total) / 3600.0))) + "h");
+        }
+        else if ((duration < 604800L))
         {
-            return (this.numberToString(this.parseToInt(divide(total, 86400))) + "d");
-        } else if (isLessThan(duration, 2592000))
+            return (this.numberToString(this.parseToInt((((double)total) / 86400.0))) + "d");
+        }
+        else if ((duration < 2592000L))
         {
-            return (this.numberToString(this.parseToInt(divide(total, 604800))) + "w");
+            return (this.numberToString(this.parseToInt((((double)total) / 604800.0))) + "w");
         }
         // monthly bars, long month periods (e.g. "1000m") are rejected with "Chart data unavailable", so they are expressed in years
-        Int64? months = this.parseToInt(divide(total, 2592000));
-        if ((months == null || months <= 12))
+        Int64 months = this.parseToInt((((double)total) / 2592000.0));
+        if ((months <= 12L))
         {
             return (this.numberToString(months) + "m");
         }
-        object years = mathMin(this.parseToInt(((double?)((months + 11)) / 12)), 15); // 15y is the documented maximum period
+        Int64 years = Math.Min(this.parseToInt(((((double)(months + 11L))) / 12.0)), 15L);
         return (this.numberToString(years) + "y");
     }
 
-    public virtual string? ibkrFormatTime(object timestamp)
+    public virtual string ibkrFormatTime(Int64 timestamp)
     {
         // YYYYMMDD-hh:mm:ss in UTC
-        string iso = ((string)this.iso8601(timestamp));
-        return ((this.yyyymmdd(timestamp, "") + "-") + ((iso == null) ? null : iso.Substring(Math.Min(11, iso.Length), Math.Min(19, iso.Length) - Math.Min(11, iso.Length))));
+        string iso = this.iso8601(timestamp);
+        return ((this.yyyymmdd(timestamp, "") + "-") + ((iso == null) ? null : iso.Substring(Math.Min(11, iso.Length), Math.Max(0, Math.Min(19, iso.Length) - Math.Min(11, iso.Length)))));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
-        return new List<object> {this.safeInteger(ohlcv, "t"), this.safeNumber(ohlcv, "o"), this.safeNumber(ohlcv, "h"), this.safeNumber(ohlcv, "l"), this.safeNumber(ohlcv, "c"), this.safeNumber(ohlcv, "v")};
+        return new List<object>() { this.safeInteger(ohlcv, "t"), this.safeNumber(ohlcv, "o"), this.safeNumber(ohlcv, "h"), this.safeNumber(ohlcv, "l"), this.safeNumber(ohlcv, "c"), this.safeNumber(ohlcv, "v") };
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchAccounts
-     * @description fetch all the accounts associated with a profile
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
-     * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchAccounts
+    * @description fetch all the accounts associated with a profile
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
+    * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
+    */
     public async override Task<List<ccxt.Account>> FetchAccounts(IDictionary<string, object> parameters = null)
     {
-        // as required by IBKR, iserver/accounts must be called at least once before any other trading endpoint
         parameters ??= new Dictionary<string, object>();
-        List<object> portfolioAccounts = ((List<object>)await this.fetchPortfolioAccounts(parameters));
-        List<object> accountIds = new List<object>(((IDictionary<string,object>)this.indexBy(portfolioAccounts, "accountId")).Keys);
-        int length = accountIds.Count;
-        if ((length == 0))
+        // as required by IBKR, iserver/accounts must be called at least once before any other trading endpoint
+        List<object> portfolioAccounts = await this.fetchPortfolioAccounts(parameters);
+        Dictionary<string, object> accountsById = this.indexBy(portfolioAccounts, "accountId");
+        List<object> accountIds = new List<object>(accountsById.Keys);
+        Int64 length = (accountIds).Count;
+        if ((length == 0L))
         {
-            throw new ExchangeError ("No tradingaccount IDs found for the user") ;
+            throw new ExchangeError("No tradingaccount IDs found for the user");
         }
         if ((this.safeString(this.options, "accountId") == null))
         {
-            if ((length == 1))
+            if ((length == 1L))
             {
-                this.options["accountId"] = (accountIds != null && 0 < accountIds.Count ? accountIds[0] : null);
-            } else
+                this.options["accountId"] = accountIds[0];
+            }
+            else
             {
-                throw new ExchangeError (("Multiple account IDs found, please set .options[\"accountId\"] to desired one from: " + String.Join(", ", accountIds.ToArray()))) ;
+                throw new ExchangeError(("Multiple account IDs found, please set .options[\"accountId\"] to desired one from: " + String.Join(", ", accountIds)));
             }
         }
-        List<object> accounts = new List<object>() {};
-        for (int i = 0; i < (portfolioAccounts?.Count ?? 0); i++)
+        List<ccxt.Account> accounts = new List<ccxt.Account>();
+        for (int i = 0; i < (portfolioAccounts).Count; i++)
         {
-            accounts.Add(this.parseAccount(portfolioAccounts[i]));
+            accounts.Add(new ccxt.Account(this.parseAccount(this.extend(new Dictionary<string, object>() {}, portfolioAccounts[i]))));
         }
-        return ccxt.BaseExchange.ToAccountList(accounts);
+        return accounts;
     }
 
-    public override object parseAccount(object account)
+    public override Dictionary<string, object> parseAccount(IDictionary<string, object> account)
     {
         //
         //     {
@@ -3662,26 +2690,20 @@ public partial class interactivebrokers : Exchange
         //         ...
         //     }
         //
-        string? currencyId = this.safeString(account, "currency");
-        return new Dictionary<string, object>() {
-            { "id", this.safeString2(account, "accountId", "id") },
-            { "type", this.safeStringLower(account, "type") },
-            { "code", this.safeCurrencyCode(currencyId) },
-            { "info", account },
-            { "name", this.safeString(account, "accountTitle") },
-        };
+        string currencyId = this.safeString(account, "currency");
+        return new Dictionary<string, object>() { { "id", this.safeString2(account, "accountId", "id") }, { "type", this.safeStringLower(account, "type") }, { "code", this.safeCurrencyCode(currencyId) }, { "info", account }, { "name", this.safeString(account, "accountTitle") } };
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchServiceAccounts
-     * @description fetch the accounts the user has trading access to, must be called before modifying an order or querying open orders
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/get-brokerage-accounts
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} the raw response from the exchange
-     */
-    public async virtual Task<object> fetchServiceAccounts(IDictionary<string, object>? parameters = null)
+    * @method
+    * @name interactivebrokers#fetchServiceAccounts
+    * @description fetch the accounts the user has trading access to, must be called before modifying an order or querying open orders
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/get-brokerage-accounts
+    * @ignore
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} the raw response from the exchange
+    */
+    public async virtual Task<Dictionary<string, object>> fetchServiceAccounts(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.webapiGetV1ApiIserverAccounts(parameters);
@@ -3762,54 +2784,86 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchPortfolioAccounts
-     * @description fetch the accounts for which the user can view position and account information
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-subaccounts
-     * @ignore
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
-     * @returns {object[]} the raw response from the exchange
-     */
-    public async virtual Task<object> fetchPortfolioAccounts(object parameters = null)
+    * @method
+    * @name interactivebrokers#fetchPortfolioAccounts
+    * @description fetch the accounts for which the user can view position and account information
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-accounts
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-all-subaccounts
+    * @ignore
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
+    * @returns {object[]} the raw response from the exchange
+    */
+    public async virtual Task<List<object>> fetchPortfolioAccounts(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
-        IList<object> methodqueryVariable = (IList<object>)this.handleOptionAndParams(parameters, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts");
-        var method = methodqueryVariable[0];
-        IDictionary<string, object> query = ((IDictionary<string, object>)methodqueryVariable[1]);
-        List<object> response = null;
-        if ((method is "privateGetPortfolioSubaccounts"))
+        IList<object> _tuple17 = this.handleOptionAndParams(parameters, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts");
+        string method = ((string)_tuple17[0]);
+        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple17[1]);
+        if ((method == "privateGetPortfolioSubaccounts"))
         {
-            response = await this.webapiGetV1ApiPortfolioSubaccounts(query);
-        } else
-        {
-            response = await this.webapiGetV1ApiPortfolioAccounts(query);
+            List<object> subaccounts = await this.webapiGetV1ApiPortfolioSubaccounts(query);
+            return subaccounts;
         }
+        List<object> response = await this.webapiGetV1ApiPortfolioAccounts(query);
+        //
+        //    [
+        //        {
+        //            "id": "U3448646",
+        //            "PrepaidCrypto-Z": false,
+        //            "PrepaidCrypto-P": true,
+        //            "brokerageAccess": true,
+        //            "accountId": "U3448646",
+        //            "accountVan": "U3448646",
+        //            "accountTitle": "Toma Todua",
+        //            "displayName": "Toma Todua",
+        //            "accountAlias": null,
+        //            "accountStatus": 1646607600000,
+        //            "currency": "USD",
+        //            "type": "INDIVIDUAL",
+        //            "tradingType": "STKNOPT",
+        //            "businessType": "INDEPENDENT",
+        //            "category": "",
+        //            "ibEntity": "IBLLC-US",
+        //            "faclient": false,
+        //            "clearingStatus": "O",
+        //            "covestor": false,
+        //            "noClientTrading": false,
+        //            "trackVirtualFXPortfolio": true,
+        //            "acctCustType": "INDIVIDUAL",
+        //            "parent": {
+        //                "mmc": [],
+        //                "accountId": "",
+        //                "isMParent": false,
+        //                "isMChild": false,
+        //                "isMultiplex": false
+        //            },
+        //            "desc": "U3448646"
+        //        }
+        //    ]
+        //
         return response;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#switchToAccount
-     * @description switch the active account (for users with multiple accounts)
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/set-active-account
-     * @ignore
-     * @param {string} accountId the account id to switch to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} the raw response from the exchange
-     */
-    public async virtual Task<object> switchToAccount(string accountId, IDictionary<string, object>? parameters = null)
+    * @method
+    * @name interactivebrokers#switchToAccount
+    * @description switch the active account (for users with multiple accounts)
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-accounts/set-active-account
+    * @ignore
+    * @param {string} accountId the account id to switch to
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} the raw response from the exchange
+    */
+    public async virtual Task<Dictionary<string, object>> switchToAccount(string accountId, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((accountId == null))
         {
-            throw new ArgumentsRequired ((this.id + " switchToAccount() requires an accountId argument")) ;
+            throw new ArgumentsRequired((this.id + " switchToAccount() requires an accountId argument"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "acctId", accountId },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "acctId", accountId } };
         await this.authenticate();
         Dictionary<string, object> response = await this.webapiPostV1ApiIserverAccount(this.extend(request, parameters));
         //
@@ -3825,26 +2879,26 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#createOrder
-     * @description create a trade order, order reply prompts are confirmed automatically when options.createOrder.autoConfirmOrderReplies is true
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/submit-new-order
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/confirm-order-reply
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.triggerPrice] the stop price, creates a STP (market) or STP LMT (limit) order
-     * @param {float} [params.trailingAmount] the trailing offset in quote currency, creates a TRAIL or TRAILLMT order
-     * @param {float} [params.trailingPercent] the trailing offset in percent, creates a TRAIL or TRAILLMT order
-     * @param {string} [params.timeInForce] 'DAY', 'IOC', 'GTC', 'OPG' or 'PAX'
-     * @param {string} [params.clientOrderId] a unique id for the order, sent as cOID
-     * @param {boolean} [params.outsideRTH] allow the order to execute outside regular trading hours
-     * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#createOrder
+    * @description create a trade order, order reply prompts are confirmed automatically when options.createOrder.autoConfirmOrderReplies is true
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/submit-new-order
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/confirm-order-reply
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market' or 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {float} [params.triggerPrice] the stop price, creates a STP (market) or STP LMT (limit) order
+    * @param {float} [params.trailingAmount] the trailing offset in quote currency, creates a TRAIL or TRAILLMT order
+    * @param {float} [params.trailingPercent] the trailing offset in percent, creates a TRAIL or TRAILLMT order
+    * @param {string} [params.timeInForce] 'DAY', 'IOC', 'GTC', 'OPG' or 'PAX'
+    * @param {string} [params.clientOrderId] a unique id for the order, sent as cOID
+    * @param {boolean} [params.outsideRTH] allow the order to execute outside regular trading hours
+    * @param {string} [params.accountId] the account id, defaults to options["accountId"]
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3854,24 +2908,20 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        var accountIdparamsWithoutAccoundIdVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdparamsWithoutAccoundIdVariable)[0];
-        var paramsWithoutAccoundId = ((IList<object>) accountIdparamsWithoutAccoundIdVariable)[1];
+        IList<object> _tuple18 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple18[0]);
+        IDictionary<string, object> paramsWithoutAccoundId = ((IDictionary<string, object>)_tuple18[1]);
         Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
         orderRequest["acctId"] = accountId;
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "accountId", accountId },
-            { "orders", new List<object>() {orderRequest} },
-        };
-        object response = await this.webapiPostV1ApiIserverAccountAccountIdOrders(request);
-        object result = await this.ibkrHandleOrderReplies(response, "createOrder");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "orders", new List<object>() { orderRequest } } };
+        IDictionary<string, object> result = await this.ibkrHandleOrderReplies(await this.webapiPostV1ApiIserverAccountAccountIdOrders(request), "createOrder");
         //
         //     [ { "order_id": "1370093239", "order_status": "PreSubmitted", "encrypt_message": "1" } ]
         //
         return this.parseOrder(result, market);
     }
 
-    public async virtual Task<object> createTestOrder(string symbol, object type, object side, object amount, object price = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, object>> createTestOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
@@ -3879,15 +2929,12 @@ public partial class interactivebrokers : Exchange
         {
             await this.loadMarkets();
         }
-        var accountIdparamsWithoutAccoundIdVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdparamsWithoutAccoundIdVariable)[0];
-        var paramsWithoutAccoundId = ((IList<object>) accountIdparamsWithoutAccoundIdVariable)[1];
+        IList<object> _tuple19 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple19[0]);
+        IDictionary<string, object> paramsWithoutAccoundId = ((IDictionary<string, object>)_tuple19[1]);
         Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
         orderRequest["acctId"] = accountId;
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "accountId", accountId },
-            { "orders", new List<object>() {orderRequest} },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "orders", new List<object>() { orderRequest } } };
         Dictionary<string, object> previewResponse = await this.webapiPostV1ApiIserverAccountAccountIdOrdersWhatif(request);
         //
         //     {
@@ -3904,48 +2951,46 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#createOrderRequest
-     * @description builds a single order ticket for createOrder and editOrder
-     * @ignore
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} the order ticket
-     */
-    public virtual Dictionary<string, object> createOrderRequest(object symbol, object type, object side, object amount, object price = null, object parameters = null)
+    * @method
+    * @name interactivebrokers#createOrderRequest
+    * @description builds a single order ticket for createOrder and editOrder
+    * @ignore
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market' or 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} the order ticket
+    */
+    public virtual Dictionary<string, object> createOrderRequest(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> market = this.market(symbol);
-        bool isMarket = ((type is "market"));
-        string? triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        string? trailingAmount = this.safeString(parameters, "trailingAmount");
-        string? trailingPercent = this.safeString(parameters, "trailingPercent");
-        string? clientOrderId = this.safeString2(parameters, "clientOrderId", "cOID");
-        string? assetClass = this.safeString((market.ContainsKey("info") ? market["info"] : null), "assetClass");
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "conid", this.parseToInt((market.ContainsKey("id") ? market["id"] : null)) },
-            { "side", ((string)side).ToUpper() },
-        };
+        bool isMarket = ((type == "market"));
+        string triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
+        string trailingAmount = this.safeString(parameters, "trailingAmount");
+        string trailingPercent = this.safeString(parameters, "trailingPercent");
+        string clientOrderId = this.safeString2(parameters, "clientOrderId", "cOID");
+        string assetClass = this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "assetClass");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "conid", this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)) }, { "side", (side).ToUpper() } };
         // a market order with params['cost'] is sent by cost (cashQty) without a quantity
-        string? cost = this.safeString2(parameters, "cost", "cashQty");
-        bool isMarketByCost = isMarket && ((cost != null));
-        if (!isMarketByCost)
+        string cost = this.safeString2(parameters, "cost", "cashQty");
+        bool isMarketByCost = (isMarket && ((cost != null)));
+        if (!(isMarketByCost))
         {
             request["quantity"] = this.parseNumber(this.amountToPrecision(symbol, amount));
         }
-        string? orderType = null;
-        if (((trailingAmount != null)) || ((trailingPercent != null)))
+        string orderType = null;
+        if ((((trailingAmount != null)) || ((trailingPercent != null))))
         {
-            orderType = isMarket ? "TRAIL" : "TRAILLMT";
+            orderType = ((isMarket) ? "TRAIL" : "TRAILLMT");
             if ((trailingPercent != null))
             {
                 request["trailingType"] = "%";
                 request["trailingAmt"] = this.parseNumber(trailingPercent);
-            } else
+            }
+            else
             {
                 request["trailingType"] = "amt";
                 request["trailingAmt"] = this.parseNumber(this.priceToPrecision(symbol, trailingAmount));
@@ -3954,84 +2999,85 @@ public partial class interactivebrokers : Exchange
             {
                 request["auxPrice"] = this.parseNumber(this.priceToPrecision(symbol, triggerPrice));
             }
-            if (!isMarket)
+            if (!(isMarket))
             {
                 request["price"] = this.parseNumber(this.priceToPrecision(symbol, price));
             }
-        } else if ((triggerPrice != null))
+        }
+        else if ((triggerPrice != null))
         {
             if (isMarket)
             {
                 orderType = "STP";
                 request["price"] = this.parseNumber(this.priceToPrecision(symbol, triggerPrice));
-            } else
+            }
+            else
             {
                 orderType = "STP LMT";
                 request["price"] = this.parseNumber(this.priceToPrecision(symbol, price));
                 request["auxPrice"] = this.parseNumber(this.priceToPrecision(symbol, triggerPrice));
             }
-        } else if (isMarket)
+        }
+        else if (isMarket)
         {
             orderType = "MKT";
             if (isMarketByCost)
             {
                 request["cashQty"] = this.parseNumber(this.priceToPrecision(symbol, cost));
-            } else if ((side is "buy"))
-            {
-                throw new InvalidOrder ((this.id + " createOrder() requires params[\"cost\"] for market buy orders")) ;
             }
-        } else
+            else if ((side == "buy"))
+            {
+                throw new InvalidOrder((this.id + " createOrder() requires params[\"cost\"] for market buy orders"));
+            }
+        }
+        else
         {
             orderType = "LMT";
             request["price"] = this.parseNumber(this.priceToPrecision(symbol, price));
         }
         request["orderType"] = orderType;
         string defaultTimeInForce = "DAY";
-        if (assetClass == "CRYPTO")
+        if ((assetClass == "CRYPTO"))
         {
-            defaultTimeInForce = isMarket ? "IOC" : "GTC";
+            defaultTimeInForce = ((isMarket) ? "IOC" : "GTC");
         }
-        string? timeInForce = this.safeStringUpper2(parameters, "timeInForce", "tif", defaultTimeInForce);
+        string timeInForce = this.safeStringUpper2(parameters, "timeInForce", "tif", defaultTimeInForce);
         request["tif"] = timeInForce;
         if ((clientOrderId == null))
         {
             clientOrderId = ("ccxt" + this.uuid22());
         }
         request["cOID"] = clientOrderId;
-        IDictionary<string, object> query = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"triggerPrice", "stopPrice", "trailingAmount", "trailingPercent", "clientOrderId", "cOID", "timeInForce", "tif", "cost", "cashQty"}));
-        Dictionary<string, object> orderTicket = this.extend(request, query); // typed local, so the go transpiler returns a dict
-        return orderTicket;
+        Dictionary<string, object> query = this.omit(parameters, new List<object>() { "triggerPrice", "stopPrice", "trailingAmount", "trailingPercent", "clientOrderId", "cOID", "timeInForce", "tif", "cost", "cashQty" });
+        List<object> queryKeys = new List<object>(query.Keys);
+        for (int i = 0; i < (queryKeys).Count; i++)
+        {
+            string key = ((string)queryKeys[i]);
+            request[key] = (query != null && key != null && query.ContainsKey(key) ? query[key] : null);
+        }
+        return request;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrHandleOrderReplies
-     * @description confirms order reply prompts until the order is accepted, or throws InvalidOrder when options.createOrder.autoConfirmOrderReplies is false
-     * @ignore
-     * @param {object} response the order submission response
-     * @param {string} methodName the calling method name
-     * @returns {object} the accepted order entry
-     */
-    public async virtual Task<object> ibkrHandleOrderReplies(object response, string methodName)
+    * @method
+    * @name interactivebrokers#ibkrHandleOrderReplies
+    * @description confirms order reply prompts until the order is accepted, or throws InvalidOrder when options.createOrder.autoConfirmOrderReplies is false
+    * @ignore
+    * @param {object} response the order submission response
+    * @param {string} methodName the calling method name
+    * @returns {object} the accepted order entry
+    */
+    public async virtual Task<IDictionary<string, object>> ibkrHandleOrderReplies(object response, string methodName)
     {
-        IDictionary<string, object> options = this.safeDict(this.options, "createOrder", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("createOrder") ? this.options["createOrder"] : null));
         bool? autoConfirm = this.safeBool(options, "autoConfirmOrderReplies", true);
         Int64? maxReplies = this.safeInteger(options, "maxReplies", 10);
+        string errorPrefix = (((this.id + " ") + methodName) + "() ");
         object current = response;
-        for (int i = 0; (i <= maxReplies); i++)
+        for (int i = 0; i <= ((int)(maxReplies ?? 0L)); i++)
         {
-            if (!((current is IList<object>) || (current.GetType().IsGenericType && current.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-            {
-                //
-                // advanced order reject
-                //
-                //     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
-                //
-                string? text = this.safeString(current, "text");
-                throw new InvalidOrder (((((this.id + " ") + methodName) + "() rejected: ") + text)) ;
-            }
-            IDictionary<string, object> first = this.safeDict(current, 0, new Dictionary<string, object>() {});
-            string? orderId = this.safeString2(first, "order_id", "orderId");
+            IDictionary<string, object> first = this.ibkrParseOrderReply(current, errorPrefix);
+            string orderId = this.safeString2(first, "order_id", "orderId");
             if ((orderId != null))
             {
                 return first;
@@ -4041,46 +3087,62 @@ public partial class interactivebrokers : Exchange
             //
             //     [ { "id": "99097238-...", "isSuppressed": false, "message": [ "You are submitting an order without market data..." ], "messageIds": [ "o354" ] } ]
             //
-            string? replyId = this.safeString(first, "id");
-            List<object> messages = this.safeList(first, "message", new List<object>() {});
-            string message = String.Join(" ", messages.ToArray());
+            string replyId = this.safeString(first, "id");
+            List<object> messages = this.safeStringList(first, new List<object>() { "message" });
+            string message = "";
+            if ((messages != null))
+            {
+                message = String.Join(" ", messages);
+            }
             if ((replyId == null))
             {
-                throw new InvalidOrder (((((this.id + " ") + methodName) + "() unexpected response: ") + this.json(current))) ;
+                throw new InvalidOrder(((errorPrefix + "unexpected response: ") + this.json(current)));
             }
-            if (autoConfirm != true)
+            if (!((autoConfirm == true)))
             {
-                throw new InvalidOrder ((string)((((((this.id + " ") + methodName) + "() requires confirmation (reply id ") + replyId) + "): ") + message)) ;
+                throw new InvalidOrder(((((errorPrefix + "requires confirmation (reply id ") + replyId) + "): ") + message));
             }
-            Dictionary<string, object> replyRequest = new Dictionary<string, object>() {
-                { "replyId", replyId },
-                { "confirmed", true },
-            };
+            Dictionary<string, object> replyRequest = new Dictionary<string, object>() { { "replyId", replyId }, { "confirmed", true } };
             current = await this.webapiPostV1ApiIserverReplyReplyId(replyRequest);
         }
-        throw new InvalidOrder ((((this.id + " ") + methodName) + "() exceeded options.createOrder.maxReplies order reply confirmations")) ;
+        throw new InvalidOrder((errorPrefix + "exceeded options.createOrder.maxReplies order reply confirmations"));
+    }
+
+    public virtual IDictionary<string, object> ibkrParseOrderReply(object response, string errorPrefix)
+    {
+        if (!(((response) is IList<object>)))
+        {
+            //
+            // advanced order reject
+            //
+            //     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
+            //
+            string text = this.safeString(response, "text", "");
+            throw new InvalidOrder(((errorPrefix + "rejected: ") + text));
+        }
+        return this.safeDict(response, 0, new Dictionary<string, object>() {});
     }
 
     /**
-     * @method
-     * @name interactivebrokers#editOrder
-     * @description edit a trade order
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/modify-open-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} [amount] how much of the currency you want to trade in units of the base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint, see createOrder
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#editOrder
+    * @description edit a trade order
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/modify-open-order
+    * @param {string} id order id
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market' or 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} [amount] how much of the currency you want to trade in units of the base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint, see createOrder
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((amount == null))
         {
-            throw new ArgumentsRequired ((this.id + " editOrder() requires an amount argument")) ;
+            throw new ArgumentsRequired((this.id + " editOrder() requires an amount argument"));
         }
         await this.authenticate();
         if ((this.markets == null))
@@ -4088,34 +3150,33 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        var accountIdqueryVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdqueryVariable)[0];
-        var query = ((IList<object>) accountIdqueryVariable)[1];
-        Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, query);
+        IList<object> _tuple20 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple20[0]);
+        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple20[1]);
+        Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, (amount ?? 0.0), price, query);
         orderRequest["acctId"] = accountId;
         orderRequest["accountId"] = accountId;
         orderRequest["orderId"] = id;
-        object response = await this.webapiPostV1ApiIserverAccountAccountIdOrderOrderId(orderRequest);
-        object result = await this.ibkrHandleOrderReplies(response, "editOrder");
+        IDictionary<string, object> result = await this.ibkrHandleOrderReplies(await this.webapiPostV1ApiIserverAccountAccountIdOrderOrderId(orderRequest), "editOrder");
         ccxt.Order order = this.parseOrder(result, market);
-        order.type = ccxt.BaseExchange.StructString(type);
-        order.side = ccxt.BaseExchange.StructString(side);
-        order.amount = ccxt.BaseExchange.StructDouble(amount);
-        order.price = ccxt.BaseExchange.StructDouble(price);
+        order.type = type;
+        order.side = side;
+        order.amount = amount;
+        order.price = price;
         return order;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#cancelOrder
-     * @description cancels an open order
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/cancel-open-order
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#cancelOrder
+    * @description cancels an open order
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/cancel-open-order
+    * @param {string} id order id
+    * @param {string} [symbol] unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.accountId] the account id, defaults to options["accountId"]
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4129,30 +3190,27 @@ public partial class interactivebrokers : Exchange
         {
             market = this.market(symbol);
         }
-        var accountIdqueryVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdqueryVariable)[0];
-        var query = ((IList<object>) accountIdqueryVariable)[1];
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "accountId", accountId },
-            { "orderId", id },
-        };
+        IList<object> _tuple21 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple21[0]);
+        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple21[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "orderId", id } };
         Dictionary<string, object> response = await this.webapiDeleteV1ApiIserverAccountAccountIdOrderOrderId(this.extend(request, query));
         //
         //     { "msg": "Request was submitted", "order_id": 123456789, "conid": 265598, "account": "U1234567" }
         //
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOrder
-     * @description fetches information on an order made by the user, only orders of the current brokerage session are available
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-order-status
-     * @param {string} id the order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchOrder
+    * @description fetches information on an order made by the user, only orders of the current brokerage session are available
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-order-status
+    * @param {string} id the order id
+    * @param {string} [symbol] unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4166,54 +3224,59 @@ public partial class interactivebrokers : Exchange
         {
             market = this.market(symbol);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "orderId", id },
-        };
-        Dictionary<string, object> response = null;
-        try
-        {
-            response = await this.webapiGetV1ApiIserverAccountOrderStatusOrderId(this.extend(request, parameters));
-        } catch(Exception ex)
-        {
-            if (ex is InvalidProxySettings)
-            {
-                throw ex;
-            }
-            if (ex is OperationFailed)
-            {
-                throw ex;
-            }
-            string? message = ((string)this.exceptionMessage(ex));
-            // eg:  {"error":"Order 54348392 is not found","statusCode":503}
-            if ((message?.IndexOf("is not found", StringComparison.Ordinal) ?? -1) >= 0)
-            {
-                string newMessage = ((("Order with id " + id) + " is not found, however it might be just because the time threshold has been passed for that order retrieval. Original message: ") + message);
-                throw new OrderNotFound (newMessage) ;
-            } else
-            {
-                throw new InvalidOrder (message) ;
-            }
-        }
+        Dictionary<string, object> response = await this.ibkrFetchOrderStatus(id, parameters);
         if ((response == null))
         {
-            throw new NullResponse ((this.id + " fetchOrder() returned empty response")) ;
+            throw new NullResponse((this.id + " fetchOrder() returned empty response"));
         }
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
+    }
+
+    public async virtual Task<Dictionary<string, object>> ibkrFetchOrderStatus(string id, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "orderId", id } };
+        try
+        {
+            return await this.webapiGetV1ApiIserverAccountOrderStatusOrderId(this.extend(request, parameters));
+        }
+        catch (Exception ex)
+        {
+            if (((ex) is InvalidProxySettings))
+            {
+                throw ex;
+            }
+            if (((ex) is OperationFailed))
+            {
+                throw ex;
+            }
+            string message = this.exceptionMessage(ex);
+            // eg:  {"error":"Order 54348392 is not found","statusCode":503}
+            if (((message).IndexOf("is not found") >= 0L))
+            {
+                string newMessage = ((("Order with id " + id) + " is not found, however it might be just because the time threshold has been passed for that order retrieval. Original message: ") + message);
+                throw new OrderNotFound(newMessage);
+            }
+            else
+            {
+                throw new InvalidOrder(message);
+            }
+        }
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOrders
-     * @description fetches information on multiple orders of the current brokerage session
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.filters] a single exchange-side status filter, e.g. 'filled'
-     * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchOrders
+    * @description fetches information on multiple orders of the current brokerage session
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
+    * @param {string} [symbol] unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.filters] a single exchange-side status filter, e.g. 'filled'
+    * @param {boolean} [params.force] refresh the cached order list first, default true
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4227,81 +3290,81 @@ public partial class interactivebrokers : Exchange
         {
             market = this.market(symbol);
         }
-        List<object> orders = ((List<object>)await this.fetchLiveOrdersRaw(parameters));
-        IList<object> parsed = ccxt.BaseExchange.FromOrderList(this.parseOrders(orders, market, null, null));
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(parsed, symbol, since, limit));
+        List<object> orders = await this.fetchLiveOrdersRaw(parameters);
+        List<ccxt.Order> parsed = this.parseOrders(orders, market, null, null);
+        return this.filterBySymbolSinceLimit(parsed, symbol, since, limit);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOpenOrders
-     * @description fetch all unfilled currently open orders of the current brokerage session
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
-     * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
-     * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchOpenOrders
+    * @description fetch all unfilled currently open orders of the current brokerage session
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
+    * @param {string} [symbol] unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch open orders for
+    * @param {int} [limit] the maximum number of open order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+    * @param {boolean} [params.force] refresh the cached order list first, default true
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToOrderList(await this.fetchOrdersByStatusFilter("open", symbol, since, limit, parameters));
+        return await this.fetchOrdersByStatusFilter("open", symbol, since, limit, parameters);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchClosedOrders
-     * @description fetches information on multiple filled orders of the current brokerage session
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
-     * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchClosedOrders
+    * @description fetches information on multiple filled orders of the current brokerage session
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
+    * @param {string} [symbol] unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+    * @param {boolean} [params.force] refresh the cached order list first, default true
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToOrderList(await this.fetchOrdersByStatusFilter("closed", symbol, since, limit, parameters));
+        return await this.fetchOrdersByStatusFilter("closed", symbol, since, limit, parameters);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCanceledOrders
-     * @description fetches information on multiple canceled orders of the current brokerage session
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
-     * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchCanceledOrders
+    * @description fetches information on multiple canceled orders of the current brokerage session
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
+    * @param {string} [symbol] unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+    * @param {boolean} [params.force] refresh the cached order list first, default true
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchCanceledOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToOrderList(await this.fetchOrdersByStatusFilter("canceled", symbol, since, limit, parameters));
+        return await this.fetchOrdersByStatusFilter("canceled", symbol, since, limit, parameters);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchCanceledAndClosedOrders
-     * @description fetches information on multiple filled and canceled orders of the current brokerage session
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
-     * @param {boolean} [params.force] refresh the cached order list first, default true
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchCanceledAndClosedOrders
+    * @description fetches information on multiple filled and canceled orders of the current brokerage session
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
+    * @param {string} [symbol] unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.filters] an exchange-side status filter, by default all orders are fetched and filtered by their unified status
+    * @param {boolean} [params.force] refresh the cached order list first, default true
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchCanceledAndClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4315,34 +3378,33 @@ public partial class interactivebrokers : Exchange
         {
             market = this.market(symbol);
         }
-        List<object> orders = ((List<object>)await this.fetchLiveOrdersRaw(parameters));
-        IList<object> parsed = ccxt.BaseExchange.FromOrderList(this.parseOrders(orders, market, null, null));
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (parsed?.Count ?? 0); i++)
+        List<object> orders = await this.fetchLiveOrdersRaw(parameters);
+        List<ccxt.Order> parsed = this.parseOrders(orders, market, null, null);
+        List<object> result = new List<object>();
+        for (int i = 0; i < (parsed).Count; i++)
         {
-            IDictionary<string, object> order = ((IDictionary<string, object>)parsed[i]);
-            string? status = ((string)(order != null && order.ContainsKey("status") ? order["status"] : null));
-            if ((status == "closed") || (status == "canceled"))
+            string status = ((parsed[i]).status is { Length: > 0 } _text22 ? _text22 : null);
+            if ((((status == "closed")) || ((status == "canceled"))))
             {
-                result.Add(order);
+                result.Add(ccxt.BaseExchange.FromOrder(parsed[i]));
             }
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(result, symbol, since, limit));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchOrdersByStatusFilter
-     * @description fetches the live orders, then keeps only the orders with the given unified status, the exchange-side filters are not used by default: a comma-separated list of them returns no orders and each filter has its own cached list
-     * @ignore
-     * @param {string} status unified order status to keep, 'open', 'closed' or 'canceled'
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public async virtual Task<object> fetchOrdersByStatusFilter(string status, object symbol = null, object since = null, object limit = null, object parameters = null)
+    * @method
+    * @name interactivebrokers#fetchOrdersByStatusFilter
+    * @description fetches the live orders, then keeps only the orders with the given unified status, the exchange-side filters are not used by default: a comma-separated list of them returns no orders and each filter has its own cached list
+    * @ignore
+    * @param {string} status unified order status to keep, 'open', 'closed' or 'canceled'
+    * @param {string} [symbol] unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
+    public async virtual Task<List<ccxt.Order>> fetchOrdersByStatusFilter(string status, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
@@ -4355,22 +3417,22 @@ public partial class interactivebrokers : Exchange
         {
             market = this.market(symbol);
         }
-        List<object> orders = ((List<object>)await this.fetchLiveOrdersRaw(parameters));
-        IList<object> parsed = ccxt.BaseExchange.FromOrderList(this.parseOrders(orders, market, null, null));
-        List<object> filtered = this.filterBy(parsed, "status", status);
+        List<object> orders = await this.fetchLiveOrdersRaw(parameters);
+        List<ccxt.Order> parsed = this.parseOrders(orders, market, null, null);
+        List<ccxt.Order> filtered = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(parsed), "status", status));
         return this.filterBySymbolSinceLimit(filtered, symbol, since, limit);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchLiveOrdersRaw
-     * @description fetches the raw live orders of the current brokerage session, refreshes the cached order list first (options.fetchOrders.force) and retries once when the request only starts the order subscription
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} the raw orders
-     */
-    public async virtual Task<object> fetchLiveOrdersRaw(object parameters = null)
+    * @method
+    * @name interactivebrokers#fetchLiveOrdersRaw
+    * @description fetches the raw live orders of the current brokerage session, refreshes the cached order list first (options.fetchOrders.force) and retries once when the request only starts the order subscription
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-open-orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} the raw orders
+    */
+    public async virtual Task<List<object>> fetchLiveOrdersRaw(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
@@ -4378,22 +3440,20 @@ public partial class interactivebrokers : Exchange
         {
             await this.loadMarkets();
         }
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchOrders", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchOrders") ? this.options["fetchOrders"] : null));
         Int64? retryDelay = this.safeInteger(options, "retryDelay", 500);
         bool? force = this.safeBool(parameters, "force", this.safeBool(options, "force", true));
-        IDictionary<string, object> query = ((IDictionary<string, object>)this.omit(parameters, "force"));
+        Dictionary<string, object> query = this.omit(parameters, "force");
         if ((force == true))
         {
             // the order list is cached and misses the orders created after it was built,
             // force = true clears the cache and returns an empty list, the next request returns the fresh list
-            Dictionary<string, object> forceRequest = new Dictionary<string, object>() {
-                { "force", true },
-            };
+            Dictionary<string, object> forceRequest = new Dictionary<string, object>() { { "force", true } };
             await this.webapiGetV1ApiIserverAccountOrders(forceRequest);
             await this.sleep(retryDelay);
         }
-        Dictionary<string, object> response = await this.webapiGetV1ApiIserverAccountOrders(query);
-        if (!(this.safeBool(response, "snapshot", true) == true))
+        IDictionary<string, object> response = await this.webapiGetV1ApiIserverAccountOrders(query);
+        if (!((this.safeBool(response, "snapshot", true) == true)))
         {
             // the first request of a session only starts the order subscription
             await this.sleep(retryDelay);
@@ -4441,62 +3501,29 @@ public partial class interactivebrokers : Exchange
         return this.safeList(response, "orders", new List<object>() {});
     }
 
-    public virtual string? parseOrderStatus(string? status)
+    public virtual string parseOrderStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "Inactive", "rejected" },
-            { "PendingSubmit", "open" },
-            { "PreSubmitted", "open" },
-            { "Presubmitted", "open" },
-            { "Submitted", "open" },
-            { "Filled", "closed" },
-            { "PendingCancel", "open" },
-            { "PreCancelled", "canceled" },
-            { "Cancelled", "canceled" },
-            { "WarnState", "open" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "Inactive", "rejected" }, { "PendingSubmit", "open" }, { "PreSubmitted", "open" }, { "Presubmitted", "open" }, { "Submitted", "open" }, { "Filled", "closed" }, { "PendingCancel", "open" }, { "PreCancelled", "canceled" }, { "Cancelled", "canceled" }, { "WarnState", "open" } };
         return this.safeString(statuses, status, status);
     }
 
-    public virtual string? parseOrderType(object orderType)
+    public virtual string parseOrderType(string orderType)
     {
         if ((orderType == null))
         {
             return null;
         }
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "LMT", "limit" },
-            { "LIMIT", "limit" },
-            { "MKT", "market" },
-            { "MARKET", "market" },
-            { "STP", "market" },
-            { "STOP", "market" },
-            { "STP LMT", "limit" },
-            { "STOP_LIMIT", "limit" },
-            { "STOPLIMIT", "limit" },
-            { "TRAIL", "market" },
-            { "TRAILLMT", "limit" },
-            { "TRAILING_STOP", "market" },
-            { "TRAILING_STOP_LIMIT", "limit" },
-            { "MIDPRICE", "limit" },
-        };
-        return this.safeString(types, ((string)orderType).ToUpper(), orderType);
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "LMT", "limit" }, { "LIMIT", "limit" }, { "MKT", "market" }, { "MARKET", "market" }, { "STP", "market" }, { "STOP", "market" }, { "STP LMT", "limit" }, { "STOP_LIMIT", "limit" }, { "STOPLIMIT", "limit" }, { "TRAIL", "market" }, { "TRAILLMT", "limit" }, { "TRAILING_STOP", "market" }, { "TRAILING_STOP_LIMIT", "limit" }, { "MIDPRICE", "limit" } };
+        return this.safeString(types, (orderType).ToUpper(), orderType);
     }
 
-    public virtual string? parseOrderTimeInForce(object timeInForce)
+    public virtual string parseOrderTimeInForce(string timeInForce)
     {
-        Dictionary<string, object> timeInForces = new Dictionary<string, object>() {
-            { "DAY", "Day" },
-            { "GTC", "GTC" },
-            { "IOC", "IOC" },
-            { "OPG", "OPG" },
-            { "PAX", "PAX" },
-            { "CLOSE", "Day" },
-        };
+        Dictionary<string, object> timeInForces = new Dictionary<string, object>() { { "DAY", "Day" }, { "GTC", "GTC" }, { "IOC", "IOC" }, { "OPG", "OPG" }, { "PAX", "PAX" }, { "CLOSE", "Day" } };
         return this.safeString(timeInForces, timeInForce, timeInForce);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // createOrder / editOrder
@@ -4517,75 +3544,52 @@ public partial class interactivebrokers : Exchange
         //
         //     { "orderId": 1234568790, "conid": 265598, "side": "BUY", "status": "Submitted", "orderType": "Limit", "price": "185.50", "avgPrice": "185.40", "filledQuantity": 0.0, "remainingQuantity": 5.0, "totalSize": 5.0, "timeInForce": "CLOSE", "lastExecutionTime_r": 1702317649000, "order_ref": "my-id" }
         //
-        string? marketId = this.safeString(order, "conid");
+        string marketId = this.safeString(order, "conid");
         // empty ids
-        if ((marketId != null) && marketId == "-1")
+        if (((marketId != null) && (marketId == "-1")))
         {
             marketId = null;
         }
         Dictionary<string, object> resolved = this.safeMarket(marketId, market);
-        string? orderTime = this.safeString(order, "order_time");
+        string orderTime = this.safeString(order, "order_time");
         Int64? timestamp = this.safeInteger(order, "lastExecutionTime_r");
-        if (((timestamp == null)) && ((orderTime != null)))
+        if ((((timestamp == null)) && ((orderTime != null))))
         {
             // YYMMDDhhmmss in UTC
-            string datetime = (((((((((((("20" + ((orderTime == null) ? null : orderTime.Substring(0, Math.Min(2, orderTime.Length)))) + "-") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(2, orderTime.Length), Math.Min(4, orderTime.Length) - Math.Min(2, orderTime.Length)))) + "-") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(4, orderTime.Length), Math.Min(6, orderTime.Length) - Math.Min(4, orderTime.Length)))) + "T") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(6, orderTime.Length), Math.Min(8, orderTime.Length) - Math.Min(6, orderTime.Length)))) + ":") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(8, orderTime.Length), Math.Min(10, orderTime.Length) - Math.Min(8, orderTime.Length)))) + ":") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(10, orderTime.Length), Math.Min(12, orderTime.Length) - Math.Min(10, orderTime.Length)))) + "Z");
+            string datetime = (((((((((((("20" + ((orderTime == null) ? null : orderTime.Substring(0, Math.Min(2, orderTime.Length)))) + "-") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(2, orderTime.Length), Math.Max(0, Math.Min(4, orderTime.Length) - Math.Min(2, orderTime.Length))))) + "-") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(4, orderTime.Length), Math.Max(0, Math.Min(6, orderTime.Length) - Math.Min(4, orderTime.Length))))) + "T") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(6, orderTime.Length), Math.Max(0, Math.Min(8, orderTime.Length) - Math.Min(6, orderTime.Length))))) + ":") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(8, orderTime.Length), Math.Max(0, Math.Min(10, orderTime.Length) - Math.Min(8, orderTime.Length))))) + ":") + ((orderTime == null) ? null : orderTime.Substring(Math.Min(10, orderTime.Length), Math.Max(0, Math.Min(12, orderTime.Length) - Math.Min(10, orderTime.Length))))) + "Z");
             timestamp = this.parse8601(datetime);
         }
-        string? rawType = this.safeString2(order, "origOrderType", "order_type");
-        string? orderType = this.safeString(order, "orderType", rawType);
-        string? sideId = this.safeStringUpper(order, "side");
-        string? side = null;
-        if ((sideId == "B") || (sideId == "BUY"))
+        string rawType = this.safeString2(order, "origOrderType", "order_type");
+        string orderType = this.safeString(order, "orderType", rawType);
+        string sideId = this.safeStringUpper(order, "side");
+        string side = null;
+        if ((((sideId == "B")) || ((sideId == "BUY"))))
         {
             side = "buy";
-        } else if ((sideId == "S") || (sideId == "SELL"))
+        }
+        else if ((((sideId == "S")) || ((sideId == "SELL"))))
         {
             side = "sell";
         }
-        return this.safeOrder(new Dictionary<string, object>() {
-            { "id", this.safeString2(order, "order_id", "orderId") },
-            { "clientOrderId", this.safeString2(order, "order_ref", "cOID") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "lastTradeTimestamp", null },
-            { "lastUpdateTimestamp", null },
-            { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) },
-            { "type", this.parseOrderType(orderType) },
-            { "timeInForce", this.parseOrderTimeInForce(this.safeString2(order, "timeInForce", "tif")) },
-            { "postOnly", null },
-            { "reduceOnly", null },
-            { "side", side },
-            { "price", this.omitZero(this.safeString2(order, "price", "limit_price")) },
-            { "triggerPrice", this.safeString(order, "auxPrice") },
-            { "amount", this.safeString2(order, "totalSize", "total_size") },
-            { "cost", null },
-            { "average", this.omitZero(this.safeString2(order, "avgPrice", "average_price")) },
-            { "filled", this.safeString2(order, "filledQuantity", "cum_fill") },
-            { "remaining", this.safeString2(order, "remainingQuantity", "size") },
-            { "status", this.parseOrderStatus(this.safeString2(order, "status", "order_status")) },
-            { "fee", null },
-            { "trades", null },
-            { "info", order },
-        }, resolved);
+        return this.safeOrder(new Dictionary<string, object>() { { "id", this.safeString2(order, "order_id", "orderId") }, { "clientOrderId", this.safeString2(order, "order_ref", "cOID") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", null }, { "lastUpdateTimestamp", null }, { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) }, { "type", this.parseOrderType(orderType) }, { "timeInForce", this.parseOrderTimeInForce(this.safeString2(order, "timeInForce", "tif")) }, { "postOnly", null }, { "reduceOnly", null }, { "side", side }, { "price", this.omitZero(this.safeString2(order, "price", "limit_price")) }, { "triggerPrice", this.safeString(order, "auxPrice") }, { "amount", this.safeString2(order, "totalSize", "total_size") }, { "cost", null }, { "average", this.omitZero(this.safeString2(order, "avgPrice", "average_price")) }, { "filled", this.safeString2(order, "filledQuantity", "cum_fill") }, { "remaining", this.safeString2(order, "remainingQuantity", "size") }, { "status", this.parseOrderStatus(this.safeString2(order, "status", "order_status")) }, { "fee", null }, { "trades", null }, { "info", order } }, resolved);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMyTrades
-     * @description fetch all trades made by the user, over the last days (max 7) via iserver/account/trades, or for crypto markets (which iserver/account/trades does not return) via pa/transactions
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-trade-history
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
-     * @param {string} [symbol] unified market symbol, required for crypto markets
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.days] number of days to fetch, max 7 for iserver/account/trades, default 90 for pa/transactions
-     * @param {string} [params.method] 'privateGetIserverAccountTrades' or 'privatePostPaTransactions', default is 'privatePostPaTransactions' for crypto markets and 'privateGetIserverAccountTrades' otherwise
-     * @param {string} [params.currency] pa/transactions only, the currency to display the amounts in, default 'USD'
-     * @param {string} [params.accountId] pa/transactions only, the account id, defaults to options["accountId"]
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchMyTrades
+    * @description fetch all trades made by the user, over the last days (max 7) via iserver/account/trades, or for crypto markets (which iserver/account/trades does not return) via pa/transactions
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-orders/get-trade-history
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
+    * @param {string} [symbol] unified market symbol, required for crypto markets
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.days] number of days to fetch, max 7 for iserver/account/trades, default 90 for pa/transactions
+    * @param {string} [params.method] 'privateGetIserverAccountTrades' or 'privatePostPaTransactions', default is 'privatePostPaTransactions' for crypto markets and 'privateGetIserverAccountTrades' otherwise
+    * @param {string} [params.currency] pa/transactions only, the currency to display the amounts in, default 'USD'
+    * @param {string} [params.accountId] pa/transactions only, the account id, defaults to options["accountId"]
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4599,31 +3603,36 @@ public partial class interactivebrokers : Exchange
         {
             market = this.market(symbol);
         }
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMyTrades", new Dictionary<string, object>() {});
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMyTrades") ? this.options["fetchMyTrades"] : null));
         string defaultMethod = "privateGetIserverAccountTrades";
-        if ((market != null))
+        if ((symbol != null))
         {
-            string? assetClass = this.safeString((market.ContainsKey("info") ? market["info"] : null), "assetClass");
-            if (assetClass == "CRYPTO")
+            Dictionary<string, object> symbolMarket = this.market(symbol);
+            IDictionary<string, object> symbolInfo = this.safeDict(symbolMarket, "info");
+            string assetClass = this.safeString(symbolInfo, "assetClass");
+            if ((assetClass == "CRYPTO"))
             {
                 defaultMethod = "privatePostPaTransactions";
             }
         }
-        string? method = this.safeString(parameters, "method", defaultMethod);
+        string method = this.safeString(parameters, "method", defaultMethod);
         Dictionary<string, object> query = this.omit(parameters, "method");
-        if (method == "privatePostPaTransactions")
+        if ((method == "privatePostPaTransactions"))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchMyTradesFromTransactions(market, since, limit, query));
+            if ((symbol == null))
+            {
+                throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"));
+            }
+            Dictionary<string, object> txMarket = this.market(symbol);
+            return await this.fetchMyTradesFromTransactions(txMarket, since, limit, query);
         }
-        object days = this.safeInteger(options, "days", 7);
+        Int64? days = this.safeInteger(options, "days", 7);
         if ((since != null))
         {
-            object daysPassed = ((double?)((this.milliseconds() - since)) / 86400000);
-            days = mathMin(7, mathMax(1, this.parseToInt(Math.Ceiling(Convert.ToDouble(daysPassed)))));
+            double daysPassed = ((((double)(this.milliseconds() - (since ?? 0L)))) / 86400000.0);
+            days = Math.Min(7L, Math.Max(1L, this.parseToInt(Math.Ceiling(daysPassed))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "days", days },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "days", days } };
         List<object> response = await this.webapiGetV1ApiIserverAccountTrades(this.extend(request, query));
         //
         //     [
@@ -4651,43 +3660,38 @@ public partial class interactivebrokers : Exchange
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchMyTradesFromTransactions
-     * @description fetches the trades of a single market via pa/transactions, used for crypto markets as iserver/account/trades does not return them
-     * @ignore
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
-     * @param {object} market the market to fetch the trades for
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
-    public async virtual Task<object> fetchMyTradesFromTransactions(IDictionary<string, object> market, object since = null, object limit = null, IDictionary<string, object>? parameters = null)
+    * @method
+    * @name interactivebrokers#fetchMyTradesFromTransactions
+    * @description fetches the trades of a single market via pa/transactions, used for crypto markets as iserver/account/trades does not return them
+    * @ignore
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio-analyst/get-transactions
+    * @param {object} market the market to fetch the trades for
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
+    public async virtual Task<List<ccxt.Trade>> fetchMyTradesFromTransactions(IDictionary<string, object> market, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((market == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions")) ;
+            throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"));
         }
-        IDictionary<string, object> options = this.safeDict(this.options, "fetchMyTrades", new Dictionary<string, object>() {});
-        var accountIdaccountQueryVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdaccountQueryVariable)[0];
-        var accountQuery = ((IList<object>) accountIdaccountQueryVariable)[1];
-        IList<object> currencyqueryVariable = (IList<object>)this.handleOptionAndParams(accountQuery, "fetchMyTrades", "currency", this.safeString(options, "transactionsCurrency", "USD"));
-        var currency = currencyqueryVariable[0];
-        var query = currencyqueryVariable[1];
-        object days = this.safeInteger(options, "transactionsDays", 90);
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMyTrades") ? this.options["fetchMyTrades"] : null));
+        IList<object> _tuple23 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple23[0]);
+        IDictionary<string, object> accountQuery = ((IDictionary<string, object>)_tuple23[1]);
+        IList<object> _tuple24 = this.handleOptionAndParams(accountQuery, "fetchMyTrades", "currency", this.safeString(options, "transactionsCurrency", "USD"));
+        string currency = ((string)_tuple24[0]);
+        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple24[1]);
+        Int64? days = this.safeInteger(options, "transactionsDays", 90);
         if ((since != null))
         {
-            object daysPassed = divide((((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))(this.milliseconds(), since)), 86400000);
-            days = mathMax(1, this.parseToInt(Math.Ceiling(Convert.ToDouble(daysPassed))));
+            double daysPassed = ((((double)(this.milliseconds() - (since ?? 0L)))) / 86400000.0);
+            days = Math.Max(1L, this.parseToInt(Math.Ceiling(daysPassed)));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "acctIds", new List<object>() {accountId} },
-            { "conids", new List<object> {this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null))} },
-            { "currency", currency },
-            { "days", days },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "acctIds", new List<object>() { accountId } }, { "conids", new List<object>() { this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)) } }, { "currency", currency }, { "days", days } };
         Dictionary<string, object> response = await this.webapiPostV1ApiPaTransactions(this.extend(request, query));
         //
         //     {
@@ -4716,56 +3720,39 @@ public partial class interactivebrokers : Exchange
         //     }
         //
         List<object> transactions = this.safeList(response, "transactions", new List<object>() {});
-        return ccxt.BaseExchange.FromTradeList(this.parseTrades(transactions, market, since, limit));
+        return this.parseTrades(transactions, market, since, limit);
     }
 
-    public virtual object parseTransactionDate(object date)
+    public virtual Int64? parseTransactionDate(string date)
     {
         // "Mon Dec 11 00:00:00 EST 2023" -> 2023-12-11T00:00:00-05:00
         if ((date == null))
         {
             return null;
         }
-        List<object> parts = ((string)date).Split(new [] {" "}, StringSplitOptions.None).ToList<object>();
-        int partsLength = parts.Count;
-        if (partsLength < 6)
+        List<object> parts = new List<object>((date).Split(new string[] { " " }, StringSplitOptions.None));
+        Int64 partsLength = (parts).Count;
+        if ((partsLength < 6L))
         {
             return null;
         }
-        Dictionary<string, object> months = new Dictionary<string, object>() {
-            { "Jan", "01" },
-            { "Feb", "02" },
-            { "Mar", "03" },
-            { "Apr", "04" },
-            { "May", "05" },
-            { "Jun", "06" },
-            { "Jul", "07" },
-            { "Aug", "08" },
-            { "Sep", "09" },
-            { "Oct", "10" },
-            { "Nov", "11" },
-            { "Dec", "12" },
-        };
-        Dictionary<string, object> offsets = new Dictionary<string, object>() {
-            { "EST", "-05:00" },
-            { "EDT", "-04:00" },
-            { "UTC", "+00:00" },
-            { "GMT", "+00:00" },
-        };
-        string? month = this.safeString(months, (parts != null && 1 < parts.Count ? parts[1] : null));
+        Dictionary<string, object> months = new Dictionary<string, object>() { { "Jan", "01" }, { "Feb", "02" }, { "Mar", "03" }, { "Apr", "04" }, { "May", "05" }, { "Jun", "06" }, { "Jul", "07" }, { "Aug", "08" }, { "Sep", "09" }, { "Oct", "10" }, { "Nov", "11" }, { "Dec", "12" } };
+        Dictionary<string, object> offsets = new Dictionary<string, object>() { { "EST", "-05:00" }, { "EDT", "-04:00" }, { "UTC", "+00:00" }, { "GMT", "+00:00" } };
+        string month = this.safeString(months, parts[1]);
         if ((month == null))
         {
             return null;
         }
-        string? dayPart = ((string)(parts != null && 2 < parts.Count ? parts[2] : null));
-        string day = (dayPart as String).PadLeft(Convert.ToInt32(2), Convert.ToChar("0"));
-        string? offset = this.safeString(offsets, (parts != null && 4 < parts.Count ? parts[4] : null), "+00:00");
-        return this.parse8601(add(add(add(add(add(add(add((parts != null && 5 < parts.Count ? parts[5] : null), "-"), month), "-"), day), "T"), (parts != null && 3 < parts.Count ? parts[3] : null)), offset));
+        string dayPart = this.safeString(parts, 2, "");
+        string day = (dayPart).PadLeft(2, ("0")[0]);
+        string offset = this.safeString(offsets, parts[4], "+00:00");
+        return this.parse8601((((((((((string)parts[5]) + "-") + month) + "-") + day) + "T") + ((string)parts[3])) + offset));
     }
 
     public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
-        if ((trade != null && ((IDictionary<string, object>)trade).ContainsKey("qty")))
+        string transactionQty = this.safeString(trade, "qty");
+        if ((transactionQty != null))
         {
             //
             // pa/transactions
@@ -4785,86 +3772,58 @@ public partial class interactivebrokers : Exchange
             //        "isRealTime": false
             //    }
             //
-            string? transactionMarketId = this.safeString(trade, "conid");
+            string transactionMarketId = this.safeString(trade, "conid");
             Dictionary<string, object> transactionMarket = this.safeMarket(transactionMarketId, market);
-            Int64? transactionTimestamp = ((Int64)this.parseTransactionDate(this.safeString(trade, "date")));
-            string? qty = this.safeString(trade, "qty");
-            string? typeId = this.safeStringLower(trade, "type");
-            string? transactionSide = null;
-            if (typeId == "buy")
+            Int64? transactionTimestamp = this.parseTransactionDate(this.safeString(trade, "date"));
+            string qty = this.safeString(trade, "qty");
+            string typeId = this.safeStringLower(trade, "type");
+            string transactionSide = null;
+            if ((typeId == "buy"))
             {
                 transactionSide = "buy";
-            } else if (typeId == "sell")
+            }
+            else if ((typeId == "sell"))
             {
                 transactionSide = "sell";
-            } else if ((qty != null))
-            {
-                transactionSide = Precise.stringLt(qty, "0") ? "sell" : "buy";
             }
-            return this.safeTrade(new Dictionary<string, object>() {
-                { "id", null },
-                { "info", trade },
-                { "timestamp", transactionTimestamp },
-                { "datetime", this.iso8601(transactionTimestamp) },
-                { "symbol", (transactionMarket != null && transactionMarket.ContainsKey("symbol") ? transactionMarket["symbol"] : null) },
-                { "order", null },
-                { "type", null },
-                { "side", transactionSide },
-                { "takerOrMaker", null },
-                { "price", this.safeString(trade, "pr") },
-                { "amount", Precise.stringAbs(qty) },
-                { "cost", Precise.stringAbs(this.safeString(trade, "amt")) },
-                { "fee", null },
-            }, transactionMarket);
+            else if ((qty != null))
+            {
+                transactionSide = ((Precise.stringLt(qty, "0")) ? "sell" : "buy");
+            }
+            return this.safeTrade(new Dictionary<string, object>() { { "id", null }, { "info", trade }, { "timestamp", transactionTimestamp }, { "datetime", this.iso8601(transactionTimestamp) }, { "symbol", (transactionMarket != null && transactionMarket.ContainsKey("symbol") ? transactionMarket["symbol"] : null) }, { "order", null }, { "type", null }, { "side", transactionSide }, { "takerOrMaker", null }, { "price", this.safeString(trade, "pr") }, { "amount", Precise.stringAbs(qty) }, { "cost", Precise.stringAbs(this.safeString(trade, "amt")) }, { "fee", null } }, transactionMarket);
         }
-        string? marketId = this.safeString(trade, "conid");
+        string marketId = this.safeString(trade, "conid");
         Dictionary<string, object> resolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(trade, "trade_time_r");
-        string? sideId = this.safeString(trade, "side");
-        string? side = null;
-        if ((sideId == "B") || (sideId == "BUY"))
+        string sideId = this.safeString(trade, "side");
+        string side = null;
+        if ((((sideId == "B")) || ((sideId == "BUY"))))
         {
             side = "buy";
-        } else if ((sideId == "S") || (sideId == "SELL"))
+        }
+        else if ((((sideId == "S")) || ((sideId == "SELL"))))
         {
             side = "sell";
         }
-        string? commission = this.safeString(trade, "commission");
-        Dictionary<string, object> fee = null;
+        string commission = this.safeString(trade, "commission");
+        IDictionary<string, object> fee = null;
         if ((commission != null))
         {
-            fee = new Dictionary<string, object>() {
-                { "cost", commission },
-                { "currency", (resolved != null && resolved.ContainsKey("quote") ? resolved["quote"] : null) },
-            };
+            fee = new Dictionary<string, object>() { { "cost", commission }, { "currency", (resolved != null && resolved.ContainsKey("quote") ? resolved["quote"] : null) } };
         }
-        return this.safeTrade(new Dictionary<string, object>() {
-            { "id", this.safeString(trade, "execution_id") },
-            { "info", trade },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) },
-            { "order", this.safeString(trade, "order_id") },
-            { "type", null },
-            { "side", side },
-            { "takerOrMaker", null },
-            { "price", this.safeString(trade, "price") },
-            { "amount", this.safeString(trade, "size") },
-            { "cost", null },
-            { "fee", fee },
-        }, resolved);
+        return this.safeTrade(new Dictionary<string, object>() { { "id", this.safeString(trade, "execution_id") }, { "info", trade }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) }, { "order", this.safeString(trade, "order_id") }, { "type", null }, { "side", side }, { "takerOrMaker", null }, { "price", this.safeString(trade, "price") }, { "amount", this.safeString(trade, "size") }, { "cost", null }, { "fee", fee } }, resolved);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchPositions
-     * @description fetch all open positions
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchPositions
+    * @description fetch all open positions
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-uncached-positions
+    * @param {string[]} [symbols] list of unified market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.accountId] the account id, defaults to options["accountId"]
+    * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+    */
     public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4873,12 +3832,10 @@ public partial class interactivebrokers : Exchange
         {
             await this.loadMarkets();
         }
-        var accountIdqueryVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdqueryVariable)[0];
-        var query = ((IList<object>) accountIdqueryVariable)[1];
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "accountId", accountId },
-        };
+        IList<object> _tuple25 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple25[0]);
+        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple25[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId } };
         List<object> response = await this.webapiGetV1ApiPortfolio2AccountIdPositions(this.extend(request, query));
         //
         //     [
@@ -4903,19 +3860,19 @@ public partial class interactivebrokers : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToPositionList(this.parsePositions(response, this.toArray(symbols)));
+        return ccxt.BaseExchange.ToPositionList(this.parsePositions(response, symbols));
     }
 
     /**
-     * @method
-     * @name interactivebrokers#fetchPositionsForSymbol
-     * @description fetch the open positions of a single market
-     * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-position-by-conid
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.accountId] the account id, defaults to options["accountId"]
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
-     */
+    * @method
+    * @name interactivebrokers#fetchPositionsForSymbol
+    * @description fetch the open positions of a single market
+    * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-portfolio/get-position-by-conid
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.accountId] the account id, defaults to options["accountId"]
+    * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
+    */
     public async override Task<List<ccxt.Position>> FetchPositionsForSymbol(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4925,13 +3882,10 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        var accountIdqueryVariable = await this.loadAccountId(parameters);
-        var accountId = ((IList<object>) accountIdqueryVariable)[0];
-        var query = ((IList<object>) accountIdqueryVariable)[1];
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "accountId", accountId },
-            { "conid", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        IList<object> _tuple26 = await this.loadAccountId(parameters);
+        string accountId = ((string)_tuple26[0]);
+        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple26[1]);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "conid", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         List<object> response = await this.webapiGetV1ApiPortfolioAccountIdPositionConid(this.extend(request, query));
         //
         //     [
@@ -4952,349 +3906,334 @@ public partial class interactivebrokers : Exchange
         //         }
         //     ]
         //
-        List<object> positions = ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? response : new List<object>() {};
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (positions?.Count ?? 0); i++)
-        {
-            Dictionary<string, object> position = this.parsePosition(positions[i], market);
-            if (Precise.stringGt(this.safeString(position, "contracts", "0"), "0"))
-            {
-                result.Add(position);
-            }
-        }
-        return ccxt.BaseExchange.ToPositionList(result);
+        return this.parsePositionsForSymbol(response, market);
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public virtual List<ccxt.Position> parsePositionsForSymbol(object response, IDictionary<string, object> market)
     {
-        string? marketId = this.safeString(position, "conid");
+        List<ccxt.Position> result = new List<ccxt.Position>();
+        if (!(((response) is IList<object>)))
+        {
+            return result;
+        }
+        for (int i = 0; i < (((IList<object>)response)).Count; i++)
+        {
+            Dictionary<string, object> position = this.parsePosition(this.safeDict(response, i, new Dictionary<string, object>() {}), market);
+            if (Precise.stringGt(this.safeString(position, "contracts", "0"), "0"))
+            {
+                result.Add(new ccxt.Position(position));
+            }
+        }
+        return result;
+    }
+
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
+    {
+        string marketId = this.safeString(position, "conid");
         Dictionary<string, object> resolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeTimestamp(position, "timestamp");
-        string? contracts = this.safeString(position, "position");
-        string? side = null;
+        string contracts = this.safeString(position, "position");
+        string side = null;
         if (Precise.stringGt(contracts, "0"))
         {
             side = "long";
-        } else if (Precise.stringLt(contracts, "0"))
+        }
+        else if (Precise.stringLt(contracts, "0"))
         {
             side = "short";
         }
-        return this.safePosition(new Dictionary<string, object>() {
-            { "info", position },
-            { "id", null },
-            { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "isolated", null },
-            { "hedged", null },
-            { "side", side },
-            { "contracts", this.parseNumber(Precise.stringAbs(contracts)) },
-            { "contractSize", this.safeNumber(resolved, "contractSize") },
-            { "entryPrice", this.safeNumber2(position, "avgPrice", "avgCost") },
-            { "markPrice", this.safeNumber2(position, "marketPrice", "mktPrice") },
-            { "notional", this.safeNumber2(position, "marketValue", "mktValue") },
-            { "leverage", null },
-            { "collateral", null },
-            { "initialMargin", null },
-            { "maintenanceMargin", null },
-            { "initialMarginPercentage", null },
-            { "maintenanceMarginPercentage", null },
-            { "unrealizedPnl", this.safeNumber(position, "unrealizedPnl") },
-            { "realizedPnl", this.safeNumber(position, "realizedPnl") },
-            { "liquidationPrice", null },
-            { "marginMode", null },
-            { "marginRatio", null },
-            { "percentage", null },
-            { "stopLossPrice", null },
-            { "takeProfitPrice", null },
-            { "lastUpdateTimestamp", null },
-        });
+        return this.safePosition(new Dictionary<string, object>() { { "info", position }, { "id", null }, { "symbol", (resolved != null && resolved.ContainsKey("symbol") ? resolved["symbol"] : null) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "isolated", null }, { "hedged", null }, { "side", side }, { "contracts", this.parseNumber(Precise.stringAbs(contracts)) }, { "contractSize", this.safeNumber(resolved, "contractSize") }, { "entryPrice", this.safeNumber2(position, "avgPrice", "avgCost") }, { "markPrice", this.safeNumber2(position, "marketPrice", "mktPrice") }, { "notional", this.safeNumber2(position, "marketValue", "mktValue") }, { "leverage", null }, { "collateral", null }, { "initialMargin", null }, { "maintenanceMargin", null }, { "initialMarginPercentage", null }, { "maintenanceMarginPercentage", null }, { "unrealizedPnl", this.safeNumber(position, "unrealizedPnl") }, { "realizedPnl", this.safeNumber(position, "realizedPnl") }, { "liquidationPrice", null }, { "marginMode", null }, { "marginRatio", null }, { "percentage", null }, { "stopLossPrice", null }, { "takeProfitPrice", null }, { "lastUpdateTimestamp", null } });
     }
 
-    public virtual string? ibkrEncrypt(object value)
+    public virtual string ibkrEncrypt(string value)
     {
         // RFC 3986 percent-encoding (also escapes !'()*), as required by the oauth 1.0a signature base string
-        string encoded = this.urlencode(new Dictionary<string, object>() {
-            { "v", value },
-        });
-        return ((string?)((object)(((encoded == null) ? null : encoded.Substring(Math.Min(2, encoded.Length))))));  // strip the 'v=' prefix
+        string encoded = this.urlencode(new Dictionary<string, object>() { { "v", value } });
+        return ((encoded == null) ? null : encoded.Substring(Math.Min(2, encoded.Length)));
     }
 
-    public virtual string? ibkrBaseString(object method, object url, object parameters, object prepend = null)
+    public virtual string ibkrBaseString(string method, string url, IDictionary<string, object> parameters, string prepend = "")
     {
         prepend ??= "";
         string query = this.rawencode(this.keysort(parameters));
-        return ((string?)((object)(add(add(add(add(add(prepend, method), "&"), this.ibkrEncrypt(url)), "&"), this.ibkrEncrypt(query)))));
+        return (((((prepend + method) + "&") + this.ibkrEncrypt(url)) + "&") + this.ibkrEncrypt(query));
     }
 
-    public virtual string? ibkrAuthHeader(object parameters)
+    public virtual string ibkrAuthHeader(IDictionary<string, object> parameters)
     {
         Dictionary<string, object> sorted = this.keysort(parameters);
         List<object> keys = new List<object>(sorted.Keys);
-        List<object> parts = new List<object>() {};
-        for (int i = 0; i < keys.Count; i++)
+        List<object> parts = new List<object>();
+        for (int i = 0; i < (keys).Count; i++)
         {
             string key = ((string)keys[i]);
-            parts.Add((((key + "=\"") + ((sorted != null && key != null && sorted.ContainsKey(key) ? sorted[key] : null))) + "\""));
+            string value = this.safeString(sorted, key, "");
+            parts.Add((((key + "=\"") + value) + "\""));
         }
-        return ((("OAuth realm=\"" + ((this.options != null && this.options.ContainsKey("realm") ? this.options["realm"] : null))) + "\", ") + String.Join(", ", parts.ToArray()));
+        string realm = this.safeString(this.options, "realm", "");
+        return ((("OAuth realm=\"" + realm) + "\", ") + String.Join(", ", parts));
     }
 
-    public virtual object ibkrOauthBase(object consumerKey, object consumerAccessToken)
+    public virtual Dictionary<string, object> ibkrOauthBase(string consumerKey, string consumerAccessToken)
     {
-        return new Dictionary<string, object>() {
-            { "oauth_consumer_key", consumerKey },
-            { "oauth_nonce", this.randomBytes(16) },
-            { "oauth_timestamp", this.seconds().ToString() },
-            { "oauth_token", consumerAccessToken },
-        };
+        return new Dictionary<string, object>() { { "oauth_consumer_key", consumerKey }, { "oauth_nonce", this.randomBytes(16) }, { "oauth_timestamp", this.seconds().ToString() }, { "oauth_token", consumerAccessToken } };
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrImplodePath
-     * @description replaces the ':name' path parameters of the webapi endpoints with the matching values of params
-     * @ignore
-     * @param {string} path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
-     * @param {object} params the request params, the path params are read from here
-     * @returns {Array} the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders', and the names of the path params
-     */
-    public virtual List<object> ibkrImplodePath(object path, object parameters)
+    * @method
+    * @name interactivebrokers#ibkrImplodePath
+    * @description replaces the ':name' path parameters of the webapi endpoints with the matching values of params
+    * @ignore
+    * @param {string} path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
+    * @param {object} params the request params, the path params are read from here
+    * @returns {string} the imploded path, e.g. 'v1/api/iserver/account/U1234567/orders'
+    */
+    public virtual string ibkrImplodePath(string path, IDictionary<string, object> parameters)
     {
-        List<object> segments = ((string)path).Split(new [] {"/"}, StringSplitOptions.None).ToList<object>();
-        List<object> pathParams = new List<object>() {};
-        for (int i = 0; i < segments.Count; i++)
+        List<object> segments = new List<object>((path).Split(new string[] { "/" }, StringSplitOptions.None));
+        List<object> imploded = new List<object>();
+        for (int i = 0; i < (segments).Count; i++)
         {
-            object segment = segments[i];
-            if (((string)segment).StartsWith(":"))
+            string segment = ((string)segments[i]);
+            if ((segment).StartsWith(":"))
             {
-                string? name = ((segment == null) ? null : ((string)segment).Substring(Math.Min(1, ((string)segment).Length)));
-                pathParams.Add(name);
-                ((List<object>)segments)[Convert.ToInt32(i)] = this.safeString(parameters, name, segment);
+                string name = ((segment == null) ? null : segment.Substring(Math.Min(1, segment.Length)));
+                string value = this.safeString(parameters, name, segment);
+                imploded.Add(value);
+            }
+            else
+            {
+                imploded.Add(segment);
             }
         }
-        return new List<object> {String.Join("/", segments.ToArray()), pathParams};
+        return String.Join("/", imploded);
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrGatewayBaseUrl
-     * @description maps an api.ibkr.com base url to the client portal gateway url, e.g. 'https://api.ibkr.com/v1/api/' -> 'https://localhost:5000/v1/api/'
-     * @ignore
-     * @param {string} baseUrl the configured api url
-     * @param {string} gatewayUrl options.gatewayUrl
-     * @returns {string} the gateway base url
-     */
-    public virtual string? ibkrGatewayBaseUrl(object baseUrl, object gatewayUrl)
+    * @method
+    * @name interactivebrokers#ibkrPathParams
+    * @description the names of the ':name' path parameters of a webapi endpoint
+    * @ignore
+    * @param {string} path the endpoint path, e.g. 'v1/api/iserver/account/:accountId/orders'
+    * @returns {string[]} the names of the path params, e.g. [ 'accountId' ]
+    */
+    public virtual List<object> ibkrPathParams(string path)
     {
-        object gateway = gatewayUrl;
-        if (!((string)gateway).EndsWith("/"))
+        List<object> segments = new List<object>((path).Split(new string[] { "/" }, StringSplitOptions.None));
+        List<object> pathParams = new List<object>();
+        for (int i = 0; i < (segments).Count; i++)
         {
-            gateway = ((object)(gateway == null ? null : gateway + "/"));
+            string segment = ((string)segments[i]);
+            if ((segment).StartsWith(":"))
+            {
+                pathParams.Add(((segment == null) ? null : segment.Substring(Math.Min(1, segment.Length))));
+            }
+        }
+        return pathParams;
+    }
+
+    /**
+    * @method
+    * @name interactivebrokers#ibkrGatewayBaseUrl
+    * @description maps an api.ibkr.com base url to the client portal gateway url, e.g. 'https://api.ibkr.com/v1/api/' -> 'https://localhost:5000/v1/api/'
+    * @ignore
+    * @param {string} baseUrl the configured api url
+    * @param {string} gatewayUrl options.gatewayUrl
+    * @returns {string} the gateway base url
+    */
+    public virtual string ibkrGatewayBaseUrl(string baseUrl, string gatewayUrl)
+    {
+        string gateway = gatewayUrl;
+        if (!((gateway).EndsWith("/")))
+        {
+            gateway = (gateway + "/");
         }
         string prefix = "https://api.ibkr.com/";
-        if (((string)baseUrl).StartsWith(prefix))
+        if ((baseUrl).StartsWith(prefix))
         {
-            string path = ((string)baseUrl).Replace(prefix, (string)"");
-            return ((string?)((object)(((object)(gateway == null ? null : gateway + path)))));
+            string path = (baseUrl).Replace(prefix, "");
+            return (gateway + path);
         }
-        return ((string?)((object)(baseUrl)));
+        return baseUrl;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrCheckOauthCredentials
-     * @description throws an AuthenticationError when the oauth 1.0a credentials (apiKey, secret and options.consumer_key) are missing, requiredCredentials can not be used for this, because the client portal gateway mode needs no credentials
-     * @ignore
-     * @returns {boolean} true if the oauth credentials are set
-     */
+    * @method
+    * @name interactivebrokers#ibkrCheckOauthCredentials
+    * @description throws an AuthenticationError when the oauth 1.0a credentials (apiKey, secret and options.consumer_key) are missing, requiredCredentials can not be used for this, because the client portal gateway mode needs no credentials
+    * @ignore
+    * @returns {boolean} true if the oauth credentials are set
+    */
     public virtual bool ibkrCheckOauthCredentials()
     {
-        if (((this.apiKey == null)) || ((this.apiKey == "")))
+        if ((((this.apiKey == null)) || ((this.apiKey == ""))))
         {
-            throw new AuthenticationError ((this.id + " requires \"apiKey\" credential (the oauth access token), or set options[\"useGateway\"] to use the client portal gateway")) ;
+            throw new AuthenticationError((this.id + " requires \"apiKey\" credential (the oauth access token), or set options[\"useGateway\"] to use the client portal gateway"));
         }
-        if (((this.secret == null)) || ((this.secret == "")))
+        if ((((this.secret == null)) || ((this.secret == ""))))
         {
-            throw new AuthenticationError ((this.id + " requires \"secret\" credential (the encrypted oauth access token secret), or set options[\"useGateway\"] to use the client portal gateway")) ;
+            throw new AuthenticationError((this.id + " requires \"secret\" credential (the encrypted oauth access token secret), or set options[\"useGateway\"] to use the client portal gateway"));
         }
-        string? consumerKey = this.safeString(this.options, "consumer_key");
-        if (((consumerKey == null)) || (consumerKey == ""))
+        string consumerKey = this.safeString(this.options, "consumer_key");
+        if ((((consumerKey == null)) || ((consumerKey == ""))))
         {
-            throw new AuthenticationError ((this.id + " requires options[\"consumer_key\"] (the oauth consumer key), or set options[\"useGateway\"] to use the client portal gateway")) ;
+            throw new AuthenticationError((this.id + " requires options[\"consumer_key\"] (the oauth consumer key), or set options[\"useGateway\"] to use the client portal gateway"));
         }
         return true;
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrIsGatewayRequest
-     * @description tells whether a request is routed to the client portal gateway instead of the oauth api
-     * @ignore
-     * @param {string} path the endpoint path
-     * @returns {boolean} true if the request is sent to the client portal gateway
-     */
-    public virtual bool ibkrIsGatewayRequest(object path)
+    * @method
+    * @name interactivebrokers#ibkrIsGatewayRequest
+    * @description tells whether a request is routed to the client portal gateway instead of the oauth api
+    * @ignore
+    * @param {string} path the endpoint path
+    * @returns {boolean} true if the request is sent to the client portal gateway
+    */
+    public virtual bool ibkrIsGatewayRequest(string path)
     {
         // with the client portal gateway signIn () never sets a live session token, so besides options.useGateway
         // the requests are routed to the gateway when there is no live session token and oauth is not configured
         // (e.g. public calls like fetchOpenInterests made before any private call)
         bool? useGatewayOption = this.safeBool(this.options, "useGateway", false);
         bool hasLiveSessionToken = (this.safeString(this.options, "liveSessionToken") != null);
-        bool oauthConfigured = ((this.safeString(this.options, "encryptionPemPath") != null)) && ((this.safeString(this.options, "dhParamPemPath") != null));
-        bool isLiveSessionTokenRequest = ((string)path).EndsWith("v1/api/oauth/live_session_token");
-        return (useGatewayOption == true) || (!hasLiveSessionToken && !oauthConfigured && !isLiveSessionTokenRequest);
+        bool oauthConfigured = (((this.safeString(this.options, "encryptionPemPath") != null)) && ((this.safeString(this.options, "dhParamPemPath") != null)));
+        bool isLiveSessionTokenRequest = (path).EndsWith("v1/api/oauth/live_session_token");
+        return ((useGatewayOption == true) || (((!(hasLiveSessionToken) && !(oauthConfigured)) && !(isLiveSessionTokenRequest))));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
-        api ??= new List<object>();
+        api ??= new List<object>() { "public" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        var implodedPathpathParamsVariable = this.ibkrImplodePath(path, parameters);
-        var implodedPath = implodedPathpathParamsVariable[0];
-        var pathParams = implodedPathpathParamsVariable[1];
-        string? apiBase = ((string)(api != null && 0 < api.Count ? api[0] : null));
-        object baseUrl = add((this.urlsApi != null && apiBase != null && this.urlsApi.ContainsKey(apiBase) ? this.urlsApi[apiBase] : null), implodedPath);
-        object url = baseUrl;
-        Dictionary<string, object> query = ((Dictionary<string, object>)this.omit(parameters, pathParams));
-        bool hasQuery = (new List<object>(query.Keys)).Count > 0;
-        bool isGetOrDelete = ((method == "GET")) || ((method == "DELETE"));
-        string? requestBody = null;
+        string implodedPath = this.ibkrImplodePath(path, parameters);
+        string apiBase = ((string)api[0]);
+        string apiUrl = this.safeString(this.urlsApi, apiBase, "");
+        string baseUrl = (apiUrl + implodedPath);
+        string url = baseUrl;
+        Dictionary<string, object> query = this.omit(parameters, this.ibkrPathParams(path));
+        bool hasQuery = ((new List<object>(query.Keys)).Count > 0L);
+        bool isGetOrDelete = (((method == "GET")) || ((method == "DELETE")));
+        string requestBody = null;
         Dictionary<string, object> requestHeaders = null;
-        bool isLiveSessionTokenRequest = path.EndsWith("v1/api/oauth/live_session_token");
+        bool isLiveSessionTokenRequest = (path).EndsWith("v1/api/oauth/live_session_token");
         if (this.ibkrIsGatewayRequest(path))
         {
             // the client portal gateway holds the authenticated session, requests are sent unsigned
             string gatewayUrl = this.safeString(this.options, "gatewayUrl");
-            url = (this.ibkrGatewayBaseUrl((this.urlsApi != null && apiBase != null && this.urlsApi.ContainsKey(apiBase) ? this.urlsApi[apiBase] : null), gatewayUrl) + implodedPath);
+            url = (this.ibkrGatewayBaseUrl(apiUrl, gatewayUrl) + implodedPath);
             if (isGetOrDelete)
             {
                 if (hasQuery)
                 {
-                    url = (url + ("?" + this.urlencode(query)));
+                    url += ("?" + this.urlencode(query));
                 }
-            } else
+            }
+            else
             {
                 // the gateway rejects bodiless POST/PUT requests with http 411 (Length Required)
-                requestBody = hasQuery ? this.json(query) : "{}";
+                requestBody = ((hasQuery) ? this.json(query) : "{}");
             }
-            requestHeaders = new Dictionary<string, object>() {
-                { "Content-Type", "application/json" },
-                { "User-Agent", "ccxt" },
-            };
-            return new Dictionary<string, object>() {
-                { "url", url },
-                { "method", method },
-                { "body", requestBody },
-                { "headers", requestHeaders },
-            };
+            requestHeaders = new Dictionary<string, object>() { { "Content-Type", "application/json" }, { "User-Agent", "ccxt" } };
+            return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", requestBody }, { "headers", requestHeaders } };
         }
         this.ibkrCheckOauthCredentials();
-        Dictionary<string, object> oauthParams = ((Dictionary<string, object>)this.ibkrOauthBase((this.options != null && this.options.ContainsKey("consumer_key") ? this.options["consumer_key"] : null), this.apiKey));
+        Dictionary<string, object> oauthParams = this.ibkrOauthBase(((string)(this.options != null && this.options.ContainsKey("consumer_key") ? this.options["consumer_key"] : null)), this.apiKey);
         if (isLiveSessionTokenRequest)
         {
             // the live session token request is signed with RSA-SHA256,
             // its parameters (diffie_hellman_challenge) are sent as oauth parameters in the Authorization header
-            string? accessTokenSecretHex = this.safeString(this.options, "accessTokenSecretHex", "");
+            string accessTokenSecretHex = this.safeString(this.options, "accessTokenSecretHex", "");
             string signatureKey = ((string)this.readFile((this.options != null && this.options.ContainsKey("signaturePemPath") ? this.options["signaturePemPath"] : null)));
             oauthParams["oauth_signature_method"] = "RSA-SHA256";
             Dictionary<string, object> authParams = this.extend(oauthParams, query);
-            string? auth = this.ibkrBaseString(method, baseUrl, authParams, accessTokenSecretHex);
-            string signature = rsa(auth, signatureKey, sha256);
+            string auth = this.ibkrBaseString(method, baseUrl, authParams, accessTokenSecretHex);
+            string signature = this.rsa(auth, signatureKey, sha256);
             authParams["oauth_signature"] = this.ibkrEncrypt(signature);
-            requestHeaders = new Dictionary<string, object>() {
-                { "Authorization", this.ibkrAuthHeader(authParams) },
-                { "User-Agent", "ccxt" },
-            };
-        } else
+            requestHeaders = new Dictionary<string, object>() { { "Authorization", this.ibkrAuthHeader(authParams) }, { "User-Agent", "ccxt" } };
+        }
+        else
         {
             // private requests are signed with HMAC-SHA256 using the live session token obtained by signIn ()
-            string? liveSessionToken = this.safeString(this.options, "liveSessionToken");
+            string liveSessionToken = this.safeString(this.options, "liveSessionToken");
             if ((liveSessionToken == null))
             {
-                throw new AuthenticationError ((this.id + " requires a live session token, call signIn() first (or set options.useGateway = true to use the client portal gateway)")) ;
+                throw new AuthenticationError((this.id + " requires a live session token, call signIn() first (or set options.useGateway = true to use the client portal gateway)"));
             }
             oauthParams["oauth_signature_method"] = "HMAC-SHA256";
-            Dictionary<string, object> signingParams = oauthParams;
+            IDictionary<string, object> signingParams = oauthParams;
             if (isGetOrDelete)
             {
                 if (hasQuery)
                 {
-                    url = add(url, ("?" + this.urlencode(query)));
+                    url += ("?" + this.urlencode(query));
                     // the query-string params are part of the signature base string too
                     signingParams = this.extend(oauthParams, query);
                 }
-            } else if (hasQuery)
+            }
+            else if (hasQuery)
             {
                 requestBody = this.json(query);
             }
-            string? auth = this.ibkrBaseString(method, baseUrl, signingParams);
-            string signature = this.hmac(this.encode(auth), this.base64ToBinary(liveSessionToken), sha256, "base64");
+            string auth = this.ibkrBaseString(method, baseUrl, signingParams);
+            string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((auth) ?? ""), this.base64ToBinary(liveSessionToken), sha256, "base64");
             oauthParams["oauth_signature"] = this.ibkrEncrypt(signature);
-            requestHeaders = new Dictionary<string, object>() {
-                { "Authorization", this.ibkrAuthHeader(oauthParams) },
-                { "Content-Type", "application/json" },
-                { "User-Agent", "ccxt" },
-            };
+            requestHeaders = new Dictionary<string, object>() { { "Authorization", this.ibkrAuthHeader(oauthParams) }, { "Content-Type", "application/json" }, { "User-Agent", "ccxt" } };
         }
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", requestBody },
-            { "headers", requestHeaders },
-        };
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", requestBody }, { "headers", requestHeaders } };
     }
 
     /**
-     * @method
-     * @name interactivebrokers#ibkrIsAuthRequest
-     * @description tells whether the endpoint is used by signIn () itself, so it must not trigger authenticate ()
-     * @ignore
-     * @param {string} path the endpoint path
-     * @returns {boolean} true for the session/authentication endpoints
-     */
-    public virtual bool ibkrIsAuthRequest(object path)
+    * @method
+    * @name interactivebrokers#ibkrIsAuthRequest
+    * @description tells whether the endpoint is used by signIn () itself, so it must not trigger authenticate ()
+    * @ignore
+    * @param {string} path the endpoint path
+    * @returns {boolean} true for the session/authentication endpoints
+    */
+    public virtual bool ibkrIsAuthRequest(string path)
     {
-        List<object> authPaths = new List<object>() {"v1/api/oauth/live_session_token", "v1/api/oauth/request_token", "v1/api/oauth/access_token", "v1/api/iserver/auth/status", "v1/api/iserver/auth/ssodh/init", "v1/api/iserver/accounts", "v1/api/tickle", "v1/api/logout"};
+        List<object> authPaths = new List<object>() { "v1/api/oauth/live_session_token", "v1/api/oauth/request_token", "v1/api/oauth/access_token", "v1/api/iserver/auth/status", "v1/api/iserver/auth/ssodh/init", "v1/api/iserver/accounts", "v1/api/tickle", "v1/api/logout" };
         return this.inArray(path, authPaths);
     }
 
     public async override Task<object> request(string path, IList<object> api = null, object method = null, object parameters = null, object config = null)
     {
-        // every non-auth call renews an expired live session token (or re-checks the gateway session) first,
-        // so methods that do not call authenticate () themselves never send a stale token
-        api ??= new List<object>();
+        api ??= new List<object>() { "public" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         config ??= new Dictionary<string, object>();
-        if (!this.ibkrIsAuthRequest(path) && !(this.safeBool(this.options, "signInInProgress", false) == true))
+        // every non-auth call renews an expired live session token (or re-checks the gateway session) first,
+        // so methods that do not call authenticate () themselves never send a stale token
+        if ((!(this.ibkrIsAuthRequest(path)) && !((this.safeBool(this.options, "signInInProgress", false) == true))))
         {
             await this.authenticate();
         }
         // right after a new brokerage session is opened, IBKR may still reject trading endpoints with
         // {"error":"Please query /accounts first"} even though iserver/accounts was already called,
         // so iserver/accounts is queried again and the request is retried
-        if (this.ibkrIsGatewayRequest(path) && (!(((object)(this.validateServerSsl)) is false)))
+        if ((this.ibkrIsGatewayRequest(path) && ((this.validateServerSsl != false))))
         {
             // the gateway serves a self-signed certificate, so its validation is disabled, only in gateway mode (oauth requests to api.ibkr.com are always verified)
             // done here instead of sign (), which cannot change the instance in the statically typed ports
             this.setValidateServerSsl(false);
         }
-        bool isAccountsPath = ((path == "iserver/accounts")) || ((path == "v1/api/iserver/accounts"));
-        IDictionary<string, object> options = this.safeDict(this.options, "queryAccountsFirst", new Dictionary<string, object>() {});
+        bool isAccountsPath = (((path == "iserver/accounts")) || ((path == "v1/api/iserver/accounts")));
+        IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("queryAccountsFirst") ? this.options["queryAccountsFirst"] : null));
         Int64? retries = this.safeInteger(options, "retries", 3);
         Int64? retryDelay = this.safeInteger(options, "retryDelay", 1000);
-        for (int i = 0; (i <= retries); i++)
+        for (int i = 0; i <= ((int)(retries ?? 0L)); i++)
         {
             try
             {
-                return await this.fetch2(path, api, method, parameters, config);
-            } catch(Exception e)
+                return await this.fetch2(path, api, ((string)method), parameters, config);
+            }
+            catch (Exception e)
             {
-                string? message = ((string)this.exceptionMessage(e, false));
-                bool mustQueryAccounts = (message?.IndexOf("query /accounts first", StringComparison.Ordinal) ?? -1) >= 0;
-                if (isAccountsPath || !mustQueryAccounts || ((i == retries)))
+                string message = this.exceptionMessage(e, false);
+                bool mustQueryAccounts = ((message).IndexOf("query /accounts first") >= 0L);
+                if (((isAccountsPath || !(mustQueryAccounts)) || ((i >= retries))))
                 {
                     throw e;
                 }
@@ -5307,18 +4246,18 @@ public partial class interactivebrokers : Exchange
         return null;
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
-        if (((code == 401)) && (this.safeBool(this.options, "useGateway", false) == true))
+        if ((((code == 401L)) && (this.safeBool(this.options, "useGateway", false) == true)))
         {
             // the gateway answers every request with 401 once its sso login is lost (daily reset, container restart, competing login)
             this.options["gatewayAuthenticatedTimestamp"] = null;
             string gatewayUrl = this.safeString(this.options, "gatewayUrl");
-            throw new AuthenticationError ((string)((((((((this.id + " the client portal gateway is not logged in, log in again at ") + gatewayUrl) + " in a browser. Current action: ") + method) + " ") + url) + " ") + (body))) ;
+            throw new AuthenticationError(((((((((this.id + " the client portal gateway is not logged in, log in again at ") + gatewayUrl) + " in a browser. Current action: ") + method) + " ") + url) + " ") + body));
         }
         if ((response == null))
         {
-            return null;  // fallback to default error handler
+            return null;
         }
         //
         //     {
@@ -5326,14 +4265,14 @@ public partial class interactivebrokers : Exchange
         //         "statusCode": 400
         //     }
         //
-        string? errorMessage = this.safeString(response, "error");
+        string errorMessage = this.safeString(response, "error");
         if ((errorMessage != null))
         {
-            string feedback = ((this.id + " ") + (body));
-            string? statusCode = this.safeString(response, "statusCode");
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), statusCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
-            throw new ExchangeError (feedback) ;
+            string feedback = ((this.id + " ") + body);
+            string statusCode = this.safeString(response, "statusCode");
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), statusCode, feedback);
+            this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), errorMessage, feedback);
+            throw new ExchangeError(feedback);
         }
         return null;
     }

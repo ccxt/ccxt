@@ -6,26 +6,25 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitrue import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, Int, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, DepositWithdrawFees, Transaction, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import OrderImmediatelyFillable
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositWithdrawFee, DepositWithdrawFees, Int, MarginModification, Market, MarketInterface, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction, TransferEntry
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import OrderImmediatelyFillable
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidNonce
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -35,7 +34,7 @@ class bitrue(Exchange, ImplicitAPI):
         return self.deep_extend(super(bitrue, self).describe(), {
             'id': 'bitrue',
             'name': 'Bitrue',
-            'countries': ['SG'],  # Singapore, Malta
+            'countries': ['SG'],
             'rateLimit': 10,
             'certified': False,
             'version': 'v1',
@@ -171,10 +170,7 @@ class bitrue(Exchange, ImplicitAPI):
                 },
                 'www': 'https://www.bitrue.com',
                 'referral': 'https://www.bitrue.com/affiliate/landing?cn=600000&inviteCode=EZWETQE',
-                'doc': [
-                    'https://github.com/Bitrue-exchange/bitrue-official-api-docs',
-                    'https://www.bitrue.com/api-docs',
-                ],
+                'doc': ['https://github.com/Bitrue-exchange/bitrue-official-api-docs', 'https://www.bitrue.com/api-docs'],
                 'fees': 'https://bitrue.zendesk.com/hc/en-001/articles/4405479952537',
             },
             # from spotV1PublicGetExchangeInfo:
@@ -188,51 +184,107 @@ class bitrue(Exchange, ImplicitAPI):
                     'kline': {
                         'public': {
                             'get': {
-                                'public.json': {'cost': 0.24},
-                                'public{currency}.json': {'cost': 0.24},
+                                'public.json': {
+                                    'cost': 0.24,
+                                },
+                                'public{currency}.json': {
+                                    'cost': 0.24,
+                                },
                             },
                         },
                     },
                     'v1': {
                         'public': {
                             'get': {
-                                'ping': {'cost': 0.24},
-                                'time': {'cost': 0.24},
-                                'exchangeInfo': {'cost': 0.24},
-                                'depth': {'cost': 1, 'byLimit': [[100, 0.24], [500, 1.2], [1000, 2.4]]},
-                                'trades': {'cost': 0.24},
-                                'historicalTrades': {'cost': 1.2},
-                                'aggTrades': {'cost': 0.24},
-                                'ticker/24hr': {'cost': 0.24, 'noSymbol': 9.6},
-                                'ticker/price': {'cost': 0.24},
-                                'ticker/bookTicker': {'cost': 0.24},
-                                'market/kline': {'cost': 0.24},
+                                'ping': {
+                                    'cost': 0.24,
+                                },
+                                'time': {
+                                    'cost': 0.24,
+                                },
+                                'exchangeInfo': {
+                                    'cost': 0.24,
+                                },
+                                'depth': {
+                                    'cost': 1,
+                                    'byLimit': [
+                                        [100, 0.24],
+                                        [500, 1.2],
+                                        [1000, 2.4],
+                                    ],
+                                },
+                                'trades': {
+                                    'cost': 0.24,
+                                },
+                                'historicalTrades': {
+                                    'cost': 1.2,
+                                },
+                                'aggTrades': {
+                                    'cost': 0.24,
+                                },
+                                'ticker/24hr': {
+                                    'cost': 0.24,
+                                    'noSymbol': 9.6,
+                                },
+                                'ticker/price': {
+                                    'cost': 0.24,
+                                },
+                                'ticker/bookTicker': {
+                                    'cost': 0.24,
+                                },
+                                'market/kline': {
+                                    'cost': 0.24,
+                                },
                             },
                         },
                         'private': {
                             'get': {
-                                'order': {'cost': 5},
-                                'openOrders': {'cost': 5},
-                                'allOrders': {'cost': 25},
-                                'account': {'cost': 25},
-                                'myTrades': {'cost': 25},
-                                'etf/net-value/{symbol}': {'cost': 0.24},
-                                'withdraw/history': {'cost': 120},
-                                'deposit/history': {'cost': 120},
+                                'order': {
+                                    'cost': 5,
+                                },
+                                'openOrders': {
+                                    'cost': 5,
+                                },
+                                'allOrders': {
+                                    'cost': 25,
+                                },
+                                'account': {
+                                    'cost': 25,
+                                },
+                                'myTrades': {
+                                    'cost': 25,
+                                },
+                                'etf/net-value/{symbol}': {
+                                    'cost': 0.24,
+                                },
+                                'withdraw/history': {
+                                    'cost': 120,
+                                },
+                                'deposit/history': {
+                                    'cost': 120,
+                                },
                             },
                             'post': {
-                                'order': {'cost': 5},
-                                'withdraw/commit': {'cost': 120},
+                                'order': {
+                                    'cost': 5,
+                                },
+                                'withdraw/commit': {
+                                    'cost': 120,
+                                },
                             },
                             'delete': {
-                                'order': {'cost': 5},
+                                'order': {
+                                    'cost': 5,
+                                },
                             },
                         },
                     },
                     'v2': {
                         'private': {
                             'get': {
-                                'myTrades': {'cost': 1.2},
+                                'myTrades': {
+                                    'cost': 1.2,
+                                },
                             },
                         },
                     },
@@ -241,34 +293,74 @@ class bitrue(Exchange, ImplicitAPI):
                     'v1': {
                         'public': {
                             'get': {
-                                'ping': {'cost': 0.24},
-                                'time': {'cost': 0.24},
-                                'contracts': {'cost': 0.24},
-                                'depth': {'cost': 0.24},
-                                'ticker': {'cost': 0.24},
-                                'klines': {'cost': 0.24},
+                                'ping': {
+                                    'cost': 0.24,
+                                },
+                                'time': {
+                                    'cost': 0.24,
+                                },
+                                'contracts': {
+                                    'cost': 0.24,
+                                },
+                                'depth': {
+                                    'cost': 0.24,
+                                },
+                                'ticker': {
+                                    'cost': 0.24,
+                                },
+                                'klines': {
+                                    'cost': 0.24,
+                                },
                             },
                         },
                     },
                     'v2': {
                         'private': {
                             'get': {
-                                'myTrades': {'cost': 5},
-                                'openOrders': {'cost': 5},
-                                'order': {'cost': 5},
-                                'account': {'cost': 5},
-                                'leverageBracket': {'cost': 5},
-                                'commissionRate': {'cost': 5},
-                                'futures_transfer_history': {'cost': 5},
-                                'forceOrdersHistory': {'cost': 5},
+                                'myTrades': {
+                                    'cost': 5,
+                                },
+                                'openOrders': {
+                                    'cost': 5,
+                                },
+                                'order': {
+                                    'cost': 5,
+                                },
+                                'account': {
+                                    'cost': 5,
+                                },
+                                'leverageBracket': {
+                                    'cost': 5,
+                                },
+                                'commissionRate': {
+                                    'cost': 5,
+                                },
+                                'futures_transfer_history': {
+                                    'cost': 5,
+                                },
+                                'forceOrdersHistory': {
+                                    'cost': 5,
+                                },
                             },
                             'post': {
-                                'positionMargin': {'cost': 5},
-                                'level_edit': {'cost': 5},
-                                'cancel': {'cost': 5},
-                                'order': {'cost': 25},
-                                'allOpenOrders': {'cost': 5},
-                                'futures_transfer': {'cost': 5},
+                                'positionMargin': {
+                                    'cost': 5,
+                                },
+                                'level_edit': {
+                                    'cost': 5,
+                                },
+                                'cancel': {
+                                    'cost': 5,
+                                },
+                                'order': {
+                                    'cost': 25,
+                                },
+                                'allOpenOrders': {
+                                    'cost': 5,
+                                },
+                                'futures_transfer': {
+                                    'cost': 5,
+                                },
                             },
                         },
                     },
@@ -277,34 +369,74 @@ class bitrue(Exchange, ImplicitAPI):
                     'v1': {
                         'public': {
                             'get': {
-                                'ping': {'cost': 0.24},
-                                'time': {'cost': 0.24},
-                                'contracts': {'cost': 0.24},
-                                'depth': {'cost': 0.24},
-                                'ticker': {'cost': 0.24},
-                                'klines': {'cost': 0.24},
+                                'ping': {
+                                    'cost': 0.24,
+                                },
+                                'time': {
+                                    'cost': 0.24,
+                                },
+                                'contracts': {
+                                    'cost': 0.24,
+                                },
+                                'depth': {
+                                    'cost': 0.24,
+                                },
+                                'ticker': {
+                                    'cost': 0.24,
+                                },
+                                'klines': {
+                                    'cost': 0.24,
+                                },
                             },
                         },
                     },
                     'v2': {
                         'private': {
                             'get': {
-                                'myTrades': {'cost': 5},
-                                'openOrders': {'cost': 5},
-                                'order': {'cost': 5},
-                                'account': {'cost': 5},
-                                'leverageBracket': {'cost': 5},
-                                'commissionRate': {'cost': 5},
-                                'futures_transfer_history': {'cost': 5},
-                                'forceOrdersHistory': {'cost': 5},
+                                'myTrades': {
+                                    'cost': 5,
+                                },
+                                'openOrders': {
+                                    'cost': 5,
+                                },
+                                'order': {
+                                    'cost': 5,
+                                },
+                                'account': {
+                                    'cost': 5,
+                                },
+                                'leverageBracket': {
+                                    'cost': 5,
+                                },
+                                'commissionRate': {
+                                    'cost': 5,
+                                },
+                                'futures_transfer_history': {
+                                    'cost': 5,
+                                },
+                                'forceOrdersHistory': {
+                                    'cost': 5,
+                                },
                             },
                             'post': {
-                                'positionMargin': {'cost': 5},
-                                'level_edit': {'cost': 5},
-                                'cancel': {'cost': 5},
-                                'order': {'cost': 5},
-                                'allOpenOrders': {'cost': 5},
-                                'futures_transfer': {'cost': 5},
+                                'positionMargin': {
+                                    'cost': 5,
+                                },
+                                'level_edit': {
+                                    'cost': 5,
+                                },
+                                'cancel': {
+                                    'cost': 5,
+                                },
+                                'order': {
+                                    'cost': 5,
+                                },
+                                'allOpenOrders': {
+                                    'cost': 5,
+                                },
+                                'futures_transfer': {
+                                    'cost': 5,
+                                },
                             },
                         },
                     },
@@ -398,16 +530,16 @@ class bitrue(Exchange, ImplicitAPI):
                     'types': ['spot', 'linear', 'inverse'],
                 },
                 # 'fetchTradesMethod': 'publicGetAggTrades', // publicGetTrades, publicGetHistoricalTrades
-                'fetchMyTradesMethod': 'v2PrivateGetMyTrades',  # spotV1PrivateGetMyTrades
+                'fetchMyTradesMethod': 'v2PrivateGetMyTrades',
                 'hasAlreadyAuthenticatedSuccessfully': False,
                 'currencyToPrecisionRoundingMode': TRUNCATE,
-                'recvWindow': 5 * 1000,  # 5 sec, the exchange default
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
-                'parseOrderToPrecision': False,  # force amounts and costs in parseOrder to precision
+                'recvWindow': 5 * 1000,
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
+                'parseOrderToPrecision': False,
                 'newOrderRespType': {
-                    'market': 'FULL',  # 'ACK' for order id, 'RESULT' for full order or 'FULL' for order with fills
-                    'limit': 'FULL',  # we change it from 'ACK' by default to 'FULL' (returns immediately if limit is not hit)
+                    'market': 'FULL',
+                    'limit': 'FULL',
                 },
                 'networks': {
                     'ERC20': 'ETH',
@@ -519,8 +651,8 @@ class bitrue(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': None,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -531,10 +663,10 @@ class bitrue(Exchange, ImplicitAPI):
                         'hedged': False,
                         'trailing': False,
                         'leverage': False,
-                        'marketBuyRequiresPrice': True,  # todo revise
+                        'marketBuyRequiresPrice': True,
                         'marketBuyByCost': True,
                         'selfTradePrevention': False,
-                        'iceberg': True,  # todo implement
+                        'iceberg': True,
                     },
                     'createOrders': None,
                     'fetchMyTrades': {
@@ -603,79 +735,79 @@ class bitrue(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    'System is under maintenance.': OnMaintenance,  # {"code":1,"msg":"System is under maintenance."}
-                    'System abnormality': ExchangeError,  # {"code":-1000,"msg":"System abnormality"}
-                    'You are not authorized to execute self request.': PermissionDenied,  # {"msg":"You are not authorized to execute this request."}
+                    'System is under maintenance.': OnMaintenance,
+                    'System abnormality': ExchangeError,
+                    'You are not authorized to execute this request.': PermissionDenied,
                     'API key does not exist': AuthenticationError,
                     'Order would trigger immediately.': OrderImmediatelyFillable,
-                    'Stop price would trigger immediately.': OrderImmediatelyFillable,  # {"code":-2010,"msg":"Stop price would trigger immediately."}
-                    'Order would immediately match and take.': OrderImmediatelyFillable,  # {"code":-2010,"msg":"Order would immediately match and take."}
+                    'Stop price would trigger immediately.': OrderImmediatelyFillable,
+                    'Order would immediately match and take.': OrderImmediatelyFillable,
                     'Account has insufficient balance for requested action.': InsufficientFunds,
                     'Rest API trading is not enabled.': ExchangeNotAvailable,
-                    "You don't have permission.": PermissionDenied,  # {"msg":"You don't have permission.","success":false}
-                    'Market is closed.': ExchangeNotAvailable,  # {"code":-1013,"msg":"Market is closed."}
-                    'Too many requests. Please try again later.': DDoSProtection,  # {"msg":"Too many requests. Please try again later.","success":false}
-                    'quantity less then minQty': InvalidOrder,  # {"code":-1111,"msg":"quantity less then minQty.","data":null}
-                    '-1000': ExchangeNotAvailable,  # {"code":-1000,"msg":"An unknown error occured while processing the request."}
-                    '-1001': ExchangeNotAvailable,  # 'Internal error; unable to process your request. Please try again.'
-                    '-1002': AuthenticationError,  # 'You are not authorized to execute this request.'
-                    '-1003': RateLimitExceeded,  # {"code":-1003,"msg":"Too much request weight used, current limit is 1200 request weight per 1 MINUTE. Please use the websocket for live updates to avoid polling the API."}
-                    '-1013': InvalidOrder,  # createOrder -> 'invalid quantity'/'invalid price'/MIN_NOTIONAL
-                    '-1015': RateLimitExceeded,  # 'Too many new orders; current limit is %s orders per %s.'
-                    '-1016': ExchangeNotAvailable,  # 'This service is no longer available.',
-                    '-1020': BadRequest,  # 'This operation is not supported.'
-                    '-1021': InvalidNonce,  # 'your time is ahead of server'
-                    '-1022': AuthenticationError,  # {"code":-1022,"msg":"Signature for this request is not valid."}
-                    '-1100': BadRequest,  # createOrder(symbol, 1, asdf) -> 'Illegal characters found in parameter 'price'
-                    '-1101': BadRequest,  # Too many parameters; expected %s and received %s.
-                    '-1102': BadRequest,  # Param %s or %s must be sent, but both were empty // {"code":-1102,"msg":"timestamp IllegalArgumentException.","data":null}
-                    '-1103': BadRequest,  # An unknown parameter was sent.
-                    '-1104': BadRequest,  # Not all sent parameters were read, read 8 parameters but was sent 9
-                    '-1105': BadRequest,  # Parameter %s was empty.
-                    '-1106': BadRequest,  # Parameter %s sent when not required.
-                    '-1111': BadRequest,  # Precision is over the maximum defined for this asset.
-                    '-1112': InvalidOrder,  # No orders on book for symbol.
-                    '-1114': BadRequest,  # TimeInForce parameter sent when not required.
-                    '-1115': BadRequest,  # Invalid timeInForce.
-                    '-1116': BadRequest,  # Invalid orderType.
-                    '-1117': BadRequest,  # Invalid side.
-                    '-1166': InvalidOrder,  # {"code":"-1166","msg":"The leverage value of the order is inconsistent with the user contract configuration 5","data":null}
-                    '-1118': BadRequest,  # New client order ID was empty.
-                    '-1119': BadRequest,  # Original client order ID was empty.
-                    '-1120': BadRequest,  # Invalid interval.
-                    '-1121': BadSymbol,  # Invalid symbol.
-                    '-1125': AuthenticationError,  # This listenKey does not exist.
-                    '-1127': BadRequest,  # More than %s hours between startTime and endTime.
-                    '-1128': BadRequest,  # {"code":-1128,"msg":"Combination of optional parameters invalid."}
-                    '-1130': BadRequest,  # Data sent for paramter %s is not valid.
-                    '-1131': BadRequest,  # recvWindow must be less than 60000
-                    '-1160': InvalidOrder,  # {"code":"-1160","msg":"Minimum order amount 10","data":null}
-                    '-1156': InvalidOrder,  # {"code":"-1156","msg":"The number of closed positions exceeds the total number of positions","data":null}
-                    '-2008': AuthenticationError,  # {"code":-2008,"msg":"Invalid Api-Key ID."}
-                    '-2010': ExchangeError,  # generic error code for createOrder -> 'Account has insufficient balance for requested action.', {"code":-2010,"msg":"Rest API trading is not enabled."}, etc...
-                    '-2011': OrderNotFound,  # cancelOrder(1, 'BTC/USDT') -> 'UNKNOWN_ORDER'
-                    '-2013': OrderNotFound,  # fetchOrder (1, 'BTC/USDT') -> 'Order does not exist'
-                    '-2014': AuthenticationError,  # { "code":-2014, "msg": "API-key format invalid." }
-                    '-2015': AuthenticationError,  # "Invalid API-key, IP, or permissions for action."
-                    '-2017': InsufficientFunds,  # {code":"-2017","msg":"Insufficient balance","data":null}
-                    '-2019': InsufficientFunds,  # {"code":-2019,"msg":"Margin is insufficient."}
-                    '-3005': InsufficientFunds,  # {"code":-3005,"msg":"Transferring out not allowed. Transfer out amount exceeds max amount."}
-                    '-3006': InsufficientFunds,  # {"code":-3006,"msg":"Your borrow amount has exceed maximum borrow amount."}
-                    '-3008': InsufficientFunds,  # {"code":-3008,"msg":"Borrow not allowed. Your borrow amount has exceed maximum borrow amount."}
-                    '-3010': ExchangeError,  # {"code":-3010,"msg":"Repay not allowed. Repay amount exceeds borrow amount."}
-                    '-3015': ExchangeError,  # {"code":-3015,"msg":"Repay amount exceeds borrow amount."}
-                    '-3022': AccountSuspended,  # You account's trading is banned.
-                    '-4028': BadRequest,  # {"code":-4028,"msg":"Leverage 100 is not valid"}
-                    '-3020': InsufficientFunds,  # {"code":-3020,"msg":"Transfer out amount exceeds max amount."}
-                    '-3041': InsufficientFunds,  # {"code":-3041,"msg":"Balance is not enough"}
-                    '-5013': InsufficientFunds,  # Asset transfer failed: insufficient balance"
-                    '-11008': InsufficientFunds,  # {"code":-11008,"msg":"Exceeding the account's maximum borrowable limit."}
-                    '-4051': InsufficientFunds,  # {"code":-4051,"msg":"Isolated balance insufficient."}
+                    'You don\'t have permission.': PermissionDenied,
+                    'Market is closed.': ExchangeNotAvailable,
+                    'Too many requests. Please try again later.': DDoSProtection,
+                    'quantity less then minQty': InvalidOrder,
+                    '-1000': ExchangeNotAvailable,
+                    '-1001': ExchangeNotAvailable,
+                    '-1002': AuthenticationError,
+                    '-1003': RateLimitExceeded,
+                    '-1013': InvalidOrder,
+                    '-1015': RateLimitExceeded,
+                    '-1016': ExchangeNotAvailable,
+                    '-1020': BadRequest,
+                    '-1021': InvalidNonce,
+                    '-1022': AuthenticationError,
+                    '-1100': BadRequest,
+                    '-1101': BadRequest,
+                    '-1102': BadRequest,
+                    '-1103': BadRequest,
+                    '-1104': BadRequest,
+                    '-1105': BadRequest,
+                    '-1106': BadRequest,
+                    '-1111': BadRequest,
+                    '-1112': InvalidOrder,
+                    '-1114': BadRequest,
+                    '-1115': BadRequest,
+                    '-1116': BadRequest,
+                    '-1117': BadRequest,
+                    '-1166': InvalidOrder,
+                    '-1118': BadRequest,
+                    '-1119': BadRequest,
+                    '-1120': BadRequest,
+                    '-1121': BadSymbol,
+                    '-1125': AuthenticationError,
+                    '-1127': BadRequest,
+                    '-1128': BadRequest,
+                    '-1130': BadRequest,
+                    '-1131': BadRequest,
+                    '-1160': InvalidOrder,
+                    '-1156': InvalidOrder,
+                    '-2008': AuthenticationError,
+                    '-2010': ExchangeError,
+                    '-2011': OrderNotFound,
+                    '-2013': OrderNotFound,
+                    '-2014': AuthenticationError,
+                    '-2015': AuthenticationError,
+                    '-2017': InsufficientFunds,
+                    '-2019': InsufficientFunds,
+                    '-3005': InsufficientFunds,
+                    '-3006': InsufficientFunds,
+                    '-3008': InsufficientFunds,
+                    '-3010': ExchangeError,
+                    '-3015': ExchangeError,
+                    '-3022': AccountSuspended,
+                    '-4028': BadRequest,
+                    '-3020': InsufficientFunds,
+                    '-3041': InsufficientFunds,
+                    '-5013': InsufficientFunds,
+                    '-11008': InsufficientFunds,
+                    '-4051': InsufficientFunds,
                 },
                 'broad': {
-                    'Insufficient account balance': InsufficientFunds,  # {"code":-2010,"msg":"Insufficient account balance.","data":null}
+                    'Insufficient account balance': InsufficientFunds,
                     'has no operation privilege': PermissionDenied,
-                    'MAX_POSITION': InvalidOrder,  # {"code":-2010,"msg":"Filter failure: MAX_POSITION"}
+                    'MAX_POSITION': InvalidOrder,
                 },
             },
         })
@@ -843,32 +975,32 @@ class bitrue(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        promisesRaw = []
+        spotPromises = []
+        contractPromises = []
         types = None
         defaultTypes = ['spot', 'linear', 'inverse']
-        fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
+        fetchMarketsOptions = self.options['fetchMarkets']
         if fetchMarketsOptions is not None:
             types = self.safe_list(fetchMarketsOptions, 'types', defaultTypes)
         else:
             # for backward-compatibility
             types = self.safe_list(self.options, 'fetchMarkets', defaultTypes)
         for i in range(0, len(types)):
-            marketType = types[i]
+            marketType = self.safe_string(types, i, '')
             if marketType == 'spot':
-                promisesRaw.append(self.spotV1PublicGetExchangeInfo(params))
+                spotPromises.append(self.spotV1PublicGetExchangeInfo(params))
             elif marketType == 'linear':
-                promisesRaw.append(self.fapiV1PublicGetContracts(params))
+                contractPromises.append(self.fapiV1PublicGetContracts(params))
             elif marketType == 'inverse':
-                promisesRaw.append(self.dapiV1PublicGetContracts(params))
+                contractPromises.append(self.dapiV1PublicGetContracts(params))
             else:
-                raise ExchangeError(self.id + ' fetchMarkets() self.options fetchMarkets "' + marketType + '" is not a supported market type')
-        promises = promisesRaw
-        spotMarkets = self.safe_list(self.safe_dict(promises, 0), 'symbols', [])
-        futureMarkets = self.safe_list(promises, 1, [])
-        deliveryMarkets = self.safe_list(promises, 2, [])
-        markets = spotMarkets
-        markets = self.array_concat(markets, futureMarkets)
-        markets = self.array_concat(markets, deliveryMarkets)
+                raise ExchangeError(self.id + ' fetchMarkets() this.options fetchMarkets "' + marketType + '" is not a supported market type')
+        spotResponses = spotPromises
+        contractResponses = contractPromises
+        futureMarkets = self.safe_list(contractResponses, 0, [])
+        deliveryMarkets = self.safe_list(contractResponses, 1, [])
+        markets = (self.safe_list(self.safe_dict(spotResponses, 0), 'symbols', []) + futureMarkets)
+        markets = (markets + deliveryMarkets)
         #
         # spot
         #
@@ -1123,12 +1255,10 @@ class bitrue(Exchange, ImplicitAPI):
             self.load_markets()
         type, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchBalance', None, paramsMarketType)
-        response = None
-        result = None
         if type == 'swap':
             if subType is not None and subType == 'inverse':
-                response = self.dapiV2PrivateGetAccount(paramsSubType)
-                result = self.safe_dict(response, 'data', {})
+                inverseAccount = self.dapiV2PrivateGetAccount(paramsSubType)
+                account = self.safe_dict(inverseAccount, 'data', {})
                 #
                 # {
                 #         "code":"0",
@@ -1159,9 +1289,10 @@ class bitrue(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_balance(account)
             else:
-                response = self.fapiV2PrivateGetAccount(paramsSubType)
-                result = self.safe_dict(response, 'data', {})
+                linearAccount = self.fapiV2PrivateGetAccount(paramsSubType)
+                account = self.safe_dict(linearAccount, 'data', {})
                 #
                 #     {
                 #         "code":"0",
@@ -1192,9 +1323,8 @@ class bitrue(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
+                return self.parse_balance(account)
         else:
-            response = self.spotV1PrivateGetAccount(paramsSubType)
-            result = response
             #
             #     {
             #         "makerCommission":0,
@@ -1212,11 +1342,12 @@ class bitrue(Exchange, ImplicitAPI):
             #         "canDeposit":false
             #     }
             #
-        return self.parse_balance(result)
+            spotAccount = self.spotV1PrivateGetAccount(paramsSubType)
+            return self.parse_balance(spotAccount)
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://github.com/Bitrue-exchange/Spot-official-api-docs#order-book
         https://www.bitrue.com/api-docs#order-book
@@ -1230,26 +1361,7 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        response = {}
-        if self.safe_bool(market, 'swap', False):
-            request = {
-                'contractName': market['id'],
-            }
-            if limit is not None:
-                request['limit'] = min(limit, 100)  # default 100, max 100, see https://www.bitrue.com/api-docs#order-book
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV1PublicGetDepth(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV1PublicGetDepth(self.extend(request, params))
-        elif self.safe_bool(market, 'spot', False):
-            request = {
-                'symbol': market['id'],
-            }
-            if limit is not None:
-                request['limit'] = min(limit, 1000)  # default 100, max 1000, see https://github.com/Bitrue-exchange/bitrue-official-api-docs#order-book
-            response = self.spotV1PublicGetDepth(self.extend(request, params))
-        else:
-            raise NotSupported(self.id + ' fetchOrderBook only support spot & swap markets')
+        response = self.request_depth(market, limit, params)
         #
         # spot
         #
@@ -1279,6 +1391,27 @@ class bitrue(Exchange, ImplicitAPI):
         orderbook = self.parse_order_book(response, symbol, timestamp)
         orderbook['nonce'] = self.safe_integer(response, 'lastUpdateId')
         return orderbook
+
+    def request_depth(self, market: MarketInterface, limit: Int, query: dict) -> dict:
+        if market['swap']:
+            request = {
+                'contractName': market['id'],
+            }
+            if limit is not None:
+                request['limit'] = min(limit, 100)  # default 100, max 100, see https://www.bitrue.com/api-docs#order-book
+            if market['linear']:
+                return self.fapiV1PublicGetDepth(self.extend(request, query))
+            elif market['inverse']:
+                return self.dapiV1PublicGetDepth(self.extend(request, query))
+            return {}
+        elif market['spot']:
+            request = {
+                'symbol': market['id'],
+            }
+            if limit is not None:
+                request['limit'] = min(limit, 1000)  # default 100, max 1000, see https://github.com/Bitrue-exchange/bitrue-official-api-docs#order-book
+            return self.spotV1PublicGetDepth(self.extend(request, query))
+        raise NotSupported(self.id + ' fetchOrderBook only support spot & swap markets')
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1362,25 +1495,15 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        response = None
-        data = {}
-        if self.safe_bool(market, 'swap', False):
-            request = {
-                'contractName': market['id'],
-            }
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV1PublicGetTicker(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV1PublicGetTicker(self.extend(request, params))
-            data = response
-        elif self.safe_bool(market, 'spot', False):
-            request = {
-                'symbol': market['id'],
-            }
-            response = self.spotV1PublicGetTicker24hr(self.extend(request, params))
-            data = self.safe_dict(response, 0, {})
-        else:
+        if market['swap']:
+            ticker = self.request_swap_ticker(market, params)
+            return self.parse_ticker(self.extend({}, ticker), market)
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchTicker only support spot & swap markets')
+        request = {
+            'symbol': market['id'],
+        }
+        response = self.spotV1PublicGetTicker24hr(self.extend(request, params))
         #
         # spot
         #
@@ -1419,7 +1542,17 @@ class bitrue(Exchange, ImplicitAPI):
         #         "time": 1699348013000
         #     }
         #
-        return self.parse_ticker(data, market)
+        return self.parse_ticker(self.extend({}, self.safe_dict(response, 0, {})), market)
+
+    def request_swap_ticker(self, market: MarketInterface, query: dict) -> dict:
+        request = {
+            'contractName': market['id'],
+        }
+        if market['linear']:
+            return self.fapiV1PublicGetTicker(self.extend(request, query))
+        elif market['inverse']:
+            return self.dapiV1PublicGetTicker(self.extend(request, query))
+        return None
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -1439,40 +1572,39 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
-        response = None
-        data = []
-        if self.safe_bool(market, 'swap', False):
+        timeframes = self.options['timeframes']
+        if market['swap']:
             timeframesFuture = self.safe_dict(timeframes, 'future', {})
-            request = {
+            swapRequest = {
                 'contractName': market['id'],
                 # 1min / 5min / 15min / 30min / 1h / 1day / 1week / 1month
                 'interval': self.safe_string(timeframesFuture, timeframe, '1min'),
             }
             if limit is not None:
-                request['limit'] = limit
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV1PublicGetKlines(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV1PublicGetKlines(self.extend(request, params))
-            data = response
-        elif self.safe_bool(market, 'spot', False):
-            timeframesSpot = self.safe_dict(timeframes, 'spot', {})
-            request = {
-                'symbol': market['id'],
-                # 1m / 5m / 15m / 30m / 1H / 2H / 4H / 12H / 1D / 1W
-                'scale': self.safe_string(timeframesSpot, timeframe, '1m'),
-            }
-            if limit is not None:
-                request['limit'] = limit
-            until = self.safe_integer(params, 'until')
-            if until is not None:
-                request['fromIdx'] = until
-            paramsOmitted = self.omit(params, 'until') if (until is not None) else params
-            response = self.spotV1PublicGetMarketKline(self.extend(request, paramsOmitted))
-            data = self.safe_list(response, 'data', [])
-        else:
+                swapRequest['limit'] = limit
+            if market['linear']:
+                linearCandles = self.fapiV1PublicGetKlines(self.extend(swapRequest, params))
+                return self.parse_ohlcvs(linearCandles, market, timeframe, since, limit)
+            elif market['inverse']:
+                inverseCandles = self.dapiV1PublicGetKlines(self.extend(swapRequest, params))
+                return self.parse_ohlcvs(inverseCandles, market, timeframe, since, limit)
+            return self.parse_ohlcvs([], market, timeframe, since, limit)
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchOHLCV only support spot & swap markets')
+        timeframesSpot = self.safe_dict(timeframes, 'spot', {})
+        request = {
+            'symbol': market['id'],
+            # 1m / 5m / 15m / 30m / 1H / 2H / 4H / 12H / 1D / 1W
+            'scale': self.safe_string(timeframesSpot, timeframe, '1m'),
+        }
+        if limit is not None:
+            request['limit'] = limit
+        until = self.safe_integer(params, 'until')
+        if until is not None:
+            request['fromIdx'] = until
+        paramsOmitted = self.omit(params, 'until') if (until is not None) else params
+        response = self.spotV1PublicGetMarketKline(self.extend(request, paramsOmitted))
+        data = self.safe_list(response, 'data', [])
         #
         # spot
         #
@@ -1507,7 +1639,7 @@ class bitrue(Exchange, ImplicitAPI):
         #
         return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         # spot
         #
@@ -1561,20 +1693,15 @@ class bitrue(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols, None, False)
         first = self.safe_string(symbolsNormalized, 0)
         market = self.market(first)
-        response = None
-        if self.safe_bool(market, 'swap', False):
-            request = {
-                'contractName': market['id'],
-            }
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV1PublicGetTicker(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV1PublicGetTicker(self.extend(request, params))
-        elif self.safe_bool(market, 'spot', False):
+        data = {}
+        tickerKey = self.safe_string(market, 'id', '')
+        if market['swap']:
+            data[tickerKey] = self.request_swap_ticker(market, params)
+        elif market['spot']:
             request = {
                 'symbol': market['id'],
             }
-            response = self.spotV1PublicGetTickerBookTicker(self.extend(request, params))
+            data[tickerKey] = self.spotV1PublicGetTickerBookTicker(self.extend(request, params))
         else:
             raise NotSupported(self.id + ' fetchBidsAsks only support spot & swap markets')
         #
@@ -1601,8 +1728,6 @@ class bitrue(Exchange, ImplicitAPI):
         #         "time": 1699348013000
         #     }
         #
-        data = {}
-        data[(market['id'])] = response
         return self.parse_tickers(data, symbolsNormalized)
 
     def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -1620,25 +1745,21 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
-        response = []
-        data = []
-        request = {}
+        requestParams = params
         if symbolsNormalized is not None:
             first = self.safe_string(symbolsNormalized, 0)
             market = self.market(first)
-            if self.safe_bool(market, 'swap', False):
+            if market['swap']:
                 raise NotSupported(self.id + ' fetchTickers does not support swap markets, please use fetchTicker instead')
-            elif self.safe_bool(market, 'spot', False):
-                response = self.spotV1PublicGetTicker24hr(self.extend(request, params))
-                data = self.to_array(response)
-            else:
+            elif not market['spot']:
                 raise NotSupported(self.id + ' fetchTickers only support spot & swap markets')
         else:
             marketType, paramsMarketType = self.handle_market_type_and_params('fetchTickers', None, params)
             if marketType != 'spot':
                 raise NotSupported(self.id + ' fetchTickers only support spot when symbols are not proved')
-            response = self.spotV1PublicGetTicker24hr(self.extend(request, paramsMarketType))
-            data = self.to_array(response)
+            requestParams = paramsMarketType
+        response = self.spotV1PublicGetTicker24hr(self.extend({}, requestParams))
+        data = self.to_array(response)
         #
         # spot
         #
@@ -1689,7 +1810,8 @@ class bitrue(Exchange, ImplicitAPI):
             if marketId is None:
                 continue
             market = self.safe_market(marketId)
-            tickers[(market['id'])] = ticker
+            tickerKey = self.safe_string(market, 'id', '')
+            tickers[tickerKey] = ticker
         return self.parse_tickers(tickers, symbolsNormalized)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -1796,17 +1918,14 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        response = []
-        if self.safe_bool(market, 'spot', False):
-            request = {
-                'symbol': market['id'],
-                # 'limit': 100, // default 100, max = 1000
-            }
-            if limit is not None:
-                request['limit'] = limit  # default 100, max 1000
-            response = self.spotV1PublicGetTrades(self.extend(request, params))
-        else:
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchTrades only support spot markets')
+        request = {
+            'symbol': market['id'],
+        }
+        if limit is not None:
+            request['limit'] = limit  # default 100, max 1000
+        response = self.spotV1PublicGetTrades(self.extend(request, params))
         #
         # spot
         #
@@ -1831,11 +1950,11 @@ class bitrue(Exchange, ImplicitAPI):
             'PARTIALLY_FILLED': 'open',
             'FILLED': 'closed',
             'CANCELED': 'canceled',
-            'PENDING_CANCEL': 'canceling',  # currently unused
+            'PENDING_CANCEL': 'canceling',
             'REJECTED': 'rejected',
             'EXPIRED': 'expired',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1898,16 +2017,19 @@ class bitrue(Exchange, ImplicitAPI):
         filled = self.safe_string(order, 'executedQty')
         timestamp = None
         lastTradeTimestamp = None
-        if 'time' in order:
-            timestamp = self.safe_integer(order, 'time')
-        elif 'transactTime' in order:
-            timestamp = self.safe_integer(order, 'transactTime')
-        elif 'updateTime' in order:
+        time = self.safe_integer(order, 'time')
+        transactTime = self.safe_integer(order, 'transactTime')
+        updateTime = self.safe_integer(order, 'updateTime')
+        if time is not None:
+            timestamp = time
+        elif transactTime is not None:
+            timestamp = transactTime
+        elif updateTime is not None:
             if status == 'open':
                 if Precise.string_gt(filled, '0'):
-                    lastTradeTimestamp = self.safe_integer(order, 'updateTime')
+                    lastTradeTimestamp = updateTime
                 else:
-                    timestamp = self.safe_integer(order, 'updateTime')
+                    timestamp = updateTime
         average = self.safe_string(order, 'avgPrice')
         price = self.safe_string(order, 'price')
         amount = self.safe_string(order, 'origQty')
@@ -1964,7 +2086,7 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports swap orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -1988,7 +2110,7 @@ class bitrue(Exchange, ImplicitAPI):
         :param str [params.timeInForce]: 'fok', 'ioc' or 'po'
         :param bool [params.postOnly]: default False
         :param bool [params.reduceOnly]: default False
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param decimal [params.icebergQty]:
         :param long [params.recvWindow]:
         :param float [params.cost]: *swap market buy only* the quote quantity that can be used as an alternative for the amount
@@ -1997,26 +2119,19 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        response = None
-        data = {}
         uppercaseType = type.upper()
         request = {
-            'side': side.upper(),
+            'side': (side).upper(),
             'type': uppercaseType,
-            # 'timeInForce': '',
-            # 'price': this.priceToPrecision (symbol, price),
-            # 'newClientOrderId': clientOrderId, // automatically generated if not sent
-            # 'stopPrice': this.priceToPrecision (symbol, 'stopPrice'),
-            # 'icebergQty': this.amountToPrecision (symbol, icebergQty),
         }
         if uppercaseType == 'LIMIT':
             if price is None:
                 raise InvalidOrder(self.id + ' createOrder() requires a price argument')
             request['price'] = self.price_to_precision(symbol, price)
-        if self.safe_bool(market, 'swap', False):
+        if market['swap']:
             isMarket = uppercaseType == 'MARKET'
             timeInForce = self.safe_string_lower(params, 'timeInForce')
-            postOnly = self.is_post_only(isMarket, None, params)
+            postOnly = self.is_post_only(isMarket, False, params)
             if postOnly:
                 request['type'] = 'POST_ONLY'
             elif timeInForce == 'fok':
@@ -2032,7 +2147,7 @@ class bitrue(Exchange, ImplicitAPI):
             if isMarketBuyWithPrice:
                 cost = self.safe_string(paramsRequiresPrice, 'cost')
                 if price is None and cost is None:
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options["createMarketBuyOrderRequiresPrice"] = False to supply the cost in the amount argument (the exchange-specific behaviour)')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options["createMarketBuyOrderRequiresPrice"] = false to supply the cost in the amount argument (the exchange-specific behaviour)')
                 else:
                     amountString = self.number_to_string(amount)
                     priceString = self.number_to_string(price)
@@ -2051,29 +2166,31 @@ class bitrue(Exchange, ImplicitAPI):
             leverage = self.safe_string(paramsNoCost, 'leverage', '1')
             request['leverage'] = self.parse_to_numeric(leverage)
             paramsSwap = self.omit(paramsNoCost, ['leverage', 'reduceOnly', 'reduce_only', 'timeInForce'])
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV2PrivatePostOrder(self.extend(request, paramsSwap))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV2PrivatePostOrder(self.extend(request, paramsSwap))
-            data = self.safe_dict(response, 'data', {})
-        elif self.safe_bool(market, 'spot', False):
-            request['symbol'] = market['id']
-            request['quantity'] = self.amount_to_precision(symbol, amount)
-            validOrderTypes = self.safe_list(market['info'], 'orderTypes', [])
-            if not self.in_array(uppercaseType, validOrderTypes):
-                raise InvalidOrder(self.id + ' ' + type + ' is not a valid order type in market ' + symbol)
-            clientOrderId = self.safe_string_2(params, 'newClientOrderId', 'clientOrderId')
-            if clientOrderId is not None:
-                request['newClientOrderId'] = clientOrderId
-            paramsNoClientOrderId = self.omit(params, ['newClientOrderId', 'clientOrderId']) if (clientOrderId is not None) else params
-            triggerPrice = self.safe_number_2(paramsNoClientOrderId, 'triggerPrice', 'stopPrice')
-            if triggerPrice is not None:
-                request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
-            paramsSpot = self.omit(paramsNoClientOrderId, ['triggerPrice', 'stopPrice']) if (triggerPrice is not None) else paramsNoClientOrderId
-            response = self.spotV1PrivatePostOrder(self.extend(request, paramsSpot))
-            data = response
-        else:
+            if market['linear']:
+                linearResponse = self.fapiV2PrivatePostOrder(self.extend(request, paramsSwap))
+                linearOrder = self.safe_dict(linearResponse, 'data', {})
+                return self.parse_order(linearOrder, market)
+            elif market['inverse']:
+                inverseResponse = self.dapiV2PrivatePostOrder(self.extend(request, paramsSwap))
+                inverseOrder = self.safe_dict(inverseResponse, 'data', {})
+                return self.parse_order(inverseOrder, market)
+            return self.parse_order({}, market)
+        if not market['spot']:
             raise NotSupported(self.id + ' createOrder only support spot & swap markets')
+        request['symbol'] = market['id']
+        request['quantity'] = self.amount_to_precision(symbol, amount)
+        validOrderTypes = self.safe_list(market['info'], 'orderTypes', [])
+        if (uppercaseType not in validOrderTypes):
+            raise InvalidOrder(self.id + ' ' + type + ' is not a valid order type in market ' + symbol)
+        clientOrderId = self.safe_string_2(params, 'newClientOrderId', 'clientOrderId')
+        if clientOrderId is not None:
+            request['newClientOrderId'] = clientOrderId
+        paramsNoClientOrderId = self.omit(params, ['newClientOrderId', 'clientOrderId']) if (clientOrderId is not None) else params
+        triggerPrice = self.safe_number_2(paramsNoClientOrderId, 'triggerPrice', 'stopPrice')
+        if triggerPrice is not None:
+            request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
+        paramsSpot = self.omit(paramsNoClientOrderId, ['triggerPrice', 'stopPrice']) if (triggerPrice is not None) else paramsNoClientOrderId
+        data = self.spotV1PrivatePostOrder(self.extend(request, paramsSpot))
         #
         # spot
         #
@@ -2095,7 +2212,7 @@ class bitrue(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2116,30 +2233,29 @@ class bitrue(Exchange, ImplicitAPI):
         market = self.market(symbol)
         origClientOrderId = self.safe_string_2(params, 'origClientOrderId', 'clientOrderId')
         paramsOmitted = self.omit(params, ['origClientOrderId', 'clientOrderId'])
-        response = None
-        data = {}
         request = {}
         if origClientOrderId is None:
             request['orderId'] = id
+        elif market['swap']:
+            request['clientOrderId'] = origClientOrderId
         else:
-            if self.safe_bool(market, 'swap', False):
-                request['clientOrderId'] = origClientOrderId
-            else:
-                request['origClientOrderId'] = origClientOrderId
-        if self.safe_bool(market, 'swap', False):
+            request['origClientOrderId'] = origClientOrderId
+        if market['swap']:
             request['contractName'] = market['id']
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV2PrivateGetOrder(self.extend(request, paramsOmitted))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV2PrivateGetOrder(self.extend(request, paramsOmitted))
-            data = self.safe_dict(response, 'data', {})
-        elif self.safe_bool(market, 'spot', False):
-            request['orderId'] = id  # spot market id is mandatory
-            request['symbol'] = market['id']
-            response = self.spotV1PrivateGetOrder(self.extend(request, paramsOmitted))
-            data = response
-        else:
+            if market['linear']:
+                linearResponse = self.fapiV2PrivateGetOrder(self.extend(request, paramsOmitted))
+                linearOrder = self.safe_dict(linearResponse, 'data', {})
+                return self.parse_order(linearOrder, market)
+            elif market['inverse']:
+                inverseResponse = self.dapiV2PrivateGetOrder(self.extend(request, paramsOmitted))
+                inverseOrder = self.safe_dict(inverseResponse, 'data', {})
+                return self.parse_order(inverseOrder, market)
+            return self.parse_order({}, market)
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchOrder only support spot & swap markets')
+        request['orderId'] = id  # spot market id is mandatory
+        request['symbol'] = market['id']
+        data = self.spotV1PrivateGetOrder(self.extend(request, paramsOmitted))
         #
         # spot
         #
@@ -2183,7 +2299,7 @@ class bitrue(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2202,14 +2318,10 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchClosedOrders only support spot markets')
         request = {
             'symbol': market['id'],
-            # 'orderId': 123445, // long
-            # 'startTime': since,
-            # 'endTime': this.milliseconds (),
-            # 'limit': limit, // default 100, max 1000
         }
         if since is not None:
             request['startTime'] = since
@@ -2258,18 +2370,17 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        response = None
         data = []
         request = {}
-        if self.safe_bool(market, 'swap', False):
+        if market['swap']:
             request['contractName'] = market['id']
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV2PrivateGetOpenOrders(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV2PrivateGetOpenOrders(self.extend(request, params))
-            data = self.safe_list(response, 'data', [])
-        elif self.safe_bool(market, 'spot', False):
+            if market['linear']:
+                data = self.safe_list(self.fapiV2PrivateGetOpenOrders(self.extend(request, params)), 'data', [])
+            elif market['inverse']:
+                data = self.safe_list(self.dapiV2PrivateGetOpenOrders(self.extend(request, params)), 'data', [])
+        elif market['spot']:
             request['symbol'] = market['id']
+            response = None
             response = self.spotV1PrivateGetOpenOrders(self.extend(request, params))
             data = response
         else:
@@ -2342,29 +2453,28 @@ class bitrue(Exchange, ImplicitAPI):
         market = self.market(symbol)
         origClientOrderId = self.safe_string_2(params, 'origClientOrderId', 'clientOrderId')
         paramsOmitted = self.omit(params, ['origClientOrderId', 'clientOrderId'])
-        response = None
-        data = {}
         request = {}
         if origClientOrderId is None:
             request['orderId'] = id
+        elif market['swap']:
+            request['clientOrderId'] = origClientOrderId
         else:
-            if self.safe_bool(market, 'swap', False):
-                request['clientOrderId'] = origClientOrderId
-            else:
-                request['origClientOrderId'] = origClientOrderId
-        if self.safe_bool(market, 'swap', False):
+            request['origClientOrderId'] = origClientOrderId
+        if market['swap']:
             request['contractName'] = market['id']
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV2PrivatePostCancel(self.extend(request, paramsOmitted))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV2PrivatePostCancel(self.extend(request, paramsOmitted))
-            data = self.safe_dict(response, 'data', {})
-        elif self.safe_bool(market, 'spot', False):
-            request['symbol'] = market['id']
-            response = self.spotV1PrivateDeleteOrder(self.extend(request, paramsOmitted))
-            data = response
-        else:
+            if market['linear']:
+                linearResponse = self.fapiV2PrivatePostCancel(self.extend(request, paramsOmitted))
+                linearOrder = self.safe_dict(linearResponse, 'data', {})
+                return self.parse_order(linearOrder, market)
+            elif market['inverse']:
+                inverseResponse = self.dapiV2PrivatePostCancel(self.extend(request, paramsOmitted))
+                inverseOrder = self.safe_dict(inverseResponse, 'data', {})
+                return self.parse_order(inverseOrder, market)
+            return self.parse_order({}, market)
+        if not market['spot']:
             raise NotSupported(self.id + ' cancelOrder only support spot & swap markets')
+        request['symbol'] = market['id']
+        data = self.spotV1PrivateDeleteOrder(self.extend(request, paramsOmitted))
         #
         # spot
         #
@@ -2385,7 +2495,7 @@ class bitrue(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2402,19 +2512,11 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        response = None
-        data = []
-        if self.safe_bool(market, 'swap', False):
-            request = {
-                'contractName': market['id'],
-            }
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV2PrivatePostAllOpenOrders(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV2PrivatePostAllOpenOrders(self.extend(request, params))
-            data = self.safe_list(response, 'data', [])
-        else:
+        if not market['swap']:
             raise NotSupported(self.id + ' cancelAllOrders only support future markets')
+        request = {
+            'contractName': market['id'],
+        }
         #
         # swap
         #
@@ -2424,7 +2526,15 @@ class bitrue(Exchange, ImplicitAPI):
         #          'data': null
         #      }
         #
-        return self.parse_orders(data, market)
+        if market['linear']:
+            linearResponse = self.fapiV2PrivatePostAllOpenOrders(self.extend(request, params))
+            orders = self.safe_list(linearResponse, 'data', [])
+            return self.parse_orders(orders, market)
+        elif market['inverse']:
+            inverseResponse = self.dapiV2PrivatePostAllOpenOrders(self.extend(request, params))
+            orders = self.safe_list(inverseResponse, 'data', [])
+            return self.parse_orders(orders, market)
+        return self.parse_orders([], market)
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2444,8 +2554,6 @@ class bitrue(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument')
         market = self.market(symbol)
-        response = None
-        data = []
         request = {}
         if since is not None:
             request['startTime'] = since
@@ -2453,19 +2561,21 @@ class bitrue(Exchange, ImplicitAPI):
         if limit is not None:
             limitResolved = 1000 if (limit > 1000) else limit
             request['limit'] = limitResolved
-        if self.safe_bool(market, 'swap', False):
+        if market['swap']:
             request['contractName'] = market['id']
-            if self.safe_bool(market, 'linear', False):
-                response = self.fapiV2PrivateGetMyTrades(self.extend(request, params))
-            elif self.safe_bool(market, 'inverse', False):
-                response = self.dapiV2PrivateGetMyTrades(self.extend(request, params))
-            data = self.safe_list(response, 'data', [])
-        elif self.safe_bool(market, 'spot', False):
-            request['symbol'] = market['id']
-            response = self.spotV2PrivateGetMyTrades(self.extend(request, params))
-            data = response
-        else:
+            if market['linear']:
+                linearResponse = self.fapiV2PrivateGetMyTrades(self.extend(request, params))
+                trades = self.safe_list(linearResponse, 'data', [])
+                return self.parse_trades(trades, market, since, limitResolved)
+            elif market['inverse']:
+                inverseResponse = self.dapiV2PrivateGetMyTrades(self.extend(request, params))
+                trades = self.safe_list(inverseResponse, 'data', [])
+                return self.parse_trades(trades, market, since, limitResolved)
+            return self.parse_trades([], market, since, limitResolved)
+        if not market['spot']:
             raise NotSupported(self.id + ' fetchMyTrades only support spot & swap markets')
+        request['symbol'] = market['id']
+        data = self.spotV2PrivateGetMyTrades(self.extend(request, params))
         #
         # spot
         #
@@ -2532,15 +2642,10 @@ class bitrue(Exchange, ImplicitAPI):
         currency = self.currency(code)
         request = {
             'coin': currency['id'],
-            'status': 1,  # 0 init, 1 finished, default 0
-            # 'offset': 0,
-            # 'limit': limit, // default 10, max 1000
-            # 'startTime': since,
-            # 'endTime': this.milliseconds (),
+            'status': 1,
         }
         if since is not None:
             request['startTime'] = since
-            # request['endTime'] = this.sum (since, 7776000000);
         if limit is not None:
             request['limit'] = limit
         response = self.spotV1PrivateGetDepositHistory(self.extend(request, params))
@@ -2602,15 +2707,10 @@ class bitrue(Exchange, ImplicitAPI):
         currency = self.currency(code)
         request = {
             'coin': currency['id'],
-            'status': 5,  # 0 init, 5 finished, 6 canceled, default 0
-            # 'offset': 0,
-            # 'limit': limit, // default 10, max 1000
-            # 'startTime': since,
-            # 'endTime': this.milliseconds (),
+            'status': 5,
         }
         if since is not None:
             request['startTime'] = since
-            # request['endTime'] = this.sum (since, 7776000000);
         if limit is not None:
             request['limit'] = limit
         response = self.spotV1PrivateGetWithdrawHistory(self.extend(request, params))
@@ -2647,8 +2747,8 @@ class bitrue(Exchange, ImplicitAPI):
                 '1': 'ok',
             },
             'withdrawal': {
-                '0': 'pending',  # Email Sent
-                '5': 'ok',  # Failure
+                '0': 'pending',
+                '5': 'ok',
                 '6': 'canceled',
             },
         }
@@ -2753,7 +2853,10 @@ class bitrue(Exchange, ImplicitAPI):
         feeCost = self.safe_number(transaction, 'fee')
         fee = None
         if feeCost is not None:
-            fee = {'currency': code, 'cost': feeCost}
+            fee = {
+                'currency': code,
+                'cost': feeCost,
+            }
         return {
             'info': transaction,
             'id': id,
@@ -2799,14 +2902,10 @@ class bitrue(Exchange, ImplicitAPI):
             'coin': currency['id'],
             'amount': amount,
             'addressTo': address,
-            # 'chainName': chainName, // 'ERC20', 'TRC20', 'SOL'
-            # 'addressMark': '', // mark of address
-            # 'addrType': '', // type of address
-            # 'tag': tag,
         }
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is not None:
-            request['chainName'] = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+            request['chainName'] = self.network_code_to_id(networkCode, currency['code'])
         if tagWithdrawTag is not None:
             request['tag'] = tagWithdrawTag
         response = self.spotV1PrivatePostWithdrawCommit(self.extend(request, paramsNetworkCode))
@@ -2828,7 +2927,7 @@ class bitrue(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_transaction(data, currency)
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> DepositWithdrawFee:
         #
         #   {
         #       "coin": "adx",
@@ -2859,11 +2958,20 @@ class bitrue(Exchange, ImplicitAPI):
                 networkCode = self.network_id_to_code(networkId, currencyCode)
                 if networkCode is not None:
                     networks[networkCode] = {
-                        'deposit': {'fee': None, 'percentage': None},
-                        'withdraw': {'fee': self.safe_number(chainDetail, 'withdrawFee'), 'percentage': False},
+                        'deposit': {
+                            'fee': None,
+                            'percentage': None,
+                        },
+                        'withdraw': {
+                            'fee': self.safe_number(chainDetail, 'withdrawFee'),
+                            'percentage': False,
+                        },
                     }
                 if chainDetailLength == 1:
-                    result['withdraw'] = {'fee': self.safe_number(chainDetail, 'withdrawFee'), 'percentage': False}
+                    result['withdraw'] = {
+                        'fee': self.safe_number(chainDetail, 'withdrawFee'),
+                        'percentage': False,
+                    }
         result['networks'] = networks
         return result
 
@@ -2988,7 +3096,7 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        accountTypes = self.safe_dict(self.options, 'accountsByType', {})
+        accountTypes = self.options['accountsByType']
         fromId = self.safe_string(accountTypes, fromAccount, fromAccount)
         toId = self.safe_string(accountTypes, toAccount, toAccount)
         request = {
@@ -3007,7 +3115,7 @@ class bitrue(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_transfer(data, currency)
 
-    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -3026,20 +3134,19 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        response = {}
         request = {
             'contractName': market['id'],
             'leverage': leverage,
         }
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' setLeverage only support swap markets')
-        if self.safe_bool(market, 'linear', False):
-            response = self.fapiV2PrivatePostLevelEdit(self.extend(request, params))
-        elif self.safe_bool(market, 'inverse', False):
-            response = self.dapiV2PrivatePostLevelEdit(self.extend(request, params))
-        return response
+        if market['linear']:
+            return self.fapiV2PrivatePostLevelEdit(self.extend(request, params))
+        elif market['inverse']:
+            return self.dapiV2PrivatePostLevelEdit(self.extend(request, params))
+        return {}
 
-    def parse_margin_modification(self, data: object, market: Market = None) -> MarginModification:
+    def parse_margin_modification(self, data: dict, market: Market = None) -> MarginModification:
         #
         # setMargin
         #
@@ -3077,17 +3184,12 @@ class bitrue(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise NotSupported(self.id + ' setMargin only support swap markets')
-        response = None
         request = {
             'contractName': market['id'],
             'amount': self.parse_to_numeric(amount),
         }
-        if self.safe_bool(market, 'linear', False):
-            response = self.fapiV2PrivatePostPositionMargin(self.extend(request, params))
-        elif self.safe_bool(market, 'inverse', False):
-            response = self.dapiV2PrivatePostPositionMargin(self.extend(request, params))
         #
         #     {
         #         "code": 0,
@@ -3095,7 +3197,13 @@ class bitrue(Exchange, ImplicitAPI):
         #         "data": null
         #     }
         #
-        return self.parse_margin_modification(response, market)
+        if market['linear']:
+            response = self.fapiV2PrivatePostPositionMargin(self.extend(request, params))
+            return self.parse_margin_modification(response, market)
+        elif market['inverse']:
+            response = self.dapiV2PrivatePostPositionMargin(self.extend(request, params))
+            return self.parse_margin_modification(response, market)
+        raise NotSupported(self.id + ' setMargin only support linear or inverse swap markets')
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         requestBody = None
@@ -3105,7 +3213,7 @@ class bitrue(Exchange, ImplicitAPI):
         access = api[2]
         apiUrl = self.safe_string(self.urls['api'], type)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         endpointPath = self.implode_params(path, params)
         url = apiUrl + '/' + endpointPath
         if not ((type == 'api' and version == 'kline') or (type == 'open' and path.find('listenKey') >= 0)):
@@ -3163,14 +3271,18 @@ class bitrue(Exchange, ImplicitAPI):
                         'X-CH-SIGN': signature,
                         'X-CH-TS': timestamp,
                     }
-        else:
-            if len(paramsOmitted) > 0:
-                url += '?' + self.urlencode(paramsOmitted)
+        elif len(paramsOmitted) > 0:
+            url += '?' + self.urlencode(paramsOmitted)
         bodyResult = requestBody
         headersResult = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (code == 418) or (code == 429):
             raise DDoSProtection(self.id + ' ' + str(code) + ' ' + reason + (' ' + body))
         # error response in a form: { "code": -1013, "msg": "Invalid quantity." }
@@ -3183,7 +3295,7 @@ class bitrue(Exchange, ImplicitAPI):
             if body.find('LOT_SIZE') >= 0:
                 raise InvalidOrder(self.id + ' order amount should be evenly divisible by lot size ' + body)
             if body.find('PRICE_FILTER') >= 0:
-                raise InvalidOrder(self.id + ' order price is invalid, i.e. exceeds allowed price precision, exceeds min price or max price limits or is invalid float value in general, use self.price_to_precision (symbol, amount) ' + body)
+                raise InvalidOrder(self.id + ' order price is invalid, i.e. exceeds allowed price precision, exceeds min price or max price limits or is invalid float value in general, use this.priceToPrecision (symbol, amount) ' + body)
         if response is None:
             return None  # fallback to default error handler
         # check success value for wapi endpoints
@@ -3218,10 +3330,12 @@ class bitrue(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' ' + body)
         return None
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
-        if ('noSymbol' in config) and not ('symbol' in params):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> Num:
+        paramsSymbol = self.safe_string(params, 'symbol')
+        paramsLimit = self.safe_string(params, 'limit')
+        if ('noSymbol' in config) and (paramsSymbol is None):
             return config['noSymbol']
-        elif ('byLimit' in config) and ('limit' in params):
+        elif ('byLimit' in config) and (paramsLimit is not None):
             limit = self.safe_integer(params, 'limit')
             byLimit = self.safe_list(config, 'byLimit', [])
             for i in range(0, len(byLimit)):
@@ -3229,4 +3343,4 @@ class bitrue(Exchange, ImplicitAPI):
                 threshold = self.safe_integer(entry, 0)
                 if limit is not None and threshold is not None and limit <= threshold:
                     return self.safe_number(entry, 1)
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_number(config, 'cost', 1)

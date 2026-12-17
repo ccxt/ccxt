@@ -7,8 +7,8 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -68,23 +68,24 @@ class pacifica extends \ccxt\async\pacifica {
             ),
             'exceptions' => array(
                 'ws' => array(
-                    'exact' => array(
-                    ),
+                    'exact' => array(),
                 ),
             ),
         ));
     }
 
-    public function setup_api_key_headers(?string $key = null) {
+    public function setup_api_key_headers(?string $key = null): void {
         $headers = array();
         if ($key !== null) {
             $headers['PF-API-KEY'] = $key;
-        } else {
-            if ($this->handle_option('setupApiKeyHeaders', 'apiKey') !== null) {
-                $headers['PF-API-KEY'] = $this->options['apiKey'];
-            }
+        } elseif ($this->handle_option('setupApiKeyHeaders', 'apiKey') !== null) {
+            $headers['PF-API-KEY'] = $this->options['apiKey'];
         }
-        $this->options['ws']['options']['headers'] = $headers;
+        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $wsSubOptions = $this->safe_dict($wsOptions, 'options', array());
+        $wsSubOptions['headers'] = $headers;
+        $wsOptions['options'] = $wsSubOptions;
+        $this->options['ws'] = $wsOptions;
     }
 
     public function create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -93,27 +94,27 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-market-$order
-         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-limit-$order
+         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-market-order
+         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-limit-order
          *
-         * @param {string} $symbol unified $symbol of the market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fullfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] The $price a trigger $order is triggered at
-         * @param {float|null} [$params->stopLossPrice] the $price that a stop loss $order is triggered at (optional provide stopLossCloid)
-         * @param {float|null} [$params->takeProfitPrice] the $price that a take profit $order is triggered at (optional provide takeProfitCloid)
-         * @param {string|null} [$params->timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
-         * @param {bool|null} [$params->reduceOnly] Ensures that the executed $order does not flip the opened position.
-         * @param {string|null} [$params->clientOrderId] client $order id, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int|null} [$params->expiryWindow] time to live in milliseconds
-         * @param {string|null} [$params->agentAddress] only if agent wallet in use.
-         * @param {string|null} [$params->originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {float} [$params.triggerPrice] The price a trigger order is triggered at
+         * @param {float|undefined} [$params.stopLossPrice] the price that a stop loss order is triggered at (optional provide stopLossCloid)
+         * @param {float|undefined} [$params.takeProfitPrice] the price that a take profit order is triggered at (optional provide takeProfitCloid)
+         * @param {string|undefined} [$params.timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
+         * @param {bool|undefined} [$params.reduceOnly] Ensures that the executed order does not flip the opened position.
+         * @param {string|undefined} [$params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int|undefined} [$params.expiryWindow] time to live in milliseconds
+         * @param {string|undefined} [$params.agentAddress] only if agent wallet in use.
+         * @param {string|undefined} [$params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -179,7 +180,13 @@ class pacifica extends \ccxt\async\pacifica {
         $order = $this->safe_dict($response, 'data', array());
         $orderId = $this->safe_string($order, 'i');
         $clientOrderId = $this->safe_string($order, 'I');
-        return $this->safe_order(array( 'id' => $orderId, 'clientOrderId' => $clientOrderId, 'status' => $status, 'info' => $response, 'symbol' => $symbol ));
+        return $this->safe_order(array(
+            'id' => $orderId,
+            'clientOrderId' => $clientOrderId,
+            'status' => $status,
+            'info' => $response,
+            'symbol' => $symbol,
+        ));
     }
 
     public function edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
@@ -188,22 +195,22 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/edit-$order
+         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/edit-order
          *
-         * @param {string} $id edit $order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an $order in
+         * @param {string} $id edit order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the $order is to be fulfilled, in units of the quote currency
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client $order $id, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int|null} [$params->expiryWindow] time to live in milliseconds
-         * @param {string|null} [$params->agentAddress] only if agent wallet in use
-         * @param {string|null} [$params->originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int|undefined} [$params.expiryWindow] time to live in milliseconds
+         * @param {string|undefined} [$params.agentAddress] only if agent wallet in use
+         * @param {string|undefined} [$params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $batchOperationType = 'edit_order';
         if ($this->markets === null) {
@@ -250,7 +257,13 @@ class pacifica extends \ccxt\async\pacifica {
         $order = $this->safe_dict($response, 'data', array());
         $orderId = $this->safe_string($order, 'i');
         $clientOrderId = $this->safe_string($order, 'I');
-        return $this->safe_order(array( 'id' => $orderId, 'clientOrderId' => $clientOrderId, 'status' => $status, 'info' => $response, 'symbol' => $symbol ));
+        return $this->safe_order(array(
+            'id' => $orderId,
+            'clientOrderId' => $clientOrderId,
+            'status' => $status,
+            'info' => $response,
+            'symbol' => $symbol,
+        ));
     }
 
     public function cancel_orders_ws(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -261,17 +274,17 @@ class pacifica extends \ccxt\async\pacifica {
         /**
          * cancel multiple orders
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/batch-$order
-         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-$order
+         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/batch-order
+         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-order
          *
-         * @param {string[]} $ids $order $ids
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|string[]} [$params->clientOrderId] client $order $ids, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int|null} [$params->expiryWindow] time to live in milliseconds
-         * @param {string|null} [$params->agentAddress] only if agent wallet in use
-         * @param {string|null} [$params->originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {string|string[]} [$params.clientOrderId] client order ids, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int|undefined} [$params.expiryWindow] time to live in milliseconds
+         * @param {string|undefined} [$params.agentAddress] only if agent wallet in use
+         * @param {string|undefined} [$params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $batchOperationType = 'batch_orders';
         if ($this->markets === null) {
@@ -280,7 +293,7 @@ class pacifica extends \ccxt\async\pacifica {
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . 'cancelOrders() requires a "symbol" argument!');
         }
-        $request = $this->cancelOrdersRequest($ids, $symbol, $params);
+        $request = $this->cancel_orders_request($ids, $symbol, $params);
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
         if ($isTestnet) {
@@ -322,7 +335,7 @@ class pacifica extends \ccxt\async\pacifica {
         $results = $this->safe_list($data, 'results', array());
         $ordersToReturn = array();
         for ($i = 0; $i < count($results); $i++) {
-            $order = $this->safe_dict($results, $i);
+            $order = $this->safe_dict($results, $i, array());
             $error = $this->safe_string($order, 'error');
             $success = $this->safe_bool($order, 'success', false);
             $marketId = $this->safe_string($order, 'symbol');
@@ -335,7 +348,13 @@ class pacifica extends \ccxt\async\pacifica {
             } else {
                 $status = 'canceled';
             }
-            $ordersToReturn[] = $this->safe_order(array( 'id' => $orderId, 'clientOrderId' => $clientOrderId, 'status' => $status, 'info' => $response, 'symbol' => $market['symbol'] ));
+            $ordersToReturn[] = $this->safe_order(array(
+                'id' => $orderId,
+                'clientOrderId' => $clientOrderId,
+                'status' => $status,
+                'info' => $response,
+                'symbol' => $market['symbol'],
+            ));
         }
         return $ordersToReturn;
     }
@@ -346,19 +365,19 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_cancel_order_ws(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * cancels an open $order
+         * cancels an open order
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-$order
+         * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-order
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool|null} [$params->stop] necessary if this is to cancel a stop $order->
-         * @param {string|null} [$params->clientOrderId] client $order $id, (optional uuid v4 e.g. => f47ac10b-58cc-4372-a567-0e02b2c3d479)
-         * @param {int|null} [$params->expiryWindow] time to live in milliseconds
-         * @param {string|null} [$params->agentAddress] only if agent wallet in use
-         * @param {string|null} [$params->originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {bool|undefined} [$params.stop] necessary if this is to cancel a stop order.
+         * @param {string|undefined} [$params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
+         * @param {int|undefined} [$params.expiryWindow] time to live in milliseconds
+         * @param {string|undefined} [$params.agentAddress] only if agent wallet in use
+         * @param {string|undefined} [$params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $operationType = 'cancel_order';
         if ($this->markets === null) {
@@ -409,7 +428,13 @@ class pacifica extends \ccxt\async\pacifica {
         $order = $this->safe_dict($response, 'data', array());
         $orderId = $this->safe_string($order, 'i');
         $clientOrderId = $this->safe_string($order, 'I');
-        return $this->safe_order(array( 'id' => $orderId, 'clientOrderId' => $clientOrderId, 'status' => $status, 'info' => $response, 'symbol' => $symbol ));
+        return $this->safe_order(array(
+            'id' => $orderId,
+            'clientOrderId' => $clientOrderId,
+            'status' => $status,
+            'info' => $response,
+            'symbol' => $symbol,
+        ));
     }
 
     public function cancel_all_orders_ws(?string $symbol = null, $params = array()): PromiseInterface {
@@ -422,19 +447,19 @@ class pacifica extends \ccxt\async\pacifica {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-all-orders
          *
-         * @param {string} $symbol (optional) unified market $symbol of the market to cancel orders in.
+         * @param {string} $symbol (optional) unified market symbol of the market to cancel orders in.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean|null} [$params->excludeReduceOnly] whether to exclude reduce-only orders
-         * @param {int|null} [$params->expiryWindow] time to live in milliseconds
-         * @param {string|null} [$params->agentAddress] only if agent wallet in use
-         * @param {string|null} [$params->originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean|undefined} [$params.excludeReduceOnly] whether to exclude reduce-only orders
+         * @param {int|undefined} [$params.expiryWindow] time to live in milliseconds
+         * @param {string|undefined} [$params.agentAddress] only if agent wallet in use
+         * @param {string|undefined} [$params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $operationType = 'cancel_all_orders';
-        $request = $this->cancelAllOrdersRequest($symbol, $params);
+        $request = $this->cancel_all_orders_request($symbol, $params);
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
         if ($isTestnet) {
@@ -476,11 +501,11 @@ class pacifica extends \ccxt\async\pacifica {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int|null} [$params->aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {int|undefined} [$params.aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $this->setup_api_key_headers();
         if ($this->markets === null) {
@@ -523,10 +548,10 @@ class pacifica extends \ccxt\async\pacifica {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int|null} [$params->aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int|undefined} [$params.aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -558,7 +583,7 @@ class pacifica extends \ccxt\async\pacifica {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // {
         //   "channel": "book",
@@ -595,7 +620,7 @@ class pacifica extends \ccxt\async\pacifica {
         $entry = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($entry, 's');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $levels = $this->safe_list($entry, 'l', array());
         $result = array(
             'bids' => $this->safe_list($levels, 0, array()),
@@ -623,15 +648,14 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
          *
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        $tickers = Async\await($this->watch_tickers(array( $symbol ), $params));
+        $tickers = Async\await($this->watch_tickers(array($symbol), $params));
         return $tickers[$symbol];
     }
 
@@ -647,7 +671,7 @@ class pacifica extends \ccxt\async\pacifica {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $this->setup_api_key_headers();
         if ($this->markets === null) {
@@ -691,7 +715,7 @@ class pacifica extends \ccxt\async\pacifica {
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -725,18 +749,18 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-$trades
+         * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-trades
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->account] will default to options' walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string|undefined} [$params.account] will default to options' walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        list($userAddress, $paramsOriginAndSingleAddress) = $this->handleOriginAndSingleAddress('watchMyTrades', $params);
+        list($userAddress, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('watchMyTrades', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -783,10 +807,10 @@ class pacifica extends \ccxt\async\pacifica {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-trades
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->account] will default to options' walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string|undefined} [$params.account] will default to options' walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -794,7 +818,7 @@ class pacifica extends \ccxt\async\pacifica {
         if ($symbol !== null) {
             throw new NotSupported($this->id . ' unWatchMyTrades does not support a symbol argument, unWatch from all markets only');
         }
-        list($userAddress, $paramsOriginAndSingleAddress) = $this->handleOriginAndSingleAddress('unWatchMyTrades', $params);
+        list($userAddress, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('unWatchMyTrades', $params);
         $messageHash = 'unsubscribe:myTrades';
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
@@ -842,11 +866,10 @@ class pacifica extends \ccxt\async\pacifica {
         $parsedTickers = array();
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
-            $info = $data[$i];
-            $marketId = $this->safe_string($info, 'symbol');
+            $marketId = $this->safe_string($data[$i], 'symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ws_ticker($info, $market);
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $ticker = $this->parse_ticker($this->safe_dict($data, $i, array()), $market);
             $this->tickers[$symbol] = $ticker;
             $parsedTickers[] = $ticker;
         }
@@ -855,11 +878,7 @@ class pacifica extends \ccxt\async\pacifica {
         return true;
     }
 
-    public function parse_ws_ticker(array $rawTicker, ?array $market = null): array {
-        return $this->parse_ticker($rawTicker, $market);
-    }
-
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         // {
         //   "channel": "account_trades",
@@ -904,7 +923,7 @@ class pacifica extends \ccxt\async\pacifica {
             }
             $trades->append($parsed);
         }
-        $keys = is_array($symbols) ? array_keys($symbols) : array();
+        $keys = (is_array($symbols) ? array_keys($symbols) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $currentMessageHash = 'myTrades:' . $this->safe_string($keys, $i, '');
             $client->resolve($trades, $currentMessageHash);
@@ -920,15 +939,15 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/trades
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -969,13 +988,13 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unWatches information on multiple trades made in a $market
+         * unWatches information on multiple trades made in a market
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/trades
          *
-         * @param {string} $symbol unified $market $symbol of the $market trades were made in
+         * @param {string} $symbol unified market symbol of the market trades were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1006,7 +1025,7 @@ class pacifica extends \ccxt\async\pacifica {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         // {
         //   "channel": "trades",
@@ -1028,7 +1047,7 @@ class pacifica extends \ccxt\async\pacifica {
         $first = $this->safe_dict($entry, 0, array());
         $marketId = $this->safe_string($first, 's');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trade:' . $symbol;
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -1084,7 +1103,7 @@ class pacifica extends \ccxt\async\pacifica {
         $amount = $this->safe_string($trade, 'a');
         $marketId = $this->safe_string($trade, 's');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string($trade, 'h');
         $fee = $this->safe_string($trade, 'f');
         $side = $this->safe_string_2($trade, 'ts', 'd');
@@ -1120,7 +1139,10 @@ class pacifica extends \ccxt\async\pacifica {
             'price' => $price,
             'amount' => $amount,
             'cost' => null,
-            'fee' => array( 'cost' => $fee, 'currency' => 'USDC' ),
+            'fee' => array(
+                'cost' => $fee,
+                'currency' => 'USDC',
+            ),
         ), $marketResolved);
     }
 
@@ -1130,11 +1152,11 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, close price, and the volume of a market
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/candle
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1182,11 +1204,11 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, close price, and the volume of a market
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/candle
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
@@ -1221,7 +1243,7 @@ class pacifica extends \ccxt\async\pacifica {
         return Async\await($this->watch($url, $messagehash, $message, $messagehash));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         // {
         //   "channel": "candle",
@@ -1248,15 +1270,13 @@ class pacifica extends \ccxt\async\pacifica {
             return;
         }
         $messageHash = 'candles:' . $timeframe . ':' . $symbol;
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
-        $ohlcv = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($ohlcv === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $ohlcv = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $ohlcv;
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
+        $ohlcv = $this->ohlcvs[$symbol][$timeframe];
         $parsed = $this->parse_ohlcv($data);
         $ohlcv->append($parsed);
         $client->resolve($ohlcv, $messageHash);
@@ -1268,28 +1288,28 @@ class pacifica extends \ccxt\async\pacifica {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-order-updates
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->account] will default to options' walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string|undefined} [$params.account] will default to options' walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($userAddress, $paramsOriginAndSingleAddress) = $this->handleOriginAndSingleAddress('watchOrders', $params);
+        list($userAddress, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('watchOrders', $params);
         $market = null;
         $messageHash = 'order';
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash = $messageHash . ':' . $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
+            $messageHash = $messageHash . ':' . $market['symbol'];
         }
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
@@ -1328,10 +1348,10 @@ class pacifica extends \ccxt\async\pacifica {
          *
          * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-order-updates
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string|null} [$params->account] will default to options' walletAddress if not provided
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string|undefined} [$params.account] will default to options' walletAddress if not provided
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1351,7 +1371,7 @@ class pacifica extends \ccxt\async\pacifica {
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
-        list($userAddress, $paramsOriginAndSingleAddress) = $this->handleOriginAndSingleAddress('unWatchOrders', $params);
+        list($userAddress, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('unWatchOrders', $params);
         $request = array(
             'method' => 'unsubscribe',
             'params' => array(
@@ -1363,7 +1383,7 @@ class pacifica extends \ccxt\async\pacifica {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         // not snapshot, only updates
         // {
         //   "channel": "account_order_updates",
@@ -1407,12 +1427,12 @@ class pacifica extends \ccxt\async\pacifica {
             $rawOrder = $data[$i];
             $order = $this->parse_order($rawOrder);
             $stored->append($order);
-            $symbol = $this->safe_string($order, 'symbol');
+            $symbol = $order['symbol'];
             if ($symbol !== null) {
                 $marketSymbols[$symbol] = true;
             }
         }
-        $keys = is_array($marketSymbols) ? array_keys($marketSymbols) : array();
+        $keys = (is_array($marketSymbols) ? array_keys($marketSymbols) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $symbol = $keys[$i];
             $innerMessageHash = $messageHash . ':' . $symbol;
@@ -1421,7 +1441,7 @@ class pacifica extends \ccxt\async\pacifica {
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         // 'rl' key is present only when a rate-limited API key is used
         // {"id":"64107e37-a999-4b90-a3cf-b4322ae110d9","type":"cancel_order","code":420,"err":"Failed to cancel order","t":1769474703073,"rl":{"r":1245,"q":1250,"t":56}}
@@ -1437,7 +1457,7 @@ class pacifica extends \ccxt\async\pacifica {
         $wsHeaders = $this->safe_dict($wsOptions, 'options', array());
         $wsHeadersFinal = $this->safe_dict($wsHeaders, 'headers', array());
         try {
-            $this->handle_errors(0, $error, '', $postType, $wsHeadersFinal, $this->json($data), $message, array(), '');
+            $this->handle_errors(0, $error, '', $postType, $wsHeadersFinal, $this->json($data), $message, array(), null);
         } catch (Exception $e) {
             $client->reject($e, $id);
             return true;
@@ -1445,7 +1465,7 @@ class pacifica extends \ccxt\async\pacifica {
         return false;
     }
 
-    public function handle_order_book_unsubscription(Client $client, array $subscription) {
+    public function handle_order_book_unsubscription(Client $client, array $subscription): void {
         $marketId = $this->safe_string_2($subscription, 'symbol', 's');
         $market = $this->safe_market($marketId);
         $symbol = $market['symbol'];
@@ -1457,7 +1477,7 @@ class pacifica extends \ccxt\async\pacifica {
         }
     }
 
-    public function handle_trades_unsubscription(Client $client, array $subscription) {
+    public function handle_trades_unsubscription(Client $client, array $subscription): void {
         $marketId = $this->safe_string_2($subscription, 'symbol', 's');
         $market = $this->safe_market($marketId);
         $symbol = $market['symbol'];
@@ -1469,17 +1489,18 @@ class pacifica extends \ccxt\async\pacifica {
         }
     }
 
-    public function handle_tickers_unsubscription(Client $client, array $subscription) {
+    public function handle_tickers_unsubscription(Client $client, array $subscription): void {
         $subMessageHash = 'tickers';
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
-        $symbols = is_array($this->tickers) ? array_keys($this->tickers) : array();
+        $tickers = $this->extend(array(), $this->tickers);
+        $symbols = (is_array($tickers) ? array_keys($tickers) : array());
         for ($i = 0; $i < count($symbols); $i++) {
             unset($this->tickers[$symbols[$i]]);
         }
     }
 
-    public function handle_ohlcv_unsubscription(Client $client, array $subscription) {
+    public function handle_ohlcv_unsubscription(Client $client, array $subscription): void {
         $marketId = $this->safe_string_2($subscription, 'symbol', 's');
         $market = $this->safe_market($marketId);
         $symbol = $market['symbol'];
@@ -1491,14 +1512,17 @@ class pacifica extends \ccxt\async\pacifica {
         $subMessageHash = 'candles:' . $timeframe . ':' . $symbol;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
-        if (($symbol !== null) && (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
-                unset($this->ohlcvs[$symbol][$timeframe]);
-            }
+        if ($symbol !== null) {
+            $this->clean_cache(array(
+                'topic' => 'ohlcv',
+                'symbolsAndTimeframes' => array(
+                    array($symbol, $timeframe),
+                ),
+            ));
         }
     }
 
-    public function handle_order_unsubscription(Client $client, array $subscription) {
+    public function handle_order_unsubscription(Client $client, array $subscription): void {
         $subHash = 'order';
         $unSubHash = 'unsubscribe:' . $subHash;
         $this->clean_unsubscription($client, $subHash, $unSubHash, true);
@@ -1508,7 +1532,7 @@ class pacifica extends \ccxt\async\pacifica {
         $this->clean_cache($topicStructure);
     }
 
-    public function handle_my_trades_unsubscription(Client $client, array $subscription) {
+    public function handle_my_trades_unsubscription(Client $client, array $subscription): void {
         $subHash = 'myTrades';
         $unSubHash = 'unsubscribe:' . $subHash;
         $this->clean_unsubscription($client, $subHash, $unSubHash, true);
@@ -1518,7 +1542,7 @@ class pacifica extends \ccxt\async\pacifica {
         $this->clean_cache($topicStructure);
     }
 
-    public function handle_subscription_response(Client $client, array $message) {
+    public function handle_subscription_response(Client $client, array $message): void {
         //  {
         //      "channel": "subscribe",
         //      "data": {
@@ -1558,7 +1582,7 @@ class pacifica extends \ccxt\async\pacifica {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         // {
         //     "channel":"subscribe",
@@ -1589,16 +1613,16 @@ class pacifica extends \ccxt\async\pacifica {
             'subscribe' => array($this, 'handle_subscription_response'),
             'unsubscribe' => array($this, 'handle_subscription_response'),
         );
-        $exacMethod = $this->safe_value($methods, $topic);
-        if ($exacMethod !== null) {
-            $exacMethod($client, $message);
+        if (is_array($methods) && array_key_exists($topic ?? '', $methods)) {
+            $exactMethod = $methods[$topic];
+            $exactMethod($client, $message);
             return;
         }
         if ($postType !== null) {
             $this->handle_ws_post($client, $message);
             return;
         }
-        $keys = is_array($methods) ? array_keys($methods) : array();
+        $keys = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if (mb_strpos($topic, $keys[$i]) !== false) {
@@ -1609,7 +1633,7 @@ class pacifica extends \ccxt\async\pacifica {
         }
     }
 
-    public function ping(Client $client) {
+    public function ping(Client $client): array {
         return array(
             'method' => 'ping',
         );
@@ -1627,19 +1651,19 @@ class pacifica extends \ccxt\async\pacifica {
 
     public function request_id(): int {
         // millisecond timestamp plus 3 random digits stays a safe integer
-        $ts = (string) $this->milliseconds();
-        $randomPart = (string) $this->rand_number(3);
+        $ts = ((string) $this->milliseconds());
+        $randomPart = ((string) $this->rand_number(3));
         return $this->parse_to_int($ts . $randomPart);
     }
 
-    public function wrap_as_post_action(?string $operationType, array $request): array {
-        if ($operationType === null) {
+    public function wrap_as_post_action(string $operationType, array $request): array {
+        if ($operationType === '') {
             throw new ArgumentsRequired($this->id . 'postAction() requires a "operationType" argument!');
         }
         // the venue requires a full uuid v4 request id
         $requestId = $this->uuid();
         $postParams = array();
-        $postParams[$operationType] = $request;
+        $postParams[$operationType] = $this->extend(array(), $request);
         $payload = array(
             'id' => $requestId,
             'params' => $postParams,
@@ -1647,7 +1671,7 @@ class pacifica extends \ccxt\async\pacifica {
         return $payload;
     }
 
-    public function handle_ws_post(Client $client, array $message) {
+    public function handle_ws_post(Client $client, array $message): void {
         //
         // market order
         // {

@@ -2,9 +2,10 @@ import hitbtcRest from '../hitbtc.js';
 import type { Tickers, Int, OHLCV, OrderSide, OrderType, Strings, Num, Dict, List, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Str, OrderBook, Order, Trade, Ticker, Balances } from '../base/types.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class hitbtc extends hitbtcRest {
     describe(): Dict;
-    describeData(): any;
+    describeData(): Dict;
     /**
      * @ignore
      * @method
@@ -12,7 +13,7 @@ export default class hitbtc extends hitbtcRest {
      * @see https://api.hitbtc.com/#socket-authentication
      * @returns {object} response from exchange
      */
-    authenticate(): Promise<any>;
+    authenticate(): Promise<boolean>;
     /**
      * @ignore
      * @method
@@ -21,7 +22,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {string[]} [symbols] unified CCXT symbol(s)
      * @param {object} [params] extra parameters specific to the hitbtc api
      */
-    subscribePublic(name: string, messageHashPrefix: string, symbols?: Strings, params?: Dict): Promise<any>;
+    subscribePublic(name: string, messageHashPrefix: string, symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -33,7 +34,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {object} [params] extra parameters specific to the hitbtc api
      * @returns {boolean} true once the exchange acknowledges the unsubscribe
      */
-    unSubscribePublic(name: string, messageHashPrefix: string, symbols: string[], subscription: Dict, params?: Dict): Promise<any>;
+    unSubscribePublic(name: string, messageHashPrefix: string, symbols: string[], subscription: Dict, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -41,14 +42,14 @@ export default class hitbtc extends hitbtcRest {
      * @param {string} [symbol] unified CCXT symbol
      * @param {object} [params] extra parameters specific to the hitbtc api
      */
-    subscribePrivate(name: string, symbol?: Str, params?: Dict): Promise<any>;
+    subscribePrivate(name: string, symbol?: Str, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
      * @param {string} name websocket endpoint name
      * @param {object} [params] extra parameters specific to the hitbtc api
      */
-    tradeRequest(name: string, params?: Dict): Promise<any>;
+    tradeRequest(name: string, params?: Dict): Promise<Order | Order[]>;
     /**
      * @method
      * @name hitbtc#watchOrderBook
@@ -68,7 +69,7 @@ export default class hitbtc extends hitbtcRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
     /**
      * @method
      * @name hitbtc#watchTicker
@@ -136,7 +137,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} true once hitbtc acknowledges the unsubscribe
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): Dict;
     parseWsTrades(trades: List, market?: Market, since?: Int, limit?: Int, params?: Dict): Trade[];
     parseWsTrade(trade: Dict, market?: Market): Trade;
@@ -163,9 +164,9 @@ export default class hitbtc extends hitbtcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} true once hitbtc acknowledges the unsubscribe
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): Dict;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name hitbtc#watchOrders

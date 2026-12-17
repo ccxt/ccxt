@@ -3,27 +3,16 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testJson() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("regirock".into()));
-        m
-    }));
-    // Test: object
-    let mut obj: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("k".to_string(), Value::Str("v".into()));
-        m
-    });
-    let mut objJson: Option<String> = exchange.json(obj).as_str().map(str::to_owned);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(objJson.as_deref() == Some("{\"k\":\"v\"}")))));
-    // Test: list
-    let mut list: Value = Value::from(vec![Value::Int(1), Value::Int(2)]);
-    let mut listJson: Option<String> = exchange.json(list).as_str().map(str::to_owned);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(listJson.as_deref() == Some("[1,2]")))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
+    let mut obj = Value::Map(indexmap::IndexMap::from([("k".to_string(), Value::Str("v".into()))]));
+    let mut objJson = exchange.json(obj.clone());
+    assert!((objJson == Value::Str("{\"k\":\"v\"}".into())));
+    let mut list = vec![Value::Int(1i64), Value::Int(2i64)];
+    let mut listJson = exchange.json(Value::Array(list.clone()));
+    assert!((listJson == Value::Str("[1,2]".into())));
 }

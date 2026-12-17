@@ -3,50 +3,39 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchOrderBook(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("watchOrderBook".into());
-    // `watchOrderBook` only resolves when the exchange pushes an update, and a
-    // pending subscription can not be cancelled from here, so every extra
-    // iteration risks blocking until the test-runner kills the whole exchange.
-    // a validated book is already a pass, so keep sampling only while updates
-    // keep arriving quickly and stop once the book goes quiet.
-    let mut maxIdleTime: i64 = 5000;
-    let mut now: i64 = exchange.milliseconds();
-    let mut ends: i64 = (now + 15000);
-    let mut idle: bool = false;
-    while (now < ends) && !idle {
-        let mut response: Value = Value::Null;
-        let mut success: bool = true;
-        let mut startTime: i64 = exchange.milliseconds();
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    let mut method = Value::Str("watchOrderBook".into());
+    let mut maxIdleTime = 5000i64;
+    let mut now = Value::Int(exchange.milliseconds());
+    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
+    let mut idle = Value::Bool(false);
+    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&idle.clone()))) {
+        let mut response = Value::Null;
+        let mut success = Value::Bool(true);
+        let mut startTime = exchange.milliseconds();
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book", vec![symbol.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) && !(is_instance(&e, &Value::Str("InvalidNonce".into()))) {
-                panic!("{}", e);
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if (!(crate::tests_support::shared::is_temporary_failure(e.clone())) && !(e.is_instance_of("InvalidNonce"))) {
+                panic!("{}", Value::from(e.clone()));
             }
-            success = false;
+            success = Value::Bool(false);
         }
-        // refresh the deadline on every path, otherwise a stream of temporary
-        // failures would loop forever
-        now = exchange.milliseconds();
-        if success && (response != Value::Null) {
-            testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), response, symbol.clone());
-            let mut elapsed: i64 = (now - startTime);
-            if elapsed > maxIdleTime {
-                // this market updates slower than the remaining test window, so
-                // awaiting another delta would only end in a harness timeout
-                idle = true;
+        now = Value::Int(exchange.milliseconds());
+        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
+            testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone(), symbol.clone());
+            let mut elapsed = (now.clone().as_f64().unwrap_or(f64::NAN) - (startTime as f64));
+            if (elapsed > (maxIdleTime as f64)) {
+                idle = Value::Bool(true);
             }
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

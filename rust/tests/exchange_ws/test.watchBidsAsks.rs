@@ -3,76 +3,63 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchBidsAsks(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut withoutSymbol: Value = testWatchBidsAsksHelper(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
-    let mut withSymbol: Value = testWatchBidsAsksHelper(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol]), &[]).await;
-    promise_all(&Value::from(vec![withSymbol, withoutSymbol])).await;
-
+    let mut withoutSymbol = testWatchBidsAsksHelper(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
+    let mut withSymbol = testWatchBidsAsksHelper(exchange.clone(), skippedProperties.clone(), Value::Array(vec![symbol.clone()]), &[]).await;
+    vec![withSymbol.clone(), withoutSymbol.clone()];
     Value::Null
 }
 pub async fn testWatchBidsAsksHelper(mut exchange: Value, mut skippedProperties: Value, mut argSymbols: Value, optional_args: &[Value]) -> Value {
-    let mut argParams: Value = get_arg(optional_args, 0, Value::Null);
-    let mut method: Value = Value::Str("watchBidsAsks".into());
-    let mut now: i64 = exchange.milliseconds();
-    let mut ends: i64 = (now + 15000);
-    let mut maxIdleTime: i64 = 5000;
-    let mut idle: bool = false;
-    while (now < ends) && !idle {
-        let mut success: bool = true;
-        let mut shouldReturn: bool = false;
-        let mut response: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        let mut startTime: i64 = exchange.milliseconds();
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_bids_asks", vec![argSymbols.clone(), argParams.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            // for some exchanges, multi symbol methods might require symbols array to be present, so
-            // so, if method throws "arguments-required" exception, we don't fail test, but just skip silently,
-            // because tests will make a second call of this method with symbols array
-            if (matches!(&e, Value::Str(__s) if __s.contains("[ArgumentsRequired]"))) && ((argSymbols == Value::Null) || (Value::Int(argSymbols.len() as i64).as_f64() == Some(0.0))) {
-                // todo: provide random symbols to try
-                // return false;
-                shouldReturn = true;
-            }  else if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", e);
+    let mut argParams = get_arg(optional_args, 0, Value::Map(indexmap::IndexMap::new()));
+    let mut method = Value::Str("watchBidsAsks".into());
+    let mut now = Value::Int(exchange.milliseconds());
+    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
+    let mut maxIdleTime = 5000i64;
+    let mut idle = Value::Bool(false);
+    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&idle.clone()))) {
+        let mut success = Value::Bool(true);
+        let mut shouldReturn = Value::Bool(false);
+        let mut response = Value::Map(indexmap::IndexMap::new());
+        let mut startTime = exchange.milliseconds();
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_bids_asks", vec![argSymbols.clone()]).await;
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if (e.is_instance_of("ArgumentsRequired") && ((argSymbols == Value::Null) || (Value::Int((argSymbols.len() as i64)) == Value::Int(0i64)))) {
+                shouldReturn = Value::Bool(true);
+            } else {
+                if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
+                    panic!("{}", Value::from(e.clone()));
+                }
             }
-            success = false;
+            success = Value::Bool(false);
         }
-        now = exchange.milliseconds();
-        if shouldReturn {
+        now = Value::Int(exchange.milliseconds());
+        if crate::test_helpers::Truthy::truthy(&shouldReturn.clone()) {
             return Value::Bool(false);
         }
-        if success {
-            assert!(ccxt::runtime::is_true(&(exchange.is_dictionary(response.clone()))));
-            let mut values: Value = object_values(&response);
-            let mut checkedSymbol: Value = Value::Null;
-            if (argSymbols != Value::Null) && (Value::Int(argSymbols.len() as i64).as_f64() == Some(1.0)) {
-                checkedSymbol = argSymbols.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+        if crate::test_helpers::Truthy::truthy(&success.clone()) {
+            assert!(matches!(&response, Value::Dict(_)));
+            let mut values = response.as_map().into_iter().flat_map(indexmap::IndexMap::values).cloned().collect::<Vec<Value>>();
+            let mut checkedSymbol = Value::Null;
+            if ((argSymbols != Value::Null) && (Value::Int((argSymbols.len() as i64)) == Value::Int(1i64))) {
+                checkedSymbol = argSymbols.read(&Value::Int(0i64));
             }
-            crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_1672: bool = true;
-                while { if !__for_first_1672 { i += 1; } __for_first_1672 = false; i < (values.len() as i64) } {
-                let mut ticker: Value = values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-                testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), ticker, checkedSymbol.clone());
+            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), Value::Array(values.clone()), checkedSymbol.clone()]);
+            for i in 0i64..(values.len() as i64) {
+                let mut ticker = values.get(i as usize).cloned().unwrap_or(Value::Null);
+                testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), ticker.clone(), checkedSymbol.clone());
             }
-            }
-            if ((now - startTime)) > maxIdleTime {
-                idle = true;
+            if ((now.clone().as_f64().unwrap_or(f64::NAN) - (startTime as f64)) > (maxIdleTime as f64)) {
+                idle = Value::Bool(true);
             }
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

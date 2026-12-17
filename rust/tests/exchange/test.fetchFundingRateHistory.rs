@@ -3,25 +3,18 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchFundingRateHistory(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchFundingRateHistory".into());
-    let mut fundingRatesHistory: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_funding_rate_history", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), fundingRatesHistory.clone(), symbol.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1641: bool = true;
-        while { if !__for_first_1641 { i += 1; } __for_first_1641 = false; i < (fundingRatesHistory.len() as i64) } {
-        testFundingRateHistory(exchange.clone(), skippedProperties.clone(), method.clone(), fundingRatesHistory.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone());
+    let mut method = Value::Str("fetchFundingRateHistory".into());
+    let mut fundingRatesHistory = crate::live_dispatch::dispatch(&mut exchange, "fetch_funding_rate_history", vec![symbol.clone()]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), fundingRatesHistory.clone(), symbol.clone()]);
+    for i in 0i64..(fundingRatesHistory.len() as i64) {
+        testFundingRateHistory(exchange.clone(), skippedProperties.clone(), method.clone(), fundingRatesHistory.read(&Value::Int(i)), symbol.clone());
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), fundingRatesHistory.clone()]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), fundingRatesHistory.clone()]);
     return Value::Bool(true);
-
-    Value::Null
 }

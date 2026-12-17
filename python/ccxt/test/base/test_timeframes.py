@@ -12,9 +12,8 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-from ccxt.base.decimal_to_precision import ROUND  # noqa E402
-from ccxt.base.decimal_to_precision import ROUND_UP  # noqa E402
 from ccxt.base.decimal_to_precision import ROUND_DOWN  # noqa E402
+from ccxt.base.decimal_to_precision import ROUND_UP  # noqa E402
 import ccxt.async_support as ccxt  # noqa: F402
 
 def test_round_timeframe():
@@ -52,7 +51,6 @@ def test_round_timeframe():
     assert exchange.round_timeframe('2w', pre_epoch_date, ROUND_DOWN) == exchange.parse8601('1960-06-06T00:00:00Z')
     assert exchange.round_timeframe('2w', pre_epoch_date, ROUND_UP) == exchange.parse8601('1960-06-20T00:00:00Z')
 
-
 def test_parse_timeframe():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
@@ -64,7 +62,6 @@ def test_parse_timeframe():
     assert exchange.parse_timeframe('1w') == 604800
     assert exchange.parse_timeframe('1M') == 2592000  # todo: just approx
     assert exchange.parse_timeframe('1y') == 31536000  # todo: just approx
-
 
 def test_timeframes():
     test_round_timeframe()

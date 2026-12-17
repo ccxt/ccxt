@@ -5,5 +5,6 @@ package ccxt
 type WsArrayCache interface {
 	Append(item any)
 	ToArray() []any
-	GetLimit(symbol any, limit any) *int64
+	GetLimit(symbol any, limit *int64) *int64
+	Remove(symbol string)
 }

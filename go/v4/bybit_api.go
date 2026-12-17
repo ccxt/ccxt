@@ -992,6 +992,16 @@ func (this *Bybit) PrivateGetV5FiatBalanceQuery(args ...any) <-chan EndpointResu
 	return EndpointTyped[map[string]any](this.RequestAsync("v5/fiat/balance-query", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
+// PrivateGetV5ComplianceAppealList returns a channel that yields a JSON object.
+func (this *Bybit) PrivateGetV5ComplianceAppealList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v5/compliance/appeal/list", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// PrivateGetV5ComplianceAppealDetail returns a channel that yields a JSON object.
+func (this *Bybit) PrivateGetV5ComplianceAppealDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v5/compliance/appeal/detail", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
 // PrivateGetV5UserQuerySubMembers returns a channel that yields a JSON object.
 func (this *Bybit) PrivateGetV5UserQuerySubMembers(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("v5/user/query-sub-members", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
@@ -1895,6 +1905,21 @@ func (this *Bybit) PrivatePostV5FiatQuoteApply(args ...any) <-chan EndpointResul
 // PrivatePostV5FiatTradeExecute returns a channel that yields a JSON object.
 func (this *Bybit) PrivatePostV5FiatTradeExecute(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("v5/fiat/trade-execute", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
+}
+
+// PrivatePostV5ComplianceAppealCommit returns a channel that yields a JSON object.
+func (this *Bybit) PrivatePostV5ComplianceAppealCommit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v5/compliance/appeal/commit", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// PrivatePostV5FileGetFileUploadSign returns a channel that yields a JSON object.
+func (this *Bybit) PrivatePostV5FileGetFileUploadSign(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v5/file/get-file-upload-sign", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// PrivatePostV5FileReportFileUpload returns a channel that yields a JSON object.
+func (this *Bybit) PrivatePostV5FileReportFileUpload(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v5/file/report-file-upload", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
 // PrivatePostV5UserCreateSubMember returns a channel that yields a JSON object.

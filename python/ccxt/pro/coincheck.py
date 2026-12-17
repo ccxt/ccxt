@@ -49,7 +49,7 @@ class coincheck(ccxt.async_support.coincheck):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://coincheck.com/documents/exchange/api#websocket-order-book
 
@@ -71,7 +71,7 @@ class coincheck(ccxt.async_support.coincheck):
         orderbook = await self.watch(url, messageHash, message, messageHash)
         return orderbook.limit()
 
-    def handle_order_book(self, client: Client, message: list[object]):
+    def handle_order_book(self, client: Client, message: list):
         #
         #     [
         #         "btc_jpy",
@@ -129,7 +129,7 @@ class coincheck(ccxt.async_support.coincheck):
             limitResolved = trades.getLimit(market['symbol'], limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    def handle_trades(self, client: Client, message: list[object]):
+    def handle_trades(self, client: Client, message: list):
         #
         #     [
         #         [
@@ -146,13 +146,13 @@ class coincheck(ccxt.async_support.coincheck):
         #
         first = self.safe_list(message, 0, [])
         symbol = self.safe_string(self.market(self.safe_string(first, 2)), 'symbol', '')
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        tradesBySymbol = self.extend({}, self.trades)
+        if not (symbol in tradesBySymbol):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         for i in range(0, len(message)):
-            data = self.safe_value(message, i)
+            data = self.safe_list(message, i, [])
             trade = self.parse_ws_trade(data)
             stored.append(trade)
         messageHash = 'trade:' + symbol
@@ -194,7 +194,7 @@ class coincheck(ccxt.async_support.coincheck):
 
     def handle_list_message(self, client: Client, message: list):
         data = self.safe_list(message, 0)
-        if not isinstance(data, list):
+        if data is None:
             self.handle_order_book(client, message)
         else:
             self.handle_trades(client, message)

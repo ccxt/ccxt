@@ -1,10 +1,11 @@
 import paradexRest from '../paradex.js';
-import type { Int, int, Str, Trade, Order, Dict, NullableDict, OrderBook, Ticker, Strings, Tickers, Bool, Market, FundingRate, FundingRates, Position, Balances, Liquidation } from '../base/types.js';
+import type { Int, int, Str, Trade, Order, Dict, List, NullableDict, OrderBook, Ticker, Strings, Tickers, Market, FundingRate, FundingRates, Position, Balances, Liquidation } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class paradex extends paradexRest {
     describe(): Dict;
     getWsUrl(): string;
-    getOrderBookChannel(marketId: Str, deltas?: boolean): string;
+    getOrderBookChannel(marketId: string, deltas?: boolean): string;
     requestId(): int;
     /**
      * @ignore
@@ -34,7 +35,7 @@ export default class paradex extends paradexRest {
      * @param {string} [subscribeHash] the subscription the request opens, the request id when undefined
      * @returns {object} the reply
      */
-    sendRequest(url: string, request: Dict, subscribeHash?: Str): Promise<any>;
+    sendRequest(url: string, request: Dict, subscribeHash?: Str): Promise<Dict>;
     /**
      * @ignore
      * @method
@@ -46,7 +47,17 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters merged into each subscribe request
      * @returns {object} the first update
      */
-    subscribeChannels(url: string, messageHashes: string[], channels: string[], params?: Dict): Promise<any>;
+    subscribeChannels(url: string, messageHashes: string[], channels: string[], params?: Dict): Promise<unknown>;
+    /**
+     * @ignore
+     * @method
+     * @name paradex#firstUnsubscribedChannel
+     * @description the first of the channels the client is not subscribed to
+     * @param {string} url the websocket url
+     * @param {string[]} channels the channels to look up
+     * @returns {string} the channel, an empty string when the client is subscribed to all of them
+     */
+    firstUnsubscribedChannel(url: string, channels: string[]): string;
     unsubscribedChannels(url: string, channels: string[]): number[];
     /**
      * @ignore
@@ -60,7 +71,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters merged into the request
      * @returns {boolean} true once the reply is in
      */
-    sendUnsubscribe(url: string, unsubHash: string, request: Dict, subscription: Dict, params?: Dict): Promise<any>;
+    sendUnsubscribe(url: string, unsubHash: string, request: Dict, subscription: Dict, params?: Dict): Promise<boolean>;
     /**
      * @ignore
      * @method
@@ -74,7 +85,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters merged into each unsubscribe request
      * @returns {boolean} true once every channel is unsubscribed
      */
-    unsubscribeChannels(url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], params?: Dict): Promise<any>;
+    unsubscribeChannels(url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], params?: Dict): Promise<boolean>;
     /**
      * @ignore
      * @method
@@ -89,7 +100,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters merged into each unsubscribe request
      * @returns {int} the number of channels refused
      */
-    unsubscribeChannelsFrom(url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], start: number, params?: Dict): Promise<any>;
+    unsubscribeChannelsFrom(url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], start: int, params?: Dict): Promise<int>;
     /**
      * @ignore
      * @method
@@ -97,14 +108,14 @@ export default class paradex extends paradexRest {
      * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
      * @param {string} url the websocket url
      * @param {string} topic the cache the reply clears, see cleanCache
-     * @param {string[]} channels the channels of the list
+     * @param {string} channel the channel to unsubscribe from
      * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
      * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
      * @param {int} index the index of the channel to unsubscribe from
      * @param {object} [params] extra parameters merged into the unsubscribe request
      * @returns {boolean} true once unsubscribed
      */
-    unsubscribeChannelAt(url: string, topic: string, channels: string[], subMessageHashes: string[], symbols: string[], index: number, params?: Dict): Promise<any>;
+    unsubscribeChannelAt(url: string, topic: string, channel: string, subMessageHashes: string[], symbols: string[], index: int, params?: Dict): Promise<boolean>;
     /**
      * @ignore
      * @method
@@ -114,9 +125,9 @@ export default class paradex extends paradexRest {
      * @param {string[]} subscribeHashes the subscriptions the watch relies on
      * @returns {undefined}
      */
-    waitForPendingUnsubscribe(url: string, subscribeHashes: string[]): Promise<any>;
-    expirePendingUnsubscribe(client: Client, unsubHash: string, requestId: string): Promise<void>;
-    authenticate(params?: Dict): Promise<any>;
+    waitForPendingUnsubscribe(url: string, subscribeHashes: string[]): Promise<undefined>;
+    expirePendingUnsubscribe(client: Client, unsubHash: string, requestId: Str): Promise<void>;
+    authenticate(params?: Dict): Promise<boolean>;
     handleAuthenticationMessage(client: Client, message: Dict): void;
     handleRequestReply(client: Client, message: Dict): void;
     handleUnsubscribeReply(client: Client, requestId: string): void;
@@ -132,7 +143,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     /**
      * @method
      * @name paradex#watchTradesForSymbols
@@ -154,7 +165,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once unsubscribed
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name paradex#unWatchTradesForSymbols
@@ -164,7 +175,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once unsubscribed
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name paradex#watchLiquidations
@@ -213,7 +224,7 @@ export default class paradex extends paradexRest {
      * @param {boolean} [params.deltas] the feed to unsubscribe from when the market is not watched on this connection, true for the full-depth deltas, default false
      * @returns {boolean} true once unsubscribed
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name paradex#unWatchOrderBookForSymbols
@@ -224,9 +235,9 @@ export default class paradex extends paradexRest {
      * @param {boolean} [params.deltas] the feed to unsubscribe from when a market is not watched on this connection, true for the full-depth deltas, default false
      * @returns {boolean} true once unsubscribed
      */
-    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<boolean>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleBookSideDeltas(bookside: any, deltas: any[]): void;
+    handleBookSideDeltas(bookside: OrderBookSide, deltas: List[]): void;
     /**
      * @ignore
      * @method
@@ -258,6 +269,7 @@ export default class paradex extends paradexRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    getWatchedTickers(newTicker: Dict, symbolsNormalized: Strings): Tickers;
     /**
      * @method
      * @name paradex#unWatchTicker
@@ -267,7 +279,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once unsubscribed
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name paradex#unWatchTickers
@@ -277,7 +289,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once unsubscribed
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<boolean>;
     /**
      * @ignore
      * @method
@@ -289,7 +301,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters merged into the request
      * @returns {object} the first [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure} updated
      */
-    subscribeMarketsSummary(symbols: string[], messageHashes: string[], params?: Dict): Promise<any>;
+    subscribeMarketsSummary(symbols: string[], messageHashes: string[], params?: Dict): Promise<Ticker>;
     /**
      * @method
      * @name paradex#watchMarkPrice
@@ -329,7 +341,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once unsubscribed
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<boolean>;
     handleBidAsk(client: Client, message: Dict): void;
     parseWsBidAsk(data: Dict, market?: Market): Ticker;
     /**
@@ -403,7 +415,7 @@ export default class paradex extends paradexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true once unsubscribed
      */
-    unWatchFundingRate(symbol: string, params?: Dict): Promise<any>;
+    unWatchFundingRate(symbol: string, params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name paradex#watchFundingRates
@@ -416,7 +428,7 @@ export default class paradex extends paradexRest {
     watchFundingRates(symbols?: Strings, params?: Dict): Promise<FundingRates>;
     handleFundingRate(client: Client, message: Dict): void;
     parseFundingRateWs(contract: Dict, market?: Market): FundingRate;
-    parseSbeMessage(client: Client, message: any): any;
+    parseSbeMessage(client: Client, message: unknown): Dict;
     sbeReadUint(frameHex: string, offset: number, length: number): int;
     sbeReadInt64(frameHex: string, offset: number): Str;
     sbeReadDecimal(frameHex: string, offset: number): Str;
@@ -435,7 +447,7 @@ export default class paradex extends paradexRest {
     parseSbeFill(frameHex: string, blockLength: number, frameLength: number): NullableDict;
     parseSbePosition(frameHex: string, blockLength: number, frameLength: number): NullableDict;
     parseSbeAccount(frameHex: string, blockLength: number, frameLength: number): NullableDict;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleBinaryMessage(client: Client, message: unknown): void;
     handleMessage(client: Client, message: Dict): void;
     handleStreamMessage(client: Client, message: Dict): void;

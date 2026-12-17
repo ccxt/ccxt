@@ -3,28 +3,21 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchMyLiquidations(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method: Value = Value::Str("fetchMyLiquidations".into());
-    if (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchMyLiquidations")).cloned().unwrap_or(Value::Null) == Value::Null) || (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchMyLiquidations")).cloned().unwrap_or(Value::Null).as_bool() == Some(false)) {
+    let mut method = Value::Str("fetchMyLiquidations".into());
+    if ((exchange.has().key_read("fetchMyLiquidations") == Value::Null) || (exchange.has().key_read("fetchMyLiquidations") == Value::Bool(false))) {
         return Value::Bool(true);
     }
-    let mut items: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_liquidations", vec![code.clone()]).await;
-    assert!(ccxt::runtime::is_true(&((matches!(&items, Value::Arr(_))))));
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1651: bool = true;
-        while { if !__for_first_1651 { i += 1; } __for_first_1651 = false; i < (items.len() as i64) } {
-        testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), items.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), code.clone());
+    let mut items = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_liquidations", vec![code.clone()]).await;
+    assert!(matches!(&items, Value::Arr(_)));
+    for i in 0i64..(items.len() as i64) {
+        testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), items.read(&Value::Int(i)), code.clone());
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), code.clone(), items.clone()]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), code.clone(), items.clone()]);
     return Value::Bool(true);
-
-    Value::Null
 }

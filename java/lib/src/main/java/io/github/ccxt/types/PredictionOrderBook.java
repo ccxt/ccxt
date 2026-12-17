@@ -5,7 +5,6 @@ package io.github.ccxt.types;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend OrderBook); holds its own copy of the base
 // fields (flat typed access) and adds the prediction identity
@@ -25,15 +24,14 @@ public final class PredictionOrderBook extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionOrderBook(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.bids = parseEntries(data.get("bids"));
-        this.asks = parseEntries(data.get("asks"));
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.nonce = TypeHelper.safeInteger(data, "nonce");
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.market = TypeHelper.safeString(data, "market");
+        this.bids = parseEntries(this.raw.get("bids"));
+        this.asks = parseEntries(this.raw.get("asks"));
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.nonce = TypeHelper.safeInteger(this.raw, "nonce");
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
     }
 
     @SuppressWarnings("unchecked")

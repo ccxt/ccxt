@@ -1,5 +1,5 @@
-import { Dictionary, Num } from '../types.js';
-declare const parseTimeframe: (timeframe: string | undefined) => number;
+import { Dictionary, int, Num } from '../types.js';
+declare const parseTimeframe: (timeframe: string | undefined) => int;
 declare const roundTimeframe: (timeframe: string, timestamp: number, direction?: number) => number;
 declare const extractParams: (string: string) => string[];
 declare const implodeParams: (string: string | undefined, params: Dictionary<any> | any[]) => string;

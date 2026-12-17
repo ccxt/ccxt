@@ -1,6 +1,6 @@
 [package]
 name = "ccxt-base"
-version = "4.5.94"
+version = "4.5.98"
 edition = "2021"
 description = "CCXT – CryptoCurrency eXchange Trading Library (Rust) – untyped engine (runtime, Value, REST/prediction Cores, WS infra)"
 license = "MIT"
@@ -158,7 +158,7 @@ all-prediction = ["prediction-binance", "prediction-hyperliquid", "prediction-ka
 # END GENERATED FEATURES
 
 [dependencies]
-ccxt-common = { path = "../ccxt-common", version = "4.5.94" }
+ccxt-common = { path = "../ccxt-common", version = "4.5.98" }
 indexmap = { version = "2", features = ["serde"] }
 futures = "0.3"
 
@@ -166,3 +166,9 @@ futures = "0.3"
 tokio = { version = "1", features = ["rt", "macros"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
+
+# The hand-written `exchange_tests.rs` is gated on these venues. A scoped (granular) build
+# prunes their Cores and with them the generated features above, so they are declared here
+# as known `cfg` values: otherwise clippy fails with `unexpected_cfgs` under `-D warnings`.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("binance", "binanceusdm"))'] }

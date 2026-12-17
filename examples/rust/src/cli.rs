@@ -86,22 +86,30 @@ fn pretty(v: &Value, indent: usize) -> String {
 // datetime, nonce }`) so `cli watchOrderBook` prints like ccxt-js. Non-book
 // values (trades, tickers, REST books) pass through unchanged.
 fn materialize_book(v: &Value) -> Value {
-    let fields = match ccxt::value::book_fields_as_value(v) {
-        Some(f) => f,
-        None => return v.clone(),
-    };
-    let d = match &fields { Value::Dict(d) => d, _ => return fields };
-    let mut out: HashMap<String, Value> = HashMap::new();
-    for (k, val) in d.iter() {
-        // drop the internal scaffolding keys (`__bookKind`, `_depth`, …)
-        if k.starts_with('_') { continue; }
-        // resolve a side marker (`bids`/`asks`) into `[[price, amount], …]`
-        match ccxt::value::side_entries_as_value(val) {
-            Some(entries) => { out.insert(k.clone(), entries); }
-            None => { out.insert(k.clone(), val.clone()); }
-        }
+    // a WS book is a Dict carrying the `__bookKind` marker; anything else passes through
+    let is_book = matches!(v, Value::Dict(d) if d.contains_key("__bookKind"));
+    if !is_book {
+        return v.clone();
     }
+    // the typed decode resolves the marker-backed sides and the shared scalar fields
+    let book = ccxt::types::OrderBook::from_value(v.clone());
+    let levels = |side: &Vec<[f64; 2]>| -> Value {
+        Value::Array(side.iter().map(|l| Value::Array(vec![Value::Float(l[0]), Value::Float(l[1])])).collect())
+    };
+    let mut out: HashMap<String, Value> = HashMap::new();
+    out.insert("symbol".to_string(), book.symbol.map_or(Value::Null, |s| Value::Str(s.into())));
+    out.insert("bids".to_string(), levels(&book.bids));
+    out.insert("asks".to_string(), levels(&book.asks));
+    out.insert("timestamp".to_string(), book.timestamp.map_or(Value::Null, Value::Int));
+    out.insert("datetime".to_string(), book.datetime.map_or(Value::Null, |s| Value::Str(s.into())));
+    out.insert("nonce".to_string(), book.nonce.map_or(Value::Null, Value::Int));
     Value::Map(out)
+}
+
+// JSON text -> Value, numbers kept as numbers (the library's own parse_json quotes them, which is
+// meant for exchange responses, not for arguments typed on the command line).
+fn json_parse(text: &str) -> Value {
+    serde_json::from_str::<serde_json::Value>(text).map(Value::from).unwrap_or(Value::Null)
 }
 
 // ── arg parsing ──────────────────────────────────────────────────────────────
@@ -112,7 +120,7 @@ fn parse_arg(s: &str) -> Value {
     if let Ok(n) = s.parse::<i64>() { return Value::Int(n); }
     if let Ok(f) = s.parse::<f64>() { return Value::Float(f); }
     if s.starts_with('{') || s.starts_with('[') {
-        return ccxt::runtime::json_parse(&Value::Str(s.to_string().into()));
+        return json_parse(s);
     }
     Value::Str(s.to_string().into())
 }
@@ -151,7 +159,7 @@ fn load_credentials(id: &str) -> HashMap<String, String> {
             let path = dir.join(fname);
             if path.is_file() {
                 if let Ok(text) = std::fs::read_to_string(&path) {
-                    let parsed = ccxt::runtime::json_parse(&Value::Str(text.into()));
+                    let parsed = json_parse(&text);
                     if let Value::Dict(top) = &parsed {
                         if let Some(Value::Dict(ex_obj)) = top.get(id) {
                             for (k, v) in ex_obj.iter() {
@@ -167,9 +175,10 @@ fn load_credentials(id: &str) -> HashMap<String, String> {
     }
     for &cred in CRED_KEYS {
         let env_name = format!("{}_{}", id.to_uppercase(), cred.to_uppercase());
-        if let Ok(v) = env::var(&env_name) {
-            if !v.is_empty() { creds.insert(cred.to_string(), v); }
-        }
+        // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+        let value = env::var(format!("CCXT_{env_name}")).ok().filter(|v| !v.is_empty())
+            .or_else(|| env::var(&env_name).ok().filter(|v| !v.is_empty()));
+        if let Some(v) = value { creds.insert(cred.to_string(), v); }
     }
     creds
 }

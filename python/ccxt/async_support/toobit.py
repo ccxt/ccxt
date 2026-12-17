@@ -6,19 +6,19 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.toobit import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OperationRejected
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, FundingRate, FundingRateHistory, FundingRates, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Market, MarketInterface, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import OperationRejected
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -29,9 +29,9 @@ class toobit(Exchange, ImplicitAPI):
         return self.deep_extend(super(toobit, self).describe(), {
             'id': 'toobit',
             'name': 'Toobit',
-            'countries': ['KY'],  # Cayman Islands
+            'countries': ['KY'],
             'version': 'v1',
-            'rateLimit': 20,  # 50 requests per second
+            'rateLimit': 20,
             'certified': False,
             'pro': True,
             'has': {
@@ -104,9 +104,7 @@ class toobit(Exchange, ImplicitAPI):
                     'private': 'https://api.toobit.com',
                 },
                 'www': 'https://www.toobit.com/',
-                'doc': [
-                    'https://api-docs.toobit.com/',
-                ],
+                'doc': ['https://api-docs.toobit.com/'],
                 'referral': {
                     'url': 'https://www.toobit.com/en-US/r?i=dvCpJj',
                 },
@@ -115,115 +113,307 @@ class toobit(Exchange, ImplicitAPI):
             'api': {
                 'common': {
                     'get': {
-                        'api/v1/time': {'cost': 1},
-                        'api/v1/ping': {'cost': 1},
-                        'api/v1/exchangeInfo': {'cost': 1},
-                        'quote/v1/depth': {'cost': 1},  # todo: by limit 1-10
-                        'quote/v1/depth/merged': {'cost': 1},
-                        'quote/v1/trades': {'cost': 1},
-                        'quote/v1/klines': {'cost': 1},
-                        'quote/v1/index/klines': {'cost': 1},
-                        'quote/v1/indexPriceComponents': {'cost': 1},
-                        'quote/v1/markPrice/klines': {'cost': 1},
-                        'quote/v1/markPrice': {'cost': 10},  # 5 requests per second
-                        'quote/v1/index': {'cost': 1},
-                        'quote/v1/ticker/24hr': {'cost': 40},  # todo: 1-40 depending noSymbol
-                        'quote/v1/contract/ticker/24hr': {'cost': 40},  # todo: 1-40 depending noSymbol
-                        'quote/v1/ticker/price': {'cost': 1},
-                        'quote/v1/contract/ticker/price': {'cost': 1},
-                        'quote/v1/ticker/bookTicker': {'cost': 1},
-                        'quote/v1/contract/ticker/bookTicker': {'cost': 1},
-                        'api/v1/futures/fundingRate': {'cost': 1},
-                        'api/v1/futures/historyFundingRate': {'cost': 1},
-                        'api/v1/futures/riskLimits': {'cost': 1},
+                        'api/v1/time': {
+                            'cost': 1,
+                        },
+                        'api/v1/ping': {
+                            'cost': 1,
+                        },
+                        'api/v1/exchangeInfo': {
+                            'cost': 1,
+                        },
+                        'quote/v1/depth': {
+                            'cost': 1,
+                        },
+                        'quote/v1/depth/merged': {
+                            'cost': 1,
+                        },
+                        'quote/v1/trades': {
+                            'cost': 1,
+                        },
+                        'quote/v1/klines': {
+                            'cost': 1,
+                        },
+                        'quote/v1/index/klines': {
+                            'cost': 1,
+                        },
+                        'quote/v1/indexPriceComponents': {
+                            'cost': 1,
+                        },
+                        'quote/v1/markPrice/klines': {
+                            'cost': 1,
+                        },
+                        'quote/v1/markPrice': {
+                            'cost': 10,
+                        },
+                        'quote/v1/index': {
+                            'cost': 1,
+                        },
+                        'quote/v1/ticker/24hr': {
+                            'cost': 40,
+                        },
+                        'quote/v1/contract/ticker/24hr': {
+                            'cost': 40,
+                        },
+                        'quote/v1/ticker/price': {
+                            'cost': 1,
+                        },
+                        'quote/v1/contract/ticker/price': {
+                            'cost': 1,
+                        },
+                        'quote/v1/ticker/bookTicker': {
+                            'cost': 1,
+                        },
+                        'quote/v1/contract/ticker/bookTicker': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/fundingRate': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/historyFundingRate': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/riskLimits': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'api/v1/account': {'cost': 5},
-                        'api/v1/account/checkApiKey': {'cost': 1},
-                        'api/v1/spot/order': {'cost': 1 * 1.67},
-                        'api/v1/spot/openOrders': {'cost': 1 * 1.67},
-                        'api/v1/futures/openOrders': {'cost': 1 * 1.67},
-                        'api/v1/spot/tradeOrders': {'cost': 5 * 1.67},
-                        'api/v1/futures/historyOrders': {'cost': 5 * 1.67},
-                        'api/v1/account/trades': {'cost': 5 * 1.67},
-                        'api/v1/account/balanceFlow': {'cost': 5},
-                        'api/v1/account/depositOrders': {'cost': 5},
-                        'api/v1/account/withdrawOrders': {'cost': 5},
-                        'api/v1/account/deposit/address': {'cost': 1},
+                        'api/v1/account': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/checkApiKey': {
+                            'cost': 1,
+                        },
+                        'api/v1/spot/order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/spot/openOrders': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/futures/openOrders': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/spot/tradeOrders': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v1/futures/historyOrders': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v1/account/trades': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v1/account/balanceFlow': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/depositOrders': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/withdrawOrders': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/deposit/address': {
+                            'cost': 1,
+                        },
                         # contracts
-                        'api/v1/subAccount': {'cost': 5},
-                        'api/v1/account/subAccount': {'cost': 5},
-                        'api/v1/subAccount/list': {'cost': 5},
-                        'api/v1/futures/accountLeverage': {'cost': 1},
-                        'api/v1/futures/order': {'cost': 1 * 1.67},
-                        'api/v1/futures/positions': {'cost': 5 * 1.67},
-                        'api/v1/futures/historyPositions': {'cost': 5},
-                        'api/v1/futures/balance': {'cost': 5},
-                        'api/v1/futures/userTrades': {'cost': 5 * 1.67},
-                        'api/v1/futures/balanceFlow': {'cost': 5},
-                        'api/v1/futures/commissionRate': {'cost': 5},
-                        'api/v1/futures/todayPnl': {'cost': 5},
-                        'api/v1/account/download/detail': {'cost': 10},
-                        'api/v1/agent/inviteUserList': {'cost': 1},
-                        'api/v1/agent/commissionDataList': {'cost': 1},
-                        'api/v1/agent/commissionDataInfo': {'cost': 1},
-                        'api/v1/agent/inviteRelationCheck': {'cost': 1},
-                        'api/v1/agent/depositDetailList': {'cost': 1},
-                        'api/v1/agent/querySubAgentData': {'cost': 1},
-                        'api/v1/agent/spotOrdersList': {'cost': 1},
-                        'api/v1/agent/futuresOrdersList': {'cost': 1},
-                        'api/v1/agent/futuresPositionsList': {'cost': 1},
-                        'api/v1/agent/invite-commission-detail': {'cost': 1},
-                        'api/v1/agent/user/export': {'cost': 1},
-                        'api/v1/agent/export-list': {'cost': 1},
-                        'api/v1/agent/export-url': {'cost': 1},
+                        'api/v1/subAccount': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/subAccount': {
+                            'cost': 5,
+                        },
+                        'api/v1/subAccount/list': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/accountLeverage': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/futures/positions': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v1/futures/historyPositions': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/balance': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/userTrades': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v1/futures/balanceFlow': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/commissionRate': {
+                            'cost': 5,
+                        },
+                        'api/v1/futures/todayPnl': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/download/detail': {
+                            'cost': 10,
+                        },
+                        'api/v1/agent/inviteUserList': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/commissionDataList': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/commissionDataInfo': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/inviteRelationCheck': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/depositDetailList': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/querySubAgentData': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/spotOrdersList': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/futuresOrdersList': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/futuresPositionsList': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/invite-commission-detail': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/user/export': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/export-list': {
+                            'cost': 1,
+                        },
+                        'api/v1/agent/export-url': {
+                            'cost': 1,
+                        },
                         # v2
-                        'api/v2/account/balance-flow': {'cost': 5},
-                        'api/v2/futures/order': {'cost': 1 * 1.67},
-                        'api/v2/futures/open-orders': {'cost': 1 * 1.67},
-                        'api/v2/futures/history-orders': {'cost': 5 * 1.67},
-                        'api/v2/futures/user-trades': {'cost': 5 * 1.67},
-                        'api/v2/futures/algo-order': {'cost': 1 * 1.67},
-                        'api/v2/futures/open-algo-orders': {'cost': 1 * 1.67},
-                        'api/v2/futures/history-algo-orders': {'cost': 5 * 1.67},
-                        'api/v2/futures/voucher/list': {'cost': 5},
+                        'api/v2/account/balance-flow': {
+                            'cost': 5,
+                        },
+                        'api/v2/futures/order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v2/futures/open-orders': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v2/futures/history-orders': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v2/futures/user-trades': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v2/futures/algo-order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v2/futures/open-algo-orders': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v2/futures/history-algo-orders': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v2/futures/voucher/list': {
+                            'cost': 5,
+                        },
                     },
                     'post': {
-                        'api/v1/spot/orderTest': {'cost': 1 * 1.67},
-                        'api/v1/spot/order': {'cost': 1 * 1.67},
-                        'api/v1/futures/order': {'cost': 1 * 1.67},
-                        'api/v1/spot/batchOrders': {'cost': 2 * 1.67},
-                        'api/v1/subAccount/transfer': {'cost': 1},
-                        'api/v1/account/withdraw': {'cost': 1},
+                        'api/v1/spot/orderTest': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/spot/order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/futures/order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/spot/batchOrders': {
+                            'cost': 2 * 1.67,
+                        },
+                        'api/v1/subAccount/transfer': {
+                            'cost': 1,
+                        },
+                        'api/v1/account/withdraw': {
+                            'cost': 1,
+                        },
                         # contracts
-                        'api/v1/futures/marginType': {'cost': 1},
-                        'api/v1/futures/leverage': {'cost': 1},
-                        'api/v1/futures/batchOrders': {'cost': 2 * 1.67},
-                        'api/v1/futures/position/trading-stop': {'cost': 3 * 1.67},
-                        'api/v1/futures/positionMargin': {'cost': 1},
-                        'api/v1/futures/order/update': {'cost': 2 * 1.67},
-                        'api/v1/futures/autoAddMargin': {'cost': 1},
-                        'api/v1/futures/flashClose': {'cost': 1},
-                        'api/v1/futures/reversePosition': {'cost': 5},
-                        'api/v1/account/download/apply': {'cost': 1000},
-                        'api/v1/userDataStream': {'cost': 1},
-                        'api/v1/listenKey': {'cost': 1},
+                        'api/v1/futures/marginType': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/leverage': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/batchOrders': {
+                            'cost': 2 * 1.67,
+                        },
+                        'api/v1/futures/position/trading-stop': {
+                            'cost': 3 * 1.67,
+                        },
+                        'api/v1/futures/positionMargin': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/order/update': {
+                            'cost': 2 * 1.67,
+                        },
+                        'api/v1/futures/autoAddMargin': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/flashClose': {
+                            'cost': 1,
+                        },
+                        'api/v1/futures/reversePosition': {
+                            'cost': 5,
+                        },
+                        'api/v1/account/download/apply': {
+                            'cost': 1000,
+                        },
+                        'api/v1/userDataStream': {
+                            'cost': 1,
+                        },
+                        'api/v1/listenKey': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'api/v1/spot/order': {'cost': 1 * 1.67},
-                        'api/v1/futures/order': {'cost': 1 * 1.67},
-                        'api/v1/spot/openOrders': {'cost': 5 * 1.67},
-                        'api/v1/futures/batchOrders': {'cost': 3 * 1.67},
-                        'api/v1/spot/cancelOrderByIds': {'cost': 5 * 1.67},
-                        'api/v1/futures/cancelOrderByIds': {'cost': 3 * 1.67},
-                        'api/v1/userDataStream': {'cost': 1},
-                        'api/v1/listenKey': {'cost': 1},
+                        'api/v1/spot/order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/futures/order': {
+                            'cost': 1 * 1.67,
+                        },
+                        'api/v1/spot/openOrders': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v1/futures/batchOrders': {
+                            'cost': 3 * 1.67,
+                        },
+                        'api/v1/spot/cancelOrderByIds': {
+                            'cost': 5 * 1.67,
+                        },
+                        'api/v1/futures/cancelOrderByIds': {
+                            'cost': 3 * 1.67,
+                        },
+                        'api/v1/userDataStream': {
+                            'cost': 1,
+                        },
+                        'api/v1/listenKey': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'api/v1/userDataStream': {'cost': 1},
-                        'api/v1/listenKey': {'cost': 1},
+                        'api/v1/userDataStream': {
+                            'cost': 1,
+                        },
+                        'api/v1/listenKey': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -246,204 +436,204 @@ class toobit(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    '-1000': OperationFailed,  # An unknown error occurred while processing the request.
-                    '-1001': OperationFailed,  # Internal error; unable to process your request. Please try again.
-                    '-1002': PermissionDenied,  # You are not authorized to execute this request.
-                    '-1003': RateLimitExceeded,  # Too many requests queued.
-                    '-1004': BadRequest,  # {"code":-1004,"msg":"Missing required parameter \u0027xyz\u0027"} | {"code":-1004,"msg":"Bad request"}
-                    '-1005': PermissionDenied,  # No Permission
-                    '-1006': OperationFailed,  # An unexpected response was received from the message bus. Execution status unknown.
-                    '-1007': OperationFailed,  # Timeout waiting for response from backend server. Send status unknown; execution status unknown.
-                    '-1014': OperationFailed,  # Unsupported order combination.
-                    '-1015': RateLimitExceeded,  # Reach the rate limit .Please slow down your request speed.
-                    '-1016': OperationRejected,  # This service is no longer available.
-                    '-1020': OperationRejected,  # This operation is not supported.
-                    '-1021': OperationRejected,  # Timestamp for this request is outside of the recvWindow.
-                    '-1022': OperationRejected,  # Signature for this request is not valid.
-                    '-1023': PermissionDenied,  # Please set IP whitelist before using API
-                    '-1031': OperationRejected,  # The feature has been suspended
-                    '-1100': BadRequest,  # Illegal characters found in a parameter.
-                    '-1101': BadRequest,  # Too many parameters sent for this endpoint.
-                    '-1102': BadRequest,  # A mandatory parameter was not sent, was empty/null, or malformed.
-                    '-1103': BadRequest,  # An unknown parameter was sent.
-                    '-1104': BadRequest,  # Not all sent parameters were read.
-                    '-1105': BadRequest,  # A parameter was empty.
-                    '-1106': BadRequest,  # A parameter was sent when not required.
-                    '-1107': PermissionDenied,  # The accessKey is missing from the request header or parameters, or the accessKey is not in the correct format.
-                    '-1111': BadRequest,  # Precision is over the maximum defined for this asset.
-                    '-1112': OperationRejected,  # No orders on book for symbol.
-                    '-1114': BadRequest,  # TimeInForce parameter sent when not required.
-                    '-1115': BadRequest,  # Invalid timeInForce.
-                    '-1116': BadRequest,  # Invalid orderType.
-                    '-1117': BadRequest,  # Invalid side.
-                    '-1118': InvalidOrder,  # New client order ID was empty.
-                    '-1119': InvalidOrder,  # Original client order ID was empty.
-                    '-1120': BadRequest,  # Invalid interval.
-                    '-1121': BadSymbol,  # Invalid symbol.
-                    '-1125': OperationRejected,  # This listenKey does not exist.
-                    '-1127': OperationRejected,  # Lookup interval is too big.
-                    '-1128': BadRequest,  # Combination of optional parameters invalid.
-                    '-1129': BadRequest,  # The time range cannot exceed one year.
-                    '-1130': BadRequest,  # Invalid data sent for a parameter.
-                    '-1131': InsufficientFunds,  # Balance insufficient
-                    '-1132': OperationRejected,  # Order price too high.
-                    '-1133': OperationRejected,  # Order price lower than the minimum,please check general broker info.
-                    '-1134': OperationRejected,  # Order price decimal too long,please check general broker info.
-                    '-1135': OperationRejected,  # Order quantity too large.
-                    '-1136': OperationRejected,  # Order quantity lower than the minimum.
-                    '-1137': OperationRejected,  # Order quantity decimal too long.
-                    '-1138': OperationRejected,  # Order price exceeds permissible range.
-                    '-1139': OperationRejected,  # Order has been filled.
-                    '-1140': OperationRejected,  # Transaction amount lower than the minimum.
-                    '-1141': InvalidOrder,  # Duplicate clientOrderId
-                    '-1142': InvalidOrder,  # Order has been canceled
-                    '-1143': OrderNotFound,  # Cannot be found on order book
-                    '-1144': OperationRejected,  # Order has been locked
-                    '-1145': OperationRejected,  # This order type does not support cancellation
-                    '-1146': OperationFailed,  # Order creation timeout
-                    '-1147': OperationFailed,  # Order cancellation timeout
-                    '-1148': InvalidOrder,  # Market order amount decimal too long
-                    '-1149': OperationFailed,  # Create order failed
-                    '-1150': OperationFailed,  # Cancel order failed
-                    '-1151': OperationRejected,  # The trading pair is not open yet
-                    '-1153': PermissionDenied,  # User not exist
-                    '-1156': InvalidOrder,  # Order quantity invalid
-                    '-1157': OperationRejected,  # The trading pair is not available for api trading
-                    '-1158': InvalidOrder,  # create limit maker order failed
-                    '-1161': OperationRejected,  # Reduce margin forbidden
-                    '-1164': OperationRejected,  # Auto add margin error
-                    '-1165': BadRequest,  # Invalid stopType.
-                    '-1166': BadRequest,  # Invalid callbackType.
-                    '-1170': OperationRejected,  # finance account exist.
-                    '-1171': ExchangeError,  # account not exist.
-                    '-1172': OperationFailed,  # Balance transfer failed.
-                    '-1181': PermissionDenied,  # Currently not allowed to withdraw.
-                    '-1182': PermissionDenied,  # Currently not allowed to deposit.
-                    '-1193': OperationRejected,  # Create order count limit
-                    '-1194': OperationRejected,  # Create market order forbidden
-                    '-1195': OperationRejected,  # Create limit order price too small
-                    '-1196': OperationRejected,  # Create limit order price too big
-                    '-1197': OperationRejected,  # Create limit order buy price too big
-                    '-1198': OperationRejected,  # Create limit order sell price too small
-                    '-1199': OperationRejected,  # Create order buy quantity too small
-                    '-1200': OperationRejected,  # Create order buy quantity too big
-                    '-1201': OperationRejected,  # Create limit order sell price too big
-                    '-1202': OperationRejected,  # Create order sell quantity too small
-                    '-1203': OperationRejected,  # Create order sell quantity too big
-                    '-1204': PermissionDenied,  # account not authorized
-                    '-1205': BadRequest,  # same account not transfer
-                    '-1206': OperationRejected,  # Orders over the maximum transaction amount
-                    '-1207': InvalidOrder,  # planOrder count limit.
-                    '-1208': InvalidOrder,  # stopProfitLoss order count limit.
-                    '-1209': InvalidOrder,  # stopProfitLoss order position limit.
-                    '-1210': InvalidOrder,  # dynamic stop profit long fallQuantity high.
-                    '-1211': InvalidOrder,  # dynamic stop profit activePrice low.
-                    '-1212': InvalidOrder,  # dynamic stop profit activePrice high.
-                    '-1213': BadSymbol,  # Account symbol does not match
-                    '-1214': PermissionDenied,  # No opening trades
-                    '-1215': PermissionDenied,  # No closing trades
-                    '-1216': OperationRejected,  # Trigger transfer limit failed
-                    '-1217': InvalidOrder,  # Create stop order buy price too big
-                    '-1300': BadRequest,  # Duplicate transferId
-                    '-1400': BadRequest,  # API voucher type is not allowed.
-                    '-1401': PermissionDenied,  # You are not eligible to use API trial voucher.
-                    '-1402': OperationFailed,  # API voucher query failed.
-                    '-1403': OperationFailed,  # API voucher receive failed.
-                    '-1404': ExchangeError,  # API voucher agent config failed.
-                    '-1405': ExchangeError,  # API voucher not found.
-                    '-1406': OperationRejected,  # API voucher is already in use.
-                    '-1407': OperationRejected,  # API voucher threshold is not met.
-                    '-1408': InsufficientFunds,  # Contract asset is less than zero.
-                    '-1409': OperationRejected,  # API voucher status is invalid.
-                    '-1410': InsufficientFunds,  # API voucher system account balance is insufficient.
-                    '-1411': OperationRejected,  # API voucher transfer is processing.
-                    '-1412': OperationRejected,  # API voucher can not be merged.
-                    '-1413': BadRequest,  # API voucher trade rate does not match.
-                    '-1414': BadRequest,  # API voucher fee rule does not match.
-                    '-1415': BadRequest,  # API voucher token does not match.
-                    '-1416': InsufficientFunds,  # Some API vouchers can not be received due to insufficient system balance.
-                    '-1417': OperationRejected,  # Some API vouchers do not meet the receiving threshold.
-                    '-2010': OperationFailed,  # NEW_ORDER_REJECTED
-                    '-2011': OperationFailed,  # CANCEL_REJECTED
-                    '-2013': OrderNotFound,  # Order does not exist.
-                    '-2014': PermissionDenied,  # API-key format invalid.
-                    '-2015': PermissionDenied,  # Invalid API-key, IP, or permissions for action.
-                    '-2016': BadRequest,  # No trading window could be found for the symbol. Try ticker/24hrs instead.
-                    '-2017': PermissionDenied,  # The API key has expired. Please update your API key immediately.
-                    '-2018': PermissionDenied,  # API triggered risk control restrictions have been suspended, if you have any questions, please contact support@toobit.com .
+                    '-1000': OperationFailed,
+                    '-1001': OperationFailed,
+                    '-1002': PermissionDenied,
+                    '-1003': RateLimitExceeded,
+                    '-1004': BadRequest,
+                    '-1005': PermissionDenied,
+                    '-1006': OperationFailed,
+                    '-1007': OperationFailed,
+                    '-1014': OperationFailed,
+                    '-1015': RateLimitExceeded,
+                    '-1016': OperationRejected,
+                    '-1020': OperationRejected,
+                    '-1021': OperationRejected,
+                    '-1022': OperationRejected,
+                    '-1023': PermissionDenied,
+                    '-1031': OperationRejected,
+                    '-1100': BadRequest,
+                    '-1101': BadRequest,
+                    '-1102': BadRequest,
+                    '-1103': BadRequest,
+                    '-1104': BadRequest,
+                    '-1105': BadRequest,
+                    '-1106': BadRequest,
+                    '-1107': PermissionDenied,
+                    '-1111': BadRequest,
+                    '-1112': OperationRejected,
+                    '-1114': BadRequest,
+                    '-1115': BadRequest,
+                    '-1116': BadRequest,
+                    '-1117': BadRequest,
+                    '-1118': InvalidOrder,
+                    '-1119': InvalidOrder,
+                    '-1120': BadRequest,
+                    '-1121': BadSymbol,
+                    '-1125': OperationRejected,
+                    '-1127': OperationRejected,
+                    '-1128': BadRequest,
+                    '-1129': BadRequest,
+                    '-1130': BadRequest,
+                    '-1131': InsufficientFunds,
+                    '-1132': OperationRejected,
+                    '-1133': OperationRejected,
+                    '-1134': OperationRejected,
+                    '-1135': OperationRejected,
+                    '-1136': OperationRejected,
+                    '-1137': OperationRejected,
+                    '-1138': OperationRejected,
+                    '-1139': OperationRejected,
+                    '-1140': OperationRejected,
+                    '-1141': InvalidOrder,
+                    '-1142': InvalidOrder,
+                    '-1143': OrderNotFound,
+                    '-1144': OperationRejected,
+                    '-1145': OperationRejected,
+                    '-1146': OperationFailed,
+                    '-1147': OperationFailed,
+                    '-1148': InvalidOrder,
+                    '-1149': OperationFailed,
+                    '-1150': OperationFailed,
+                    '-1151': OperationRejected,
+                    '-1153': PermissionDenied,
+                    '-1156': InvalidOrder,
+                    '-1157': OperationRejected,
+                    '-1158': InvalidOrder,
+                    '-1161': OperationRejected,
+                    '-1164': OperationRejected,
+                    '-1165': BadRequest,
+                    '-1166': BadRequest,
+                    '-1170': OperationRejected,
+                    '-1171': ExchangeError,
+                    '-1172': OperationFailed,
+                    '-1181': PermissionDenied,
+                    '-1182': PermissionDenied,
+                    '-1193': OperationRejected,
+                    '-1194': OperationRejected,
+                    '-1195': OperationRejected,
+                    '-1196': OperationRejected,
+                    '-1197': OperationRejected,
+                    '-1198': OperationRejected,
+                    '-1199': OperationRejected,
+                    '-1200': OperationRejected,
+                    '-1201': OperationRejected,
+                    '-1202': OperationRejected,
+                    '-1203': OperationRejected,
+                    '-1204': PermissionDenied,
+                    '-1205': BadRequest,
+                    '-1206': OperationRejected,
+                    '-1207': InvalidOrder,
+                    '-1208': InvalidOrder,
+                    '-1209': InvalidOrder,
+                    '-1210': InvalidOrder,
+                    '-1211': InvalidOrder,
+                    '-1212': InvalidOrder,
+                    '-1213': BadSymbol,
+                    '-1214': PermissionDenied,
+                    '-1215': PermissionDenied,
+                    '-1216': OperationRejected,
+                    '-1217': InvalidOrder,
+                    '-1300': BadRequest,
+                    '-1400': BadRequest,
+                    '-1401': PermissionDenied,
+                    '-1402': OperationFailed,
+                    '-1403': OperationFailed,
+                    '-1404': ExchangeError,
+                    '-1405': ExchangeError,
+                    '-1406': OperationRejected,
+                    '-1407': OperationRejected,
+                    '-1408': InsufficientFunds,
+                    '-1409': OperationRejected,
+                    '-1410': InsufficientFunds,
+                    '-1411': OperationRejected,
+                    '-1412': OperationRejected,
+                    '-1413': BadRequest,
+                    '-1414': BadRequest,
+                    '-1415': BadRequest,
+                    '-1416': InsufficientFunds,
+                    '-1417': OperationRejected,
+                    '-2010': OperationFailed,
+                    '-2011': OperationFailed,
+                    '-2013': OrderNotFound,
+                    '-2014': PermissionDenied,
+                    '-2015': PermissionDenied,
+                    '-2016': BadRequest,
+                    '-2017': PermissionDenied,
+                    '-2018': PermissionDenied,
                     # errors above 3xxx are from swap API
-                    '-3000': BadRequest,  # Option not exist.
-                    '-3001': OperationRejected,  # The option has expired.
-                    '-3002': InvalidOrder,  # Order failed: position exceeded limit
-                    '-3050': ExchangeError,  # The ApiKey corresponding to the account already exists
-                    '-3051': OperationRejected,  # The sub-user has assets are not allowed to be deleted
-                    '-3052': BadRequest,  # sub-user id error
-                    '-3101': OperationRejected,  # Open margin account error
-                    '-3102': OperationRejected,  # Get margin safety error
-                    '-3103': BadRequest,  # Risk config is not exit
-                    '-3105': OperationRejected,  # Token can not borrow
-                    '-3107': OperationRejected,  # Token can not withdraw
-                    '-3108': OperationRejected,  # Get token avail withdraw error
-                    '-3109': OperationRejected,  # Margin withdraw failed
-                    '-3110': InsufficientFunds,  # Margin avail withdraw not enough failed
-                    '-3116': OperationRejected,  # Repay fail
-                    '-3117': OperationRejected,  # Get margin all position fail
-                    '-3120': OperationRejected,  # Get repay order fail
-                    '-3124': OperationRejected,  # Position and order data error
-                    '-3125': OperationRejected,  # Position size cannot meet target leverage
-                    '-3126': OperationRejected,  # Adjust leverage fail
-                    '-3127': OperationFailed,  # Adjust leverage timeout
-                    '-3128': OperationRejected,  # The margin mode cannot be changed while you have an open order/position
-                    '-3129': BadRequest,  # Cone futures change position type error
-                    '-3130': OperationRejected,  # Order margin insufficient
-                    '-3131': NotSupported,  # Leverage reduction is not supported in Isolated Margin Mode with open positions.
-                    '-3132': InvalidOrder,  # Maximum allowed leverage reached, please lower your leverage.
-                    '-3133': InvalidOrder,  # The number of open orders exceeds the limit.
-                    '-3136': OperationRejected,  # Quick symbol activity only limit/buy/ioc order is supported
-                    '-3137': OperationRejected,  # Open countdown is not over
-                    '-3138': OperationRejected,  # Open activity pre_hold is handling
-                    '-3139': OperationRejected,  # Open activity max amount limit
-                    '-3140': OperationRejected,  # Open activity min amount limit
-                    '-3141': InvalidOrder,  # Invalid long stop profit price.
-                    '-3142': InvalidOrder,  # Invalid long stop loss price.
-                    '-3143': InvalidOrder,  # Invalid short stop profit price.
-                    '-3144': InvalidOrder,  # Invalid short stop loss price.
-                    '-3145': InvalidOrder,  # No position, Please confirm your position direction.
-                    '-3147': OperationRejected,  # previous transfer is being processed. please try again later.
-                    '-3148': InvalidOrder,  # create order exceeds max futures risk limit.
-                    '-3149': InvalidOrder,  # The reduction in margin is unlawful.
-                    '-3150': NotSupported,  # cross position margin adjustments are not supported.
-                    '-3151': NotSupported,  # Separate position mode is not supported.
-                    '-3152': BadRequest,  # Separate-position mismatch: position mode must be SEPARATE.
-                    '-3153': BadRequest,  # Whole-position mismatch: position mode must be WHOLE.
-                    '-32045': ExchangeError,  # Copy trading follower not found.
-                    '-32090': OperationRejected,  # Trading pair change is not allowed.
-                    '-32093': OperationRejected,  # Copy trading position type cannot be changed.
-                    '-120041': PermissionDenied,  # Copy trading leader is not available.
-                    '-120047': ExchangeError,  # Leader does not exist.
-                    '-120055': OperationRejected,  # The follower currently has copy position, cannot be removed.
-                    '-120067': ExchangeError,  # Copy trading level config not found.
-                    '-120072': BadRequest,  # Copy trading leader config is invalid.
-                    '-120073': OperationRejected,  # Unable to switch invite setting.
-                    '-120078': BadRequest,  # unLeadStartTime or unLeadEndTime is invalid.
-                    '-120510': BadRequest,  # Invite code already exists.
-                    '-120511': BadRequest,  # Invite code contains sensitive content.
-                    '-120512': BadRequest,  # Invite code is invalid.
+                    '-3000': BadRequest,
+                    '-3001': OperationRejected,
+                    '-3002': InvalidOrder,
+                    '-3050': ExchangeError,
+                    '-3051': OperationRejected,
+                    '-3052': BadRequest,
+                    '-3101': OperationRejected,
+                    '-3102': OperationRejected,
+                    '-3103': BadRequest,
+                    '-3105': OperationRejected,
+                    '-3107': OperationRejected,
+                    '-3108': OperationRejected,
+                    '-3109': OperationRejected,
+                    '-3110': InsufficientFunds,
+                    '-3116': OperationRejected,
+                    '-3117': OperationRejected,
+                    '-3120': OperationRejected,
+                    '-3124': OperationRejected,
+                    '-3125': OperationRejected,
+                    '-3126': OperationRejected,
+                    '-3127': OperationFailed,
+                    '-3128': OperationRejected,
+                    '-3129': BadRequest,
+                    '-3130': OperationRejected,
+                    '-3131': NotSupported,
+                    '-3132': InvalidOrder,
+                    '-3133': InvalidOrder,
+                    '-3136': OperationRejected,
+                    '-3137': OperationRejected,
+                    '-3138': OperationRejected,
+                    '-3139': OperationRejected,
+                    '-3140': OperationRejected,
+                    '-3141': InvalidOrder,
+                    '-3142': InvalidOrder,
+                    '-3143': InvalidOrder,
+                    '-3144': InvalidOrder,
+                    '-3145': InvalidOrder,
+                    '-3147': OperationRejected,
+                    '-3148': InvalidOrder,
+                    '-3149': InvalidOrder,
+                    '-3150': NotSupported,
+                    '-3151': NotSupported,
+                    '-3152': BadRequest,
+                    '-3153': BadRequest,
+                    '-32045': ExchangeError,
+                    '-32090': OperationRejected,
+                    '-32093': OperationRejected,
+                    '-120041': PermissionDenied,
+                    '-120047': ExchangeError,
+                    '-120055': OperationRejected,
+                    '-120067': ExchangeError,
+                    '-120072': BadRequest,
+                    '-120073': OperationRejected,
+                    '-120078': BadRequest,
+                    '-120510': BadRequest,
+                    '-120511': BadRequest,
+                    '-120512': BadRequest,
                 },
                 'broad': {
                     'Unknown order sent': OrderNotFound,
                     'Duplicate order sent': InvalidOrder,
                     'Market is closed': OperationRejected,
                     'Account has insufficient balance for requested action': InsufficientFunds,
-                    'Market orders are not supported for self symbol': OperationRejected,
-                    'Iceberg orders are not supported for self symbol': OperationRejected,
-                    'Stop loss orders are not supported for self symbol': OperationRejected,
-                    'Stop loss limit orders are not supported for self symbol': OperationRejected,
-                    'Take profit orders are not supported for self symbol': OperationRejected,
-                    'Take profit limit orders are not supported for self symbol': OperationRejected,
+                    'Market orders are not supported for this symbol': OperationRejected,
+                    'Iceberg orders are not supported for this symbol': OperationRejected,
+                    'Stop loss orders are not supported for this symbol': OperationRejected,
+                    'Stop loss limit orders are not supported for this symbol': OperationRejected,
+                    'Take profit orders are not supported for this symbol': OperationRejected,
+                    'Take profit limit orders are not supported for this symbol': OperationRejected,
                     'QTY is zero or less': BadRequest,
                     'IcebergQty exceeds QTY': OperationRejected,
-                    'This action disabled is on self account': PermissionDenied,
+                    'This action disabled is on this account': PermissionDenied,
                     'Unsupported order combination': BadRequest,
                     'Order would trigger immediately': OperationRejected,
                     'Cancel order is invalid. Check origClOrdId and orderId': OperationRejected,
@@ -484,7 +674,6 @@ class toobit(Exchange, ImplicitAPI):
                     'WAVES': 'WAVES',
                     'ICP': 'ICP',
                     'ONE': 'ONE',
-                    # 'CHZ2': 'CHZ2',
                 },
                 'networksById': {
                     'ETH': 'ERC20',
@@ -552,10 +741,76 @@ class toobit(Exchange, ImplicitAPI):
                     'fetchClosedOrders': None,
                 },
                 'forDerivatives': {
+                    'sandbox': False,
+                    'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': False,
+                        'triggerPriceType': None,
+                        'triggerDirection': False,
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': True,
+                                'mark': True,
+                                'index': False,
+                            },
+                            'price': True,
+                        },
+                        'timeInForce': {
+                            'IOC': True,
+                            'FOK': True,
+                            'PO': False,
+                            'GTD': False,
+                        },
+                        'hedged': False,
+                        'trailing': False,
+                        'leverage': False,
+                        'marketBuyRequiresPrice': False,
+                        'marketBuyByCost': False,
+                        'selfTradePrevention': False,
+                        'iceberg': False,
+                    },
                     'createOrders': None,
+                    'fetchOHLCV': {
+                        'limit': 1000,
+                    },
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': None,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'symbolRequired': True,
+                    },
+                    'fetchOrder': {
+                        'marginMode': False,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrders': None,
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'untilDays': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
                 },
                 'swap': {
-                    'linear': None,
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
                     'inverse': None,
                 },
                 'future': {
@@ -742,7 +997,7 @@ class toobit(Exchange, ImplicitAPI):
             coin = coins[i]
             parsed = self.parse_currency(coin)
             if parsed is not None:
-                code = parsed['code']
+                code = self.safe_string(parsed, 'code', '')
                 result[code] = parsed
         return result
 
@@ -947,11 +1202,10 @@ class toobit(Exchange, ImplicitAPI):
         #
         symbols = self.safe_list(response, 'symbols', [])
         contracts = self.safe_list(response, 'contracts', [])
-        all = self.array_concat(symbols, contracts)
+        all = (symbols + contracts)
         result = []
         for i in range(0, len(all)):
-            market = self.safe_dict(all, i, {})
-            parsed = self.parse_market(market)
+            parsed = self.parse_market(self.safe_dict(all, i, {}))
             if parsed is not None:
                 result.append(parsed)
         return result
@@ -978,9 +1232,10 @@ class toobit(Exchange, ImplicitAPI):
         symbol = base + '/' + quote
         isContract = (self.safe_string(market, 'contractMultiplier') is not None)
         inverse = self.safe_bool_2(market, 'isInverse', 'inverse')
-        if isContract:
+        if isContract and (settle is not None):
             symbol = base + '/' + quote + ':' + settle
-        return self.safe_market_structure({
+        marketType = 'swap' if isContract else 'spot'
+        result = {
             'id': id,
             'symbol': symbol,
             'base': base,
@@ -989,7 +1244,7 @@ class toobit(Exchange, ImplicitAPI):
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': 'swap' if isContract else 'spot',
+            'type': marketType,
             'spot': not isContract,
             'margin': False,
             'swap': isContract,
@@ -997,8 +1252,8 @@ class toobit(Exchange, ImplicitAPI):
             'option': False,
             'active': active,
             'contract': isContract,
-            'linear': (inverse is not True) if isContract else None,
-            'inverse': inverse if isContract else None,
+            'linear': None,
+            'inverse': None,
             'contractSize': self.safe_number(market, 'contractMultiplier'),
             'expiry': None,
             'expiryDatetime': None,
@@ -1028,11 +1283,15 @@ class toobit(Exchange, ImplicitAPI):
             },
             'created': None,
             'info': market,
-        })
+        }
+        if isContract:
+            result['linear'] = (inverse is not True)
+            result['inverse'] = inverse
+        return self.safe_market_structure(result)
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.toobit.com/api/spot-market-data.html#order-book
         https://api-docs.toobit.com/api/usdt-m-market-data.html#order-book
@@ -1168,11 +1427,10 @@ class toobit(Exchange, ImplicitAPI):
             side = 'sell' if isBuyerMaker else 'buy'
         elif isBuyerTaker is not None:
             side = 'buy' if isBuyerTaker else 'sell'
+        elif isBuyer:
+            side = 'buy'
         else:
-            if isBuyer:
-                side = 'buy'
-            else:
-                side = 'sell'
+            side = 'sell'
         feeCurrencyId = self.safe_string(trade, 'feeCoinId')
         feeAmount = self.safe_string(trade, 'feeAmount')
         fee = None
@@ -1186,7 +1444,7 @@ class toobit(Exchange, ImplicitAPI):
         if isMaker is not None:
             takerOrMaker = 'maker' if isMaker else 'taker'
         marketResolved = self.safe_market(None, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_trade({
             'info': trade,
             'timestamp': timestamp,
@@ -1245,19 +1503,19 @@ class toobit(Exchange, ImplicitAPI):
             # mark and index klines walk backwards from `to` and ignore a lone `from`
             duration = self.parse_timeframe(timeframe)
             if limit is None:
-                request['to'] = self.sum(since, duration * 2000 * 1000)  # exchange default limit
+                request['to'] = (since + (duration * 2000 * 1000))  # exchange default limit
             else:
-                request['to'] = self.sum(since, duration * limit * 1000)
+                request['to'] = (since + (duration * limit * 1000))
         elif (since is not None) and (limit is not None):
             # without an end time the exchange returns the latest candles, not the ones starting at since
-            duration = self.parse_timeframe(timeframe) * 1000
-            request['endTime'] = min(self.sum(since, duration * limit) - 1, self.milliseconds())
+            durationMs = self.parse_timeframe(timeframe) * 1000
+            # last ms of the window: since + durationMs * limit - 1 (no `+`: PHP would print string concat)
+            request['endTime'] = min(since - (1 - durationMs * limit), self.milliseconds())
         if limit is not None:
             request['limit'] = limit
-        response = []
         if endpoint == 'index':
             request['symbol'] = self.safe_string(market['info'], 'indexToken')  # index klines take the index id instead of the market id
-            response = await self.commonGetQuoteV1IndexKlines(self.extend(request, paramsPrice))
+            indexResponse = await self.commonGetQuoteV1IndexKlines(self.extend(request, paramsPrice))
             #
             #     {
             #         "code": 200,
@@ -1285,8 +1543,9 @@ class toobit(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
+            return self.parse_ohlcvs(self.safe_list(indexResponse, 'data', []), market, timeframe, since, limit)
         elif endpoint == 'mark':
-            response = await self.commonGetQuoteV1MarkPriceKlines(self.extend(request, paramsPrice))
+            markResponse = await self.commonGetQuoteV1MarkPriceKlines(self.extend(request, paramsPrice))
             #
             #     {
             #         "code": 200,
@@ -1304,8 +1563,9 @@ class toobit(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
+            return self.parse_ohlcvs(self.safe_list(markResponse, 'data', []), market, timeframe, since, limit)
         else:
-            response = await self.commonGetQuoteV1Klines(self.extend(request, paramsPrice))
+            candles = await self.commonGetQuoteV1Klines(self.extend(request, paramsPrice))
             #
             #    [
             #        [
@@ -1323,14 +1583,9 @@ class toobit(Exchange, ImplicitAPI):
             #        ],
             #        ...
             #
-        candles = []
-        if isinstance(response, list):
-            candles = response
-        else:
-            candles = self.safe_list(response, 'data', [])
-        return self.parse_ohlcvs(candles, market, timeframe, since, limit)
+            return self.parse_ohlcvs(candles, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict | list, market: Market = None) -> list:
         return [
             self.safe_integer_n(ohlcv, [0, 'time', 't']),
             self.safe_number_n(ohlcv, [1, 'open', 'o']),
@@ -1364,11 +1619,8 @@ class toobit(Exchange, ImplicitAPI):
             if (length == 1) and (market is not None):
                 request['symbol'] = market['id']
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
-        response = None
-        if type == 'spot':
-            response = await self.commonGetQuoteV1Ticker24hr(self.extend(request, paramsMarketType))
-        else:
-            response = await self.commonGetQuoteV1ContractTicker24hr(self.extend(request, paramsMarketType))
+        query = self.extend(request, paramsMarketType)
+        response = await self.commonGetQuoteV1Ticker24hr(query) if (type == 'spot') else await self.commonGetQuoteV1ContractTicker24hr(query)
         #
         #    [
         #        {
@@ -1400,7 +1652,7 @@ class toobit(Exchange, ImplicitAPI):
         last = self.safe_string(ticker, 'c')
         baseVolume = self.safe_string(ticker, 'v')
         contractSize = self.safe_number(marketResolved, 'contractSize')
-        if (self.safe_bool(marketResolved, 'contract', False)) and (contractSize is not None):
+        if (marketResolved['contract']) and (contractSize is not None):
             # 'v' counts contracts, and a ticker reports base volume
             baseVolume = Precise.string_mul(baseVolume, self.number_to_string(contractSize))
         return self.safe_ticker({
@@ -1597,7 +1849,7 @@ class toobit(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if self.markets is None:
@@ -1625,7 +1877,7 @@ class toobit(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rate_histories(response, market, since, limit)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         timestamp = self.safe_integer(contract, 'settleTime')
         marketId = self.safe_string(contract, 'symbol')
         return {
@@ -1648,9 +1900,8 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        response = None
         marketType = self.handle_market_type_and_params('fetchBalance', None, params)[0]
-        if self.in_array(marketType, ['swap', 'future']):
+        if (marketType in ['swap', 'future']):
             response = await self.privateGetApiV1FuturesBalance()
             #
             #     [
@@ -1664,6 +1915,7 @@ class toobit(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
+            return self.parse_balance_list(response)
         else:
             response = await self.privateGetApiV1Account()
             #
@@ -1681,15 +1933,15 @@ class toobit(Exchange, ImplicitAPI):
             #        ]
             #    }
             #
-        return self.parse_balance_list(response)
+            return self.parse_balance_list(response)
 
-    def parse_balance_list(self, response: object) -> Balances:
+    def parse_balance_list(self, response: dict | list) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
             'datetime': None,
         }
-        balances = self.safe_list(response, 'balances', response)
+        balances = response if isinstance(response, list) else self.safe_list(response, 'balances', [])
         for i in range(0, len(balances)):
             balance = self.safe_dict(balances, i)
             code = self.safe_currency_code(self.safe_string(balance, 'asset'))
@@ -1720,13 +1972,12 @@ class toobit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        response = {}
-        if self.safe_bool(market, 'spot', False):
-            request, paramsRequest = self.create_order_request(symbol, type, side, amount, price, params)
-            response = await self.privatePostApiV1SpotOrder(self.extend(request, paramsRequest))
-        else:
-            request, paramsRequest = self.create_contract_order_request(symbol, type, side, amount, price, params)
-            response = await self.privatePostApiV1FuturesOrder(self.extend(request, paramsRequest))
+        if market['spot']:
+            spotRequest, spotParams = self.create_order_request(symbol, type, side, amount, price, params)
+            spotResponse = await self.privatePostApiV1SpotOrder(self.extend(spotRequest, spotParams))
+            return self.parse_order(self.extend({}, spotResponse), market)
+        request, paramsRequest = self.create_contract_order_request(symbol, type, side, amount, price, params)
+        response = await self.privatePostApiV1FuturesOrder(self.extend(request, paramsRequest))
         #
         #     {
         #         "symbol": "ETHUSDT",
@@ -1750,7 +2001,7 @@ class toobit(Exchange, ImplicitAPI):
         #         "priceType": "INPUT"                   // only in contract
         #     }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     def create_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> list:
         if type is None:
@@ -1798,7 +2049,7 @@ class toobit(Exchange, ImplicitAPI):
             request['side'] = side
         if price is not None:
             request['price'] = self.price_to_precision(symbol, price)
-        if self.in_array(type, ['limit', 'LIMIT']):
+        if (type in ['limit', 'LIMIT']):
             request['type'] = type.upper()
             request['price'] = self.price_to_precision(symbol, price)
         elif type == 'market':
@@ -1821,7 +2072,9 @@ class toobit(Exchange, ImplicitAPI):
             'last': 'CONTRACT_PRICE',
         }
         if hasStopLoss:
-            request['stopLoss'] = self.safe_value(stopLoss, 'triggerPrice')
+            request['stopLoss'] = None
+            if self.safe_string(stopLoss, 'triggerPrice') is not None:
+                request['stopLoss'] = stopLoss['triggerPrice']
             limitPrice = self.safe_string(stopLoss, 'price')
             if limitPrice is not None:
                 request['slOrderType'] = 'LIMIT'
@@ -1830,7 +2083,9 @@ class toobit(Exchange, ImplicitAPI):
             if triggerPriceType is not None:
                 request['slTriggerBy'] = self.safe_string(triggerPriceTypes, triggerPriceType, triggerPriceType)
         if hasTakeProfit:
-            request['takeProfit'] = self.safe_value(takeProfit, 'triggerPrice')
+            request['takeProfit'] = None
+            if self.safe_string(takeProfit, 'triggerPrice') is not None:
+                request['takeProfit'] = takeProfit['triggerPrice']
             limitPrice = self.safe_string(takeProfit, 'price')
             if limitPrice is not None:
                 request['tpOrderType'] = 'LIMIT'
@@ -1996,16 +2251,13 @@ class toobit(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params, 'none')
         if marketType == 'none':
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"')
-        response = {}
-        if marketType == 'spot':
-            response = await self.privateDeleteApiV1SpotOrder(self.extend(request, paramsMarketType))
-        else:
-            response = await self.privateDeleteApiV1FuturesOrder(self.extend(request, paramsMarketType))
+        query = self.extend(request, paramsMarketType)
+        response = await self.privateDeleteApiV1SpotOrder(query) if (marketType == 'spot') else await self.privateDeleteApiV1FuturesOrder(query)
         # response same as in `createOrder`
         status = self.parse_order_status(self.safe_string(response, 'status'))
         if status != 'open':
             raise OrderNotFound(self.id + ' order ' + id + ' can not be canceled, ' + self.json(response))
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2028,17 +2280,12 @@ class toobit(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params, 'none')
         if marketType == 'none':
             raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"')
-        response = None
-        if marketType == 'spot':
-            response = await self.privateDeleteApiV1SpotOpenOrders(self.extend(request, paramsMarketType))
-            #
-            # {"success":true}  // always same response
-            #
-        else:
-            response = await self.privateDeleteApiV1FuturesBatchOrders(self.extend(request, paramsMarketType))
-            #
-            # { "code": 200, "message":"success", "timestamp":1541161088303 }
-            #
+        query = self.extend(request, paramsMarketType)
+        response = await self.privateDeleteApiV1SpotOpenOrders(query) if (marketType == 'spot') else await self.privateDeleteApiV1FuturesBatchOrders(query)
+        #
+        # spot: {"success":true}
+        # futures: { "code": 200, "message":"success", "timestamp":1541161088303 }
+        #
         return [
             self.safe_order({
                 'info': response,
@@ -2068,30 +2315,26 @@ class toobit(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrders', market, params, 'none')
         if marketType == 'none':
             raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"')
-        response = None
-        if marketType == 'spot':
-            response = await self.privateDeleteApiV1SpotCancelOrderByIds(self.extend(request, paramsMarketType))
-            #
-            # {"success":true}  // always same response
-            #
-        else:
-            response = await self.privateDeleteApiV1FuturesCancelOrderByIds(self.extend(request, paramsMarketType))
-            #
-            # {
-            #     "code":200,
-            #     "result":[
-            #         {
-            #             "orderId":"1327047813809448704",
-            #             "code":-2013
-            #         },
-            #         {
-            #             "orderId":"1327047814212101888",
-            #             "code":-2013
-            #         }
-            #     ]
-            # }
-            #
-            # or empty array if no orders were canceled
+        query = self.extend(request, paramsMarketType)
+        response = await self.privateDeleteApiV1SpotCancelOrderByIds(query) if (marketType == 'spot') else await self.privateDeleteApiV1FuturesCancelOrderByIds(query)
+        #
+        # spot: {"success":true}
+        # futures:
+        # {
+        #     "code":200,
+        #     "result":[
+        #         {
+        #             "orderId":"1327047813809448704",
+        #             "code":-2013
+        #         },
+        #         {
+        #             "orderId":"1327047814212101888",
+        #             "code":-2013
+        #         }
+        #     ]
+        # }
+        #
+        # or empty array if no orders were canceled
         result = self.safe_list(response, 'result', [])
         return self.parse_orders(result, market)
 
@@ -2115,11 +2358,8 @@ class toobit(Exchange, ImplicitAPI):
             'orderId': id,
         }
         market = self.market(symbol)
-        response = {}
-        if self.safe_bool(market, 'spot', False):
-            response = await self.privateGetApiV1SpotOrder(self.extend(request, params))
-        else:
-            response = await self.privateGetApiV1FuturesOrder(self.extend(request, params))
+        query = self.extend(request, params)
+        response = await self.privateGetApiV1SpotOrder(query) if (market['spot']) else await self.privateGetApiV1FuturesOrder(query)
         #
         #    {
         #        "time": "1756140208069",
@@ -2148,7 +2388,7 @@ class toobit(Exchange, ImplicitAPI):
         #        "priceType": "INPUT"                 // only in CONTRACT
         #    }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2173,9 +2413,8 @@ class toobit(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params)
-        response = []
         if marketType == 'spot':
-            response = await self.privateGetApiV1SpotOpenOrders(self.extend(request, paramsMarketType))
+            spotResponse = await self.privateGetApiV1SpotOpenOrders(self.extend(request, paramsMarketType))
             #
             #    [
             #        {
@@ -2203,8 +2442,8 @@ class toobit(Exchange, ImplicitAPI):
             #        }, ...
             #    ]
             #
-        else:
-            response = await self.privateGetApiV1FuturesOpenOrders(self.extend(request, paramsMarketType))
+            return self.parse_orders(spotResponse, market, since, limit)
+        response = await self.privateGetApiV1FuturesOpenOrders(self.extend(request, paramsMarketType))
         return self.parse_orders(response, market, since, limit)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -2232,7 +2471,6 @@ class toobit(Exchange, ImplicitAPI):
             market = self.market(symbol)
             requestUntil['symbol'] = market['id']
         marketType = self.handle_market_type_and_params('fetchOrders', market, paramsUntil)[0]
-        response = []
         if marketType == 'spot':
             response = await self.privateGetApiV1SpotTradeOrders(requestUntil)
             #
@@ -2262,9 +2500,8 @@ class toobit(Exchange, ImplicitAPI):
             #        }, ...
             #    ]
             #
-        else:
-            raise NotSupported(self.id + ' fetchOrders() is not supported for ' + marketType + ' markets')
-        return self.parse_orders(response, market, since, limit)
+            return self.parse_orders(response, market, since, limit)
+        raise NotSupported(self.id + ' fetchOrders() is not supported for ' + marketType + ' markets')
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2290,7 +2527,6 @@ class toobit(Exchange, ImplicitAPI):
             request['startTime'] = since
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         marketType = self.handle_market_type_and_params('fetchClosedOrders', market, paramsUntil)[0]
-        response = []
         if marketType == 'spot':
             raise NotSupported(self.id + ' fetchClosedOrders() is not supported for ' + marketType + ' markets')
         else:
@@ -2321,13 +2557,18 @@ class toobit(Exchange, ImplicitAPI):
             #        }
             #    ]
             #
+            ordersList = self.parse_closed_order_rows(response)
+            return self.parse_orders(ordersList, market, since, limit)
+
+    def parse_closed_order_rows(self, response: dict | list) -> list[dict]:
         ordersList = []
-        responseList = []
         if isinstance(response, list):
             responseList = response
-        for i in range(0, len(responseList)):
-            ordersList.append({'result': responseList[i]})
-        return self.parse_orders(ordersList, market, since, limit)
+            for i in range(0, len(responseList)):
+                ordersList.append({
+                    'result': responseList[i],
+                })
+        return ordersList
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2356,7 +2597,6 @@ class toobit(Exchange, ImplicitAPI):
         request['symbol'] = market['id']
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
-        response = []
         if marketType == 'spot':
             response = await self.privateGetApiV1AccountTrades(self.extend(requestUntil, paramsUntil))
             #
@@ -2384,6 +2624,7 @@ class toobit(Exchange, ImplicitAPI):
             #            "ticketId": "4864450547563401875"
             #        }, ...
             #
+            return self.parse_trades(response, market, since, limit)
         else:
             response = await self.privateGetApiV1FuturesUserTrades(requestUntil)
             #
@@ -2406,7 +2647,7 @@ class toobit(Exchange, ImplicitAPI):
             #        }
             #    ]
             #
-        return self.parse_trades(response, market, since, limit)
+            return self.parse_trades(response, market, since, limit)
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -2424,7 +2665,7 @@ class toobit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
         request = {
@@ -2488,11 +2729,8 @@ class toobit(Exchange, ImplicitAPI):
         if limit is not None:
             requestUntil['limit'] = limit
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchLedger', None, paramsUntil)
-        response = None
-        if marketType == 'spot':
-            response = await self.privateGetApiV1AccountBalanceFlow(self.extend(requestUntil, paramsMarketType))
-        else:
-            response = await self.privateGetApiV1FuturesBalanceFlow(self.extend(requestUntil, paramsMarketType))
+        query = self.extend(requestUntil, paramsMarketType)
+        response = await self.privateGetApiV1AccountBalanceFlow(query) if (marketType == 'spot') else await self.privateGetApiV1FuturesBalanceFlow(query)
         #
         # both answers are same format
         #
@@ -2546,7 +2784,7 @@ class toobit(Exchange, ImplicitAPI):
             'USER_ACCOUNT_TRANSFER': 'transfer',
             'AIRDROP': 'rebate',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     async def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
@@ -2559,21 +2797,22 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        response = None
-        market = None
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchTradingFees', None, params)
         if marketType == 'spot':
             raise NotSupported(self.id + ' fetchTradingFees(): does not support ' + marketType + ' markets')
-        elif self.in_array(marketType, ['swap', 'future']):
+        elif (marketType in ['swap', 'future']):
             symbol, paramsSymbol = self.handle_param_string(paramsMarketType, 'symbol')
             if symbol is None:
                 raise BadRequest(self.id + ' fetchTradingFees requires a params["symbol"]')
-            symbolMarket = self.market(symbol)
-            market = symbolMarket
+            market = self.market(symbol)
             request = {
-                'symbol': symbolMarket['id'],
+                'symbol': market['id'],
             }
             response = await self.privateGetApiV1FuturesCommissionRate(self.extend(request, paramsSymbol))
+            return self.parse_trading_fees_response(response, market)
+        return self.parse_trading_fees_response(None, None)
+
+    def parse_trading_fees_response(self, response: dict, market: Market) -> TradingFees:
         #
         # {
         #     "openMakerFee": "0.000006", // The trade fee rate for opening pending orders
@@ -2585,7 +2824,8 @@ class toobit(Exchange, ImplicitAPI):
         result = {}
         marketResolved = self.safe_market(self.safe_string(response, 'symbol'), market)
         fee = self.parse_trading_fee(response, marketResolved)
-        result[marketResolved['symbol']] = fee
+        feeSymbol = self.safe_string(marketResolved, 'symbol', '')
+        result[feeSymbol] = fee
         return result
 
     def parse_trading_fee(self, data: dict, market: Market = None) -> TradingFeeInterface:
@@ -2640,66 +2880,21 @@ class toobit(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
-        response = []
-        if type == 'deposits':
-            response = await self.privateGetApiV1AccountDepositOrders(self.extend(requestUntil, paramsUntil))
-            #
-            # [
-            #     {
-            #         "time": 1499865549590,
-            #         "id": 100234,
-            #         "coinName": "EOS",
-            #         "statusCode": "DEPOSIT_CAN_WITHDRAW",
-            #         "status": "2", // 2=SUCCESS, 11=REJECT, 12=AUDIT
-            #         "address": "deposit2bb",
-            #         "txId": "98A3EA560C6B3336D348B6C83F0F95ECE4F1F5919E94BD006E5BF3BF264FACFC",
-            #         "txIdUrl": "",
-            #         "requiredConfirmTimes": "5",
-            #         "confirmTimes": "5",
-            #         "quantity": "1.01",
-            #         "coin": "EOS",
-            #         "fromAddress": "clarkkent",
-            #         "fromAddressTag": "19029901"
-            #         "addressTag": "19012584",
-            #     }
-            # ]
-            #
-        elif type == 'withdrawals':
-            response = await self.privateGetApiV1AccountWithdrawOrders(self.extend(requestUntil, paramsUntil))
-            #
-            # [
-            #     {
-            #         "time":"1536232111669",
-            #         "id ":"90161227158286336",
-            #         "accountId":"517256161325920",
-            #         "coinName":"BHC",
-            #         "statusCode":"PROCESSING_STATUS",
-            #         "status":3,
-            #         "address":"0x815bF1c3cc0f49b8FC66B21A7e48fCb476051209",
-            #         "txId ":"",
-            #         "txIdUrl ":"",
-            #         "requiredConfirmTimes ":0, // Number of confirmation requests
-            #         "confirmTimes ":0, // number of confirmations
-            #         "quantity":"14", // Withdrawal amount
-            #         "coinId ":"BHC",
-            #         "addressExt":"address tag",
-            #         "arriveQuantity":"14",
-            #         "walletHandleTime":"1536232111669",
-            #         "feeCoinId ":"BHC",
-            #         "feeCoinName ":"BHC",
-            #         "fee":"0.1",
-            #         "kernelId":"", // Exclusive to BEAM and GRIN
-            #         "isInternalTransfer": false // Whether internal transfer
-            #     }
-            # ]
-            #
+        response = await self.fetch_transaction_orders(type, requestUntil, paramsUntil)
         transactType = 'deposit' if (type == 'deposits') else 'withdrawal'
         results = []
         for i in range(0, len(response)):
-            results.append(self.extend(self.parse_transaction_with_type(response[i], currency, transactType), paramsUntil))
+            results.append(self.extend(self.parse_transaction_with_type(self.safe_dict(response, i, {}), currency, transactType), paramsUntil))
         sorted = self.sort_by(results, 'timestamp')
         currencyCode = currency['code'] if (currency is not None) else None
         return self.filter_by_currency_since_limit(sorted, currencyCode, since, limit)
+
+    async def fetch_transaction_orders(self, type: Str, request: dict, params: dict = {}) -> list:
+        if type == 'deposits':
+            return await self.privateGetApiV1AccountDepositOrders(self.extend(request, params))
+        elif type == 'withdrawals':
+            return await self.privateGetApiV1AccountWithdrawOrders(self.extend(request, params))
+        return []
 
     def parse_transaction_with_type(self, transaction: dict, currency: Currency = None, transactType: Str = None) -> Transaction:
         result = self.parse_transaction(transaction, currency)
@@ -2764,7 +2959,9 @@ class toobit(Exchange, ImplicitAPI):
         tagFrom = self.safe_string(transaction, 'fromAddressTag')
         addressTo = self.safe_string(transaction, 'address')
         addressFrom = self.safe_string(transaction, 'fromAddress')
-        isWithdraw = ('arriveQuantity' in transaction) or ('success' in transaction)
+        arriveQuantity = self.safe_string(transaction, 'arriveQuantity')
+        success = self.safe_bool(transaction, 'success')
+        isWithdraw = (arriveQuantity is not None) or (success is not None)
         type = 'withdrawal' if isWithdraw else 'deposit'
         return {
             'info': transaction,
@@ -2792,20 +2989,20 @@ class toobit(Exchange, ImplicitAPI):
     def parse_transaction_status(self, status: Str, type: Str = None) -> Str:
         statusesByType = {
             'deposit': {
-                '2': 'ok',  # DEPOSIT_CAN_WITHDRAW
-                '11': 'failed',  # REJECT
-                '12': 'pending',  # AUDIT
+                '2': 'ok',
+                '11': 'failed',
+                '12': 'pending',
             },
             'withdrawal': {
-                '0': 'pending',  # WITHDRAWAL_STATUS_UNKNOWN
-                '1': 'pending',  # BROKER_AUDITING_STATUS
-                '2': 'failed',  # BROKER_REJECT_STATUS
-                '3': 'pending',  # AUDITING_STATUS
-                '6': 'ok',  # WITHDRAWAL_SUCCESS_STATUS
-                '7': 'failed',  # WITHDRAWAL_FAILURE_STATUS
-                '9': 'canceled',  # WITHDRAWAL_CANCELLED_STATUS
-                '10': 'pending',  # WAIT_MERCHANT_PASS
-                '11': 'pending',  # APPLY_CANCEL, cancellation requested but not final yet
+                '0': 'pending',
+                '1': 'pending',
+                '2': 'failed',
+                '3': 'pending',
+                '6': 'ok',
+                '7': 'failed',
+                '9': 'canceled',
+                '10': 'pending',
+                '11': 'pending',
             },
         }
         if status is None:
@@ -2815,7 +3012,7 @@ class toobit(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://api-docs.toobit.com/api/spot-wallet.html#deposit-address-user-data
 
@@ -2901,7 +3098,7 @@ class toobit(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -2930,7 +3127,7 @@ class toobit(Exchange, ImplicitAPI):
         #
         return response
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -3083,7 +3280,7 @@ class toobit(Exchange, ImplicitAPI):
         apiName = api[0]
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         baseUrl = baseApiUrl
         url = baseUrl + '/' + self.implode_params(path, params)
         isPost = method == 'POST'
@@ -3131,10 +3328,20 @@ class toobit(Exchange, ImplicitAPI):
             requestBody = None
             if isPost or isDelete:
                 requestBody = privateBody
-            return {'url': url, 'method': method, 'body': requestBody, 'headers': privateHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': requestBody,
+                'headers': privateHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         errorCode = self.safe_string(response, 'code')

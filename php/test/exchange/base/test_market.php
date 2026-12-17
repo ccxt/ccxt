@@ -40,10 +40,12 @@ function test_market($exchange, $skipped_properties, $method, $market) {
         'settle' => 'XYZ',
         'settleId' => 'Xyz',
         'precision' => array(
+            // todo : handle precision types after another PR is merged
             'price' => $exchange->parse_number('0.001'),
             'amount' => $exchange->parse_number('0.001'),
             'cost' => $exchange->parse_number('0.001'),
         ),
+        // value limits when placing orders on this market
         'limits' => array(
             'amount' => array(
                 'min' => $exchange->parse_number('0.01'),
@@ -53,6 +55,7 @@ function test_market($exchange, $skipped_properties, $method, $market) {
                 'min' => $exchange->parse_number('0.01'),
                 'max' => $exchange->parse_number('1000'),
             ),
+            // order cost = price * amount
             'cost' => array(
                 'min' => $exchange->parse_number('0.01'),
                 'max' => $exchange->parse_number('1000'),
@@ -74,6 +77,8 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     $swap = $market['swap'];
     $future = $market['future'];
     $option = $market['option'];
+    $cfd = $exchange->safe_bool($market, 'cfd'); // todo mandatory
+    $is_cfd = ($cfd !== null) && $cfd;
     $index = $exchange->safe_bool($market, 'index'); // todo: unify
     $is_index = ($index !== null) && $index;
     $linear = $market['linear'];
@@ -82,7 +87,7 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     $is_quanto = ($quanto !== null) && $quanto;
     $is_inactive_market = $market['active'] === false;
     //
-    $empty_allowed_for = ['margin'];
+    $empty_allowed_for = array('margin');
     if ($contract !== true) {
         $empty_allowed_for[] = 'contractSize';
         $empty_allowed_for[] = 'linear';
@@ -111,7 +116,7 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     if ($exchange->safe_string($market, 'type') === 'prediction') {
         // prediction market rows carry the unified 'market' handle, the
         // deprecated 'symbol' key is intentionally absent from their structures
-        $format = $exchange->omit($format, ['symbol']);
+        $format = $exchange->omit($format, array('symbol'));
     }
     assert_structure($exchange, $skipped_properties, $method, $market, $format, $empty_allowed_for);
     // prediction market rows are keyed by `market`; `symbol` internally by setMarkets
@@ -126,25 +131,47 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     assert_greater($exchange, $skipped_properties, $method, $market, 'maker', '-100');
     assert_less($exchange, $skipped_properties, $method, $market, 'maker', '100');
     // validate type ('prediction' for prediction-market exchanges)
-    $valid_types = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'other'];
+    $valid_types = array(
+        'spot',
+        'margin',
+        'swap',
+        'future',
+        'option',
+        'index',
+        'prediction',
+        'cfd',
+        'other',
+    );
     assert_in_array($exchange, $skipped_properties, $method, $market, 'type', $valid_types);
+    $valid_products = array(
+        'crypto',
+        'forex',
+        'stock',
+        'etf',
+        'bond',
+        'commodity',
+        'fiat',
+        'other',
+        null,
+    );
+    assert_in_array($exchange, $skipped_properties, $method, $market, 'product', $valid_products);
     // validate subTypes
-    $valid_sub_types = ['linear', 'inverse', 'quanto', null];
+    $valid_sub_types = array('linear', 'inverse', 'quanto', null);
     assert_in_array($exchange, $skipped_properties, $method, $market, 'subType', $valid_sub_types);
     // check if 'type' is consistent
-    $checked_types = ['spot', 'swap', 'future', 'option'];
+    $checked_types = array('spot', 'swap', 'future', 'option'); // todo: cfd
     for ($i = 0; $i < count($checked_types); $i++) {
         $type = $checked_types[$i];
-        if ($market[$type] === true) {
+        if (($market)[$type] === true) {
             assert($type === $market['type'], 'market.type (' . $market['type'] . ') not equal to "' . $type . '"' . $log_text);
         }
     }
     // check if 'subType' is consistent
     if (($swap === true) || ($future === true)) {
-        $checked_sub_types = ['linear', 'inverse'];
+        $checked_sub_types = array('linear', 'inverse');
         for ($i = 0; $i < count($checked_sub_types); $i++) {
             $sub_type = $checked_sub_types[$i];
-            if ($market[$sub_type] === true) {
+            if (($market)[$sub_type] === true) {
                 assert($sub_type === $market['subType'], 'market.subType (' . $market['subType'] . ') not equal to "' . $sub_type . '"' . $log_text);
             }
         }
@@ -152,21 +179,21 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     // margin check (todo: add margin as mandatory, instead of undefined)
     if ($spot === true) {
         // for spot market, 'margin' can be either true/false or undefined
-        assert_in_array($exchange, $skipped_properties, $method, $market, 'margin', [true, false, null]);
+        assert_in_array($exchange, $skipped_properties, $method, $market, 'margin', array(true, false, null));
     } else {
         // otherwise, it must be false or undefined
-        assert_in_array($exchange, $skipped_properties, $method, $market, 'margin', [false, null]);
+        assert_in_array($exchange, $skipped_properties, $method, $market, 'margin', array(false, null));
     }
     // check mutually exclusive fields
     $is_prediction = ($market['type'] === 'prediction');
     if ($is_prediction) {
         // prediction markets trade outcome shares — neither spot nor a derivative contract
-        assert(($spot !== true) && ($contract !== true) && ($future !== true) && ($swap !== true) && ($option !== true), 'for prediction market, none of spot/contract/future/swap/option should be set' . $log_text);
+        assert(($spot !== true) && ($contract !== true) && ($future !== true) && ($swap !== true) && ($option !== true) && ($cfd !== true), 'for prediction market, none of spot/contract/future/swap/option/cfd should be set' . $log_text);
     } elseif ($spot === true) {
-        assert(($contract !== true) && ($linear === null) && ($inverse === null) && ($option !== true) && ($swap !== true) && ($future !== true), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' . $log_text);
+        assert(($contract !== true) && ($linear === null) && ($inverse === null) && ($option !== true) && ($swap !== true) && ($future !== true) && ($cfd !== true), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' . $log_text);
     } else {
         // if not spot, any of the below should be true
-        assert(($contract === true) && (($future === true) || ($swap === true) || ($option === true) || ($is_index)), 'for non-spot markets, any of (future/swap/option/index) should be set' . $log_text);
+        assert(($contract === true) && (($future === true) || ($swap === true) || ($option === true) || $is_index || $is_cfd), 'for non-spot markets, any of (future/swap/option/index/cfd) should be set' . $log_text);
     }
     $contract_size = $exchange->safe_string($market, 'contractSize');
     // contract fields
@@ -217,7 +244,7 @@ function test_market($exchange, $skipped_properties, $method, $market) {
             assert_greater($exchange, $skipped_properties, $method, $market, 'strike', '0');
             // optionType should be defined
             assert(((is_array($skipped_properties) && array_key_exists('optionType', $skipped_properties)) || $market['optionType'] !== null), '"optionType" must be defined when "option" is true' . $log_text);
-            assert_in_array($exchange, $skipped_properties, $method, $market, 'optionType', ['put', 'call']);
+            assert_in_array($exchange, $skipped_properties, $method, $market, 'optionType', array('put', 'call'));
         } else {
             // if not option, then strike and optionType should be undefined
             assert($market['strike'] === null, '"strike" must be undefined when "option" is false' . $log_text);
@@ -228,7 +255,7 @@ function test_market($exchange, $skipped_properties, $method, $market) {
         assert(($market['expiry'] === null) && ($market['expiryDatetime'] === null), '"expiry" and "expiryDatetime" must be undefined when it is not future|option market' . $log_text);
     }
     // check precisions
-    $precision_keys = is_array($market['precision']) ? array_keys($market['precision']) : array();
+    $precision_keys = (is_array($market['precision']) ? array_keys($market['precision']) : array());
     $precision_keys_len = count($precision_keys);
     assert($precision_keys_len >= 2, 'precision should have "amount" and "price" keys at least' . $log_text);
     for ($i = 0; $i < count($precision_keys); $i++) {
@@ -246,15 +273,17 @@ function test_market($exchange, $skipped_properties, $method, $market) {
         }
     }
     // check limits
-    $limits_keys = is_array($market['limits']) ? array_keys($market['limits']) : array();
+    $limits = $exchange->safe_dict($market, 'limits', array());
+    $limits_keys = (is_array($limits) ? array_keys($limits) : array());
     $limits_keys_length = count($limits_keys);
     assert($limits_keys_length >= 3, 'limits should have "amount", "price" and "cost" keys at least' . $log_text);
     for ($i = 0; $i < count($limits_keys); $i++) {
         $key = $limits_keys[$i];
-        $limit_entry = $market['limits'][$key];
+        $limit_entry = $limits[$key];
         if ($is_inactive_market) {
+            // for inactive markets, there might be `0` for min & max values, so we skip
             continue;
-        } // check limits
+        }
         if (!(is_array($skipped_properties) && array_key_exists('limits', $skipped_properties))) {
             // min >= 0
             assert_greater_or_equal($exchange, $skipped_properties, $method, $limit_entry, 'min', '0');
@@ -279,9 +308,9 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     // margin modes
     if (!(is_array($skipped_properties) && array_key_exists('marginModes', $skipped_properties))) {
         $margin_modes = $exchange->safe_dict($market, 'marginModes', array()); // in future, remove safeDict
-        assert(is_array($margin_modes) && array_key_exists('cross', $margin_modes), 'marginModes should have "cross" key' . $log_text);
-        assert(is_array($margin_modes) && array_key_exists('isolated', $margin_modes), 'marginModes should have "isolated" key' . $log_text);
-        assert_in_array($exchange, $skipped_properties, $method, $margin_modes, 'cross', [true, false, null]);
-        assert_in_array($exchange, $skipped_properties, $method, $margin_modes, 'isolated', [true, false, null]);
+        assert((is_array($margin_modes) && array_key_exists('cross', $margin_modes)), 'marginModes should have "cross" key' . $log_text);
+        assert((is_array($margin_modes) && array_key_exists('isolated', $margin_modes)), 'marginModes should have "isolated" key' . $log_text);
+        assert_in_array($exchange, $skipped_properties, $method, $margin_modes, 'cross', array(true, false, null));
+        assert_in_array($exchange, $skipped_properties, $method, $margin_modes, 'isolated', array(true, false, null));
     }
 }

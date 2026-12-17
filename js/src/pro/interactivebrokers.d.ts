@@ -25,7 +25,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} client the websocket client
      * @returns {undefined}
      */
-    ibkrKeepAliveSession(client: Client): Promise<any>;
+    ibkrKeepAliveSession(client: Client): Promise<undefined>;
     /**
      * @method
      * @name interactivebrokers#ibkrSubscribe
@@ -37,7 +37,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [subscription] extra data stored with the subscription
      * @returns {undefined}
      */
-    ibkrSubscribe(client: Client, subscribeHash: string, request: string, subscription?: Dict): Promise<any>;
+    ibkrSubscribe(client: Client, subscribeHash: string, request: string, subscription?: Dict): Promise<undefined>;
     /**
      * @method
      * @name interactivebrokers#ibkrUnsubscribe
@@ -49,7 +49,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [subscription] the cache to clean, see cleanCache
      * @returns {boolean} true
      */
-    ibkrUnsubscribe(client: Client, subHashes: string[], request: Str, subscription?: Dict): Promise<any>;
+    ibkrUnsubscribe(client: Client, subHashes: string[], request: Str, subscription?: Dict): Promise<boolean>;
     /**
      * @method
      * @name interactivebrokers#ibkrUnsubscribeMarketData
@@ -59,7 +59,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} marketId the conid
      * @returns {undefined}
      */
-    ibkrUnsubscribeMarketData(client: Client, marketId: Str): Promise<any>;
+    ibkrUnsubscribeMarketData(client: Client, marketId: Str): Promise<undefined>;
     /**
      * @method
      * @name interactivebrokers#ibkrMarketDataRequest
@@ -70,7 +70,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string[]} [params.fields] the market data fields to stream
      * @returns {Array} the raw message and the params without fields
      */
-    ibkrMarketDataRequest(marketId: Str, params?: Dict): any[];
+    ibkrMarketDataRequest(marketId: string, params?: Dict): [string, Dict];
     /**
      * @method
      * @name interactivebrokers#watchTickers
@@ -112,7 +112,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name interactivebrokers#unWatchBidsAsks
@@ -122,7 +122,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name interactivebrokers#ibkrUnWatchMarketData
@@ -133,7 +133,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    ibkrUnWatchMarketData(topic: string, symbols?: Strings, params?: Dict): Promise<any>;
+    ibkrUnWatchMarketData(topic: string, symbols?: Strings, params?: Dict): Promise<boolean>;
     handleTicker(client: Client, message: Dict): void;
     /**
      * @method
@@ -161,7 +161,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<boolean>;
     handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
@@ -183,7 +183,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} serverId the serverId of the smh response
      * @returns {undefined}
      */
-    ibkrCancelHistory(client: Client, serverId: string): Promise<any>;
+    ibkrCancelHistory(client: Client, serverId: string): Promise<undefined>;
     /**
      * @method
      * @name interactivebrokers#ibkrUpdateOHLCVs
@@ -217,7 +217,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
      * @returns {boolean} true
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<boolean>;
     handleOrderBook(client: Client, message: Dict): void;
     /**
      * @method
@@ -242,7 +242,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<boolean>;
     handleOrders(client: Client, message: Dict): void;
     /**
      * @method
@@ -267,7 +267,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<boolean>;
     handleMyTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -288,7 +288,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
      * @returns {boolean} true
      */
-    unWatchBalance(params?: Dict): Promise<any>;
+    unWatchBalance(params?: Dict): Promise<boolean>;
     handleBalance(client: Client, message: Dict): void;
     handleSessionStatus(client: Client, message: Dict): void;
     handleErrorMessage(client: Client, message: Dict): boolean;

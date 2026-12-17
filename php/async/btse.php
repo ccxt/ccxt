@@ -7,10 +7,10 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\btse as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\InvalidOrder;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -22,9 +22,9 @@ class btse extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'btse',
             'name' => 'BTSE',
-            'countries' => array( 'VG' ), // Virgin Islands (British)
-            'rateLimit' => 1000 / 75, // 75 requests per second
-            'version' => 'v3', // spot v3.3 and v3.2, swap v.2.3
+            'countries' => array('VG'),
+            'rateLimit' => 1000 / 75,
+            'version' => 'v3',
             'certified' => false,
             'pro' => false,
             'has' => array(
@@ -58,7 +58,7 @@ class btse extends Exchange {
                 'createMarketSellOrderWithCost' => false,
                 'createOrder' => true,
                 'createOrders' => false,
-                'createOrderWithTakeProfitAndStopLoss' => true, // contract markets only
+                'createOrderWithTakeProfitAndStopLoss' => true,
                 'createPostOnlyOrder' => true,
                 'createReduceOnlyOrder' => true,
                 'createStopLimitOrder' => false,
@@ -191,7 +191,7 @@ class btse extends Exchange {
                 'ws' => false,
             ),
             'urls' => array(
-                'logo' => 'https://github.com/user-attachments/assets/879ce771-6db1-4d8f-868a-77c9621635dc', // todo add logo
+                'logo' => 'https://github.com/user-attachments/assets/879ce771-6db1-4d8f-868a-77c9621635dc',
                 'api' => array(
                     'public' => 'https://api.btse.com',
                     'private' => 'https://api.btse.com',
@@ -208,101 +208,171 @@ class btse extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'spot/api/v3.3/market_summary' => array( 'cost' => 5 ), // done
-                        'spot/api/v3.3/ohlcv' => array( 'cost' => 5 ), // done
-                        'spot/api/v3.3/price' => 5, // not used
-                        'spot/api/v3.3/orderbook' => 5, // not used
-                        'spot/api/v3.3/orderbook/L2' => 5, // done
-                        'spot/api/v3.3/trades' => array( 'cost' => 5 ), // done
-                        'spot/api/v3.3/time' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/market_summary' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/ohlcv' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/price' => 5, // not used
-                        'futures/api/v2.3/orderbook' => 5, // not used
-                        'futures/api/v2.3/orderbook/L2' => 5, // done
-                        'futures/api/v2.3/trades' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/funding_history' => 5, // done
-                        'futures/api/v2.3/market/risk_limit' => 5, // done
-                        'spot/api/v3.2/availableCurrencyNetworks' => 15, // not used
-                        'spot/api/v3.2/exchangeRate' => 15, // not used
-                        'public-api/wallet/v1/crypto/networks' => 15, // not used
-                        'public-api/wallet/v1/assets/exchangeRate' => 15, // not used
-                        'public-api/market/v1/markets' => array( 'cost' => 3 ), // done
-                        'public-api/market/v1/exchangeInfo' => 3, // not used
-                        'public-api/market/v1/orderbook' => array( 'cost' => 3 ), // done
-                        'public-api/market/v1/trades' => array( 'cost' => 3 ), // done
-                        'public-api/market/v1/klines' => array( 'cost' => 3 ), // done
-                        'public-api/market/v1/ticker/24hr' => array( 'cost' => 3 ), // done
-                        'public-api/market/v1/ticker/price' => 3, // not used
-                        'public-api/market/v1/ticker/indices' => 3, // not used
-                        'public-api/market/v1/ticker/l1' => 3, // not used
-                        'public-api/market/v1/recentFundingHistory' => array( 'cost' => 3 ), // done
-                        'public-api/market/v1/riskLimits' => array( 'cost' => 3 ), // done
-                        'public-api/wallet/v1/crypto/list' => 15, // not used
-                        'public-api/otc/v1/markets' => 1, // not used
+                        'spot/api/v3.3/market_summary' => array(
+                            'cost' => 5,
+                        ),
+                        'spot/api/v3.3/ohlcv' => array(
+                            'cost' => 5,
+                        ),
+                        'spot/api/v3.3/price' => 5,
+                        'spot/api/v3.3/orderbook' => 5,
+                        'spot/api/v3.3/orderbook/L2' => 5,
+                        'spot/api/v3.3/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'spot/api/v3.3/time' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/market_summary' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/ohlcv' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/price' => 5,
+                        'futures/api/v2.3/orderbook' => 5,
+                        'futures/api/v2.3/orderbook/L2' => 5,
+                        'futures/api/v2.3/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/funding_history' => 5,
+                        'futures/api/v2.3/market/risk_limit' => 5,
+                        'spot/api/v3.2/availableCurrencyNetworks' => 15,
+                        'spot/api/v3.2/exchangeRate' => 15,
+                        'public-api/wallet/v1/crypto/networks' => 15,
+                        'public-api/wallet/v1/assets/exchangeRate' => 15,
+                        'public-api/market/v1/markets' => array(
+                            'cost' => 3,
+                        ),
+                        'public-api/market/v1/exchangeInfo' => 3,
+                        'public-api/market/v1/orderbook' => array(
+                            'cost' => 3,
+                        ),
+                        'public-api/market/v1/trades' => array(
+                            'cost' => 3,
+                        ),
+                        'public-api/market/v1/klines' => array(
+                            'cost' => 3,
+                        ),
+                        'public-api/market/v1/ticker/24hr' => array(
+                            'cost' => 3,
+                        ),
+                        'public-api/market/v1/ticker/price' => 3,
+                        'public-api/market/v1/ticker/indices' => 3,
+                        'public-api/market/v1/ticker/l1' => 3,
+                        'public-api/market/v1/recentFundingHistory' => array(
+                            'cost' => 3,
+                        ),
+                        'public-api/market/v1/riskLimits' => array(
+                            'cost' => 3,
+                        ),
+                        'public-api/wallet/v1/crypto/list' => 15,
+                        'public-api/otc/v1/markets' => 1,
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'spot/api/v3.3/order' => 1, // done
-                        'spot/api/v3.3/user/open_orders' => 5, // done
-                        'spot/api/v3.3/user/trade_history' => array( 'cost' => 5 ), // done
-                        'spot/api/v3.3/user/fees' => array( 'cost' => 5 ), // done
+                        'spot/api/v3.3/order' => 1,
+                        'spot/api/v3.3/user/open_orders' => 5,
+                        'spot/api/v3.3/user/trade_history' => array(
+                            'cost' => 5,
+                        ),
+                        'spot/api/v3.3/user/fees' => array(
+                            'cost' => 5,
+                        ),
                         'spot/api/v3.3/invest/products' => 5,
                         'spot/api/v3.3/invest/orders' => 5,
                         'spot/api/v3.3/invest/history' => 5,
-                        'futures/api/v2.3/order' => 1, // done
-                        'futures/api/v2.3/user/open_orders' => 1, // done
-                        'futures/api/v2.3/user/trade_history' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/user/positions' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/risk_limit' => 5, // not used
-                        'futures/api/v2.3/leverage' => 5, // done
-                        'futures/api/v2.3/user/fees' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/position_mode' => array( 'cost' => 5 ), // done
-                        'futures/api/v2.3/user/margin_setting' => 5, // not used
-                        'futures/api/v2.3/user/wallet' => array( 'cost' => 5 ), // done
+                        'futures/api/v2.3/order' => 1,
+                        'futures/api/v2.3/user/open_orders' => 1,
+                        'futures/api/v2.3/user/trade_history' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/user/positions' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/risk_limit' => 5,
+                        'futures/api/v2.3/leverage' => 5,
+                        'futures/api/v2.3/user/fees' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/position_mode' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v2.3/user/margin_setting' => 5,
+                        'futures/api/v2.3/user/wallet' => array(
+                            'cost' => 5,
+                        ),
                         'futures/api/v2.3/user/wallet_history' => 5,
                         'futures/api/v2.3/user/unifiedWallet/margin' => 5,
                         'futures/api/v2.3/user/margin' => 5,
                         'otc/api/v1/getMarket' => 1,
-                        'spot/api/v3.2/user/wallet' => array( 'cost' => 15 ), // done
-                        'spot/api/v3.2/user/wallet_history' => array( 'cost' => 15 ), // done
+                        'spot/api/v3.2/user/wallet' => array(
+                            'cost' => 15,
+                        ),
+                        'spot/api/v3.2/user/wallet_history' => array(
+                            'cost' => 15,
+                        ),
                         'spot/api/v3.3/user/wallet/address' => 15,
                         'spot/api/v3.2/availableCurrencies' => 15,
                         'spot/api/v3.2/subaccount/wallet/history' => 15,
-                        'spot/api/v4/trade/orders' => array( 'cost' => 5 ), // done, bare array responses
-                        'spot/api/v4/trade/order' => array( 'cost' => 5 ), // done
-                        'spot/api/v4/trade/trade_history' => 5, // done, mixed response shapes, enveloped and bare
-                        'spot/api/v4/trade/fees' => array( 'cost' => 5 ), // done, bare array responses
-                        'futures/api/v3/trade/orders' => array( 'cost' => 5 ), // done, bare array responses
-                        'futures/api/v3/trade/risk_limit' => 5, // not used
-                        'futures/api/v3/trade/position_mode' => array( 'cost' => 5 ), // done, bare array responses
-                        'futures/api/v3/trade/leverage' => array( 'cost' => 5 ), // done, bare array responses
-                        'futures/api/v3/trade/trade_history' => array( 'cost' => 5 ), // done, bare array responses
-                        'futures/api/v3/trade/positions' => array( 'cost' => 5 ), // done, bare array responses
-                        'futures/api/v3/trade/margin_setting' => 5, // not used
-                        'public-api/wallet/v1/assets' => 15, // not used
-                        'public-api/wallet/v1/user/assets' => array( 'cost' => 15 ), // done
-                        'public-api/wallet/v1/user/walletHistory' => 15, // done, mixed response shapes, enveloped and bare
-                        'public-api/wallet/v1/user/crypto/address' => 15, // not used
-                        'public-api/otc/v1/quotes' => 1, // not used
+                        'spot/api/v4/trade/orders' => array(
+                            'cost' => 5,
+                        ),
+                        'spot/api/v4/trade/order' => array(
+                            'cost' => 5,
+                        ),
+                        'spot/api/v4/trade/trade_history' => 5,
+                        'spot/api/v4/trade/fees' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v3/trade/orders' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v3/trade/risk_limit' => 5,
+                        'futures/api/v3/trade/position_mode' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v3/trade/leverage' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v3/trade/trade_history' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v3/trade/positions' => array(
+                            'cost' => 5,
+                        ),
+                        'futures/api/v3/trade/margin_setting' => 5,
+                        'public-api/wallet/v1/assets' => 15,
+                        'public-api/wallet/v1/user/assets' => array(
+                            'cost' => 15,
+                        ),
+                        'public-api/wallet/v1/user/walletHistory' => 15,
+                        'public-api/wallet/v1/user/crypto/address' => 15,
+                        'public-api/otc/v1/quotes' => 1,
                     ),
                     'post' => array(
-                        'spot/api/v3.3/order' => 1, // done
-                        'spot/api/v3.3/order/peg' => 1, // same as above
-                        'spot/api/v3.3/order/cancelAllAfter' => array( 'cost' => 1 ), // done
+                        'spot/api/v3.3/order' => 1,
+                        'spot/api/v3.3/order/peg' => 1,
+                        'spot/api/v3.3/order/cancelAllAfter' => array(
+                            'cost' => 1,
+                        ),
                         'spot/api/v3.3/invest/deposit' => 5,
                         'spot/api/v3.3/invest/renew' => 5,
                         'spot/api/v3.3/invest/redeem' => 5,
-                        'futures/api/v2.3/order' => 1, // done
-                        'futures/api/v2.3/order/peg' => 1, // done
-                        'futures/api/v2.3/order/cancelAllAfter' => array( 'cost' => 1 ), // done
-                        'futures/api/v2.3/order/close_position' => 1, // done
-                        'futures/api/v2.3/risk_limit' => 5, // not used
-                        'futures/api/v2.3/leverage' => 5, // done
+                        'futures/api/v2.3/order' => 1,
+                        'futures/api/v2.3/order/peg' => 1,
+                        'futures/api/v2.3/order/cancelAllAfter' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v2.3/order/close_position' => 1,
+                        'futures/api/v2.3/risk_limit' => 5,
+                        'futures/api/v2.3/leverage' => 5,
                         'futures/api/v2.3/settle_in' => 5,
                         'futures/api/v2.3/order/bind/tpsl' => 1,
-                        'futures/api/v2.3/position_mode' => array( 'cost' => 5 ), // done
+                        'futures/api/v2.3/position_mode' => array(
+                            'cost' => 5,
+                        ),
                         'futures/api/v2.3/user/wallet/transfer' => 5,
                         'futures/api/v2.3/subaccount/wallet/transfer' => 5,
                         'otc/api/v1/quote' => 1,
@@ -313,39 +383,67 @@ class btse extends Exchange {
                         'spot/api/v3.3/user/wallet/withdraw' => 15,
                         'spot/api/v3.2/user/wallet/convert' => 15,
                         'spot/api/v3.3/user/wallet/transfer' => 15,
-                        'spot/api/v4/trade/orders' => array( 'cost' => 1 ), // done
-                        'spot/api/v4/trade/orders/cancel_all_after' => array( 'cost' => 1 ), // done
-                        'spot/api/v4/trade/orders/algo' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/orders' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/orders/cancel_all_after' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/orders/algo' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/settle_in' => 5, // not used
-                        'futures/api/v3/trade/risk_limit' => 5, // not used
-                        'futures/api/v3/trade/positions/tpsl' => 1, // not used
-                        'futures/api/v3/trade/position_mode' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/leverage' => array( 'cost' => 1 ), // done
-                        'public-api/wallet/v1/user/crypto/address' => 15, // not used
-                        'public-api/wallet/v1/user/crypto/withdraw' => 15, // not used
-                        'public-api/wallet/v1/user/assets/sendTo' => 15, // not used
-                        'public-api/wallet/v1/user/assets/convert' => 15, // not used
-                        'public-api/otc/v1/quotes' => 1, // not used
-                        'public-api/otc/v1/quotes/accept' => 1, // not used
+                        'spot/api/v4/trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/api/v4/trade/orders/cancel_all_after' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/api/v4/trade/orders/algo' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/orders/cancel_all_after' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/orders/algo' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/settle_in' => 5,
+                        'futures/api/v3/trade/risk_limit' => 5,
+                        'futures/api/v3/trade/positions/tpsl' => 1,
+                        'futures/api/v3/trade/position_mode' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'public-api/wallet/v1/user/crypto/address' => 15,
+                        'public-api/wallet/v1/user/crypto/withdraw' => 15,
+                        'public-api/wallet/v1/user/assets/sendTo' => 15,
+                        'public-api/wallet/v1/user/assets/convert' => 15,
+                        'public-api/otc/v1/quotes' => 1,
+                        'public-api/otc/v1/quotes/accept' => 1,
                     ),
                     'put' => array(
-                        'spot/api/v3.3/order' => 1, // done
-                        'futures/api/v2.3/order' => 1, // done
-                        'spot/api/v4/trade/orders' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/orders' => array( 'cost' => 1 ), // done
+                        'spot/api/v3.3/order' => 1,
+                        'futures/api/v2.3/order' => 1,
+                        'spot/api/v4/trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/orders' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'spot/api/v3.3/order' => 1, // done
-                        'futures/api/v2.3/order' => 1, // done
+                        'spot/api/v3.3/order' => 1,
+                        'futures/api/v2.3/order' => array(
+                            'cost' => 1,
+                        ),
                         'spot/api/v3.3/user/wallet/address' => 15,
-                        'spot/api/v4/trade/orders' => array( 'cost' => 1 ), // done
-                        'spot/api/v4/trade/orders/all' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/orders' => array( 'cost' => 1 ), // done
-                        'futures/api/v3/trade/positions' => 1, // done, mixed response shapes, dict or one element array
-                        'public-api/wallet/v1/user/crypto/address' => 15, // not used
+                        'spot/api/v4/trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/api/v4/trade/orders/all' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'futures/api/v3/trade/positions' => 1,
+                        'public-api/wallet/v1/user/crypto/address' => 15,
                     ),
                 ),
             ),
@@ -425,12 +523,12 @@ class btse extends Exchange {
                         ),
                         'stopLossPrice' => true,
                         'takeProfitPrice' => true,
-                        'attachedStopLossTakeProfit' => null, // not supported
+                        'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
                             'FOK' => true,
                             'PO' => true,
-                            'GTD' => false, // see timeInForce in options
+                            'GTD' => false,
                         ),
                         'hedged' => false,
                         'selfTradePrevention' => false,
@@ -525,73 +623,71 @@ class btse extends Exchange {
                     // {"status":400,"errorCode":-2,"message":"Can't support count more than 500","extraData":null}
                     // code -1 is ambiguous (TIMEOUT in the official status enum, generic failure with a
                     // varying message in the legacy envelope), so it is classified by message in the broad map
-                    '-2' => '\\ccxt\\BadRequest', // INVALID_REQUEST {"status":400,"errorCode":-2,"message":"symbol parameter is mandatory","extraData":null}
-                    '-7' => '\\ccxt\\AuthenticationError', // {"status":400,"errorCode":-7,"message":"Authenticate failed","extraData":null}
-                    '-7006' => '\\ccxt\\BadSymbol', // {"status":400,"errorCode":-7006,"message":"Unsupported symbol","extraData":null} observed live for a full contract id sent to the unified futures api
-                    '-11' => '\\ccxt\\ExchangeNotAvailable', // 400 Bad Request {"code":-11,"msg":"System error","success":false,"time":1770451790797,"data":[]}
+                    '-2' => '\\ccxt\\BadRequest',
+                    '-7' => '\\ccxt\\AuthenticationError',
+                    '-7006' => '\\ccxt\\BadSymbol',
+                    '-11' => '\\ccxt\\ExchangeNotAvailable',
                     // the entries below come from the api status enum on the official error
                     // codes reference page, success and neutral codes are deliberately absent
-                    '1' => '\\ccxt\\ExchangeNotAvailable', // MARKET_UNAVAILABLE
-                    '8' => '\\ccxt\\InsufficientFunds', // INSUFFICIENT_BALANCE
-                    '11' => '\\ccxt\\BadRequest', // ERROR_INVALID_CURRENCY
-                    '12' => '\\ccxt\\BadRequest', // ERROR_UPDATE_RISK_LIMIT
-                    '13' => '\\ccxt\\BadRequest', // ERROR_INVALID_LEVERAGE
-                    '15' => '\\ccxt\\InvalidOrder', // ORDER_REJECTED
-                    '16' => '\\ccxt\\OrderNotFound', // ORDER_NOTFOUND
-                    '17' => '\\ccxt\\ExchangeError', // REQUEST_FAILED
-                    '28' => '\\ccxt\\ExchangeError', // TRANSFER_UNSUCCESSFUL
-                    '41' => '\\ccxt\\BadRequest', // ERROR_INVALID_RISK_LIMIT
-                    '64' => '\\ccxt\\ExchangeError', // STATUS_LIQUIDATION
-                    '101' => '\\ccxt\\InvalidOrder', // FUTURES_ORDER_PRICE_OUTSIDE_LIQUIDATION_PRICE
-                    '133' => '\\ccxt\\InvalidOrder', // {"status":400,"errorCode":133,"message":"Position mode invalid","extraData":["0","150"]}
-                    '134' => '\\ccxt\\BadRequest', // {"status":400,"errorCode":134,"message":"failure","extraData":"Remaining positions."}
-                    '135' => '\\ccxt\\BadRequest', // invalid position id, observed live with an embedded json message
-                    '300' => '\\ccxt\\InvalidOrder', // ERROR_MAX_ORDER_SIZE_EXCEEDED
-                    '301' => '\\ccxt\\InvalidOrder', // ERROR_INVALID_ORDER_SIZE
-                    '302' => '\\ccxt\\InvalidOrder', // ERROR_INVALID_ORDER_PRICE
-                    '303' => '\\ccxt\\RateLimitExceeded', // ERROR_RATE_LIMITS_EXCEEDED
-                    '304' => '\\ccxt\\InvalidOrder', // ERROR_MAX_OPEN_ORDER_EXCEEDED
-                    '305' => '\\ccxt\\InvalidOrder', // ERROR_ORDER_PRICE_OUT_OF_PRICE_PROTECTION_RANGE
-                    '1003' => '\\ccxt\\InvalidOrder', // ORDER_LIQUIDATION
-                    '1004' => '\\ccxt\\InvalidOrder', // ORDER_ADL
-                    '4003' => '\\ccxt\\InvalidOrder', // {"code":4003,"msg":"BADREQUEST: The order amount cannot surpass 100.0 BTC. Please adjust your order size and try again.","time":1786509292895,"data":null,"success":false}
-                    '4005' => '\\ccxt\\InvalidOrder', // {"code":4005,"msg":"BADREQUEST: order price must be at least 0.01 USDT","time":1786622000000,"data":null,"success":false} observed live on the unified spot api
-                    '4051' => '\\ccxt\\InvalidOrder', // {"status":400,"errorCode":4051,"message":"[RAVE-PERP] The order size cannot surpass 50000.0 contracts. Please adjust your order size and try again.","extraData":null}
-                    '10002' => '\\ccxt\\AuthenticationError', // {"code":10002,"msg":"UNAUTHORIZED: Authentication Failed","time":1770477230034,"data":null,"success":false}
-                    '10010004' => '\\ccxt\\BadRequest', // {"code":10010004,"msg":"BADREQUEST: resolution too small for the requested time range. Records returned exceeds 300","success":false} observed live on the unified markets api
-                    '11000001' => '\\ccxt\\BadRequest', // {"code":11000001,"msg":"Request parameter is error, 'asset' is required in spot wallet history query","time":1786624306820,"data":null,"success":false} observed live on the unified wallet api
-                    '51523' => '\\ccxt\\InsufficientFunds', // {"code":51523,"msg":"BADREQUEST: Insufficient wallet balance","time":1770814875493,"data":null,"success":false}
-                    '33001001' => '\\ccxt\\InvalidOrder', // {"code":33001001,"msg":"BADREQUEST: The distance between Trigger Price and Limit Price cannot exceed 5.0 %","time":1770815167145,"data":["5.0 %"],"success":false}
-                    '33001003' => '\\ccxt\\InvalidOrder', // {"status":400,"errorCode":33001003,"message":"You can not SELL ETH lower than 1825.24 USDT","extraData":["SELL","ETH","lower","1825.24","USDT"]}
-                    '33199101' => '\\ccxt\\InsufficientFunds', // {"status":400,"errorCode":33199101,"message":"Available balance is insufficient to meet this order.","extraData":["0.013553333"]}
-                    '33199120' => '\\ccxt\\InvalidOrder', // {"status":400,"errorCode":33199120,"message":"Reduce only open order canceled because no active position exists","extraData":null}
+                    '1' => '\\ccxt\\ExchangeNotAvailable',
+                    '8' => '\\ccxt\\InsufficientFunds',
+                    '11' => '\\ccxt\\BadRequest',
+                    '12' => '\\ccxt\\BadRequest',
+                    '13' => '\\ccxt\\BadRequest',
+                    '15' => '\\ccxt\\InvalidOrder',
+                    '16' => '\\ccxt\\OrderNotFound',
+                    '17' => '\\ccxt\\ExchangeError',
+                    '28' => '\\ccxt\\ExchangeError',
+                    '41' => '\\ccxt\\BadRequest',
+                    '64' => '\\ccxt\\ExchangeError',
+                    '101' => '\\ccxt\\InvalidOrder',
+                    '133' => '\\ccxt\\InvalidOrder',
+                    '134' => '\\ccxt\\BadRequest',
+                    '135' => '\\ccxt\\BadRequest',
+                    '300' => '\\ccxt\\InvalidOrder',
+                    '301' => '\\ccxt\\InvalidOrder',
+                    '302' => '\\ccxt\\InvalidOrder',
+                    '303' => '\\ccxt\\RateLimitExceeded',
+                    '304' => '\\ccxt\\InvalidOrder',
+                    '305' => '\\ccxt\\InvalidOrder',
+                    '1003' => '\\ccxt\\InvalidOrder',
+                    '1004' => '\\ccxt\\InvalidOrder',
+                    '4003' => '\\ccxt\\InvalidOrder',
+                    '4005' => '\\ccxt\\InvalidOrder',
+                    '4051' => '\\ccxt\\InvalidOrder',
+                    '10002' => '\\ccxt\\AuthenticationError',
+                    '10010004' => '\\ccxt\\BadRequest',
+                    '11000001' => '\\ccxt\\BadRequest',
+                    '51523' => '\\ccxt\\InsufficientFunds',
+                    '33001001' => '\\ccxt\\InvalidOrder',
+                    '33001003' => '\\ccxt\\InvalidOrder',
+                    '33199101' => '\\ccxt\\InsufficientFunds',
+                    '33199120' => '\\ccxt\\InvalidOrder',
                 ),
                 'broad' => array(
                     // the specific strings come from the official error codes reference and
                     // must stay above the generic BADREQUEST catch all
-                    'Order not found' => '\\ccxt\\OrderNotFound', // {"status":429,"errorCode":-1,"message":"Order not found","extraData":["ETHPFC-USD","0","117"]}
+                    'Order not found' => '\\ccxt\\OrderNotFound',
                     'Insufficient wallet balance' => '\\ccxt\\InsufficientFunds',
-                    'Insufficient balance' => '\\ccxt\\InsufficientFunds', // official error string for enum code 8
+                    'Insufficient balance' => '\\ccxt\\InsufficientFunds',
                     'Authentication Failed' => '\\ccxt\\AuthenticationError',
                     'Authenticate failed' => '\\ccxt\\AuthenticationError',
-                    'Signature verification failed' => '\\ccxt\\AuthenticationError', // official error string, signed payload mismatch
-                    'api parameter is mandatory' => '\\ccxt\\AuthenticationError', // official error string, wrong auth header names
-                    'Invalid nonce' => '\\ccxt\\InvalidNonce', // official error string, clock drift or nonce reuse
-                    'Invalid order size' => '\\ccxt\\InvalidOrder', // official error string for enum code 301
-                    'Invalid order price' => '\\ccxt\\InvalidOrder', // official error string for enum code 302
-                    'Maximum open orders exceeded' => '\\ccxt\\InvalidOrder', // official error string for enum code 304
-                    'Rate limit exceeded' => '\\ccxt\\RateLimitExceeded', // official error string for enum code 303
-                    'auto-deleveraging' => '\\ccxt\\InvalidOrder', // official error string for enum code 1004
+                    'Signature verification failed' => '\\ccxt\\AuthenticationError',
+                    'api parameter is mandatory' => '\\ccxt\\AuthenticationError',
+                    'Invalid nonce' => '\\ccxt\\InvalidNonce',
+                    'Invalid order size' => '\\ccxt\\InvalidOrder',
+                    'Invalid order price' => '\\ccxt\\InvalidOrder',
+                    'Maximum open orders exceeded' => '\\ccxt\\InvalidOrder',
+                    'Rate limit exceeded' => '\\ccxt\\RateLimitExceeded',
+                    'auto-deleveraging' => '\\ccxt\\InvalidOrder',
                     'BADREQUEST' => '\\ccxt\\BadRequest',
                 ),
             ),
-            'commonCurrencies' => array(
-            ),
+            'commonCurrencies' => array(),
             'options' => array(
-                'timeDifference' => 0, // the difference between system clock and the exchange server clock in milliseconds
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
-                'networks' => array(
-                ),
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
+                'networks' => array(),
                 'timeInForce' => array(
                     'GTC' => 'GTC',
                     'IOC' => 'IOC',
@@ -605,10 +701,8 @@ class btse extends Exchange {
                     'WEEK' => 'WEEK',
                     'MONTH' => 'MONTH',
                 ),
-                'accountsByType' => array(
-                ),
-                'accountsById' => array(
-                ),
+                'accountsByType' => array(),
+                'accountsById' => array(),
             ),
         ));
     }
@@ -642,12 +736,12 @@ class btse extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves $data on all $markets for btse
+         * retrieves data on all markets for btse
          *
          * @see https://docs.btse.com/markets/rest/get-markets/
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             Async\await($this->load_time_difference());
@@ -758,29 +852,34 @@ class btse extends Exchange {
                 $type = 'swap';
             }
         }
-        $fees = $this->safe_dict($this->fees, 'contract', array());
+        $fees = $this->fees['contract'];
         if ($isSpot) {
-            $fees = $this->safe_dict($this->fees, 'spot', array());
+            $fees = $this->fees['spot'];
         }
+        $settle = $isSpot ? null : $quote;
+        $settleId = $isSpot ? null : $quoteId;
+        $margin = $isSpot ? false : null;
+        $linear = $isSpot ? null : true;
+        $inverse = $isSpot ? null : false;
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
             'base' => $base,
             'quote' => $quote,
-            'settle' => $isSpot ? null : $quote,
+            'settle' => $settle,
             'baseId' => $baseId,
             'quoteId' => $quoteId,
-            'settleId' => $isSpot ? null : $quoteId,
+            'settleId' => $settleId,
             'type' => $type,
             'spot' => $isSpot,
-            'margin' => $isSpot ? false : null,
+            'margin' => $margin,
             'swap' => $isSwap,
             'future' => $isFuture,
             'option' => false,
             'active' => $active,
             'contract' => $isSwap || $isFuture,
-            'linear' => $isSpot ? null : true,
-            'inverse' => $isSpot ? null : false,
+            'linear' => $linear,
+            'inverse' => $inverse,
             'taker' => $this->safe_number($fees, 'taker'),
             'maker' => $this->safe_number($fees, 'maker'),
             'contractSize' => $this->parse_number($contractSize),
@@ -821,17 +920,17 @@ class btse extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.btse.com/markets/rest/get-klines/
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch (default and max 300)
          * @param {array} [$params] extra parameters specific to the bitteam api endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->load_markets());
@@ -920,14 +1019,14 @@ class btse extends Exchange {
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://docs.btse.com/markets/rest/get-orderbook/
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-book-structure order book structures} indexed by $market symbols
+         * @return {array} A dictionary of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-book-structure order book structures} indexed by market symbols
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -966,24 +1065,24 @@ class btse extends Exchange {
 
     private function do_fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical funding $rate prices
+         * fetches historical funding rate prices
          *
-         * @see https://docs.btse.com/markets/rest/get-funding-$rate-history/
+         * @see https://docs.btse.com/markets/rest/get-funding-rate-history/
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding $rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding $rate to fetch, used to select the requested $period and then applied client-side
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch, used to select the requested period and then applied client-side
          * @param {int} [$limit] the maximum amount of entries to fetch, applied client-side
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->period] the funding $rate history $period, one of '7D', '2W' or '1M', selected from $since by default
-         * @param {int} [$params->until] $timestamp in ms of the latest funding $rate to fetch, applied client-side
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rate-history-structure funding $rate structures~
+         * @param {string} [$params.period] the funding rate history period, one of '7D', '2W' or '1M', selected from since by default
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch, applied client-side
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchFundingRateHistory() supports contract markets only');
         }
         $period = null;
@@ -1038,7 +1137,7 @@ class btse extends Exchange {
         return $result;
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         //
         //     {
         //         "timestamp": 1786003200911,
@@ -1064,16 +1163,15 @@ class btse extends Exchange {
          * query for balance and get the amount of funds available for trading or funds locked in orders
          *
          * @see https://docs.btse.com/wallet/rest/get-user-assets/
-         * @see https://btsecom.github.io/docs/futuresV2_3/en/#query-$wallet-balance
+         * @see https://btsecom.github.io/docs/futuresV2_3/en/#query-wallet-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] $wallet type, spot or swap, default is spot
-         * @param {string} [$params->wallet] futures $wallet name, CROSS@ by default, or ISOLATED@ followed by the market id with -USDT appended
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.type] wallet type, spot or swap, default is spot
+         * @param {string} [$params.wallet] futures wallet name, CROSS@ by default, or ISOLATED@ followed by the market id with -USDT appended
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         Async\await($this->load_markets());
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params, 'spot');
-        $response = null;
         if ($marketType === 'spot') {
             $walletResponse = Async\await($this->privateGetPublicApiWalletV1UserAssets($paramsMarketType));
             //
@@ -1094,13 +1192,14 @@ class btse extends Exchange {
             //         "time": 1624989977940
             //     }
             //
-            $response = $this->safe_list($walletResponse, 'data', array());
+            $assets = $this->safe_list($walletResponse, 'data', array());
+            return $this->parse_balance_list($assets);
         } else {
             list($wallet, $paramsWallet) = $this->handle_option_string_and_params($paramsMarketType, 'fetchBalance', 'wallet', 'CROSS@');
             $request = array(
                 'wallet' => $wallet,
             );
-            $response = Async\await($this->privateGetFuturesApiV23UserWallet($this->extend($request, $paramsWallet)));
+            $wallets = Async\await($this->privateGetFuturesApiV23UserWallet($this->extend($request, $paramsWallet)));
             //
             //     [
             //         {
@@ -1118,8 +1217,8 @@ class btse extends Exchange {
             //         }
             //     ]
             //
+            return $this->parse_balance_list($wallets);
         }
-        return $this->parse_balance_list($response);
     }
 
     public function parse_balance_list(array $response): array {
@@ -1164,7 +1263,7 @@ class btse extends Exchange {
                 $frees[$code] = Precise::string_add($this->safe_string($frees, $code, '0'), $this->safe_string_2($row, 'availableAmount', 'available'));
             }
         }
-        $codes = is_array($totals) ? array_keys($totals) : array();
+        $codes = (is_array($totals) ? array_keys($totals) : array());
         for ($i = 0; $i < count($codes); $i++) {
             $code = $codes[$i];
             $account = $this->account();
@@ -1182,13 +1281,12 @@ class btse extends Exchange {
 
     private function do_fetch_leverage_tiers(?array $symbols = null, $params = array()) {
         /**
-         *
-         * @see https://docs.btse.com/markets/rest/get-$market-risk-limits/
+         * @see https://docs.btse.com/markets/rest/get-market-risk-limits/
          *
          * retrieve information on the maximum leverage, for different trade sizes
-         * @param {string[]|null} $symbols a list of unified $market $symbols
+         * @param {string[]|undefined} $symbols a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-$tiers-structure leverage $tiers structures~, indexed by $market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -1222,14 +1320,14 @@ class btse extends Exchange {
         // a single-symbol request returns the entry directly in data
         //
         $single = $this->safe_dict($response, 'data', array());
-        $data = $this->safe_list($response, 'data', array( $single ));
+        $data = $this->safe_list($response, 'data', array($single));
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
             $entry = $this->safe_dict($data, $i);
             $marketId = $this->safe_string($entry, 'symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            if ($symbolsNormalized === null || $this->in_array($symbol, $symbolsNormalized)) {
+            $symbol = $this->safe_string($market, 'symbol', '');
+            if ($symbolsNormalized === null || in_array($symbol, $symbolsNormalized, true)) {
                 $levels = $this->safe_list($entry, 'riskLimits', array());
                 $tiers = array();
                 // each tier's floor is the previous tier's cap (0 for the first)
@@ -1239,11 +1337,12 @@ class btse extends Exchange {
                     $maxNotional = $this->safe_number($level, 'value');
                     // the endpoint only reports the notional ladder, the
                     // per-tier leverage and margin rates are not available
+                    $minNotionalValue = ($j === 0) ? 0 : $minNotional;
                     $tiers[] = array(
                         'tier' => $this->safe_integer($level, 'level'),
                         'symbol' => $symbol,
                         'currency' => $market['settle'],
-                        'minNotional' => ($j === 0) ? 0 : $minNotional,
+                        'minNotional' => $minNotionalValue,
                         'maxNotional' => $maxNotional,
                         'maintenanceMarginRate' => null,
                         'maxLeverage' => null,
@@ -1263,20 +1362,20 @@ class btse extends Exchange {
 
     private function do_fetch_market_leverage_tiers(string $symbol, $params = array()) {
         /**
-         * retrieve information on the maximum leverage, for different trade sizes for a single $market
+         * retrieve information on the maximum leverage, for different trade sizes for a single market
          *
-         * @see https://docs.btse.com/markets/rest/get-$market-risk-limits/
+         * @see https://docs.btse.com/markets/rest/get-market-risk-limits/
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-$tiers-structure leverage $tiers structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if (!$market['contract']) {
             throw new BadRequest($this->id . ' fetchMarketLeverageTiers() supports contract markets only');
         }
-        $result = Async\await($this->fetch_leverage_tiers(array( $symbol ), $params));
+        $result = Async\await($this->fetch_leverage_tiers(array($symbol), $params));
         $tiers = $this->safe_list($result, $symbol);
         return $tiers;
     }
@@ -1287,13 +1386,12 @@ class btse extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.btse.com/markets/rest/get-24-hr-ticker/
          *
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
@@ -1310,13 +1408,13 @@ class btse extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.btse.com/markets/rest/get-24-hr-ticker/
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -1371,7 +1469,7 @@ class btse extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market);
         $last = $this->safe_string($ticker, 'lastPrice');
         $baseVolume = $this->safe_string($ticker, 'amount');
-        if (($baseVolume !== null) && ($marketResolved !== null) && ($this->safe_bool($marketResolved, 'contract', false))) {
+        if (($baseVolume !== null) && ($marketResolved !== null) && ($marketResolved['contract'])) {
             // for contract markets the amount field is denominated in contracts, verified live -
             // scaling by contractSize converts it into base currency units
             $contractSizeString = $this->number_to_string($marketResolved['contractSize']);
@@ -1414,17 +1512,17 @@ class btse extends Exchange {
 
     private function do_fetch_open_interest(string $symbol, $params = array()) {
         /**
-         * Retrieves the open $interest of a derivative trading pair
+         * Retrieves the open interest of a derivative trading pair
          *
          * @see https://docs.btse.com/markets/rest/get-24-hr-ticker/
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
+         * @param {string} $symbol Unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open $interest structurearray(@link https://docs.ccxt.com/?id=$interest-history-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             throw new BadRequest($this->id . ' fetchOpenInterest() symbol does not support market ' . $symbol);
         }
         $request = array(
@@ -1442,13 +1540,13 @@ class btse extends Exchange {
 
     private function do_fetch_open_interests(?array $symbols = null, $params = array()) {
         /**
-         * Retrieves the open interest for a list of $symbols
+         * Retrieves the open interest for a list of symbols
          *
          * @see https://docs.btse.com/markets/rest/get-24-hr-ticker/
          *
-         * @param {string[]} [$symbols] a list of unified CCXT market $symbols
+         * @param {string[]} [$symbols] a list of unified CCXT market symbols
          * @param {array} [$params] exchange specific parameters
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=open-interest-structure open interest structures}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -1492,13 +1590,13 @@ class btse extends Exchange {
          *
          * @see https://docs.btse.com/markets/rest/get-24-hr-ticker/
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             throw new BadRequest($this->id . ' fetchFundingRate() symbol does not support spot markets');
         }
         $request = array(
@@ -1520,9 +1618,9 @@ class btse extends Exchange {
          *
          * @see https://docs.btse.com/markets/rest/get-24-hr-ticker/
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rates structures~, indexe by market $symbols
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rates structures}, indexe by market symbols
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -1578,7 +1676,7 @@ class btse extends Exchange {
         // hour rounds to the same string, and the vocabulary has no minutes
         if (($fundingIntervalMinutes !== null) && ($fundingIntervalMinutes >= 60)) {
             $hours = $this->parse_to_int($fundingIntervalMinutes / 60);
-            $interval = (string) $hours . 'h';
+            $interval = ((string) $hours) . 'h';
         }
         return array(
             'info' => $contract,
@@ -1608,16 +1706,16 @@ class btse extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.btse.com/markets/rest/get-trades/
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
-         * @param {int} [$since] $timestamp in ms of the earliest $trade to fetch, applied client-side to the most recent $trades window
-         * @param {int} [$limit] the maximum amount of $trades to fetch (max 500)
+         * @param {string} $symbol unified symbol of the market to fetch trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch, applied client-side to the most recent trades window
+         * @param {int} [$limit] the maximum amount of trades to fetch (max 500)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] $timestamp in ms of the latest entry to fetch, applied client-side to the most recent $trades window
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades $trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest entry to fetch, applied client-side to the most recent trades window
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -1675,13 +1773,13 @@ class btse extends Exchange {
          * @see https://docs.btse.com/spot/rest/get-trade-history/
          * @see https://docs.btse.com/futures/rest/get-trade-history/
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms for the ending date filter, default is null
-         * @param {string} [$params->type] 'spot' or 'swap' or 'future', default is 'spot'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @param {int} [$params.until] timestamp in ms for the ending date filter, default is undefined
+         * @param {string} [$params.type] 'spot' or 'swap' or 'future', default is 'spot'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=trade-structure trade structures}
          */
         Async\await($this->load_markets());
         $paginate = $this->safe_bool($params, 'paginate', false);
@@ -1692,7 +1790,7 @@ class btse extends Exchange {
         $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['symbol'] = $this->safe_string($market, 'id');
+            $request['symbol'] = $market['id'];
         }
         if ($since !== null) {
             $request['startTime'] = $since;
@@ -1703,7 +1801,6 @@ class btse extends Exchange {
         $paramsUntil = null;
         list($request, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $paramsUntil, 'spot');
-        $response = null;
         if ($marketType === 'spot') {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument for spot markets');
@@ -1737,7 +1834,8 @@ class btse extends Exchange {
             //         "time": 1786610160164
             //     }
             //
-            $response = Async\await($this->privateGetSpotApiV4TradeTradeHistory($this->extend($request, $paramsMarketType)));
+            $rows = $this->parse_response_rows(Async\await($this->privateGetSpotApiV4TradeTradeHistory($this->extend($request, $paramsMarketType))));
+            return $this->parse_trades($rows, $market, $since, $limit);
         } else {
             // the futures endpoint does not support a count parameter, the limit is applied client-side
             $request = $this->omit($request, 'count');
@@ -1779,10 +1877,20 @@ class btse extends Exchange {
             //         "time": 1786610160164
             //     }
             //
-            $response = Async\await($this->privateGetFuturesApiV3TradeTradeHistory($this->extend($request, $paramsMarketType)));
+            $rows = $this->parse_response_rows(Async\await($this->privateGetFuturesApiV3TradeTradeHistory($this->extend($request, $paramsMarketType))));
+            return $this->parse_trades($rows, $market, $since, $limit);
         }
-        $rows = $this->safe_list($response, 'data', $response);
-        return $this->parse_trades($rows, $market, $since, $limit);
+    }
+
+    public function parse_response_rows(mixed $response): array {
+        // Both spot and futures may return a bare array or a data envelope.
+        $rows = array();
+        if (gettype($response) === 'array' && array_is_list($response)) {
+            $rows = $response;
+        } else {
+            $rows = $this->safe_list($response, 'data', array());
+        }
+        return $rows;
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1796,14 +1904,14 @@ class btse extends Exchange {
          * @see https://btsecom.github.io/docs/spotV3_3/en/#query-user-trades-fills
          * @see https://btsecom.github.io/docs/futuresV2_3/en/#query-trades-fills-2
          *
-         * @param {string} $id order $id
-         * @param {string} [$symbol] unified market $symbol
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id, could be used instead of the order $id
-         * @param {string} [$params->type] 'spot' or 'swap' or 'future', default is 'spot'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @param {string} [$params.clientOrderId] client order id, could be used instead of the order id
+         * @param {string} [$params.type] 'spot' or 'swap' or 'future', default is 'spot'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         Async\await($this->load_markets());
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
@@ -1812,9 +1920,13 @@ class btse extends Exchange {
         }
         $orderIdParams = array();
         if ($clientOrderId === null) {
-            $orderIdParams = array( 'orderID' => $id );
+            $orderIdParams = array(
+                'orderID' => $id,
+            );
         } else {
-            $orderIdParams = array( 'clOrderID' => $clientOrderId );
+            $orderIdParams = array(
+                'clOrderID' => $clientOrderId,
+            );
         }
         return Async\await($this->fetch_my_trades($symbol, $since, $limit, $this->extend($params, $orderIdParams)));
     }
@@ -1906,12 +2018,12 @@ class btse extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $marketResolved['symbol'],
-            'id' => $this->safe_string_n($trade, array( 'tradeId', 'serialId', 'id' )),
+            'id' => $this->safe_string_n($trade, array('tradeId', 'serialId', 'id')),
             'order' => $this->safe_string($trade, 'orderId'),
             'type' => $this->parse_order_type($this->safe_string_2($trade, 'orderType', 'type')),
             'side' => $this->safe_string_lower_2($trade, 'side', 'orderSide'),
             'takerOrMaker' => null,
-            'price' => $this->safe_string_n($trade, array( 'filledPrice', 'avgFilledPrice', 'price' )),
+            'price' => $this->safe_string_n($trade, array('filledPrice', 'avgFilledPrice', 'price')),
             'amount' => $this->safe_string_2($trade, 'filledSize', 'size'),
             'cost' => null,
             'fee' => $fee,
@@ -1930,37 +2042,37 @@ class btse extends Exchange {
          * @see https://btsecom.github.io/docs/futuresV2_3/en/#create-new-order
          * @see https://btsecom.github.io/docs/futuresV2_3/en/#create-new-algo-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fullfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK', 'PO', 'HALFMIN', 'FIVEMIN', 'HOUR', 'TWELVEHOUR', 'DAY', 'WEEK' or 'MONTH'
-         * @param {float} [$params->triggerPrice] the $price that a trigger order is triggered at (same as takeProfitPrice)
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit order is triggered at
-         * @param {string} [$params->triggerPriceType] 'INDEX_PRICE' or 'LAST_PRICE', default is 'LAST_PRICE'
-         * @param {float} [$params->trailingAmount] the quote $amount to trail away from the current $market $price
-         * @param {float} [$params->deviation] *PEG orders only* How much should the order $price deviate from index $price-> Value is in percentage and can range from -10 to 10
-         * @param {float} [$params->stealth] *PEG orders only*  How many percent of the order is to be displayed on the orderbook
-         * @param {float} [$params->stopPrice] *NB - It is NOT stopLossPrice or triggerPrice!!! OCO orders only* Mandatory when creating an OCO order. Indicates the stop $price
-         * @param {bool} [$params->hedged] *contract markets only* true for hedged mode, false for one way mode, default is false
-         * @param {string} [$params->marginMode] *contract markets only* 'cross' or 'isolated' (default is 'cross') - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so this param will be converted to the appropriate position mode
-         * @param {string} [$params->positionMode] *contract markets only* 'ONE_WAY (default) or 'HEDGE or 'ISOLATED' (if not provided, it will be derived from marginMode and hedged $params)
-         * @param {array} [$params->takeProfit] *contract markets only* *takeProfit object in $params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->takeProfit.triggerPrice] *contract markets only* take profit trigger $price
-         * @param {string} [$params->takeProfit.priceType] *contract markets only* 'markPrice' or 'lastPrice', default is 'markPrice'
-         * @param {array} [$params->stopLoss] *contract markets only* *stopLoss object in $params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
-         * @param {float} [$params->stopLoss.triggerPrice] *contract markets only* stop loss trigger $price
-         * @param {string} [$params->stopLoss.priceType] *contract markets only* 'markPrice' or 'lastPrice', default is 'markPrice'
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately (default is false)
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK', 'PO', 'HALFMIN', 'FIVEMIN', 'HOUR', 'TWELVEHOUR', 'DAY', 'WEEK' or 'MONTH'
+         * @param {float} [$params.triggerPrice] the price that a trigger order is triggered at (same as takeProfitPrice)
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at
+         * @param {string} [$params.triggerPriceType] 'INDEX_PRICE' or 'LAST_PRICE', default is 'LAST_PRICE'
+         * @param {float} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @param {float} [$params.deviation] *PEG orders only* How much should the order price deviate from index price. Value is in percentage and can range from -10 to 10
+         * @param {float} [$params.stealth] *PEG orders only*  How many percent of the order is to be displayed on the orderbook
+         * @param {float} [$params.stopPrice] *NB - It is NOT stopLossPrice or triggerPrice!!! OCO orders only* Mandatory when creating an OCO order. Indicates the stop price
+         * @param {bool} [$params.hedged] *contract markets only* true for hedged mode, false for one way mode, default is false
+         * @param {string} [$params.marginMode] *contract markets only* 'cross' or 'isolated' (default is 'cross') - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so this param will be converted to the appropriate position mode
+         * @param {string} [$params.positionMode] *contract markets only* 'ONE_WAY (default) or 'HEDGE or 'ISOLATED' (if not provided, it will be derived from marginMode and hedged params)
+         * @param {array} [$params.takeProfit] *contract markets only* *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.takeProfit.triggerPrice] *contract markets only* take profit trigger price
+         * @param {string} [$params.takeProfit.priceType] *contract markets only* 'markPrice' or 'lastPrice', default is 'markPrice'
+         * @param {array} [$params.stopLoss] *contract markets only* *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
+         * @param {float} [$params.stopLoss.triggerPrice] *contract markets only* stop loss trigger price
+         * @param {string} [$params.stopLoss.priceType] *contract markets only* 'markPrice' or 'lastPrice', default is 'markPrice'
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             return Async\await($this->create_spot_order($symbol, $type, $side, $amount, $price, $params));
         } else {
             return Async\await($this->create_contract_order($symbol, $type, $side, $amount, $price, $params));
@@ -1973,36 +2085,36 @@ class btse extends Exchange {
 
     private function do_create_spot_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order on spot $market
+         * create a trade order on spot market
          *
-         * @see https://docs.btse.com/spot/rest/place-$order
-         * @see https://docs.btse.com/spot/rest/place-algo-$order
+         * @see https://docs.btse.com/spot/rest/place-order
+         * @see https://docs.btse.com/spot/rest/place-algo-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market', 'limit', 'OCO', 'PEG', 'TWAP' or 'TRAILING'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique id for the $order
-         * @param {bool} [$params->postOnly] if true, the $order will only be posted to the $order book and not executed immediately, default is false
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC' or 'FOK'
-         * @param {float} [$params->cost] *$market buy and trailing buy orders only* the quote quantity that can be used as an alternative for the $amount
-         * @param {float} [$params->triggerPrice] the $price that a trigger $order is triggered at, same as $takeProfitPrice
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss $order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit $order is triggered at
-         * @param {string} [$params->triggerPriceType] 'last', 'mark' or 'index', default is 'last'
-         * @param {float} [$params->trailingAmount] the quote $amount to trail away from the current $market $price
-         * @param {float} [$params->trailingPercent] the percent to trail away from the current $market $price
-         * @param {float} [$params->deviation] *PEG orders only* how much should the $order $price deviate from the pegged $price, in percent from -10 to 10
-         * @param {float} [$params->stealth] *PEG orders only* how many percent of the $order is to be displayed on the orderbook, from 1 to 100
-         * @param {float} [$params->stopPrice] *NB - It is NOT $stopLossPrice or $triggerPrice!!! OCO orders only* the limit $price of the stop loss leg
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately, default is false
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC' or 'FOK'
+         * @param {float} [$params.cost] *market buy and trailing buy orders only* the quote quantity that can be used as an alternative for the amount
+         * @param {float} [$params.triggerPrice] the price that a trigger order is triggered at, same as takeProfitPrice
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at
+         * @param {string} [$params.triggerPriceType] 'last', 'mark' or 'index', default is 'last'
+         * @param {float} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @param {float} [$params.trailingPercent] the percent to trail away from the current market price
+         * @param {float} [$params.deviation] *PEG orders only* how much should the order price deviate from the pegged price, in percent from -10 to 10
+         * @param {float} [$params.stealth] *PEG orders only* how many percent of the order is to be displayed on the orderbook, from 1 to 100
+         * @param {float} [$params.stopPrice] *NB - It is NOT stopLossPrice or triggerPrice!!! OCO orders only* the limit price of the stop loss leg
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
         $typeValue = strtoupper($type);
-        $upperSide = strtoupper($side);
+        $upperSide = strtoupper(($side));
         $request = array(
             'symbol' => $market['id'],
             'orderSide' => $upperSide,
@@ -2016,7 +2128,7 @@ class btse extends Exchange {
         $isLimitOrder = ($typeValue === 'LIMIT');
         $postOnly = false;
         // exchange-specific postOnly is the same as the unified one
-        list($postOnly, $query) = $this->handle_post_only($isMarketOrder, $postOnly, $query); // this will remove PO from params.timeInForce if present
+        list($postOnly, $query) = $this->handle_post_only($isMarketOrder, false, $query); // this will remove PO from params.timeInForce if present
         if ($postOnly) {
             $request['postOnly'] = true;
         }
@@ -2063,109 +2175,76 @@ class btse extends Exchange {
         } else {
             $request['orderSize'] = $this->amount_to_precision($symbol, $amount);
         }
-        $response = null;
         if (!$isAlgoOrder) {
             $request['orderType'] = $typeValue;
             if ($isLimitOrder) {
                 $request['orderPrice'] = $this->price_to_precision($symbol, $price);
             }
-            //
-            //     [
-            //         {
-            //             "orderId": "4eca2eb4-e6ad-4355-ae12-5ce757b105b3",
-            //             "clOrderId": "",
-            //             "status": 2,
-            //             "market": "BTC-USD",
-            //             "type": 76,
-            //             "orderSide": "BUY",
-            //             "orderPrice": 61024.1,
-            //             "postOnly": false,
-            //             "timestamp": 1784891308063,
-            //             "orderDetailType": null,
-            //             "message": null,
-            //             "userQuoteCurrency": "USD",
-            //             "orderCurrency": "base",
-            //             "originalOrderBaseSize": 0.00001,
-            //             "originalOrderQuoteSize": null,
-            //             "currentOrderBaseSize": 0.00001,
-            //             "currentOrderQuoteSize": null,
-            //             "remainingOrderBaseSize": 0.00001,
-            //             "remainingOrderQuoteSize": null,
-            //             "filledBaseSize": 0,
-            //             "totalFilledBaseSize": 0,
-            //             "avgFilledPrice": 0,
-            //             "time_in_force": "GTC"
-            //         }
-            //     ]
-            //
-            $response = Async\await($this->privatePostSpotApiV4TradeOrders($this->extend($request, $query)));
-        } else {
-            if ($isConditionalOrder) {
-                $request['orderType'] = 'CONDITIONAL';
-                $triggerOrderType = null;
-                $triggerPriceToSend = null;
-                if ($isStopLossOrder) {
-                    $triggerOrderType = 'STOP_LOSS';
-                    if ($isLimitOrder) {
-                        $triggerOrderType = 'STOP_LOSS_LIMIT';
-                    }
-                    $triggerPriceToSend = $stopLossPrice;
-                } else {
-                    $triggerOrderType = 'TAKE_PROFIT';
-                    if ($isLimitOrder) {
-                        $triggerOrderType = 'TAKE_PROFIT_LIMIT';
-                    }
-                    $triggerPriceToSend = $triggerPrice;
-                    if ($triggerPriceToSend === null) {
-                        $triggerPriceToSend = $takeProfitPrice;
-                    }
-                }
+        } elseif ($isConditionalOrder) {
+            $request['orderType'] = 'CONDITIONAL';
+            $triggerOrderType = null;
+            $triggerPriceToSend = null;
+            if ($isStopLossOrder) {
+                $triggerOrderType = 'STOP_LOSS';
                 if ($isLimitOrder) {
-                    $request['orderPrice'] = $this->price_to_precision($symbol, $price);
+                    $triggerOrderType = 'STOP_LOSS_LIMIT';
                 }
-                $request['triggerOrderType'] = $triggerOrderType;
-                $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPriceToSend);
+                $triggerPriceToSend = $stopLossPrice;
+            } else {
+                $triggerOrderType = 'TAKE_PROFIT';
+                if ($isLimitOrder) {
+                    $triggerOrderType = 'TAKE_PROFIT_LIMIT';
+                }
+                $triggerPriceToSend = $triggerPrice;
+                if ($triggerPriceToSend === null) {
+                    $triggerPriceToSend = $takeProfitPrice;
+                }
+            }
+            if ($isLimitOrder) {
+                $request['orderPrice'] = $this->price_to_precision($symbol, $price);
+            }
+            $request['triggerOrderType'] = $triggerOrderType;
+            $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPriceToSend);
+            $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'last');
+            $request['triggerPriceType'] = $this->encode_trigger_price_type($triggerPriceType);
+            $query = $this->omit($query, array('triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType'));
+        } else {
+            $request['orderType'] = $typeValue;
+            if ($typeValue === 'OCO') {
+                // the price argument is the limit price of the take profit leg,
+                // the stopPrice param is the limit price of the stop loss leg
+                // and the triggerPrice param is where the stop loss leg fires
+                $request['takeProfitOrderPrice'] = $this->price_to_precision($symbol, $price);
+                $stopPrice = $this->safe_string($query, 'stopPrice');
+                if ($stopPrice !== null) {
+                    $request['stopLossOrderPrice'] = $this->price_to_precision($symbol, $stopPrice);
+                }
+                if ($triggerPrice !== null) {
+                    $request['stopLossTriggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
+                }
+                $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'last');
+                $request['stopLossTriggerPriceType'] = $this->encode_trigger_price_type($triggerPriceType);
+                $query = $this->omit($query, array('stopPrice', 'triggerPrice', 'triggerPriceType'));
+            } elseif ($typeValue === 'PEG') {
+                // the required stealth and optional deviation params pass through
+                $request['orderPrice'] = $this->price_to_precision($symbol, $price);
+            } elseif ($typeValue === 'TRAILING') {
+                $trailingAmount = $this->safe_string($query, 'trailingAmount');
+                $trailingPercent = $this->safe_string($query, 'trailingPercent');
+                if ($trailingAmount !== null) {
+                    $request['trailValue'] = $this->price_to_precision($symbol, $trailingAmount);
+                    $request['trailValueType'] = 'DISTANCE';
+                } elseif ($trailingPercent !== null) {
+                    $request['trailValue'] = $trailingPercent;
+                    $request['trailValueType'] = 'PERCENTAGE';
+                }
                 $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'last');
                 $request['triggerPriceType'] = $this->encode_trigger_price_type($triggerPriceType);
-                $query = $this->omit($query, array( 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType' ));
-            } else {
-                $request['orderType'] = $typeValue;
-                if ($typeValue === 'OCO') {
-                    // the price argument is the limit price of the take profit leg,
-                    // the stopPrice param is the limit price of the stop loss leg
-                    // and the triggerPrice param is where the stop loss leg fires
-                    $request['takeProfitOrderPrice'] = $this->price_to_precision($symbol, $price);
-                    $stopPrice = $this->safe_string($query, 'stopPrice');
-                    if ($stopPrice !== null) {
-                        $request['stopLossOrderPrice'] = $this->price_to_precision($symbol, $stopPrice);
-                    }
-                    if ($triggerPrice !== null) {
-                        $request['stopLossTriggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
-                    }
-                    $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'last');
-                    $request['stopLossTriggerPriceType'] = $this->encode_trigger_price_type($triggerPriceType);
-                    $query = $this->omit($query, array( 'stopPrice', 'triggerPrice', 'triggerPriceType' ));
-                } elseif ($typeValue === 'PEG') {
-                    // the required stealth and optional deviation params pass through
-                    $request['orderPrice'] = $this->price_to_precision($symbol, $price);
-                } elseif ($typeValue === 'TRAILING') {
-                    $trailingAmount = $this->safe_string($query, 'trailingAmount');
-                    $trailingPercent = $this->safe_string($query, 'trailingPercent');
-                    if ($trailingAmount !== null) {
-                        $request['trailValue'] = $this->price_to_precision($symbol, $trailingAmount);
-                        $request['trailValueType'] = 'DISTANCE';
-                    } elseif ($trailingPercent !== null) {
-                        $request['trailValue'] = $trailingPercent;
-                        $request['trailValueType'] = 'PERCENTAGE';
-                    }
-                    $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'last');
-                    $request['triggerPriceType'] = $this->encode_trigger_price_type($triggerPriceType);
-                    $query = $this->omit($query, array( 'trailingAmount', 'trailingPercent', 'triggerPriceType' ));
-                }
-                // TWAP orders require the timePeriod param which passes through
+                $query = $this->omit($query, array('trailingAmount', 'trailingPercent', 'triggerPriceType'));
             }
-            $response = Async\await($this->privatePostSpotApiV4TradeOrdersAlgo($this->extend($request, $query)));
         }
+        $orderRequest = $this->extend($request, $query);
+        $response = $isAlgoOrder ? Async\await($this->privatePostSpotApiV4TradeOrdersAlgo($orderRequest)) : Async\await($this->privatePostSpotApiV4TradeOrders($orderRequest));
         $order = $this->safe_dict($response, 0, array());
         return $this->parse_order($order, $market);
     }
@@ -2176,47 +2255,47 @@ class btse extends Exchange {
 
     private function do_create_contract_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order on contract $market
+         * create a trade order on contract market
          *
-         * @see https://docs.btse.com/futures/rest/place-$order
-         * @see https://docs.btse.com/futures/rest/place-algo-$order
+         * @see https://docs.btse.com/futures/rest/place-order
+         * @see https://docs.btse.com/futures/rest/place-algo-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market', 'limit', 'OCO', 'PEG', 'TWAP' or 'TRAILING'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique id for the $order
-         * @param {bool} [$params->postOnly] if true, the $order will only be posted to the $order book and not executed immediately, default is false
-         * @param {bool} [$params->reduceOnly] if true, the $order will only reduce a current position, not increase it, default is false
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK', 'PO', 'HALFSEC', 'HALFMIN', 'FIVEMIN', 'HOUR', 'TWELVEHOUR', 'DAY', 'WEEK' or 'MONTH'
-         * @param {bool} [$params->hedged] true for $hedged mode, false for one way mode, default is false
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', default is 'cross' - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so this param will be converted to the appropriate position mode
-         * @param {string} [$params->positionMode] 'ONE_WAY', 'HEDGE' or 'ISOLATED' - if not provided, it will be derived from the $marginMode and $hedged $params
-         * @param {float} [$params->triggerPrice] the $price that a trigger $order is triggered at, same as $takeProfitPrice
-         * @param {float} [$params->stopLossPrice] the $price that a stop loss $order is triggered at
-         * @param {float} [$params->takeProfitPrice] the $price that a take profit $order is triggered at
-         * @param {string} [$params->triggerPriceType] 'last', 'mark' or 'index', default is 'mark'
-         * @param {float} [$params->trailingAmount] the quote $amount to trail away from the current $market $price
-         * @param {float} [$params->trailingPercent] the percent to trail away from the current $market $price
-         * @param {array} [$params->takeProfit] *$takeProfit object in $params* containing the $triggerPrice at which the attached take profit $order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {string} [$params->takeProfit.priceType] 'last', 'mark' or 'index', default is 'mark'
-         * @param {array} [$params->stopLoss] *$stopLoss object in $params* containing the $triggerPrice at which the attached stop loss $order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {string} [$params->stopLoss.priceType] 'last', 'mark' or 'index', default is 'mark'
-         * @param {float} [$params->deviation] *PEG orders only* the offset applied to the pegged reference $price
-         * @param {float} [$params->stealth] *PEG orders only* the portion of the $order size displayed on the book
-         * @param {float} [$params->stopPrice] *NB - It is NOT the $stopLossPrice!!! OCO orders only* the limit $price of the stop loss leg
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately, default is false
+         * @param {bool} [$params.reduceOnly] if true, the order will only reduce a current position, not increase it, default is false
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK', 'PO', 'HALFSEC', 'HALFMIN', 'FIVEMIN', 'HOUR', 'TWELVEHOUR', 'DAY', 'WEEK' or 'MONTH'
+         * @param {bool} [$params.hedged] true for hedged mode, false for one way mode, default is false
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', default is 'cross' - the exchange does not have cross/isolated margin modes but instead has 'ONE_WAY', 'HEDGE' and 'ISOLATED' position modes, so this param will be converted to the appropriate position mode
+         * @param {string} [$params.positionMode] 'ONE_WAY', 'HEDGE' or 'ISOLATED' - if not provided, it will be derived from the marginMode and hedged params
+         * @param {float} [$params.triggerPrice] the price that a trigger order is triggered at, same as takeProfitPrice
+         * @param {float} [$params.stopLossPrice] the price that a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] the price that a take profit order is triggered at
+         * @param {string} [$params.triggerPriceType] 'last', 'mark' or 'index', default is 'mark'
+         * @param {float} [$params.trailingAmount] the quote amount to trail away from the current market price
+         * @param {float} [$params.trailingPercent] the percent to trail away from the current market price
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {string} [$params.takeProfit.priceType] 'last', 'mark' or 'index', default is 'mark'
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {string} [$params.stopLoss.priceType] 'last', 'mark' or 'index', default is 'mark'
+         * @param {float} [$params.deviation] *PEG orders only* the offset applied to the pegged reference price
+         * @param {float} [$params.stealth] *PEG orders only* the portion of the order size displayed on the book
+         * @param {float} [$params.stopPrice] *NB - It is NOT the stopLossPrice!!! OCO orders only* the limit price of the stop loss leg
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
         $typeValue = strtoupper($type);
         $request = array(
             'symbol' => $this->futures_request_id($market),
-            'orderSide' => strtoupper($side),
+            'orderSide' => strtoupper(($side)),
             'orderSize' => $this->amount_to_precision($symbol, $amount),
         );
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
@@ -2240,13 +2319,12 @@ class btse extends Exchange {
             } elseif ($hedged) {
                 $request['positionMode'] = 'HEDGE';
             }
-            // if not hedged and not isolated, the default is ONE_WAY
         }
         $isMarketOrder = ($typeValue === 'MARKET');
         $isLimitOrder = ($typeValue === 'LIMIT');
         $postOnly = false;
         // exchange-specific postOnly is the same as the unified one
-        list($postOnly, $query) = $this->handle_post_only($isMarketOrder, $postOnly, $query); // this will remove PO from params.timeInForce if present
+        list($postOnly, $query) = $this->handle_post_only($isMarketOrder, false, $query); // this will remove PO from params.timeInForce if present
         if ($postOnly) {
             $request['postOnly'] = true;
         }
@@ -2286,106 +2364,72 @@ class btse extends Exchange {
                     $request['stopLossTriggerType'] = $this->encode_trigger_price_type($stopLossTriggerPriceType);
                 }
             }
-            $query = $this->omit($query, array( 'takeProfit', 'stopLoss' ));
+            $query = $this->omit($query, array('takeProfit', 'stopLoss'));
         }
-        $response = null;
         if (!$isAlgoOrder) {
             $request['orderType'] = $typeValue;
             if ($isLimitOrder) {
                 $request['orderPrice'] = $this->price_to_precision($symbol, $price);
             }
-            //
-            //     {
-            //         "status": 2,
-            //         "type": 0,
-            //         "symbol": "BTC-PERP",
-            //         "postOnly": false,
-            //         "orderSide": "BUY",
-            //         "orderId": "0251ea47-88b5-48c0-aeb3-b38774fd1f90",
-            //         "clOrderID": "",
-            //         "timestamp": 1784882344361,
-            //         "price": 57009.5,
-            //         "avgFilledPrice": 0,
-            //         "message": null,
-            //         "originalOrderSize": 1,
-            //         "currentOrderSize": 1,
-            //         "filledSize": 0,
-            //         "totalFilledSize": 0,
-            //         "remainingSize": 1,
-            //         "positionMode": "ONE_WAY",
-            //         "positionDirection": null,
-            //         "positionId": "BTC-PERP-USDT",
-            //         "timeInForce": "GTC"
-            //     }
-            //
-            $response = Async\await($this->privatePostFuturesApiV3TradeOrders($this->extend($request, $query)));
+        } elseif ($isConditionalOrder) {
+            // the futures conditional variant has no trigger direction field,
+            // it takes a plain trigger price with an optional limit price
+            $request['orderType'] = 'CONDITIONAL';
+            $triggerPriceToSend = $triggerPrice;
+            if ($triggerPriceToSend === null) {
+                $triggerPriceToSend = $takeProfitPrice;
+            }
+            if ($triggerPriceToSend === null) {
+                $triggerPriceToSend = $stopLossPrice;
+            }
+            $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPriceToSend);
+            $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'mark');
+            $request['triggerType'] = $this->encode_trigger_price_type($triggerPriceType);
+            if ($isLimitOrder) {
+                $request['orderPrice'] = $this->price_to_precision($symbol, $price);
+            }
+            $query = $this->omit($query, array('triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType'));
         } else {
-            if ($isConditionalOrder) {
-                // the futures conditional variant has no trigger direction field,
-                // it takes a plain trigger price with an optional limit price
-                $request['orderType'] = 'CONDITIONAL';
-                $triggerPriceToSend = $triggerPrice;
-                if ($triggerPriceToSend === null) {
-                    $triggerPriceToSend = $takeProfitPrice;
+            $request['orderType'] = $typeValue;
+            if ($typeValue === 'OCO') {
+                // the price argument is the limit price of the take profit leg,
+                // the stopPrice param is the limit price of the stop loss leg
+                // and the triggerPrice param is where the stop loss leg fires
+                $request['takeProfitOrderPrice'] = $this->price_to_precision($symbol, $price);
+                $stopPrice = $this->safe_string($query, 'stopPrice');
+                if ($stopPrice !== null) {
+                    $request['stopLossOrderPrice'] = $this->price_to_precision($symbol, $stopPrice);
                 }
-                if ($triggerPriceToSend === null) {
-                    $triggerPriceToSend = $stopLossPrice;
+                if ($triggerPrice !== null) {
+                    $request['stopLossTriggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
                 }
-                $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPriceToSend);
                 $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'mark');
-                $request['triggerType'] = $this->encode_trigger_price_type($triggerPriceType);
-                if ($isLimitOrder) {
+                $request['stopLossTriggerType'] = $this->encode_trigger_price_type($triggerPriceType);
+                $query = $this->omit($query, array('stopPrice', 'triggerPrice', 'triggerPriceType'));
+            } elseif ($typeValue === 'PEG') {
+                // the required deviation and stealth params pass through, the
+                // optional price argument becomes a worst-price bound
+                if ($price !== null) {
                     $request['orderPrice'] = $this->price_to_precision($symbol, $price);
                 }
-                $query = $this->omit($query, array( 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'triggerPriceType' ));
-            } else {
-                $request['orderType'] = $typeValue;
-                if ($typeValue === 'OCO') {
-                    // the price argument is the limit price of the take profit leg,
-                    // the stopPrice param is the limit price of the stop loss leg
-                    // and the triggerPrice param is where the stop loss leg fires
-                    $request['takeProfitOrderPrice'] = $this->price_to_precision($symbol, $price);
-                    $stopPrice = $this->safe_string($query, 'stopPrice');
-                    if ($stopPrice !== null) {
-                        $request['stopLossOrderPrice'] = $this->price_to_precision($symbol, $stopPrice);
-                    }
-                    if ($triggerPrice !== null) {
-                        $request['stopLossTriggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
-                    }
-                    $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'mark');
-                    $request['stopLossTriggerType'] = $this->encode_trigger_price_type($triggerPriceType);
-                    $query = $this->omit($query, array( 'stopPrice', 'triggerPrice', 'triggerPriceType' ));
-                } elseif ($typeValue === 'PEG') {
-                    // the required deviation and stealth params pass through, the
-                    // optional price argument becomes a worst-price bound
-                    if ($price !== null) {
-                        $request['orderPrice'] = $this->price_to_precision($symbol, $price);
-                    }
-                } elseif ($typeValue === 'TRAILING') {
-                    $trailingAmount = $this->safe_string($query, 'trailingAmount');
-                    $trailingPercent = $this->safe_string($query, 'trailingPercent');
-                    if ($trailingAmount !== null) {
-                        $request['trailValue'] = $this->price_to_precision($symbol, $trailingAmount);
-                        $request['trailValueType'] = 'DISTANCE';
-                    } elseif ($trailingPercent !== null) {
-                        $request['trailValue'] = $trailingPercent;
-                        $request['trailValueType'] = 'PERCENTAGE';
-                    }
-                    $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'mark');
-                    $request['trailTriggerPriceType'] = $this->encode_trigger_price_type($triggerPriceType);
-                    $query = $this->omit($query, array( 'trailingAmount', 'trailingPercent', 'triggerPriceType' ));
+            } elseif ($typeValue === 'TRAILING') {
+                $trailingAmount = $this->safe_string($query, 'trailingAmount');
+                $trailingPercent = $this->safe_string($query, 'trailingPercent');
+                if ($trailingAmount !== null) {
+                    $request['trailValue'] = $this->price_to_precision($symbol, $trailingAmount);
+                    $request['trailValueType'] = 'DISTANCE';
+                } elseif ($trailingPercent !== null) {
+                    $request['trailValue'] = $trailingPercent;
+                    $request['trailValueType'] = 'PERCENTAGE';
                 }
-                // TWAP orders require the timePeriod param which passes through
+                $triggerPriceType = $this->safe_string($query, 'triggerPriceType', 'mark');
+                $request['trailTriggerPriceType'] = $this->encode_trigger_price_type($triggerPriceType);
+                $query = $this->omit($query, array('trailingAmount', 'trailingPercent', 'triggerPriceType'));
             }
-            $response = Async\await($this->privatePostFuturesApiV3TradeOrdersAlgo($this->extend($request, $query)));
         }
-        // the normal futures endpoint responds with a single order dict, keep a
-        // one element array guard in case a gateway wraps it
-        $order = $response;
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $order = $this->safe_dict($response, 0, array());
-        }
-        return $this->parse_order($order, $market);
+        $orderRequest = $this->extend($request, $query);
+        $response = $isAlgoOrder ? Async\await($this->privatePostFuturesApiV3TradeOrdersAlgo($orderRequest)) : Async\await($this->privatePostFuturesApiV3TradeOrders($orderRequest));
+        return $this->parse_order($response, $market);
     }
 
     public function encode_trigger_price_type(?string $priceType): ?string {
@@ -2406,18 +2450,18 @@ class btse extends Exchange {
 
     private function do_fetch_open_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches information on an open $order made by the user
+         * fetches information on an open order made by the user
          *
-         * @see https://docs.btse.com/spot/rest/get-$order
+         * @see https://docs.btse.com/spot/rest/get-order
          * @see https://docs.btse.com/futures/rest/get-orders
          *
-         * @param {string} $id the $order $id
-         * @param {string} [$symbol] unified $symbol of the $market the $order was made in
+         * @param {string} $id the order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the $order
-         * @param {string} [$params->type] 'spot', 'swap' or 'future', default is 'spot'
-         * @param {bool} [$params->includeCancelled] *contract markets only* if true, cancelled orders are included in the lookup
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {string} [$params.type] 'spot', 'swap' or 'future', default is 'spot'
+         * @param {bool} [$params.includeCancelled] *contract markets only* if true, cancelled orders are included in the lookup
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $request = array();
@@ -2435,20 +2479,21 @@ class btse extends Exchange {
             $market = $this->market($symbol);
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrder', $market, $paramsOmitted, 'spot');
-        $response = null;
+        $query = $this->extend($request, $paramsMarketType);
         if ($marketType === 'spot') {
-            $response = Async\await($this->privateGetSpotApiV4TradeOrder($this->extend($request, $paramsMarketType)));
-        } else {
-            // the futures endpoint doubles as the single order lookup when an
-            // order id is sent and responds with a bare array
-            $response = Async\await($this->privateGetFuturesApiV3TradeOrders($this->extend($request, $paramsMarketType)));
+            return $this->parse_open_order_response(Async\await($this->privateGetSpotApiV4TradeOrder($query)), $market);
         }
-        // accept a bare order dict, a data envelope and a one element array
-        $order = $this->safe_value($response, 'data', $response);
-        if ((gettype($order) === 'array' && array_keys($order) === array_keys(array_keys($order)))) {
-            $order = $this->safe_dict($order, 0, array());
+        // The futures lookup by order id returns a one-element array.
+        return $this->parse_open_order_response(Async\await($this->privateGetFuturesApiV3TradeOrders($query)), $market);
+    }
+
+    public function parse_open_order_response(mixed $response, ?array $market): array {
+        if (gettype($response) === 'array' && array_is_list($response)) {
+            return $this->parse_order($this->safe_dict($response, 0, array()), $market);
         }
-        return $this->parse_order($order, $market);
+        $rows = $this->safe_list($response, 'data');
+        $order = ($rows !== null) ? $this->safe_dict($rows, 0, array()) : $this->safe_dict($response, 'data', $response);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
@@ -2457,23 +2502,23 @@ class btse extends Exchange {
 
     private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
-         * @see https://docs.btse.com/spot/rest/amend-$order
-         * @see https://docs.btse.com/futures/rest/amend-$order
+         * @see https://docs.btse.com/spot/rest/amend-order
+         * @see https://docs.btse.com/futures/rest/amend-order
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' (not used by btse)
          * @param {string} $side 'buy' or 'sell' (not used by btse)
          * @param {float} [$amount] how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the $order, required if $id is not provided
-         * @param {float} [$params->triggerPrice] the $price that a trigger $order is triggered at
-         * @param {bool} [$params->totalAmountMode] if true, the $amount is treated as the new total $order quantity including the already filled portion, default is false
-         * @param {bool} [$params->slide] *contract markets only* if true and only the $price is amended, the $price slides to the best available $price
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order, required if id is not provided
+         * @param {float} [$params.triggerPrice] the price that a trigger order is triggered at
+         * @param {bool} [$params.totalAmountMode] if true, the amount is treated as the new total order quantity including the already filled portion, default is false
+         * @param {bool} [$params.slide] *contract markets only* if true and only the price is amended, the price slides to the best available price
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -2502,10 +2547,9 @@ class btse extends Exchange {
         if (($amount === null) && ($price === null) && ($triggerPrice === null) && (!$isSlide)) {
             throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument, a price argument or a triggerPrice parameter');
         }
-        $response = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        $spot = $market['spot'];
+        if ($spot) {
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->privatePutSpotApiV4TradeOrders($this->extend($request, $query)));
         } else {
             // the futures amend requires an explicit amendType discriminator
             // which can change the price and size together or a single field
@@ -2522,8 +2566,9 @@ class btse extends Exchange {
             } else {
                 $request['amendType'] = 'PRICE';
             }
-            $response = Async\await($this->privatePutFuturesApiV3TradeOrders($this->extend($request, $query)));
         }
+        $orderRequest = $this->extend($request, $query);
+        $response = $spot ? Async\await($this->privatePutSpotApiV4TradeOrders($orderRequest)) : Async\await($this->privatePutFuturesApiV3TradeOrders($orderRequest));
         $order = $this->safe_dict($response, 0, array());
         return $this->parse_order($order, $market);
     }
@@ -2534,16 +2579,15 @@ class btse extends Exchange {
 
     private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
         /**
+         * @see https://docs.btse.com/spot/rest/cancel-order
+         * @see https://docs.btse.com/futures/rest/cancel-order
          *
-         * @see https://docs.btse.com/spot/rest/cancel-$order
-         * @see https://docs.btse.com/futures/rest/cancel-$order
-         *
-         * cancels an open $order
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * cancels an open order
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique $id for the $order, required if $id is not provided
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.clientOrderId] a unique id for the order, required if id is not provided
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -2560,10 +2604,9 @@ class btse extends Exchange {
             $request['orderId'] = $id;
         }
         $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, 'clientOrderId') : $params;
-        $response = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        $spot = $market['spot'];
+        if ($spot) {
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->privateDeleteSpotApiV4TradeOrders($this->extend($request, $paramsOmitted)));
         } else {
             //
             //     [
@@ -2582,8 +2625,9 @@ class btse extends Exchange {
             //     ]
             //
             $request['symbol'] = $this->futures_request_id($market);
-            $response = Async\await($this->privateDeleteFuturesApiV3TradeOrders($this->extend($request, $paramsOmitted)));
         }
+        $orderRequest = $this->extend($request, $paramsOmitted);
+        $response = $spot ? Async\await($this->privateDeleteSpotApiV4TradeOrders($orderRequest)) : Async\await($this->privateDeleteFuturesApiV3TradeOrders($orderRequest));
         $order = $this->safe_dict($response, 0, array());
         return $this->parse_order($order, $market);
     }
@@ -2594,15 +2638,15 @@ class btse extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://docs.btse.com/spot/rest/cancel-all-orders
          * @see https://btsecom.github.io/docs/futuresV2_3/en/#cancel-order
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market to cancel orders in, on spot markets omit it to cancel every open order across all pairs
+         * @param {string} [$symbol] unified market symbol of the market to cancel orders in, on spot markets omit it to cancel every open order across all pairs
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot', 'swap' or 'future', default is 'spot', used when the $symbol is omitted
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] 'spot', 'swap' or 'future', default is 'spot', used when the symbol is omitted
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         Async\await($this->load_markets());
         $market = null;
@@ -2612,14 +2656,12 @@ class btse extends Exchange {
         $marketType = 'spot';
         list($marketTypeOption, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrders', $market, $params, $marketType);
         $request = array();
-        $response = null;
         if ($marketTypeOption === 'spot') {
             // the literal ALL value cancels every open order across all pairs
             $request['symbol'] = 'ALL';
             if ($symbol !== null) {
                 $request['symbol'] = $this->safe_string($market, 'id');
             }
-            $response = Async\await($this->privateDeleteSpotApiV4TradeOrdersAll($this->extend($request, $paramsMarketType)));
         } else {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument for contract markets');
@@ -2628,41 +2670,40 @@ class btse extends Exchange {
             // endpoint cancels every order for the symbol when no order id is
             // sent, and it identifies contracts by the short symbol form
             $request['symbol'] = $this->futures_request_id($this->market($symbol));
-            $response = Async\await($this->privateDeleteFuturesApiV23Order($this->extend($request, $paramsMarketType)));
         }
-        return $this->parse_orders($this->to_array($response), $market);
+        $query = $this->extend($request, $paramsMarketType);
+        $response = ($marketTypeOption === 'spot') ? Async\await($this->privateDeleteSpotApiV4TradeOrdersAll($query)) : Async\await($this->privateDeleteFuturesApiV23Order($query));
+        return $this->parse_orders($response, $market);
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()) {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): PromiseInterface {
         return Async\async(self::do_cancel_all_orders_after(...))($timeout, $params);
     }
 
     private function do_cancel_all_orders_after(?int $timeout, $params = array()) {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          *
          * @see https://docs.btse.com/spot/rest/cancel-all-after
          * @see https://docs.btse.com/futures/rest/cancel-all-after
          *
          * @param {number} $timeout time in milliseconds, 0 represents cancel the timer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot', 'swap' or 'future', default is 'spot'
+         * @param {string} [$params.type] 'spot', 'swap' or 'future', default is 'spot'
          * @return {array} the api result
          */
         Async\await($this->load_markets());
         $request = array();
-        $response = null;
         $marketType = 'spot';
         list($marketTypeOption, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrdersAfter', null, $params, $marketType);
         if ($marketTypeOption === 'spot') {
             $request['timeout'] = $timeout;
-            $response = Async\await($this->privatePostSpotApiV4TradeOrdersCancelAllAfter($this->extend($request, $paramsMarketType)));
+            return Async\await($this->privatePostSpotApiV4TradeOrdersCancelAllAfter($this->extend($request, $paramsMarketType)));
         } else {
             // the futures param is named timeoutMs and is required, zero disarms
             $request['timeoutMs'] = $timeout;
-            $response = Async\await($this->privatePostFuturesApiV3TradeOrdersCancelAllAfter($this->extend($request, $paramsMarketType)));
+            return Async\await($this->privatePostFuturesApiV3TradeOrdersCancelAllAfter($this->extend($request, $paramsMarketType)));
         }
-        return $response;
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2676,12 +2717,12 @@ class btse extends Exchange {
          * @see https://docs.btse.com/spot/rest/get-orders
          * @see https://docs.btse.com/futures/rest/get-orders
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for, filtered client-side
          * @param {int} [$limit] the maximum number of open orders structures to retrieve, filtered client-side
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot', 'swap' or 'future', default is 'spot'
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] 'spot', 'swap' or 'future', default is 'spot'
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         Async\await($this->load_markets());
         $request = array();
@@ -2691,21 +2732,16 @@ class btse extends Exchange {
         }
         $marketType = 'spot';
         list($marketTypeOption, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params, $marketType);
-        $response = null;
         if ($marketTypeOption === 'spot') {
             if ($symbol !== null) {
                 $request['symbol'] = $this->safe_string($market, 'id');
             }
-            $response = Async\await($this->privateGetSpotApiV4TradeOrders($this->extend($request, $paramsMarketType)));
-        } else {
-            if ($symbol !== null) {
-                $request['symbol'] = $this->futures_request_id($this->market($symbol));
-            }
-            $response = Async\await($this->privateGetFuturesApiV3TradeOrders($this->extend($request, $paramsMarketType)));
+        } elseif ($symbol !== null) {
+            $request['symbol'] = $this->futures_request_id($this->market($symbol));
         }
-        // the endpoints have no server side time filters, accept a bare array
-        // and a data envelope and filter client-side
-        $rows = $this->safe_list($response, 'data', $response);
+        // The endpoints have no server side time filters, filter client-side.
+        $query = $this->extend($request, $paramsMarketType);
+        $rows = ($marketTypeOption === 'spot') ? $this->parse_response_rows(Async\await($this->privateGetSpotApiV4TradeOrders($query))) : $this->parse_response_rows(Async\await($this->privateGetFuturesApiV3TradeOrders($query)));
         return $this->parse_orders($rows, $market, $since, $limit);
     }
 
@@ -2805,10 +2841,10 @@ class btse extends Exchange {
             'side' => $this->safe_string_lower_2($order, 'side', 'orderSide'),
             'price' => $this->safe_string_2($order, 'price', 'orderPrice'),
             'triggerPrice' => $this->omit_zero($this->safe_string_2($order, 'triggerOriginalPrice', 'triggerPrice')),
-            'stopLossPrice' => null, // todo check
-            'takeProfitPrice' => null, // todo check
-            'amount' => $this->safe_string_n($order, array( 'currentOrderBaseSize', 'currentOrderSize', 'orderSize' )),
-            'filled' => $this->safe_string_n($order, array( 'totalFilledBaseSize', 'totalFilledSize', 'filledSize' )),
+            'stopLossPrice' => null,
+            'takeProfitPrice' => null,
+            'amount' => $this->safe_string_n($order, array('currentOrderBaseSize', 'currentOrderSize', 'orderSize')),
+            'filled' => $this->safe_string_n($order, array('totalFilledBaseSize', 'totalFilledSize', 'filledSize')),
             'remaining' => $this->safe_string_2($order, 'remainingOrderBaseSize', 'remainingSize'),
             'cost' => null,
             'trades' => null,
@@ -2819,25 +2855,25 @@ class btse extends Exchange {
 
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
-            '2' => 'open', // Order Inserted
-            '3' => 'closed', // Order Transacted
-            '4' => 'closed', // Order Fully Transacted
-            '5' => 'open', // Order Partially Transacted
-            '6' => 'canceled', // Order Cancelled
-            '7' => 'refunded', // Order Refunded
-            '8' => 'rejected', // Insufficient Balance
-            '9' => 'open', // Trigger Inserted
-            '10' => 'open', // Trigger Activated
-            '15' => 'rejected', // Order Rejected
-            '16' => 'rejected', // Order Not Found
-            '17' => 'rejected', // Request Failed
-            '123' => 'open', // AMEND_ORDER = Order amended
-            'STATUS_ACTIVE' => 'open', // open_orders orderState, observed live
-            'STATUS_INACTIVE' => 'canceled', // open_orders orderState
-            'ORDER_INSERTED' => 'open', // single order lookup orderState, observed live
-            'ORDER_PARTIALLY_TRANSACTED' => 'open', // by analogy with the numeric codes
-            'ORDER_FULLY_TRANSACTED' => 'closed', // by analogy with the numeric codes
-            'ORDER_CANCELLED' => 'canceled', // by analogy with the numeric codes
+            '2' => 'open',
+            '3' => 'closed',
+            '4' => 'closed',
+            '5' => 'open',
+            '6' => 'canceled',
+            '7' => 'refunded',
+            '8' => 'rejected',
+            '9' => 'open',
+            '10' => 'open',
+            '15' => 'rejected',
+            '16' => 'rejected',
+            '17' => 'rejected',
+            '123' => 'open',
+            'STATUS_ACTIVE' => 'open',
+            'STATUS_INACTIVE' => 'canceled',
+            'ORDER_INSERTED' => 'open',
+            'ORDER_PARTIALLY_TRANSACTED' => 'open',
+            'ORDER_FULLY_TRANSACTED' => 'closed',
+            'ORDER_CANCELLED' => 'canceled',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -2847,9 +2883,9 @@ class btse extends Exchange {
             // the unified futures place order response reports a degenerate 0
             // in the type field regardless of the real order type, observed
             // live, the value is deliberately left unmapped and passes through
-            '76' => 'limit', // Limit order
-            '77' => 'market', // Market order
-            '80' => 'limit', // Peg/Algo order
+            '76' => 'limit',
+            '77' => 'market',
+            '80' => 'limit',
         );
         return $this->safe_string($types, $type, $type);
     }
@@ -2883,20 +2919,13 @@ class btse extends Exchange {
          * @see https://btsecom.github.io/docs/futuresV2_3/en/#query-account-fee
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot', 'swap' or 'future' (default is 'spot')
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by $market symbols
+         * @param {string} [$params.type] 'spot', 'swap' or 'future' (default is 'spot')
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         Async\await($this->load_markets());
-        $response = null;
         $marketType = 'spot';
         list($marketTypeOption, $paramsMarketType) = $this->handle_market_type_and_params('fetchTradingFees', null, $params, $marketType);
-        if ($marketTypeOption === 'spot') {
-            $response = Async\await($this->privateGetSpotApiV4TradeFees($paramsMarketType));
-        } else {
-            // the futures fees stay on the legacy endpoint, the unified futures
-            // api has no fees route
-            $response = Async\await($this->privateGetFuturesApiV23UserFees($paramsMarketType));
-        }
+        $responseList = Async\await($this->fetch_trading_fee_rows($marketTypeOption === 'spot', $paramsMarketType));
         //
         //     [
         //         {
@@ -2906,8 +2935,6 @@ class btse extends Exchange {
         //         }
         //     ]
         //
-        $rows = $this->safe_list($response, 'data', $response);
-        $responseList = $this->array_concat(array(), $rows);
         $result = array();
         for ($i = 0; $i < count($responseList); $i++) {
             $feeInfo = $this->safe_dict($responseList, $i, array());
@@ -2928,6 +2955,18 @@ class btse extends Exchange {
         return $result;
     }
 
+    public function fetch_trading_fee_rows(bool $spot, array $request): PromiseInterface {
+        return Async\async(self::do_fetch_trading_fee_rows(...))($spot, $request);
+    }
+
+    private function do_fetch_trading_fee_rows(bool $spot, array $request) {
+        if ($spot) {
+            return $this->parse_response_rows(Async\await($this->privateGetSpotApiV4TradeFees($request)));
+        }
+        // The unified futures API has no fees route, use the legacy endpoint.
+        return $this->parse_response_rows(Async\await($this->privateGetFuturesApiV23UserFees($request)));
+    }
+
     public function request_wallet_history_rows(string $methodName, array $historyTypes, ?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_request_wallet_history_rows(...))($methodName, $historyTypes, $code, $since, $limit, $params);
     }
@@ -2936,7 +2975,9 @@ class btse extends Exchange {
         // the helper always receives a non empty history type list, the list is
         // rebuilt through safeList so the transpilers treat it as an array in
         // every runtime
-        $typesList = $this->safe_list(array( 'types' => $historyTypes ), 'types', array());
+        $typesList = $this->safe_list(array(
+            'types' => $historyTypes,
+        ), 'types', array());
         Async\await($this->load_markets());
         $walletType = $this->safe_string($params, 'walletType', 'SPOT');
         $request = array(
@@ -2992,7 +3033,7 @@ class btse extends Exchange {
         //         "success": true
         //     }
         //
-        $rawRows = $this->safe_list($response, 'data', $response);
+        $rawRows = $this->parse_response_rows($response);
         // the requested types are also filtered client side over both the legacy
         // and the unified enum vocabularies as the legacy endpoint ignored the
         // filter and returned the whole mixed ledger
@@ -3000,7 +3041,8 @@ class btse extends Exchange {
         for ($i = 0; $i < count($typesList); $i++) {
             $historyType = $this->safe_string($typesList, $i, '');
             $allowed[$historyType] = true;
-            $allowed[$this->capitalize(strtolower($historyType))] = true;
+            $capitalizedType = $this->capitalize(strtolower($historyType));
+            $allowed[$capitalizedType] = true;
         }
         $rows = array();
         for ($i = 0; $i < count($rawRows); $i++) {
@@ -3023,15 +3065,15 @@ class btse extends Exchange {
          *
          * @see https://docs.btse.com/wallet/rest/get-user-wallet-history
          *
-         * @param {string} [$code] unified currency $code, required for the default spot wallet
+         * @param {string} [$code] unified currency code, required for the default spot wallet
          * @param {int} [$since] the earliest time in ms to fetch transactions for
          * @param {int} [$limit] the maximum number of transaction structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch transactions for, excluded
-         * @param {string} [$params->walletType] wallet to query, SPOT by default, ISOLATED requires $params->walletName
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch transactions for, excluded
+         * @param {string} [$params.walletType] wallet to query, SPOT by default, ISOLATED requires params.walletName
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures}
          */
-        return Async\await($this->request_wallet_history_rows('fetchDepositsWithdrawals', array( 'DEPOSIT', 'WITHDRAW' ), $code, $since, $limit, $params));
+        return Async\await($this->request_wallet_history_rows('fetchDepositsWithdrawals', array('DEPOSIT', 'WITHDRAW'), $code, $since, $limit, $params));
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3044,15 +3086,15 @@ class btse extends Exchange {
          *
          * @see https://docs.btse.com/wallet/rest/get-user-wallet-history
          *
-         * @param {string} [$code] unified currency $code, required for the default spot wallet
+         * @param {string} [$code] unified currency code, required for the default spot wallet
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of transaction structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch deposits for, excluded
-         * @param {string} [$params->walletType] wallet to query, SPOT by default, ISOLATED requires $params->walletName
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch deposits for, excluded
+         * @param {string} [$params.walletType] wallet to query, SPOT by default, ISOLATED requires params.walletName
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures}
          */
-        return Async\await($this->request_wallet_history_rows('fetchDeposits', array( 'DEPOSIT' ), $code, $since, $limit, $params));
+        return Async\await($this->request_wallet_history_rows('fetchDeposits', array('DEPOSIT'), $code, $since, $limit, $params));
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3065,15 +3107,15 @@ class btse extends Exchange {
          *
          * @see https://docs.btse.com/wallet/rest/get-user-wallet-history
          *
-         * @param {string} [$code] unified currency $code, required for the default spot wallet
+         * @param {string} [$code] unified currency code, required for the default spot wallet
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of transaction structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch withdrawals for, excluded
-         * @param {string} [$params->walletType] wallet to query, SPOT by default, ISOLATED requires $params->walletName
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch withdrawals for, excluded
+         * @param {string} [$params.walletType] wallet to query, SPOT by default, ISOLATED requires params.walletName
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structures}
          */
-        return Async\await($this->request_wallet_history_rows('fetchWithdrawals', array( 'WITHDRAW' ), $code, $since, $limit, $params));
+        return Async\await($this->request_wallet_history_rows('fetchWithdrawals', array('WITHDRAW'), $code, $since, $limit, $params));
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -3132,10 +3174,10 @@ class btse extends Exchange {
 
     public function parse_transaction_type(?string $type): ?string {
         $types = array(
-            'Deposit' => 'deposit', // legacy wallet api
-            'Withdraw' => 'withdrawal', // legacy wallet api
-            'DEPOSIT' => 'deposit', // unified wallet api
-            'WITHDRAW' => 'withdrawal', // unified wallet api
+            'Deposit' => 'deposit',
+            'Withdraw' => 'withdrawal',
+            'DEPOSIT' => 'deposit',
+            'WITHDRAW' => 'withdrawal',
         );
         return $this->safe_string($types, $type, $type);
     }
@@ -3163,13 +3205,13 @@ class btse extends Exchange {
          *
          * @see https://docs.btse.com/wallet/rest/get-user-wallet-history
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch ledger entries for
          * @param {int} [$limit] the maximum number of ledger entry structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch ledger entries for, excluded
-         * @param {string} [$params->walletType] wallet to query, SPOT by default, ISOLATED requires $params->walletName
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=ledger ledger structures~
+         * @param {int} [$params.until] the latest time in ms to fetch ledger entries for, excluded
+         * @param {string} [$params.walletType] wallet to query, SPOT by default, ISOLATED requires params.walletName
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=ledger ledger structures}
          */
         Async\await($this->load_markets());
         $request = array();
@@ -3216,7 +3258,7 @@ class btse extends Exchange {
         //         }
         //     ]
         //
-        $rows = $this->safe_list($response, 'data', $response);
+        $rows = $this->parse_response_rows($response);
         return $this->parse_ledger($rows, $currency, $since, $limit);
     }
 
@@ -3261,7 +3303,7 @@ class btse extends Exchange {
             'spot trading fee rebate' => 'rebate',
             'futures trading fee rebate' => 'rebate',
             'general trading fee rebate' => 'rebate',
-            'DEPOSIT' => 'transaction', // unified wallet api enums below
+            'DEPOSIT' => 'transaction',
             'WITHDRAW' => 'transaction',
             'CONVERT' => 'trade',
             'ASSET_CONVERSION' => 'trade',
@@ -3295,7 +3337,7 @@ class btse extends Exchange {
             'token voucher out' => 'out',
             'Strategy Income' => 'in',
             'Strategy Pay' => 'out',
-            'DEPOSIT' => 'in', // unified wallet api enums below
+            'DEPOSIT' => 'in',
             'WITHDRAW' => 'out',
             'RECEIVE' => 'in',
             'SEND' => 'out',
@@ -3318,29 +3360,21 @@ class btse extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://docs.btse.com/spot/rest/get-fees
          * @see https://btsecom.github.io/docs/futuresV2_3/en/#query-account-fee
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
         );
-        $response = null;
-        if ($this->safe_bool($market, 'spot', false)) {
-            $response = Async\await($this->privateGetSpotApiV4TradeFees($this->extend($request, $params)));
-        } else {
-            // the futures fees stay on the legacy endpoint, the unified futures
-            // api has no fees route
-            $response = Async\await($this->privateGetFuturesApiV23UserFees($this->extend($request, $params)));
-        }
-        $rows = $this->safe_list($response, 'data', $response);
+        $rows = Async\await($this->fetch_trading_fee_rows($market['spot'], $this->extend($request, $params)));
         $feeInfo = $this->safe_dict($rows, 0, array());
         $makerFee = $this->safe_number($feeInfo, 'makerFee');
         $takerFee = $this->safe_number($feeInfo, 'takerFee');
@@ -3364,9 +3398,9 @@ class btse extends Exchange {
          *
          * @see https://docs.btse.com/futures/rest/get-positions/
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -3374,7 +3408,7 @@ class btse extends Exchange {
         //
         // the response is a bare array of position rows
         //
-        $rows = $this->safe_list($response, 'data', $response);
+        $rows = $this->parse_response_rows($response);
         return $this->parse_positions($rows, $symbolsNormalized);
     }
 
@@ -3384,21 +3418,21 @@ class btse extends Exchange {
 
     private function do_fetch_positions_for_symbol(string $symbol, $params = array()) {
         /**
-         * fetch open positions for a single $market
+         * fetch open positions for a single market
          *
          * @see https://docs.btse.com/futures/rest/get-positions/
          *
-         * fetch all open positions for specific $symbol
-         * @param {string} $symbol unified $market $symbol
+         * fetch all open positions for specific symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
         $paramsExtended = $this->extend(array(
             'symbol' => $this->futures_request_id($market),
         ), $params);
-        return Async\await($this->fetch_positions(array( $symbol ), $paramsExtended));
+        return Async\await($this->fetch_positions(array($symbol), $paramsExtended));
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -3515,13 +3549,13 @@ class btse extends Exchange {
 
     private function do_fetch_position_mode(?string $symbol = null, $params = array()) {
         /**
-         * fetchs the position mode, $hedged or one way, $hedged for btse is set identically for all linear markets or all inverse markets
+         * fetchs the position mode, hedged or one way, hedged for btse is set identically for all linear markets or all inverse markets
          *
          * @see https://docs.btse.com/futures/rest/get-position-mode
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch entry for
+         * @param {string} $symbol unified symbol of the market to fetch entry for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an object detailing whether the $market is in $hedged or one-way mode
+         * @return {array} an object detailing whether the market is in hedged or one-way mode
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchPositionMode() requires a symbol argument');
@@ -3549,18 +3583,18 @@ class btse extends Exchange {
         );
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_position_mode(...))($hedged, $symbol, $params);
     }
 
     private function do_set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
         /**
-         * NB!!! This method also sets margin mode to cross on btse. Set $hedged to true or false for a cross-margin $market->
+         * NB!!! This method also sets margin mode to cross on btse. Set hedged to true or false for a cross-margin market.
          *
          * @see https://docs.btse.com/futures/rest/change-position-mode
          *
          * @param {bool} $hedged set to true to use dualSidePosition
-         * @param {string} $symbol unified $symbol of the $market to set position mode for
+         * @param {string} $symbol unified symbol of the market to set position mode for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -3591,13 +3625,13 @@ class btse extends Exchange {
 
     private function do_fetch_margin_mode(string $symbol, $params = array()) {
         /**
-         * fetches the margin mode of a specific $symbol
+         * fetches the margin mode of a specific symbol
          *
          * @see https://docs.btse.com/futures/rest/get-leverage
          *
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -3632,7 +3666,7 @@ class btse extends Exchange {
         );
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_margin_mode(...))($marginMode, $symbol, $params);
     }
 
@@ -3643,9 +3677,9 @@ class btse extends Exchange {
          * @see https://docs.btse.com/futures/rest/change-position-mode
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->hedged] set to true to use dualSidePosition, required for setting $marginMode to cross on btse
+         * @param {bool} [$params.hedged] set to true to use dualSidePosition, required for setting marginMode to cross on btse
          * @return {array} response from the exchange
          */
         // btse do not have specific endpoint for marginMode
@@ -3666,12 +3700,12 @@ class btse extends Exchange {
         }
         $hedged = $this->safe_bool($params, 'hedged', false);
         if ($marginModeValue === 'cross') {
-            if (!(is_array($params) && array_key_exists('hedged' ?? '', $params))) {
+            if (!(is_array($params) && array_key_exists('hedged', $params))) {
                 throw new ArgumentsRequired($this->id . ' setMarginMode() requires a hedged parameter for cross margin mode');
             } elseif ($hedged) {
                 $positionMode = 'HEDGE';
             }
-        } elseif ((is_array($params) && array_key_exists('hedged' ?? '', $params)) && !$hedged) {
+        } elseif ((is_array($params) && array_key_exists('hedged', $params)) && !$hedged) {
             throw new BadRequest($this->id . ' setMarginMode() hedged parameter cannot be false for isolated margin mode');
         } else {
             $positionMode = 'ISOLATED';
@@ -3690,18 +3724,18 @@ class btse extends Exchange {
 
     private function do_close_position(string $symbol, ?string $side = null, $params = array()) {
         /**
-         * closes an open position for a $market
+         * closes an open position for a market
          *
          * @see https://docs.btse.com/futures/rest/close-position/
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {string} [$side] not used by btse
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->positionId] the id of the position to close, mandatory
-         * @param {string} [$params->type] 'limit' or 'market' (default is 'market')
-         * @param {float} [$params->price] required if $params->type is 'limit'
-         * @param {bool} [$params->postOnly] true if the $order should be post only
-         * @return {array} An ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.positionId] the id of the position to close, mandatory
+         * @param {string} [$params.type] 'limit' or 'market' (default is 'market')
+         * @param {float} [$params.price] required if params.type is 'limit'
+         * @param {bool} [$params.postOnly] true if the order should be post only
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -3725,7 +3759,7 @@ class btse extends Exchange {
         $paramsOmitted = ($typeUpper === 'LIMIT') ? $this->omit($paramsOrderType, 'price') : $paramsOrderType;
         $response = Async\await($this->privateDeleteFuturesApiV3TradePositions($this->extend($request, $paramsOmitted)));
         $order = $this->safe_dict($response, 0, $response);
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function fetch_leverage(string $symbol, $params = array()): PromiseInterface {
@@ -3734,13 +3768,13 @@ class btse extends Exchange {
 
     private function do_fetch_leverage(string $symbol, $params = array()) {
         /**
-         * fetch the leverage for a $market
+         * fetch the leverage for a market
          *
          * @see https://docs.btse.com/futures/rest/get-leverage
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -3748,6 +3782,10 @@ class btse extends Exchange {
             'symbol' => $this->futures_request_id($market),
         );
         $response = Async\await($this->privateGetFuturesApiV3TradeLeverage($this->extend($request, $params)));
+        return $this->parse_leverage_response($response, $symbol);
+    }
+
+    public function parse_leverage_response(mixed $response, string $symbol): array {
         //
         //     [
         //         {
@@ -3764,10 +3802,7 @@ class btse extends Exchange {
         //         }
         //     ]
         //
-        $safeResponse = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $safeResponse = $response;
-        }
+        $safeResponse = (gettype($response) === 'array' && array_is_list($response)) ? $response : array();
         $result = array(
             'info' => $response,
             'symbol' => $symbol,
@@ -3776,10 +3811,10 @@ class btse extends Exchange {
         $shortLeverage = null;
         $marginMode = null;
         for ($i = 0; $i < count($safeResponse); $i++) {
-            $entrty = $this->safe_dict($safeResponse, $i);
-            $leverageValue = $this->safe_integer($entrty, 'leverage');
-            $positionDirection = $this->safe_string($entrty, 'positionDirection');
-            $marginMode = $this->safe_string_lower($entrty, 'marginMode');
+            $entry = $this->safe_dict($safeResponse, $i);
+            $leverageValue = $this->safe_integer($entry, 'leverage');
+            $positionDirection = $this->safe_string($entry, 'positionDirection');
+            $marginMode = $this->safe_string_lower($entry, 'marginMode');
             if ($positionDirection === 'LONG') {
                 $longLeverage = $leverageValue;
             } elseif ($positionDirection === 'SHORT') {
@@ -3795,23 +3830,23 @@ class btse extends Exchange {
         return $result;
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_leverage(...))($leverage, $symbol, $params);
     }
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://docs.btse.com/futures/rest/change-$leverage
+         * @see https://docs.btse.com/futures/rest/change-leverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->positionMode] ONE_WAY or HEDGE, defaults to ONE_WAY on the exchange side when omitted
-         * @param {string} [$params->positionDirection] LONG or SHORT, identifies the side to update in hedge mode
-         * @param {string} [$params->positionId] existing position id to update, disambiguates the target position in hedge mode
-         * @return {array} $response from the exchange
+         * @param {string} [$params.positionMode] ONE_WAY or HEDGE, defaults to ONE_WAY on the exchange side when omitted
+         * @param {string} [$params.positionDirection] LONG or SHORT, identifies the side to update in hedge mode
+         * @param {string} [$params.positionId] existing position id to update, disambiguates the target position in hedge mode
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -3820,7 +3855,7 @@ class btse extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $this->futures_request_id($market),
-            'leverage' => $leverage, // a value of 0 requests the maximum cross leverage per the documentation
+            'leverage' => $leverage,
         );
         // the endpoint defaults to the ISOLATED bucket when marginMode is omitted,
         // verified live - a bare call on a cross account silently changes the
@@ -3833,7 +3868,7 @@ class btse extends Exchange {
         return $response;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }
@@ -3887,10 +3922,10 @@ class btse extends Exchange {
             throw new ExchangeError($feedback);
         }
         $rows = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             $rows = $response;
         } else {
-            $rows = array( $response );
+            $rows = array($response);
         }
         for ($i = 0; $i < count($rows); $i++) {
             $row = $this->safe_dict($rows, $i);
@@ -3909,7 +3944,7 @@ class btse extends Exchange {
         return null;
     }
 
-    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()) {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
         $requestBody = null;
         $requestHeaders = null;
@@ -3950,7 +3985,7 @@ class btse extends Exchange {
             } else {
                 $signPath = $this->clean_path($path);
             }
-            $payload = $signPath . (string) $nonce . $bodyString;
+            $payload = $signPath . ((string) $nonce) . $bodyString;
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha384');
             $requestHeaders = array(
                 'request-api' => $this->apiKey,
@@ -3960,10 +3995,15 @@ class btse extends Exchange {
                 'BROKER-ID' => 'ccxt',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function futures_request_id(array $market) {
+    public function futures_request_id(?array $market): ?string {
         // the futures v3 trading api identifies contracts by the short trade-currency
         // form, for example RAVE-PERP instead of the RAVE-PERP-USDT market id, read
         // from the raw market info so that cached markets resolve it as well

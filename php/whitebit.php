@@ -14,7 +14,7 @@ class whitebit extends Exchange {
             'id' => 'whitebit',
             'name' => 'WhiteBit',
             'version' => 'v4',
-            'countries' => array( 'EE' ),
+            'countries' => array('EE'),
             'rateLimit' => 20,
             'pro' => true,
             'has' => array(
@@ -142,169 +142,443 @@ class whitebit extends Exchange {
             'api' => array(
                 'web' => array(
                     'get' => array(
-                        'v1/healthcheck' => array( 'cost' => 1 ),
+                        'v1/healthcheck' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'v1' => array(
                     'public' => array(
                         'get' => array(
-                            'markets' => array( 'cost' => 1 ),
-                            'tickers' => array( 'cost' => 1 ),
-                            'ticker' => array( 'cost' => 1 ),
-                            'symbols' => array( 'cost' => 1 ),
-                            'depth/result' => array( 'cost' => 1 ),
-                            'history' => array( 'cost' => 1 ),
-                            'kline' => array( 'cost' => 1 ),
+                            'markets' => array(
+                                'cost' => 1,
+                            ),
+                            'tickers' => array(
+                                'cost' => 1,
+                            ),
+                            'ticker' => array(
+                                'cost' => 1,
+                            ),
+                            'symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'depth/result' => array(
+                                'cost' => 1,
+                            ),
+                            'history' => array(
+                                'cost' => 1,
+                            ),
+                            'kline' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'post' => array(
-                            'account/balance' => array( 'cost' => 1 ),
-                            'order/new' => array( 'cost' => 1 ),
-                            'order/cancel' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'account/order_history' => array( 'cost' => 1 ),
-                            'account/executed_history' => array( 'cost' => 1 ),
-                            'account/executed_history/all' => array( 'cost' => 1 ),
-                            'account/order' => array( 'cost' => 1 ),
+                            'account/balance' => array(
+                                'cost' => 1,
+                            ),
+                            'order/new' => array(
+                                'cost' => 1,
+                            ),
+                            'order/cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'account/order_history' => array(
+                                'cost' => 1,
+                            ),
+                            'account/executed_history' => array(
+                                'cost' => 1,
+                            ),
+                            'account/executed_history/all' => array(
+                                'cost' => 1,
+                            ),
+                            'account/order' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'v2' => array(
                     'public' => array(
                         'get' => array(
-                            'markets' => array( 'cost' => 1 ),
-                            'ticker' => array( 'cost' => 1 ),
-                            'assets' => array( 'cost' => 1 ),
-                            'fee' => array( 'cost' => 1 ),
-                            'depth/{market}' => array( 'cost' => 1 ),
-                            'trades/{market}' => array( 'cost' => 1 ),
+                            'markets' => array(
+                                'cost' => 1,
+                            ),
+                            'ticker' => array(
+                                'cost' => 1,
+                            ),
+                            'assets' => array(
+                                'cost' => 1,
+                            ),
+                            'fee' => array(
+                                'cost' => 1,
+                            ),
+                            'depth/{market}' => array(
+                                'cost' => 1,
+                            ),
+                            'trades/{market}' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'v4' => array(
                     'public' => array(
                         'get' => array(
-                            'assets' => array( 'cost' => 1 ),
-                            'collateral/markets' => array( 'cost' => 1 ),
-                            'fee' => array( 'cost' => 1 ),
-                            'funding-history/{market}' => array( 'cost' => 1 ),
-                            'orderbook/depth/{market}' => array( 'cost' => 1 ),
-                            'orderbook/{market}' => array( 'cost' => 1 ),
-                            'ticker' => array( 'cost' => 1 ),
-                            'trades/{market}' => array( 'cost' => 1 ),
-                            'time' => array( 'cost' => 1 ),
-                            'ping' => array( 'cost' => 1 ),
-                            'markets' => array( 'cost' => 1 ),
-                            'futures' => array( 'cost' => 1 ),
-                            'platform/status' => array( 'cost' => 1 ),
-                            'mining-pool' => array( 'cost' => 1 ),
+                            'assets' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral/markets' => array(
+                                'cost' => 1,
+                            ),
+                            'fee' => array(
+                                'cost' => 1,
+                            ),
+                            'funding-history/{market}' => array(
+                                'cost' => 1,
+                            ),
+                            'orderbook/depth/{market}' => array(
+                                'cost' => 1,
+                            ),
+                            'orderbook/{market}' => array(
+                                'cost' => 1,
+                            ),
+                            'ticker' => array(
+                                'cost' => 1,
+                            ),
+                            'trades/{market}' => array(
+                                'cost' => 1,
+                            ),
+                            'time' => array(
+                                'cost' => 1,
+                            ),
+                            'ping' => array(
+                                'cost' => 1,
+                            ),
+                            'markets' => array(
+                                'cost' => 1,
+                            ),
+                            'futures' => array(
+                                'cost' => 1,
+                            ),
+                            'platform/status' => array(
+                                'cost' => 1,
+                            ),
+                            'mining-pool' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'post' => array(
-                            'collateral-account/balance' => array( 'cost' => 1 ),
-                            'collateral-account/balance-summary' => array( 'cost' => 1 ),
-                            'collateral-account/positions/history' => array( 'cost' => 1 ),
-                            'collateral-account/leverage' => array( 'cost' => 1 ),
-                            'collateral-account/positions/open' => array( 'cost' => 1 ),
-                            'collateral-account/positions/closed-pnl' => array( 'cost' => 1 ),
-                            'collateral-account/summary' => array( 'cost' => 1 ),
-                            'collateral-account/funding-history' => array( 'cost' => 1 ),
-                            'main-account/address' => array( 'cost' => 1 ),
-                            'main-account/balance' => array( 'cost' => 1 ),
-                            'main-account/create-new-address' => array( 'cost' => 1 ),
-                            'main-account/codes' => array( 'cost' => 1 ),
-                            'main-account/codes/apply' => array( 'cost' => 1 ),
-                            'main-account/codes/my' => array( 'cost' => 1 ),
-                            'main-account/codes/history' => array( 'cost' => 1 ),
-                            'main-account/fiat-deposit-url' => array( 'cost' => 1 ),
-                            'main-account/history' => array( 'cost' => 1 ),
-                            'main-account/withdraw' => array( 'cost' => 1 ),
-                            'main-account/withdraw-pay' => array( 'cost' => 1 ),
-                            'main-account/express-withdraw/token' => array( 'cost' => 1 ),
-                            'main-account/transfer' => array( 'cost' => 1 ),
-                            'main-account/smart/plans' => array( 'cost' => 1 ),
-                            'main-account/smart/investment' => array( 'cost' => 1 ),
-                            'main-account/smart/investment/close' => array( 'cost' => 1 ),
-                            'main-account/smart/investments' => array( 'cost' => 1 ),
-                            'main-account/fee' => array( 'cost' => 1 ),
-                            'main-account/smart/interest-payment-history' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/plans' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/investments' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/investments/history' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/investments/payment-history' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/investments/invest' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/investments/withdraw' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/investments/close' => array( 'cost' => 1 ),
-                            'main-account/smart-flex/investments/auto-invest' => array( 'cost' => 1 ),
-                            'trade-account/balance' => array( 'cost' => 1 ),
+                            'collateral-account/balance' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral-account/balance-summary' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral-account/positions/history' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral-account/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral-account/positions/open' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral-account/positions/closed-pnl' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral-account/summary' => array(
+                                'cost' => 1,
+                            ),
+                            'collateral-account/funding-history' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/address' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/balance' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/create-new-address' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/codes' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/codes/apply' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/codes/my' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/codes/history' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/fiat-deposit-url' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/history' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/withdraw' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/withdraw-pay' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/express-withdraw/token' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/transfer' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart/plans' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart/investment' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart/investment/close' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart/investments' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/fee' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart/interest-payment-history' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/plans' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/investments' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/investments/history' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/investments/payment-history' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/investments/invest' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/investments/withdraw' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/investments/close' => array(
+                                'cost' => 1,
+                            ),
+                            'main-account/smart-flex/investments/auto-invest' => array(
+                                'cost' => 1,
+                            ),
+                            'trade-account/balance' => array(
+                                'cost' => 1,
+                            ),
                             // answers with a list when a market is set and a dict of lists otherwise — no shape assertion
-                            'trade-account/executed-history' => array( 'cost' => 1 ),
-                            'trade-account/order/history' => array( 'cost' => 1 ),
-                            'trade-account/order/history/query' => array( 'cost' => 1 ),
-                            'trade-account/order' => array( 'cost' => 1 ),
-                            'order/collateral/limit' => array( 'cost' => 1 ),
-                            'order/collateral/market' => array( 'cost' => 1 ),
-                            'order/collateral/stop-limit' => array( 'cost' => 1 ),
-                            'order/collateral/trigger-market' => array( 'cost' => 1 ),
-                            'order/collateral/bulk' => array( 'cost' => 1 ),
-                            'order/new' => array( 'cost' => 1 ),
-                            'order/market' => array( 'cost' => 1 ),
-                            'order/stock_market' => array( 'cost' => 1 ),
-                            'order/stop_limit' => array( 'cost' => 1 ),
-                            'order/stop_market' => array( 'cost' => 1 ),
-                            'order/cancel' => array( 'cost' => 1 ),
-                            'order/cancel/all' => array( 'cost' => 1 ),
-                            'order/cancel/bulk' => array( 'cost' => 1 ),
-                            'order/kill-switch' => array( 'cost' => 1 ),
-                            'order/kill-switch/status' => array( 'cost' => 1 ),
-                            'order/bulk' => array( 'cost' => 1 ),
-                            'order/modify' => array( 'cost' => 1 ),
-                            'order/conditional-cancel' => array( 'cost' => 1 ),
-                            'orders' => array( 'cost' => 1 ),
-                            'oco-orders' => array( 'cost' => 1 ),
-                            'order/collateral/oco' => array( 'cost' => 1 ),
-                            'order/oco-cancel' => array( 'cost' => 1 ),
-                            'order/oto-cancel' => array( 'cost' => 1 ),
-                            'profile/websocket_token' => array( 'cost' => 1 ),
-                            'convert/estimate' => array( 'cost' => 1 ),
-                            'convert/confirm' => array( 'cost' => 1 ),
-                            'convert/history' => array( 'cost' => 1 ),
-                            'sub-account/create' => array( 'cost' => 1 ),
-                            'sub-account/delete' => array( 'cost' => 1 ),
-                            'sub-account/edit' => array( 'cost' => 1 ),
-                            'sub-account/list' => array( 'cost' => 1 ),
-                            'sub-account/transfer' => array( 'cost' => 1 ),
-                            'sub-account/block' => array( 'cost' => 1 ),
-                            'sub-account/unblock' => array( 'cost' => 1 ),
-                            'sub-account/balances' => array( 'cost' => 1 ),
-                            'sub-account/transfer/history' => array( 'cost' => 1 ),
-                            'sub-account/api-key/create' => array( 'cost' => 1 ),
-                            'sub-account/api-key/edit' => array( 'cost' => 1 ),
-                            'sub-account/api-key/delete' => array( 'cost' => 1 ),
-                            'sub-account/api-key/list' => array( 'cost' => 1 ),
-                            'sub-account/api-key/reset' => array( 'cost' => 1 ),
-                            'sub-account/api-key/ip-address/list' => array( 'cost' => 1 ),
-                            'sub-account/api-key/ip-address/create' => array( 'cost' => 1 ),
-                            'sub-account/api-key/ip-address/delete' => array( 'cost' => 1 ),
-                            'mining/rewards' => array( 'cost' => 1 ),
-                            'mining/hashrate' => array( 'cost' => 1 ),
-                            'mining/payout-destination' => array( 'cost' => 1 ),
-                            'mining/payout-destination/edit' => array( 'cost' => 1 ),
-                            'mining/miners/info' => array( 'cost' => 1 ),
-                            'mining/workers/names' => array( 'cost' => 1 ),
-                            'mining/workers/hashrate' => array( 'cost' => 1 ),
-                            'mining/watcher-links/create' => array( 'cost' => 1 ),
-                            'mining/watcher-links/list' => array( 'cost' => 1 ),
-                            'mining/accounts/create' => array( 'cost' => 1 ),
-                            'mining/accounts' => array( 'cost' => 1 ),
-                            'market/fee' => array( 'cost' => 1 ),
-                            'market/fee/single' => array( 'cost' => 1 ),
-                            'conditional-orders' => array( 'cost' => 1 ),
-                            'travel-rule/vasps' => array( 'cost' => 1 ),
-                            'travel-rule/deposit/verification' => array( 'cost' => 1 ),
-                            'jwt' => array( 'cost' => 1 ),
+                            'trade-account/executed-history' => array(
+                                'cost' => 1,
+                            ),
+                            'trade-account/order/history' => array(
+                                'cost' => 1,
+                            ),
+                            'trade-account/order/history/query' => array(
+                                'cost' => 1,
+                            ),
+                            'trade-account/order' => array(
+                                'cost' => 1,
+                            ),
+                            'order/collateral/limit' => array(
+                                'cost' => 1,
+                            ),
+                            'order/collateral/market' => array(
+                                'cost' => 1,
+                            ),
+                            'order/collateral/stop-limit' => array(
+                                'cost' => 1,
+                            ),
+                            'order/collateral/trigger-market' => array(
+                                'cost' => 1,
+                            ),
+                            'order/collateral/bulk' => array(
+                                'cost' => 1,
+                            ),
+                            'order/new' => array(
+                                'cost' => 1,
+                            ),
+                            'order/market' => array(
+                                'cost' => 1,
+                            ),
+                            'order/stock_market' => array(
+                                'cost' => 1,
+                            ),
+                            'order/stop_limit' => array(
+                                'cost' => 1,
+                            ),
+                            'order/stop_market' => array(
+                                'cost' => 1,
+                            ),
+                            'order/cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'order/cancel/all' => array(
+                                'cost' => 1,
+                            ),
+                            'order/cancel/bulk' => array(
+                                'cost' => 1,
+                            ),
+                            'order/kill-switch' => array(
+                                'cost' => 1,
+                            ),
+                            'order/kill-switch/status' => array(
+                                'cost' => 1,
+                            ),
+                            'order/bulk' => array(
+                                'cost' => 1,
+                            ),
+                            'order/modify' => array(
+                                'cost' => 1,
+                            ),
+                            'order/conditional-cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'orders' => array(
+                                'cost' => 1,
+                            ),
+                            'oco-orders' => array(
+                                'cost' => 1,
+                            ),
+                            'order/collateral/oco' => array(
+                                'cost' => 1,
+                            ),
+                            'order/oco-cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'order/oto-cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'profile/websocket_token' => array(
+                                'cost' => 1,
+                            ),
+                            'convert/estimate' => array(
+                                'cost' => 1,
+                            ),
+                            'convert/confirm' => array(
+                                'cost' => 1,
+                            ),
+                            'convert/history' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/create' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/delete' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/edit' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/list' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/transfer' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/block' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/unblock' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/balances' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/transfer/history' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/create' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/edit' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/delete' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/list' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/reset' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/ip-address/list' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/ip-address/create' => array(
+                                'cost' => 1,
+                            ),
+                            'sub-account/api-key/ip-address/delete' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/rewards' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/hashrate' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/payout-destination' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/payout-destination/edit' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/miners/info' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/workers/names' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/workers/hashrate' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/watcher-links/create' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/watcher-links/list' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/accounts/create' => array(
+                                'cost' => 1,
+                            ),
+                            'mining/accounts' => array(
+                                'cost' => 1,
+                            ),
+                            'market/fee' => array(
+                                'cost' => 1,
+                            ),
+                            'market/fee/single' => array(
+                                'cost' => 1,
+                            ),
+                            'conditional-orders' => array(
+                                'cost' => 1,
+                            ),
+                            'travel-rule/vasps' => array(
+                                'cost' => 1,
+                            ),
+                            'travel-rule/deposit/verification' => array(
+                                'cost' => 1,
+                            ),
+                            'jwt' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
@@ -318,10 +592,10 @@ class whitebit extends Exchange {
                 ),
             ),
             'options' => array(
-                'timeDifference' => 0, // the difference between system clock and exchange clock
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
-                'fiatCurrencies' => array( 'EUR', 'USD', 'RUB', 'UAH' ),
-                'nonceWindow' => false, // controls nonce validation behavior in API requests. Set to true for time-based validation. Useful for high-frequency trading systems with concurrent requests. For more details, see https://docs.whitebit.com/private/http-auth/
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
+                'fiatCurrencies' => array('EUR', 'USD', 'RUB', 'UAH'),
+                'nonceWindow' => false,
                 'fetchBalance' => array(
                     'account' => 'spot',
                 ),
@@ -344,8 +618,8 @@ class whitebit extends Exchange {
                         'triggerPrice' => true,
                         'triggerDirection' => false,
                         'triggerPriceType' => null,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -433,33 +707,33 @@ class whitebit extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
-                    'Unauthorized request.' => '\\ccxt\\AuthenticationError', // {"code":10,"message":"Unauthorized request."}
-                    'The market format is invalid.' => '\\ccxt\\BadSymbol', // {"code":0,"message":"Validation failed","errors":{"market":["The market format is invalid."]}}
-                    'Market is not available' => '\\ccxt\\BadSymbol', // {"success":false,"message":{"market":["Market is not available"]},"result":[]}
-                    'Invalid payload.' => '\\ccxt\\BadRequest', // {"code":9,"message":"Invalid payload."}
-                    'Amount must be greater than 0' => '\\ccxt\\InvalidOrder', // {"code":0,"message":"Validation failed","errors":{"amount":["Amount must be greater than 0"]}}
-                    'Not enough balance.' => '\\ccxt\\InsufficientFunds', // {"code":10,"message":"Inner validation failed","errors":{"amount":["Not enough balance."]}}
-                    'The order id field is required.' => '\\ccxt\\InvalidOrder', // {"code":0,"message":"Validation failed","errors":{"orderId":["The order id field is required."]}}
-                    'Not enough balance' => '\\ccxt\\InsufficientFunds', // {"code":0,"message":"Validation failed","errors":{"amount":["Not enough balance"]}}
-                    'This action is unauthorized.' => '\\ccxt\\PermissionDenied', // {"code":0,"message":"This action is unauthorized."}
-                    'This API Key is not authorized to perform this action.' => '\\ccxt\\PermissionDenied', // {"code":4,"message":"This API Key is not authorized to perform this action."}
-                    'Unexecuted order was not found.' => '\\ccxt\\OrderNotFound', // {"code":2,"message":"Inner validation failed","errors":{"order_id":["Unexecuted order was not found."]}}
-                    'The selected from is invalid.' => '\\ccxt\\BadRequest', // {"code":0,"message":"Validation failed","errors":{"from":["The selected from is invalid."]}}
-                    '503' => '\\ccxt\\ExchangeNotAvailable', // {"response":null,"status":503,"errors":{"message":[""]},"notification":null,"warning":null,"_token":null},
-                    '422' => '\\ccxt\\OrderNotFound', // {"response":null,"status":422,"errors":{"orderId":["Finished order id 1295772653 not found on your account"]},"notification":null,"warning":"Finished order id 1295772653 not found on your account","_token":null}
+                    'Unauthorized request.' => '\\ccxt\\AuthenticationError',
+                    'The market format is invalid.' => '\\ccxt\\BadSymbol',
+                    'Market is not available' => '\\ccxt\\BadSymbol',
+                    'Invalid payload.' => '\\ccxt\\BadRequest',
+                    'Amount must be greater than 0' => '\\ccxt\\InvalidOrder',
+                    'Not enough balance.' => '\\ccxt\\InsufficientFunds',
+                    'The order id field is required.' => '\\ccxt\\InvalidOrder',
+                    'Not enough balance' => '\\ccxt\\InsufficientFunds',
+                    'This action is unauthorized.' => '\\ccxt\\PermissionDenied',
+                    'This API Key is not authorized to perform this action.' => '\\ccxt\\PermissionDenied',
+                    'Unexecuted order was not found.' => '\\ccxt\\OrderNotFound',
+                    'The selected from is invalid.' => '\\ccxt\\BadRequest',
+                    '503' => '\\ccxt\\ExchangeNotAvailable',
+                    '422' => '\\ccxt\\OrderNotFound',
                 ),
                 'broad' => array(
                     'limit must be less than or equal to' => '\\ccxt\\BadRequest',
-                    'The Price should be less than or equal to' => '\\ccxt\\InvalidOrder', // {"code":250,"errors":{"price":["The Price should be less than or equal to 1.277"]},"message":"Validation failed"}
-                    'The Price should be greater than or equal to' => '\\ccxt\\InvalidOrder', // {"code":250,"errors":{"price":["The Price should be greater than or equal to 0.0029"]},"message":"Validation failed"}
-                    'Price must be a multiple of' => '\\ccxt\\InvalidOrder', // {"code":1,"errors":{"price":["Price must be a multiple of 0.00001."]},"message":"Validation failed"}
-                    'This action is unauthorized' => '\\ccxt\\PermissionDenied', // {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
-                    'Given amount is less than min amount' => '\\ccxt\\InvalidOrder', // {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
-                    'Min amount step' => '\\ccxt\\InvalidOrder', // {"code":32,"errors":{"amount":["Min amount step = 0.01"]},"message":"Validation failed"}
-                    'Total is less than' => '\\ccxt\\InvalidOrder', // {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
-                    'fee must be no less than' => '\\ccxt\\InvalidOrder', // {"code":0,"message":"Validation failed","errors":{"amount":["Total amount + fee must be no less than 5.05505"]}}
-                    'Enable your key in API settings' => '\\ccxt\\PermissionDenied', // {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
-                    'You don\'t have such amount for transfer' => '\\ccxt\\InsufficientFunds', // {"code":3,"message":"Inner validation failed","errors":{"amount":["You don't have such amount for transfer (available 0.44523433, in amount: 2)"]}}
+                    'The Price should be less than or equal to' => '\\ccxt\\InvalidOrder',
+                    'The Price should be greater than or equal to' => '\\ccxt\\InvalidOrder',
+                    'Price must be a multiple of' => '\\ccxt\\InvalidOrder',
+                    'This action is unauthorized' => '\\ccxt\\PermissionDenied',
+                    'Given amount is less than min amount' => '\\ccxt\\InvalidOrder',
+                    'Min amount step' => '\\ccxt\\InvalidOrder',
+                    'Total is less than' => '\\ccxt\\InvalidOrder',
+                    'fee must be no less than' => '\\ccxt\\InvalidOrder',
+                    'Enable your key in API settings' => '\\ccxt\\PermissionDenied',
+                    'You don\'t have such amount for transfer' => '\\ccxt\\InsufficientFunds',
                 ),
             ),
         ));
@@ -467,7 +741,7 @@ class whitebit extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all $markets for whitebit
+         * retrieves data on all markets for whitebit
          *
          * @see https://docs.whitebit.com/public/http-v4/#market-info
          *
@@ -548,6 +822,10 @@ class whitebit extends Exchange {
         $makerFeeRate = $this->safe_string($market, 'makerFee');
         $maker = Precise::string_div($makerFeeRate, '100');
         $isSpot = !$swap;
+        $contractSize = $this->parse_number('1');
+        if ($isSpot) {
+            $contractSize = null;
+        }
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -569,7 +847,7 @@ class whitebit extends Exchange {
             'inverse' => $inverse,
             'taker' => $this->parse_number($taker),
             'maker' => $this->parse_number($maker),
-            'contractSize' => $isSpot ? null : $this->parse_number('1'), // perpetual amounts are denominated in base currency units
+            'contractSize' => $contractSize,
             'expiry' => null,
             'expiryDatetime' => null,
             'strike' => null,
@@ -684,7 +962,7 @@ class whitebit extends Exchange {
         // const name = this.safeString (currency, 'name'); // breaks down in Python due to utf8 encoding issues on the exchange side
         $id = $this->safe_string($rawCurrency, '_coin_id');
         $code = $this->safe_currency_code($id);
-        $hasProvider = (is_array($rawCurrency) && array_key_exists('providers' ?? '', $rawCurrency));
+        $hasProvider = (is_array($rawCurrency) && array_key_exists('providers', $rawCurrency));
         $networks = array();
         $rawNetworks = $this->safe_dict($rawCurrency, 'networks', array());
         $depositsNetworks = $this->safe_list($rawNetworks, 'deposits', array());
@@ -692,7 +970,7 @@ class whitebit extends Exchange {
         $networkLimits = $this->safe_dict($rawCurrency, 'limits', array());
         $depositLimits = $this->safe_dict($networkLimits, 'deposit', array());
         $withdrawLimits = $this->safe_dict($networkLimits, 'withdraw', array());
-        $allNetworks = $this->array_concat($depositsNetworks, $withdrawsNetworks);
+        $allNetworks = array_merge($depositsNetworks, $withdrawsNetworks);
         for ($j = 0; $j < count($allNetworks); $j++) {
             $networkId = $this->safe_string($allNetworks, $j, '');
             $networkCode = $this->network_id_to_code($networkId, $code);
@@ -703,8 +981,8 @@ class whitebit extends Exchange {
                     'id' => $networkId,
                     'network' => $networkCode,
                     'active' => null,
-                    'deposit' => $this->in_array($networkId, $depositsNetworks),
-                    'withdraw' => $this->in_array($networkId, $withdrawsNetworks),
+                    'deposit' => in_array($networkId, $depositsNetworks, true),
+                    'withdraw' => in_array($networkId, $withdrawsNetworks, true),
                     'fee' => null,
                     'precision' => null,
                     'limits' => array(
@@ -720,17 +998,18 @@ class whitebit extends Exchange {
                 );
             }
         }
+        $currencyType = $hasProvider ? 'fiat' : 'crypto';
         return $this->safe_currency_structure(array(
             'id' => $id,
             'code' => $code,
-            'info' => $rawCurrency, // the original payload
-            'name' => null, // see the comment above
+            'info' => $rawCurrency,
+            'name' => null,
             'active' => null,
             'deposit' => $this->safe_bool($rawCurrency, 'can_deposit'),
             'withdraw' => $this->safe_bool($rawCurrency, 'can_withdraw'),
             'fee' => null,
             'networks' => $networks,
-            'type' => $hasProvider ? 'fiat' : 'crypto',
+            'type' => $currencyType,
             'precision' => $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'currency_precision'))),
             'limits' => array(
                 'amount' => array(
@@ -749,16 +1028,16 @@ class whitebit extends Exchange {
         ));
     }
 
-    public function fetch_transaction_fees(?array $codes = null, $params = array()) {
+    public function fetch_transaction_fees(?array $codes = null, $params = array()): array {
         /**
          * @deprecated
          * please use fetchDepositWithdrawFees instead
          *
          * @see https://docs.whitebit.com/public/http-v4/#fee
          *
-         * @param {string[]|null} $codes not used by fetchTransactionFees ()
+         * @param {string[]|undefined} $codes not used by fetchTransactionFees ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -789,7 +1068,7 @@ class whitebit extends Exchange {
         //           {...}
         //      }
         //
-        $currenciesIds = is_array($response) ? array_keys($response) : array();
+        $currenciesIds = (is_array($response) ? array_keys($response) : array());
         $withdrawFees = array();
         $depositFees = array();
         for ($i = 0; $i < count($currenciesIds); $i++) {
@@ -818,9 +1097,9 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/public/http-v4/#fee
          *
-         * @param {string[]|null} $codes not used by fetchDepositWithdrawFees ()
+         * @param {string[]|undefined} $codes not used by fetchDepositWithdrawFees ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -871,7 +1150,7 @@ class whitebit extends Exchange {
         return $this->parse_deposit_withdraw_fees($response, $codes);
     }
 
-    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): mixed {
+    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): array {
         //
         //    {
         //        "1INCH": {
@@ -916,48 +1195,56 @@ class whitebit extends Exchange {
         //
         $depositWithdrawFees = array();
         $codesValue = $this->market_codes($codes);
-        $currencyIds = is_array($response) ? array_keys($response) : array();
+        $feesById = $this->extend(array(), $response);
+        $currencyIds = (is_array($feesById) ? array_keys($feesById) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $entry = $currencyIds[$i];
             $splitEntry = explode(' ', $entry);
             $currencyId = $splitEntry[0];
-            $feeInfo = $this->safe_dict($response, $entry);
+            $feeInfo = $this->safe_dict($feesById, $entry);
             $code = $this->safe_currency_code($currencyId);
-            if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
+            if (($code !== null) && (($codesValue === null) || (in_array($code, $codesValue, true)))) {
                 $depositWithdrawFee = $this->safe_dict($depositWithdrawFees, $code);
                 if ($depositWithdrawFee === null) {
                     $depositWithdrawFees[$code] = $this->deposit_withdraw_fee(array());
                 }
-                $depositWithdrawFees[$code]['info'][$entry] = $feeInfo;
+                $feeEntry = $this->safe_dict($depositWithdrawFees, $code, array());
+                $feeEntryInfo = $this->safe_dict($feeEntry, 'info', array());
+                $feeEntryInfo[$entry] = $feeInfo;
+                $feeEntry['info'] = $feeEntryInfo;
                 $networkId = $this->safe_string($splitEntry, 1);
                 $withdraw = $this->safe_dict($feeInfo, 'withdraw');
                 $deposit = $this->safe_dict($feeInfo, 'deposit');
                 $withdrawFee = $this->safe_number($withdraw, 'fixed');
                 $depositFee = $this->safe_number($deposit, 'fixed');
+                $withdrawPercentage = ($withdrawFee !== null) ? false : null;
                 $withdrawResult = array(
                     'fee' => $withdrawFee,
-                    'percentage' => ($withdrawFee !== null) ? false : null,
+                    'percentage' => $withdrawPercentage,
                 );
+                $depositPercentage = ($depositFee !== null) ? false : null;
                 $depositResult = array(
                     'fee' => $depositFee,
-                    'percentage' => ($depositFee !== null) ? false : null,
+                    'percentage' => $depositPercentage,
                 );
                 if ($networkId !== null) {
-                    $networkLength = strlen($networkId) - 0;
-                    $networkCode = $this->network_id_to_code(mb_substr($networkId, 1, $networkLength - 1 - 1), $code);
+                    $networkCode = $this->network_id_to_code(mb_substr($networkId, 1, -1 - 1), $code);
                     if ($networkCode !== null) {
-                        $depositWithdrawFees[$code]['networks'][$networkCode] = array(
+                        $feeEntryNetworks = $this->safe_dict($feeEntry, 'networks', array());
+                        $feeEntryNetworks[$networkCode] = array(
                             'withdraw' => $withdrawResult,
                             'deposit' => $depositResult,
                         );
+                        $feeEntry['networks'] = $feeEntryNetworks;
                     }
                 } else {
-                    $depositWithdrawFees[$code]['withdraw'] = $withdrawResult;
-                    $depositWithdrawFees[$code]['deposit'] = $depositResult;
+                    $feeEntry['withdraw'] = $withdrawResult;
+                    $feeEntry['deposit'] = $depositResult;
                 }
+                $depositWithdrawFees[$code] = $feeEntry;
             }
         }
-        $depositWithdrawCodes = is_array($depositWithdrawFees) ? array_keys($depositWithdrawFees) : array();
+        $depositWithdrawCodes = (is_array($depositWithdrawFees) ? array_keys($depositWithdrawFees) : array());
         for ($i = 0; $i < count($depositWithdrawCodes); $i++) {
             $code = $depositWithdrawCodes[$i];
             $currency = $this->currency($code);
@@ -973,7 +1260,7 @@ class whitebit extends Exchange {
          * @see https://docs.whitebit.com/public/http-v4/#asset-status-list
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by $market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1020,13 +1307,13 @@ class whitebit extends Exchange {
 
     public function fetch_trading_limits(?array $symbols = null, $params = array()): array {
         /**
-         * fetch the trading $limits for a $market
+         * fetch the trading limits for a market
          *
-         * @see https://docs.whitebit.com/public/http-v4/#$market-info
+         * @see https://docs.whitebit.com/public/http-v4/#market-info
          *
-         * @param {string[]|null} $symbols unified $market $symbol
+         * @param {string[]|undefined} $symbols unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=trading-$limits-structure trading $limits structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=trading-limits-structure trading limits structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1080,7 +1367,7 @@ class whitebit extends Exchange {
         if ($this->markets === null) {
             throw new ExchangeError($this->id . ' markets not loaded');
         }
-        $marketIds = is_array($this->markets) ? array_keys($this->markets) : array();
+        $marketIds = (is_array($this->markets) ? array_keys($this->markets) : array());
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_dict($this->markets, $marketId);
@@ -1091,7 +1378,7 @@ class whitebit extends Exchange {
             $symbol = $marketSymbol;
             // Filter by symbols if specified
             if ($symbols !== null) {
-                if (!$this->in_array($symbol, $symbols)) {
+                if (!in_array($symbol, $symbols, true)) {
                     continue; // Skip symbols not in requested list
                 }
             }
@@ -1129,23 +1416,21 @@ class whitebit extends Exchange {
 
     public function fetch_funding_limits(?array $codes = null, $params = array()): array {
         /**
-         * fetch the deposit and withdrawal $limits for a $currency
+         * fetch the deposit and withdrawal limits for a currency
          *
          * @see https://docs.whitebit.com/public/http-v4/#asset-status-list
-         * @see https://docs.whitebit.com/public/http-v4/#$fee
+         * @see https://docs.whitebit.com/public/http-v4/#fee
          *
-         * @param {string[]|null} $codes unified $currency $codes
+         * @param {string[]|undefined} $codes unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-$limits-structure funding $limits structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-limits-structure funding limits structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        $responses = Promise\all(array(
-            $this->fetch_currencies(),
-            $this->v4PublicGetFee($params),
-        ));
+        $promises = array($this->fetch_currencies(), $this->v4PublicGetFee($params));
+        $responses = $promises;
         $currenciesData = $this->safe_dict($responses, 0, array());
         $feesData = $this->safe_dict($responses, 1, array());
         //
@@ -1205,21 +1490,21 @@ class whitebit extends Exchange {
         //     }
         //
         $result = array();
-        $currencyKeys = is_array($currenciesData) ? array_keys($currenciesData) : array();
+        $currencyKeys = (is_array($currenciesData) ? array_keys($currenciesData) : array());
         for ($i = 0; $i < count($currencyKeys); $i++) {
             $code = $currencyKeys[$i];
-            $currency = $currenciesData[$code];
+            $currency = $this->safe_dict($currenciesData, $code);
             if ($currency === null) {
                 // Skip invalid currency silently
                 continue;
             }
-            if ($codes !== null && !$this->in_array($code, $codes)) {
+            if ($codes !== null && !in_array($code, $codes, true)) {
                 // Skip currency not in requested list silently
                 continue;
             }
             // Find corresponding fee data for this currency
             $feeData = null;
-            $feeKeys = is_array($feesData) ? array_keys($feesData) : array();
+            $feeKeys = (is_array($feesData) ? array_keys($feesData) : array());
             for ($j = 0; $j < count($feeKeys); $j++) {
                 $feeKey = $feeKeys[$j];
                 $fee = $this->safe_dict($feesData, $feeKey);
@@ -1292,13 +1577,13 @@ class whitebit extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.whitebit.com/public/http-v4/#$market-activity
+         * @see https://docs.whitebit.com/public/http-v4/#market-activity
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1417,7 +1702,7 @@ class whitebit extends Exchange {
         $marketId = $this->safe_string_2($ticker, 'tradingPairs', 'ticker_id');
         $marketResolved = $this->safe_market($marketId, $market);
         // last price is provided as "last" or "last_price"
-        $last = $this->safe_string_n($ticker, array( 'last', 'last_price', 'lastPrice' ));
+        $last = $this->safe_string_n($ticker, array('last', 'last_price', 'lastPrice'));
         // if "close" is provided, use it, otherwise use <last>
         $close = $this->safe_string($ticker, 'close', $last);
         return $this->safe_ticker(array(
@@ -1431,15 +1716,15 @@ class whitebit extends Exchange {
             'ask' => $this->safe_string_2($ticker, 'ask', 'lowestAsk'),
             'askVolume' => null,
             'vwap' => null,
-            'open' => $this->safe_string($ticker, 'open'), // can not be defined in v4PublicGetFutures
+            'open' => $this->safe_string($ticker, 'open'),
             'close' => $close,
             'last' => $last,
             'previousClose' => null,
-            'change' => null, // can not be defined in v4PublicGetFutures
-            'percentage' => $this->safe_string($ticker, 'change'), // can not be defined in v4PublicGetFutures
-            'average' => null, // can not be defined in v4PublicGetFutures
-            'baseVolume' => $this->safe_string_n($ticker, array( 'base_volume', 'volume', 'baseVolume24h', 'stock_volume' )),
-            'quoteVolume' => $this->safe_string_n($ticker, array( 'quote_volume', 'deal', 'quoteVolume24h', 'money_volume' )),
+            'change' => null,
+            'percentage' => $this->safe_string($ticker, 'change'),
+            'average' => null,
+            'baseVolume' => $this->safe_string_n($ticker, array('base_volume', 'volume', 'baseVolume24h', 'stock_volume')),
+            'quoteVolume' => $this->safe_string_n($ticker, array('quote_volume', 'deal', 'quoteVolume24h', 'money_volume')),
             'indexPrice' => $this->safe_string($ticker, 'index_price'),
             'info' => $ticker,
         ), $marketResolved);
@@ -1447,17 +1732,17 @@ class whitebit extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an $order by the $id
+         * fetches information on an order by the id
          *
-         * @see https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-$orders
-         * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-$orders
+         * @see https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
+         * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->checkActive] whether to check active $orders (default => true)
-         * @param {boolean} [$params->checkExecuted] whether to check executed $orders (default => true)
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {boolean} [$params.checkActive] whether to check active orders (default: true)
+         * @param {boolean} [$params.checkExecuted] whether to check executed orders (default: true)
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1465,7 +1750,7 @@ class whitebit extends Exchange {
         // Extract control parameters from params
         $checkActive = $this->safe_bool($params, 'checkActive', true);
         $checkExecuted = $this->safe_bool($params, 'checkExecuted', true);
-        $paramsOmitted = $this->omit($params, array( 'checkActive', 'checkExecuted' ));
+        $paramsOmitted = $this->omit($params, array('checkActive', 'checkExecuted'));
         $request = array(
             'orderId' => $id,
         );
@@ -1486,7 +1771,7 @@ class whitebit extends Exchange {
                     if ($orderId === $id) {
                         $marketId = $this->safe_string($order, 'market');
                         $marketNew = $this->safe_market($marketId, null, '_');
-                        return $this->parse_order($order, $marketNew);
+                        return $this->parse_order($this->safe_dict($orders, $i, array()), $marketNew);
                     }
                 }
             } catch (Exception $error) {
@@ -1500,7 +1785,8 @@ class whitebit extends Exchange {
             try {
                 $response = $this->v4PrivatePostTradeAccountOrderHistory($this->extend($request, $paramsOmitted));
                 // Search for order in executed orders response (object format)
-                $marketIds = is_array($response) ? array_keys($response) : array();
+                $executedById = $this->extend(array(), $response);
+                $marketIds = (is_array($executedById) ? array_keys($executedById) : array());
                 for ($i = 0; $i < count($marketIds); $i++) {
                     $marketId = $marketIds[$i];
                     $marketNew = $this->safe_market($marketId, null, '_');
@@ -1509,7 +1795,7 @@ class whitebit extends Exchange {
                         $order = $marketOrders[$j];
                         $orderId = $this->safe_string($order, 'id', '');
                         if ($orderId === $id) {
-                            return $this->parse_order($order, $marketNew);
+                            return $this->parse_order($this->safe_dict($marketOrders, $j, array()), $marketNew);
                         }
                     }
                 }
@@ -1520,20 +1806,20 @@ class whitebit extends Exchange {
             }
         }
         // If both checks failed or were disabled, throw OrderNotFound
-        throw new OrderNotFound($this->id . ' fetchOrder() order not found => ' . $id);
+        throw new OrderNotFound($this->id . ' fetchOrder() order not found: ' . $id);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://docs.whitebit.com/public/http-v4/#$market-activity
+         * @see https://docs.whitebit.com/public/http-v4/#market-activity
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' - default is 'spot'. If type is 'swap', it will call v4PublicGetFutures
-         * @param {string} [$params->method] either v2PublicGetTicker or v4PublicGetTicker or v4PublicGetFutures - default is v4PublicGetTicker for spot and mixed markets, and v4PublicGetFutures for swap
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @param {string} [$params.type] 'spot' or 'swap' - default is 'spot'. If type is 'swap', it will call v4PublicGetFutures
+         * @param {string} [$params.method] either v2PublicGetTicker or v4PublicGetTicker or v4PublicGetFutures - default is v4PublicGetTicker for spot and mixed markets, and v4PublicGetFutures for swap
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1544,7 +1830,7 @@ class whitebit extends Exchange {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $symbol = $symbolsNormalized[$i];
                 $market = $this->market($symbol);
-                if (!$this->safe_bool($market, 'contract', false)) {
+                if (!$market['contract']) {
                     $onlyContractSymbols = false;
                     break;
                 }
@@ -1563,6 +1849,24 @@ class whitebit extends Exchange {
                 $method = 'v4PublicGetTicker';
             }
         }
+        $response = $this->fetch_tickers_by_method($method, $paramsMethod);
+        $resultList = $this->safe_list($response, 'result');
+        if ($resultList !== null) {
+            return $this->parse_tickers($resultList, $symbolsNormalized);
+        }
+        $marketIds = (is_array($response) ? array_keys($response) : array());
+        $result = array();
+        for ($i = 0; $i < count($marketIds); $i++) {
+            $marketId = $marketIds[$i];
+            $market = $this->safe_market($marketId);
+            $ticker = $this->parse_ticker($this->safe_dict($response, $marketId, array()), $market);
+            $symbol = $ticker['symbol'];
+            $result[($symbol)] = $ticker;
+        }
+        return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
+    }
+
+    public function fetch_tickers_by_method(string $method, array $request): array {
         if ($method === 'v4PublicGetTicker') {
             //
             //      "BCH_RUB": {
@@ -1575,7 +1879,7 @@ class whitebit extends Exchange {
             //          "change":"2.12"
             //      },
             //
-            $response = $this->v4PublicGetTicker($paramsMethod);
+            return $this->v4PublicGetTicker($request);
         } elseif ($method === 'v4PublicGetFutures') {
             //
             //     {
@@ -1616,24 +1920,10 @@ class whitebit extends Exchange {
             //         ]
             //     }
             //
-            $response = $this->v4PublicGetFutures($paramsMethod);
+            return $this->v4PublicGetFutures($request);
         } else {
-            $response = $this->v2PublicGetTicker($paramsMethod);
+            return $this->v2PublicGetTicker($request);
         }
-        $resultList = $this->safe_list($response, 'result');
-        if ($resultList !== null) {
-            return $this->parse_tickers($resultList, $symbolsNormalized);
-        }
-        $marketIds = is_array($response) ? array_keys($response) : array();
-        $result = array();
-        for ($i = 0; $i < count($marketIds); $i++) {
-            $marketId = $marketIds[$i];
-            $market = $this->safe_market($marketId);
-            $ticker = $this->parse_ticker($this->safe_value($response, $marketId), $market);
-            $symbol = $ticker['symbol'];
-            $result[$symbol] = $ticker;
-        }
-        return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
@@ -1642,10 +1932,10 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/public/http-v4/#orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1683,15 +1973,15 @@ class whitebit extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.whitebit.com/public/http-v4/#recent-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1722,11 +2012,11 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1738,6 +2028,10 @@ class whitebit extends Exchange {
             $request['market'] = $market['id'];
         }
         $response = $this->v4PrivatePostTradeAccountExecutedHistory($this->extend($request, $params));
+        return $this->parse_executed_trades($response, $market, $since, $limit);
+    }
+
+    public function parse_executed_trades(mixed $response, ?array $market, ?int $since, ?int $limit): array {
         //
         // when no symbol is provided
         //
@@ -1775,17 +2069,18 @@ class whitebit extends Exchange {
         //         },
         //     ]
         //
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             return $this->parse_trades($response, $market, $since, $limit);
         } else {
             $results = array();
-            $keys = is_array($response) ? array_keys($response) : array();
+            $tradesById = $this->extend(array(), $response);
+            $keys = (is_array($tradesById) ? array_keys($tradesById) : array());
             for ($i = 0; $i < count($keys); $i++) {
                 $marketId = $keys[$i];
                 $marketNew = $this->safe_market($marketId, null, '_');
-                $rawTrades = $this->safe_list($response, $marketId, array());
+                $rawTrades = $this->safe_list($tradesById, $marketId, array());
                 $parsed = $this->parse_trades($rawTrades, $marketNew, $since, $limit);
-                $results = $this->array_concat($results, $parsed);
+                $results = array_merge($results, $parsed);
             }
             $results = $this->sort_by_2($results, 'timestamp', 'id');
             return $this->filter_by_since_limit($results, $since, $limit, 'timestamp');
@@ -1844,7 +2139,7 @@ class whitebit extends Exchange {
         $amount = $this->safe_string_2($trade, 'amount', 'quote_volume');
         $id = $this->safe_string_2($trade, 'id', 'tradeID');
         $side = $this->safe_string_2($trade, 'type', 'side');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $role = $this->safe_integer($trade, 'role');
         $takerOrMaker = null;
         if ($role !== null) {
@@ -1877,16 +2172,16 @@ class whitebit extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.whitebit.com/public/http-v1/#kline
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1897,8 +2192,14 @@ class whitebit extends Exchange {
             'market' => $market['id'],
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
-        $cappedLimit = (($limit === null) || ($limit > 1440)) ? 1440 : $limit;
-        $limitResolved = ($since !== null) ? $cappedLimit : $limit;
+        $cappedLimit = 1440;
+        if (($limit !== null) && ($limit < 1440)) {
+            $cappedLimit = $limit;
+        }
+        $limitResolved = $limit;
+        if ($since !== null) {
+            $limitResolved = $cappedLimit;
+        }
         $until = $this->safe_integer($params, 'until');
         $paramsOmitted = $this->omit($params, 'until');
         if (($since !== null) || ($until !== null)) {
@@ -1908,18 +2209,21 @@ class whitebit extends Exchange {
             $duration = $this->parse_timeframe($timeframe);
             $endTime = null;
             if ($until !== null) {
-                $endTime = $this->sum($this->parse_to_int($until / 1000), $duration);
+                $endTime = $this->parse_to_int(($this->parse_to_int($until / 1000) + $duration));
             }
             if ($since !== null) {
                 $start = $this->parse_to_int($since / 1000);
                 $request['start'] = $start;
-                $rangeEnd = $this->sum($start, $duration * $cappedLimit);
+                $rangeEnd = $this->parse_to_int(($start + ($duration * $cappedLimit)));
                 if (($endTime === null) || ($rangeEnd < $endTime)) {
                     $endTime = $rangeEnd;
                 }
             }
-            if (($endTime !== null) && ($this->sum($endTime, $duration) < $this->seconds())) {
-                $request['end'] = $endTime;
+            if ($endTime !== null) {
+                $nextClose = $this->parse_to_int(($endTime + $duration));
+                if ($nextClose < $this->seconds()) {
+                    $request['end'] = $endTime;
+                }
             }
         }
         if (($since !== null) || ($until !== null) || ($limit !== null)) {
@@ -1954,12 +2258,12 @@ class whitebit extends Exchange {
         //     ]
         //
         return array(
-            $this->safe_timestamp($ohlcv, 0), // timestamp
-            $this->safe_number($ohlcv, 1), // open
-            $this->safe_number($ohlcv, 3), // high
-            $this->safe_number($ohlcv, 4), // low
-            $this->safe_number($ohlcv, 2), // close
-            $this->safe_number($ohlcv, 5), // volume
+            $this->safe_timestamp($ohlcv, 0),
+            $this->safe_number($ohlcv, 1),
+            $this->safe_number($ohlcv, 3),
+            $this->safe_number($ohlcv, 4),
+            $this->safe_number($ohlcv, 2),
+            $this->safe_number($ohlcv, 5),
         );
     }
 
@@ -1967,10 +2271,10 @@ class whitebit extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          *
-         * @see https://docs.whitebit.com/public/http-v4/#server-$status
+         * @see https://docs.whitebit.com/public/http-v4/#server-status
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = $this->v4PublicGetPing($params);
         //
@@ -1979,8 +2283,9 @@ class whitebit extends Exchange {
         //      ]
         //
         $status = $this->safe_string($response, 0);
+        $statusValue = ($status === 'pong') ? 'ok' : $status;
         return array(
-            'status' => ($status === 'pong') ? 'ok' : $status,
+            'status' => $statusValue,
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -2008,12 +2313,12 @@ class whitebit extends Exchange {
 
     public function create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()): array {
         /**
-         * create a market order by providing the $symbol, $side and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a market order by providing the symbol, side and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $req = array(
             'cost' => $cost,
@@ -2024,11 +2329,11 @@ class whitebit extends Exchange {
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a market buy order by providing the $symbol and $cost
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * create a market buy order by providing the symbol and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         return $this->create_market_order_with_cost($symbol, 'buy', $cost, $params);
     }
@@ -2038,24 +2343,24 @@ class whitebit extends Exchange {
          * create a trade order
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#create-limit-order
-         * @see https://docs.whitebit.com/private/http-trade-v4/#create-$market-order
-         * @see https://docs.whitebit.com/private/http-trade-v4/#create-buy-stock-$market-order
+         * @see https://docs.whitebit.com/private/http-trade-v4/#create-market-order
+         * @see https://docs.whitebit.com/private/http-trade-v4/#create-buy-stock-market-order
          * @see https://docs.whitebit.com/private/http-trade-v4/#create-stop-limit-order
-         * @see https://docs.whitebit.com/private/http-trade-v4/#create-stop-$market-order
+         * @see https://docs.whitebit.com/private/http-trade-v4/#create-stop-market-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] *$market orders only* the $cost of the order in units of the base currency
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {bool} [$params->postOnly] If true, the order will only be posted to the order book and not executed immediately
-         * @param {string} [$params->timeInForce] "GTC", "IOC" or "PO"; IOC and PO are limit-order only, not supported for stop orders
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', for margin trading, uses $this->options.defaultMarginMode if not passed, defaults to null/None/null
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] *market orders only* the cost of the order in units of the base currency
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {bool} [$params.postOnly] If true, the order will only be posted to the order book and not executed immediately
+         * @param {string} [$params.timeInForce] "GTC", "IOC" or "PO"; IOC and PO are limit-order only, not supported for stop orders
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to undefined/None/null
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2083,11 +2388,11 @@ class whitebit extends Exchange {
         } else {
             $request['clientOrderId'] = $clientOrderId;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($paramsCost, array( 'clientOrderId' )) : $paramsCost;
-        $marketType = $this->safe_string($market, 'type');
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($paramsCost, array('clientOrderId')) : $paramsCost;
+        $marketType = $market['type'];
         $isLimitOrder = $type === 'limit';
         $isMarketOrder = $type === 'market';
-        $triggerPrice = $this->safe_number_n($paramsOmitted, array( 'triggerPrice', 'stopPrice', 'activation_price' ));
+        $triggerPrice = $this->safe_number_n($paramsOmitted, array('triggerPrice', 'stopPrice', 'activation_price'));
         $isStopOrder = ($triggerPrice !== null);
         $timeInForce = $this->safe_string_upper($paramsOmitted, 'timeInForce');
         if (($timeInForce !== null) && ($timeInForce !== 'GTC') && ($timeInForce !== 'IOC') && ($timeInForce !== 'PO')) {
@@ -2111,45 +2416,41 @@ class whitebit extends Exchange {
         if ($marginMode !== null && $marginMode !== 'cross') {
             throw new NotSupported($this->id . ' createOrder() is only available for cross margin');
         }
-        $orderParams = $this->omit($query, array( 'postOnly', 'triggerPrice', 'stopPrice', 'timeInForce' ));
+        $orderParams = $this->omit($query, array('postOnly', 'triggerPrice', 'stopPrice', 'timeInForce'));
         $useCollateralEndpoint = $marginMode !== null || $marketType === 'swap';
         if ($isStopOrder) {
             $request['activation_price'] = $this->price_to_precision($symbol, $triggerPrice);
-            if ($isLimitOrder) {
-                // stop limit order
-                $request['price'] = $this->price_to_precision($symbol, $price);
-                $response = $this->v4PrivatePostOrderStopLimit($this->extend($request, $orderParams));
-            } else {
-                // stop market order
-                if ($useCollateralEndpoint) {
-                    $response = $this->v4PrivatePostOrderCollateralTriggerMarket($this->extend($request, $orderParams));
-                } else {
-                    $response = $this->v4PrivatePostOrderStopMarket($this->extend($request, $orderParams));
-                }
-            }
-        } else {
-            if ($isLimitOrder) {
-                // limit order
-                $request['price'] = $this->price_to_precision($symbol, $price);
-                if ($useCollateralEndpoint) {
-                    $response = $this->v4PrivatePostOrderCollateralLimit($this->extend($request, $orderParams));
-                } else {
-                    $response = $this->v4PrivatePostOrderNew($this->extend($request, $orderParams));
-                }
-            } else {
-                // market order
-                if ($useCollateralEndpoint) {
-                    $response = $this->v4PrivatePostOrderCollateralMarket($this->extend($request, $orderParams));
-                } else {
-                    if ($cost !== null) {
-                        $response = $this->v4PrivatePostOrderMarket($this->extend($request, $orderParams));
-                    } else {
-                        $response = $this->v4PrivatePostOrderStockMarket($this->extend($request, $orderParams));
-                    }
-                }
-            }
         }
+        if ($isLimitOrder) {
+            $request['price'] = $this->price_to_precision($symbol, $price);
+        }
+        $response = $this->submit_order($this->extend($request, $orderParams), $isStopOrder, $isLimitOrder, $useCollateralEndpoint, $cost !== null);
         return $this->parse_order($response);
+    }
+
+    public function submit_order(array $request, bool $isStopOrder, bool $isLimitOrder, bool $useCollateralEndpoint, bool $hasCost): array {
+        if ($isStopOrder) {
+            if ($isLimitOrder) {
+                return $this->v4PrivatePostOrderStopLimit($request);
+            }
+            if ($useCollateralEndpoint) {
+                return $this->v4PrivatePostOrderCollateralTriggerMarket($request);
+            }
+            return $this->v4PrivatePostOrderStopMarket($request);
+        }
+        if ($isLimitOrder) {
+            if ($useCollateralEndpoint) {
+                return $this->v4PrivatePostOrderCollateralLimit($request);
+            }
+            return $this->v4PrivatePostOrderNew($request);
+        }
+        if ($useCollateralEndpoint) {
+            return $this->v4PrivatePostOrderCollateralMarket($request);
+        }
+        if ($hasCost) {
+            return $this->v4PrivatePostOrderMarket($request);
+        }
+        return $this->v4PrivatePostOrderStockMarket($request);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -2158,14 +2459,14 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#modify-order
          *
-         * @param {string} $id cancel order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id cancel order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2182,7 +2483,7 @@ class whitebit extends Exchange {
             $request['orderId'] = $id;
         }
         // Handle amount vs total parameter based on order type and side
-        $triggerPrice = $this->safe_number_n($params, array( 'triggerPrice', 'stopPrice', 'activationPrice' ));
+        $triggerPrice = $this->safe_number_n($params, array('triggerPrice', 'stopPrice', 'activationPrice'));
         $isStopOrder = ($triggerPrice !== null);
         // Handle activation price for stop orders
         if ($isStopOrder) {
@@ -2211,9 +2512,9 @@ class whitebit extends Exchange {
         // Ensure at least one modifiable parameter is provided
         $hasModifiableParam = ($amount !== null) || ($price !== null) || ($triggerPrice !== null) || ($total !== null);
         if (!$hasModifiableParam) {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires at least one of => amount, price, activationPrice, or total parameters');
+            throw new ArgumentsRequired($this->id . ' editOrder() requires at least one of: amount, price, activationPrice, or total parameters');
         }
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'triggerPrice', 'stopPrice', 'activationPrice', 'total' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'triggerPrice', 'stopPrice', 'activationPrice', 'total'));
         $response = $this->v4PrivatePostOrderModify($this->extend($request, $paramsOmitted));
         return $this->parse_order($response);
     }
@@ -2224,10 +2525,10 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -2269,11 +2570,11 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#cancel-all-orders
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] $market type, ['swap', 'spot']
-         * @param {boolean} [$params->isMargin] cancel all margin orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] market type, ['swap', 'spot']
+         * @param {boolean} [$params.isMargin] cancel all margin orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2315,40 +2616,42 @@ class whitebit extends Exchange {
          * @see https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
          * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         // Fetch both open and closed orders in parallel
-        list($openOrders, $closedOrders) = Promise\all(array(
+        $promises = array(
             $this->fetch_open_orders($symbol, $since, $limit, $params),
             $this->fetch_closed_orders($symbol, $since, $limit, $params),
-        ));
-        $allOrders = $this->array_concat($openOrders, $closedOrders);
+        );
+        list($openOrders, $closedOrders) = $promises;
+        $allOrders = array_merge($openOrders, $closedOrders);
         // Sort by timestamp (most recent first)
         $sortedOrders = $this->sort_by($allOrders, 'timestamp', true);
         // Apply limit if specified (since and symbol filtering already handled by individual methods)
-        if ($limit !== null && strlen($sortedOrders) > $limit) {
-            return $this->array_slice($sortedOrders, 0, $limit);
+        $sortedOrdersLength = count($sortedOrders);
+        if ($limit !== null && $sortedOrdersLength > $limit) {
+            return array_slice($sortedOrders, 0, $limit);
         }
         return $sortedOrders;
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()) {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): array {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#sync-kill-switch-timer
          *
          * @param {number} $timeout time in milliseconds, 0 represents cancel the timer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->types] Order types value. Example => "spot", "margin", "futures" or null
-         * @param {string} [$params->symbol] $symbol unified $symbol of the $market the order was made in
+         * @param {string} [$params.types] Order types value. Example: "spot", "margin", "futures" or null
+         * @param {string} [$params.symbol] symbol unified symbol of the market the order was made in
          * @return {array} the api result
          */
         if ($this->markets === null) {
@@ -2385,26 +2688,22 @@ class whitebit extends Exchange {
     }
 
     public function parse_balance(array $response): array {
-        $balanceKeys = is_array($response) ? array_keys($response) : array();
+        $balanceKeys = (is_array($response) ? array_keys($response) : array());
         $result = array();
         for ($i = 0; $i < count($balanceKeys); $i++) {
             $id = $balanceKeys[$i];
             $code = $this->safe_currency_code($id);
-            $balance = $this->safe_value($response, $id);
-            if ($balance !== null && $this->is_dictionary($balance)) {
-                $account = $this->account();
+            $balance = $this->safe_dict($response, $id);
+            $account = $this->account();
+            if ($balance !== null) {
                 $account['free'] = $this->safe_string_2($balance, 'available', 'main_balance');
                 $account['used'] = $this->safe_string($balance, 'freeze');
                 $account['total'] = $this->safe_string($balance, 'main_balance');
-                if ($code !== null) {
-                    $result[$code] = $account;
-                }
             } else {
-                $account = $this->account();
-                $account['total'] = $balance;
-                if ($code !== null) {
-                    $result[$code] = $account;
-                }
+                $account['total'] = $this->safe_string($response, $id);
+            }
+            if ($code !== null) {
+                $result[$code] = $account;
             }
         }
         return $this->safe_balance($result);
@@ -2418,24 +2717,21 @@ class whitebit extends Exchange {
          * @see https://docs.whitebit.com/private/http-trade-v4/#trading-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
         if ($marketType === 'swap') {
-            $response = $this->v4PrivatePostCollateralAccountBalance($paramsMarketType);
-        } else {
-            $defaultAccount = $this->safe_string($this->options['fetchBalance'], 'account');
-            $account = $this->safe_string_2($paramsMarketType, 'account', 'type', $defaultAccount);
-            $paramsOmitted = $this->omit($paramsMarketType, array( 'account', 'type' ));
-            if ($account === 'main' || $account === 'funding') {
-                $response = $this->v4PrivatePostMainAccountBalance($paramsOmitted);
-            } else {
-                $response = $this->v4PrivatePostTradeAccountBalance($paramsOmitted);
-            }
+            $collateral = $this->v4PrivatePostCollateralAccountBalance($paramsMarketType);
+            return $this->parse_balance($collateral);
         }
+        $defaultAccount = $this->safe_string($this->options['fetchBalance'], 'account');
+        $account = $this->safe_string_2($paramsMarketType, 'account', 'type', $defaultAccount);
+        $paramsOmitted = $this->omit($paramsMarketType, array('account', 'type'));
+        $mainAccount = ($account === 'main') || ($account === 'funding');
+        $response = $mainAccount ? $this->v4PrivatePostMainAccountBalance($paramsOmitted) : $this->v4PrivatePostTradeAccountBalance($paramsOmitted);
         //
         // main account
         //
@@ -2467,11 +2763,11 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2506,20 +2802,22 @@ class whitebit extends Exchange {
         //         },
         //     ]
         //
-        return $this->parse_orders($response, $market, $since, $limit, array( 'status' => 'open' ));
+        return $this->parse_orders($response, $market, $since, $limit, array(
+            'status' => 'open',
+        ));
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple closed $orders made by the user
+         * fetches information on multiple closed orders made by the user
          *
-         * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-$orders
+         * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
-         * @param {int} [$limit] the maximum number of $order structures to retrieve
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
+         * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2530,7 +2828,7 @@ class whitebit extends Exchange {
             $market = $this->market($symbol);
             $request['market'] = $market['id'];
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : $symbol;
         if ($limit !== null) {
             $request['limit'] = min($limit, 100); // default 50 max 100
         }
@@ -2552,15 +2850,16 @@ class whitebit extends Exchange {
         //         ],
         //     }
         //
-        $marketIds = is_array($response) ? array_keys($response) : array();
+        $marketIds = (is_array($response) ? array_keys($response) : array());
         $results = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $marketNew = $this->safe_market($marketId, null, '_');
             $orders = $this->safe_list($response, $marketId, array());
             for ($j = 0; $j < count($orders); $j++) {
-                $order = $this->parse_order($orders[$j], $marketNew);
-                $results[] = $this->extend($order, array( 'status' => 'closed' ));
+                $results[] = $this->extend($this->parse_order($this->safe_dict($orders, $j, array()), $marketNew), array(
+                    'status' => 'closed',
+                ));
             }
         }
         $sorted = $this->sort_by($results, 'timestamp');
@@ -2577,7 +2876,7 @@ class whitebit extends Exchange {
             'margin limit' => 'limit',
             'margin market' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -2622,7 +2921,7 @@ class whitebit extends Exchange {
         //
         $marketId = $this->safe_string($order, 'market');
         $marketResolved = $this->safe_market($marketId, $market, '_');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $side = $this->safe_string($order, 'side');
         $filled = $this->safe_string($order, 'dealStock');
         $remaining = $this->safe_string($order, 'left');
@@ -2693,7 +2992,7 @@ class whitebit extends Exchange {
             'PARTIALLY_FILLED' => 'open',
             'FILLED' => 'closed',
         );
-        return $this->safe_string_lower($statuses, $status, $status);
+        return $this->safe_string_lower($statuses, ($status), $status);
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2702,12 +3001,12 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-deals
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2753,12 +3052,12 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->transactionMethod] transaction method (1=deposit, 2=withdrawal) - automatically set to '2' for withdrawals
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.transactionMethod] transaction method (1=deposit, 2=withdrawal) - automatically set to '2' for withdrawals
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2807,12 +3106,12 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] the earliest time in ms to fetch transactions for
          * @param {int} [$limit] the maximum number of transactions structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->transactionMethod] transaction method (1=deposit, 2=withdrawal) - automatically set to '1' for deposits
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {string} [$params.transactionMethod] transaction method (1=deposit, 2=withdrawal) - automatically set to '1' for deposits
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2866,14 +3165,14 @@ class whitebit extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit $address for a $currency associated with this $account
+         * fetch the deposit address for a currency associated with this account
          *
-         * @see https://docs.whitebit.com/private/http-main-v4/#get-fiat-deposit-$address
-         * @see https://docs.whitebit.com/private/http-main-v4/#get-cryptocurrency-deposit-$address
+         * @see https://docs.whitebit.com/private/http-main-v4/#get-fiat-deposit-address
+         * @see https://docs.whitebit.com/private/http-main-v4/#get-cryptocurrency-deposit-address
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2882,7 +3181,8 @@ class whitebit extends Exchange {
         $request = array(
             'ticker' => $currency['id'],
         );
-        if ($this->is_fiat($code)) {
+        $fiat = $this->is_fiat($code);
+        if ($fiat) {
             $provider = $this->safe_string($params, 'provider');
             if ($provider === null) {
                 throw new ArgumentsRequired($this->id . ' fetchDepositAddress() requires a provider when the ticker is fiat');
@@ -2897,10 +3197,9 @@ class whitebit extends Exchange {
             if ($uniqueId === null) {
                 throw new ArgumentsRequired($this->id . ' fetchDepositAddress() requires an uniqueId when the ticker is fiat');
             }
-            $response = $this->v4PrivatePostMainAccountFiatDepositUrl($this->extend($request, $params));
-        } else {
-            $response = $this->v4PrivatePostMainAccountAddress($this->extend($request, $params));
         }
+        $query = $this->extend($request, $params);
+        $response = $fiat ? $this->v4PrivatePostMainAccountFiatDepositUrl($query) : $this->v4PrivatePostMainAccountAddress($query);
         //
         // fiat
         //
@@ -2943,15 +3242,15 @@ class whitebit extends Exchange {
 
     public function create_deposit_address(string $code, $params = array()): array {
         /**
-         * create a $currency deposit address
+         * create a currency deposit address
          *
          * @see https://docs.whitebit.com/private/http-main-v4/#create-new-address-for-deposit
          *
-         * @param {string} $code unified $currency $code of the $currency for the deposit address
+         * @param {string} $code unified currency code of the currency for the deposit address
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] the blockchain network to create a deposit address on
-         * @param {string} [$params->type] address type, available for specific currencies
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] the blockchain network to create a deposit address on
+         * @param {string} [$params.type] address type, available for specific currencies
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3001,12 +3300,12 @@ class whitebit extends Exchange {
 
     public function fetch_accounts($params = array()): array {
         /**
-         * fetch all the $accounts associated with a profile
+         * fetch all the accounts associated with a profile
          *
          * @see https://docs.whitebit.com/private/http-main-v4/#sub-account-list
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=account-structure account structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=account-structure account structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3047,14 +3346,14 @@ class whitebit extends Exchange {
         return $accounts;
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a market
+         * set the level of leverage for a market
          *
-         * @see https://docs.whitebit.com/private/http-trade-v4/#change-collateral-account-$leverage
+         * @see https://docs.whitebit.com/private/http-trade-v4/#change-collateral-account-leverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -3071,23 +3370,20 @@ class whitebit extends Exchange {
             'leverage' => $leverage,
         );
         return $this->v4PrivatePostCollateralAccountLeverage($this->extend($request, $params));
-        //     {
-        //         "leverage": 5
-        //     }
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://docs.whitebit.com/private/http-main-v4/#transfer-between-main-and-trade-balances
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from - main, spot, collateral
          * @param {string} $toAccount account to transfer to - main, spot, collateral
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3106,7 +3402,9 @@ class whitebit extends Exchange {
         //
         //    []
         //
-        return $this->parse_transfer($response, $currency);
+        return $this->extend($this->parse_transfer(array(), $currency), array(
+            'info' => $response,
+        ));
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null): array {
@@ -3130,14 +3428,14 @@ class whitebit extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://docs.whitebit.com/private/http-main-v4/#create-withdraw-$request
+         * @see https://docs.whitebit.com/private/http-main-v4/#create-withdraw-request
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination $tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
@@ -3149,7 +3447,7 @@ class whitebit extends Exchange {
             'amount' => $this->currency_to_precision($code, $amount),
             'address' => $address,
         );
-        $uniqueIdParam = $this->safe_value($paramsWithdrawTag, 'uniqueId');
+        $uniqueIdParam = $this->safe_string($paramsWithdrawTag, 'uniqueId');
         $uniqueId = ($uniqueIdParam === null) ? $this->uuid22() : $uniqueIdParam;
         $request['uniqueId'] = $uniqueId;
         if ($tag !== null) {
@@ -3169,7 +3467,9 @@ class whitebit extends Exchange {
         //
         //     []
         //
-        return $this->extend($this->parse_transaction($response, $currency), array( 'id' => $uniqueId ));
+        return $this->extend($this->parse_transaction($response, $currency), array(
+            'id' => $uniqueId,
+        ));
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -3210,17 +3510,25 @@ class whitebit extends Exchange {
         $currencyId = $this->safe_string($transaction, 'ticker');
         $status = $this->safe_string($transaction, 'status');
         $method = $this->safe_string($transaction, 'method');
+        $addressFrom = null;
+        $addressTo = null;
+        if ($method === '1') {
+            $addressFrom = $address;
+        } elseif ($method === '2') {
+            $addressTo = $address;
+        }
+        $transactionType = ($method === '1') ? 'deposit' : 'withdrawal';
         return array(
             'id' => $this->safe_string($transaction, 'uniqueId'),
             'txid' => $this->safe_string($transaction, 'transactionId'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'network' => $this->network_id_to_code($this->safe_string($transaction, 'network'), $this->safe_currency_code($currencyId, $currencyResolved)),
-            'addressFrom' => ($method === '1') ? $address : null,
+            'addressFrom' => $addressFrom,
             'address' => $address,
-            'addressTo' => ($method === '2') ? $address : null,
+            'addressTo' => $addressTo,
             'amount' => $this->safe_number($transaction, 'amount'),
-            'type' => ($method === '1') ? 'deposit' : 'withdrawal',
+            'type' => $transactionType,
             'currency' => $this->safe_currency_code($currencyId, $currencyResolved),
             'status' => $this->parse_transaction_status($status),
             'updated' => null,
@@ -3256,7 +3564,7 @@ class whitebit extends Exchange {
             '16' => 'pending',
             '17' => 'pending',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function fetch_deposit(string $id, ?string $code = null, $params = array()): array {
@@ -3265,10 +3573,10 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
          *
-         * @param {string} $id deposit $id
+         * @param {string} $id deposit id
          * @param {string} $code not used by fetchDeposit ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3333,11 +3641,11 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3403,16 +3711,16 @@ class whitebit extends Exchange {
 
     public function fetch_borrow_interest(?string $code = null, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch the $interest owed by the user for borrowing currency for margin trading
+         * fetch the interest owed by the user for borrowing currency for margin trading
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#open-positions
          *
-         * @param {string} $code unified currency $code
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch borrrow $interest for
+         * @param {string} $code unified currency code
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch borrrow interest for
          * @param {int} [$limit] the maximum number of structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=borrow-$interest-structure borrow $interest structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=borrow-interest-structure borrow interest structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3477,7 +3785,7 @@ class whitebit extends Exchange {
             'symbol' => $symbol,
             'currency' => 'USDT',
             'interest' => $this->safe_number($info, 'unrealizedFunding'),
-            'interestRate' => 0.00098, // https://whitebit.com/fees
+            'interestRate' => 0.00098,
             'amountBorrowed' => $this->safe_number($info, 'amount'),
             'marginMode' => 'cross',
             'timestamp' => $timestamp,
@@ -3491,15 +3799,15 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $symbolValue = $this->symbol($symbol);
-        $response = $this->fetch_funding_rates(array( $symbolValue ), $params);
+        $response = $this->fetch_funding_rates(array($symbolValue), $params);
         $fundingRate = $this->safe_dict($response, $symbolValue);
         return $fundingRate;
     }
@@ -3510,9 +3818,9 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures~, indexed by market $symbols
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3634,12 +3942,12 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#funding-history
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the starting timestamp in milliseconds
          * @param {int} [$limit] the number of entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch funding history for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~
+         * @param {int} [$params.until] the latest time in ms to fetch funding history for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-history-structure funding history structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3680,7 +3988,7 @@ class whitebit extends Exchange {
         return $this->parse_funding_histories($data, $market, $since, $limit);
     }
 
-    public function parse_funding_history(?array $contract, ?array $market = null) {
+    public function parse_funding_history(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "market": "BTC_PERP",
@@ -3721,19 +4029,19 @@ class whitebit extends Exchange {
          *
          * @see https://github.com/whitebit-exchange/api-docs/blob/main/pages/private/http-main-v4.md#get-depositwithdraw-history
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default = 50, Min => 1, Max => 100
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default = 50, Min: 1, Max: 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {number} [$params->transactionMethod] Method. Example => 1 to display deposits / 2 to display withdraws. Do not send this parameter in order to receive both deposits and withdraws.
-         * @param {string} [$params->address] Can be used for filtering transactions by specific address or memo.
-         * @param {string[]} [$params->addresses] Can be used for filtering transactions by specific addresses or memos (max => 20).
-         * @param {string} [$params->uniqueId] Can be used for filtering transactions by specific unique id
-         * @param {int} [$params->offset] If you want the $request to return entries starting from a particular line, you can use OFFSET clause to tell it where it should start. Default => 0, Min => 0, Max => 10000
-         * @param {string[]} [$params->status] Can be used for filtering transactions by status codes. Caution => You must use this parameter with appropriate transactionMethod and use valid status codes for this method. You can find them below. Example => "status" => [3,7]
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {number} [$params.transactionMethod] Method. Example: 1 to display deposits / 2 to display withdraws. Do not send this parameter in order to receive both deposits and withdraws.
+         * @param {string} [$params.address] Can be used for filtering transactions by specific address or memo.
+         * @param {string[]} [$params.addresses] Can be used for filtering transactions by specific addresses or memos (max: 20).
+         * @param {string} [$params.uniqueId] Can be used for filtering transactions by specific unique id
+         * @param {int} [$params.offset] If you want the request to return entries starting from a particular line, you can use OFFSET clause to tell it where it should start. Default: 0, Min: 0, Max: 10000
+         * @param {string[]} [$params.status] Can be used for filtering transactions by status codes. Caution: You must use this parameter with appropriate transactionMethod and use valid status codes for this method. You can find them below. Example: "status": [3,7]
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3804,7 +4112,7 @@ class whitebit extends Exchange {
          * @param {string} $toCode the currency that you want to buy and convert into
          * @param {float} $amount how much you want to trade in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=conversion-structure conversion structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3838,12 +4146,12 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#convert-confirm
          *
-         * @param {string} $id the $id of the trade that you want to make
+         * @param {string} $id the id of the trade that you want to make
          * @param {string} $fromCode the currency that you want to sell and convert from
          * @param {string} $toCode the currency that you want to buy and convert into
          * @param {float} [$amount] how much you want to trade in units of the from currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=conversion-structure conversion structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=conversion-structure conversion structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3869,15 +4177,15 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#convert-history
          *
-         * @param {string} [$code] the unified currency $code
+         * @param {string} [$code] the unified currency code
          * @param {int} [$since] the earliest time in ms to fetch conversions for
          * @param {int} [$limit] the maximum number of conversion structures to retrieve, default 20, max 200
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->until] the end time in ms
-         * @param {string} [$params->fromTicker] the currency that you sold and converted from
-         * @param {string} [$params->toTicker] the currency that you bought and converted into
-         * @param {string} [$params->quoteId] the quote id of the conversion
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=conversion-structure conversion structures~
+         * @param {string} [$params.until] the end time in ms
+         * @param {string} [$params.fromTicker] the currency that you sold and converted from
+         * @param {string} [$params.toTicker] the currency that you bought and converted into
+         * @param {string} [$params.quoteId] the quote id of the conversion
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=conversion-structure conversion structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3985,16 +4293,16 @@ class whitebit extends Exchange {
 
     public function fetch_position_history(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical $positions
+         * fetches historical positions
          *
-         * @see https://docs.whitebit.com/private/http-trade-v4/#$positions-history
+         * @see https://docs.whitebit.com/private/http-trade-v4/#positions-history
          *
-         * @param {string} $symbol unified contract $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
+         * @param {string} $symbol unified contract symbol
+         * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum amount of records to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->positionId] the id of the requested position
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {int} [$params.positionId] the id of the requested position
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4044,9 +4352,9 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#open-positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4079,13 +4387,13 @@ class whitebit extends Exchange {
 
     public function fetch_position(string $symbol, $params = array()): array {
         /**
-         * fetch $data on a single open contract trade position
+         * fetch data on a single open contract trade position
          *
          * @see https://docs.whitebit.com/private/http-trade-v4/#open-positions
          *
-         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -4202,7 +4510,7 @@ class whitebit extends Exchange {
 
     public function is_fiat(string $currency): bool {
         $fiatCurrencies = $this->safe_list($this->options, 'fiatCurrencies', array());
-        return $this->in_array($currency, $fiatCurrencies);
+        return in_array($currency, $fiatCurrencies, true);
     }
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -4211,12 +4519,12 @@ class whitebit extends Exchange {
          *
          * @see https://docs.whitebit.com/api-reference/market-data/funding-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch (default 100, max 100)
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch (default 100, max 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding rate
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -4234,7 +4542,7 @@ class whitebit extends Exchange {
             'market' => $market['id'],
         );
         if ($since !== null) {
-            $request['startDate'] = (int) round($since / 1000);
+            $request['startDate'] = ((int) round($since / 1000));
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endDate', $request, $paramsPaginate, 0.001);
         if ($limit !== null) {
@@ -4255,7 +4563,7 @@ class whitebit extends Exchange {
         return $this->parse_funding_rate_histories($response, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null): array {
+    public function parse_funding_rate_history(array $info, ?array $market = null): array {
         $marketId = $this->safe_string($info, 'market');
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($info, 'fundingTime');
@@ -4294,11 +4602,15 @@ class whitebit extends Exchange {
         if ($accessibility === 'private') {
             $this->check_required_credentials();
             // whitebit requires each nonce to be greater than the previous one unless nonceWindow is enabled
-            $nonce = (string) $this->incrementing_nonce();
+            $nonce = ((string) $this->incrementing_nonce());
             $secret = $this->encode($this->secret);
             $request = '/' . 'api' . '/' . $version . $pathWithParams;
             list($nonceWindow, $requestParams) = $this->handle_option_bool_and_params($params, 'sign', 'nonceWindow', false);
-            $privateBody = $this->json($this->extend(array( 'request' => $request, 'nonce' => $nonce, 'nonceWindow' => $nonceWindow ), $requestParams));
+            $privateBody = $this->json($this->extend(array(
+                'request' => $request,
+                'nonce' => $nonce,
+                'nonceWindow' => $nonceWindow,
+            ), $requestParams));
             $payload = base64_encode($privateBody);
             $signature = $this->hmac($this->encode($payload), $secret, 'sha512');
             $privateHeaders = array(
@@ -4313,15 +4625,21 @@ class whitebit extends Exchange {
         if ($isPrivate) {
             $requestBody = $privateBody;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => ($isPrivate) ? $privateHeaders : $publicHeaders );
+        $requestHeaders = ($isPrivate) ? $privateHeaders : $publicHeaders;
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($code === 418) || ($code === 429)) {
-            throw new DDoSProtection($this->id . ' ' . (string) $code . ' ' . $reason . ' ' . $body);
+            throw new DDoSProtection($this->id . ' ' . ((string) $code) . ' ' . $reason . ' ' . $body);
         }
         if ($code === 404) {
-            throw new ExchangeError($this->id . ' ' . (string) $code . ' endpoint not found');
+            throw new ExchangeError($this->id . ' ' . ((string) $code) . ' endpoint not found');
         }
         if ($response !== null) {
             // For cases where we have a meaningful status
@@ -4341,7 +4659,7 @@ class whitebit extends Exchange {
                     $errorInfo = $status;
                 } else {
                     $errorObject = $this->safe_dict($response, 'errors', array());
-                    $errorKeys = is_array($errorObject) ? array_keys($errorObject) : array();
+                    $errorKeys = (is_array($errorObject) ? array_keys($errorObject) : array());
                     $errorsLength = count($errorKeys);
                     if ($errorsLength > 0) {
                         $errorKey = $this->safe_string($errorKeys, 0, '');
@@ -4357,16 +4675,20 @@ class whitebit extends Exchange {
             $success = $this->safe_bool($response, 'success', true);
             if (!$success) {
                 $errMsg = $this->safe_dict($response, 'message', array());
-                $errKeys = is_array($errMsg) ? array_keys($errMsg) : array();
+                $errKeys = (is_array($errMsg) ? array_keys($errMsg) : array());
                 $errKeysLength = count($errKeys);
-                $errorInfo = $body;
+                $errorInfo = null;
                 if ($errKeysLength > 0) {
                     $errorKey = $this->safe_string($errKeys, 0, '');
                     $errorMessageArray = $this->safe_list($errMsg, $errorKey, array());
                     $errorInfo = $this->safe_string($errorMessageArray, 0, $body);
                 }
                 $feedback = $this->id . ' ' . $body;
-                $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorInfo, $feedback);
+                if ($errorInfo !== null) {
+                    $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorInfo, $feedback);
+                } else {
+                    $this->throw_exactly_matched_exception($this->exceptions['exact'], $body, $feedback);
+                }
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
                 throw new ExchangeError($feedback);
             }

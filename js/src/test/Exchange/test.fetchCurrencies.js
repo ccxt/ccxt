@@ -30,7 +30,7 @@ async function testFetchCurrencies(exchange, skippedProperties) {
         const skipMajorCurrencyCheck = ('activeMajorCurrencies' in skippedProperties);
         // loop
         for (let i = 0; i < currenciesLength; i++) {
-            const currency = values[i];
+            const currency = exchange.safeDict(values, i, {});
             testCurrency(exchange, skippedProperties, method, currency);
             // detailed check for deposit/withdraw
             const active = exchange.safeBool(currency, 'active');
@@ -60,7 +60,7 @@ function detectCurrencyConflicts(exchange, currencyValues) {
     const keys = Object.keys(currencyValues);
     for (let i = 0; i < keys.length; i++) {
         const key = keys[i];
-        const currency = currencyValues[key];
+        const currency = exchange.safeDict(currencyValues, key, {});
         const code = currency['code'];
         if (!(code in ids)) {
             ids[code] = currency['id'];

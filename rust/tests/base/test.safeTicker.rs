@@ -3,181 +3,89 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 fn preciseEqualStr(mut exchange: ccxt::exchange::Exchange, mut result: Value, mut key: Value, mut expected: Value) -> Value {
-    return ccxt::precise::Precise::stringEq(&exchange.safe_string(result, key, &[]), &expected);
-
-    Value::Null
+    return ccxt::precise::Precise::stringEq(&exchange.safe_string(&result, key.clone(), &[]), &expected);
 }
 pub fn testSafeTicker() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // CASE 1 - by open
-    let mut ticker1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("change".to_string(), Value::Int(1));
-        m
-    });
-    let mut result1: Value = exchange.safe_ticker(ticker1, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("average".into()), Value::Str("5.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("close".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result1, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 2 - by open
-    let mut ticker2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("percentage".to_string(), Value::Int(20));
-        m
-    });
-    let mut result2: Value = exchange.safe_ticker(ticker2, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("change".into()), Value::Str("1.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("average".into()), Value::Str("5.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("close".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result2, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 3 - by close
-    let mut ticker3: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("change".to_string(), Value::Int(1));
-        m
-    });
-    let mut result3: Value = exchange.safe_ticker(ticker3, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("open".into()), Value::Str("5.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("average".into()), Value::Str("5.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result3, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 4 - by close
-    let mut ticker4: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("percentage".to_string(), Value::Int(20));
-        m
-    });
-    let mut result4: Value = exchange.safe_ticker(ticker4, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("open".into()), Value::Str("5.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("change".into()), Value::Str("1.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("average".into()), Value::Str("5.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result4, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 5 - by average
-    let mut ticker5: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("average".to_string(), Value::Float(5.5));
-            m.insert("percentage".to_string(), Value::Int(20));
-        m
-    });
-    let mut result5: Value = exchange.safe_ticker(ticker5, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("open".into()), Value::Str("5.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("change".into()), Value::Str("1.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("close".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result5, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 6
-    let mut ticker6: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("average".to_string(), Value::Float(5.5));
-            m.insert("change".to_string(), Value::Int(1));
-        m
-    });
-    let mut result6: Value = exchange.safe_ticker(ticker6, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("open".into()), Value::Str("5.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("close".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result6, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 7 - by open and close
-    let mut ticker7: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("close".to_string(), Value::Int(6));
-        m
-    });
-    let mut result7: Value = exchange.safe_ticker(ticker7, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("change".into()), Value::Str("1.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("average".into()), Value::Str("5.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result7, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 8 - full ticker
-    let mut ticker8: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("last".to_string(), Value::Int(6));
-            m.insert("high".to_string(), Value::Float(6.5));
-            m.insert("low".to_string(), Value::Float(4.5));
-            m.insert("average".to_string(), Value::Float(5.5));
-            m.insert("bid".to_string(), Value::Float(5.9));
-            m.insert("bidVolume".to_string(), Value::Int(100));
-            m.insert("ask".to_string(), Value::Float(6.1));
-            m.insert("askVolume".to_string(), Value::Int(200));
-            m.insert("change".to_string(), Value::Int(1));
-            m.insert("percentage".to_string(), Value::Int(20));
-            m.insert("vwap".to_string(), Value::Float(5.75));
-            m.insert("baseVolume".to_string(), Value::Int(1000));
-            m.insert("quoteVolume".to_string(), Value::Int(5750));
-            m.insert("previousClose".to_string(), Value::Float(4.9));
-            m.insert("indexPrice".to_string(), Value::Float(5.8));
-            m.insert("markPrice".to_string(), Value::Float(5.9));
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    let mut result8: Value = exchange.safe_ticker(ticker8, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("open".into()), Value::Str("5.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("high".into()), Value::Str("6.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("low".into()), Value::Str("4.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("close".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("last".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("change".into()), Value::Str("1.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("average".into()), Value::Str("5.5".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("bid".into()), Value::Str("5.9".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("bidVolume".into()), Value::Str("100.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("ask".into()), Value::Str("6.1".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("askVolume".into()), Value::Str("200.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("vwap".into()), Value::Str("5.75".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("baseVolume".into()), Value::Str("1000.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("quoteVolume".into()), Value::Str("5750.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("previousClose".into()), Value::Str("4.9".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("indexPrice".into()), Value::Str("5.8".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("markPrice".into()), Value::Str("5.9".into())))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(result8.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null) != Value::Null))));
-    // CASE 9 - flat day, a legitimate zero change must be preserved, see https://github.com/ccxt/ccxt/issues/25971
-    let mut ticker9: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(6));
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("last".to_string(), Value::Int(6));
-            m.insert("change".to_string(), Value::Int(0));
-            m.insert("percentage".to_string(), Value::Int(0));
-        m
-    });
-    let mut result9: Value = exchange.safe_ticker(ticker9, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("change".into()), Value::Str("0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("percentage".into()), Value::Str("0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("open".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result9, Value::Str("last".into()), Value::Str("6.0".into())))));
-    // CASE 10 - by open and average, the pair that derives close from average
-    let mut ticker10: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("average".to_string(), Value::Float(5.5));
-        m
-    });
-    let mut result10: Value = exchange.safe_ticker(ticker10, None);
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("close".into()), Value::Str("6.0".into())))));
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("last".into()), Value::Str("6.0".into())))));
-    // the supplied average must survive untouched, and this path deliberately
-    // leaves change and percentage underived - pin that boundary
-    assert!(ccxt::runtime::is_true(&(preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("average".into()), Value::Str("5.5".into())))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(result10.as_map().and_then(|__m| __m.get("change")).cloned().unwrap_or(Value::Null) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(result10.as_map().and_then(|__m| __m.get("percentage")).cloned().unwrap_or(Value::Null) == Value::Null))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut ticker1 = Value::Map(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("change".to_string(), Value::Int(1i64))]));
+    let mut result1 = Value::Dict(exchange.safe_ticker(ticker1.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("percentage".into()), Value::Str("20.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("average".into()), Value::Str("5.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("close".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker2 = Value::Map(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("percentage".to_string(), Value::Int(20i64))]));
+    let mut result2 = Value::Dict(exchange.safe_ticker(ticker2.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("change".into()), Value::Str("1.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("average".into()), Value::Str("5.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("close".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker3 = Value::Map(indexmap::IndexMap::from([("close".to_string(), Value::Int(6i64)), ("change".to_string(), Value::Int(1i64))]));
+    let mut result3 = Value::Dict(exchange.safe_ticker(ticker3.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("open".into()), Value::Str("5.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("percentage".into()), Value::Str("20.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("average".into()), Value::Str("5.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker4 = Value::Map(indexmap::IndexMap::from([("close".to_string(), Value::Int(6i64)), ("percentage".to_string(), Value::Int(20i64))]));
+    let mut result4 = Value::Dict(exchange.safe_ticker(ticker4.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("open".into()), Value::Str("5.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("change".into()), Value::Str("1.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("average".into()), Value::Str("5.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker5 = Value::Map(indexmap::IndexMap::from([("average".to_string(), Value::Float(5.5f64)), ("percentage".to_string(), Value::Int(20i64))]));
+    let mut result5 = Value::Dict(exchange.safe_ticker(ticker5.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("open".into()), Value::Str("5.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("change".into()), Value::Str("1.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("close".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker6 = Value::Map(indexmap::IndexMap::from([("average".to_string(), Value::Float(5.5f64)), ("change".to_string(), Value::Int(1i64))]));
+    let mut result6 = Value::Dict(exchange.safe_ticker(ticker6.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("open".into()), Value::Str("5.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("percentage".into()), Value::Str("20.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("close".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker7 = Value::Map(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("close".to_string(), Value::Int(6i64))]));
+    let mut result7 = Value::Dict(exchange.safe_ticker(ticker7.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("change".into()), Value::Str("1.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("percentage".into()), Value::Str("20.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("average".into()), Value::Str("5.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker8 = Value::Map(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("close".to_string(), Value::Int(6i64)), ("last".to_string(), Value::Int(6i64)), ("high".to_string(), Value::Float(6.5f64)), ("low".to_string(), Value::Float(4.5f64)), ("average".to_string(), Value::Float(5.5f64)), ("bid".to_string(), Value::Float(5.9f64)), ("bidVolume".to_string(), Value::Int(100i64)), ("ask".to_string(), Value::Float(6.1f64)), ("askVolume".to_string(), Value::Int(200i64)), ("change".to_string(), Value::Int(1i64)), ("percentage".to_string(), Value::Int(20i64)), ("vwap".to_string(), Value::Float(5.75f64)), ("baseVolume".to_string(), Value::Int(1000i64)), ("quoteVolume".to_string(), Value::Int(5750i64)), ("previousClose".to_string(), Value::Float(4.9f64)), ("indexPrice".to_string(), Value::Float(5.8f64)), ("markPrice".to_string(), Value::Float(5.9f64)), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
+    let mut result8 = Value::Dict(exchange.safe_ticker(ticker8.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("open".into()), Value::Str("5.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("high".into()), Value::Str("6.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("low".into()), Value::Str("4.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("close".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("change".into()), Value::Str("1.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("percentage".into()), Value::Str("20.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("average".into()), Value::Str("5.5".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("bid".into()), Value::Str("5.9".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("bidVolume".into()), Value::Str("100.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("ask".into()), Value::Str("6.1".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("askVolume".into()), Value::Str("200.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("vwap".into()), Value::Str("5.75".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("baseVolume".into()), Value::Str("1000.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("quoteVolume".into()), Value::Str("5750.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("previousClose".into()), Value::Str("4.9".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("indexPrice".into()), Value::Str("5.8".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("markPrice".into()), Value::Str("5.9".into()))));
+    assert!((result8.key_read("info") != Value::Null));
+    let mut ticker9 = Value::Map(indexmap::IndexMap::from([("open".to_string(), Value::Int(6i64)), ("close".to_string(), Value::Int(6i64)), ("last".to_string(), Value::Int(6i64)), ("change".to_string(), Value::Int(0i64)), ("percentage".to_string(), Value::Int(0i64))]));
+    let mut result9 = Value::Dict(exchange.safe_ticker(ticker9.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("change".into()), Value::Str("0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("percentage".into()), Value::Str("0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("open".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    let mut ticker10 = Value::Map(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("average".to_string(), Value::Float(5.5f64))]));
+    let mut result10 = Value::Dict(exchange.safe_ticker(ticker10.clone(), None));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("close".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("last".into()), Value::Str("6.0".into()))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("average".into()), Value::Str("5.5".into()))));
+    assert!((result10.key_read("change") == Value::Null));
+    assert!((result10.key_read("percentage") == Value::Null));
 }

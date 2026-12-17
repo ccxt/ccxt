@@ -47,7 +47,24 @@ function test_ticker($exchange, $skipped_properties, $method, $entry, $symbol) {
         'quoteVolume' => $exchange->parse_number('1.234'),
     );
     // todo: atm, many exchanges fail, so temporarily decrease stict mode
-    $empty_allowed_for = ['timestamp', 'datetime', 'open', 'high', 'low', 'close', 'last', 'baseVolume', 'quoteVolume', 'previousClose', 'bidVolume', 'askVolume', 'vwap', 'change', 'percentage', 'average'];
+    $empty_allowed_for = array(
+        'timestamp',
+        'datetime',
+        'open',
+        'high',
+        'low',
+        'close',
+        'last',
+        'baseVolume',
+        'quoteVolume',
+        'previousClose',
+        'bidVolume',
+        'askVolume',
+        'vwap',
+        'change',
+        'percentage',
+        'average',
+    );
     // trick csharp-transpiler for string
     if (!(str_contains(((string) $method), 'BidsAsks'))) {
         $empty_allowed_for[] = 'bid';
@@ -62,7 +79,7 @@ function test_ticker($exchange, $skipped_properties, $method, $entry, $symbol) {
     $is_fetch_ticker_called = $method === 'fetchTicker';
     $symbol_for_market = ($symbol !== null) ? $symbol : $exchange->safe_string($entry, 'symbol');
     if ($symbol_for_market !== null) {
-        if (($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol_for_market, $exchange->markets))) {
+        if (($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol_for_market ?? '', $exchange->markets))) {
             $market = $exchange->market($symbol_for_market);
         } else {
             $is_unrecognized_symbol = true;
@@ -80,7 +97,7 @@ function test_ticker($exchange, $skipped_properties, $method, $entry, $symbol) {
         }
     }
     // only check "above zero" values if exchange is not supposed to have exotic index markets
-    $is_standard_market = ($market !== null && $exchange->in_array($market['type'], ['spot', 'swap', 'future', 'option']));
+    $is_standard_market = ($market !== null && $exchange->in_array($market['type'], array('spot', 'swap', 'future', 'option')));
     $values_should_be_positive = $is_standard_market; // || (market === undefined) atm, no check for index markets
     if ($values_should_be_positive && !(is_array($skipped_properties) && array_key_exists('positiveValues', $skipped_properties))) {
         assert_greater($exchange, $skipped_properties, $method, $entry, 'open', '0');
@@ -263,7 +280,15 @@ function test_ticker($exchange, $skipped_properties, $method, $entry, $symbol) {
         //
         // change
         //
-        $approx_value = $exchange->safe_string_n($entry, ['open', 'close', 'average', 'bid', 'ask', 'vwap', 'previousClose']);
+        $approx_value = $exchange->safe_string_n($entry, array(
+            'open',
+            'close',
+            'average',
+            'bid',
+            'ask',
+            'vwap',
+            'previousClose',
+        ));
         if ($change !== null) {
             // - should be above -price and (for non-options) below +price*maxIncrease
             assert(Precise::string_ge($change, Precise::string_neg($approx_value)), 'change should be above -price ' . $log_text);

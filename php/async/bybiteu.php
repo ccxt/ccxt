@@ -13,7 +13,7 @@ class bybiteu extends bybit {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bybiteu',
             'name' => 'Bybit EU',
-            'countries' => array( 'EU' ), // European Union
+            'countries' => array('EU'),
             'version' => 'v5',
             'rateLimit' => 20,
             'hostname' => 'bybit.eu',
@@ -63,7 +63,7 @@ class bybiteu extends bybit {
                 'mica' => true,
                 'defaultType' => 'spot',
                 'fetchMarkets' => array(
-                    'types' => array( 'spot' ),
+                    'types' => array('spot'),
                 ),
             ),
         ));

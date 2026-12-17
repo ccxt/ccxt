@@ -3,39 +3,34 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchBalance(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method: Value = Value::Str("watchBalance".into());
-    let mut now: i64 = exchange.milliseconds();
-    let mut ends: i64 = (now + 15000);
-    while now < ends {
-        let mut response: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        let mut success: bool = true;
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    let mut method = Value::Str("watchBalance".into());
+    let mut now = Value::Int(exchange.milliseconds());
+    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
+    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
+        let mut response = Value::Map(indexmap::IndexMap::new());
+        let mut success = Value::Bool(true);
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_balance", vec![]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", e);
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
+                panic!("{}", Value::from(e.clone()));
             }
-            now = exchange.milliseconds();
-            // continue;
-            success = false;
+            now = Value::Int(exchange.milliseconds());
+            success = Value::Bool(false);
         }
-        if !success {
+        if !(crate::test_helpers::Truthy::truthy(&success.clone())) {
             continue;
         }
-        testBalance(exchange.clone(), skippedProperties.clone(), method.clone(), response);
-        now = exchange.milliseconds();
+        testBalance(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone());
+        now = Value::Int(exchange.milliseconds());
     }
-
     Value::Null
 }

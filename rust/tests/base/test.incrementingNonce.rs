@@ -3,24 +3,17 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIncrementingNonce() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // seed lastNonce above the current clock so two successive calls land in the same
-    // tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
-    let mut seed: Value = Value::Int(9999999999999);
-    add_element_to_object(&mut exchange.options, &Value::Str("lastNonce".into()), seed.clone());
-    let mut first: i64 = exchange.incrementing_nonce();
-    let mut second: i64 = exchange.incrementing_nonce();
-    assert!(ccxt::runtime::is_true(&(((first as f64) > seed.as_f64().unwrap_or(f64::NAN)))));
-    assert!(ccxt::runtime::is_true(&((second == ((first + 1))))));
-    assert!(ccxt::runtime::is_true(&((second > first))));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut seed = 9999999999999i64;
+    { let __v = Value::Int(seed); std::sync::Arc::make_mut(&mut exchange.options).insert(Value::Str("lastNonce".into()).to_string(), __v); };
+    let mut first = exchange.incrementing_nonce();
+    let mut second = exchange.incrementing_nonce();
+    assert!((first > seed));
+    assert!((Value::Int(second) == Value::Int((first + 1i64))));
+    assert!((second > first));
 }

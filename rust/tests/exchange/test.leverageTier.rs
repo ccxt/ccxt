@@ -3,32 +3,18 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub fn testLeverageTier(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("tier".to_string(), exchange.parse_number(Value::Str("1".into()), &[]));
-            m.insert("minNotional".to_string(), exchange.parse_number(Value::Str("0".into()), &[]));
-            m.insert("maxNotional".to_string(), exchange.parse_number(Value::Str("5000".into()), &[]));
-            m.insert("maintenanceMarginRate".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[]));
-            m.insert("maxLeverage".to_string(), exchange.parse_number(Value::Str("25".into()), &[]));
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("maintenanceMarginRate".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
-    //
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("tier".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("minNotional".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maxNotional".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maxLeverage".into()).clone(), Value::Str("1".into()).clone()]);
-    crate::tests_support::shared::assert_less_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maintenanceMarginRate".into()).clone(), Value::Str("1".into()).clone()]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("tier".to_string(), exchange.parse_number(Value::Str("1".into()), &[])), ("minNotional".to_string(), exchange.parse_number(Value::Str("0".into()), &[])), ("maxNotional".to_string(), exchange.parse_number(Value::Str("5000".into()), &[])), ("maintenanceMarginRate".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[])), ("maxLeverage".to_string(), exchange.parse_number(Value::Str("25".into()), &[])), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
+    let mut emptyAllowedFor = vec![Value::Str("maintenanceMarginRate".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("tier".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("minNotional".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maxNotional".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maxLeverage".into()), Value::Str("1".into())]);
+    crate::tests_support::shared::assert_less_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maintenanceMarginRate".into()), Value::Str("1".into())]);
 }

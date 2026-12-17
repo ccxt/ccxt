@@ -3,7 +3,7 @@ namespace ccxt;
 using dict = Dictionary<string, object>;
 public partial class BaseExchange
 {
-    public Int64 floorDiv(Int64 value, Int64 divisor)
+    private Int64 floorDiv(Int64 value, Int64 divisor)
     {
         var quotient = value / divisor;
         var remainder = value % divisor;

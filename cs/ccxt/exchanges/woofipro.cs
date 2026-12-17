@@ -7,768 +7,7 @@ public partial class woofipro : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "woofipro" },
-            { "name", "WOOFI PRO" },
-            { "countries", new List<object>() {"KY"} },
-            { "rateLimit", 100 },
-            { "version", "v1" },
-            { "certified", true },
-            { "pro", true },
-            { "dex", true },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", false },
-                { "margin", false },
-                { "swap", true },
-                { "future", false },
-                { "option", false },
-                { "addMargin", true },
-                { "borrowCrossMargin", false },
-                { "borrowIsolatedMargin", false },
-                { "borrowMargin", false },
-                { "cancelAllOrders", true },
-                { "cancelOrder", true },
-                { "cancelOrders", true },
-                { "cancelWithdraw", false },
-                { "closeAllPositions", false },
-                { "closePosition", false },
-                { "createConvertTrade", false },
-                { "createDepositAddress", false },
-                { "createMarketBuyOrderWithCost", false },
-                { "createMarketOrder", false },
-                { "createMarketOrderWithCost", false },
-                { "createMarketSellOrderWithCost", false },
-                { "createOrder", true },
-                { "createOrders", true },
-                { "createOrderWithTakeProfitAndStopLoss", true },
-                { "createReduceOnlyOrder", true },
-                { "createStopLimitOrder", false },
-                { "createStopLossOrder", true },
-                { "createStopMarketOrder", false },
-                { "createStopOrder", false },
-                { "createTakeProfitOrder", true },
-                { "createTrailingAmountOrder", false },
-                { "createTrailingPercentOrder", false },
-                { "createTriggerOrder", true },
-                { "editOrder", true },
-                { "fetchAccounts", false },
-                { "fetchAllGreeks", false },
-                { "fetchBalance", true },
-                { "fetchBorrowInterest", false },
-                { "fetchBorrowRate", false },
-                { "fetchBorrowRateHistories", false },
-                { "fetchBorrowRateHistory", false },
-                { "fetchBorrowRates", false },
-                { "fetchBorrowRatesPerSymbol", false },
-                { "fetchCanceledOrders", false },
-                { "fetchClosedOrder", false },
-                { "fetchClosedOrders", true },
-                { "fetchConvertCurrencies", false },
-                { "fetchConvertQuote", false },
-                { "fetchCrossBorrowRate", false },
-                { "fetchCrossBorrowRates", false },
-                { "fetchCurrencies", true },
-                { "fetchDepositAddress", false },
-                { "fetchDeposits", true },
-                { "fetchDepositsWithdrawals", true },
-                { "fetchFundingHistory", true },
-                { "fetchFundingInterval", true },
-                { "fetchFundingIntervals", false },
-                { "fetchFundingRate", true },
-                { "fetchFundingRateHistory", true },
-                { "fetchFundingRates", true },
-                { "fetchGreeks", false },
-                { "fetchIndexOHLCV", false },
-                { "fetchIsolatedBorrowRate", false },
-                { "fetchIsolatedBorrowRates", false },
-                { "fetchLedger", true },
-                { "fetchLeverage", true },
-                { "fetchMarginAdjustmentHistory", false },
-                { "fetchMarginMode", true },
-                { "fetchMarginModes", true },
-                { "fetchMarkets", true },
-                { "fetchMarkOHLCV", false },
-                { "fetchMyTrades", true },
-                { "fetchOHLCV", true },
-                { "fetchOpenInterest", true },
-                { "fetchOpenInterestHistory", false },
-                { "fetchOpenInterests", true },
-                { "fetchOpenOrder", false },
-                { "fetchOpenOrders", true },
-                { "fetchOption", false },
-                { "fetchOptionChain", false },
-                { "fetchOrder", true },
-                { "fetchOrderBook", true },
-                { "fetchOrders", true },
-                { "fetchOrderTrades", true },
-                { "fetchPosition", true },
-                { "fetchPositionMode", false },
-                { "fetchPositions", true },
-                { "fetchPremiumIndexOHLCV", false },
-                { "fetchStatus", true },
-                { "fetchTicker", true },
-                { "fetchTickers", true },
-                { "fetchTime", true },
-                { "fetchTrades", true },
-                { "fetchTradingFee", false },
-                { "fetchTradingFees", true },
-                { "fetchTransactions", "emulated" },
-                { "fetchTransfers", false },
-                { "fetchVolatilityHistory", false },
-                { "fetchWithdrawals", true },
-                { "reduceMargin", true },
-                { "repayCrossMargin", false },
-                { "repayIsolatedMargin", false },
-                { "setLeverage", true },
-                { "setMargin", false },
-                { "setMarginMode", true },
-                { "setPositionMode", false },
-                { "transfer", false },
-                { "withdraw", true },
-            } },
-            { "timeframes", new Dictionary<string, object>() {
-                { "1m", "1m" },
-                { "5m", "5m" },
-                { "15m", "15m" },
-                { "30m", "30m" },
-                { "1h", "1h" },
-                { "4h", "4h" },
-                { "12h", "12h" },
-                { "1d", "1d" },
-                { "1w", "1w" },
-                { "1M", "1mon" },
-                { "1y", "1y" },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/9ba21b8a-a9c7-4770-b7f1-ce3bcbde68c1" },
-                { "api", new Dictionary<string, object>() {
-                    { "public", "https://api-evm.orderly.org" },
-                    { "private", "https://api-evm.orderly.org" },
-                } },
-                { "test", new Dictionary<string, object>() {
-                    { "public", "https://testnet-api-evm.orderly.org" },
-                    { "private", "https://testnet-api-evm.orderly.org" },
-                } },
-                { "www", "https://dex.woo.org" },
-                { "doc", new List<object>() {"https://orderly.network/docs/build-on-omnichain/building-on-omnichain"} },
-                { "fees", new List<object>() {"https://dex.woo.org/en/orderly"} },
-                { "referral", new Dictionary<string, object>() {
-                    { "url", "https://dex.woo.org/en/trade?ref=CCXT" },
-                    { "discount", 0.05 },
-                } },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "v1", new Dictionary<string, object>() {
-                    { "public", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "public/volume/stats", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/broker/name", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/chain_info/{broker_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/system_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/vault_balance", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/insurancefund", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/chain_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "faucet/usdc", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/account", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "get_account", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "registration_nonce", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "get_orderly_key", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/liquidation", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/liquidated_positions", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/config", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/campaign/ranking", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "public/campaign/stats", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "public/campaign/user", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "public/campaign/stats/details", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "public/campaigns", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "public/points/leaderboard", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/points", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/points/epoch", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/points/epoch_dates", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/points/rankings", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/points/stages", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/referral/check_ref_code", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/referral/verify_ref_code", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/admin_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/referee_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/referee_rebate_summary", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/referee_history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/referral_history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/rebate_summary", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/distribution_history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "tv/config", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "tv/history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "tv/symbol_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "tv/kline_history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/funding_rate_history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/funding_rate/{symbol}", new Dictionary<string, object>() {
-                                { "cost", 0.33 },
-                            } },
-                            { "public/funding_rates", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/info/{symbol}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/market_trades", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/token", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/futures", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "public/futures/{symbol}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "staking/valor2/batch_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "staking/valor2/pool_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "staking/valor2/revenue_buyback", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "post", new Dictionary<string, object>() {
-                            { "register_account", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                    { "private", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "client/key_info", new Dictionary<string, object>() {
-                                { "cost", 6 },
-                            } },
-                            { "client/orderly_key_ip_restriction", new Dictionary<string, object>() {
-                                { "cost", 6 },
-                            } },
-                            { "order/{oid}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/order/{client_order_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "algo/order/{oid}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "algo/client/order/{client_order_id}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "algo/orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "trade/{tid}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "trades", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "order/{oid}/trades", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/liquidator_liquidations", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "liquidations", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "asset/history", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "client/holding", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "withdraw_nonce", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "settle_nonce", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "transfer_nonce", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "pnl_settlement/history", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "volume/user/daily", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "volume/user/stats", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "client/statistics", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "client/info", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "client/statistics/daily", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "positions", new Dictionary<string, object>() {
-                                { "cost", 3.33 },
-                            } },
-                            { "position/{symbol}", new Dictionary<string, object>() {
-                                { "cost", 3.33 },
-                            } },
-                            { "funding_fee/history", new Dictionary<string, object>() {
-                                { "cost", 30 },
-                            } },
-                            { "notification/inbox/notifications", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "notification/inbox/unread", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "volume/broker/daily", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "broker/fee_rate/default", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "broker/user_info", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "broker/daily_fee_revenue", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "orderbook/{symbol}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "kline", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/margin_modes", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/leverages", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/points/user_statistics", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "staking/valor2/redeem", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/admin", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/admin/info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/admin/referee_list", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/admin/summary", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/max_rebate_rate", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/rebate_info", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/referee_list", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/statistics", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "referral/multi_level/volume_prerequisite", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "post", new Dictionary<string, object>() {
-                            { "orderly_key", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/set_orderly_key_ip_restriction", new Dictionary<string, object>() {
-                                { "cost", 6 },
-                            } },
-                            { "client/reset_orderly_key_ip_restriction", new Dictionary<string, object>() {
-                                { "cost", 6 },
-                            } },
-                            { "order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "batch-order", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "algo/order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "liquidation", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "claim_insurance_fund", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "withdraw_request", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "settle_pnl", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "notification/inbox/mark_read", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "notification/inbox/mark_read_all", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "client/leverage", new Dictionary<string, object>() {
-                                { "cost", 120 },
-                            } },
-                            { "client/leverages", new Dictionary<string, object>() {
-                                { "cost", 120 },
-                            } },
-                            { "client/margin_mode", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "position_margin", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/maintenance_config", new Dictionary<string, object>() {
-                                { "cost", 60 },
-                            } },
-                            { "delegate_signer", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "delegate_orderly_key", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "delegate_settle_pnl", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "delegate_withdraw_request", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "broker/fee_rate/set", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "broker/fee_rate/set_default", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "broker/fee_rate/default", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/create", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/update", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/bind", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/edit_split", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/edit_referee_description", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/admin", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/admin/create/affiliate", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/admin/reset/affiliate", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/admin/update", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/admin/update/affiliate", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/claim_code", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/rebate_rate/set_default", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                            { "referral/multi_level/rebate_rate/update", new Dictionary<string, object>() {
-                                { "cost", 10 },
-                            } },
-                        } },
-                        { "put", new Dictionary<string, object>() {
-                            { "order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "algo/order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "delete", new Dictionary<string, object>() {
-                            { "order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "algo/order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "algo/client/order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "algo/orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "batch-order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "client/batch-order", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                } },
-                { "v2", new Dictionary<string, object>() {
-                    { "private", new Dictionary<string, object>() {
-                        { "post", new Dictionary<string, object>() {
-                            { "internal_transfer", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                    } },
-                } },
-            } },
-            { "requiredCredentials", new Dictionary<string, object>() {
-                { "apiKey", true },
-                { "secret", true },
-                { "accountId", true },
-                { "privateKey", false },
-            } },
-            { "fees", new Dictionary<string, object>() {
-                { "trading", new Dictionary<string, object>() {
-                    { "tierBased", true },
-                    { "percentage", true },
-                    { "maker", this.parseNumber("0.0002") },
-                    { "taker", this.parseNumber("0.0005") },
-                } },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "sandboxMode", false },
-                { "brokerId", "CCXT" },
-                { "verifyingContractAddress", "0x6F7a338F2aA472838dEFD3283eB360d4Dff5D203" },
-            } },
-            { "features", new Dictionary<string, object>() {
-                { "default", new Dictionary<string, object>() {
-                    { "sandbox", true },
-                    { "createOrder", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "triggerPrice", true },
-                        { "triggerPriceType", null },
-                        { "triggerDirection", false },
-                        { "stopLossPrice", false },
-                        { "takeProfitPrice", false },
-                        { "attachedStopLossTakeProfit", null },
-                        { "timeInForce", new Dictionary<string, object>() {
-                            { "IOC", true },
-                            { "FOK", true },
-                            { "PO", true },
-                            { "GTD", false },
-                        } },
-                        { "hedged", false },
-                        { "trailing", true },
-                        { "leverage", true },
-                        { "marketBuyByCost", false },
-                        { "marketBuyRequiresPrice", false },
-                        { "selfTradePrevention", false },
-                        { "iceberg", true },
-                    } },
-                    { "createOrders", new Dictionary<string, object>() {
-                        { "max", 10 },
-                    } },
-                    { "fetchMyTrades", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 500 },
-                        { "daysBack", null },
-                        { "untilDays", 100000 },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOrder", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "trigger", true },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOpenOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 500 },
-                        { "trigger", true },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOrders", null },
-                    { "fetchClosedOrders", new Dictionary<string, object>() {
-                        { "marginMode", false },
-                        { "limit", 500 },
-                        { "daysBack", null },
-                        { "daysBackCanceled", null },
-                        { "untilDays", 100000 },
-                        { "trigger", true },
-                        { "trailing", false },
-                        { "symbolRequired", false },
-                    } },
-                    { "fetchOHLCV", new Dictionary<string, object>() {
-                        { "limit", 1000 },
-                    } },
-                } },
-                { "spot", new Dictionary<string, object>() {
-                    { "extends", "default" },
-                } },
-                { "forDerivatives", new Dictionary<string, object>() {
-                    { "extends", "default" },
-                    { "createOrder", new Dictionary<string, object>() {
-                        { "triggerPriceType", null },
-                        { "attachedStopLossTakeProfit", new Dictionary<string, object>() {
-                            { "triggerPriceType", null },
-                            { "price", false },
-                        } },
-                    } },
-                } },
-                { "swap", new Dictionary<string, object>() {
-                    { "linear", new Dictionary<string, object>() {
-                        { "extends", "forDerivatives" },
-                    } },
-                    { "inverse", null },
-                } },
-                { "future", new Dictionary<string, object>() {
-                    { "linear", null },
-                    { "inverse", null },
-                } },
-            } },
-            { "commonCurrencies", new Dictionary<string, object>() {} },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {
-                    { "-1000", typeof(ExchangeError) },
-                    { "-1001", typeof(AuthenticationError) },
-                    { "-1002", typeof(AuthenticationError) },
-                    { "-1003", typeof(RateLimitExceeded) },
-                    { "-1004", typeof(BadRequest) },
-                    { "-1005", typeof(BadRequest) },
-                    { "-1006", typeof(InvalidOrder) },
-                    { "-1007", typeof(BadRequest) },
-                    { "-1008", typeof(InvalidOrder) },
-                    { "-1009", typeof(InsufficientFunds) },
-                    { "-1011", typeof(NetworkError) },
-                    { "-1012", typeof(BadRequest) },
-                    { "-1101", typeof(InsufficientFunds) },
-                    { "-1102", typeof(InvalidOrder) },
-                    { "-1103", typeof(InvalidOrder) },
-                    { "-1104", typeof(InvalidOrder) },
-                    { "-1105", typeof(InvalidOrder) },
-                    { "-1201", typeof(BadRequest) },
-                    { "-1202", typeof(BadRequest) },
-                    { "29", typeof(BadRequest) },
-                    { "9", typeof(AuthenticationError) },
-                    { "3", typeof(AuthenticationError) },
-                    { "2", typeof(BadRequest) },
-                    { "15", typeof(BadRequest) },
-                } },
-                { "broad", new Dictionary<string, object>() {} },
-            } },
-            { "precisionMode", TICK_SIZE },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "woofipro" }, { "name", "WOOFI PRO" }, { "countries", new List<object>() { "KY" } }, { "rateLimit", 100 }, { "version", "v1" }, { "certified", true }, { "pro", true }, { "dex", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", true }, { "borrowCrossMargin", false }, { "borrowIsolatedMargin", false }, { "borrowMargin", false }, { "cancelAllOrders", true }, { "cancelOrder", true }, { "cancelOrders", true }, { "cancelWithdraw", false }, { "closeAllPositions", false }, { "closePosition", false }, { "createConvertTrade", false }, { "createDepositAddress", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketOrder", false }, { "createMarketOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", true }, { "createOrderWithTakeProfitAndStopLoss", true }, { "createReduceOnlyOrder", true }, { "createStopLimitOrder", false }, { "createStopLossOrder", true }, { "createStopMarketOrder", false }, { "createStopOrder", false }, { "createTakeProfitOrder", true }, { "createTrailingAmountOrder", false }, { "createTrailingPercentOrder", false }, { "createTriggerOrder", true }, { "editOrder", true }, { "fetchAccounts", false }, { "fetchAllGreeks", false }, { "fetchBalance", true }, { "fetchBorrowInterest", false }, { "fetchBorrowRate", false }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchBorrowRates", false }, { "fetchBorrowRatesPerSymbol", false }, { "fetchCanceledOrders", false }, { "fetchClosedOrder", false }, { "fetchClosedOrders", true }, { "fetchConvertCurrencies", false }, { "fetchConvertQuote", false }, { "fetchCrossBorrowRate", false }, { "fetchCrossBorrowRates", false }, { "fetchCurrencies", true }, { "fetchDepositAddress", false }, { "fetchDeposits", true }, { "fetchDepositsWithdrawals", true }, { "fetchFundingHistory", true }, { "fetchFundingInterval", true }, { "fetchFundingIntervals", false }, { "fetchFundingRate", true }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", true }, { "fetchGreeks", false }, { "fetchIndexOHLCV", false }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchLedger", true }, { "fetchLeverage", true }, { "fetchMarginAdjustmentHistory", false }, { "fetchMarginMode", true }, { "fetchMarginModes", true }, { "fetchMarkets", true }, { "fetchMarkOHLCV", false }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", true }, { "fetchOpenInterestHistory", false }, { "fetchOpenInterests", true }, { "fetchOpenOrder", false }, { "fetchOpenOrders", true }, { "fetchOption", false }, { "fetchOptionChain", false }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrders", true }, { "fetchOrderTrades", true }, { "fetchPosition", true }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", true }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTime", true }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", true }, { "fetchTransactions", "emulated" }, { "fetchTransfers", false }, { "fetchVolatilityHistory", false }, { "fetchWithdrawals", true }, { "reduceMargin", true }, { "repayCrossMargin", false }, { "repayIsolatedMargin", false }, { "setLeverage", true }, { "setMargin", false }, { "setMarginMode", true }, { "setPositionMode", false }, { "transfer", false }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1h" }, { "4h", "4h" }, { "12h", "12h" }, { "1d", "1d" }, { "1w", "1w" }, { "1M", "1mon" }, { "1y", "1y" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/9ba21b8a-a9c7-4770-b7f1-ce3bcbde68c1" }, { "api", new Dictionary<string, object>() { { "public", "https://api-evm.orderly.org" }, { "private", "https://api-evm.orderly.org" } } }, { "test", new Dictionary<string, object>() { { "public", "https://testnet-api-evm.orderly.org" }, { "private", "https://testnet-api-evm.orderly.org" } } }, { "www", "https://dex.woo.org" }, { "doc", new List<object>() { "https://orderly.network/docs/build-on-omnichain/building-on-omnichain" } }, { "fees", new List<object>() { "https://dex.woo.org/en/orderly" } }, { "referral", new Dictionary<string, object>() { { "url", "https://dex.woo.org/en/trade?ref=CCXT" }, { "discount", 0.05 } } } } }, { "api", new Dictionary<string, object>() { { "v1", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "public/volume/stats", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/broker/name", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/chain_info/{broker_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/system_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/vault_balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/insurancefund", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/chain_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "faucet/usdc", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/account", new Dictionary<string, object>() { { "cost", 1 } } }, { "get_account", new Dictionary<string, object>() { { "cost", 1 } } }, { "registration_nonce", new Dictionary<string, object>() { { "cost", 1 } } }, { "get_orderly_key", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/liquidation", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/liquidated_positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/config", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/campaign/ranking", new Dictionary<string, object>() { { "cost", 10 } } }, { "public/campaign/stats", new Dictionary<string, object>() { { "cost", 10 } } }, { "public/campaign/user", new Dictionary<string, object>() { { "cost", 10 } } }, { "public/campaign/stats/details", new Dictionary<string, object>() { { "cost", 10 } } }, { "public/campaigns", new Dictionary<string, object>() { { "cost", 10 } } }, { "public/points/leaderboard", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/points", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/points/epoch", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/points/epoch_dates", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/points/rankings", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/points/stages", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/referral/check_ref_code", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/referral/verify_ref_code", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/admin_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/referee_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/referee_rebate_summary", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/referee_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/referral_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/rebate_summary", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/distribution_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "tv/config", new Dictionary<string, object>() { { "cost", 1 } } }, { "tv/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "tv/symbol_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "tv/kline_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/funding_rate_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/funding_rate/{symbol}", new Dictionary<string, object>() { { "cost", 0.33 } } }, { "public/funding_rates", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/info/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/market_trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/token", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/futures", new Dictionary<string, object>() { { "cost", 1 } } }, { "public/futures/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "staking/valor2/batch_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "staking/valor2/pool_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "staking/valor2/revenue_buyback", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "register_account", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "client/key_info", new Dictionary<string, object>() { { "cost", 6 } } }, { "client/orderly_key_ip_restriction", new Dictionary<string, object>() { { "cost", 6 } } }, { "order/{oid}", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/order/{client_order_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "algo/order/{oid}", new Dictionary<string, object>() { { "cost", 1 } } }, { "algo/client/order/{client_order_id}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "algo/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/{tid}", new Dictionary<string, object>() { { "cost", 1 } } }, { "trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "order/{oid}/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/liquidator_liquidations", new Dictionary<string, object>() { { "cost", 1 } } }, { "liquidations", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/history", new Dictionary<string, object>() { { "cost", 60 } } }, { "client/holding", new Dictionary<string, object>() { { "cost", 1 } } }, { "withdraw_nonce", new Dictionary<string, object>() { { "cost", 1 } } }, { "settle_nonce", new Dictionary<string, object>() { { "cost", 1 } } }, { "transfer_nonce", new Dictionary<string, object>() { { "cost", 1 } } }, { "pnl_settlement/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "volume/user/daily", new Dictionary<string, object>() { { "cost", 60 } } }, { "volume/user/stats", new Dictionary<string, object>() { { "cost", 60 } } }, { "client/statistics", new Dictionary<string, object>() { { "cost", 60 } } }, { "client/info", new Dictionary<string, object>() { { "cost", 60 } } }, { "client/statistics/daily", new Dictionary<string, object>() { { "cost", 60 } } }, { "positions", new Dictionary<string, object>() { { "cost", 3.33 } } }, { "position/{symbol}", new Dictionary<string, object>() { { "cost", 3.33 } } }, { "funding_fee/history", new Dictionary<string, object>() { { "cost", 30 } } }, { "notification/inbox/notifications", new Dictionary<string, object>() { { "cost", 60 } } }, { "notification/inbox/unread", new Dictionary<string, object>() { { "cost", 60 } } }, { "volume/broker/daily", new Dictionary<string, object>() { { "cost", 60 } } }, { "broker/fee_rate/default", new Dictionary<string, object>() { { "cost", 10 } } }, { "broker/user_info", new Dictionary<string, object>() { { "cost", 10 } } }, { "broker/daily_fee_revenue", new Dictionary<string, object>() { { "cost", 10 } } }, { "orderbook/{symbol}", new Dictionary<string, object>() { { "cost", 1 } } }, { "kline", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/margin_modes", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/leverages", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/points/user_statistics", new Dictionary<string, object>() { { "cost", 1 } } }, { "staking/valor2/redeem", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/admin", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/admin/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/admin/referee_list", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/admin/summary", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/max_rebate_rate", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/rebate_info", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/referee_list", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/statistics", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/multi_level/volume_prerequisite", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "orderly_key", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/set_orderly_key_ip_restriction", new Dictionary<string, object>() { { "cost", 6 } } }, { "client/reset_orderly_key_ip_restriction", new Dictionary<string, object>() { { "cost", 6 } } }, { "order", new Dictionary<string, object>() { { "cost", 1 } } }, { "batch-order", new Dictionary<string, object>() { { "cost", 10 } } }, { "algo/order", new Dictionary<string, object>() { { "cost", 1 } } }, { "liquidation", new Dictionary<string, object>() { { "cost", 1 } } }, { "claim_insurance_fund", new Dictionary<string, object>() { { "cost", 1 } } }, { "withdraw_request", new Dictionary<string, object>() { { "cost", 1 } } }, { "settle_pnl", new Dictionary<string, object>() { { "cost", 1 } } }, { "notification/inbox/mark_read", new Dictionary<string, object>() { { "cost", 60 } } }, { "notification/inbox/mark_read_all", new Dictionary<string, object>() { { "cost", 60 } } }, { "client/leverage", new Dictionary<string, object>() { { "cost", 120 } } }, { "client/leverages", new Dictionary<string, object>() { { "cost", 120 } } }, { "client/margin_mode", new Dictionary<string, object>() { { "cost", 1 } } }, { "position_margin", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/maintenance_config", new Dictionary<string, object>() { { "cost", 60 } } }, { "delegate_signer", new Dictionary<string, object>() { { "cost", 10 } } }, { "delegate_orderly_key", new Dictionary<string, object>() { { "cost", 10 } } }, { "delegate_settle_pnl", new Dictionary<string, object>() { { "cost", 10 } } }, { "delegate_withdraw_request", new Dictionary<string, object>() { { "cost", 10 } } }, { "broker/fee_rate/set", new Dictionary<string, object>() { { "cost", 10 } } }, { "broker/fee_rate/set_default", new Dictionary<string, object>() { { "cost", 10 } } }, { "broker/fee_rate/default", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/create", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/update", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/bind", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/edit_split", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/edit_referee_description", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/admin", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/admin/create/affiliate", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/admin/reset/affiliate", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/admin/update", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/admin/update/affiliate", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/claim_code", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/rebate_rate/set_default", new Dictionary<string, object>() { { "cost", 10 } } }, { "referral/multi_level/rebate_rate/update", new Dictionary<string, object>() { { "cost", 10 } } } } }, { "put", new Dictionary<string, object>() { { "order", new Dictionary<string, object>() { { "cost", 1 } } }, { "algo/order", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "delete", new Dictionary<string, object>() { { "order", new Dictionary<string, object>() { { "cost", 1 } } }, { "algo/order", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/order", new Dictionary<string, object>() { { "cost", 1 } } }, { "algo/client/order", new Dictionary<string, object>() { { "cost", 1 } } }, { "algo/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "batch-order", new Dictionary<string, object>() { { "cost", 1 } } }, { "client/batch-order", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "v2", new Dictionary<string, object>() { { "private", new Dictionary<string, object>() { { "post", new Dictionary<string, object>() { { "internal_transfer", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", true }, { "accountId", true }, { "privateKey", false } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "tierBased", true }, { "percentage", true }, { "maker", this.parseNumber("0.0002") }, { "taker", this.parseNumber("0.0005") } } } } }, { "options", new Dictionary<string, object>() { { "sandboxMode", false }, { "brokerId", "CCXT" }, { "verifyingContractAddress", "0x6F7a338F2aA472838dEFD3283eB360d4Dff5D203" } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", true }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", true }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", null }, { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", true }, { "PO", true }, { "GTD", false } } }, { "hedged", false }, { "trailing", true }, { "leverage", true }, { "marketBuyByCost", false }, { "marketBuyRequiresPrice", false }, { "selfTradePrevention", false }, { "iceberg", true } } }, { "createOrders", new Dictionary<string, object>() { { "max", 10 } } }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 500 }, { "daysBack", null }, { "untilDays", 100000 }, { "symbolRequired", false } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", true }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 500 }, { "trigger", true }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOrders", null }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 500 }, { "daysBack", null }, { "daysBackCanceled", null }, { "untilDays", 100000 }, { "trigger", true }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 1000 } } } } }, { "spot", new Dictionary<string, object>() { { "extends", "default" } } }, { "forDerivatives", new Dictionary<string, object>() { { "extends", "default" }, { "createOrder", new Dictionary<string, object>() { { "triggerPriceType", null }, { "attachedStopLossTakeProfit", new Dictionary<string, object>() { { "triggerPriceType", null }, { "price", false } } } } } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "forDerivatives" } } }, { "inverse", null } } }, { "future", new Dictionary<string, object>() { { "linear", null }, { "inverse", null } } } } }, { "commonCurrencies", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "-1000", typeof(ExchangeError) }, { "-1001", typeof(AuthenticationError) }, { "-1002", typeof(AuthenticationError) }, { "-1003", typeof(RateLimitExceeded) }, { "-1004", typeof(BadRequest) }, { "-1005", typeof(BadRequest) }, { "-1006", typeof(InvalidOrder) }, { "-1007", typeof(BadRequest) }, { "-1008", typeof(InvalidOrder) }, { "-1009", typeof(InsufficientFunds) }, { "-1011", typeof(NetworkError) }, { "-1012", typeof(BadRequest) }, { "-1101", typeof(InsufficientFunds) }, { "-1102", typeof(InvalidOrder) }, { "-1103", typeof(InvalidOrder) }, { "-1104", typeof(InvalidOrder) }, { "-1105", typeof(InvalidOrder) }, { "-1201", typeof(BadRequest) }, { "-1202", typeof(BadRequest) }, { "29", typeof(BadRequest) }, { "9", typeof(AuthenticationError) }, { "3", typeof(AuthenticationError) }, { "2", typeof(BadRequest) }, { "15", typeof(BadRequest) } } }, { "broad", new Dictionary<string, object>() {} } } }, { "precisionMode", TICK_SIZE } });
     }
 
     public override void setSandboxMode(bool? enable)
@@ -778,13 +17,13 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#fetchStatus
-     * @description the latest known information on the availability of the exchange API
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
-     */
+    * @method
+    * @name woofipro#fetchStatus
+    * @description the latest known information on the availability of the exchange API
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+    */
     public async override Task<ccxt.Status> FetchStatus(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -800,28 +39,30 @@ public partial class woofipro : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        string? status = this.safeString(data, "status");
+        string status = this.safeString(data, "status");
         if ((status == null))
         {
             status = "error";
-        } else if (status == "0")
+        }
+        else if ((status == "0"))
         {
             status = "ok";
-        } else
+        }
+        else
         {
             status = "maintenance";
         }
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", status },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() { { "status", status }, { "updated", null }, { "eta", null }, { "url", null }, { "info", response } });
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTime
-     * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {int} the current integer timestamp in milliseconds from the exchange server
-     */
+    * @method
+    * @name woofipro#fetchTime
+    * @description fetches the current integer timestamp in milliseconds from the exchange server
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {int} the current integer timestamp in milliseconds from the exchange server
+    */
     public async override Task<Int64> FetchTime(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -836,7 +77,7 @@ public partial class woofipro : Exchange
         //         "timestamp": "1709274106602"
         //     }
         //
-        return this.safeInteger(response, "timestamp") ?? 0;
+        return (this.safeInteger(response, "timestamp") ?? 0L);
     }
 
     public override Dictionary<string, object> parseMarket(object market)
@@ -868,84 +109,36 @@ public partial class woofipro : Exchange
         //     "liquidation_tier": "1"
         //   }
         //
-        string? marketId = this.safeString(market, "symbol");
+        string marketId = this.safeString(market, "symbol");
         if ((marketId == null))
         {
-            throw new ExchangeError ((this.id + " parseMarket() missing marketId")) ;
+            throw new ExchangeError((this.id + " parseMarket() missing marketId"));
         }
-        List<object> parts = marketId.Split(new [] {"_"}, StringSplitOptions.None).ToList<object>();
+        List<object> parts = new List<object>((marketId).Split(new string[] { "_" }, StringSplitOptions.None));
         string marketType = "swap";
-        string? baseId = this.safeString(parts, 1);
-        string? quoteId = this.safeString(parts, 2);
-        string? bs = this.safeCurrencyCode(baseId);
-        string? quote = this.safeCurrencyCode(quoteId);
-        if (((bs == null)) || ((quote == null)))
+        string baseId = this.safeString(parts, 1);
+        string quoteId = this.safeString(parts, 2);
+        string baseVar = this.safeCurrencyCode(baseId);
+        string quote = this.safeCurrencyCode(quoteId);
+        if ((((baseVar == null)) || ((quote == null))))
         {
             return null;
         }
-        string? settleId = this.safeString(parts, 2);
-        string? settle = this.safeCurrencyCode(settleId);
-        string symbol = ((((bs + "/") + quote) + ":") + quote);
-        return this.safeMarketStructure(new Dictionary<string, object>() {
-            { "id", marketId },
-            { "symbol", symbol },
-            { "base", bs },
-            { "quote", quote },
-            { "settle", settle },
-            { "baseId", baseId },
-            { "quoteId", quoteId },
-            { "settleId", settleId },
-            { "type", marketType },
-            { "spot", false },
-            { "margin", false },
-            { "swap", true },
-            { "future", false },
-            { "option", false },
-            { "active", null },
-            { "contract", true },
-            { "linear", true },
-            { "inverse", false },
-            { "contractSize", this.parseNumber("1") },
-            { "expiry", null },
-            { "expiryDatetime", null },
-            { "strike", null },
-            { "optionType", null },
-            { "precision", new Dictionary<string, object>() {
-                { "amount", this.safeNumber(market, "base_tick") },
-                { "price", this.safeNumber(market, "quote_tick") },
-            } },
-            { "limits", new Dictionary<string, object>() {
-                { "leverage", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "amount", new Dictionary<string, object>() {
-                    { "min", this.safeNumber(market, "base_min") },
-                    { "max", this.safeNumber(market, "base_max") },
-                } },
-                { "price", new Dictionary<string, object>() {
-                    { "min", this.safeNumber(market, "quote_min") },
-                    { "max", this.safeNumber(market, "quote_max") },
-                } },
-                { "cost", new Dictionary<string, object>() {
-                    { "min", this.safeNumber(market, "min_notional") },
-                    { "max", null },
-                } },
-            } },
-            { "created", this.safeInteger(market, "created_time") },
-            { "info", market },
-        });
+        string settleId = this.safeString(parts, 2);
+        string settle = this.safeCurrencyCode(settleId);
+        string symbol = ((((baseVar + "/") + quote) + ":") + quote);
+        return this.safeMarketStructure(new Dictionary<string, object>() { { "id", marketId }, { "symbol", symbol }, { "base", baseVar }, { "quote", quote }, { "settle", settle }, { "baseId", baseId }, { "quoteId", quoteId }, { "settleId", settleId }, { "type", marketType }, { "spot", false }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "active", null }, { "contract", true }, { "linear", true }, { "inverse", false }, { "contractSize", this.parseNumber("1") }, { "expiry", null }, { "expiryDatetime", null }, { "strike", null }, { "optionType", null }, { "precision", new Dictionary<string, object>() { { "amount", this.safeNumber(market, "base_tick") }, { "price", this.safeNumber(market, "quote_tick") } } }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "amount", new Dictionary<string, object>() { { "min", this.safeNumber(market, "base_min") }, { "max", this.safeNumber(market, "base_max") } } }, { "price", new Dictionary<string, object>() { { "min", this.safeNumber(market, "quote_min") }, { "max", this.safeNumber(market, "quote_max") } } }, { "cost", new Dictionary<string, object>() { { "min", this.safeNumber(market, "min_notional") }, { "max", null } } } } }, { "created", this.safeInteger(market, "created_time") }, { "info", market } });
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMarkets
-     * @description retrieves data on all markets for woofipro
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-available-symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
+    * @method
+    * @name woofipro#fetchMarkets
+    * @description retrieves data on all markets for woofipro
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-available-symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.v1PublicGetPublicInfo(parameters);
@@ -990,14 +183,14 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#fetchCurrencies
-     * @description fetches all available currencies on an exchange
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-supported-collateral-info#get-supported-collateral-info
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-supported-chains-per-builder#get-supported-chains-per-builder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an associative dictionary of currencies
-     */
+    * @method
+    * @name woofipro#fetchCurrencies
+    * @description fetches all available currencies on an exchange
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-supported-collateral-info#get-supported-collateral-info
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-supported-chains-per-builder#get-supported-chains-per-builder
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an associative dictionary of currencies
+    */
     public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1026,109 +219,60 @@ public partial class woofipro : Exchange
         // }
         //
         var chainPromise = this.v1PublicGetPublicChainInfo(parameters);
-        await Task.WhenAll(tokenPromise, chainPromise);
-        List<object> tokenResponsechainResponseVariable = new List<object> { tokenPromise.Result, chainPromise.Result };
-        var tokenResponse = tokenResponsechainResponseVariable[0];
-        var chainResponse = tokenResponsechainResponseVariable[1];
+        Dictionary<string, object>[] _whenAll1 = await Task.WhenAll(new List<Task<Dictionary<string, object>>>() { tokenPromise, chainPromise });
+        Dictionary<string, object> tokenResponse = _whenAll1[0];
+        Dictionary<string, object> chainResponse = _whenAll1[1];
         IDictionary<string, object> tokenData = this.safeDict(tokenResponse, "data", new Dictionary<string, object>() {});
         List<object> tokenRows = this.safeList(tokenData, "rows", new List<object>() {});
         IDictionary<string, object> chainData = this.safeDict(chainResponse, "data", new Dictionary<string, object>() {});
         List<object> chainRows = this.safeList(chainData, "rows", new List<object>() {});
         Dictionary<string, object> indexedChains = this.indexBy(chainRows, "chain_id");
-        for (int i = 0; i < tokenRows.Count; i++)
+        for (int i = 0; i < (tokenRows).Count; i++)
         {
-            object token = tokenRows[i];
-            Dictionary<string, object> parsed = this.parseCurrency(new Dictionary<string, object>() {
-                { "_token", token },
-                { "_indexedChains", indexedChains },
-            });
+            IDictionary<string, object> token = ((IDictionary<string, object>)tokenRows[i]);
+            Dictionary<string, object> parsed = this.parseCurrency(new Dictionary<string, object>() { { "_token", token }, { "_indexedChains", indexedChains } });
             if ((parsed == null))
             {
-                throw new ExchangeError ((this.id + " fetchCurrencies() could not resolve parsed")) ;
+                throw new ExchangeError((this.id + " fetchCurrencies() could not resolve parsed"));
             }
-            result[(string)(parsed != null && parsed.ContainsKey("code") ? parsed["code"] : null)] = parsed;
+            string parsedCode = this.safeString(parsed, "code", "");
+            result[parsedCode] = parsed;
         }
-        return ((IDictionary<string, object>)((object)(result)));
+        return result;
     }
 
     public override Dictionary<string, object> parseCurrency(object rawCurrency)
     {
         IDictionary<string, object> token = this.safeDict(rawCurrency, "_token", new Dictionary<string, object>() {});
-        string? currencyId = this.safeString(token, "token");
+        string currencyId = this.safeString(token, "token");
         List<object> networks = this.safeList(token, "chain_details", new List<object>() {});
-        string? code = this.safeCurrencyCode(currencyId);
+        string code = this.safeCurrencyCode(currencyId);
         IDictionary<string, object> indexedChains = this.safeDict(rawCurrency, "_indexedChains", new Dictionary<string, object>() {});
         Dictionary<string, object> resultingNetworks = new Dictionary<string, object>() {};
-        for (int j = 0; j < networks.Count; j++)
+        for (int j = 0; j < (networks).Count; j++)
         {
             IDictionary<string, object> networkEntry = ((IDictionary<string, object>)networks[j]);
-            string? networkId = this.safeString(networkEntry, "chain_id");
+            string networkId = this.safeString(networkEntry, "chain_id");
             IDictionary<string, object> networkRow = this.safeDict(indexedChains, networkId);
-            string? networkName = this.safeString(networkRow, "name", networkId);
-            string? networkCode = this.networkIdToCode(networkName, code);
+            string networkName = this.safeString(networkRow, "name", networkId);
+            string networkCode = this.networkIdToCode(networkName, code);
             if ((networkCode != null))
             {
-                resultingNetworks[(string)networkCode] = new Dictionary<string, object>() {
-                    { "id", networkId },
-                    { "network", networkCode },
-                    { "limits", new Dictionary<string, object>() {
-                        { "withdraw", new Dictionary<string, object>() {
-                            { "min", null },
-                            { "max", null },
-                        } },
-                        { "deposit", new Dictionary<string, object>() {
-                            { "min", null },
-                            { "max", null },
-                        } },
-                    } },
-                    { "active", null },
-                    { "deposit", null },
-                    { "withdraw", null },
-                    { "fee", this.safeNumber(networkEntry, "withdrawal_fee") },
-                    { "precision", this.parseNumber(this.parsePrecision(this.safeString(networkEntry, "decimals"))) },
-                    { "info", new Dictionary<string, object>() {
-                        { "network", networkEntry },
-                        { "networkRow", networkRow },
-                    } },
-                };
+                resultingNetworks[networkCode] = new Dictionary<string, object>() { { "id", networkId }, { "network", networkCode }, { "limits", new Dictionary<string, object>() { { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "deposit", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "active", null }, { "deposit", null }, { "withdraw", null }, { "fee", this.safeNumber(networkEntry, "withdrawal_fee") }, { "precision", this.parseNumber(this.parsePrecision(this.safeString(networkEntry, "decimals"))) }, { "info", new Dictionary<string, object>() { { "network", networkEntry }, { "networkRow", networkRow } } } };
             }
         }
-        return this.safeCurrencyStructure(new Dictionary<string, object>() {
-            { "id", currencyId },
-            { "name", null },
-            { "code", code },
-            { "precision", null },
-            { "active", null },
-            { "fee", null },
-            { "networks", resultingNetworks },
-            { "deposit", null },
-            { "withdraw", null },
-            { "limits", new Dictionary<string, object>() {
-                { "deposit", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null },
-                } },
-                { "withdraw", new Dictionary<string, object>() {
-                    { "min", this.safeNumber(token, "minimum_withdraw_amount") },
-                    { "max", null },
-                } },
-            } },
-            { "info", token },
-        });
+        return this.safeCurrencyStructure(new Dictionary<string, object>() { { "id", currencyId }, { "name", null }, { "code", code }, { "precision", null }, { "active", null }, { "fee", null }, { "networks", resultingNetworks }, { "deposit", null }, { "withdraw", null }, { "limits", new Dictionary<string, object>() { { "deposit", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "withdraw", new Dictionary<string, object>() { { "min", this.safeNumber(token, "minimum_withdraw_amount") }, { "max", null } } } } }, { "info", token } });
     }
 
-    public virtual Dictionary<string, object> parseTokenAndFeeTemp(object item, object feeTokenKey, object feeAmountKey)
+    public virtual Dictionary<string, object> parseTokenAndFeeTemp(IDictionary<string, object> item, string feeTokenKey, string feeAmountKey)
     {
-        string? feeCost = this.safeString(item, feeAmountKey);
+        string feeCost = this.safeString(item, feeAmountKey);
         Dictionary<string, object> fee = null;
         if ((feeCost != null))
         {
-            string? feeCurrencyId = this.safeString(item, feeTokenKey);
-            string? feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
-            fee = new Dictionary<string, object>() {
-                { "cost", feeCost },
-                { "currency", feeCurrencyCode },
-            };
+            string feeCurrencyId = this.safeString(item, feeTokenKey);
+            string feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
+            fee = new Dictionary<string, object>() { { "cost", feeCost }, { "currency", feeCurrencyCode } };
         }
         return fee;
     }
@@ -1162,51 +306,37 @@ public partial class woofipro : Exchange
         //         "is_maker": "1"
         //     }
         //
-        bool isFromFetchOrder = ((trade != null && ((IDictionary<string, object>)trade).ContainsKey("id")));
+        bool isFromFetchOrder = ((this.safeString(trade, "id") != null));
         Int64? timestamp = this.safeInteger(trade, "executed_timestamp");
-        string? marketId = this.safeString(trade, "symbol");
+        string marketId = this.safeString(trade, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
-        string? price = this.safeString(trade, "executed_price");
-        string? amount = this.safeString(trade, "executed_quantity");
-        string? order_id = this.safeString(trade, "order_id");
-        Dictionary<string, object> fee = this.parseTokenAndFeeTemp(trade, "fee_asset", "fee");
-        string? side = this.safeStringLower(trade, "side");
-        string? id = this.safeString(trade, "id");
-        string? takerOrMaker = null;
+        string symbol = this.safeString(marketResolved, "symbol");
+        string price = this.safeString(trade, "executed_price");
+        string amount = this.safeString(trade, "executed_quantity");
+        string order_id = this.safeString(trade, "order_id");
+        Dictionary<string, object> fee = this.parseTokenAndFeeTemp(this.extend(new Dictionary<string, object>() {}, trade), "fee_asset", "fee");
+        string side = this.safeStringLower(trade, "side");
+        string id = this.safeString(trade, "id");
+        string takerOrMaker = null;
         if (isFromFetchOrder)
         {
             bool isMaker = (this.safeString(trade, "is_maker") == "1");
-            takerOrMaker = isMaker ? "maker" : "taker";
+            takerOrMaker = ((isMaker) ? "maker" : "taker");
         }
-        return this.safeTrade(new Dictionary<string, object>() {
-            { "id", id },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "symbol", symbol },
-            { "side", side },
-            { "price", price },
-            { "amount", amount },
-            { "cost", Precise.stringMul(price, amount) },
-            { "order", order_id },
-            { "takerOrMaker", takerOrMaker },
-            { "type", null },
-            { "fee", fee },
-            { "info", trade },
-        }, marketResolved);
+        return this.safeTrade(new Dictionary<string, object>() { { "id", id }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "symbol", symbol }, { "side", side }, { "price", price }, { "amount", amount }, { "cost", Precise.stringMul(price, amount) }, { "order", order_id }, { "takerOrMaker", takerOrMaker }, { "type", null }, { "fee", fee }, { "info", trade } }, marketResolved);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
+    * @method
+    * @name woofipro#fetchTrades
+    * @description get the list of most recent trades for a particular symbol
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-trades
+    * @param {string} symbol unified symbol of the market to fetch trades for
+    * @param {int} [since] timestamp in ms of the earliest trade to fetch
+    * @param {int} [limit] the maximum amount of trades to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+    */
     public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1215,9 +345,7 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((limit != null))
         {
             request["limit"] = limit;
@@ -1243,7 +371,7 @@ public partial class woofipro : Exchange
         return this.parseTrades(rows, market, since, limit);
     }
 
-    public override Dictionary<string, object> parseFundingRate(object fundingRate, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> fundingRate, IDictionary<string, object> market = null)
     {
         //
         //         {
@@ -1256,57 +384,32 @@ public partial class woofipro : Exchange
         //            "sum_unitary_funding": 521.367
         //         }
         //
-        string? symbol = this.safeString(fundingRate, "symbol");
+        string symbol = this.safeString(fundingRate, "symbol");
         Dictionary<string, object> marketResolved = this.market(symbol);
         Int64? nextFundingTimestamp = this.safeInteger(fundingRate, "next_funding_time");
         Int64? estFundingRateTimestamp = this.safeInteger(fundingRate, "est_funding_rate_timestamp");
         Int64? lastFundingRateTimestamp = this.safeInteger(fundingRate, "last_funding_rate_timestamp");
-        string? fundingTimeString = this.safeString(fundingRate, "last_funding_rate_timestamp");
-        string? nextFundingTimeString = this.safeString(fundingRate, "next_funding_time");
-        string? millisecondsInterval = Precise.stringSub(nextFundingTimeString, fundingTimeString);
-        return new Dictionary<string, object>() {
-            { "info", fundingRate },
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "markPrice", null },
-            { "indexPrice", null },
-            { "interestRate", this.parseNumber("0") },
-            { "estimatedSettlePrice", null },
-            { "timestamp", estFundingRateTimestamp },
-            { "datetime", this.iso8601(estFundingRateTimestamp) },
-            { "fundingRate", this.safeNumber(fundingRate, "est_funding_rate") },
-            { "fundingTimestamp", nextFundingTimestamp },
-            { "fundingDatetime", this.iso8601(nextFundingTimestamp) },
-            { "nextFundingRate", null },
-            { "nextFundingTimestamp", null },
-            { "nextFundingDatetime", null },
-            { "previousFundingRate", this.safeNumber(fundingRate, "last_funding_rate") },
-            { "previousFundingTimestamp", lastFundingRateTimestamp },
-            { "previousFundingDatetime", this.iso8601(lastFundingRateTimestamp) },
-            { "interval", this.parseFundingInterval(millisecondsInterval) },
-        };
+        string fundingTimeString = this.safeString(fundingRate, "last_funding_rate_timestamp");
+        string nextFundingTimeString = this.safeString(fundingRate, "next_funding_time");
+        string millisecondsInterval = Precise.stringSub(nextFundingTimeString, fundingTimeString);
+        return new Dictionary<string, object>() { { "info", fundingRate }, { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "markPrice", null }, { "indexPrice", null }, { "interestRate", this.parseNumber("0") }, { "estimatedSettlePrice", null }, { "timestamp", estFundingRateTimestamp }, { "datetime", this.iso8601(estFundingRateTimestamp) }, { "fundingRate", this.safeNumber(fundingRate, "est_funding_rate") }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", this.safeNumber(fundingRate, "last_funding_rate") }, { "previousFundingTimestamp", lastFundingRateTimestamp }, { "previousFundingDatetime", this.iso8601(lastFundingRateTimestamp) }, { "interval", this.parseFundingInterval(millisecondsInterval) } };
     }
 
-    public virtual string? parseFundingInterval(string? interval)
+    public virtual string parseFundingInterval(string interval)
     {
-        Dictionary<string, object> intervals = new Dictionary<string, object>() {
-            { "3600000", "1h" },
-            { "14400000", "4h" },
-            { "28800000", "8h" },
-            { "57600000", "16h" },
-            { "86400000", "24h" },
-        };
+        Dictionary<string, object> intervals = new Dictionary<string, object>() { { "3600000", "1h" }, { "14400000", "4h" }, { "28800000", "8h" }, { "57600000", "16h" }, { "86400000", "24h" } };
         return this.safeString(intervals, interval, interval);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingInterval
-     * @description fetch the current funding rate interval
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
-     */
+    * @method
+    * @name woofipro#fetchFundingInterval
+    * @description fetch the current funding rate interval
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+    */
     public async override Task<ccxt.FundingRate> FetchFundingInterval(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1314,14 +417,14 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingRate
-     * @description fetch the current funding rate
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
-     */
+    * @method
+    * @name woofipro#fetchFundingRate
+    * @description fetch the current funding rate
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+    */
     public async override Task<ccxt.FundingRate> FetchFundingRate(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1330,9 +433,7 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.v1PublicGetPublicFundingRateSymbol(this.extend(request, parameters));
         //
         // {
@@ -1350,18 +451,18 @@ public partial class woofipro : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate(data, market));
+        return new ccxt.FundingRate(this.parseFundingRate(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingRates
-     * @description fetch the current funding rate for multiple markets
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rates-for-all-markets
-     * @param {string[]} symbols unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
-     */
+    * @method
+    * @name woofipro#fetchFundingRates
+    * @description fetch the current funding rate for multiple markets
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rates-for-all-markets
+    * @param {string[]} symbols unified market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} an array of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+    */
     public async override Task<ccxt.FundingRates> FetchFundingRates(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1390,10 +491,10 @@ public partial class woofipro : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(rows, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(rows, symbolsNormalized));
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1413,44 +514,21 @@ public partial class woofipro : Exchange
         //         "24h_amount": 6595662.199482
         //     }
         //
-        string? marketId = this.safeString(ticker, "symbol");
+        string marketId = this.safeString(ticker, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(ticker, "timestamp");
-        return this.safeTicker(new Dictionary<string, object>() {
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "high", this.safeString(ticker, "24h_high") },
-            { "low", this.safeString(ticker, "24h_low") },
-            { "bid", null },
-            { "bidVolume", null },
-            { "ask", null },
-            { "askVolume", null },
-            { "vwap", null },
-            { "open", this.safeString(ticker, "24h_open") },
-            { "close", this.safeString(ticker, "24h_close") },
-            { "last", this.safeString(ticker, "24h_close") },
-            { "previousClose", null },
-            { "change", null },
-            { "percentage", null },
-            { "average", null },
-            { "baseVolume", this.safeString(ticker, "24h_volume") },
-            { "quoteVolume", this.safeString(ticker, "24h_amount") },
-            { "indexPrice", this.safeString(ticker, "index_price") },
-            { "markPrice", this.safeString(ticker, "mark_price") },
-            { "info", ticker },
-        }, marketResolved);
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", this.safeString(ticker, "24h_high") }, { "low", this.safeString(ticker, "24h_low") }, { "bid", null }, { "bidVolume", null }, { "ask", null }, { "askVolume", null }, { "vwap", null }, { "open", this.safeString(ticker, "24h_open") }, { "close", this.safeString(ticker, "24h_close") }, { "last", this.safeString(ticker, "24h_close") }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", null }, { "baseVolume", this.safeString(ticker, "24h_volume") }, { "quoteVolume", this.safeString(ticker, "24h_amount") }, { "indexPrice", this.safeString(ticker, "index_price") }, { "markPrice", this.safeString(ticker, "mark_price") }, { "info", ticker } }, marketResolved);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTicker
-     * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name woofipro#fetchTicker
+    * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
+    * @param {string} symbol unified symbol of the market to fetch the ticker for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1459,9 +537,7 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.v1PublicGetPublicFuturesSymbol(this.extend(request, parameters));
         //
         // {
@@ -1491,14 +567,14 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTickers
-     * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
-     * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name woofipro#fetchTickers
+    * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
+    * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1506,7 +582,7 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> response = await this.v1PublicGetPublicFutures(parameters);
         //
         // {
@@ -1535,18 +611,16 @@ public partial class woofipro : Exchange
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
         Int64? timestamp = this.safeInteger(response, "timestamp");
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < rows.Count; i++)
+        List<object> result = new List<object>();
+        for (int i = 0; i < (rows).Count; i++)
         {
-            object row = rows[i];
-            string? marketId = this.safeString(row, "symbol", "");
-            if (((this.markets_by_id == null)) || !(((marketId != null) && (this.markets_by_id != null && this.markets_by_id.ContainsKey(marketId)))))
+            IDictionary<string, object> row = ((IDictionary<string, object>)rows[i]);
+            string marketId = this.safeString(row, "symbol", "");
+            if ((((this.markets_by_id == null)) || !(((this.markets_by_id != null && marketId != null && this.markets_by_id.ContainsKey(marketId))))))
             {
                 continue;
             }
-            Dictionary<string, object> ticker = this.extend(new Dictionary<string, object>() {
-                { "timestamp", timestamp },
-            }, row);
+            Dictionary<string, object> ticker = this.extend(new Dictionary<string, object>() { { "timestamp", timestamp } }, row);
             result.Add(ccxt.BaseExchange.FromTicker(this.parseTicker(ticker)));
         }
         return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
@@ -1568,29 +642,22 @@ public partial class woofipro : Exchange
         //         "24h_amount": 6595662.199482
         //     }
         //
-        string? marketId = this.safeString(interest, "symbol");
+        string marketId = this.safeString(interest, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger(interest, "timestamp");
         double? amount = this.safeNumber2(interest, "open_interest", "openInterest");
-        return this.safeOpenInterest(new Dictionary<string, object>() {
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "openInterestAmount", amount },
-            { "openInterestValue", null },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "info", interest },
-        }, marketResolved);
+        return this.safeOpenInterest(new Dictionary<string, object>() { { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "openInterestAmount", amount }, { "openInterestValue", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "info", interest } }, marketResolved);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOpenInterest
-     * @description retrieves the open interest of a contract trading pair
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
-     * @param {string} symbol unified CCXT market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
-     */
+    * @method
+    * @name woofipro#fetchOpenInterest
+    * @description retrieves the open interest of a contract trading pair
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
+    * @param {string} symbol unified CCXT market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+    */
     public async override Task<ccxt.OpenInterest> FetchOpenInterest(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1599,9 +666,7 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.v1PublicGetPublicFuturesSymbol(this.extend(request, parameters));
         //
         // {
@@ -1619,18 +684,18 @@ public partial class woofipro : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         data["timestamp"] = this.safeInteger(response, "timestamp");
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(data, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOpenInterests
-     * @description retrieves the open interest for a list of contract trading pairs
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
-     * @param {string[]} [symbols] a list of unified CCXT market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
-     */
+    * @method
+    * @name woofipro#fetchOpenInterests
+    * @description retrieves the open interest for a list of contract trading pairs
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
+    * @param {string[]} [symbols] a list of unified CCXT market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
+    */
     public async override Task<ccxt.OpenInterests> FetchOpenInterests(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1659,36 +724,34 @@ public partial class woofipro : Exchange
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
         Int64? timestamp = this.safeInteger(response, "timestamp");
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < rows.Count; i++)
+        List<object> result = new List<object>();
+        for (int i = 0; i < (rows).Count; i++)
         {
-            object row = rows[i];
-            string? marketId = this.safeString(row, "symbol", "");
-            if (((this.markets_by_id == null)) || !(((marketId != null) && (this.markets_by_id != null && this.markets_by_id.ContainsKey(marketId)))))
+            IDictionary<string, object> row = ((IDictionary<string, object>)rows[i]);
+            string marketId = this.safeString(row, "symbol", "");
+            if ((((this.markets_by_id == null)) || !(((this.markets_by_id != null && marketId != null && this.markets_by_id.ContainsKey(marketId))))))
             {
                 continue;
             }
-            Dictionary<string, object> interest = this.extend(new Dictionary<string, object>() {
-                { "timestamp", timestamp },
-            }, row);
+            Dictionary<string, object> interest = this.extend(new Dictionary<string, object>() { { "timestamp", timestamp } }, row);
             result.Add(this.parseOpenInterest(interest));
         }
-        return ccxt.BaseExchange.ToOpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        return new ccxt.OpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingRateHistory
-     * @description fetches historical funding rate prices
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-funding-rate-history-for-one-market
-     * @param {string} symbol unified symbol of the market to fetch the funding rate history for
-     * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
-     * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
-     */
+    * @method
+    * @name woofipro#fetchFundingRateHistory
+    * @description fetches historical funding rate prices
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-funding-rate-history-for-one-market
+    * @param {string} symbol unified symbol of the market to fetch the funding rate history for
+    * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+    * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest funding rate
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+    */
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1696,28 +759,28 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        bool? paginate = _tuple2.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallIncremental("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, "page", 25));
+            return await this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        string? symbolResolved = null;
+        string symbolResolved = null;
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            symbolResolved = this.safeString(market, "symbol");
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            symbolResolved = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
         if ((since != null))
         {
             request["start_t"] = since;
         }
-        IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("end_t", request, paramsPaginate, 0.001);
-        Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
+        IList<object> _tuple3 = this.handleUntilOption("end_t", request, paramsPaginate, 0.001);
+        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple3[0]);
+        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple3[1]);
         Dictionary<string, object> response = await this.v1PublicGetPublicFundingRateHistory(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -1740,25 +803,19 @@ public partial class woofipro : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> result = this.safeList(data, "rows", new List<object>() {});
-        List<object> rates = new List<object>() {};
-        for (int i = 0; i < result.Count; i++)
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>();
+        for (int i = 0; i < (result).Count; i++)
         {
-            object entry = result[i];
-            string? marketId = this.safeString(entry, "symbol");
+            IDictionary<string, object> entry = ((IDictionary<string, object>)result[i]);
+            string marketId = this.safeString(entry, "symbol");
             Int64? timestamp = this.safeInteger(entry, "funding_rate_timestamp");
-            rates.Add(new Dictionary<string, object>() {
-                { "info", entry },
-                { "symbol", this.safeSymbol(marketId) },
-                { "fundingRate", this.safeNumber(entry, "funding_rate") },
-                { "timestamp", timestamp },
-                { "datetime", this.iso8601(timestamp) },
-            });
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() { { "info", entry }, { "symbol", this.safeSymbol(marketId) }, { "fundingRate", this.safeNumber(entry, "funding_rate") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) } }));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit);
     }
 
-    public override Dictionary<string, object> parseIncome(object income, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)
     {
         //
         // {
@@ -1772,38 +829,29 @@ public partial class woofipro : Exchange
         //         "updated_time": 1682235722003
         // }
         //
-        string? marketId = this.safeString(income, "symbol");
-        string? symbol = this.safeSymbol(marketId, market);
-        string? amount = this.safeString(income, "funding_fee");
-        string? code = this.safeCurrencyCode("USDC");
+        string marketId = this.safeString(income, "symbol");
+        string symbol = this.safeSymbol(marketId, market);
+        string amount = this.safeString(income, "funding_fee");
+        string code = this.safeCurrencyCode("USDC");
         Int64? timestamp = this.safeInteger(income, "updated_time");
         double? rate = this.safeNumber(income, "funding_rate");
-        string? paymentType = this.safeString(income, "payment_type");
-        amount = (paymentType == "Pay") ? Precise.stringNeg(amount) : amount;
-        return new Dictionary<string, object>() {
-            { "info", income },
-            { "symbol", symbol },
-            { "code", code },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "id", null },
-            { "amount", this.parseNumber(amount) },
-            { "rate", rate },
-        };
+        string paymentType = this.safeString(income, "payment_type");
+        amount = ((((paymentType == "Pay"))) ? Precise.stringNeg(amount) : amount);
+        return new Dictionary<string, object>() { { "info", income }, { "symbol", symbol }, { "code", code }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "id", null }, { "amount", this.parseNumber(amount) }, { "rate", rate } };
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingHistory
-     * @description fetch the history of funding payments paid and received on this account
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-funding-fee-history
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch funding history for
-     * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
-     */
+    * @method
+    * @name woofipro#fetchFundingHistory
+    * @description fetch the history of funding payments paid and received on this account
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-funding-fee-history
+    * @param {string} [symbol] unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch funding history for
+    * @param {int} [limit] the maximum number of funding history structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
+    */
     public async override Task<List<ccxt.FundingHistory>> FetchFundingHistory(string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1811,33 +859,33 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        bool? paginate = _tuple4.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallIncremental("fetchFundingHistory", symbol, since, limit, paramsPaginate, "page", 500));
+            return await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
         if ((since != null))
         {
             request["start_t"] = since;
         }
-        Int64? until = this.safeInteger(paramsPaginate, "until"); // unified in milliseconds
-        Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, new List<object>() {"until"});
+        Int64? until = this.safeInteger(paramsPaginate, "until");
+        Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, new List<object>() { "until" });
         if ((until != null))
         {
             request["end_t"] = until;
         }
         if ((limit != null))
         {
-            request["size"] = Math.Min(limit.Value, 500);
+            request["size"] = Math.Min((limit ?? 0L), 500L);
         }
         Dictionary<string, object> response = await this.v1PrivateGetFundingFeeHistory(this.extend(request, paramsOmitted));
         //
@@ -1865,17 +913,17 @@ public partial class woofipro : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(rows, market, since, limit));
+        return this.parseIncomes(rows, market, since, limit);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTradingFees
-     * @description fetch the trading fees for multiple markets
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
-     */
+    * @method
+    * @name woofipro#fetchTradingFees
+    * @description fetch the trading fees for multiple markets
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
+    */
     public async override Task<ccxt.TradingFees> FetchTradingFees(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1912,35 +960,28 @@ public partial class woofipro : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        string? maker = this.safeString(data, "futures_maker_fee_rate");
-        string? taker = this.safeString(data, "futures_taker_fee_rate");
+        string maker = this.safeString(data, "futures_maker_fee_rate");
+        string taker = this.safeString(data, "futures_taker_fee_rate");
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols?.Count ?? 0); i++)
+        for (int i = 0; i < (symbols).Count; i++)
         {
-            string? symbol = ((string)symbols[i]);
-            result[(string)symbol] = new Dictionary<string, object>() {
-                { "info", response },
-                { "symbol", symbol },
-                { "maker", this.parseNumber(Precise.stringDiv(maker, "10000")) },
-                { "taker", this.parseNumber(Precise.stringDiv(taker, "10000")) },
-                { "percentage", true },
-                { "tierBased", true },
-            };
+            string symbol = ((string)symbols[i]);
+            result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", this.parseNumber(Precise.stringDiv(maker, "10000")) }, { "taker", this.parseNumber(Precise.stringDiv(taker, "10000")) }, { "percentage", true }, { "tierBased", true } };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrderBook
-     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/orderbook-snapshot
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
+    * @method
+    * @name woofipro#fetchOrderBook
+    * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/orderbook-snapshot
+    * @param {string} symbol unified symbol of the market to fetch the order book for
+    * @param {int} [limit] the maximum amount of order book entries to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+    */
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1949,12 +990,10 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((limit != null))
         {
-            request["max_level"] = Math.Min(limit.Value, 1000);
+            request["max_level"] = Math.Min((limit ?? 0L), 1000L);
         }
         Dictionary<string, object> response = await this.v1PrivateGetOrderbookSymbol(this.extend(request, parameters));
         //
@@ -1979,40 +1018,36 @@ public partial class woofipro : Exchange
         return this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity");
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
-        return new List<object> {this.safeInteger(ohlcv, "start_timestamp"), this.safeNumber(ohlcv, "open"), this.safeNumber(ohlcv, "high"), this.safeNumber(ohlcv, "low"), this.safeNumber(ohlcv, "close"), this.safeNumber(ohlcv, "volume")};
+        return new List<object>() { this.safeInteger(ohlcv, "start_timestamp"), this.safeNumber(ohlcv, "open"), this.safeNumber(ohlcv, "high"), this.safeNumber(ohlcv, "low"), this.safeNumber(ohlcv, "close"), this.safeNumber(ohlcv, "volume") };
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOHLCV
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-kline
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-     */
+    * @method
+    * @name woofipro#fetchOHLCV
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-kline
+    * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+    * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+    * @param {string} timeframe the length of time each candle represents
+    * @param {int} [since] timestamp in ms of the earliest candle to fetch
+    * @param {int} [limit] max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+    */
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        string timeframeVar = timeframe;
-        timeframeVar ??= "1m";
+        timeframe ??= "1m";
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "type", this.safeString(this.timeframes, timeframeVar, timeframeVar) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "type", this.safeString(this.timeframes, timeframe, timeframe) } };
         if ((limit != null))
         {
-            request["limit"] = Math.Min(limit.Value, 1000);
+            request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
         Dictionary<string, object> response = await this.v1PrivateGetKline(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
@@ -2037,10 +1072,10 @@ public partial class woofipro : Exchange
         // }
         //
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(rows, market,timeframeVar, since, limit));
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(rows, market, timeframe, since, limit));
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // Possible input functions:
@@ -2087,27 +1122,27 @@ public partial class woofipro : Exchange
         //       "updatedTime": "1686149903.362"
         //   }
         //
-        Int64? timestamp = this.safeIntegerN(order, new List<object>() {"timestamp", "created_time", "createdTime"});
-        string? orderId = this.safeStringN(order, new List<object>() {"order_id", "orderId", "algoOrderId"});
-        string? clientOrderId = ((string)this.omitZero(this.safeString2(order, "client_order_id", "clientOrderId"))); // Somehow, this always returns 0 for limit order
-        string? marketId = this.safeString(order, "symbol");
+        Int64? timestamp = this.safeIntegerN(order, new List<object>() { "timestamp", "created_time", "createdTime" });
+        string orderId = this.safeStringN(order, new List<object>() { "order_id", "orderId", "algoOrderId" });
+        string clientOrderId = this.omitZero(this.safeString2(order, "client_order_id", "clientOrderId"));
+        string marketId = this.safeString(order, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
-        string? price = this.safeString2(order, "order_price", "price");
-        string? amount = this.safeString2(order, "order_quantity", "quantity"); // This is base amount
-        string? cost = this.safeString2(order, "order_amount", "amount"); // This is quote amount
-        string? orderType = this.safeStringLower2(order, "order_type", "type");
-        string? status = this.safeString2(order, "status", "algoStatus");
+        string symbol = this.safeString(marketResolved, "symbol");
+        string price = this.safeString2(order, "order_price", "price");
+        string amount = this.safeString2(order, "order_quantity", "quantity");
+        string cost = this.safeString2(order, "order_amount", "amount");
+        string orderType = this.safeStringLower2(order, "order_type", "type");
+        string status = this.safeString2(order, "status", "algoStatus");
         bool? success = this.safeBool(order, "success");
         if ((success != null))
         {
-            status = success == true ? "NEW" : "REJECTED";
+            status = ((((success == true))) ? "NEW" : "REJECTED");
         }
-        string? side = this.safeStringLower(order, "side");
-        string? filled = this.safeStringN(order, new List<object>() {"total_executed_quantity", "totalExecutedQuantity", "executed_quantity", "executed"});
-        string? average = ((string)this.omitZero(this.safeString2(order, "average_executed_price", "averageExecutedPrice")));
-        object fee = this.safeValue2(order, "total_fee", "totalFee");
-        string? feeCurrency = this.safeString2(order, "fee_asset", "feeAsset");
+        string side = this.safeStringLower(order, "side");
+        string filled = this.safeStringN(order, new List<object>() { "total_executed_quantity", "totalExecutedQuantity", "executed_quantity", "executed" });
+        string average = this.omitZero(this.safeString2(order, "average_executed_price", "averageExecutedPrice"));
+        double? fee = this.safeNumber2(order, "total_fee", "totalFee");
+        string feeCurrency = this.safeString2(order, "fee_asset", "feeAsset");
         List<object> transactions = this.safeList(order, "Transactions");
         double? triggerPrice = this.safeNumber(order, "triggerPrice");
         double? takeProfitPrice = null;
@@ -2117,8 +1152,8 @@ public partial class woofipro : Exchange
         {
             IDictionary<string, object> first = this.safeDict(childOrders, 0);
             List<object> innerChildOrders = this.safeList(first, "childOrders", new List<object>() {});
-            int innerChildOrdersLength = innerChildOrders.Count;
-            if (innerChildOrdersLength > 0)
+            Int64 innerChildOrdersLength = (innerChildOrders).Count;
+            if ((innerChildOrdersLength > 0L))
             {
                 IDictionary<string, object> takeProfitOrder = this.safeDict(innerChildOrders, 0);
                 IDictionary<string, object> stopLossOrder = this.safeDict(innerChildOrders, 1);
@@ -2127,138 +1162,90 @@ public partial class woofipro : Exchange
             }
         }
         Int64? lastUpdateTimestamp = this.safeInteger2(order, "updatedTime", "updated_time");
-        return this.safeOrder(new Dictionary<string, object>() {
-            { "id", orderId },
-            { "clientOrderId", clientOrderId },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "lastTradeTimestamp", null },
-            { "lastUpdateTimestamp", lastUpdateTimestamp },
-            { "status", this.parseOrderStatus(status) },
-            { "symbol", symbol },
-            { "type", this.parseOrderType(orderType) },
-            { "timeInForce", this.parseTimeInForce(orderType) },
-            { "postOnly", null },
-            { "reduceOnly", this.safeBool(order, "reduce_only") },
-            { "side", side },
-            { "price", price },
-            { "triggerPrice", triggerPrice },
-            { "takeProfitPrice", takeProfitPrice },
-            { "stopLossPrice", stopLossPrice },
-            { "average", average },
-            { "amount", amount },
-            { "filled", filled },
-            { "remaining", Precise.stringSub(amount, filled) },
-            { "cost", cost },
-            { "trades", transactions },
-            { "fee", new Dictionary<string, object>() {
-                { "cost", fee },
-                { "currency", feeCurrency },
-            } },
-            { "info", order },
-        }, marketResolved);
+        return this.safeOrder(new Dictionary<string, object>() { { "id", orderId }, { "clientOrderId", clientOrderId }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", null }, { "lastUpdateTimestamp", lastUpdateTimestamp }, { "status", this.parseOrderStatus(status) }, { "symbol", symbol }, { "type", this.parseOrderType(orderType) }, { "timeInForce", this.parseTimeInForce(orderType) }, { "postOnly", null }, { "reduceOnly", this.safeBool(order, "reduce_only") }, { "side", side }, { "price", price }, { "triggerPrice", triggerPrice }, { "takeProfitPrice", takeProfitPrice }, { "stopLossPrice", stopLossPrice }, { "average", average }, { "amount", amount }, { "filled", filled }, { "remaining", Precise.stringSub(amount, filled) }, { "cost", cost }, { "trades", transactions }, { "fee", new Dictionary<string, object>() { { "cost", fee }, { "currency", feeCurrency } } }, { "info", order } }, marketResolved);
     }
 
-    public virtual string? parseTimeInForce(string? timeInForce)
+    public virtual string parseTimeInForce(string timeInForce)
     {
-        Dictionary<string, object> timeInForces = new Dictionary<string, object>() {
-            { "ioc", "IOC" },
-            { "fok", "FOK" },
-            { "post_only", "PO" },
-        };
+        Dictionary<string, object> timeInForces = new Dictionary<string, object>() { { "ioc", "IOC" }, { "fok", "FOK" }, { "post_only", "PO" } };
         return this.safeString(timeInForces, timeInForce);
     }
 
-    public virtual string? parseOrderStatus(string? status)
+    public virtual string parseOrderStatus(string status)
     {
         if ((status != null))
         {
-            Dictionary<string, object> statuses = new Dictionary<string, object>() {
-                { "NEW", "open" },
-                { "FILLED", "closed" },
-                { "CANCEL_SENT", "canceled" },
-                { "CANCEL_ALL_SENT", "canceled" },
-                { "CANCELLED", "canceled" },
-                { "PARTIAL_FILLED", "open" },
-                { "REJECTED", "rejected" },
-                { "INCOMPLETE", "open" },
-                { "COMPLETED", "closed" },
-            };
+            Dictionary<string, object> statuses = new Dictionary<string, object>() { { "NEW", "open" }, { "FILLED", "closed" }, { "CANCEL_SENT", "canceled" }, { "CANCEL_ALL_SENT", "canceled" }, { "CANCELLED", "canceled" }, { "PARTIAL_FILLED", "open" }, { "REJECTED", "rejected" }, { "INCOMPLETE", "open" }, { "COMPLETED", "closed" } };
             return this.safeString(statuses, status, status);
         }
         return null;
     }
 
-    public virtual string? parseOrderType(string? type)
+    public virtual string parseOrderType(string type)
     {
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "LIMIT", "limit" },
-            { "MARKET", "market" },
-            { "POST_ONLY", "limit" },
-        };
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "LIMIT", "limit" }, { "MARKET", "market" }, { "POST_ONLY", "limit" } };
         return this.safeStringLower(types, type, type);
     }
 
-    public virtual Dictionary<string, object> createOrderRequest(string? symbol, string? type, string? side, object amount, object price = null, object parameters = null)
+    public virtual Dictionary<string, object> createOrderRequest(string symbol, string type, string side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a type argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
         if ((side == null))
         {
-            throw new ArgumentsRequired ((this.id + " requires a side argument")) ;
+            throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         /**
-         * @method
-         * @ignore
-         * @name woofipro#createOrderRequest
-         * @description helper function to build the request
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} request to be sent to the exchange
-         */
+        * @method
+        * @ignore
+        * @name woofipro#createOrderRequest
+        * @description helper function to build the request
+        * @param {string} symbol unified symbol of the market to create an order in
+        * @param {string} type 'market' or 'limit'
+        * @param {string} side 'buy' or 'sell'
+        * @param {float} amount how much you want to trade in units of the base currency
+        * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        * @param {object} [params] extra parameters specific to the exchange API endpoint
+        * @returns {object} request to be sent to the exchange
+        */
         bool? reduceOnly = this.safeBool2(parameters, "reduceOnly", "reduce_only");
-        string orderType = type.ToUpper();
+        string orderType = (type).ToUpper();
         if ((side == null))
         {
-            throw new ArgumentsRequired ((this.id + " createOrderRequest() requires a side argument")) ;
+            throw new ArgumentsRequired((this.id + " createOrderRequest() requires a side argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        string orderSide = side.ToUpper();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "side", orderSide },
-        };
-        string? triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
+        string orderSide = (side).ToUpper();
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", orderSide } };
+        string triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
         IDictionary<string, object> stopLoss = this.safeDict(parameters, "stopLoss");
         IDictionary<string, object> takeProfit = this.safeDict(parameters, "takeProfit");
         bool hasStopLoss = ((stopLoss != null));
         bool hasTakeProfit = ((takeProfit != null));
-        string? algoType = this.safeString(parameters, "algoType");
+        string algoType = this.safeString(parameters, "algoType");
         List<object> paramsChildOrders = this.safeList(parameters, "childOrders");
-        bool isConditional = (triggerPrice != null) || hasStopLoss || hasTakeProfit || ((paramsChildOrders != null));
-        bool isMarket = orderType == "MARKET";
-        string? timeInForce = this.safeStringLower(parameters, "timeInForce");
-        bool postOnly = this.isPostOnly(isMarket, null, parameters);
-        string orderQtyKey = isConditional ? "quantity" : "order_quantity";
-        string priceKey = isConditional ? "price" : "order_price";
-        string typeKey = isConditional ? "type" : "order_type";
-        request[(string)typeKey] = orderType; // LIMIT/MARKET/IOC/FOK/POST_ONLY/ASK/BID
-        if (!isConditional)
+        bool isConditional = ((((triggerPrice != null) || hasStopLoss) || hasTakeProfit) || ((paramsChildOrders != null)));
+        bool isMarket = (orderType == "MARKET");
+        string timeInForce = this.safeStringLower(parameters, "timeInForce");
+        bool postOnly = this.isPostOnly(isMarket, false, parameters);
+        string orderQtyKey = ((isConditional) ? "quantity" : "order_quantity");
+        string priceKey = ((isConditional) ? "price" : "order_price");
+        string typeKey = ((isConditional) ? "type" : "order_type");
+        request[typeKey] = orderType;
+        if (!(isConditional))
         {
             if (postOnly)
             {
                 request["order_type"] = "POST_ONLY";
-            } else if (timeInForce == "fok")
+            }
+            else if ((timeInForce == "fok"))
             {
                 request["order_type"] = "FOK";
-            } else if (timeInForce == "ioc")
+            }
+            else if ((timeInForce == "ioc"))
             {
                 request["order_type"] = "IOC";
             }
@@ -2269,16 +1256,17 @@ public partial class woofipro : Exchange
         }
         if ((price != null))
         {
-            request[(string)priceKey] = this.priceToPrecision(symbol, price);
+            request[priceKey] = this.priceToPrecision(symbol, price);
         }
-        if (isMarket && !isConditional)
+        if ((isMarket && !(isConditional)))
         {
-            request[(string)orderQtyKey] = this.amountToPrecision(symbol, amount);
-        } else if (algoType != "POSITIONAL_TP_SL")
-        {
-            request[(string)orderQtyKey] = this.amountToPrecision(symbol, amount);
+            request[orderQtyKey] = this.amountToPrecision(symbol, amount);
         }
-        string? clientOrderId = this.safeStringN(parameters, new List<object>() {"clOrdID", "clientOrderId", "client_order_id"});
+        else if ((algoType != "POSITIONAL_TP_SL"))
+        {
+            request[orderQtyKey] = this.amountToPrecision(symbol, amount);
+        }
+        string clientOrderId = this.safeStringN(parameters, new List<object>() { "clOrdID", "clientOrderId", "client_order_id" });
         if ((clientOrderId != null))
         {
             request["client_order_id"] = clientOrderId;
@@ -2287,69 +1275,53 @@ public partial class woofipro : Exchange
         {
             request["trigger_price"] = this.priceToPrecision(symbol, triggerPrice);
             request["algo_type"] = "STOP";
-        } else if (hasStopLoss || hasTakeProfit)
+        }
+        else if ((hasStopLoss || hasTakeProfit))
         {
             request["algo_type"] = "TP_SL";
-            List<object> childOrders = new List<object>() {};
-            string closeSide = (orderSide == "BUY") ? "SELL" : "BUY";
+            List<object> childOrders = new List<object>();
+            string closeSide = ((((orderSide == "BUY"))) ? "SELL" : "BUY");
             if (hasStopLoss)
             {
-                object stopLossPrice = this.safeValue2(stopLoss, "triggerPrice", "price", stopLoss);
-                Dictionary<string, object> stopLossOrder = new Dictionary<string, object>() {
-                    { "side", closeSide },
-                    { "algo_type", "TP_SL" },
-                    { "trigger_price", this.priceToPrecision(symbol, stopLossPrice) },
-                    { "type", "LIMIT" },
-                    { "reduce_only", true },
-                };
+                string stopLossPrice = this.safeString2(stopLoss, "triggerPrice", "price");
+                Dictionary<string, object> stopLossOrder = new Dictionary<string, object>() { { "side", closeSide }, { "algo_type", "TP_SL" }, { "trigger_price", this.priceToPrecision(symbol, stopLossPrice) }, { "type", "LIMIT" }, { "reduce_only", true } };
                 childOrders.Add(stopLossOrder);
             }
             if (hasTakeProfit)
             {
-                object takeProfitPrice = this.safeValue2(takeProfit, "triggerPrice", "price", takeProfit);
-                Dictionary<string, object> takeProfitOrder = new Dictionary<string, object>() {
-                    { "side", closeSide },
-                    { "algo_type", "TP_SL" },
-                    { "trigger_price", this.priceToPrecision(symbol, takeProfitPrice) },
-                    { "type", "LIMIT" },
-                    { "reduce_only", true },
-                };
+                string takeProfitPrice = this.safeString2(takeProfit, "triggerPrice", "price");
+                Dictionary<string, object> takeProfitOrder = new Dictionary<string, object>() { { "side", closeSide }, { "algo_type", "TP_SL" }, { "trigger_price", this.priceToPrecision(symbol, takeProfitPrice) }, { "type", "LIMIT" }, { "reduce_only", true } };
                 childOrders.Add(takeProfitOrder);
             }
-            Dictionary<string, object> outterOrder = new Dictionary<string, object>() {
-                { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-                { "reduce_only", false },
-                { "algo_type", "POSITIONAL_TP_SL" },
-                { "child_orders", childOrders },
-            };
-            request["child_orders"] = new List<object>() {outterOrder};
+            Dictionary<string, object> outterOrder = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "reduce_only", false }, { "algo_type", "POSITIONAL_TP_SL" }, { "child_orders", childOrders } };
+            request["child_orders"] = new List<object>() { outterOrder };
         }
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"reduceOnly", "reduce_only", "clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit"}));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "reduceOnly", "reduce_only", "clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit" });
         return this.extend(request, paramsOmitted);
     }
 
     /**
-     * @method
-     * @name woofipro#createOrder
-     * @description create a trade order
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-order
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-algo-order
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.triggerPrice] The price a trigger order is triggered at
-     * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
-     * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
-     * @param {object} [params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
-     * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
-     * @param {float} [params.algoType] 'STOP'or 'TP_SL' or 'POSITIONAL_TP_SL'
-     * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
-     * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#createOrder
+    * @description create a trade order
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-order
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-algo-order
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market' or 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {float} [params.triggerPrice] The price a trigger order is triggered at
+    * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
+    * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
+    * @param {object} [params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
+    * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
+    * @param {float} [params.algoType] 'STOP'or 'TP_SL' or 'POSITIONAL_TP_SL'
+    * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+    * @param {string} [params.clientOrderId] a unique id for the order
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2359,35 +1331,59 @@ public partial class woofipro : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
-        string? triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
+        string triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
         IDictionary<string, object> stopLoss = this.safeDict(parameters, "stopLoss");
         IDictionary<string, object> takeProfit = this.safeDict(parameters, "takeProfit");
         List<object> paramsChildOrders = this.safeList(parameters, "childOrders");
-        bool isConditional = (triggerPrice != null) || (stopLoss != null) || (takeProfit != null) || ((paramsChildOrders != null));
-        Dictionary<string, object> response = null;
-        if (isConditional)
-        {
-            response = await this.v1PrivatePostAlgoOrder(request);
-        } else
-        {
-            response = await this.v1PrivatePostOrder(request);
-        }
-        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        data["timestamp"] = this.safeInteger(response, "timestamp");
-        ccxt.Order order = this.parseOrder(data, market);
-        order.type = ccxt.BaseExchange.StructString(type);
+        bool isConditional = ((((triggerPrice != null) || (stopLoss != null)) || (takeProfit != null)) || ((paramsChildOrders != null)));
+        Dictionary<string, object> response = (((isConditional)) ? await this.v1PrivatePostAlgoOrder(request) : await this.v1PrivatePostOrder(request));
+        // conditional
+        // {
+        //     "success": true,
+        //     "timestamp": 1702989203989,
+        //     "data": {
+        //       "order_id": 13,
+        //       "client_order_id": "testclientid",
+        //       "algo_type": "STOP",
+        //       "quantity": 100.12
+        //     }
+        // }
+        //
+        // {
+        //     "success": true,
+        //     "timestamp": 1702989203989,
+        //     "data": {
+        //       "order_id": 13,
+        //       "client_order_id": "testclientid",
+        //       "order_type": "LIMIT",
+        //       "order_price": 100.12,
+        //       "order_quantity": 0.987654,
+        //       "order_amount": 0.8,
+        //       "error_message": "none"
+        //     }
+        // }
+        //
+        ccxt.Order order = this.parseOrderResponse(response, market);
+        order.type = type;
         return order;
     }
 
+    public virtual ccxt.Order parseOrderResponse(IDictionary<string, object> response, IDictionary<string, object> market)
+    {
+        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+        data["timestamp"] = this.safeInteger(response, "timestamp");
+        return this.parseOrder(data, market);
+    }
+
     /**
-     * @method
-     * @name woofipro#createOrders
-     * @description *contract only* create a list of trade orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-create-order
-     * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#createOrders
+    * @description *contract only* create a list of trade orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-create-order
+    * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> CreateOrders(IList<object> orders, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2395,31 +1391,29 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        List<object> ordersRequests = new List<object>() {};
-        for (int i = 0; i < (orders?.Count ?? 0); i++)
+        List<object> ordersRequests = new List<object>();
+        for (int i = 0; i < (orders).Count; i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
-            string? marketId = this.safeString(rawOrder, "symbol");
-            string? type = this.safeString(rawOrder, "type");
-            string? side = this.safeString(rawOrder, "side");
-            object amount = this.safeValue(rawOrder, "amount");
-            object price = this.safeValue(rawOrder, "price");
+            string marketId = this.safeString(rawOrder, "symbol");
+            string type = this.safeString(rawOrder, "type");
+            string side = this.safeString(rawOrder, "side");
+            double? amount = this.safeNumber(rawOrder, "amount");
+            double? price = this.safeNumber(rawOrder, "price");
             IDictionary<string, object> orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
-            string? triggerPrice = this.safeString2(orderParams, "triggerPrice", "stopPrice");
+            string triggerPrice = this.safeString2(orderParams, "triggerPrice", "stopPrice");
             IDictionary<string, object> stopLoss = this.safeDict(orderParams, "stopLoss");
             IDictionary<string, object> takeProfit = this.safeDict(orderParams, "takeProfit");
             List<object> paramsChildOrders = this.safeList(orderParams, "childOrders");
-            bool isConditional = (triggerPrice != null) || (stopLoss != null) || (takeProfit != null) || ((paramsChildOrders != null));
+            bool isConditional = ((((triggerPrice != null) || (stopLoss != null)) || (takeProfit != null)) || ((paramsChildOrders != null)));
             if (isConditional)
             {
-                throw new NotSupported ((this.id + " createOrders() only support non-stop order")) ;
+                throw new NotSupported((this.id + " createOrders() only support non-stop order"));
             }
             Dictionary<string, object> orderRequest = this.createOrderRequest(marketId, type, side, amount, price, orderParams);
             ordersRequests.Add(orderRequest);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "orders", ordersRequests },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "orders", ordersRequests } };
         Dictionary<string, object> response = await this.v1PrivatePostBatchOrder(this.extend(request, parameters));
         //
         //     {
@@ -2444,23 +1438,23 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#editOrder
-     * @description edit a trade order
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-order
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-algo-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.triggerPrice] The price a trigger order is triggered at
-     * @param {float} [params.stopLossPrice] price to trigger stop-loss orders
-     * @param {float} [params.takeProfitPrice] price to trigger take-profit orders
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#editOrder
+    * @description edit a trade order
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-order
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-algo-order
+    * @param {string} id order id
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market' or 'limit'
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much of currency you want to trade in units of base currency
+    * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {float} [params.triggerPrice] The price a trigger order is triggered at
+    * @param {float} [params.stopLossPrice] price to trigger stop-loss orders
+    * @param {float} [params.takeProfitPrice] price to trigger take-profit orders
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2469,63 +1463,60 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "order_id", id },
-        };
-        string? triggerPrice = this.safeStringN(parameters, new List<object>() {"triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice"});
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "order_id", id } };
+        string triggerPrice = this.safeStringN(parameters, new List<object>() { "triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice" });
         if ((triggerPrice != null))
         {
             request["triggerPrice"] = this.priceToPrecision(symbol, triggerPrice);
         }
         List<object> paramsChildOrders = this.safeList(parameters, "childOrders");
-        bool isConditional = ((triggerPrice != null)) || ((paramsChildOrders != null));
-        string orderQtyKey = isConditional ? "quantity" : "order_quantity";
-        string priceKey = isConditional ? "price" : "order_price";
+        bool isConditional = (((triggerPrice != null)) || ((paramsChildOrders != null)));
+        string orderQtyKey = ((isConditional) ? "quantity" : "order_quantity");
+        string priceKey = ((isConditional) ? "price" : "order_price");
         if ((price != null))
         {
-            request[(string)priceKey] = this.priceToPrecision(symbol, price);
+            request[priceKey] = this.priceToPrecision(symbol, price);
         }
         if ((amount != null))
         {
-            request[(string)orderQtyKey] = this.amountToPrecision(symbol, amount);
+            request[orderQtyKey] = this.amountToPrecision(symbol, amount);
         }
-        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent"});
-        Dictionary<string, object> response = null;
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent" });
         this.checkRequiredArgument("editOrder", side, "side");
         if (isConditional)
         {
-            response = await this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted));
-        } else
-        {
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
-            request["side"] = side.ToUpper();
-            string orderType = type.ToUpper();
-            string? timeInForce = this.safeStringLower(paramsOmitted, "timeInForce");
-            bool isMarket = orderType == "MARKET";
-            bool postOnly = this.isPostOnly(isMarket, null, paramsOmitted);
-            if (postOnly)
-            {
-                request["order_type"] = "POST_ONLY";
-            } else if (timeInForce == "fok")
-            {
-                request["order_type"] = "FOK";
-            } else if (timeInForce == "ioc")
-            {
-                request["order_type"] = "IOC";
-            } else
-            {
-                request["order_type"] = orderType;
-            }
-            string? clientOrderId = this.safeStringN(paramsOmitted, new List<object>() {"clOrdID", "clientOrderId", "client_order_id"});
-            Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, new List<object>() {"clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce"});
-            if ((clientOrderId != null))
-            {
-                request["client_order_id"] = clientOrderId;
-            }
-            // request['side'] = side.toUpperCase ();
-            // request['symbol'] = market['id'];
-            response = await this.v1PrivatePutOrder(this.extend(request, paramsOmitted2));
+            Dictionary<string, object> algoResponse = await this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted));
+            return this.parseOrderResponse(algoResponse, market);
         }
+        request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
+        request["side"] = (side).ToUpper();
+        string orderType = (type).ToUpper();
+        string timeInForce = this.safeStringLower(paramsOmitted, "timeInForce");
+        bool isMarket = (orderType == "MARKET");
+        bool postOnly = this.isPostOnly(isMarket, false, paramsOmitted);
+        if (postOnly)
+        {
+            request["order_type"] = "POST_ONLY";
+        }
+        else if ((timeInForce == "fok"))
+        {
+            request["order_type"] = "FOK";
+        }
+        else if ((timeInForce == "ioc"))
+        {
+            request["order_type"] = "IOC";
+        }
+        else
+        {
+            request["order_type"] = orderType;
+        }
+        string clientOrderId = this.safeStringN(paramsOmitted, new List<object>() { "clOrdID", "clientOrderId", "client_order_id" });
+        Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, new List<object>() { "clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce" });
+        if ((clientOrderId != null))
+        {
+            request["client_order_id"] = clientOrderId;
+        }
+        Dictionary<string, object> response = await this.v1PrivatePutOrder(this.extend(request, paramsOmitted2));
         //
         // {
         //     "success": true,
@@ -2535,34 +1526,32 @@ public partial class woofipro : Exchange
         //     }
         // }
         //
-        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        data["timestamp"] = this.safeInteger(response, "timestamp");
-        return this.parseOrder(data, market);
+        return this.parseOrderResponse(response, market);
     }
 
     /**
-     * @method
-     * @name woofipro#cancelOrder
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order-by-client_order_id
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order-by-client_order_id
-     * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#cancelOrder
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order-by-client_order_id
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order-by-client_order_id
+    * @description cancels an open order
+    * @param {string} id order id
+    * @param {string} symbol unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.trigger] whether the order is a stop/algo order
+    * @param {string} [params.clientOrderId] a unique id for the order
+    * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         bool? trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"stop", "trigger"});
-        if ((trigger != true) && ((symbol == null)))
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "stop", "trigger" });
+        if (((!((trigger == true))) && ((symbol == null))))
         {
-            throw new ArgumentsRequired ((this.id + " cancelOrder() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         if ((this.markets == null))
         {
@@ -2573,38 +1562,23 @@ public partial class woofipro : Exchange
         {
             market = this.market(symbol);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", this.safeString(market, "id") },
-        };
-        string? clientOrderIdUnified = this.safeString2(paramsOmitted, "clOrdID", "clientOrderId");
-        string? clientOrderIdExchangeSpecific = this.safeString(paramsOmitted, "client_order_id", clientOrderIdUnified);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", this.safeString(market, "id") } };
+        string clientOrderIdUnified = this.safeString2(paramsOmitted, "clOrdID", "clientOrderId");
+        string clientOrderIdExchangeSpecific = this.safeString(paramsOmitted, "client_order_id", clientOrderIdUnified);
         bool isByClientOrder = (clientOrderIdExchangeSpecific != null);
-        Dictionary<string, object> response = null;
-        if ((trigger == true))
+        Dictionary<string, object> extendParams = new Dictionary<string, object>() { { "symbol", symbol } };
+        if (isByClientOrder)
         {
-            if (isByClientOrder)
-            {
-                request["client_order_id"] = clientOrderIdExchangeSpecific;
-                Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, new List<object>() {"clOrdID", "clientOrderId", "client_order_id"});
-                response = await this.v1PrivateDeleteAlgoClientOrder(this.extend(request, paramsOmitted2));
-            } else
-            {
-                request["order_id"] = id;
-                response = await this.v1PrivateDeleteAlgoOrder(this.extend(request, paramsOmitted));
-            }
-        } else
-        {
-            if (isByClientOrder)
-            {
-                request["client_order_id"] = clientOrderIdExchangeSpecific;
-                Dictionary<string, object> paramsOmitted3 = this.omit(paramsOmitted, new List<object>() {"clOrdID", "clientOrderId", "client_order_id"});
-                response = await this.v1PrivateDeleteClientOrder(this.extend(request, paramsOmitted3));
-            } else
-            {
-                request["order_id"] = id;
-                response = await this.v1PrivateDeleteOrder(this.extend(request, paramsOmitted));
-            }
+            request["client_order_id"] = clientOrderIdExchangeSpecific;
+            extendParams["client_order_id"] = clientOrderIdExchangeSpecific;
         }
+        else
+        {
+            request["order_id"] = id;
+            extendParams["id"] = id;
+        }
+        Dictionary<string, object> paramsOrder = (((isByClientOrder)) ? this.omit(paramsOmitted, new List<object>() { "clOrdID", "clientOrderId", "client_order_id" }) : paramsOmitted);
+        Dictionary<string, object> query = this.extend(request, paramsOrder);
         //
         // {
         //     "success": true,
@@ -2620,37 +1594,29 @@ public partial class woofipro : Exchange
         //     "status": "CANCEL_SENT"
         // }
         //
-        Dictionary<string, object> extendParams = new Dictionary<string, object>() {
-            { "symbol", symbol },
-        };
-        if (isByClientOrder)
-        {
-            extendParams["client_order_id"] = clientOrderIdExchangeSpecific;
-        } else
-        {
-            extendParams["id"] = id;
-        }
         if ((trigger == true))
         {
-            Dictionary<string, object> parsedResponse = ((response == null)) ? new Dictionary<string, object>() {} : response;
+            Dictionary<string, object> algoResponse = (((isByClientOrder)) ? await this.v1PrivateDeleteAlgoClientOrder(query) : await this.v1PrivateDeleteAlgoOrder(query));
+            Dictionary<string, object> parsedResponse = ((((algoResponse == null))) ? new Dictionary<string, object>() {} : algoResponse);
             return ccxt.BaseExchange.ToOrder(this.extend(ccxt.BaseExchange.FromOrder(this.parseOrder(parsedResponse)), extendParams));
         }
+        Dictionary<string, object> response = (((isByClientOrder)) ? await this.v1PrivateDeleteClientOrder(query) : await this.v1PrivateDeleteOrder(query));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         return ccxt.BaseExchange.ToOrder(this.extend(ccxt.BaseExchange.FromOrder(this.parseOrder(data)), extendParams));
     }
 
     /**
-     * @method
-     * @name woofipro#cancelOrders
-     * @description cancel multiple orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders-by-client_order_id
-     * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string[]} [params.client_order_ids] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#cancelOrders
+    * @description cancel multiple orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders-by-client_order_id
+    * @param {string[]} ids order ids
+    * @param {string} [symbol] unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string[]} [params.client_order_ids] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
+    * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> CancelOrders(IList<object> ids, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2658,19 +1624,19 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        List<object> clientOrderIds = this.safeListN(parameters, new List<object>() {"clOrdIDs", "clientOrderIds", "client_order_ids"});
-        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"clOrdIDs", "clientOrderIds", "client_order_ids"});
+        List<object> clientOrderIds = this.safeListN(parameters, new List<object>() { "clOrdIDs", "clientOrderIds", "client_order_ids" });
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "clOrdIDs", "clientOrderIds", "client_order_ids" });
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        Dictionary<string, object> response = null;
         if ((clientOrderIds != null))
         {
-            request["client_order_ids"] = String.Join(",", clientOrderIds.ToArray());
-            response = await this.v1PrivateDeleteClientBatchOrder(this.extend(request, paramsOmitted));
-        } else
-        {
-            request["order_ids"] = String.Join(",", ids.ToArray());
-            response = await this.v1PrivateDeleteBatchOrder(this.extend(request, paramsOmitted));
+            request["client_order_ids"] = String.Join(",", clientOrderIds);
         }
+        else
+        {
+            request["order_ids"] = String.Join(",", ids);
+        }
+        Dictionary<string, object> query = this.extend(request, paramsOmitted);
+        Dictionary<string, object> response = ((((clientOrderIds != null))) ? await this.v1PrivateDeleteClientBatchOrder(query) : await this.v1PrivateDeleteBatchOrder(query));
         //
         // {
         //     "success": true,
@@ -2680,20 +1646,20 @@ public partial class woofipro : Exchange
         //     }
         // }
         //
-        return ccxt.BaseExchange.ToOrderList(new List<object> {ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {     { "info", response }, }))});
+        return new List<ccxt.Order>() { this.safeOrder(new Dictionary<string, object>() { { "info", response } }) };
     }
 
     /**
-     * @method
-     * @name woofipro#cancelAllOrders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
-     * @description cancel all open orders in a market
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#cancelAllOrders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
+    * @description cancel all open orders in a market
+    * @param {string} [symbol] unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.trigger] whether the order is a stop/algo order
+    * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2702,27 +1668,26 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         bool? trigger = this.safeBool2(parameters, "stop", "trigger");
-        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"stop", "trigger"});
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "stop", "trigger" });
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        object response = null;
         if ((trigger == true))
         {
-            response = await this.v1PrivateDeleteAlgoOrders(this.extend(request, paramsOmitted));
-        } else
-        {
-            response = await this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted));
+            Dictionary<string, object> algoResponse = await this.v1PrivateDeleteAlgoOrders(this.extend(request, paramsOmitted));
+            //
+            // {
+            //     "success": true,
+            //     "timestamp": 1702989203989,
+            //     "status": "CANCEL_ALL_SENT"
+            // }
+            //
+            return new List<ccxt.Order>() { this.safeOrder(new Dictionary<string, object>() { { "info", algoResponse } }) };
         }
-        // trigger
-        // {
-        //     "success": true,
-        //     "timestamp": 1702989203989,
-        //      "status": "CANCEL_ALL_SENT"
-        // }
+        Dictionary<string, object> order = new Dictionary<string, object>() { { "info", await this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted)) } };
         //
         // {
         //     "success": true,
@@ -2732,24 +1697,24 @@ public partial class woofipro : Exchange
         //     }
         // }
         //
-        return ccxt.BaseExchange.ToOrderList(new List<object> {ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {     { "info", response }, }))});
+        return new List<ccxt.Order>() { this.safeOrder(order) };
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrder
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-order_id
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-client_order_id
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-order_id
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-client_order_id
-     * @description fetches information on an order made by the user
-     * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#fetchOrder
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-order_id
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-client_order_id
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-order_id
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-client_order_id
+    * @description fetches information on an order made by the user
+    * @param {string} id the order id
+    * @param {string} symbol unified symbol of the market the order was made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.trigger] whether the order is a stop/algo order
+    * @param {string} [params.clientOrderId] a unique id for the order
+    * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2764,32 +1729,18 @@ public partial class woofipro : Exchange
         }
         bool? trigger = this.safeBool2(parameters, "stop", "trigger", false);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        string? clientOrderId = this.safeStringN(parameters, new List<object>() {"clOrdID", "clientOrderId", "client_order_id"});
-        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"stop", "trigger", "clOrdID", "clientOrderId", "client_order_id"});
-        Dictionary<string, object> response = null;
-        if ((trigger == true))
+        string clientOrderId = this.safeStringN(parameters, new List<object>() { "clOrdID", "clientOrderId", "client_order_id" });
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "stop", "trigger", "clOrdID", "clientOrderId", "client_order_id" });
+        bool isByClientOrder = (((clientOrderId != null)) && ((clientOrderId != "")));
+        if (isByClientOrder)
         {
-            if ((clientOrderId != null) && clientOrderId != "")
-            {
-                request["client_order_id"] = clientOrderId;
-                response = await this.v1PrivateGetAlgoClientOrderClientOrderId(this.extend(request, paramsOmitted));
-            } else
-            {
-                request["oid"] = id;
-                response = await this.v1PrivateGetAlgoOrderOid(this.extend(request, paramsOmitted));
-            }
-        } else
-        {
-            if (((clientOrderId != null)) && (clientOrderId != ""))
-            {
-                request["client_order_id"] = clientOrderId;
-                response = await this.v1PrivateGetClientOrderClientOrderId(this.extend(request, paramsOmitted));
-            } else
-            {
-                request["oid"] = id;
-                response = await this.v1PrivateGetOrderOid(this.extend(request, paramsOmitted));
-            }
+            request["client_order_id"] = clientOrderId;
         }
+        else
+        {
+            request["oid"] = id;
+        }
+        Dictionary<string, object> response = await this.fetchOrderById((trigger == true), isByClientOrder, this.extend(request, paramsOmitted));
         //
         // {
         //     "success": true,
@@ -2822,26 +1773,43 @@ public partial class woofipro : Exchange
         {
             parsedOrders = new Dictionary<string, object>() {};
         }
-        return this.parseOrder(parsedOrders, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, parsedOrders), market);
+    }
+
+    public async virtual Task<Dictionary<string, object>> fetchOrderById(bool trigger, bool isByClientOrder, IDictionary<string, object> request)
+    {
+        if (trigger)
+        {
+            if (isByClientOrder)
+            {
+                return await this.v1PrivateGetAlgoClientOrderClientOrderId(request);
+            }
+            return await this.v1PrivateGetAlgoOrderOid(request);
+        }
+        if (isByClientOrder)
+        {
+            return await this.v1PrivateGetClientOrderClientOrderId(request);
+        }
+        return await this.v1PrivateGetOrderOid(request);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrders
-     * @description fetches information on multiple orders made by the user
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
-     * @param {string} [params.side] 'buy' or 'sell'
-     * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @param {int} params.until timestamp in ms of the latest order to fetch
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#fetchOrders
+    * @description fetches information on multiple orders made by the user
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
+    * @param {string} symbol unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.trigger] whether the order is a stop/algo order
+    * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
+    * @param {string} [params.side] 'buy' or 'sell'
+    * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
+    * @param {int} params.until timestamp in ms of the latest order to fetch
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2850,21 +1818,21 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         bool? isTrigger = this.safeBool2(parameters, "stop", "trigger", false);
-        int maxLimit = isTrigger == true ? 100 : 500;
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        Int64 maxLimit = ((((isTrigger == true))) ? 100L : 500L);
+        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        bool? paginate = _tuple5.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallIncremental("fetchOrders", symbol, since, limit, paramsPaginate, "page", maxLimit));
+            return await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
-        Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, new List<object>() {"stop", "trigger"});
+        Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, new List<object>() { "stop", "trigger" });
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
         if ((since != null))
         {
@@ -2873,7 +1841,8 @@ public partial class woofipro : Exchange
         if ((limit != null))
         {
             request["size"] = limit;
-        } else
+        }
+        else
         {
             request["size"] = maxLimit;
         }
@@ -2881,17 +1850,11 @@ public partial class woofipro : Exchange
         {
             request["algo_type"] = "STOP";
         }
-        IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("end_t", request, paramsOmitted);
-        Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
-        Dictionary<string, object> response = null;
-        if ((isTrigger == true))
-        {
-            response = await this.v1PrivateGetAlgoOrders(this.extend(requestUntil, paramsUntil));
-        } else
-        {
-            response = await this.v1PrivateGetOrders(this.extend(requestUntil, paramsUntil));
-        }
+        IList<object> _tuple6 = this.handleUntilOption("end_t", request, paramsOmitted);
+        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple6[0]);
+        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple6[1]);
+        Dictionary<string, object> query = this.extend(requestUntil, paramsUntil);
+        Dictionary<string, object> response = ((((isTrigger == true))) ? await this.v1PrivateGetAlgoOrders(query) : await this.v1PrivateGetOrders(query));
         //
         //     {
         //         "success": true,
@@ -2932,22 +1895,22 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOpenOrders
-     * @description fetches information on multiple orders made by the user
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
-     * @param {string} [params.side] 'buy' or 'sell'
-     * @param {int} params.until timestamp in ms of the latest order to fetch
-     * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#fetchOpenOrders
+    * @description fetches information on multiple orders made by the user
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
+    * @param {string} symbol unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.trigger] whether the order is a stop/algo order
+    * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
+    * @param {string} [params.side] 'buy' or 'sell'
+    * @param {int} params.until timestamp in ms of the latest order to fetch
+    * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2955,29 +1918,27 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> extendedParams = this.extend(parameters, new Dictionary<string, object>() {
-            { "status", "INCOMPLETE" },
-        });
+        Dictionary<string, object> extendedParams = this.extend(parameters, new Dictionary<string, object>() { { "status", "INCOMPLETE" } });
         return await this.FetchOrders(symbol, since, limit, extendedParams);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchClosedOrders
-     * @description fetches information on multiple orders made by the user
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
-     * @param {string} [params.side] 'buy' or 'sell'
-     * @param {int} params.until timestamp in ms of the latest order to fetch
-     * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
+    * @method
+    * @name woofipro#fetchClosedOrders
+    * @description fetches information on multiple orders made by the user
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
+    * @param {string} symbol unified market symbol of the market orders were made in
+    * @param {int} [since] the earliest time in ms to fetch orders for
+    * @param {int} [limit] the maximum number of order structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.trigger] whether the order is a stop/algo order
+    * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
+    * @param {string} [params.side] 'buy' or 'sell'
+    * @param {int} params.until timestamp in ms of the latest order to fetch
+    * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
+    * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+    */
     public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -2985,24 +1946,22 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> extendedParams = this.extend(parameters, new Dictionary<string, object>() {
-            { "status", "COMPLETED" },
-        });
+        Dictionary<string, object> extendedParams = this.extend(parameters, new Dictionary<string, object>() { { "status", "COMPLETED" } });
         return await this.FetchOrders(symbol, since, limit, extendedParams);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrderTrades
-     * @description fetch all the trades made from a single order
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-trades-of-specific-order
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name woofipro#fetchOrderTrades
+    * @description fetch all the trades made from a single order
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-trades-of-specific-order
+    * @param {string} id order id
+    * @param {string} symbol unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchOrderTrades(string id, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3015,9 +1974,7 @@ public partial class woofipro : Exchange
         {
             market = this.market(symbol);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "oid", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "oid", id } };
         Dictionary<string, object> response = await this.v1PrivateGetOrderOidTrades(this.extend(request, parameters));
         //
         // {
@@ -3046,18 +2003,18 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMyTrades
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-trades
-     * @description fetch all trades made by the user
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.paginate] set to true if you want to fetch trades with pagination
-     * @param {int} params.until timestamp in ms of the latest trade to fetch
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
+    * @method
+    * @name woofipro#fetchMyTrades
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-trades
+    * @description fetch all trades made by the user
+    * @param {string} symbol unified market symbol
+    * @param {int} [since] the earliest time in ms to fetch trades for
+    * @param {int} [limit] the maximum number of trades structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {boolean} [params.paginate] set to true if you want to fetch trades with pagination
+    * @param {int} params.until timestamp in ms of the latest trade to fetch
+    * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+    */
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3065,19 +2022,19 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        bool? paginate = _tuple7.Item1;
+        IDictionary<string, object> paramsPaginate = _tuple7.Item2;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallIncremental("fetchMyTrades", symbol, since, limit, paramsPaginate, "page", 500));
+            return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+            request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
         if ((since != null))
         {
@@ -3086,13 +2043,14 @@ public partial class woofipro : Exchange
         if ((limit != null))
         {
             request["size"] = limit;
-        } else
+        }
+        else
         {
             request["size"] = 500;
         }
-        IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("end_t", request, paramsPaginate);
-        Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
+        IList<object> _tuple8 = this.handleUntilOption("end_t", request, paramsPaginate);
+        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple8[0]);
+        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple8[1]);
         Dictionary<string, object> response = await this.v1PrivateGetTrades(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -3125,35 +2083,33 @@ public partial class woofipro : Exchange
         return this.parseTrades(trades, market, since, limit, paramsUntil);
     }
 
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         List<object> balances = this.safeList(response, "holding", new List<object>() {});
-        for (int i = 0; i < balances.Count; i++)
+        for (int i = 0; i < (balances).Count; i++)
         {
             IDictionary<string, object> balance = this.safeDict(balances, i);
-            string? code = this.safeCurrencyCode(this.safeString(balance, "token"));
+            string code = this.safeCurrencyCode(this.safeString(balance, "token"));
             Dictionary<string, object> account = this.account();
             account["total"] = this.safeString(balance, "holding");
             account["used"] = this.safeString(balance, "frozen");
             if ((code != null))
             {
-                result[(string)code] = account;
+                result[code] = account;
             }
         }
         return this.safeBalance(result);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchBalance
-     * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-current-holding
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
-     */
+    * @method
+    * @name woofipro#fetchBalance
+    * @description query for balance and get the amount of funds available for trading or funds locked in orders
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-current-holding
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+    */
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3203,7 +2159,7 @@ public partial class woofipro : Exchange
         {
             request["pageSize"] = limit;
         }
-        string? transactionType = this.safeString(parameters, "type");
+        string transactionType = this.safeString(parameters, "type");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "type");
         if ((transactionType != null))
         {
@@ -3240,55 +2196,36 @@ public partial class woofipro : Exchange
         return rows;
     }
 
-    public override Dictionary<string, object> parseLedgerEntry(object item, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
     {
-        string? currencyId = this.safeString(item, "token");
-        string? code = this.safeCurrencyCode(currencyId, currency);
+        string currencyId = this.safeString(item, "token");
+        string code = this.safeCurrencyCode(currencyId, currency);
         Dictionary<string, object> currencyResolved = this.safeCurrency(currencyId, currency);
         double? amount = this.safeNumber(item, "amount");
-        string? side = this.safeString(item, "token_side");
-        string direction = (side == "DEPOSIT") ? "in" : "out";
+        string side = this.safeString(item, "token_side");
+        string direction = ((((side == "DEPOSIT"))) ? "in" : "out");
         Int64? timestamp = this.safeInteger(item, "created_time");
         Dictionary<string, object> fee = this.parseTokenAndFeeTemp(item, "fee_token", "fee_amount");
-        return this.safeLedgerEntry(new Dictionary<string, object>() {
-            { "id", this.safeString(item, "id") },
-            { "currency", code },
-            { "account", this.safeString(item, "account") },
-            { "referenceAccount", null },
-            { "referenceId", this.safeString(item, "tx_id") },
-            { "status", this.parseTransactionStatus(this.safeString(item, "status")) },
-            { "amount", amount },
-            { "before", null },
-            { "after", null },
-            { "fee", fee },
-            { "direction", direction },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "type", this.parseLedgerEntryType(this.safeString(item, "type")) },
-            { "info", item },
-        }, currencyResolved);
+        return this.safeLedgerEntry(new Dictionary<string, object>() { { "id", this.safeString(item, "id") }, { "currency", code }, { "account", this.safeString(item, "account") }, { "referenceAccount", null }, { "referenceId", this.safeString(item, "tx_id") }, { "status", this.parseTransactionStatus(this.safeString(item, "status")) }, { "amount", amount }, { "before", null }, { "after", null }, { "fee", fee }, { "direction", direction }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "type", this.parseLedgerEntryType(this.safeString(item, "type")) }, { "info", item } }, currencyResolved);
     }
 
-    public virtual string? parseLedgerEntryType(string? type)
+    public virtual string parseLedgerEntryType(string type)
     {
-        Dictionary<string, object> types = new Dictionary<string, object>() {
-            { "BALANCE", "transaction" },
-            { "COLLATERAL", "transfer" },
-        };
-        return this.safeString(types, type, type);
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "BALANCE", "transaction" }, { "COLLATERAL", "transfer" } };
+        return this.safeString(types, (type), type);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchLedger
-     * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} [code] unified currency code, default is undefined
-     * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
-     * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
-     */
+    * @method
+    * @name woofipro#fetchLedger
+    * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
+    * @param {string} [code] unified currency code, default is undefined
+    * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
+    * @param {int} [limit] max number of ledger entries to return, default is undefined
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
+    */
     public async override Task<List<ccxt.LedgerEntry>> FetchLedger(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3298,109 +2235,78 @@ public partial class woofipro : Exchange
         {
             currency = this.currency(code);
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(rows, currency, since, limit, parameters));
+        return this.parseLedger(((IReadOnlyList<object>)rows), currency, since, limit, parameters);
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         // example in fetchLedger
-        string? code = this.safeString(transaction, "token");
-        string? movementDirection = this.safeStringLower(transaction, "token_side");
-        if (movementDirection == "withdraw")
+        string code = this.safeString(transaction, "token");
+        string movementDirection = this.safeStringLower(transaction, "token_side");
+        if ((movementDirection == "withdraw"))
         {
             movementDirection = "withdrawal";
         }
         Dictionary<string, object> fee = this.parseTokenAndFeeTemp(transaction, "fee_token", "fee_amount");
-        string? addressTo = this.safeString(transaction, "target_address");
-        string? addressFrom = this.safeString(transaction, "source_address");
+        string addressTo = this.safeString(transaction, "target_address");
+        string addressFrom = this.safeString(transaction, "source_address");
         Int64? timestamp = this.safeInteger(transaction, "created_time");
-        return new Dictionary<string, object>() {
-            { "info", transaction },
-            { "id", this.safeString2(transaction, "id", "withdraw_id") },
-            { "txid", this.safeString(transaction, "tx_id") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "address", null },
-            { "addressFrom", addressFrom },
-            { "addressTo", addressTo },
-            { "tag", this.safeString(transaction, "extra") },
-            { "tagFrom", null },
-            { "tagTo", null },
-            { "type", movementDirection },
-            { "amount", this.safeNumber(transaction, "amount") },
-            { "currency", code },
-            { "status", this.parseTransactionStatus(this.safeString(transaction, "status")) },
-            { "updated", this.safeInteger(transaction, "updated_time") },
-            { "comment", null },
-            { "internal", null },
-            { "fee", fee },
-            { "network", null },
-        };
+        return new Dictionary<string, object>() { { "info", transaction }, { "id", this.safeString2(transaction, "id", "withdraw_id") }, { "txid", this.safeString(transaction, "tx_id") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "address", null }, { "addressFrom", addressFrom }, { "addressTo", addressTo }, { "tag", this.safeString(transaction, "extra") }, { "tagFrom", null }, { "tagTo", null }, { "type", movementDirection }, { "amount", this.safeNumber(transaction, "amount") }, { "currency", code }, { "status", this.parseTransactionStatus(this.safeString(transaction, "status")) }, { "updated", this.safeInteger(transaction, "updated_time") }, { "comment", null }, { "internal", null }, { "fee", fee }, { "network", null } };
     }
 
-    public virtual string? parseTransactionStatus(string? status)
+    public virtual string parseTransactionStatus(string status)
     {
-        Dictionary<string, object> statuses = new Dictionary<string, object>() {
-            { "NEW", "pending" },
-            { "CONFIRMING", "pending" },
-            { "PROCESSING", "pending" },
-            { "COMPLETED", "ok" },
-            { "CANCELED", "canceled" },
-        };
+        Dictionary<string, object> statuses = new Dictionary<string, object>() { { "NEW", "pending" }, { "CONFIRMING", "pending" }, { "PROCESSING", "pending" }, { "COMPLETED", "ok" }, { "CANCELED", "canceled" } };
         return this.safeString(statuses, status, status);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchDeposits
-     * @description fetch all deposits made to an account
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name woofipro#fetchDeposits
+    * @description fetch all deposits made to an account
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
+    * @param {string} code unified currency code
+    * @param {int} [since] the earliest time in ms to fetch deposits for
+    * @param {int} [limit] the maximum number of deposits structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<List<ccxt.Transaction>> FetchDeposits(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "side", "DEPOSIT" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "side", "DEPOSIT" } };
         return await this.FetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchWithdrawals
-     * @description fetch all withdrawals made from an account
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name woofipro#fetchWithdrawals
+    * @description fetch all withdrawals made from an account
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
+    * @param {string} code unified currency code
+    * @param {int} [since] the earliest time in ms to fetch withdrawals for
+    * @param {int} [limit] the maximum number of withdrawals structures to retrieve
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "side", "WITHDRAW" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "side", "WITHDRAW" } };
         return await this.FetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchDepositsWithdrawals
-     * @description fetch history of deposits and withdrawals
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
-     * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
-     * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name woofipro#fetchDepositsWithdrawals
+    * @description fetch history of deposits and withdrawals
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
+    * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+    * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+    * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<List<ccxt.Transaction>> FetchDepositsWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3442,38 +2348,38 @@ public partial class woofipro : Exchange
         return this.safeNumber(data, "withdraw_nonce");
     }
 
-    public virtual string? hashMessage(object message)
+    public virtual string hashMessage(object message)
     {
         string hashed = ((string)this.hash(message, keccak, "hex"));
-        return ((string?)((object)(("0x" + hashed))));
+        return ("0x" + hashed);
     }
 
-    public virtual string? signHash(string hash, string privateKey)
+    public virtual string signHash(string hash, string privateKey)
     {
-        Dictionary<string, object> signature = ecdsa(((hash == null) ? null : hash.Substring(Math.Max(hash.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
-        string? r = this.safeString(signature, "r", "");
-        string? s = this.safeString(signature, "s", "");
-        string v = this.intToBase16(this.sum(27, (signature != null && signature.ContainsKey("v") ? signature["v"] : null)));
-        return ((("0x" + ((r as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0")))) + ((s as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0")))) + v);
+        Dictionary<string, object> signature = this.ecdsa(((hash == null) ? null : hash.Substring(Math.Max(hash.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
+        string r = this.safeString(signature, "r", "");
+        string s = this.safeString(signature, "s", "");
+        string v = this.intToBase16(this.sum(27, this.safeInteger(signature, "v")));
+        return ((("0x" + (r).PadLeft(64, ("0")[0])) + (s).PadLeft(64, ("0")[0])) + v);
     }
 
-    public virtual string? signMessage(object message, object privateKey)
+    public virtual string signMessage(object message, string privateKey)
     {
-        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : ((string)privateKey).Substring(Math.Max(((string)privateKey).Length - 64, 0))));
+        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))));
     }
 
     /**
-     * @method
-     * @name woofipro#withdraw
-     * @description make a withdrawal
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-withdraw-request
-     * @param {string} code unified currency code
-     * @param {float} amount the amount to withdraw
-     * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
-     */
+    * @method
+    * @name woofipro#withdraw
+    * @description make a withdrawal
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-withdraw-request
+    * @param {string} code unified currency code
+    * @param {float} amount the amount to withdraw
+    * @param {string} address the address to withdraw to
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+    * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+    */
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3482,70 +2388,29 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         this.checkAddress(address);
-        string codeUpper = code.ToUpper();
-        if (codeUpper != "USDC")
+        string codeUpper = (code).ToUpper();
+        if ((codeUpper != "USDC"))
         {
-            throw new NotSupported ((this.id + " withdraw() only support USDC")) ;
+            throw new NotSupported((this.id + " withdraw() only support USDC"));
         }
         Dictionary<string, object> currency = this.currency(codeUpper);
-        string? verifyingContractAddress = this.safeString(this.options, "verifyingContractAddress");
-        string? chainId = this.safeString(parameters, "chainId");
+        string verifyingContractAddress = this.safeString(this.options, "verifyingContractAddress");
+        string chainId = this.safeString(parameters, "chainId");
         IDictionary<string, object> currencyNetworks = this.safeDict(currency, "networks", new Dictionary<string, object>() {});
         IDictionary<string, object> coinNetwork = this.safeDict(currencyNetworks, chainId, new Dictionary<string, object>() {});
         double? coinNetworkId = this.safeNumber(coinNetwork, "id");
         if ((coinNetworkId == null))
         {
-            throw new BadRequest ((this.id + " withdraw() require chainId parameter")) ;
+            throw new BadRequest((this.id + " withdraw() require chainId parameter"));
         }
         double? withdrawNonce = await this.getWithdrawNonce(parameters);
         Int64 nonce = this.nonce();
-        Dictionary<string, object> domain = new Dictionary<string, object>() {
-            { "chainId", chainId },
-            { "name", "Orderly" },
-            { "verifyingContract", verifyingContractAddress },
-            { "version", "1" },
-        };
-        Dictionary<string, object> messageTypes = new Dictionary<string, object>() {
-            { "Withdraw", new List<object>() {new Dictionary<string, object>() {
-    { "name", "brokerId" },
-    { "type", "string" },
-}, new Dictionary<string, object>() {
-    { "name", "chainId" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "receiver" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "token" },
-    { "type", "string" },
-}, new Dictionary<string, object>() {
-    { "name", "amount" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "withdrawNonce" },
-    { "type", "uint64" },
-}, new Dictionary<string, object>() {
-    { "name", "timestamp" },
-    { "type", "uint64" },
-}} },
-        };
-        Dictionary<string, object> withdrawRequest = new Dictionary<string, object>() {
-            { "brokerId", this.safeString(this.options, "keyBrokerId", "woofi_pro") },
-            { "chainId", this.parseToInt(chainId) },
-            { "receiver", address },
-            { "token", codeUpper },
-            { "amount", this.numberToString(amount) },
-            { "withdrawNonce", withdrawNonce },
-            { "timestamp", nonce },
-        };
+        Dictionary<string, object> domain = new Dictionary<string, object>() { { "chainId", chainId }, { "name", "Orderly" }, { "verifyingContract", verifyingContractAddress }, { "version", "1" } };
+        Dictionary<string, object> messageTypes = new Dictionary<string, object>() { { "Withdraw", new List<object>() { new Dictionary<string, object>() { { "name", "brokerId" }, { "type", "string" } }, new Dictionary<string, object>() { { "name", "chainId" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "receiver" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "token" }, { "type", "string" } }, new Dictionary<string, object>() { { "name", "amount" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "withdrawNonce" }, { "type", "uint64" } }, new Dictionary<string, object>() { { "name", "timestamp" }, { "type", "uint64" } } } } };
+        Dictionary<string, object> withdrawRequest = new Dictionary<string, object>() { { "brokerId", this.safeString(this.options, "keyBrokerId", "woofi_pro") }, { "chainId", this.parseToInt(chainId) }, { "receiver", address }, { "token", codeUpper }, { "amount", this.numberToString(amount) }, { "withdrawNonce", withdrawNonce }, { "timestamp", nonce } };
         byte[] msg = this.ethEncodeStructuredData(domain, messageTypes, withdrawRequest);
         string signature = this.signMessage(msg, this.privateKey);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "signature", signature },
-            { "userAddress", address },
-            { "verifyingContract", verifyingContractAddress },
-            { "message", withdrawRequest },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "signature", signature }, { "userAddress", address }, { "verifyingContract", verifyingContractAddress }, { "message", withdrawRequest } };
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "chainId");
         Dictionary<string, object> response = await this.v1PrivatePostWithdrawRequest(this.extend(request, paramsOmitted));
         //
@@ -3561,7 +2426,7 @@ public partial class woofipro : Exchange
         return ccxt.BaseExchange.ToTransaction(this.parseTransaction(data, currency));
     }
 
-    public override object parseMarginMode(object marginMode, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseMarginMode(IDictionary<string, object> marginMode, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -3569,24 +2434,20 @@ public partial class woofipro : Exchange
         //         "default_margin_mode": "CROSS"
         //     }
         //
-        string? marketId = this.safeString(marginMode, "symbol");
+        string marketId = this.safeString(marginMode, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        return new Dictionary<string, object>() {
-            { "info", marginMode },
-            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
-            { "marginMode", this.safeStringLower(marginMode, "default_margin_mode") },
-        };
+        return new Dictionary<string, object>() { { "info", marginMode }, { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "marginMode", this.safeStringLower(marginMode, "default_margin_mode") } };
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMarginModes
-     * @description fetches the set margin mode of every contract market
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
-     * @param {string[]} [symbols] a list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
-     */
+    * @method
+    * @name woofipro#fetchMarginModes
+    * @description fetches the set margin mode of every contract market
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
+    * @param {string[]} [symbols] a list of unified market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
+    */
     public async override Task<ccxt.MarginModes> FetchMarginModes(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3610,18 +2471,18 @@ public partial class woofipro : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToMarginModes(this.parseMarginModes(rows, symbolsNormalized, "symbol"));
+        return new ccxt.MarginModes(this.parseMarginModes(rows, symbolsNormalized, "symbol"));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMarginMode
-     * @description fetches the set margin mode of a contract market
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
-     * @param {string} symbol unified symbol of the market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/?id=margin-mode-structure}
-     */
+    * @method
+    * @name woofipro#fetchMarginMode
+    * @description fetches the set margin mode of a contract market
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
+    * @param {string} symbol unified symbol of the market
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/?id=margin-mode-structure}
+    */
     public async override Task<ccxt.MarginMode> FetchMarginMode(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3630,46 +2491,44 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> marginModes = ccxt.BaseExchange.FromMarginModes(await this.FetchMarginModes(new List<object>() {(market.ContainsKey("symbol") ? market["symbol"] : null)}, parameters));
-        IDictionary<string, object> marginMode = this.safeDict(marginModes, (market.ContainsKey("symbol") ? market["symbol"] : null));
-        if ((marginMode == null))
+        string marketSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+        ccxt.MarginModes marginModes = await this.FetchMarginModes(new List<object>() { marketSymbol }, parameters);
+        ccxt.MarginMode marginMode = ((((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is string _key10 && (marginModes).marginModes?.TryGetValue(_key10, out var _item9) == true ? _item9 : default(ccxt.MarginMode));
+        if (EqualityComparer<ccxt.MarginMode>.Default.Equals(marginMode, default(ccxt.MarginMode)))
         {
-            throw new BadSymbol ((string)((this.id + " fetchMarginMode() did not return a margin mode for ") + ((market.ContainsKey("symbol") ? market["symbol"] : null)))) ;
+            throw new BadSymbol(((this.id + " fetchMarginMode() did not return a margin mode for ") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        return ccxt.BaseExchange.ToMarginMode(marginMode);
+        return marginMode;
     }
 
     /**
-     * @method
-     * @name woofipro#setMarginMode
-     * @description set margin mode to 'cross' or 'isolated' for a market
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-margin-mode
-     * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
-     */
-    public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    * @method
+    * @name woofipro#setMarginMode
+    * @description set margin mode to 'cross' or 'isolated' for a market
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-margin-mode
+    * @param {string} marginMode 'cross' or 'isolated'
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} response from the exchange
+    */
+    public async override Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
         {
-            throw new ArgumentsRequired ((this.id + " setMarginMode() requires a symbol argument")) ;
+            throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        string marginModeValue = marginMode.ToLower();
-        if (marginModeValue != "cross" && marginModeValue != "isolated")
+        string marginModeValue = (marginMode).ToLower();
+        if (((marginModeValue != "cross") && (marginModeValue != "isolated")))
         {
-            throw new BadRequest ((this.id + " setMarginMode() marginMode must be either cross or isolated")) ;
+            throw new BadRequest((this.id + " setMarginMode() marginMode must be either cross or isolated"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "default_margin_mode", marginModeValue.ToUpper() },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "default_margin_mode", (marginModeValue).ToUpper() } };
         //
         // {
         //     "success": true,
@@ -3679,7 +2538,7 @@ public partial class woofipro : Exchange
         return await this.v1PrivatePostClientMarginMode(this.extend(request, parameters));
     }
 
-    public override Dictionary<string, object> parseMarginModification(object data, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseMarginModification(IDictionary<string, object> data, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -3689,33 +2548,23 @@ public partial class woofipro : Exchange
         //
         Int64? timestamp = this.safeInteger(data, "timestamp");
         bool? success = this.safeBool(data, "success", false);
-        return new Dictionary<string, object>() {
-            { "info", data },
-            { "symbol", this.safeString(market, "symbol") },
-            { "type", null },
-            { "marginMode", "isolated" },
-            { "amount", null },
-            { "total", null },
-            { "code", this.safeString(market, "settle") },
-            { "status", success == true ? "ok" : "failed" },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-        };
+        string status = ((((success == true))) ? "ok" : "failed");
+        return new Dictionary<string, object>() { { "info", data }, { "symbol", this.safeString(market, "symbol") }, { "type", null }, { "marginMode", "isolated" }, { "amount", null }, { "total", null }, { "code", this.safeString(market, "settle") }, { "status", status }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) } };
     }
 
     /**
-     * @method
-     * @ignore
-     * @name woofipro#modifyMarginHelper
-     * @description add or reduce isolated position margin
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
-     * @param {string} symbol unified market symbol
-     * @param {float} amount amount of margin to add or reduce
-     * @param {string} type 'ADD' or 'REDUCE'
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
-     */
-    public async virtual Task<Dictionary<string, object>> modifyMarginHelper(string? symbol, object amount, string type, IDictionary<string, object> parameters = null)
+    * @method
+    * @ignore
+    * @name woofipro#modifyMarginHelper
+    * @description add or reduce isolated position margin
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
+    * @param {string} symbol unified market symbol
+    * @param {float} amount amount of margin to add or reduce
+    * @param {string} type 'ADD' or 'REDUCE'
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
+    */
+    public async virtual Task<Dictionary<string, object>> modifyMarginHelper(string symbol, double amount, string type, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3723,11 +2572,7 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-            { "amount", this.numberToString(amount) },
-            { "type", type },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "amount", this.numberToString(amount) }, { "type", type } };
         Dictionary<string, object> response = await this.v1PrivatePostPositionMargin(this.extend(request, parameters));
         //
         // {
@@ -3736,21 +2581,21 @@ public partial class woofipro : Exchange
         // }
         //
         Dictionary<string, object> modification = this.parseMarginModification(response, market);
-        modification["type"] = ((type == "ADD")) ? "add" : "reduce";
+        modification["type"] = ((((type == "ADD"))) ? "add" : "reduce");
         modification["amount"] = this.parseNumber(this.numberToString(amount));
         return modification;
     }
 
     /**
-     * @method
-     * @name woofipro#addMargin
-     * @description add margin to an isolated position
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
-     * @param {string} symbol unified market symbol
-     * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
-     */
+    * @method
+    * @name woofipro#addMargin
+    * @description add margin to an isolated position
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
+    * @param {string} symbol unified market symbol
+    * @param {float} amount amount of margin to add
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
+    */
     public async override Task<Dictionary<string, object>> addMargin(string symbol, double amount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3758,42 +2603,36 @@ public partial class woofipro : Exchange
     }
 
     /**
-     * @method
-     * @name woofipro#reduceMargin
-     * @description remove margin from an isolated position
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
-     * @param {string} symbol unified market symbol
-     * @param {float} amount amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=reduce-margin-structure}
-     */
+    * @method
+    * @name woofipro#reduceMargin
+    * @description remove margin from an isolated position
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
+    * @param {string} symbol unified market symbol
+    * @param {float} amount amount of margin to remove
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=reduce-margin-structure}
+    */
     public async override Task<Dictionary<string, object>> reduceMargin(string symbol, double amount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.modifyMarginHelper(symbol, amount, "REDUCE", parameters);
     }
 
-    public override Dictionary<string, object> parseLeverage(object leverage, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
     {
         Int64? leverageValue = this.safeInteger(leverage, "max_leverage");
-        return new Dictionary<string, object>() {
-            { "info", leverage },
-            { "symbol", this.safeString(market, "symbol") },
-            { "marginMode", null },
-            { "longLeverage", leverageValue },
-            { "shortLeverage", leverageValue },
-        };
+        return new Dictionary<string, object>() { { "info", leverage }, { "symbol", this.safeString(market, "symbol") }, { "marginMode", null }, { "longLeverage", leverageValue }, { "shortLeverage", leverageValue } };
     }
 
     /**
-     * @method
-     * @name woofipro#fetchLeverage
-     * @description fetch the set leverage for a market
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
-     */
+    * @method
+    * @name woofipro#fetchLeverage
+    * @description fetch the set leverage for a market
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
+    * @param {string} symbol unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
+    */
     public async override Task<ccxt.Leverage> FetchLeverage(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3831,37 +2670,35 @@ public partial class woofipro : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(data, market));
+        return new ccxt.Leverage(this.parseLeverage(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#setLeverage
-     * @description set the level of leverage for a market
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-leverage-setting
-     * @param {int} [leverage] the rate of leverage
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
-     */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    * @method
+    * @name woofipro#setLeverage
+    * @description set the level of leverage for a market
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-leverage-setting
+    * @param {int} [leverage] the rate of leverage
+    * @param {string} [symbol] unified market symbol
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} response from the exchange
+    */
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        if (((leverage < 1)) || ((leverage > 50)))
+        if ((((leverage < 1L)) || ((leverage > 50L))))
         {
-            throw new BadRequest ((this.id + " leverage should be between 1 and 50")) ;
+            throw new BadRequest((this.id + " leverage should be between 1 and 50"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "leverage", leverage },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "leverage", leverage } };
         return await this.v1PrivatePostClientLeverage(this.extend(request, parameters));
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         //
         // {
@@ -3885,64 +2722,37 @@ public partial class woofipro : Exchange
         //     "unsettled_pnl": 354.858492
         // }
         //
-        string? contract = this.safeString(position, "symbol");
+        string contract = this.safeString(position, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(contract, market);
-        string? size = this.safeString(position, "position_qty");
-        string? side = null;
+        string size = this.safeString(position, "position_qty");
+        string side = null;
         if (Precise.stringGt(size, "0"))
         {
             side = "long";
-        } else
+        }
+        else
         {
             side = "short";
         }
-        string? contractSize = this.safeString(marketResolved, "contractSize");
-        string? markPrice = this.safeString(position, "mark_price");
+        string contractSize = this.safeString(marketResolved, "contractSize");
+        string markPrice = this.safeString(position, "mark_price");
         Int64? timestamp = this.safeInteger(position, "timestamp");
-        string? entryPrice = this.safeString(position, "average_open_price");
-        string? unrealisedPnl = this.safeString(position, "unsettled_pnl");
+        string entryPrice = this.safeString(position, "average_open_price");
+        string unrealisedPnl = this.safeString(position, "unsettled_pnl");
         size = Precise.stringAbs(size);
-        string? notional = Precise.stringMul(size, markPrice);
-        return this.safePosition(new Dictionary<string, object>() {
-            { "info", position },
-            { "id", null },
-            { "symbol", this.safeString(marketResolved, "symbol") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "lastUpdateTimestamp", null },
-            { "initialMargin", null },
-            { "initialMarginPercentage", null },
-            { "maintenanceMargin", null },
-            { "maintenanceMarginPercentage", null },
-            { "entryPrice", this.parseNumber(entryPrice) },
-            { "notional", this.parseNumber(notional) },
-            { "leverage", null },
-            { "unrealizedPnl", this.parseNumber(unrealisedPnl) },
-            { "contracts", this.parseNumber(size) },
-            { "contractSize", this.parseNumber(contractSize) },
-            { "marginRatio", null },
-            { "liquidationPrice", this.safeNumber(position, "est_liq_price") },
-            { "markPrice", this.parseNumber(markPrice) },
-            { "lastPrice", null },
-            { "collateral", null },
-            { "marginMode", "cross" },
-            { "side", side },
-            { "percentage", null },
-            { "hedged", null },
-            { "stopLossPrice", null },
-            { "takeProfitPrice", null },
-        });
+        string notional = Precise.stringMul(size, markPrice);
+        return this.safePosition(new Dictionary<string, object>() { { "info", position }, { "id", null }, { "symbol", this.safeString(marketResolved, "symbol") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastUpdateTimestamp", null }, { "initialMargin", null }, { "initialMarginPercentage", null }, { "maintenanceMargin", null }, { "maintenanceMarginPercentage", null }, { "entryPrice", this.parseNumber(entryPrice) }, { "notional", this.parseNumber(notional) }, { "leverage", null }, { "unrealizedPnl", this.parseNumber(unrealisedPnl) }, { "contracts", this.parseNumber(size) }, { "contractSize", this.parseNumber(contractSize) }, { "marginRatio", null }, { "liquidationPrice", this.safeNumber(position, "est_liq_price") }, { "markPrice", this.parseNumber(markPrice) }, { "lastPrice", null }, { "collateral", null }, { "marginMode", "cross" }, { "side", side }, { "percentage", null }, { "hedged", null }, { "stopLossPrice", null }, { "takeProfitPrice", null } });
     }
 
     /**
-     * @method
-     * @name woofipro#fetchPosition
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-one-position-info
-     * @description fetch data on an open position
-     * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
-     */
+    * @method
+    * @name woofipro#fetchPosition
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-one-position-info
+    * @description fetch data on an open position
+    * @param {string} symbol unified market symbol of the market the position is held in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+    */
     public async override Task<ccxt.Position> FetchPosition(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -3951,9 +2761,7 @@ public partial class woofipro : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.v1PrivateGetPositionSymbol(this.extend(request, parameters));
         //
         // {
@@ -3982,18 +2790,18 @@ public partial class woofipro : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPosition(this.parsePosition(data, market));
+        return new ccxt.Position(this.parsePosition(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchPositions
-     * @description fetch all open positions
-     * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-positions-info
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
-     */
+    * @method
+    * @name woofipro#fetchPositions
+    * @description fetch all open positions
+    * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-positions-info
+    * @param {string[]} [symbols] list of unified market symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+    */
     public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -4042,7 +2850,7 @@ public partial class woofipro : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> positions = this.safeList(result, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToPositionList(this.parsePositions(positions, this.toArray(symbols)));
+        return ccxt.BaseExchange.ToPositionList(this.parsePositions(positions, symbols));
     }
 
     public override Int64 nonce()
@@ -4050,47 +2858,57 @@ public partial class woofipro : Exchange
         return this.milliseconds();
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> section = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> section, string method, Dictionary<string, object> parameters)
     {
-        section ??= new List<object>();
+        section ??= new List<object>() { "public" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        string? version = ((string)(section != null && 0 < section.Count ? section[0] : null));
-        string? access = ((string)(section != null && 1 < section.Count ? section[1] : null));
-        string? pathWithParams = this.implodeParams(path, parameters);
-        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), access);
+        string version = ((string)section[0]);
+        string access = ((string)section[1]);
+        string pathWithParams = this.implodeParams(path, parameters);
+        string apiUrl = this.safeString(this.urlsApi, access);
         if ((apiUrl == null))
         {
-            throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         string url = (((apiUrl + "/") + version) + "/");
-        Dictionary<string, object> requestParams = this.keysort(this.omit(parameters, this.extractParams(path)));
-        string? requestBody = null;
-        Dictionary<string, object> requestHeaders = null;
-        if (access == "public")
+        IDictionary<string, object> requestParams = this.keysort(this.omit(parameters, this.extractParams(path)));
+        string requestBody = null;
+        IDictionary<string, object> requestHeaders = null;
+        if ((access == "public"))
         {
-            url = url + pathWithParams;
-            if ((new List<object>(requestParams.Keys)).Count > 0)
+            url += pathWithParams;
+            if (((new List<object>(requestParams.Keys)).Count > 0L))
             {
-                url = url + ("?" + this.urlencode(requestParams));
+                url += ("?" + this.urlencode(requestParams));
             }
-        } else
+        }
+        else
         {
             this.checkRequiredCredentials();
-            if (((method == "POST") || (method == "PUT")) && ((path == "algo/order") || (path == "order") || (path == "batch-order")))
+            if (((((method == "POST") || (method == "PUT"))) && ((((path == "algo/order") || (path == "order")) || (path == "batch-order")))))
             {
                 bool? isSandboxMode = this.safeBool(this.options, "sandboxMode", false);
-                if (isSandboxMode != true)
+                if (!((isSandboxMode == true)))
                 {
-                    string? brokerId = this.safeString(this.options, "brokerId", "CCXT");
+                    string brokerId = this.safeString(this.options, "brokerId", "CCXT");
                     if ((path == "batch-order"))
                     {
                         List<object> ordersList = this.safeList(requestParams, "orders", new List<object>() {});
-                        for (int i = 0; i < ordersList.Count; i++)
+                        List<object> taggedOrders = new List<object>();
+                        bool? hasOrders = false;
+                        for (int i = 0; i < (ordersList).Count; i++)
                         {
-                            ((IDictionary<string,object>)getValue((requestParams != null && requestParams.ContainsKey("orders") ? requestParams["orders"] : null), i))["order_tag"] = brokerId;
+                            Dictionary<string, object> orderRow = this.extend(ordersList[i], new Dictionary<string, object>() { { "order_tag", brokerId } });
+                            taggedOrders.Add(orderRow);
+                            hasOrders = true;
                         }
-                    } else
+                        if ((hasOrders == true))
+                        {
+                            requestParams["orders"] = taggedOrders;
+                        }
+                    }
+                    else
                     {
                         requestParams["order_tag"] = brokerId;
                     }
@@ -4099,26 +2917,23 @@ public partial class woofipro : Exchange
             }
             string auth = "";
             string ts = this.nonce().ToString();
-            url = url + pathWithParams;
-            bool hasKeyPrefix = this.apiKey.IndexOf("ed25519:", StringComparison.Ordinal) >= 0;
-            object apiKey = hasKeyPrefix ? this.apiKey : (("ed25519:" + this.apiKey));
-            Dictionary<string, object> authHeaders = new Dictionary<string, object>() {
-                { "orderly-account-id", this.accountId },
-                { "orderly-key", apiKey },
-                { "orderly-timestamp", ts },
-            };
+            url += pathWithParams;
+            bool hasKeyPrefix = ((this.apiKey).IndexOf("ed25519:") >= 0L);
+            string apiKey = (((hasKeyPrefix)) ? this.apiKey : (("ed25519:" + this.apiKey)));
+            Dictionary<string, object> authHeaders = new Dictionary<string, object>() { { "orderly-account-id", this.accountId }, { "orderly-key", apiKey }, { "orderly-timestamp", ts } };
             auth = (((((ts + method) + "/") + version) + "/") + pathWithParams);
-            if ((method == "POST") || (method == "PUT"))
+            if (((method == "POST") || (method == "PUT")))
             {
                 requestBody = this.json(requestParams);
-                auth = auth + requestBody;
+                auth += requestBody;
                 authHeaders["content-type"] = "application/json";
-            } else
+            }
+            else
             {
-                if ((new List<object>(requestParams.Keys)).Count > 0)
+                if (((new List<object>(requestParams.Keys)).Count > 0L))
                 {
-                    url = url + ("?" + this.urlencode(requestParams));
-                    auth = auth + ("?" + this.rawencode(requestParams));
+                    url += ("?" + this.urlencode(requestParams));
+                    auth += ("?" + this.rawencode(requestParams));
                 }
                 authHeaders["content-type"] = "application/x-www-form-urlencoded";
                 if ((method == "DELETE"))
@@ -4126,42 +2941,37 @@ public partial class woofipro : Exchange
                     requestBody = "";
                 }
             }
-            object secret = this.secret;
-            if (this.secret.IndexOf("ed25519:", StringComparison.Ordinal) >= 0)
+            string secret = this.secret;
+            if (((this.secret).IndexOf("ed25519:") >= 0L))
             {
-                List<object> parts = this.secret.Split(new [] {"ed25519:"}, StringSplitOptions.None).ToList<object>();
-                secret = (parts != null && 1 < parts.Count ? parts[1] : null);
+                List<object> parts = new List<object>((this.secret).Split(new string[] { "ed25519:" }, StringSplitOptions.None));
+                secret = ((string)parts[1]);
             }
-            string signature = eddsa(this.encode(auth), this.base58ToBinary(secret), ed25519);
+            string signature = this.eddsa(System.Text.Encoding.UTF8.GetBytes((auth) ?? ""), this.base58ToBinary(secret), ed25519);
             authHeaders["orderly-signature"] = this.urlencodeBase64(this.base64ToBinary(signature));
             requestHeaders = authHeaders;
         }
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", requestBody },
-            { "headers", requestHeaders },
-        };
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", requestBody }, { "headers", requestHeaders } };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;  // fallback to default error handler
+            return null;
         }
         //
         //     400 Bad Request {"success":false,"code":-1012,"message":"Amount is required for buy market orders when margin disabled."}
         //                     {"code":"-1011","message":"The system is under maintenance.","success":false}
         //
         bool? success = this.safeBool(response, "success", false);
-        string? errorCode = this.safeString(response, "code");
-        if (success != true)
+        string errorCode = this.safeString(response, "code");
+        if (!((success == true)))
         {
             string feedback = ((this.id + " ") + this.json(response));
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), errorCode, feedback);
-            throw new ExchangeError (feedback) ;
+            this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), body, feedback);
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), errorCode, feedback);
+            throw new ExchangeError(feedback);
         }
         return null;
     }

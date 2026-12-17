@@ -59,12 +59,12 @@ class coinone extends \ccxt\async\coinone {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.coinone.co.kr/reference/public-websocket-$orderbook
+         * @see https://docs.coinone.co.kr/reference/public-websocket-orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -85,7 +85,7 @@ class coinone extends \ccxt\async\coinone {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "response_type": "DATA",
@@ -118,27 +118,26 @@ class coinone extends \ccxt\async\coinone {
         if (($base === null) || ($quote === null)) {
             return;
         }
-        $symbol = $this->symbol($base . '/' . $quote);
+        $marketSymbol = $base . '/' . $quote;
+        $symbol = $this->symbol($marketSymbol);
         $timestamp = $this->safe_integer($data, 'timestamp');
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
-            $orderbook = $this->order_book();
-        } else {
-            $orderbook->reset();
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            $this->orderbooks[$symbol] = $this->order_book();
         }
-        $orderbook['symbol'] = $symbol;
+        $orderbook = $this->orderbooks[$symbol];
+        $orderbook->reset(array(
+            'symbol' => $symbol,
+            'timestamp' => $timestamp,
+        ));
         $asks = $this->safe_list($data, 'asks', array());
         $bids = $this->safe_list($data, 'bids', array());
         $this->handle_deltas($orderbook['asks'], $asks);
         $this->handle_deltas($orderbook['bids'], $bids);
-        $orderbook['timestamp'] = $timestamp;
-        $orderbook['datetime'] = $this->iso8601($timestamp);
         $messageHash = 'orderbook:' . $symbol;
-        $this->orderbooks[$symbol] = $orderbook;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = $this->parse_order_book_bid_ask($delta, 'price', 'qty');
         $bookside->storeArray($bidAsk);
     }
@@ -149,13 +148,13 @@ class coinone extends \ccxt\async\coinone {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.coinone.co.kr/reference/public-websocket-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -175,7 +174,7 @@ class coinone extends \ccxt\async\coinone {
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "response_type": "DATA",
@@ -250,7 +249,8 @@ class coinone extends \ccxt\async\coinone {
         $quote = $this->safe_currency_code($quoteId);
         $symbol = null;
         if (($base !== null) && ($quote !== null)) {
-            $symbol = $this->symbol($base . '/' . $quote);
+            $marketSymbol = $base . '/' . $quote;
+            $symbol = $this->symbol($marketSymbol);
         }
         return $this->safe_ticker(array(
             'symbol' => $symbol,
@@ -282,15 +282,15 @@ class coinone extends \ccxt\async\coinone {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made in a $market
+         * watches information on multiple trades made in a market
          *
          * @see https://docs.coinone.co.kr/reference/public-websocket-trade
          *
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -315,7 +315,7 @@ class coinone extends \ccxt\async\coinone {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "response_type": "DATA",
@@ -334,12 +334,11 @@ class coinone extends \ccxt\async\coinone {
         $data = $this->safe_dict($message, 'data', array());
         $trade = $this->parse_ws_trade($data);
         $symbol = $this->safe_string($trade, 'symbol', '');
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
-            $this->trades[$symbol] = $stored;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $stored = $this->trades[$symbol];
         $stored->append($trade);
         $messageHash = 'trade:' . $symbol;
         $client->resolve($stored, $messageHash);
@@ -391,7 +390,7 @@ class coinone extends \ccxt\async\coinone {
         ), $marketResolved);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "response_type": "ERROR",
@@ -406,7 +405,7 @@ class coinone extends \ccxt\async\coinone {
         return false;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -417,24 +416,12 @@ class coinone extends \ccxt\async\coinone {
         }
         if ($type === 'DATA') {
             $topic = $this->safe_string($message, 'channel', '');
-            $methods = array(
-                'ORDERBOOK' => array($this, 'handle_order_book'),
-                'TICKER' => array($this, 'handle_ticker'),
-                'TRADE' => array($this, 'handle_trades'),
-            );
-            $exacMethod = $this->safe_value($methods, $topic);
-            if ($exacMethod !== null) {
-                $exacMethod($client, $message);
-                return;
-            }
-            $keys = is_array($methods) ? array_keys($methods) : array();
-            for ($i = 0; $i < count($keys); $i++) {
-                $key = $keys[$i];
-                if (mb_strpos($topic, $key) !== false) {
-                    $method = $methods[$key];
-                    $method($client, $message);
-                    return;
-                }
+            if (mb_strpos($topic, 'ORDERBOOK') !== false) {
+                $this->handle_order_book($client, $message);
+            } elseif (mb_strpos($topic, 'TICKER') !== false) {
+                $this->handle_ticker($client, $message);
+            } elseif (mb_strpos($topic, 'TRADE') !== false) {
+                $this->handle_trades($client, $message);
             }
         }
     }

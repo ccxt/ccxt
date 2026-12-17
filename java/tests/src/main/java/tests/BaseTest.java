@@ -13,11 +13,8 @@ import java.util.stream.Stream;
 
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.Exchange;
-import io.github.ccxt.Helpers;
-import io.github.ccxt.base.Crypto;
 import io.github.ccxt.base.Functions;
 import io.github.ccxt.base.JsonHelper;
-import io.github.ccxt.base.NumberHelpers;
 
 public class BaseTest {
 
@@ -30,38 +27,6 @@ public class BaseTest {
     public int TICK_SIZE = Exchange.TICK_SIZE;
     public int NO_PADDING = Exchange.NO_PADDING;
     public int PAD_WITH_ZERO = Exchange.PAD_WITH_ZERO;
-
-    public static String sha1() {
-        return "sha1";
-    }
-
-    public static String sha256() {
-        return "sha256";
-    }
-
-    public static String sha384() {
-        return "sha384";
-    }
-
-    public static String sha512() {
-        return "sha512";
-    }
-
-    public static String md5() {
-        return "md5";
-    }
-
-    public static String ed25519() {
-        return "ed25519";
-    }
-
-    public static String keccak() {
-        return "keccak";
-    }
-
-    public static String secp256k1() {
-        return "secp256k1";
-    }
 
     public static void Assert(Object condition2, Object message2) {
         boolean condition = true;
@@ -89,225 +54,7 @@ public class BaseTest {
         Assert(condition2, null);
     }
 
-    public static boolean equals(Object a, Object b) {
-        if (a == b) return true;
-        // one null, one not
-        if (a == null || b == null) return false;
-
-        // List deep compare
-        if (a instanceof List<?> list1) {
-            if (!(b instanceof List<?> list2)) return false;
-            if (list1.size() != list2.size()) return false;
-
-            for (int i = 0; i < list1.size(); i++) {
-                Object item1 = list1.get(i);
-                Object item2 = list2.get(i);
-                if (!equals(item1, item2)) return false; // recursive
-            }
-            return true;
-        }
-
-        if (a instanceof Map<?, ?> map1) {
-            if (!(b instanceof Map<?, ?> map2)) return false;
-
-            for (Map.Entry<?, ?> e : map1.entrySet()) {
-                Object key = e.getKey();
-                if (!(key instanceof String)) {
-                    return false;
-                }
-                if (!map2.containsKey(key)) return false;
-                if (!equals(e.getValue(), map2.get(key))) return false;
-            }
-            return true;
-        }
-
-        return isEqual(a, b);
-    }
-
-    public static Object mod(Object a, Object b) {
-        return Helpers.mod(a, b);
-    }
-
-    public static CompletableFuture<List<Object>> promiseAll(Object a) {
-        return Helpers.promiseAll(a);
-    }
-
-    public static Object getValue(Object a, Object b) {
-        return Helpers.GetValue(a, b);
-    }
-
-    public static boolean inOp(Object a, Object b) {
-        return Helpers.inOp(a, b);
-    }
-
-    public static int getIndexOf(Object a, Object b) {
-        return Helpers.getIndexOf(a, b);
-    }
-
-    public static Object getArrayLength(Object a) {
-        return Helpers.getArrayLength(a);
-    }
-
-    public static boolean isLessThan(Object a, Object b) {
-        return Helpers.isLessThan(a, b);
-    }
-
-    public static boolean isGreaterThan(Object a, Object b) {
-        return Helpers.isGreaterThan(a, b);
-    }
-
-    public static boolean isGreaterThanOrEqual(Object a, Object b) {
-        return Helpers.isGreaterThanOrEqual(a, b);
-    }
-
-    public static boolean isLessThanOrEqual(Object a, Object b) {
-        return Helpers.isLessThanOrEqual(a, b);
-    }
-
-    public static Object mathMax(Object a, Object b) {
-        return Helpers.mathMax(a, b);
-    }
-
-    public static Object add(Object a, Object b) {
-        return Helpers.add(a, b);
-    }
-
-    public static Object multiply(Object a, Object b) {
-        return Helpers.multiply(a, b);
-    }
-
-    public static Object subtract(Object a, Object b) {
-        return Helpers.subtract(a, b);
-    }
-
-    public static Object divide(Object a, Object b) {
-        return Helpers.divide(a, b);
-    }
-
-    public static Object toStringOrNull(Object a) {
-        return Helpers.toStringOrNull(a);
-    }
-
-    public static boolean isEqual(Object a, Object b) {
-        return Helpers.isEqual(a, b);
-    }
-
-    public static boolean isTrue(Object a) {
-        return Helpers.isTrue(a);
-    }
-
-    public static Object encode(Object a) {
-        return a;
-    }
-
-    // hash/hmac/rsa/ecdsa/jwt/crc32
-    public static Object hash(Object request, Object algorithm, Object digest) {
-        return Crypto.hash(request, algorithm, digest);
-    }
-
-    public static Object hash(Object request) {
-        return Crypto.hash(request, null, null);
-    }
-
-    public static Object hash(Object request, Object algorithm) {
-        return Crypto.hash(request, algorithm, null);
-    }
-
-    public static String hmac(
-        Object request,
-        Object secret,
-        Object algorithm,
-        String digest
-    ) {
-        return Crypto.hmac(request, secret, algorithm, digest);
-    }
-
-    public static String hmac(Object request, Object secret) {
-        return Crypto.hmac(request, secret, null, "hex");
-    }
-
-    public static String hmac(Object request, Object secret, Object algorithm) {
-        return Crypto.hmac(request, secret, algorithm, "hex");
-    }
-
-    public static String rsa(Object request, Object secret, Object alg) {
-        return Crypto.rsa(request, secret, alg);
-    }
-
-    public static String rsa(Object request, Object secret) {
-        return Crypto.rsa(request, secret, null);
-    }
-
-    public static Object ecdsa(
-        Object request,
-        Object secret,
-        Object alg,
-        Object stub
-    ) {
-        return Crypto.Ecdsa(request, secret, alg, stub);
-    }
-
-    public static Object ecdsa(Object request, Object secret) {
-        return Crypto.Ecdsa(request, secret, null, null);
-    }
-
-    public static Object ecdsa(Object request, Object secret, Object alg) {
-        return Crypto.Ecdsa(request, secret, alg, null);
-    }
-
-    public String jwt(Object data, Object secret, Object alg, boolean isRsa) {
-        return Crypto.Jwt(data, secret, alg, isRsa, null);
-    }
-
-    public String jwt(Object data, Object secret) {
-        return Crypto.Jwt(data, secret, null, false, null);
-    }
-
-    public String jwt(Object data, Object secret, Object alg) {
-        return Crypto.Jwt(data, secret, alg, false, null);
-    }
-
-    public static Object crc32(Object str, Object signed) {
-        return Crypto.Crc32(str, signed);
-    }
-
-    public static Object crc32(Object str) {
-        return Crypto.Crc32(str, null);
-    }
-
-    // --- instance passthroughs ---
-
-    public String decimalToPrecision(
-        Object a,
-        Object b,
-        Object c,
-        Object d,
-        Object e
-    ) {
-        return NumberHelpers.decimalToPrecision(a, b, c, d, e);
-    }
-
-    public String decimalToPrecision(Object a, Object b) {
-        return NumberHelpers.decimalToPrecision(a, b, null, null, null);
-    }
-
-    public String decimalToPrecision(Object a, Object b, Object c) {
-        return NumberHelpers.decimalToPrecision(a, b, c, null, null);
-    }
-
-    public String decimalToPrecision(Object a, Object b, Object c, Object d) {
-        return NumberHelpers.decimalToPrecision(a, b, c, d, null);
-    }
-
-    public String numberToString(Object number) {
-        return NumberHelpers.numberToString(number);
-    }
-
     // Equal methods
-
-    public static Object deepEqual(Object a, Object b) {
-        return Helpers.isEqual(Functions.json(a), Functions.json(b));
-    }
 
     public static void AssertDeepEqual(
         Exchange exchange,
@@ -317,20 +64,8 @@ public class BaseTest {
         Object b
     ) {
         Assert(
-            deepEqual(a, b),
-            Helpers.add(
-                Helpers.add(
-                    Helpers.add(
-                        Helpers.add(
-                            "two dicts do not match: ",
-                            Functions.json(a)
-                        ),
-                        " != "
-                    ),
-                    Functions.json(b)
-                ),
-                method
-            )
+            Objects.equals(Functions.json(a), Functions.json(b)),
+            "two dicts do not match: " + Functions.json(a) + " != " + Functions.json(b) + method
         );
     }
 
@@ -357,7 +92,7 @@ public class BaseTest {
             if (sb.length() > 0) {
                 sb.append(' ');
             }
-            sb.append(Helpers.toStringOrNull(obj));
+            sb.append(obj);
         }
         System.out.println(sb.toString());
     }
@@ -377,10 +112,6 @@ public class BaseTest {
     public boolean isAmd64() {
         String arch = System.getProperty("os.arch").toLowerCase();
         return arch.contains("amd64") || arch.contains("x86_64");
-    }
-
-    public static boolean isLinux() {
-        return System.getProperty("os.name").toLowerCase().contains("linux");
     }
 
     public String exceptionMessage(Object e) {
@@ -420,18 +151,6 @@ public class BaseTest {
         return CompletableFuture.completedFuture(null);
     }
 
-    public static boolean isNullValue(Object value) {
-        return value == null;
-    }
-
-    public static Object convertAscii(Object data) {
-        return data; // stub for now todo check
-    }
-
-    public static Object jsonStringify(Object data) {
-        return Functions.json(data);
-    }
-
     public static BaseExchange setFetchResponse(Object exchange2, Object response) {
         // BaseExchange, not Exchange — prediction venues don't extend the crypto tier
         var exchange = (BaseExchange) exchange2;
@@ -469,7 +188,7 @@ public class BaseTest {
         var exchange = (BaseExchange) exchange2;
         var client = exchange.client(url);
         try {
-            client.handleMessageCallback.accept(client, message);
+            client.dispatchMessage(message);
         } catch (Exception e) {
             // mirror the real transport (WsClient.onMessage): a handler that throws must
             // fail the pending watch futures, otherwise the watch side of the static test
@@ -480,7 +199,7 @@ public class BaseTest {
         }
     }
 
-    public static Object getWsSentMessages(Object exchange2, Object url) {
+    public static List<Object> getWsSentMessages(Object exchange2, Object url) {
         // the frames the exchange sent over the mocked transport, already parsed
         var exchange = (BaseExchange) exchange2;
         var client = exchange.client(url);
@@ -656,32 +375,6 @@ public class BaseTest {
             return thread;
         });
 
-    public static Exception getRootException(Exception exc) {
-        if (exc == null) {
-            return null;
-        }
-        // Walk the entire cause chain rather than peeking one level. The
-        // virtual-thread + CompletableFuture pipeline wraps the original
-        // ccxt exception (AuthenticationError, NotSupported, etc.) under
-        // CompletionException → RuntimeException, which made the
-        // `isAuthError`/`isNotSupported` instanceof checks at the call site
-        // miss every typed ccxt error and report it as TEST_FAILURE instead
-        // of being skipped per the public-test policy.
-        Throwable cur = exc;
-        Throwable last = exc;
-        int depth = 0;
-        while (cur != null && depth < 10) {
-            last = cur;
-            cur = cur.getCause();
-            depth++;
-        }
-        return (last instanceof Exception) ? (Exception) last : exc;
-    }
-
-    public static Object jsonParse(Object jsonString) {
-        return JsonHelper.deserialize((String) jsonString);
-    }
-
     public static Object getExchangeProp(Object exchange, Object prop) {
         return getExchangeProp(exchange, prop, null);
     }
@@ -822,10 +515,6 @@ public class BaseTest {
         return initExchange(exchangeId, exchangeArgs, false);
     }
 
-    public static Object getEnvVars() {
-        return System.getenv();
-    }
-
     public String getLang() {
         return "java";
     }
@@ -838,38 +527,33 @@ public class BaseTest {
             Object properties,
             boolean ws
     ) {
-        return CompletableFuture.supplyAsync(() -> getTestFilesHelper(properties, ws));
-    }
+        return CompletableFuture.supplyAsync(() -> {
+            final List<String> keys = new ArrayList<>();
 
-
-    public static Map<String, Object> getTestFilesHelper(Object properties, boolean ws) {
-        // Accept either List<?> or any Collection<?>; otherwise treat as empty.
-        final List<String> keys = new ArrayList<>();
-
-        if (properties instanceof Collection<?> c) {
-            for (Object o : c) {
-                if (o != null) keys.add(String.valueOf(o));
+            if (properties instanceof Collection<?> c) {
+                for (Object o : c) {
+                    if (o != null) keys.add(String.valueOf(o));
+                }
             }
-        }
 
-        keys.add("features");
+            keys.add("features");
 
-        final String basePackage = ws ? "tests.exchange.ws" : "tests.exchange";
-        final Map<String, Object> testClasses = new HashMap<>();
+            final String basePackage = ws ? "tests.exchange.ws" : "tests.exchange";
+            final Map<String, Object> testClasses = new HashMap<>();
 
-        for (String key : keys) {
-            if (key == null || key.isBlank()) continue;
+            for (String key : keys) {
+                if (key == null || key.isBlank()) continue;
 
-            // "fetchTicker" -> "TestFetchTicker"
-            String className = basePackage + ".Test" + capitalizeFirst(key);
+                String className = basePackage + ".Test" + capitalizeFirst(key);
 
-            Class<?> clazz = tryLoadClass(className);
-            if (clazz != null) {
-                testClasses.put(key, clazz);
+                Class<?> clazz = tryLoadClass(className);
+                if (clazz != null) {
+                    testClasses.put(key, clazz);
+                }
             }
-        }
 
-        return testClasses;
+            return testClasses;
+        });
     }
 
     private static String capitalizeFirst(String s) {

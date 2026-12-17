@@ -15,6 +15,6 @@ function test_margin_mode($exchange, $skipped_properties, $method, $entry) {
         'symbol' => 'BTC/USDT:USDT',
         'marginMode' => 'cross',
     );
-    $empty_allowed_for = ['symbol'];
+    $empty_allowed_for = array('symbol');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
 }

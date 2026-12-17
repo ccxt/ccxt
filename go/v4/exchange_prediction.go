@@ -73,69 +73,95 @@ func (this *PredictionExchange) Describe() map[string]any {
 		},
 	})
 }
+
 func (this *PredictionExchange) IsPrediction() any {
 	return this.SafeBool(this.Has, "prediction", false)
 }
-func (this *PredictionExchange) ParseSearchQueries(optionalArgs ...any) []any {
-	// accepts either `query` (a single search string) or `queries` (a list of strings)
+
+func (this *PredictionExchange) ParseSearchQueries(optionalArgs ...any) []string {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
+	// accepts either `query` (a single search string) or `queries` (a list of strings)
 	var singleQuery *string = this.SafeString(params, "query")
 	if singleQuery != nil {
-		return ListTyped([]any{singleQuery})
+		values1 := []string{}
+		if item := singleQuery; item != nil {
+			values1 = append(values1, *item)
+		}
+		return values1
 	}
-	return ListTyped(this.SafeList(params, "queries", []any{}))
+	// every element must be a string (a number is stringified like safeString does), so all ports see string[]
+	var rawQueries []any = this.ToArray(this.SafeList(params, "queries", []any{}))
+	var rawQueriesLength int64 = int64(len(rawQueries))
+	var queries []string = []string{}
+	for i := int64(0); i < rawQueriesLength; i++ {
+		var query *string = this.SafeString(rawQueries, i)
+		if query == nil {
+			panic(BadRequest(this.Id + " params.queries must be a list of strings"))
+		}
+		queries = append(queries, *query)
+	}
+	return queries
 }
-func (this *PredictionExchange) RequireEventQuery(optionalArgs ...any) any {
+
+func (this *PredictionExchange) RequireEventQuery(optionalArgs ...any) {
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	// fetchEvents must be scoped by at least one selector — an unfiltered call would page the
 	// entire exchange. require one of query / queries / tags / eventId / slug, or one of the
 	// venue-specific scope params an exchange declares in options['eventScopeParams'],
 	// e.g. kalshi's category / series_ticker
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	var query *string = this.SafeString(params, "query")
-	var queries []any = SafeListTyped(params, "queries")
-	var tags []any = SafeListTyped(params, "tags")
+	queries, _ := params["queries"].([]any)
+	tags, _ := params["tags"].([]any)
 	var eventId *string = this.SafeString(params, "eventId")
 	var slug *string = this.SafeString(params, "slug")
-	var queriesLength int = len(queries)
-	var tagsLength int = len(tags)
-	if (query != nil) || (queriesLength > 0) || (tagsLength > 0) || (eventId != nil) || (slug != nil) {
-		return nil
+	var queriesLength int64 = int64(len(queries))
+	var tagsLength int64 = int64(len(tags))
+	if ((((query != nil) || (queriesLength > 0)) || (tagsLength > 0)) || (eventId != nil)) || (slug != nil) {
+		return
 	}
-	var extraScopeParams []any = SafeListTyped(this.Options, "eventScopeParams")
-	var extraScopeParamsLength int = len(extraScopeParams)
-	var extraNames any = ""
-	for i := 0; i < extraScopeParamsLength; i++ {
-		var scopeKey any = extraScopeParams[i]
-		if InOp(params, scopeKey) {
-			return nil
+	extraScopeParams, _ := SafeMapGet(this.Options, "eventScopeParams").([]any)
+	var extraScopeParamsLength int64 = int64(len(extraScopeParams))
+	var extraNames string = ""
+	for i := int64(0); i < extraScopeParamsLength; i++ {
+		var scopeKey *string = this.SafeString(extraScopeParams, i, "")
+		_, ok1 := params[*scopeKey]
+		if ok1 {
+			return
 		}
-		extraNames = Add(Add(extraNames, ", "), scopeKey)
+		extraNames = extraNames + ", " + *scopeKey
 	}
-	panic(ArgumentsRequired(Add(Add(this.Id+" fetchEvents() requires at least one of query, queries, tags, eventId, slug", extraNames), " to scope the search")))
+	panic(ArgumentsRequired(this.Id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug" + extraNames + " to scope the search"))
 }
-func (this *PredictionExchange) ApplyEventFetchParams(events any, optionalArgs ...any) []any {
+
+func (this *PredictionExchange) ApplyEventFetchParams(events []any, optionalArgs ...any) []any {
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	var queries []string = GetArgStringSlice(optionalArgs, 1, nil)
 	// applies the unified fetchEvents options client-side (eventId/slug/status/searchIn/sort/limit)
 	// so exchanges whose API can't filter natively still support them consistently.
 	// every fetched event lands in the cache before filtering, so loadEvents()/event()
 	// serve them later without another request
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	queries := GetArg(optionalArgs, 1, nil)
-	_ = queries
 	this.SetEvents(events)
-	var result any = events
+	var result []any = events
 	var eventId *string = this.SafeString(params, "eventId")
 	var slug *string = this.SafeString(params, "slug")
 	if (eventId != nil) || (slug != nil) {
 		var filtered []any = []any{}
-		for i := 0; i < GetArrayLength(result); i++ {
-			var event map[string]any = SafeMapTyped(result, i)
-			var idMatch bool = (eventId != nil) && (this.SafeString(event, "id") == eventId || (this.SafeString(event, "id") != nil && eventId != nil && *this.SafeString(event, "id") == *eventId))
-			var slugMatch bool = (slug != nil) && (this.SafeString(event, "slug") == slug || (this.SafeString(event, "slug") != nil && slug != nil && *this.SafeString(event, "slug") == *slug))
-			if idMatch || slugMatch {
-				filtered = append(filtered, this.SafeValue(result, i))
+		for i := int64(0); i < int64(len(result)); i++ {
+			event, _ := result[i].(map[string]any)
+			cond2 := false
+			if eventId != nil {
+				cmpl1 := this.SafeString(event, "id")
+				cond2 = ((cmpl1 == nil && eventId == nil) || (cmpl1 != nil && eventId != nil && *cmpl1 == *eventId))
+			}
+			var idMatch bool = cond2
+			cond4 := false
+			if slug != nil {
+				cmpl3 := this.SafeString(event, "slug")
+				cond4 = ((cmpl3 == nil && slug == nil) || (cmpl3 != nil && slug != nil && *cmpl3 == *slug))
+			}
+			var slugMatch bool = cond4
+			if (idMatch) || (slugMatch) {
+				filtered = append(filtered, result[i])
 			}
 		}
 		result = filtered
@@ -144,16 +170,16 @@ func (this *PredictionExchange) ApplyEventFetchParams(events any, optionalArgs .
 	result = this.FilterEventsByTags(result, this.SafeList(params, "tags"))
 	// own-line length read so the regex transpiler treats `queries` as an array (count())
 	// and not a string (strlen()); guard undefined since the default is undefined
-	var queriesLength int = 0
+	var queriesLength int64 = 0
 	if queries != nil {
-		queriesLength = GetArrayLength(queries)
+		queriesLength = int64(len(queries))
 	}
 	if queriesLength > 0 {
 		result = this.FilterEventsBySearchIn(result, queries, this.SafeString(params, "searchIn"))
 	}
 	var sort *string = this.SafeString(params, "sort")
 	if sort != nil {
-		var sortKey any = nil
+		var sortKey string = ""
 		if sort != nil && *sort == "volume" {
 			sortKey = "volume"
 		} else if sort != nil && *sort == "liquidity" {
@@ -161,56 +187,69 @@ func (this *PredictionExchange) ApplyEventFetchParams(events any, optionalArgs .
 		} else if sort != nil && *sort == "newest" {
 			sortKey = "created"
 		}
-		if sortKey != nil {
+		if sortKey != "" {
 			// normalize the sort key on every row first — sortBy reads it with a raw
 			// subscript, which raises KeyError/undefined-index in Python/PHP when a
 			// venue's parsed event omits the field (JS alone tolerates the miss)
-			for i := 0; i < GetArrayLength(result); i++ {
-				AddElementToObject(GetValue(result, i), sortKey, this.SafeNumber(GetValue(result, i), sortKey, 0))
+			var sortable []any = []any{}
+			for i := int64(0); i < int64(len(result)); i++ {
+				var sortPatch map[string]any = map[string]any{}
+				sortPatch[sortKey] = this.SafeNumber(result[i], sortKey, 0)
+				dict5, _ := result[i].(map[string]any)
+				if dict5 == nil {
+					dict5 = map[string]any{}
+				}
+				sortable = append(sortable, this.Extend(dict5, sortPatch))
 			}
-			result = this.SortBy(result, sortKey, true, 0)
+			result = this.SortBy(sortable, sortKey, true, 0)
 		}
 	}
 	var limit *int64 = this.SafeInteger(params, "limit")
 	if limit != nil {
 		// clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
 		// via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
-		var resultLength int = GetArrayLength(result)
-		var sliceEnd any = limit
-		if IsGreaterThan(sliceEnd, resultLength) {
-			sliceEnd = resultLength
+		var resultLength int64 = int64(len(result))
+		var limitValue int64 = *this.SafeInteger(params, "limit", 0)
+		var sliceEnd int64 = resultLength
+		if limitValue < resultLength {
+			sliceEnd = limitValue
 		}
-		result = this.ArraySlice(result, 0, sliceEnd)
+		var pos6 int64 = sliceEnd
+		if pos6 < 0 {
+			pos6 = max(0, int64(len(result))+pos6)
+		}
+		result = append([]any{}, result[:min(pos6, int64(len(result)))]...)
 	}
-	return ListTyped(result)
+	return result
 }
-func (this *PredictionExchange) FilterEventsByStatus(events any, optionalArgs ...any) any {
-	// 'active' | 'inactive' | 'closed' | 'all' — 'inactive' and 'closed' are interchangeable
+
+func (this *PredictionExchange) FilterEventsByStatus(events []any, optionalArgs ...any) []any {
 	var status *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = status
+	// 'active' | 'inactive' | 'closed' | 'all' — 'inactive' and 'closed' are interchangeable
 	if (status == nil) || (status != nil && *status == "all") {
 		return events
 	}
 	var wantActive bool = (status != nil && *status == "active")
 	var result []any = []any{}
-	for i := 0; i < GetArrayLength(events); i++ {
-		var event map[string]any = SafeMapTyped(events, i)
+	for i := int64(0); i < int64(len(events)); i++ {
+		event, _ := events[i].(map[string]any)
 		var isActive *bool = this.SafeBool(event, "active")
 		// keep events whose status is unknown (already filtered server-side, no `active` field)
 		if (isActive == nil) || (isActive != nil && *isActive == wantActive) {
-			result = append(result, this.SafeValue(events, i))
+			result = append(result, events[i])
 		}
 	}
 	return result
 }
-func (this *PredictionExchange) FilterEventsBySearchIn(events any, queries any, optionalArgs ...any) any {
+
+func (this *PredictionExchange) FilterEventsBySearchIn(events []any, optionalArgs ...any) []any {
+	var queries []string = GetArgStringSlice(optionalArgs, 0, nil)
+	var searchIn *string = GetArgStringPtr(optionalArgs, 1, nil)
 	// keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
 	// own-line length read so the regex transpiler uses count() (array) not strlen() (string)
-	var searchIn *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = searchIn
-	var queriesLength int = 0
-	if !IsEqual(queries, nil) {
-		queriesLength = GetArrayLength(queries)
+	var queriesLength int64 = 0
+	if queries != nil {
+		queriesLength = int64(len(queries))
 	}
 	if (searchIn == nil) || (queriesLength == 0) {
 		return events
@@ -218,49 +257,48 @@ func (this *PredictionExchange) FilterEventsBySearchIn(events any, queries any, 
 	var checkTitle bool = (searchIn != nil && *searchIn == "title") || (searchIn != nil && *searchIn == "both")
 	var checkDescription bool = (searchIn != nil && *searchIn == "description") || (searchIn != nil && *searchIn == "both")
 	var result []any = []any{}
-	for i := 0; i < GetArrayLength(events); i++ {
-		var event map[string]any = SafeMapTyped(events, i)
+	for i := int64(0); i < int64(len(events)); i++ {
+		event, _ := events[i].(map[string]any)
 		var title *string = this.SafeStringLower(event, "title", "")
 		var description *string = this.SafeStringLower(event, "description", "")
 		var matched bool = false
-		for qi := 0; qi < queriesLength; qi++ {
-			var q string = strings.ToLower(*this.SafeString(queries, qi, ""))
-			if title == nil {
-				panic(ExchangeError(this.Id + " filterEventsBySearchIn() missing title"))
+		for qi := int64(0); qi < queriesLength; qi++ {
+			var cell1 string
+			if qi >= 0 && qi < int64(len(queries)) {
+				cell1 = queries[qi]
 			}
-			if checkTitle && (GetIndexOf(title, q) >= 0) {
+			var q string = strings.ToLower(cell1)
+			if (checkTitle) && (title != nil && int64(strings.Index(*title, q)) >= 0) {
 				matched = true
 				break
 			}
-			if description == nil {
-				panic(ExchangeError(this.Id + " filterEventsBySearchIn() missing description"))
-			}
-			if checkDescription && (GetIndexOf(description, q) >= 0) {
+			if (checkDescription) && (description != nil && int64(strings.Index(*description, q)) >= 0) {
 				matched = true
 				break
 			}
 		}
 		if matched {
-			result = append(result, this.SafeValue(events, i))
+			result = append(result, events[i])
 		}
 	}
 	return result
 }
-func (this *PredictionExchange) NormalizeTagKey(tag any) any {
+
+func (this *PredictionExchange) NormalizeTagKey(tag string) string {
 	// reduce a tag to lowercase alphanumeric words joined by single spaces ("Fed Rates" /
 	// "fed-rates" / "FED_RATES" all become "fed rates") so label, slug and handle spellings
 	// of the same tag compare equal — venues surface tags in different forms and callers
 	// pass any of them. keeping the word boundary avoids cross-word false positives that
 	// plain concatenation would create ("us open" vs "household")
-	var lower string = ToLower(tag)
+	var lower string = strings.ToLower(tag)
 	var allowed string = "abcdefghijklmnopqrstuvwxyz0123456789"
 	var chars []string = this.StringToCharsArray(lower)
 	var s string = ""
 	var pendingSep bool = false
-	for i := 0; i < len(chars); i++ {
+	for i := int64(0); i < int64(len(chars)); i++ {
 		var ch string = chars[i]
-		if strings.Index(allowed, ch) >= 0 {
-			if pendingSep && (s != "") {
+		if int64(strings.Index(allowed, ch)) >= 0 {
+			if (pendingSep) && (s != "") {
 				s = s + " "
 			}
 			s = s + ch
@@ -271,43 +309,51 @@ func (this *PredictionExchange) NormalizeTagKey(tag any) any {
 	}
 	return s
 }
-func (this *PredictionExchange) FilterEventsByTags(events any, optionalArgs ...any) any {
+
+func (this *PredictionExchange) FilterEventsByTags(events []any, optionalArgs ...any) []any {
+	var tags []string = GetArgStringSlice(optionalArgs, 0, nil)
 	// keep events carrying one of the requested tags; tolerant to string tags and to
 	// object tags ({ slug, title, ... }) since venues differ. no-op when no tags requested
-	tags := GetArg(optionalArgs, 0, nil)
-	_ = tags
-	var tagsLength int = 0
+	var tagsLength int64 = 0
 	if tags != nil {
-		tagsLength = GetArrayLength(tags)
+		tagsLength = int64(len(tags))
 	}
 	if tagsLength == 0 {
 		return events
 	}
-	var wanted []any = []any{}
-	for i := 0; i < tagsLength; i++ {
-		var wantedKey any = this.NormalizeTagKey(this.SafeString(tags, i, ""))
+	var wanted []string = []string{}
+	for i := int64(0); i < tagsLength; i++ {
+		var cell1 string
+		if i >= 0 && i < int64(len(tags)) {
+			cell1 = tags[i]
+		}
+		var wantedKey string = this.NormalizeTagKey(cell1)
 		if wantedKey != "" {
 			// an empty normalized key would substring-match every tag
 			wanted = append(wanted, wantedKey)
 		}
 	}
 	var result []any = []any{}
-	for i := 0; i < GetArrayLength(events); i++ {
-		var event map[string]any = SafeMapTyped(events, i)
-		var eventTags []any = SafeListTyped(event, "tags")
+	for i := int64(0); i < int64(len(events)); i++ {
+		event, _ := events[i].(map[string]any)
+		eventTags, _ := event["tags"].([]any)
 		var matched bool = false
-		for ti := 0; ti < len(eventTags); ti++ {
+		for ti := int64(0); ti < int64(len(eventTags)); ti++ {
 			var tag any = eventTags[ti]
-			var tagLabel any = nil
-			if IsString(tag) {
-				tagLabel = tag
+			// a tag without a label reads as '' and normalizes to an empty key, which matches nothing
+			var tagLabel string = ""
+			value2 := (tag)
+			_, isScalar3 := value2.(string)
+			ptr4, _ := value2.(*string)
+			if isScalar3 || ptr4 != nil {
+				tagLabel = *this.SafeString(eventTags, ti, "")
 			} else {
-				tagLabel = this.SafeString2(tag, "slug", "title")
+				tagLabel = *this.SafeString2(tag, "slug", "title", "")
 			}
-			if !IsEqual(tagLabel, nil) {
-				var tagKey any = this.NormalizeTagKey(tagLabel)
-				for wi := 0; wi < len(wanted); wi++ {
-					if GetIndexOf(tagKey, DerefScalar(wanted[wi])) >= 0 {
+			var tagKey string = this.NormalizeTagKey(tagLabel)
+			if tagKey != "" {
+				for wi := int64(0); wi < int64(len(wanted)); wi++ {
+					if int64(strings.Index(tagKey, wanted[wi])) >= 0 {
 						matched = true
 						break
 					}
@@ -318,11 +364,12 @@ func (this *PredictionExchange) FilterEventsByTags(events any, optionalArgs ...a
 			}
 		}
 		if matched {
-			result = append(result, this.SafeValue(events, i))
+			result = append(result, events[i])
 		}
 	}
 	return result
 }
+
 func (this *PredictionExchange) FetchEventsAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionEvent] {
 	ch := make(chan AsyncResult[[]PredictionEvent], 1)
 	go this.fetchEventsBody(ch, optionalArgs...)
@@ -331,23 +378,21 @@ func (this *PredictionExchange) FetchEventsAsync(optionalArgs ...any) <-chan Asy
 func (this *PredictionExchange) fetchEventsBody(ch chan AsyncResult[[]PredictionEvent], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchEvents() is not supported yet"))
 }
-func (this *PredictionExchange) FetchEventAsync(id any, optionalArgs ...any) <-chan AsyncResult[PredictionEvent] {
+
+func (this *PredictionExchange) FetchEventAsync(id string, optionalArgs ...any) <-chan AsyncResult[PredictionEvent] {
 	ch := make(chan AsyncResult[PredictionEvent], 1)
 	go this.fetchEventBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) fetchEventBody(ch chan AsyncResult[PredictionEvent], id any, optionalArgs ...any) any {
+func (this *PredictionExchange) fetchEventBody(ch chan AsyncResult[PredictionEvent], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchEvent() is not supported yet"))
 }
-func (this *PredictionExchange) SetEvents(events any) map[string]any {
+
+func (this *PredictionExchange) SetEvents(events []any) map[string]any {
 	// merge (not reset) so successive scoped fetchEvents calls accumulate into the cache.
 	// index by the unified `event` handle too (that's the identifier every outcome's `event`
 	// field carries), so getEvent (handle) resolves without each exchange hand-writing it
@@ -357,8 +402,11 @@ func (this *PredictionExchange) SetEvents(events any) map[string]any {
 	if this.Events_by_slug == nil {
 		this.Events_by_slug = map[string]any{}
 	}
-	for i := 0; i < GetArrayLength(events); i++ {
-		var event any = this.SafeDict(events, i)
+	for i := int64(0); i < int64(len(events)); i++ {
+		event, _ := events[i].(map[string]any)
+		if event == nil {
+			continue
+		}
 		var id *string = this.SafeString(event, "id")
 		var slug *string = this.SafeString(event, "slug")
 		var handle *string = this.SafeString(event, "event")
@@ -374,6 +422,7 @@ func (this *PredictionExchange) SetEvents(events any) map[string]any {
 	}
 	return this.Events
 }
+
 func (this *PredictionExchange) EventsList() []any {
 	// the cached events as a list; empty on a cold instance (this.events is keyed by both
 	// id and handle, so de-duplicate by identity before returning)
@@ -382,80 +431,66 @@ func (this *PredictionExchange) EventsList() []any {
 	}
 	var result []any = []any{}
 	var seen map[string]any = map[string]any{}
-	var keys []string = nil
-	if this.Events != nil {
-		keys = make([]string, 0, len(this.Events))
-		for objectKey := range this.Events {
-			keys = append(keys, objectKey)
-		}
+	var cachedEvents map[string]any = this.Extend(map[string]any{}, this.Events)
+	keys1 := make([]string, 0, len(cachedEvents))
+	for k := range cachedEvents {
+		keys1 = append(keys1, k)
 	}
-	for i := 0; i < len(keys); i++ {
-		var event any = this.Events[keys[i]]
+	var keys []string = keys1
+	for i := int64(0); i < int64(len(keys)); i++ {
+		v2, _ := cachedEvents[keys[i]].(map[string]any)
+		var event map[string]any = v2
 		var identity *string = this.SafeString2(event, "id", "event", keys[i])
-		if !(func() bool {
-			if identity == nil {
-				return false
-			}
-			_, ok := seen[*identity]
-			return ok
-		}()) {
-			if identity != nil {
-				seen[*identity] = true
-			}
+		_, ok3 := seen[*identity]
+		if !(ok3) {
+			seen[*identity] = true
 			result = append(result, event)
 		}
 	}
 	return result
 }
-func (this *PredictionExchange) LoadEventsHelperAsync(optionalArgs ...any) <-chan AsyncResult[map[string]PredictionEvent] {
+
+func (this *PredictionExchange) LoadEventsHelperAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]PredictionEvent] {
 	ch := make(chan AsyncResult[map[string]PredictionEvent], 1)
-	go this.loadEventsHelperBody(ch, optionalArgs...)
+	go this.loadEventsHelperBody(ch, reload, params)
 	return ch
 }
-func (this *PredictionExchange) loadEventsHelperBody(ch chan AsyncResult[map[string]PredictionEvent], optionalArgs ...any) any {
+func (this *PredictionExchange) loadEventsHelperBody(ch chan AsyncResult[map[string]PredictionEvent], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	if params == nil {
+		params = map[string]any{}
+	}
 	// note: the cache-hit shortcut ignores params, so events fetched under one scope are
 	// returned for a later differently-scoped call. events are scoped (unlike global
 	// markets), so prefer fetchEvents (params) directly when you need a specific scope
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if !(reload == true) && this.Events != nil {
-
+	if (!(reload)) && (this.Events != nil) {
 		ch <- AsyncResult[map[string]PredictionEvent]{Value: PredictionEventMapFromMap(this.Events)}
 		return nil
 	}
-
 	r := <-this.DerivedExchange.FetchEventsAsync(params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var events any = nil
-	if r.Value != nil {
-		events = PredictionEventsToList(r.Value)
-	}
-
-	ch <- AsyncResult[map[string]PredictionEvent]{Value: PredictionEventMapFromMap(this.SetEvents(events))}
+	var events []PredictionEvent = r.Value
+	ch <- AsyncResult[map[string]PredictionEvent]{Value: PredictionEventMapFromMap(this.SetEvents(PredictionEventsToList(events)))}
 	return nil
 }
-func (this *PredictionExchange) LoadEventsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]PredictionEvent] {
+
+func (this *PredictionExchange) LoadEventsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]PredictionEvent] {
 	ch := make(chan AsyncResult[map[string]PredictionEvent], 1)
-	go this.loadEventsBody(ch, optionalArgs...)
+	go this.loadEventsBody(ch, reload, params)
 	return ch
 }
-func (this *PredictionExchange) loadEventsBody(ch chan AsyncResult[map[string]PredictionEvent], optionalArgs ...any) any {
+func (this *PredictionExchange) loadEventsBody(ch chan AsyncResult[map[string]PredictionEvent], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	if params == nil {
+		params = map[string]any{}
+	}
 	// cached entry point mirroring loadMarkets. unlike loadMarkets there is no cross-call
 	// promise coalescing: the promise-sharing idiom is not expressible in the transpiled
 	// base, so two truly concurrent first calls may fetch twice (both land in the cache)
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-
 	r := <-this.LoadEventsHelperAsync(reload, params)
 	if r.Err != nil {
 		panic(r.Err)
@@ -463,60 +498,117 @@ func (this *PredictionExchange) loadEventsBody(ch chan AsyncResult[map[string]Pr
 	ch <- AsyncResult[map[string]PredictionEvent]{Value: r.Value}
 	return nil
 }
-func (this *PredictionExchange) GetEvent(eventIdOrSlug any) any {
+
+func (this *PredictionExchange) GetEvent(eventIdOrSlug string) map[string]any {
 	// cache-only event resolver (the event analogue of this.outcome) - the cache fills
 	// through fetchEvents; this never fetches
-	if (this.Events != nil) && (InOp(this.Events, eventIdOrSlug)) {
-		return this.SafeDict(this.Events, eventIdOrSlug)
+	cond2 := false
+	if this.Events != nil {
+		_, ok1 := this.Events[eventIdOrSlug]
+		cond2 = (ok1)
 	}
-	if (this.Events_by_slug != nil) && (InOp(this.Events_by_slug, eventIdOrSlug)) {
-		return this.SafeDict(this.Events_by_slug, eventIdOrSlug)
+	if cond2 {
+		dict3, _ := this.Events[eventIdOrSlug].(map[string]any)
+		return dict3
 	}
-	panic(BadSymbol(Add(Add(this.Id+" has no cached event ", eventIdOrSlug), " - call fetchEvents ({ 'query': ... }) first")))
+	cond5 := false
+	if this.Events_by_slug != nil {
+		_, ok4 := this.Events_by_slug[eventIdOrSlug]
+		cond5 = (ok4)
+	}
+	if cond5 {
+		dict6, _ := this.Events_by_slug[eventIdOrSlug].(map[string]any)
+		return dict6
+	}
+	panic(BadSymbol(this.Id + " has no cached event " + eventIdOrSlug + " - call fetchEvents ({ 'query': ... }) first"))
 }
-func (this *PredictionExchange) Outcome(outcomeSymbol any) map[string]any {
-	if IsEqual(outcomeSymbol, nil) {
+
+func (this *PredictionExchange) Outcome(outcomeSymbol *string) map[string]any {
+	if outcomeSymbol == nil {
 		panic(ArgumentsRequired(this.Id + " outcome() requires an outcomeSymbol argument"))
 	}
-	if (this.Outcomes == nil) || this.IsEmpty(this.Outcomes) {
+	if (this.Outcomes == nil) || (this.IsEmpty(this.Outcomes)) {
 		panic(ExchangeError(this.Id + " outcomes not loaded - call loadOutcomes () or an outcome-addressed method first"))
 	}
-	if InOp(this.Outcomes, outcomeSymbol) {
-		return MapTyped(this.SafeValue(this.Outcomes, outcomeSymbol))
+	_, ok1 := this.Outcomes[*outcomeSymbol]
+	if ok1 {
+		var dict2 map[string]any
+		if outcomeSymbol != nil {
+			dict2, _ = this.Outcomes[*outcomeSymbol].(map[string]any)
+		}
+		return dict2
 	}
-	if (this.Outcomes_by_id != nil) && (InOp(this.Outcomes_by_id, outcomeSymbol)) {
-		return MapTyped(this.SafeValue(this.Outcomes_by_id, outcomeSymbol))
+	cond4 := false
+	if this.Outcomes_by_id != nil {
+		_, ok3 := this.Outcomes_by_id[*outcomeSymbol]
+		cond4 = (ok3)
 	}
-	panic(BadSymbol(Add(Add(this.Id+" does not have outcome ", outcomeSymbol), " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first")))
+	if cond4 {
+		var dict5 map[string]any
+		if outcomeSymbol != nil {
+			dict5, _ = this.Outcomes_by_id[*outcomeSymbol].(map[string]any)
+		}
+		return dict5
+	}
+	panic(BadSymbol(this.Id + " does not have outcome " + *outcomeSymbol + " - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first"))
 }
-func (this *PredictionExchange) HasOutcome(outcomeIdOrSymbol any) bool {
+
+func (this *PredictionExchange) HasOutcome(outcomeIdOrSymbol *string) bool {
 	// sync cache-only membership probe — never throws and never fetches. this is the predicate
 	// behind loadOutcome's fast path and loadOutcomes' miss filter; safeOutcome (stub on miss)
 	// and outcome (throws on miss) are the accessors
-	if IsEqual(outcomeIdOrSymbol, nil) {
+	if outcomeIdOrSymbol == nil {
 		return false
 	}
-	if (this.Outcomes != nil) && (InOp(this.Outcomes, outcomeIdOrSymbol)) {
+	cond2 := false
+	if this.Outcomes != nil {
+		_, ok1 := this.Outcomes[*outcomeIdOrSymbol]
+		cond2 = (ok1)
+	}
+	if cond2 {
 		return true
 	}
-	if (this.Outcomes_by_id != nil) && (InOp(this.Outcomes_by_id, outcomeIdOrSymbol)) {
+	cond4 := false
+	if this.Outcomes_by_id != nil {
+		_, ok3 := this.Outcomes_by_id[*outcomeIdOrSymbol]
+		cond4 = (ok3)
+	}
+	if cond4 {
 		return true
 	}
 	return false
 }
-func (this *PredictionExchange) SafeOutcome(outcomeIdOrSymbol any, optionalArgs ...any) map[string]any {
-	market := GetArg(optionalArgs, 0, nil)
-	_ = market
-	if !IsEqual(outcomeIdOrSymbol, nil) {
-		if (this.Outcomes != nil) && (InOp(this.Outcomes, outcomeIdOrSymbol)) {
-			return MapTyped(this.SafeValue(this.Outcomes, outcomeIdOrSymbol))
+
+func (this *PredictionExchange) SafeOutcome(outcomeIdOrSymbol *string, optionalArgs ...any) map[string]any {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
+	if outcomeIdOrSymbol != nil {
+		cond2 := false
+		if this.Outcomes != nil {
+			_, ok1 := this.Outcomes[*outcomeIdOrSymbol]
+			cond2 = (ok1)
 		}
-		if (this.Outcomes_by_id != nil) && (InOp(this.Outcomes_by_id, outcomeIdOrSymbol)) {
-			return MapTyped(this.SafeValue(this.Outcomes_by_id, outcomeIdOrSymbol))
+		if cond2 {
+			var dict3 map[string]any
+			if outcomeIdOrSymbol != nil {
+				dict3, _ = this.Outcomes[*outcomeIdOrSymbol].(map[string]any)
+			}
+			return dict3
+		}
+		cond5 := false
+		if this.Outcomes_by_id != nil {
+			_, ok4 := this.Outcomes_by_id[*outcomeIdOrSymbol]
+			cond5 = (ok4)
+		}
+		if cond5 {
+			var dict6 map[string]any
+			if outcomeIdOrSymbol != nil {
+				dict6, _ = this.Outcomes_by_id[*outcomeIdOrSymbol].(map[string]any)
+			}
+			return dict6
 		}
 	}
 	if market != nil {
-		return MapTyped(market)
+		return market
 	}
 	// stub for an unknown handle; it only carries the identity keys, not the market fields
 	var outcomeObjValue map[string]any = map[string]any{
@@ -529,18 +621,19 @@ func (this *PredictionExchange) SafeOutcome(outcomeIdOrSymbol any, optionalArgs 
 	}
 	return outcomeObjValue
 }
-func (this *PredictionExchange) SafeOutcomeSymbol(outcomeIdOrSymbol any, optionalArgs ...any) any {
+
+func (this *PredictionExchange) SafeOutcomeSymbol(outcomeIdOrSymbol *string, optionalArgs ...any) *string {
+	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
 	// outcomeObj may be any outcome-shaped dict, not only a market: read it here instead of
 	// handing it to safeOutcome (whose fallback slot is a Market)
-	outcomeObj := GetArg(optionalArgs, 0, nil)
-	_ = outcomeObj
-	if !this.HasOutcome(outcomeIdOrSymbol) && (outcomeObj != nil) {
+	if (!(this.HasOutcome(outcomeIdOrSymbol))) && (outcomeObj != nil) {
 		return this.SafeString(outcomeObj, "outcome")
 	}
 	var outcomeObjValue map[string]any = this.SafeOutcome(outcomeIdOrSymbol)
-	return outcomeObjValue["outcome"]
+	return this.SafeString(outcomeObjValue, "outcome")
 }
-func (this *PredictionExchange) ShortenSlug(slug any) any {
+
+func (this *PredictionExchange) ShortenSlug(slug *string) string {
 	var replacements map[string]any = map[string]any{
 		"federal-reserve":         "fed",
 		"interest-rates":          "rates",
@@ -568,35 +661,34 @@ func (this *PredictionExchange) ShortenSlug(slug any) any {
 		"trillion":                "T",
 		"percent":                 "pct",
 	}
-	var stopWords []any = []any{"will", "the", "a", "an", "after", "before", "in", "at", "by", "of", "there", "be", "to", "or", "and", "for", "on", "its", "that", "this", "from", "with", "as", "is", "are", "was", "were", "?", "how", "many", "who", "what", "when", "where", "which", "much"}
-	var lower string
-	if IsEqual(slug, nil) {
-		lower = ""
+	var stopWords []string = []string{"will", "the", "a", "an", "after", "before", "in", "at", "by", "of", "there", "be", "to", "or", "and", "for", "on", "its", "that", "this", "from", "with", "as", "is", "are", "was", "were", "?", "how", "many", "who", "what", "when", "where", "which", "much"}
+	var tern1 string
+	if slug == nil {
+		tern1 = ""
 	} else {
-		lower = ToLower(slug)
+		tern1 = strings.ToLower(*slug)
 	}
+	var lower string = tern1
 	var allowed string = "abcdefghijklmnopqrstuvwxyz0123456789"
 	var chars []string = this.StringToCharsArray(lower)
 	var s string = ""
 	var lastDash bool = true // start true to drop leading separators
-	for i := 0; i < len(chars); i++ {
+	for i := int64(0); i < int64(len(chars)); i++ {
 		var ch string = chars[i]
-		if strings.Index(allowed, ch) >= 0 {
+		if int64(strings.Index(allowed, ch)) >= 0 {
 			s = s + ch
 			lastDash = false
-		} else if !lastDash {
+		} else if !(lastDash) {
 			s = s + "-"
 			lastDash = true
 		}
 	}
-	var replacementKeys []string = nil
-	if replacements != nil {
-		replacementKeys = make([]string, 0, len(replacements))
-		for objectKey := range replacements {
-			replacementKeys = append(replacementKeys, objectKey)
-		}
+	keys2 := make([]string, 0, len(replacements))
+	for k := range replacements {
+		keys2 = append(keys2, k)
 	}
-	for i := 0; i < len(replacementKeys); i++ {
+	var replacementKeys []string = keys2
+	for i := int64(0); i < int64(len(replacementKeys)); i++ {
 		var replacementKey string = replacementKeys[i]
 		var replacementValue *string = this.SafeString(replacements, replacementKey)
 		if replacementValue != nil {
@@ -604,17 +696,18 @@ func (this *PredictionExchange) ShortenSlug(slug any) any {
 		}
 	}
 	var rawParts []string = strings.Split(s, "-")
-	var parts []any = []any{}
-	for i := 0; i < len(rawParts); i++ {
+	var parts []string = []string{}
+	for i := int64(0); i < int64(len(rawParts)); i++ {
 		var w string = rawParts[i]
-		if (len(w) > 0) && !this.InArray(w, stopWords) {
+		if (int64(len(w)) > 0) && (!(this.InArray(w, stopWords))) {
 			parts = append(parts, w)
 		}
 	}
-	var joined string = Join(parts, "_")
+	var joined string = strings.Join(parts, "_")
 	return strings.ToUpper(joined)
 }
-func (this *PredictionExchange) SlugToMarketSymbol(eventSlug any, marketSlug any) any {
+
+func (this *PredictionExchange) SlugToMarketSymbol(eventSlug *string, marketSlug *string) string {
 	// eventSlug is nullable (Str): markets without a parent event (e.g. myriad's 1:1 markets)
 	// pass undefined — the body already collapses an absent event to just the market part.
 	// a strict `string` param would make PHP/typed transpilers throw on null before the body runs.
@@ -624,34 +717,36 @@ func (this *PredictionExchange) SlugToMarketSymbol(eventSlug any, marketSlug any
 	// resolve an outcome to the wrong event (wrong-market trade). skip the prefix when the
 	// event slug is absent or identical to the market slug (e.g. myriad's 1:1 markets), so
 	// already-unique handles stay clean.
-	var marketPart any = this.ShortenSlug(marketSlug)
-	var eventPart any = this.ShortenSlug(eventSlug)
-	if (eventPart == nil) || (eventPart == "") || (eventPart == marketPart) {
+	var marketPart string = this.ShortenSlug(marketSlug)
+	var eventPart string = this.ShortenSlug(eventSlug)
+	if (eventPart == "") || (eventPart == marketPart) {
 		return marketPart
 	}
-	return Add(Add(eventPart, "_"), marketPart)
+	return eventPart + "_" + marketPart
 }
-func (this *PredictionExchange) SlugToOutcomeSymbol(eventSlug any, marketSlug any, outcome any) any {
+
+func (this *PredictionExchange) SlugToOutcomeSymbol(eventSlug *string, marketSlug *string, outcome *string) string {
 	// build on slugToMarketSymbol so the outcome handle stays consistent with the market symbol
 	// — both event-qualified or both not — otherwise a qualified market + unqualified outcome mismatch.
 	// the label gets a light slug treatment (uppercase alphanumerics joined by '_', no stop-word
 	// removal so labels like "UP OR DOWN" survive intact) — venue labels with spaces or
 	// currency symbols ("JD Vance", a dollar-sign price) yield clean handles (JD_VANCE, 120)
 	// instead of leaking raw text into the outcome handle
-	var upper string
-	if IsEqual(outcome, nil) {
-		upper = ""
+	var tern1 string
+	if outcome == nil {
+		tern1 = ""
 	} else {
-		upper = ToUpper(outcome)
+		tern1 = strings.ToUpper(*outcome)
 	}
+	var upper string = tern1
 	var allowed string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	var chars []string = this.StringToCharsArray(upper)
 	var label string = ""
 	var pendingSep bool = false
-	for i := 0; i < len(chars); i++ {
+	for i := int64(0); i < int64(len(chars)); i++ {
 		var ch string = chars[i]
-		if strings.Index(allowed, ch) >= 0 {
-			if pendingSep && (label != "") {
+		if int64(strings.Index(allowed, ch)) >= 0 {
+			if (pendingSep) && (label != "") {
 				label = label + "_"
 			}
 			label = label + ch
@@ -664,35 +759,52 @@ func (this *PredictionExchange) SlugToOutcomeSymbol(eventSlug any, marketSlug an
 		// a label with no alphanumerics at all (unrealistic, but keep the :LABEL contract)
 		label = upper
 	}
-	return Add(Add(this.SlugToMarketSymbol(eventSlug, marketSlug), ":"), label)
+	return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label
 }
-func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) any {
+
+func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) map[string]any {
+	currencies := GetArg(optionalArgs, 0, nil)
 	// prediction market rows carry only the unified `market` handle — `symbol` is
 	// deprecated there. the base indexer keys this.markets/this.symbols by 'symbol',
 	// so alias the handle onto a shallow copy per row; the caller's rows stay symbol-free
-	currencies := GetArg(optionalArgs, 0, nil)
-	_ = currencies
-	var marketsList []any = this.ToArray(markets)
-	var aliased []any = []any{}
-	for i := 0; i < len(marketsList); i++ {
-		var row any = DerefScalar(marketsList[i])
+	// setMarkets accepts both a list and a symbol-indexed dictionary, including a cold cache.
+	var tern1 []any
+	if markets != nil {
+		tern1 = this.ToArray(markets)
+	} else {
+		tern1 = []any{}
+	}
+	var marketsList []any = tern1
+	aliased := []any{}
+	for i := int64(0); i < int64(len(marketsList)); i++ {
+		row, _ := marketsList[i].(map[string]any)
 		var copy map[string]any = this.Extend(map[string]any{}, row)
 		copy["symbol"] = this.SafeString2(row, "market", "symbol")
 		aliased = append(aliased, copy)
 	}
-	var stored any = this.BaseExchange.SetMarkets(aliased, currencies)
+	var stored map[string]any = this.BaseExchange.SetMarkets(aliased, currencies)
 	// strip the alias back off the stored rows — venues assemble user-visible event
 	// structures from this.markets (hyperliquid groups its outcome markets that way),
 	// so a leftover 'symbol' key would leak the deprecated field back to the caller
-	var marketKeys []string = ObjectKeys(stored)
-	for i := 0; i < len(marketKeys); i++ {
+	var storedCopy map[string]any = this.Extend(map[string]any{}, stored)
+	keys2 := make([]string, 0, len(storedCopy))
+	for k := range storedCopy {
+		keys2 = append(keys2, k)
+	}
+	var marketKeys []string = keys2
+	for i := int64(0); i < int64(len(marketKeys)); i++ {
 		var key string = marketKeys[i]
-		AddElementToObject(stored, key, this.Omit(this.SafeDict(stored, key, map[string]any{}), "symbol"))
+		dict3, _ := stored[key].(map[string]any)
+		if dict3 == nil {
+			dict3 = map[string]any{}
+		}
+		stored[key] = this.OmitDict(dict3, "symbol")
 	}
 	this.PopulateOutcomes()
 	return stored
 }
-func (this *PredictionExchange) IndexMarketOutcomes(market any) {
+
+func (this *PredictionExchange) IndexMarketOutcomes(market map[string]any) {
 	// index one market's outcome tokens into this.outcomes / this.outcomes_by_id,
 	// normalizing each to the canonical identity keys (outcome / outcomeId / market) so
 	// consumers and the safe* helpers stay uniform even when an exchange's parseMarket
@@ -705,43 +817,62 @@ func (this *PredictionExchange) IndexMarketOutcomes(market any) {
 	if this.Outcomes_by_id == nil {
 		this.Outcomes_by_id = map[string]any{}
 	}
-	var outcomesList []any = SafeListTyped(market, "outcomes")
-	for j := 0; j < len(outcomesList); j++ {
-		var oc any = outcomesList[j]
-		var ocSymbol any = this.SafeString2(oc, "outcome", "symbol")
+	outcomesList, _ := market["outcomes"].([]any)
+	for j := int64(0); j < int64(len(outcomesList)); j++ {
+		dict1, _ := outcomesList[j].(map[string]any)
+		var oc map[string]any = dict1
+		if oc == nil {
+			continue
+		}
+		var ocSymbol *string = this.SafeString2(oc, "outcome", "symbol")
 		var ocId *string = this.SafeString2(oc, "outcomeId", "id")
 		// assign unconditionally — safeString2 keeps the canonical key when present
 		// and falls back to the legacy one, so this never clobbers and avoids a
 		// missing-key access that throws in Python/PHP, unlike TS undefined
-		AddElementToObject(oc, "outcomeId", ocId)
-		AddElementToObject(oc, "market", this.SafeString2(oc, "market", "marketSymbol"))
-		if !IsEqual(ocSymbol, nil) {
+		oc["outcomeId"] = ocId
+		oc["market"] = this.SafeString2(oc, "market", "marketSymbol")
+		if ocSymbol != nil {
 			// shortenSlug is lossy, so two different markets can produce the same handle.
 			// on a real collision of same handle but different outcomeId, disambiguate the
 			// second one deterministically instead of silently overwriting the first —
 			// trading the wrong market would otherwise be indistinguishable
-			var existing map[string]any = SafeMapTyped(this.Outcomes, ocSymbol)
+			var existing map[string]any
+			if ocSymbol != nil {
+				existing, _ = this.Outcomes[*ocSymbol].(map[string]any)
+			}
 			if existing != nil {
 				var existingId *string = this.SafeString(existing, "outcomeId")
-				if (existingId != nil) && (ocId != nil) && (existingId != ocId && (existingId == nil || ocId == nil || *existingId != *ocId)) {
-					var idLen int = len(*ocId)
-					var suffix *string = ocId
+				if ((existingId != nil) && (ocId != nil)) && ((existingId == nil) != (ocId == nil) || (existingId != nil && ocId != nil && *existingId != *ocId)) {
+					var idLen int64 = int64(len(*ocId))
+					var suffix string = *ocId
 					if idLen > 6 {
-						suffix = SafeStringPtr(Slice(ocId, idLen-6, nil))
+						sliceLen3 := int64(len(*ocId))
+						var sliceStart2 int64 = idLen - 6
+						if sliceStart2 < 0 {
+							sliceStart2 = sliceLen3 + sliceStart2
+						}
+						if sliceStart2 < 0 {
+							sliceStart2 = 0
+						} else if sliceStart2 > sliceLen3 {
+							sliceStart2 = sliceLen3
+						}
+						suffix = (*ocId)[sliceStart2:]
 					}
-					ocSymbol = Add(Add(ocSymbol, "_"), strings.ToUpper(*suffix))
+					var ptr4 string = *ocSymbol + "_" + strings.ToUpper(suffix)
+					ocSymbol = &ptr4
 				}
 			}
-			AddElementToObject(oc, "outcome", ocSymbol)
-			AddElementToObject(this.Outcomes, ocSymbol, oc)
+			oc["outcome"] = ocSymbol
+			this.Outcomes[*ocSymbol] = oc
 		} else {
-			AddElementToObject(oc, "outcome", ocSymbol)
+			oc["outcome"] = ocSymbol
 		}
 		if ocId != nil {
 			this.Outcomes_by_id[*ocId] = oc
 		}
 	}
 }
+
 func (this *PredictionExchange) PopulateOutcomes() {
 	// rebuild the whole outcome lookup cache from this.markets (each market carries its
 	// outcome tokens under the outcomes key) so cached market data works offline. no-op on
@@ -749,33 +880,35 @@ func (this *PredictionExchange) PopulateOutcomes() {
 	// eventId/slug-only fetchEvents path)
 	this.Outcomes = map[string]any{}
 	this.Outcomes_by_id = map[string]any{}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 		return
 	}
-	var marketKeys []string = nil
-	if this.Markets != nil {
-		marketKeys = make([]string, 0, len(this.Markets))
-		for objectKey := range this.Markets {
-			marketKeys = append(marketKeys, objectKey)
-		}
+	entries1 := SafeMapView(this.Markets)
+	keys2 := make([]string, 0, len(entries1))
+	for k := range entries1 {
+		keys2 = append(keys2, k)
 	}
-	for i := 0; i < len(marketKeys); i++ {
-		this.IndexMarketOutcomes(this.Markets[marketKeys[i]])
+	var marketKeys []string = keys2
+	for i := int64(0); i < int64(len(marketKeys)); i++ {
+		dict3, _ := SafeMapView(this.Markets)[marketKeys[i]].(map[string]any)
+		this.IndexMarketOutcomes(dict3)
 	}
 }
-func (this *PredictionExchange) IndexEventOutcomes(event any) {
+
+func (this *PredictionExchange) IndexEventOutcomes(event map[string]any) {
 	// register a single event's markets into this.markets and rebuild the outcome cache so the
 	// handles fetchEvent() returns resolve immediately in outcome-addressed methods (fetchTicker,
 	// createOrder, ...). without this, on a cold instance or a loadAllOutcomes:false venue
 	// such as kalshi, the returned handles are unusable — fetchTicker(ev.markets[0].outcomes[0].outcome)
 	// BadSymbols because the outcome was never cached
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if SafeMapIsNil(this.Markets) {
+		SafeMapReplace(this.Markets, map[string]any{})
 	}
-	var markets []any = SafeListTyped(event, "markets")
-	var marketsLength int = len(markets)
-	for i := 0; i < marketsLength; i++ {
-		var m any = markets[i]
+	markets, _ := event["markets"].([]any)
+	var marketsLength int64 = int64(len(markets))
+	for i := int64(0); i < marketsLength; i++ {
+		var m map[string]any
+		m, _ = markets[i].(map[string]any)
 		var marketHandle *string = this.SafeString2(m, "market", "symbol")
 		if marketHandle != nil {
 			this.AddMarketsEntry(marketHandle, m)
@@ -783,14 +916,18 @@ func (this *PredictionExchange) IndexEventOutcomes(event any) {
 	}
 	this.PopulateOutcomes()
 }
-func (this *PredictionExchange) LoadOutcomesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]PredictionOutcome] {
+
+func (this *PredictionExchange) LoadOutcomesAsync(outcomes []string, reload bool, params map[string]any) <-chan AsyncResult[map[string]PredictionOutcome] {
 	ch := make(chan AsyncResult[map[string]PredictionOutcome], 1)
-	go this.loadOutcomesBody(ch, optionalArgs...)
+	go this.loadOutcomesBody(ch, outcomes, reload, params)
 	return ch
 }
-func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]PredictionOutcome], optionalArgs ...any) any {
+func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]PredictionOutcome], outcomes []string, reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	if params == nil {
+		params = map[string]any{}
+	}
 	// outcome-addressed methods call this first, mirroring loadMarkets(). two modes:
 	// - an `outcomes` list (scoped): sync-filter the cache and resolve ONLY the misses through
 	//   fetchOutcomes — venues with a batch by-id endpoint (kalshi, polymarket) override it to
@@ -800,62 +937,56 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
 	//   cheap request (hyperliquid), or when the user explicitly wants the top-N set
 	// loadMarkets()/populateOutcomes() rebuild the lookup caches explicitly (the setMarkets
 	// override is not dispatched by the base loadMarkets under the Go/C#/Java transpilers)
-	// same trade-off as loadOutcome: on venues where the whole universe is one cheap
-	// request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var reload bool = GetArgBool(optionalArgs, 1, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
 	if outcomes != nil {
-		var missing []any = []any{}
-		for i := 0; i < len(outcomes); i++ {
-			if (reload == true) || !this.HasOutcome(outcomes[i]) {
+		var wasWarm bool = (this.Outcomes != nil) && (!(this.IsEmpty(this.Outcomes)))
+		var loadAll *bool = this.SafeBool(this.Options, "loadAllOutcomes", false)
+		if ((loadAll != nil && *loadAll) && (!(wasWarm))) && (!(reload)) {
+			// same trade-off as loadOutcome: on venues where the whole universe is one cheap
+			// request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
+			var coldMiss bool = false
+			for i := int64(0); i < int64(len(outcomes)); i++ {
+				var ptr1 string = outcomes[i]
+				if !(this.HasOutcome(&ptr1)) {
+					coldMiss = true
+				}
+			}
+			if coldMiss {
+				r := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
+				if r.Err != nil {
+					panic(r.Err)
+				}
+			}
+		}
+		var missing []string = []string{}
+		for i := int64(0); i < int64(len(outcomes)); i++ {
+			cond3 := reload
+			if !cond3 {
+				var ptr2 string = outcomes[i]
+				cond3 = !(this.HasOutcome(&ptr2))
+			}
+			if cond3 {
 				missing = append(missing, outcomes[i])
 			}
 		}
-		var missingLength int = len(missing)
-		var wasWarm bool = (this.Outcomes != nil) && !this.IsEmpty(this.Outcomes)
-		var loadAll *bool = this.SafeBool(this.Options, "loadAllOutcomes", false)
-		if (missingLength > 0) && (loadAll != nil && *loadAll) && !wasWarm && !(reload == true) {
-
-			r := <-this.LoadOutcomesAsync()
-			if r.Err != nil {
-				panic(r.Err)
-			}
-			var stillMissing []any = []any{}
-			for i := 0; i < missingLength; i++ {
-				if !this.HasOutcome(DerefScalar(missing[i])) {
-					stillMissing = append(stillMissing, DerefScalar(missing[i]))
-				}
-			}
-			missing = stillMissing
-			missingLength = len(missing)
-		}
+		var missingLength int64 = int64(len(missing))
 		if missingLength > 0 {
-
 			r1 := <-this.DerivedExchange.FetchOutcomesAsync(missing)
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
 		}
-
 		ch <- AsyncResult[map[string]PredictionOutcome]{Value: PredictionOutcomeMapFromMap(this.Outcomes)}
 		return nil
 	}
-	if !(reload == true) && (this.Outcomes != nil) && !this.IsEmpty(this.Outcomes) {
-
+	if ((!(reload)) && (this.Outcomes != nil)) && (!(this.IsEmpty(this.Outcomes))) {
 		ch <- AsyncResult[map[string]PredictionOutcome]{Value: PredictionOutcomeMapFromMap(this.Outcomes)}
 		return nil
 	}
-
 	r2 := <-this.LoadMarketsAsync(reload, params)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	this.PopulateOutcomes()
-
 	ch <- AsyncResult[map[string]PredictionOutcome]{Value: PredictionOutcomeMapFromMap(this.Outcomes)}
 	return nil
 }
@@ -868,31 +999,34 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
  * @param {string[]} outcomeSymbols the uncached outcome handles or ids to resolve
  * @returns {object} the outcome cache
  */
-func (this *PredictionExchange) FetchOutcomesAsync(outcomeSymbols any) <-chan AsyncResult[map[string]PredictionOutcome] {
+func (this *PredictionExchange) FetchOutcomesAsync(outcomeSymbols []string) <-chan AsyncResult[map[string]PredictionOutcome] {
 	ch := make(chan AsyncResult[map[string]PredictionOutcome], 1)
 	go this.fetchOutcomesBody(ch, outcomeSymbols)
 	return ch
 }
-func (this *PredictionExchange) fetchOutcomesBody(ch chan AsyncResult[map[string]PredictionOutcome], outcomeSymbols any) any {
+func (this *PredictionExchange) fetchOutcomesBody(ch chan AsyncResult[map[string]PredictionOutcome], outcomeSymbols []string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	for i := 0; i < GetArrayLength(outcomeSymbols); i++ {
-
-		r := <-this.DerivedExchange.FetchOutcomeAsync(GetValue(outcomeSymbols, i))
+	for i := int64(0); i < int64(len(outcomeSymbols)); i++ {
+		var cell1 string
+		if i >= 0 && i < int64(len(outcomeSymbols)) {
+			cell1 = outcomeSymbols[i]
+		}
+		r := <-this.DerivedExchange.FetchOutcomeAsync(cell1)
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-
 	ch <- AsyncResult[map[string]PredictionOutcome]{Value: PredictionOutcomeMapFromMap(this.Outcomes)}
 	return nil
 }
-func (this *PredictionExchange) LoadOutcomeAsync(outcomeSymbol any, optionalArgs ...any) <-chan AsyncResult[PredictionOutcome] {
+
+func (this *PredictionExchange) LoadOutcomeAsync(outcomeSymbol *string, reload bool) <-chan AsyncResult[PredictionOutcome] {
 	ch := make(chan AsyncResult[PredictionOutcome], 1)
-	go this.loadOutcomeBody(ch, outcomeSymbol, optionalArgs...)
+	go this.loadOutcomeBody(ch, outcomeSymbol, reload)
 	return ch
 }
-func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOutcome], outcomeSymbol any, optionalArgs ...any) any {
+func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOutcome], outcomeSymbol *string, reload bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// resolve a single outcome — the per-outcome analogue of loadMarkets()+market(). a cache hit
@@ -902,85 +1036,94 @@ func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOu
 	// options.loadAllOutcomes (default false) opts back into the legacy bulk warm-up: the first
 	// miss loads the whole (capped) listing once so later lookups are 0-network hits — only
 	// sane on venues whose full universe is one cheap request (hyperliquid)
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	if IsEqual(outcomeSymbol, nil) {
+	if outcomeSymbol == nil {
 		panic(ArgumentsRequired(this.Id + " loadOutcome() requires an outcomeSymbol argument"))
 	}
-	if !(reload == true) {
+	if !(reload) {
 		if this.HasOutcome(outcomeSymbol) {
-
 			ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
 			return nil
 		}
-		var wasWarm bool = (this.Outcomes != nil) && !this.IsEmpty(this.Outcomes)
+		var wasWarm bool = (this.Outcomes != nil) && (!(this.IsEmpty(this.Outcomes)))
 		// if markets are already loaded (offline-injected, or loaded by loadMarkets/fetchEvents)
 		// but the outcome cache is cold, index them for free before hitting the network — this
 		// makes cold-cache resolution consistent across languages regardless of loadAllOutcomes
-		if !wasWarm && (this.Markets != nil) && !this.IsEmpty(this.Markets) {
+		if ((!(wasWarm)) && (!SafeMapIsNil(this.Markets))) && (!(this.IsEmpty(SafeMapView(this.Markets)))) {
 			this.PopulateOutcomes()
 			if this.HasOutcome(outcomeSymbol) {
-
 				ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
 				return nil
 			}
 		}
 		var loadAll *bool = this.SafeBool(this.Options, "loadAllOutcomes", false)
-		if (loadAll != nil && *loadAll) && !wasWarm {
+		b1 := (loadAll)
+		if (b1 != nil && *b1) && (!(wasWarm)) {
 			// a miss on a cold cache: bulk-load once so later lookups are 0-network hits.
 			// a miss on an already-warm cache is authoritative — the outcome genuinely isn't
 			// listed, so fall through to fetchOutcome (a real BadSymbol) rather than refetching
 			// the whole listing (which would mask typos and clobber offline-injected markets)
-
-			r := <-this.LoadOutcomesAsync()
+			r := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 			if r.Err != nil {
 				panic(r.Err)
 			}
 			if this.HasOutcome(outcomeSymbol) {
-
 				ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
 				return nil
 			}
 		}
 	}
-
-	r1 := <-this.DerivedExchange.FetchOutcomeAsync(outcomeSymbol)
+	r1 := <-this.DerivedExchange.FetchOutcomeAsync(*outcomeSymbol)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[PredictionOutcome]{Value: r1.Value}
 	return nil
 }
-func (this *PredictionExchange) OutcomeSearchQuery(outcomeSymbol any) any {
+
+func (this *PredictionExchange) OutcomeSearchQuery(outcomeSymbol string) *string {
 	// derive a human search query from a unified outcome handle (EVENT_MARKET:LABEL) so a
 	// cache miss can be resolved through the venue's scoped search instead of a bulk listing
 	// download. returns undefined for id-like inputs (numeric token ids, 0x hashes) that
 	// carry no searchable words
-	var marketPart any = outcomeSymbol
-	var colonIndex int = GetIndexOf(outcomeSymbol, ":")
+	var marketPart string = outcomeSymbol
+	var colonIndex int64 = int64(strings.Index(outcomeSymbol, ":"))
 	if colonIndex >= 0 {
-		marketPart = Slice(outcomeSymbol, 0, colonIndex)
+		sliceLen2 := int64(len(outcomeSymbol))
+		var sliceStart1 int64 = 0
+		if sliceStart1 < 0 {
+			sliceStart1 = 0
+		} else if sliceStart1 > sliceLen2 {
+			sliceStart1 = sliceLen2
+		}
+		var sliceEnd3 int64 = colonIndex
+		if sliceEnd3 < 0 {
+			sliceEnd3 = sliceLen2 + sliceEnd3
+		}
+		if sliceEnd3 < sliceStart1 {
+			sliceEnd3 = sliceStart1
+		} else if sliceEnd3 > sliceLen2 {
+			sliceEnd3 = sliceLen2
+		}
+		marketPart = outcomeSymbol[sliceStart1:sliceEnd3]
 	}
-	if GetIndexOf(marketPart, "0x") == 0 {
+	if int64(strings.Index(marketPart, "0x")) == 0 {
 		return nil
 	}
 	// handles join words with '_' (slug-derived) or legacy '-' separated inputs (normalized below)
-	var normalized string = strings.ReplaceAll(ToLower(marketPart), "-", "_")
+	var normalized string = strings.ReplaceAll(strings.ToLower(marketPart), "-", "_")
 	var rawWords []string = strings.Split(normalized, "_")
-	var words []any = []any{}
+	var words []string = []string{}
 	var hasLetters bool = false
 	var letters string = "abcdefghijklmnopqrstuvwxyz"
-	for i := 0; i < len(rawWords); i++ {
+	for i := int64(0); i < int64(len(rawWords)); i++ {
 		var word string = rawWords[i]
-		// inline .length so the php transpiler emits strlen() — the standalone
-		// `const n = str.length;` statement form wrongly becomes count() (array)
-		if len(word) == 0 {
+		if int64(len(word)) == 0 {
 			continue
 		}
 		var wordHasLetters bool = false
 		var chars []string = this.StringToCharsArray(word)
-		for ci := 0; ci < len(chars); ci++ {
-			if strings.Index(letters, chars[ci]) >= 0 {
+		for ci := int64(0); ci < int64(len(chars)); ci++ {
+			if int64(strings.Index(letters, chars[ci])) >= 0 {
 				wordHasLetters = true
 				break
 			}
@@ -989,25 +1132,27 @@ func (this *PredictionExchange) OutcomeSearchQuery(outcomeSymbol any) any {
 		// tokens (slug timestamps, strikes, years) are venue artifacts that title searches don't
 		// reliably index — and since the result is re-checked against the EXACT handle,
 		// a broader query only adds recall, never a wrong match
-		if !wordHasLetters {
+		if !(wordHasLetters) {
 			continue
 		}
 		words = append(words, word)
 		hasLetters = true
 	}
-	var wordsLength int = len(words)
-	if (wordsLength == 0) || !hasLetters {
+	var wordsLength int64 = int64(len(words))
+	if (wordsLength == 0) || (!(hasLetters)) {
 		// a purely numeric/symbolic handle is an id, not searchable text
 		return nil
 	}
-	return Join(words, " ")
+	var ptr4 string = strings.Join(words, " ")
+	return &ptr4
 }
-func (this *PredictionExchange) FetchOutcomeAsync(outcomeSymbol any) <-chan AsyncResult[PredictionOutcome] {
+
+func (this *PredictionExchange) FetchOutcomeAsync(outcomeSymbol string) <-chan AsyncResult[PredictionOutcome] {
 	ch := make(chan AsyncResult[PredictionOutcome], 1)
 	go this.fetchOutcomeBody(ch, outcomeSymbol)
 	return ch
 }
-func (this *PredictionExchange) fetchOutcomeBody(ch chan AsyncResult[PredictionOutcome], outcomeSymbol any) any {
+func (this *PredictionExchange) fetchOutcomeBody(ch chan AsyncResult[PredictionOutcome], outcomeSymbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// fetch just one outcome on demand — never through a bulk listing download. the base has
@@ -1015,48 +1160,39 @@ func (this *PredictionExchange) fetchOutcomeBody(ch chan AsyncResult[PredictionO
 	// through the venue's own scoped fetchEvents (which caches everything it finds), then
 	// re-checks the cache. venues with a real by-id fetch (kalshi by ticker, polymarket by
 	// token id) override this with a cheaper single fetch and fall back to super on a miss.
-	var searchQuery any = this.OutcomeSearchQuery(outcomeSymbol)
-	if (searchQuery != nil) && (this.SafeBool(this.Has, "fetchEvents", false) != nil && *this.SafeBool(this.Has, "fetchEvents", false)) {
-		var searchLimit *int64 = this.SafeInteger(this.Options, "fetchOutcomeSearchLimit", 10)
-
-		{
-			func(this *PredictionExchange) (ret_ any) {
-				defer func() {
-					if e := recover(); e != nil {
-						if e == "break" {
-							return
-						}
-						ret_ = func(this *PredictionExchange) any {
-							// catch block:
-							// a query with zero matches surfaces as BadSymbol on some venues — treat it as a
-							// plain miss (the guidance-rich throw below); let real transport errors propagate
-							if !(IsInstance(e, BadSymbol)) {
-								panic(e)
-							}
-							return nil
-						}(this)
-					}
-				}()
-				// try block:
-
-				r := <-this.callInternal("fetchEvents", map[string]any{
-					"query": searchQuery,
-					"limit": searchLimit,
-				})
-				if r.Err != nil {
-					panic(r.Err)
+	var searchQuery *string = this.OutcomeSearchQuery(outcomeSymbol)
+	if (searchQuery != nil) && (*this.SafeBool(this.Has, "fetchEvents", false)) {
+		var searchLimit int64 = *this.SafeInteger(this.Options, "fetchOutcomeSearchLimit", 10)
+		var caughtErr1 any
+		func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					caughtErr1 = rec
 				}
-				return nil
-			}(this)
-
+			}()
+			r := <-this.callInternal("fetchEvents", map[string]any{
+				"query": searchQuery,
+				"limit": searchLimit,
+			})
+			if r.Err != nil {
+				panic(r.Err)
+			}
+		}()
+		if caughtErr1 != nil {
+			e := caughtErr1
+			// a query with zero matches surfaces as BadSymbol on some venues — treat it as a
+			// plain miss (the guidance-rich throw below); let real transport errors propagate
+			errVal2, _ := (e).(*Error)
+			if !(errVal2 != nil && BadSymbolFamily[errVal2.Type]) {
+				panic(e)
+			}
 		}
-		if this.HasOutcome(outcomeSymbol) {
-
-			ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
+		if this.HasOutcome(&outcomeSymbol) {
+			ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(&outcomeSymbol))}
 			return nil
 		}
 	}
-	panic(BadSymbol(Add(Add(this.Id+" could not resolve outcome ", outcomeSymbol), " — call fetchEvents ({ 'query': ... }) first, or pass a known outcomeId")))
+	panic(BadSymbol(this.Id + " could not resolve outcome " + outcomeSymbol + " — call fetchEvents ({ 'query': ... }) first, or pass a known outcomeId"))
 }
 
 /**
@@ -1075,8 +1211,6 @@ func (this *PredictionExchange) FetchTickerAsync(outcome string, optionalArgs ..
 func (this *PredictionExchange) fetchTickerBody(ch chan AsyncResult[PredictionTicker], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchTicker() is not supported yet"))
 }
 
@@ -1096,10 +1230,6 @@ func (this *PredictionExchange) FetchTickersAsync(optionalArgs ...any) <-chan As
 func (this *PredictionExchange) fetchTickersBody(ch chan AsyncResult[map[string]PredictionTicker], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchTickers() is not supported yet"))
 }
 
@@ -1120,10 +1250,6 @@ func (this *PredictionExchange) FetchOrderBookAsync(outcome string, optionalArgs
 func (this *PredictionExchange) fetchOrderBookBody(ch chan AsyncResult[PredictionOrderBook], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchOrderBook() is not supported yet"))
 }
 
@@ -1138,23 +1264,21 @@ func (this *PredictionExchange) fetchOrderBookBody(ch chan AsyncResult[Predictio
  * @param {object} [params] extra exchange-specific parameters
  * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *PredictionExchange) FetchOHLCVAsync(outcome string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *PredictionExchange) FetchOHLCVAsync(outcome string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, outcome, optionalArgs...)
+	go this.fetchOHLCVBody(ch, outcome, timeframe, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], outcome string, optionalArgs ...any) any {
+func (this *PredictionExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], outcome string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
-	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-
+	if timeframe == nil {
+		def1 := "1m"
+		timeframe = &def1
+	}
+	if params == nil {
+		params = map[string]any{}
+	}
 	r := <-this.BaseExchange.FetchOHLCVAsync(outcome, timeframe, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
@@ -1173,20 +1297,17 @@ func (this *PredictionExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], out
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
  */
-func (this *PredictionExchange) FetchTradesAsync(outcome any, optionalArgs ...any) <-chan AsyncResult[[]PredictionTrade] {
+func (this *PredictionExchange) FetchTradesAsync(outcome string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionTrade] {
 	ch := make(chan AsyncResult[[]PredictionTrade], 1)
-	go this.fetchTradesBody(ch, outcome, optionalArgs...)
+	go this.fetchTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome any, optionalArgs ...any) any {
+func (this *PredictionExchange) fetchTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchTrades() is not supported yet"))
 }
 
@@ -1202,18 +1323,14 @@ func (this *PredictionExchange) fetchTradesBody(ch chan AsyncResult[[]Prediction
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) CreateOrderAsync(outcome string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[PredictionOrder] {
+func (this *PredictionExchange) CreateOrderAsync(outcome string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[PredictionOrder] {
 	ch := make(chan AsyncResult[PredictionOrder], 1)
 	go this.createOrderBody(ch, outcome, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) createOrderBody(ch chan AsyncResult[PredictionOrder], outcome string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *PredictionExchange) createOrderBody(ch chan AsyncResult[PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
-	_ = price
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " createOrder() is not supported yet"))
 }
 
@@ -1234,10 +1351,6 @@ func (this *PredictionExchange) CancelOrderAsync(id string, optionalArgs ...any)
 func (this *PredictionExchange) cancelOrderBody(ch chan AsyncResult[PredictionOrder], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " cancelOrder() is not supported yet"))
 }
 
@@ -1257,8 +1370,6 @@ func (this *PredictionExchange) WatchTickerAsync(outcome string, optionalArgs ..
 func (this *PredictionExchange) watchTickerBody(ch chan AsyncResult[PredictionTicker], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " watchTicker() is not supported yet"))
 }
 
@@ -1279,10 +1390,6 @@ func (this *PredictionExchange) WatchOrderBookAsync(outcome string, optionalArgs
 func (this *PredictionExchange) watchOrderBookBody(ch chan AsyncResult[OrderBookInterface], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " watchOrderBook() is not supported yet"))
 }
 
@@ -1296,20 +1403,14 @@ func (this *PredictionExchange) watchOrderBookBody(ch chan AsyncResult[OrderBook
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
  */
-func (this *PredictionExchange) WatchTradesAsync(outcome any, optionalArgs ...any) <-chan AsyncResult[[]PredictionTrade] {
+func (this *PredictionExchange) WatchTradesAsync(outcome string, optionalArgs ...any) <-chan AsyncResult[[]PredictionTrade] {
 	ch := make(chan AsyncResult[[]PredictionTrade], 1)
 	go this.watchTradesBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) watchTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome any, optionalArgs ...any) any {
+func (this *PredictionExchange) watchTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " watchTrades() is not supported yet"))
 }
 
@@ -1323,22 +1424,17 @@ func (this *PredictionExchange) watchTradesBody(ch chan AsyncResult[[]Prediction
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
+func (this *PredictionExchange) FetchOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionOrder] {
 	ch := make(chan AsyncResult[[]PredictionOrder], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchOrdersBody(ch chan AsyncResult[[]PredictionOrder], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchOrdersBody(ch chan AsyncResult[[]PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchOrders() is not supported yet"))
 }
 
@@ -1352,22 +1448,17 @@ func (this *PredictionExchange) fetchOrdersBody(ch chan AsyncResult[[]Prediction
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
+func (this *PredictionExchange) FetchOpenOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionOrder] {
 	ch := make(chan AsyncResult[[]PredictionOrder], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchOpenOrdersBody(ch chan AsyncResult[[]PredictionOrder], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchOpenOrdersBody(ch chan AsyncResult[[]PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchOpenOrders() is not supported yet"))
 }
 
@@ -1381,22 +1472,17 @@ func (this *PredictionExchange) fetchOpenOrdersBody(ch chan AsyncResult[[]Predic
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
+func (this *PredictionExchange) FetchClosedOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionOrder] {
 	ch := make(chan AsyncResult[[]PredictionOrder], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchClosedOrdersBody(ch chan AsyncResult[[]PredictionOrder], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchClosedOrdersBody(ch chan AsyncResult[[]PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchClosedOrders() is not supported yet"))
 }
 
@@ -1419,14 +1505,6 @@ func (this *PredictionExchange) FetchOrderTradesAsync(id string, optionalArgs ..
 func (this *PredictionExchange) fetchOrderTradesBody(ch chan AsyncResult[[]PredictionTrade], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchOrderTrades() is not supported yet"))
 }
 
@@ -1440,22 +1518,17 @@ func (this *PredictionExchange) fetchOrderTradesBody(ch chan AsyncResult[[]Predi
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
  */
-func (this *PredictionExchange) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionTrade] {
+func (this *PredictionExchange) FetchMyTradesAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]PredictionTrade] {
 	ch := make(chan AsyncResult[[]PredictionTrade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *PredictionExchange) fetchMyTradesBody(ch chan AsyncResult[[]PredictionTrade], optionalArgs ...any) any {
+func (this *PredictionExchange) fetchMyTradesBody(ch chan AsyncResult[[]PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	panic(NotSupported(this.Id + " fetchMyTrades() is not supported yet"))
 }
 
@@ -1467,16 +1540,14 @@ func (this *PredictionExchange) fetchMyTradesBody(ch chan AsyncResult[[]Predicti
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object} a prediction [position structure](https://docs.ccxt.com/#/?id=position-structure)
  */
-func (this *PredictionExchange) FetchPositionAsync(outcome any, optionalArgs ...any) <-chan AsyncResult[PredictionPosition] {
+func (this *PredictionExchange) FetchPositionAsync(outcome string, optionalArgs ...any) <-chan AsyncResult[PredictionPosition] {
 	ch := make(chan AsyncResult[PredictionPosition], 1)
 	go this.fetchPositionBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) fetchPositionBody(ch chan AsyncResult[PredictionPosition], outcome any, optionalArgs ...any) any {
+func (this *PredictionExchange) fetchPositionBody(ch chan AsyncResult[PredictionPosition], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchPosition() is not supported yet"))
 }
 
@@ -1496,10 +1567,6 @@ func (this *PredictionExchange) FetchPositionsAsync(optionalArgs ...any) <-chan 
 func (this *PredictionExchange) fetchPositionsBody(ch chan AsyncResult[[]PredictionPosition], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchPositions() is not supported yet"))
 }
 
@@ -1519,8 +1586,6 @@ func (this *PredictionExchange) FetchTradingFeeAsync(outcome string, optionalArg
 func (this *PredictionExchange) fetchTradingFeeBody(ch chan AsyncResult[PredictionTradingFee], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchTradingFee() is not supported yet"))
 }
 
@@ -1540,8 +1605,6 @@ func (this *PredictionExchange) FetchOpenInterestAsync(outcome string, optionalA
 func (this *PredictionExchange) fetchOpenInterestBody(ch chan AsyncResult[PredictionOpenInterest], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchOpenInterest() is not supported yet"))
 }
 
@@ -1553,16 +1616,14 @@ func (this *PredictionExchange) fetchOpenInterestBody(ch chan AsyncResult[Predic
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) CreateOrdersAsync(orders []any, optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
+func (this *PredictionExchange) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]PredictionOrder] {
 	ch := make(chan AsyncResult[[]PredictionOrder], 1)
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) createOrdersBody(ch chan AsyncResult[[]PredictionOrder], orders []any, optionalArgs ...any) any {
+func (this *PredictionExchange) createOrdersBody(ch chan AsyncResult[[]PredictionOrder], orders []map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " createOrders() is not supported yet"))
 }
 
@@ -1583,10 +1644,6 @@ func (this *PredictionExchange) CancelOrdersAsync(ids []string, optionalArgs ...
 func (this *PredictionExchange) cancelOrdersBody(ch chan AsyncResult[[]PredictionOrder], ids []string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " cancelOrders() is not supported yet"))
 }
 
@@ -1599,20 +1656,18 @@ func (this *PredictionExchange) cancelOrdersBody(ch chan AsyncResult[[]Predictio
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) CreateMarketBuyOrderWithCostAsync(outcome string, cost any, optionalArgs ...any) <-chan AsyncResult[PredictionOrder] {
+func (this *PredictionExchange) CreateMarketBuyOrderWithCostAsync(outcome string, cost float64, optionalArgs ...any) <-chan AsyncResult[PredictionOrder] {
 	ch := make(chan AsyncResult[PredictionOrder], 1)
 	go this.createMarketBuyOrderWithCostBody(ch, outcome, cost, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) createMarketBuyOrderWithCostBody(ch chan AsyncResult[PredictionOrder], outcome string, cost any, optionalArgs ...any) any {
+func (this *PredictionExchange) createMarketBuyOrderWithCostBody(ch chan AsyncResult[PredictionOrder], outcome string, cost float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	// safeBool, not this.options['...'] — a raw missing-key access throws KeyError in Python/PHP
 	// when the option is undeclared (it is for every prediction exchange)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if (this.SafeBool(this.Options, "createMarketBuyOrderRequiresPrice", false) != nil && *this.SafeBool(this.Options, "createMarketBuyOrderRequiresPrice", false)) || (this.SafeBool(this.Has, "createMarketBuyOrderWithCost", false) != nil && *this.SafeBool(this.Has, "createMarketBuyOrderWithCost", false)) {
-
+	if (*this.SafeBool(this.Options, "createMarketBuyOrderRequiresPrice", false)) || (*this.SafeBool(this.Has, "createMarketBuyOrderWithCost", false)) {
 		r := <-this.DerivedExchange.(IPredictionCreateOrder).CreateOrderAsync(outcome, "market", "buy", cost, 1, params)
 		if r.Err != nil {
 			panic(r.Err)
@@ -1632,18 +1687,16 @@ func (this *PredictionExchange) createMarketBuyOrderWithCostBody(ch chan AsyncRe
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object} a prediction [order structure](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *PredictionExchange) CreateMarketSellOrderWithCostAsync(outcome string, cost any, optionalArgs ...any) <-chan AsyncResult[PredictionOrder] {
+func (this *PredictionExchange) CreateMarketSellOrderWithCostAsync(outcome string, cost float64, optionalArgs ...any) <-chan AsyncResult[PredictionOrder] {
 	ch := make(chan AsyncResult[PredictionOrder], 1)
 	go this.createMarketSellOrderWithCostBody(ch, outcome, cost, optionalArgs...)
 	return ch
 }
-func (this *PredictionExchange) createMarketSellOrderWithCostBody(ch chan AsyncResult[PredictionOrder], outcome string, cost any, optionalArgs ...any) any {
+func (this *PredictionExchange) createMarketSellOrderWithCostBody(ch chan AsyncResult[PredictionOrder], outcome string, cost float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if (this.SafeBool(this.Options, "createMarketSellOrderRequiresPrice", false) != nil && *this.SafeBool(this.Options, "createMarketSellOrderRequiresPrice", false)) || (this.SafeBool(this.Has, "createMarketSellOrderWithCost", false) != nil && *this.SafeBool(this.Has, "createMarketSellOrderWithCost", false)) {
-
+	if (*this.SafeBool(this.Options, "createMarketSellOrderRequiresPrice", false)) || (*this.SafeBool(this.Has, "createMarketSellOrderWithCost", false)) {
 		r := <-this.DerivedExchange.(IPredictionCreateOrder).CreateOrderAsync(outcome, "market", "sell", cost, 1, params)
 		if r.Err != nil {
 			panic(r.Err)
@@ -1670,10 +1723,6 @@ func (this *PredictionExchange) WatchTickersAsync(optionalArgs ...any) <-chan As
 func (this *PredictionExchange) watchTickersBody(ch chan AsyncResult[map[string]PredictionTicker], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " watchTickers() is not supported yet"))
 }
 
@@ -1695,14 +1744,6 @@ func (this *PredictionExchange) WatchOrdersAsync(optionalArgs ...any) <-chan Asy
 func (this *PredictionExchange) watchOrdersBody(ch chan AsyncResult[[]PredictionOrder], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " watchOrders() is not supported yet"))
 }
 
@@ -1724,14 +1765,6 @@ func (this *PredictionExchange) WatchMyTradesAsync(optionalArgs ...any) <-chan A
 func (this *PredictionExchange) watchMyTradesBody(ch chan AsyncResult[[]PredictionTrade], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " watchMyTrades() is not supported yet"))
 }
 
@@ -1753,14 +1786,6 @@ func (this *PredictionExchange) WatchPositionsAsync(optionalArgs ...any) <-chan 
 func (this *PredictionExchange) watchPositionsBody(ch chan AsyncResult[[]PredictionPosition], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " watchPositions() is not supported yet"))
 }
 
@@ -1783,23 +1808,15 @@ func (this *PredictionExchange) FetchSettlementsAsync(optionalArgs ...any) <-cha
 func (this *PredictionExchange) fetchSettlementsBody(ch chan AsyncResult[[]PredictionSettlement], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	panic(NotSupported(this.Id + " fetchSettlements() is not supported yet"))
 }
+
 func (this *PredictionExchange) SafePredictionOrder(outcomeOrder any, optionalArgs ...any) map[string]any {
+	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
 	// build the prediction order directly (do NOT delegate to the crypto safeOrder, which injects
 	// ~a dozen derivatives fields — stopPrice/triggerPrice/reduceOnly noise — the prediction type
 	// never declares, and whose parseTrades post-filters embedded fills by `symbol`, dropping every
 	// outcome-addressed row). prediction is always linear with a contract size of 1.
-	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = outcomeObj
 	var amount *string = this.OmitZero(this.SafeString(outcomeOrder, "amount"))
 	var filled *string = this.SafeString(outcomeOrder, "filled")
 	var remaining *string = this.SafeString(outcomeOrder, "remaining")
@@ -1810,19 +1827,25 @@ func (this *PredictionExchange) SafePredictionOrder(outcomeOrder any, optionalAr
 	var status *string = this.SafeString(outcomeOrder, "status")
 	var lastTradeTimestamp *int64 = this.SafeInteger(outcomeOrder, "lastTradeTimestamp")
 	// parse embedded fills with the OUTCOME-aware parser (parseTrades would drop them on the symbol filter)
-	var rawTrades []any = SafeListTypedDefault(outcomeOrder, "trades", []any{})
+	object1, _ := outcomeOrder.(map[string]any)
+	rawTrades, _ := object1["trades"].([]any)
+	if rawTrades == nil {
+		rawTrades = []any{}
+	}
 	var trades []any = this.ParsePredictionTrades(rawTrades, outcomeObj)
-	var tradesLength int = len(trades)
+	var tradesLength int64 = int64(len(trades))
 	var feeList []any = []any{}
 	if tradesLength > 0 {
 		if filled == nil {
-			filled = SafeStringPtr("0")
+			var ptr2 string = "0"
+			filled = &ptr2
 		}
 		if cost == nil {
-			cost = SafeStringPtr("0")
+			var ptr3 string = "0"
+			cost = &ptr3
 		}
-		for i := 0; i < tradesLength; i++ {
-			var trade map[string]any = MapTyped(trades[i])
+		for i := int64(0); i < tradesLength; i++ {
+			trade, _ := trades[i].(map[string]any)
 			var tradeAmount *string = this.SafeString(trade, "amount")
 			if tradeAmount != nil {
 				filled = Precise.StringAdd(filled, tradeAmount)
@@ -1838,45 +1861,49 @@ func (this *PredictionExchange) SafePredictionOrder(outcomeOrder any, optionalAr
 			if tradeTimestamp != nil {
 				if lastTradeTimestamp == nil {
 					lastTradeTimestamp = tradeTimestamp
-				} else if lastTradeTimestamp == nil || *tradeTimestamp > *lastTradeTimestamp {
+				} else if *tradeTimestamp > *lastTradeTimestamp {
 					lastTradeTimestamp = tradeTimestamp
 				}
 			}
-			var tradeFee map[string]any = this.SafeDictMap(trade, "fee")
+			tradeFee, _ := trade["fee"].(map[string]any)
 			if tradeFee != nil {
 				feeList = append(feeList, tradeFee)
 			}
 		}
 	}
 	// fill any totals the venue left undefined (linear, contract size 1)
-	if (filled == nil) && (amount != nil) && (remaining != nil) {
+	if ((filled == nil) && (amount != nil)) && (remaining != nil) {
 		filled = Precise.StringSub(amount, remaining)
 	}
-	if (remaining == nil) && (amount != nil) && (filled != nil) {
+	if ((remaining == nil) && (amount != nil)) && (filled != nil) {
 		remaining = Precise.StringSub(amount, filled)
 	}
-	if (amount == nil) && (filled != nil) && (remaining != nil) {
+	if ((amount == nil) && (filled != nil)) && (remaining != nil) {
 		amount = Precise.StringAdd(filled, remaining)
 	}
-	if (average == nil) && (filled != nil) && (cost != nil) && Precise.StringGt(filled, "0") {
+	if (((average == nil) && (filled != nil)) && (cost != nil)) && (Precise.StringGt(filled, "0")) {
 		average = Precise.StringDiv(cost, filled)
 	}
 	if (cost == nil) && (filled != nil) {
-		var multiplyPrice *string
+		var tern4 *string
 		if average != nil {
-			multiplyPrice = average
+			tern4 = average
 		} else {
-			multiplyPrice = price
+			tern4 = price
 		}
+		var multiplyPrice *string = tern4
 		if multiplyPrice != nil {
 			cost = Precise.StringMul(filled, multiplyPrice)
 		}
 	}
-	var fee any = this.SafeDict(outcomeOrder, "fee")
+	object6, _ := outcomeOrder.(map[string]any)
+	dict5, _ := object6["fee"].(map[string]any)
+	var fee map[string]any = dict5
 	// own-line length reads so the regex transpiler emits count() (array), not strlen()
-	var feeListLength int = len(feeList)
+	var feeListLength int64 = int64(len(feeList))
 	if (fee == nil) && (feeListLength > 0) {
-		fee = this.SafeDict(this.ReduceFeesByCurrency(feeList), 0)
+		v7, _ := this.SafeDict(this.ReduceFeesByCurrency(feeList), 0).(map[string]any)
+		fee = v7
 	}
 	// derive timeInForce/postOnly the same way the crypto safeOrder does (prediction has no
 	// trigger orders, so the isTriggerOrSLTp guard collapses): a market order defaults to IOC
@@ -1884,22 +1911,32 @@ func (this *PredictionExchange) SafePredictionOrder(outcomeOrder any, optionalAr
 	var timeInForce *string = this.SafeString(outcomeOrder, "timeInForce")
 	// the venue flag and the derived one are each written once, so neither local widens
 	var postOnlyValue *bool = this.SafeBool(outcomeOrder, "postOnly")
-	var derivedPostOnly any = nil
+	var derivedPostOnly *bool = nil
 	if timeInForce == nil {
 		if orderType != nil && *orderType == "market" {
-			timeInForce = SafeStringPtr("IOC")
+			var ptr8 string = "IOC"
+			timeInForce = &ptr8
 		}
-		if postOnlyValue != nil && *postOnlyValue == true {
-			timeInForce = SafeStringPtr("PO")
+		if postOnlyValue != nil && *postOnlyValue {
+			var ptr9 string = "PO"
+			timeInForce = &ptr9
 		}
 	} else if postOnlyValue == nil {
-		derivedPostOnly = (timeInForce != nil && *timeInForce == "PO")
+		var ptr10 bool = (timeInForce != nil && *timeInForce == "PO")
+		derivedPostOnly = &ptr10
 	}
 	var timestamp *int64 = this.SafeInteger(outcomeOrder, "timestamp")
 	var datetime *string = this.SafeString(outcomeOrder, "datetime")
 	if datetime == nil {
 		datetime = this.Iso8601(timestamp)
 	}
+	var tern11 *bool
+	if postOnlyValue != nil {
+		tern11 = postOnlyValue
+	} else {
+		tern11 = derivedPostOnly
+	}
+	var postOnly *bool = tern11
 	var result map[string]any = map[string]any{
 		"id":                  this.SafeString(outcomeOrder, "id"),
 		"clientOrderId":       this.SafeString(outcomeOrder, "clientOrderId"),
@@ -1919,30 +1956,24 @@ func (this *PredictionExchange) SafePredictionOrder(outcomeOrder any, optionalAr
 		"cost":                this.ParseNumber(cost),
 		"fee":                 fee,
 		"reduceOnly":          this.SafeBool(outcomeOrder, "reduceOnly"),
-		"postOnly": func() any {
-			if postOnlyValue != nil {
-				return postOnlyValue
-			}
-			return derivedPostOnly
-		}(),
-		"trades":    trades,
-		"outcome":   this.SafeString(outcomeOrder, "outcome"),
-		"outcomeId": this.SafeString(outcomeOrder, "outcomeId"),
-		"label":     this.SafeString(outcomeOrder, "label"),
-		"market":    this.SafeString(outcomeOrder, "market"),
-		"event":     this.SafeString(outcomeOrder, "event"),
-		"info":      this.SafeValue(outcomeOrder, "info", outcomeOrder),
+		"postOnly":            postOnly,
+		"trades":              trades,
+		"outcome":             this.SafeString(outcomeOrder, "outcome"),
+		"outcomeId":           this.SafeString(outcomeOrder, "outcomeId"),
+		"label":               this.SafeString(outcomeOrder, "label"),
+		"market":              this.SafeString(outcomeOrder, "market"),
+		"event":               this.SafeString(outcomeOrder, "event"),
+		"info":                this.SafeDict(outcomeOrder, "info", outcomeOrder),
 	}
 	return result
 }
-func (this *PredictionExchange) SafePredictionTrade(trade any, optionalArgs ...any) any {
+
+func (this *PredictionExchange) SafePredictionTrade(trade any, optionalArgs ...any) map[string]any {
 	// build the prediction trade directly (no crypto safeTrade, which leaks fields the type omits)
-	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = outcomeObj
 	var price *string = this.SafeString(trade, "price")
 	var amount *string = this.SafeString(trade, "amount")
 	var cost *string = this.SafeString(trade, "cost")
-	if (cost == nil) && (price != nil) && (amount != nil) {
+	if ((cost == nil) && (price != nil)) && (amount != nil) {
 		cost = Precise.StringMul(price, amount)
 	}
 	var timestamp *int64 = this.SafeInteger(trade, "timestamp")
@@ -1967,29 +1998,28 @@ func (this *PredictionExchange) SafePredictionTrade(trade any, optionalArgs ...a
 		"outcomeId":    this.SafeString(trade, "outcomeId"),
 		"label":        this.SafeString(trade, "label"),
 		"market":       this.SafeString(trade, "market"),
-		"info":         this.SafeValue(trade, "info", trade),
+		"info":         this.SafeDict(trade, "info", trade),
 	}
 	return result
 }
+
 func (this *PredictionExchange) SafePredictionTicker(ticker any, optionalArgs ...any) map[string]any {
 	// build the prediction ticker directly (no crypto safeTicker, which injects vwap/previousClose/
 	// indexPrice/markPrice the type omits). derive change/percentage/average only from open+close —
 	// prediction venues report those directly, so the crypto back-derivation from percentage is moot.
-	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = outcomeObj
 	var open *string = this.OmitZero(this.SafeString(ticker, "open"))
 	var close *string = this.OmitZero(this.SafeString2(ticker, "close", "last"))
 	var last *string = this.OmitZero(this.SafeString2(ticker, "last", "close"))
 	var change *string = this.SafeString(ticker, "change")
 	var percentage *string = this.OmitZero(this.SafeString(ticker, "percentage"))
 	var average *string = this.OmitZero(this.SafeString(ticker, "average"))
-	if (change == nil) && (open != nil) && (close != nil) {
+	if ((change == nil) && (open != nil)) && (close != nil) {
 		change = Precise.StringSub(close, open)
 	}
-	if (percentage == nil) && (change != nil) && (open != nil) && Precise.StringGt(open, "0") {
+	if (((percentage == nil) && (change != nil)) && (open != nil)) && (Precise.StringGt(open, "0")) {
 		percentage = Precise.StringMul(Precise.StringDiv(change, open), "100")
 	}
-	if (average == nil) && (open != nil) && (close != nil) {
+	if ((average == nil) && (open != nil)) && (close != nil) {
 		average = Precise.StringDiv(Precise.StringAdd(open, close), "2")
 	}
 	var timestamp *int64 = this.SafeInteger(ticker, "timestamp")
@@ -2020,11 +2050,12 @@ func (this *PredictionExchange) SafePredictionTicker(ticker any, optionalArgs ..
 		"label":        this.SafeString(ticker, "label"),
 		"market":       this.SafeString(ticker, "market"),
 		"event":        this.SafeString(ticker, "event"),
-		"info":         this.SafeValue(ticker, "info", ticker),
+		"info":         this.SafeDict(ticker, "info", ticker),
 	}
 	return result
 }
-func (this *PredictionExchange) SafePredictionPosition(position any) any {
+
+func (this *PredictionExchange) SafePredictionPosition(position any) map[string]any {
 	// build the prediction position directly (no crypto safePosition, which carries the whole
 	// leverage/marginMode/liquidation block the prediction type omits)
 	var timestamp *int64 = this.SafeInteger(position, "timestamp")
@@ -2056,63 +2087,64 @@ func (this *PredictionExchange) SafePredictionPosition(position any) any {
 		"label":          this.SafeString(position, "label"),
 		"market":         this.SafeString(position, "market"),
 		"event":          this.SafeString(position, "event"),
-		"info":           this.SafeValue(position, "info", position),
+		"info":           this.SafeDict(position, "info", position),
 	}
 	return result
 }
+
 func (this *PredictionExchange) SafePredictionOrderBook(orderbook any, optionalArgs ...any) map[string]any {
+	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
 	// normalize a parsed order book to the prediction shape: replace the unified
 	// `symbol` with the `outcome` handle and attach the outcome identity fields
 	// outcomeId and market - so books match the PredictionOrderBook structure.
-	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = outcomeObj
 	var fallback *string = this.SafeString2(orderbook, "outcome", "symbol")
+	var tern1 *string
+	if outcomeObj == nil {
+		tern1 = fallback
+	} else {
+		tern1 = this.SafeString(outcomeObj, "outcome", fallback)
+	}
+	var outcome *string = tern1
+	var tern2 *string
+	if outcomeObj == nil {
+		tern2 = this.SafeString(orderbook, "outcomeId")
+	} else {
+		tern2 = this.SafeString(outcomeObj, "outcomeId")
+	}
+	var outcomeId *string = tern2
+	var tern3 *string
+	if outcomeObj == nil {
+		tern3 = this.SafeString(orderbook, "market")
+	} else {
+		tern3 = this.SafeString(outcomeObj, "market")
+	}
+	var market *string = tern3
 	var identity map[string]any = map[string]any{
-		"outcome": func() any {
-			if outcomeObj == nil {
-				return fallback
-			}
-			return this.SafeString(outcomeObj, "outcome", fallback)
-		}(),
-		"outcomeId": func() any {
-			if outcomeObj == nil {
-				return this.SafeString(orderbook, "outcomeId")
-			}
-			return this.SafeString(outcomeObj, "outcomeId")
-		}(),
-		"market": func() any {
-			if outcomeObj == nil {
-				return this.SafeString(orderbook, "market")
-			}
-			return this.SafeString(outcomeObj, "market")
-		}(),
+		"outcome":   outcome,
+		"outcomeId": outcomeId,
+		"market":    market,
 	}
 	// omit (not delete) — `del dict['symbol']` raises KeyError in python/php when absent
 	return this.Extend(this.Omit(orderbook, "symbol"), identity)
 }
-func (this *PredictionExchange) ParsePredictionTicker(ticker any, optionalArgs ...any) map[string]any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
+
+func (this *PredictionExchange) ParsePredictionTicker(ticker map[string]any, optionalArgs ...any) map[string]any {
 	panic(NotSupported(this.Id + " parsePredictionTicker() is not supported yet"))
 }
-func (this *PredictionExchange) ParsePredictionOrder(order any, optionalArgs ...any) map[string]any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
+
+func (this *PredictionExchange) ParsePredictionOrder(order map[string]any, optionalArgs ...any) map[string]any {
 	panic(NotSupported(this.Id + " parsePredictionOrder() is not supported yet"))
 }
-func (this *PredictionExchange) ParsePredictionTrade(trade any, optionalArgs ...any) any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
+
+func (this *PredictionExchange) ParsePredictionTrade(trade map[string]any, optionalArgs ...any) map[string]any {
 	panic(NotSupported(this.Id + " parsePredictionTrade() is not supported yet"))
 }
-func (this *PredictionExchange) ParsePredictionPosition(position any, optionalArgs ...any) any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
+
+func (this *PredictionExchange) ParsePredictionPosition(position map[string]any, optionalArgs ...any) map[string]any {
 	panic(NotSupported(this.Id + " parsePredictionPosition() is not supported yet"))
 }
+
 func (this *PredictionExchange) ParsePredictionOpenInterest(interest any, optionalArgs ...any) map[string]any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	panic(NotSupported(this.Id + " parsePredictionOpenInterest() is not supported yet"))
 }
 
@@ -2129,22 +2161,22 @@ func (this *PredictionExchange) ParsePredictionOpenInterest(interest any, option
  * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
  */
 func (this *PredictionExchange) ParsePredictionTrades(trades any, optionalArgs ...any) []any {
+	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
+	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	// prediction-market analogue of the base parseTrades: the base aggregator post-filters
 	// by the market's `symbol` key, but prediction structures carry an `outcome` handle
 	// instead — and an outcome object rebuilt from cached markets may still hold a legacy
 	// `symbol` key, which would silently drop every parsed row
-	outcomeObj := GetArg(optionalArgs, 0, nil)
-	_ = outcomeObj
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	var rows []any = this.ToArray(trades)
 	var results []any = []any{}
-	for i := 0; i < len(rows); i++ {
-		var parsed any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionTrade(DerefScalar(rows[i]), outcomeObj)
+	for i := int64(0); i < int64(len(rows)); i++ {
+		dict1, _ := rows[i].(map[string]any)
+		if dict1 == nil {
+			dict1 = map[string]any{}
+		}
+		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionTrade(dict1, outcomeObj)
 		var trade map[string]any = this.Extend(parsed, params)
 		results = append(results, trade)
 	}
@@ -2166,25 +2198,25 @@ func (this *PredictionExchange) ParsePredictionTrades(trades any, optionalArgs .
  * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
 func (this *PredictionExchange) ParsePredictionOrders(orders any, optionalArgs ...any) []any {
-	// prediction-market analogue of the base parseOrders — see parsePredictionTrades
-	outcomeObj := GetArg(optionalArgs, 0, nil)
-	_ = outcomeObj
+	var outcomeObj map[string]any = GetArgMap(optionalArgs, 0, nil)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	// prediction-market analogue of the base parseOrders — see parsePredictionTrades
 	var rows []any = this.ToArray(orders)
 	var results []any = []any{}
-	for i := 0; i < len(rows); i++ {
-		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionOrder(DerefScalar(rows[i]), outcomeObj)
+	for i := int64(0); i < int64(len(rows)); i++ {
+		dict1, _ := rows[i].(map[string]any)
+		if dict1 == nil {
+			dict1 = map[string]any{}
+		}
+		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionOrder(dict1, outcomeObj)
 		var order map[string]any = this.Extend(parsed, params)
 		results = append(results, order)
 	}
 	results = this.SortBy(results, "timestamp")
 	var outcomeHandle *string = this.SafeString(outcomeObj, "outcome")
-	return this.FilterByOutcomeSinceLimit(results, outcomeHandle, since, limit)
+	return this.FilterByOutcomeSinceLimit(results, outcomeHandle, since, limit, false)
 }
 
 /**
@@ -2197,55 +2229,47 @@ func (this *PredictionExchange) ParsePredictionOrders(orders any, optionalArgs .
  * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
  */
 func (this *PredictionExchange) ParsePredictionPositions(positions any, optionalArgs ...any) []any {
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	// prediction-market analogue of the base parsePositions, which resolves its `symbols`
 	// argument through marketSymbols() and would throw BadSymbol on outcome handles.
 	// venue-specific outcome filtering stays in the exchange (position identity differs
 	// per venue: kalshi positions are market-level, polymarket ones are per token)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	var rows []any = this.ToArray(positions)
 	var results []any = []any{}
-	for i := 0; i < len(rows); i++ {
-		var parsed any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionPosition(DerefScalar(rows[i]))
+	for i := int64(0); i < int64(len(rows)); i++ {
+		dict1, _ := rows[i].(map[string]any)
+		if dict1 == nil {
+			dict1 = map[string]any{}
+		}
+		var parsed map[string]any = this.DerivedExchange.(IPredictionDispatch).ParsePredictionPosition(dict1)
 		var position map[string]any = this.Extend(parsed, params)
 		results = append(results, position)
 	}
 	return results
 }
-func (this *PredictionExchange) FilterByOutcomeSinceLimit(array any, optionalArgs ...any) []any {
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
+
+func (this *PredictionExchange) FilterByOutcomeSinceLimit(array any, outcome *string, since *int64, limit *int64, tail bool) []any {
 	return this.FilterByValueSinceLimit(array, "outcome", outcome, since, limit, "timestamp", tail)
 }
-func (this *PredictionExchange) FilterByOutcomesSinceLimit(array any, optionalArgs ...any) any {
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
-	var result any = this.FilterByArray(array, "outcome", outcomes, false)
+
+func (this *PredictionExchange) FilterByOutcomesSinceLimit(array any, outcomes []string, since *int64, limit *int64, tail bool) any {
+	var result []any = this.FilterByArrayList(array, "outcome", outcomes)
 	return this.FilterBySinceLimit(result, since, limit, "timestamp", tail)
 }
-func (this *PredictionExchange) AmountToPredictionPrecision(outcome any, amount any) any {
+
+func (this *PredictionExchange) AmountToPredictionPrecision(outcome *string, amount any) any {
 	var outcomeObj map[string]any = this.Outcome(outcome)
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
 	return this.AmountToPrecision(marketSymbol, amount)
 }
-func (this *PredictionExchange) PriceToPredictionPrecision(outcome any, price any) any {
+
+func (this *PredictionExchange) PriceToPredictionPrecision(outcome *string, price any) any {
 	var outcomeObj map[string]any = this.Outcome(outcome)
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
 	return this.PriceToPrecision(marketSymbol, price)
 }
-func (this *PredictionExchange) CostToPredictionPrecision(outcome any, cost any) any {
+
+func (this *PredictionExchange) CostToPredictionPrecision(outcome *string, cost any) any {
 	var outcomeObj map[string]any = this.Outcome(outcome)
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
 	return this.CostToPrecision(marketSymbol, cost)
@@ -2258,61 +2282,75 @@ func (this *PredictionExchange) CostToPredictionPrecision(outcome any, cost any)
 // it needs the noble crypto imports (keccak/ecdsa/secp256k1) which the
 // per-language prediction base skeletons don't carry; this base
 // sendEvmTransaction dispatches to the exchange's signEvmTransaction override
-
-func (this *PredictionExchange) PadHexToEven(hex any) any {
-	if IsEqual(hex, nil) {
+func (this *PredictionExchange) PadHexToEven(hex string) string {
+	if hex == "" {
 		return ""
 	}
 	// prepend a nibble so the hex has an even number of characters (whole bytes)
-	var hexLength int = GetLength(hex)
+	var hexLength int64 = int64(len(hex))
 	if (hexLength % 2) != 0 {
-		return Add("0", hex)
+		return "0" + hex
 	}
 	return hex
 }
-func (this *PredictionExchange) PadHexAddress(address any) any {
-	if IsEqual(address, nil) {
+
+func (this *PredictionExchange) PadHexAddress(address *string) string {
+	if address == nil {
 		return ""
 	}
 	// left-pads a 20-byte address to a 32-byte ABI word (24 leading zero bytes)
 	var stripped string = this.Remove0xPrefix(address)
 	return "000000000000000000000000" + stripped
 }
-func (this *PredictionExchange) RlpEncodeBytes(hex any) any {
-	if IsEqual(hex, nil) {
+
+func (this *PredictionExchange) RlpEncodeBytes(hex string) string {
+	// RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
+	var ptr1 int64 = int64(int64(len(hex)) / 2)
+	var byteLength *int64 = &ptr1
+	if byteLength == nil {
 		return ""
 	}
-	// RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
-	var byteLength int64 = this.ParseToInt(float64(GetLength(hex)) / 2)
-	if byteLength == 0 {
+	if byteLength != nil && *byteLength == 0 {
 		return "80"
 	}
-	if (byteLength == 1) && (IsLessThan(hex, "80")) {
+	if (byteLength != nil && *byteLength == 1) && (hex < "80") {
 		return hex
 	}
-	if byteLength < 56 {
-		return Add(this.IntToBase16(128+byteLength), hex)
+	if *byteLength < 56 {
+		return this.IntToBase16(128+*byteLength) + hex
 	}
-	var lengthHex any = this.IntToBase16(byteLength)
-	lengthHex = this.PadHexToEven(lengthHex)
-	var lengthOfLength int64 = this.ParseToInt(float64(GetLength(lengthHex)) / 2)
-	return Add(Add(this.IntToBase16(183+lengthOfLength), lengthHex), hex)
+	var lengthHex string = this.IntToBase16(byteLength)
+	var lengthHexLength int64 = int64(len(lengthHex))
+	if (lengthHexLength % 2) != 0 {
+		lengthHex = "0" + lengthHex
+	}
+	var lengthOfLength int64 = int64(int64(len(lengthHex)) / 2)
+	return this.IntToBase16(183+lengthOfLength) + lengthHex + hex
 }
-func (this *PredictionExchange) RlpEncodeList(items any) any {
+
+func (this *PredictionExchange) RlpEncodeList(items []any) string {
 	var concatenated string = ""
-	for i := 0; i < GetArrayLength(items); i++ {
+	for i := int64(0); i < int64(len(items)); i++ {
 		concatenated = concatenated + *this.SafeString(items, i, "")
 	}
-	var byteLength int64 = this.ParseToInt(float64(len(concatenated)) / 2)
-	if byteLength < 56 {
-		return this.IntToBase16(192+byteLength) + concatenated
+	var ptr1 int64 = int64(int64(len(concatenated)) / 2)
+	var byteLength *int64 = &ptr1
+	if byteLength == nil {
+		return ""
 	}
-	var lengthHex any = this.IntToBase16(byteLength)
-	lengthHex = this.PadHexToEven(lengthHex)
-	var lengthOfLength int64 = this.ParseToInt(float64(GetLength(lengthHex)) / 2)
-	return Add(Add(this.IntToBase16(247+lengthOfLength), lengthHex), concatenated)
+	if *byteLength < 56 {
+		return this.IntToBase16(192+*byteLength) + concatenated
+	}
+	var lengthHex string = this.IntToBase16(byteLength)
+	var lengthHexLength int64 = int64(len(lengthHex))
+	if (lengthHexLength % 2) != 0 {
+		lengthHex = "0" + lengthHex
+	}
+	var lengthOfLength int64 = int64(int64(len(lengthHex)) / 2)
+	return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated
 }
-func (this *PredictionExchange) IntToRlpHex(value *int64) any {
+
+func (this *PredictionExchange) IntToRlpHex(value *int64) string {
 	if value == nil {
 		panic(ArgumentsRequired(this.Id + " intToRlpHex() requires a value argument"))
 	}
@@ -2320,37 +2358,73 @@ func (this *PredictionExchange) IntToRlpHex(value *int64) any {
 	if value != nil && *value == 0 {
 		return ""
 	}
-	var hex any = this.IntToBase16(value)
-	hex = this.PadHexToEven(hex)
+	var hex string = this.IntToBase16(value)
+	var hexLength int64 = int64(len(hex))
+	if (hexLength % 2) != 0 {
+		hex = "0" + hex
+	}
 	return hex
 }
-func (this *PredictionExchange) HexToRlpBytes(hexValue any) any {
+
+func (this *PredictionExchange) HexToRlpBytes(hexValue *string) string {
 	// a hex value (e.g. an RPC result) as minimal big-endian byte hex; leading zero bytes
 	// are stripped and 0 becomes the empty byte string (RLP integer encoding)
-	if IsEqual(hexValue, nil) {
+	if hexValue == nil {
 		return ""
 	}
 	var h string = this.Remove0xPrefix(hexValue)
-	var total int = len(h)
-	for i := 0; i < total; i++ {
-		if Slice(h, i, i+1) == "0" {
+	var total int64 = int64(len(h))
+	for i := int64(0); i < total; i++ {
+		sliceLen2 := int64(len(h))
+		var sliceStart1 int64 = i
+		if sliceStart1 < 0 {
+			sliceStart1 = sliceLen2 + sliceStart1
+		}
+		if sliceStart1 < 0 {
+			sliceStart1 = 0
+		} else if sliceStart1 > sliceLen2 {
+			sliceStart1 = sliceLen2
+		}
+		var sliceEnd3 int64 = i + 1
+		if sliceEnd3 < 0 {
+			sliceEnd3 = sliceLen2 + sliceEnd3
+		}
+		if sliceEnd3 < sliceStart1 {
+			sliceEnd3 = sliceStart1
+		} else if sliceEnd3 > sliceLen2 {
+			sliceEnd3 = sliceLen2
+		}
+		if h[sliceStart1:sliceEnd3] == "0" {
 			continue
 		}
-		return this.PadHexToEven(Slice(h, i, nil))
+		sliceLen5 := int64(len(h))
+		var sliceStart4 int64 = i
+		if sliceStart4 < 0 {
+			sliceStart4 = sliceLen5 + sliceStart4
+		}
+		if sliceStart4 < 0 {
+			sliceStart4 = 0
+		} else if sliceStart4 > sliceLen5 {
+			sliceStart4 = sliceLen5
+		}
+		return this.PadHexToEven(h[sliceStart4:])
 	}
 	return ""
 }
 
 // eslint-disable-next-line no-unused-vars
-func (this *PredictionExchange) SignEvmTransaction(tx any, privateKey any) any {
+func (this *PredictionExchange) SignEvmTransaction(tx map[string]any, privateKey string) string {
+	// per-exchange override — needs the noble crypto imports. the base declares it so
+	// sendEvmTransaction below can call it; a call on the base itself is unsupported
 	panic(NotSupported(this.Id + " signEvmTransaction() must be overridden by the exchange"))
 }
-func (this *PredictionExchange) EthRpcAsync(rpcUrl any, method any, rpcParams any) <-chan AsyncResult[any] {
+
+func (this *PredictionExchange) EthRpcAsync(rpcUrl any, method string, rpcParams any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
 	go this.ethRpcBody(ch, rpcUrl, method, rpcParams)
 	return ch
 }
-func (this *PredictionExchange) ethRpcBody(ch chan AsyncResult[any], rpcUrl any, method any, rpcParams any) any {
+func (this *PredictionExchange) ethRpcBody(ch chan AsyncResult[any], rpcUrl any, method string, rpcParams any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var payload map[string]any = map[string]any{
@@ -2362,22 +2436,26 @@ func (this *PredictionExchange) ethRpcBody(ch chan AsyncResult[any], rpcUrl any,
 	var headers map[string]any = map[string]any{
 		"Content-Type": "application/json",
 	}
-
 	r := <-this.FetchAsync(rpcUrl, "POST", headers, this.Json(payload))
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	response := r.Value
-	var rpcError any = this.SafeValue(response, "error")
+	v1, _ := r.Value.(map[string]any)
+	var response map[string]any = v1
+	rpcError, _ := response["error"].(map[string]any)
 	if rpcError != nil {
-		panic(ExchangeError(Add(Add(Add(this.Id+" rpc ", method), " error: "), this.Json(rpcError))))
+		panic(ExchangeError(this.Id + " rpc " + method + " error: " + this.Json(rpcError)))
 	}
-
-	// the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-	// safeString would coerce a receipt object to "[object Object]"
-	ch <- AsyncResult[any]{Value: this.SafeValue(response, "result")}
+	// A receipt is an object; the remaining RPC methods return hex strings.
+	dict2, _ := response["result"].(map[string]any)
+	if dict2 != nil {
+		ch <- AsyncResult[any]{Value: response["result"]}
+		return nil
+	}
+	ch <- AsyncResult[any]{Value: this.SafeString(response, "result")}
 	return nil
 }
+
 func (this *PredictionExchange) SendEvmTransactionAsync(rpcUrl any, chainId any, fromAddress any, to any, value any, data any, gasLimit any) <-chan AsyncResult[*string] {
 	ch := make(chan AsyncResult[*string], 1)
 	go this.sendEvmTransactionBody(ch, rpcUrl, chainId, fromAddress, to, value, data, gasLimit)
@@ -2386,18 +2464,16 @@ func (this *PredictionExchange) SendEvmTransactionAsync(rpcUrl any, chainId any,
 func (this *PredictionExchange) sendEvmTransactionBody(ch chan AsyncResult[*string], rpcUrl any, chainId any, fromAddress any, to any, value any, data any, gasLimit any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-
 	r := <-this.EthRpcAsync(rpcUrl, "eth_getTransactionCount", []any{fromAddress, "pending"})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	nonce := r.Value
-
+	var nonce any = r.Value
 	r1 := <-this.EthRpcAsync(rpcUrl, "eth_gasPrice", []any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	gasPrice := r1.Value
+	var gasPrice any = r1.Value
 	var tx map[string]any = map[string]any{
 		"chainId":              chainId,
 		"nonce":                nonce,
@@ -2408,61 +2484,41 @@ func (this *PredictionExchange) sendEvmTransactionBody(ch chan AsyncResult[*stri
 		"value":                value,
 		"data":                 data,
 	}
-
-	var signed any = this.DerivedExchange.SignEvmTransaction(tx, this.PrivateKey)
-	PanicOnError(signed)
-
-	r2 := <-this.EthRpcAsync(rpcUrl, "eth_sendRawTransaction", []any{signed})
+	var signed string = this.DerivedExchange.SignEvmTransaction(tx, this.PrivateKey)
+	r2 := <-this.EthRpcAsync(rpcUrl, "eth_sendRawTransaction", []string{signed})
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var resolved *string
-	switch resolvedBox := r2.Value.(type) {
-	case *string:
-		resolved = resolvedBox
-	case string:
-		resolved = &resolvedBox
-	default:
-		_ = resolvedBox
-	}
-	ch <- AsyncResult[*string]{Value: resolved}
+	ch <- AsyncResult[*string]{Value: this.ForceString(r2.Value)}
 	return nil
 }
-func (this *PredictionExchange) WaitForTransactionReceiptAsync(rpcUrl any, txHash any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+
+func (this *PredictionExchange) WaitForTransactionReceiptAsync(rpcUrl any, txHash *string, timeout int64) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.waitForTransactionReceiptBody(ch, rpcUrl, txHash, optionalArgs...)
+	go this.waitForTransactionReceiptBody(ch, rpcUrl, txHash, timeout)
 	return ch
 }
-func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResult[map[string]any], rpcUrl any, txHash any, optionalArgs ...any) any {
+func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResult[map[string]any], rpcUrl any, txHash *string, timeout int64) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeout int64 = GetArgInt64(optionalArgs, 0, 60000)
-	_ = timeout
+	if txHash == nil {
+		panic(ArgumentsRequired(this.Id + " waitForTransactionReceipt() requires a txHash argument"))
+	}
 	var start int64 = this.Milliseconds()
 	for (this.Milliseconds() - start) < timeout {
-
 		r := <-this.EthRpcAsync(rpcUrl, "eth_getTransactionReceipt", []any{txHash})
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		receipt := r.Value
-		if !IsEqual(receipt, nil) {
-
-			var resolved map[string]any
-			switch resolvedBox := receipt.(type) {
-			case map[string]any:
-				resolved = resolvedBox
-			case nil:
-			default:
-				panic(ExchangeError("resolved value is not map[string]any"))
-			}
-			ch <- AsyncResult[map[string]any]{Value: resolved}
+		var receipt map[string]any
+		receipt, _ = r.Value.(map[string]any)
+		if receipt != nil {
+			ch <- AsyncResult[map[string]any]{Value: receipt}
 			return nil
 		}
-
 		<-this.Sleep(2000)
 	}
-	panic(ExchangeError(Add(Add(this.Id+" transaction ", txHash), " not mined within timeout")))
+	panic(ExchangeError(this.Id + " transaction " + *txHash + " not mined within timeout"))
 }
 
 func (this *PredictionExchange) CallEndpointAsync(endpointName string, args ...any) <-chan AsyncResult[any] {

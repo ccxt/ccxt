@@ -6,7 +6,7 @@ import Exchange from './abstract/bitso.js';
 import { ExchangeError, InvalidNonce, AuthenticationError, OrderNotFound, BadRequest, ArgumentsRequired, NotSupported } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, CurrencyInterface, Dict, Int, Market, NullableDict, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Trade, TradingFees, Transaction, Currencies, int, LedgerEntry, DepositAddress, List, DepositWithdrawFees, Endpoint } from './base/types.js';
+import type { Balances, Currency, CurrencyInterface, Dict, Int, Market, NullableDict, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Trade, TradingFees, Transaction, Currencies, int, LedgerEntry, DepositAddress, List, DepositWithdrawFees, Endpoint, Bool, BalanceAccount } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -501,8 +501,10 @@ export default class bitso extends Exchange {
             const parts = (id as string).split ('_');
             const baseId = this.safeString (parts, 0, '');
             const quoteId = this.safeString (parts, 1, '');
-            const base = this.safeCurrencyCode (baseId.toUpperCase ());
-            const quote = this.safeCurrencyCode (quoteId.toUpperCase ());
+            const baseIdUpper = baseId.toUpperCase ();
+            const quoteIdUpper = quoteId.toUpperCase ();
+            const base = this.safeCurrencyCode (baseIdUpper);
+            const quote = this.safeCurrencyCode (quoteIdUpper);
             if ((base === undefined) || (quote === undefined)) {
                 continue;
             }
@@ -677,7 +679,7 @@ export default class bitso extends Exchange {
             const balance = this.safeDict (balances, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'available');
             account['used'] = this.safeString (balance, 'locked');
             account['total'] = this.safeString (balance, 'total');
@@ -894,7 +896,7 @@ export default class bitso extends Exchange {
         return this.parseOHLCVs (payload, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "bucket_start_time":1648219140000,
@@ -1183,14 +1185,15 @@ export default class bitso extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'book': market['id'],
             'side': side,
             'type': type,
-            'major': this.amountToPrecision (market['symbol'], amount),
+            'major': this.amountToPrecision (precisionSymbol, amount),
         };
         if (type === 'limit') {
-            request['price'] = this.priceToPrecision (market['symbol'], price);
+            request['price'] = this.priceToPrecision (precisionSymbol, price);
         }
         const response = await this.privatePostOrders (this.extend (request, params));
         const payload = this.safeDict (response, 'payload', {});
@@ -1262,11 +1265,11 @@ export default class bitso extends Exchange {
         //         "payload": ["yWTQGxDMZ0VimZgZ"]
         //     }
         //
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload = this.safeList (response, 'payload', []);
         const orders: Order[] = [];
         for (let i = 0; i < payload.length; i++) {
-            const id = payload[i];
-            orders.push (this.parseOrder (id, market));
+            const id = this.safeString (payload, i);
+            orders.push (this.safeOrder ({ 'info': this.safeString (payload, i), 'id': id, 'symbol': this.safeSymbol (undefined, market, '_') }, market));
         }
         return orders;
     }
@@ -1291,11 +1294,11 @@ export default class bitso extends Exchange {
         //         "payload": ["NWUZUYNT12ljwzDT", "kZUkZmQ2TTjkkYTY"]
         //     }
         //
-        const payload: Dict[] = this.safeList (response, 'payload', []);
+        const payload = this.safeList (response, 'payload', []);
         const canceledOrders: Order[] = [];
         for (let i = 0; i < payload.length; i++) {
-            const order = this.parseOrder (payload[i]);
-            canceledOrders.push (order);
+            const id = this.safeString (payload, i);
+            canceledOrders.push (this.safeOrder ({ 'info': this.safeString (payload, i), 'id': id, 'symbol': this.safeSymbol (undefined, undefined, '_') }));
         }
         return canceledOrders;
     }
@@ -1311,17 +1314,7 @@ export default class bitso extends Exchange {
     }
 
     override parseOrder (order: Dict, market: Market = undefined): Order {
-        //
-        //
-        // canceledOrder
-        // yWTQGxDMZ0VimZgZ
-        //
-        let id: Str = undefined;
-        if (typeof order === 'string') {
-            id = order;
-        } else {
-            id = this.safeString (order, 'oid');
-        }
+        const id = this.safeString (order, 'oid');
         const side = this.safeString (order, 'side');
         const status = this.parseOrderStatus (this.safeString (order, 'status'));
         const marketId = this.safeString (order, 'book');
@@ -1418,7 +1411,7 @@ export default class bitso extends Exchange {
         const payload: Dict[] = this.safeList (response, 'payload', []);
         const numOrders = payload.length;
         if (numOrders === 1) {
-            return this.parseOrder (payload[0]);
+            return this.parseOrder (this.safeDict (payload, 0, {}));
         }
         throw new OrderNotFound (this.id + ': The order ' + id + ' not found.');
     }
@@ -1586,7 +1579,7 @@ export default class bitso extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    override async fetchTransactionFees (codes: Strings = undefined, params: Dict = {}) {
+    override async fetchTransactionFees (codes: Strings = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1668,7 +1661,7 @@ export default class bitso extends Exchange {
                     'deposit': this.safeNumber (this.safeDict (result, code), 'deposit'),
                     'withdraw': this.safeNumber (withdrawalFees, currencyId),
                     'info': {
-                        'deposit': this.safeValue (this.safeDict (this.safeDict (result, code), 'info'), 'deposit'),
+                        'deposit': this.safeDict (this.safeDict (this.safeDict (result, code), 'info'), 'deposit'),
                         'withdraw': this.safeNumber (withdrawalFees, currencyId),
                     },
                 };
@@ -1738,7 +1731,7 @@ export default class bitso extends Exchange {
         return this.parseDepositWithdrawFees (payload, codes);
     }
 
-    override parseDepositWithdrawFees (response: any, codes: Strings = undefined, currencyIdKey: Str = undefined): any {
+    override parseDepositWithdrawFees (response: Dict | List, codes: Strings = undefined, currencyIdKey: Str = undefined): DepositWithdrawFees {
         //
         //    {
         //        "fees": [
@@ -1811,10 +1804,16 @@ export default class bitso extends Exchange {
                 const withdrawFee = this.parseNumber (withdrawalResponse[currencyId]);
                 const resultValue = this.safeDict (result, code);
                 if (resultValue === undefined) {
-                    result[code] = this.depositWithdrawFee ({});
+                    const newInfo: Dict = {};
+                    newInfo[code] = this.parseNumber (withdrawalResponse[currencyId]);
+                    result[code] = this.extend (this.depositWithdrawFee (newInfo), { 'withdraw': { 'fee': withdrawFee, 'percentage': undefined }});
+                } else {
+                    const infoUpdate: Dict = {};
+                    infoUpdate[code] = this.parseNumber (withdrawalResponse[currencyId]);
+                    const withdraw = this.extend (this.safeDict (resultValue, 'withdraw', {}), { 'fee': withdrawFee });
+                    const info = this.extend (this.safeDict (resultValue, 'info', {}), infoUpdate);
+                    result[code] = this.extend (resultValue, { 'withdraw': withdraw, 'info': info });
                 }
-                result[code]['withdraw']['fee'] = withdrawFee;
-                result[code]['info'][code] = withdrawFee;
             }
         }
         return result;
@@ -1854,8 +1853,7 @@ export default class bitso extends Exchange {
             'address': address,
             'destination_tag': tagWithdrawTag,
         };
-        const classMethod = 'privatePost' + method + 'Withdrawal';
-        const response = await this[classMethod] (this.extend (request, paramsWithdrawTag));
+        const response: Dict = await this.submitWithdrawal (method, this.extend (request, paramsWithdrawTag));
         //
         //     {
         //         "success": true,
@@ -1876,8 +1874,22 @@ export default class bitso extends Exchange {
         //     }
         //
         const payload = this.safeList (response, 'payload', []);
-        const first = this.safeDict (payload, 0);
+        const first = this.safeDict (payload, 0, {});
         return this.parseTransaction (first as Dict, currency);
+    }
+
+    async submitWithdrawal (method: string, request: Dict): Promise<Dict> {
+        if (method === 'Bitcoin') {
+            return await this.privatePostBitcoinWithdrawal (request);
+        } else if (method === 'Ether') {
+            return await this.privatePostEtherWithdrawal (request);
+        } else if (method === 'Ripple') {
+            return await this.privatePostRippleWithdrawal (request);
+        } else if (method === 'Bcash') {
+            return await this.privatePostBcashWithdrawal (request);
+        } else {
+            return await this.privatePostLitecoinWithdrawal (request);
+        }
     }
 
     override parseTransaction (transaction: Dict, currency: Currency = undefined): Transaction {
@@ -1928,6 +1940,8 @@ export default class bitso extends Exchange {
         const withdrawId = this.safeString (transaction, 'wid');
         const networkCode = this.networkIdToCode (networkId, this.safeString (currencyResolved, 'code'));
         const networkCodeUpper = (networkCode !== undefined) ? networkCode.toUpperCase () : undefined;
+        const address = (withdrawalAddress !== undefined) ? withdrawalAddress : receivingAddress;
+        const transactionType = (withdrawId === undefined) ? 'deposit' : 'withdrawal';
         return {
             'id': this.safeString2 (transaction, 'wid', 'fid'),
             'txid': this.safeString (details, 'tx_hash'),
@@ -1935,10 +1949,10 @@ export default class bitso extends Exchange {
             'datetime': datetime,
             'network': networkCodeUpper,
             'addressFrom': receivingAddress,
-            'address': (withdrawalAddress !== undefined) ? withdrawalAddress : receivingAddress,
+            'address': address,
             'addressTo': withdrawalAddress,
             'amount': this.safeNumber (transaction, 'amount'),
-            'type': (withdrawId === undefined) ? 'deposit' : 'withdrawal',
+            'type': transactionType,
             'currency': this.safeCurrencyCode (currencyId, currencyResolved),
             'status': this.parseTransactionStatus (status),
             'updated': undefined,
@@ -1976,7 +1990,7 @@ export default class bitso extends Exchange {
                 endpoint += '?' + this.urlencode (query);
             }
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -2004,11 +2018,11 @@ export default class bitso extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
-        if ('success' in response) {
+        if (this.safeBool (response, 'success') !== undefined) {
             //
             //     {"success":false,"error":{"code":104,"message":"Cannot perform request - nonce must be higher than 1520307203724237"}}
             //

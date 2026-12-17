@@ -7,17 +7,17 @@ namespace ccxt\prediction;
 
 use Exception; // a common import
 use ccxt\abstract\prediction\binance as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
-use ccxt\OrderNotFound;
 use ccxt\NotSupported;
+use ccxt\OrderNotFound;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 
+use const ccxt\DECIMAL_PLACES;
 use const ccxt\ROUND;
 use const ccxt\TRUNCATE;
-use const ccxt\DECIMAL_PLACES;
 
 class binance extends Exchange {
     public function describe(): array {
@@ -61,36 +61,74 @@ class binance extends Exchange {
                     'sapi' => 'https://api.binance.com/sapi/v1/w3w/wallet/prediction',
                 ),
                 'www' => 'https://www.binance.com/en/markets/prediction',
-                'doc' => array(
-                    'https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading',
-                ),
+                'doc' => array('https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading'),
             ),
             'api' => array(
                 'sapi' => array(
                     'private' => array(
                         'get' => array(
-                            'category/list' => array( 'cost' => 200 ),
-                            'market/list' => array( 'cost' => 200 ),
-                            'market/search' => array( 'cost' => 200 ),
-                            'market/detail' => array( 'cost' => 200 ),
-                            'order-book' => array( 'cost' => 200 ),
-                            'order-book/last-trade-price' => array( 'cost' => 200 ),
-                            'wallet/list' => array( 'cost' => 200 ),
-                            'balance/payment-options' => array( 'cost' => 200 ),
-                            'quota/limit/status' => array( 'cost' => 200 ),
-                            'pnl/portfolio' => array( 'cost' => 200 ),
-                            'pnl/query' => array( 'cost' => 200 ),
-                            'position/list' => array( 'cost' => 200 ),
-                            'position/filter' => array( 'cost' => 200 ),
-                            'position/token' => array( 'cost' => 200 ),
-                            'position/settled-history' => array( 'cost' => 200 ),
-                            'order/list' => array( 'cost' => 200 ),
-                            'order/history' => array( 'cost' => 200 ),
+                            'category/list' => array(
+                                'cost' => 200,
+                            ),
+                            'market/list' => array(
+                                'cost' => 200,
+                            ),
+                            'market/search' => array(
+                                'cost' => 200,
+                            ),
+                            'market/detail' => array(
+                                'cost' => 200,
+                            ),
+                            'order-book' => array(
+                                'cost' => 200,
+                            ),
+                            'order-book/last-trade-price' => array(
+                                'cost' => 200,
+                            ),
+                            'wallet/list' => array(
+                                'cost' => 200,
+                            ),
+                            'balance/payment-options' => array(
+                                'cost' => 200,
+                            ),
+                            'quota/limit/status' => array(
+                                'cost' => 200,
+                            ),
+                            'pnl/portfolio' => array(
+                                'cost' => 200,
+                            ),
+                            'pnl/query' => array(
+                                'cost' => 200,
+                            ),
+                            'position/list' => array(
+                                'cost' => 200,
+                            ),
+                            'position/filter' => array(
+                                'cost' => 200,
+                            ),
+                            'position/token' => array(
+                                'cost' => 200,
+                            ),
+                            'position/settled-history' => array(
+                                'cost' => 200,
+                            ),
+                            'order/list' => array(
+                                'cost' => 200,
+                            ),
+                            'order/history' => array(
+                                'cost' => 200,
+                            ),
                         ),
                         'post' => array(
-                            'trade/get-quote' => array( 'cost' => 200 ),
-                            'trade/place-order-bundle' => array( 'cost' => 200 ),
-                            'trade/batch-cancel' => array( 'cost' => 200 ),
+                            'trade/get-quote' => array(
+                                'cost' => 200,
+                            ),
+                            'trade/place-order-bundle' => array(
+                                'cost' => 200,
+                            ),
+                            'trade/batch-cancel' => array(
+                                'cost' => 200,
+                            ),
                         ),
                     ),
                 ),
@@ -104,19 +142,19 @@ class binance extends Exchange {
                     'tierBased' => false,
                     'percentage' => true,
                     'maker' => 0,
-                    'taker' => 0.02,  // default feeRateBps of 200 applied per order
+                    'taker' => 0.02,
                 ),
             ),
             'exceptions' => array(
                 'exact' => array(
                     '-1003' => '\\ccxt\\RateLimitExceeded',
-                    '-1021' => '\\ccxt\\InvalidNonce', // timestamp outside recvWindow
-                    '-1022' => '\\ccxt\\AuthenticationError', // invalid signature
-                    '-1102' => '\\ccxt\\BadRequest', // mandatory parameter missing
+                    '-1021' => '\\ccxt\\InvalidNonce',
+                    '-1022' => '\\ccxt\\AuthenticationError',
+                    '-1102' => '\\ccxt\\BadRequest',
                     '-1121' => '\\ccxt\\BadSymbol',
-                    '-2008' => '\\ccxt\\AuthenticationError', // invalid api-key id
-                    '-2014' => '\\ccxt\\AuthenticationError', // api-key format invalid
-                    '-2015' => '\\ccxt\\PermissionDenied', // invalid key, ip or permissions
+                    '-2008' => '\\ccxt\\AuthenticationError',
+                    '-2014' => '\\ccxt\\AuthenticationError',
+                    '-2015' => '\\ccxt\\PermissionDenied',
                     '-2010' => '\\ccxt\\InsufficientFunds',
                 ),
                 'broad' => array(
@@ -127,16 +165,16 @@ class binance extends Exchange {
             'options' => array(
                 'defaultVendor' => 'PREDICT_FUN',
                 'fetchOutcomeSearchLimit' => 10,
-                'maxFetchEventsResults' => 25,   // cap on topics fetched canonically when the caller gives no limit
-                'marketsPageLimit' => 100,       // market/list page size
-                'maxFetchMarketsLimit' => 200,   // cap on topics collected by an unscoped fetchMarkets
+                'maxFetchEventsResults' => 25,
+                'marketsPageLimit' => 100,
+                'maxFetchMarketsLimit' => 200,
                 'loadAllOutcomes' => false,
                 // the market listing is bounded (maxFetchEventsResults), so an unscoped
                 // fetchEvents pages a capped listing instead of requiring a search scope
                 'allowUnscopedFetchEvents' => true,
                 // venue-specific fetchEvents scope params accepted by requireEventQuery in
                 // addition to the unified query/queries/tags/eventId/slug
-                'eventScopeParams' => array( 'l1Category', 'l2Category' ),
+                'eventScopeParams' => array('l1Category', 'l2Category'),
             ),
         ));
     }
@@ -156,17 +194,17 @@ class binance extends Exchange {
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->query] a single search query resolved against the market search endpoint
-         * @param {string[]} [$params->queries] multiple search $queries (alternative to query)
-         * @param {string} [$params->l1Category] filter the listing by a level-1 category id (see the category/list endpoint)
-         * @param {string} [$params->l2Category] filter the listing by a level-2 category id
-         * @param {int} [$params->limit] for an unscoped listing (no query), the max number of topics to collect (defaults to options.maxFetchMarketsLimit, 200)
+         * @param {string} [$params.query] a single search query resolved against the market search endpoint
+         * @param {string[]} [$params.queries] multiple search queries (alternative to query)
+         * @param {string} [$params.l1Category] filter the listing by a level-1 category id (see the category/list endpoint)
+         * @param {string} [$params.l2Category] filter the listing by a level-2 category id
+         * @param {int} [$params.limit] for an unscoped listing (no query), the max number of topics to collect (defaults to options.maxFetchMarketsLimit, 200)
          * @return {array[]} an array of objects representing market data
          */
         $queries = $this->parse_search_queries($params);
         $queriesLength = count($queries);
         if ($queriesLength > 0) {
-            $eventParams = $this->omit($params, array( 'limit' ));
+            $eventParams = $this->omit($params, array('limit'));
             $events = Async\await($this->fetch_events($eventParams));
             $eventsLength = count($events);
             $queryMarkets = array();
@@ -180,13 +218,13 @@ class binance extends Exchange {
             return $queryMarkets;
         }
         $maxMarkets = $this->safe_integer($params, 'limit', $this->safe_integer($this->options, 'maxFetchMarketsLimit', 200));
-        $rest = $this->omit($params, array( 'query', 'queries', 'limit' ));
+        $rest = $this->omit($params, array('query', 'queries', 'limit'));
         $rawTopics = Async\await($this->fetch_raw_topics($maxMarkets, $rest));
         $parsedEvents = array();
         $flatMarkets = array();
         $rawTopicsLength = count($rawTopics);
         for ($i = 0; $i < $rawTopicsLength; $i++) {
-            $parsedEvent = $this->parse_event($rawTopics[$i]);
+            $parsedEvent = $this->parse_event($this->extend(array(), $rawTopics[$i]));
             $parsedEvents[] = $parsedEvent;
             $eventMarkets = $this->safe_list($parsedEvent, 'markets', array());
             $eventMarketsLength = count($eventMarkets);
@@ -205,7 +243,7 @@ class binance extends Exchange {
     private function do_fetch_raw_topics(?int $maxTopics, array $rest = array()) {
         /**
          * @ignore
-         * pages the market/list endpoint and returns up to `$maxTopics` raw market topics
+         * pages the market/list endpoint and returns up to `maxTopics` raw market topics
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#list-prediction-markets
          *
@@ -227,7 +265,7 @@ class binance extends Exchange {
         $offset = 0;
         while (true) {
             $collectedLength = count($collected);
-            $remaining = $maxTopicsResolved - $collectedLength;
+            $remaining = $this->parse_to_int($maxTopicsResolved - $collectedLength);
             $reqLimit = ($remaining < $pageLimit) ? $remaining : $pageLimit;
             if ($reqLimit <= 0) {
                 break;
@@ -278,7 +316,7 @@ class binance extends Exchange {
             if ((!$hasMore) || ($pageTopicsLength < $reqLimit)) {
                 break;
             }
-            $offset = $this->sum($offset, $pageTopicsLength);
+            $offset = ($offset + $pageTopicsLength);
         }
         return $collected;
     }
@@ -292,7 +330,7 @@ class binance extends Exchange {
          * @ignore
          * fetches a single raw market topic (with nested markets and outcome tokens) by its id
          * @param {string} $topicId the marketTopicId
-         * @param {array} [$params] extra $params forwarded verbatim to the detail endpoint
+         * @param {array} [$params] extra params forwarded verbatim to the detail endpoint
          * @return {array} the raw market topic object
          */
         $request = array(
@@ -308,7 +346,7 @@ class binance extends Exchange {
     private function do_complete_raw_topics(array $rawTopics) {
         /**
          * @ignore
-         * ensures each raw topic carries fully-populated nested markets (with outcome token ids), fetching the topic $detail when the listing/search payload omitted them
+         * ensures each raw topic carries fully-populated nested markets (with outcome token ids), fetching the topic detail when the listing/search payload omitted them
          * @param {array[]} $rawTopics raw market topic objects
          * @return {array[]} raw market topic objects with usable nested markets
          */
@@ -344,22 +382,22 @@ class binance extends Exchange {
 
     private function do_fetch_events($params = array()) {
         /**
-         * fetches prediction-market events (market topics); the call must be scoped by query/queries/tags, $eventId, or an l1Category/l2Category listing filter
+         * fetches prediction-market events (market topics); the call must be scoped by query/queries/tags, eventId, or an l1Category/l2Category listing filter
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->query] a free-text search resolved against the semantic market search endpoint
-         * @param {string[]} [$params->queries] multiple free-text searches (alternative to query)
-         * @param {string[]} [$params->tags] treated as additional free-text searches (binance has no tag taxonomy)
-         * @param {string} [$params->eventId] a marketTopicId, fetched directly via the $detail endpoint
-         * @param {string} [$params->l1Category] scope the listing server-side by a level-1 category id
-         * @param {string} [$params->l2Category] scope the listing server-side by a level-2 category id
-         * @param {int} [$params->limit] the maximum number of events to return
-         * @param {string} [$params->sort] 'volume' | 'liquidity' | 'newest' (client-side)
-         * @param {string} [$params->status] 'active' | 'closed' | 'all' (client-side)
-         * @param {string} [$params->sortBy] sort events by server side ('RECOMMENDED' | 'VOLUME' | 'PARTICIPANTS' | 'CREATED_TIME' | 'END_DATE'), works when no $queries and $eventId provided
-         * @param {string} [$params->orderBy] order events by server side ('ASC' | 'DESC'), works when no $queries and eveitId provided
+         * @param {string} [$params.query] a free-text search resolved against the semantic market search endpoint
+         * @param {string[]} [$params.queries] multiple free-text searches (alternative to query)
+         * @param {string[]} [$params.tags] treated as additional free-text searches (binance has no tag taxonomy)
+         * @param {string} [$params.eventId] a marketTopicId, fetched directly via the detail endpoint
+         * @param {string} [$params.l1Category] scope the listing server-side by a level-1 category id
+         * @param {string} [$params.l2Category] scope the listing server-side by a level-2 category id
+         * @param {int} [$params.limit] the maximum number of events to return
+         * @param {string} [$params.sort] 'volume' | 'liquidity' | 'newest' (client-side)
+         * @param {string} [$params.status] 'active' | 'closed' | 'all' (client-side)
+         * @param {string} [$params.sortBy] sort events by server side ('RECOMMENDED' | 'VOLUME' | 'PARTICIPANTS' | 'CREATED_TIME' | 'END_DATE'), works when no queries and eventId provided
+         * @param {string} [$params.orderBy] order events by server side ('ASC' | 'DESC'), works when no queries and eveitId provided
          * @return {array[]} a list of [prediction event structures](https://docs.ccxt.com/#/?id=prediction-event-structure)
          */
         $allowUnscopedFetchEvents = $this->safe_bool($this->options, 'allowUnscopedFetchEvents', false);
@@ -378,15 +416,25 @@ class binance extends Exchange {
             $allQueries[] = $tags[$i];
         }
         $allQueriesLength = count($allQueries);
-        $paramsOmitted = $this->omit($params, array( 'query', 'queries' ));
+        $paramsOmitted = $this->omit($params, array('query', 'queries'));
         // keys dropped before the client-side pass; a server-side sort also drops its own keys
-        $postOmitKeys = array( 'tags', 'l1Category', 'l2Category' );
+        $postOmitKeys = array('tags', 'l1Category', 'l2Category');
         $userLimit = $this->safe_integer($paramsOmitted, 'limit');
         $fetchCap = $this->safe_integer($this->options, 'maxFetchEventsResults', 100);
         if ($userLimit !== null) {
             $fetchCap = $userLimit;
         }
-        $rest = $this->omit($paramsOmitted, array( 'status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category' ));
+        $rest = $this->omit($paramsOmitted, array(
+            'status',
+            'limit',
+            'sort',
+            'searchIn',
+            'eventId',
+            'slug',
+            'tags',
+            'l1Category',
+            'l2Category',
+        ));
         $eventId = $this->safe_string($paramsOmitted, 'eventId');
         $l1Category = $this->safe_string($paramsOmitted, 'l1Category');
         $l2Category = $this->safe_string($paramsOmitted, 'l2Category');
@@ -395,10 +443,13 @@ class binance extends Exchange {
         }
         $rawTopics = array();
         if ($allQueriesLength > 0) {
-            $rawTopics = Async\await($this->fetch_events_by_query($allQueries, $fetchCap, $rest));
+            $matches = Async\await($this->fetch_events_by_query($allQueries, $fetchCap, $rest));
+            for ($i = 0; $i < count($matches); $i++) {
+                $rawTopics[] = $matches[$i];
+            }
         } elseif ($eventId !== null) {
             $detail = Async\await($this->fetch_raw_topic_detail($eventId, $rest));
-            $rawTopics = array( $detail );
+            $rawTopics[] = $detail;
         } else {
             $listingRequest = array();
             if ($l1Category !== null) {
@@ -425,12 +476,15 @@ class binance extends Exchange {
                 }
             }
             $listed = Async\await($this->fetch_raw_topics($fetchCap, $this->extend($listingRequest, $rest)));
-            $rawTopics = Async\await($this->complete_raw_topics($listed));
+            $topics = Async\await($this->complete_raw_topics($listed));
+            for ($i = 0; $i < count($topics); $i++) {
+                $rawTopics[] = $topics[$i];
+            }
         }
         $rawTopicsLength = count($rawTopics);
         $result = array();
         for ($i = 0; $i < $rawTopicsLength; $i++) {
-            $parsedEvent = $this->parse_event($rawTopics[$i]);
+            $parsedEvent = $this->parse_event($this->extend(array(), $rawTopics[$i]));
             $result[] = $parsedEvent;
             $parsedMarkets = $this->safe_list($parsedEvent, 'markets', array());
             $parsedMarketsLength = count($parsedMarkets);
@@ -458,7 +512,7 @@ class binance extends Exchange {
     private function do_fetch_events_by_query(array $queries, ?int $limit, array $rest = array()) {
         /**
          * @ignore
-         * resolves free-text $queries through the semantic market search endpoint, then completes the matched topics with their outcome tokens
+         * resolves free-text queries through the semantic market search endpoint, then completes the matched topics with their outcome tokens
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#market-search
          *
@@ -480,7 +534,7 @@ class binance extends Exchange {
         }
         for ($qi = 0; $qi < $queriesLength; $qi++) {
             $request = array(
-                'query' => $queries[$qi],
+                'query' => $this->safe_string($queries, $qi),
             );
             $request['topK'] = $limitResolved;
             $response = Async\await($this->sapiPrivateGetMarketSearch($this->extend($request, $rest)));
@@ -512,7 +566,7 @@ class binance extends Exchange {
         $capped = $collected;
         $collectedLength = count($collected);
         if ($collectedLength > $limitResolved) {
-            $capped = $this->array_slice($collected, 0, $limitResolved);
+            $capped = array_slice($collected, 0, $limitResolved);
         }
         return Async\await($this->complete_raw_topics($capped));
     }
@@ -529,9 +583,11 @@ class binance extends Exchange {
          *
          * @param {string} $id the marketTopicId
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction event structure](https://docs.ccxt.com/#/?$id=prediction-event-structure)
+         * @return {array} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
          */
-        $events = Async\await($this->fetch_events($this->extend(array( 'eventId' => $id ), $params)));
+        $events = Async\await($this->fetch_events($this->extend(array(
+            'eventId' => $id,
+        ), $params)));
         return $this->safe_dict($events, 0);
     }
 
@@ -595,10 +651,11 @@ class binance extends Exchange {
         if ($status !== null) {
             $resolved = ($status === 'RESOLVED') || ($status === 'SETTLED');
         }
+        $eventSlug = ($slug !== null) ? $this->shorten_slug($slug) : null;
         return array(
             'id' => $topicId,
             'slug' => $slug,
-            'event' => ($slug !== null) ? $this->shorten_slug($slug) : null,
+            'event' => $eventSlug,
             'title' => $title,
             'description' => $this->safe_string($rawTopic, 'description'),
             'markets' => $marketsList,
@@ -663,7 +720,7 @@ class binance extends Exchange {
         $decimalPrecision = $this->safe_string($rawMarket, 'decimalPrecision', '2');
         $pricePrecision = $this->parse_number($this->parse_precision($decimalPrecision));
         $precision = array(
-            'amount' => 0.01, // always be 2
+            'amount' => 0.01,
             'price' => $pricePrecision,
         );
         $volume = $this->safe_number($rawMarket, 'tradeVolume');
@@ -676,7 +733,8 @@ class binance extends Exchange {
             $rawOutcome = $this->safe_dict($rawOutcomes, $oi);
             $label = $this->safe_string_upper($rawOutcome, 'name');
             $tokenId = $this->safe_string($rawOutcome, 'tokenId');
-            $outcomeHandle = $marketSymbol . ':' . $label;
+            $labelStr = ($label !== null) ? $label : '';
+            $outcomeHandle = $marketSymbol . ':' . $labelStr;
             $price = $this->safe_string($rawOutcome, 'price');
             $winnerRaw = null;
             $settleFractionRaw = null;
@@ -758,10 +816,22 @@ class binance extends Exchange {
             'feeSide' => 'get',
             'precision' => $precision,
             'limits' => array(
-                'leverage' => array( 'min' => 1, 'max' => 1 ),
-                'amount' => array( 'min' => null, 'max' => null ),
-                'price' => array( 'min' => 0.01, 'max' => 0.99 ),
-                'cost' => array( 'min' => 1.5, 'max' => null ),  // MARKET quotes require amountIn of at least ~1.5 USDT
+                'leverage' => array(
+                    'min' => 1,
+                    'max' => 1,
+                ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => 0.01,
+                    'max' => 0.99,
+                ),
+                'cost' => array(
+                    'min' => 1.5,
+                    'max' => null,
+                ),
             ),
             'outcomes' => $outcomes,
             'info' => $this->extend($rawMarket, array(
@@ -781,11 +851,11 @@ class binance extends Exchange {
 
     private function do_fetch_ticker(string $outcome, $params = array()) {
         /**
-         * fetches the last trade price for a single prediction $outcome
+         * fetches the last trade price for a single prediction outcome
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#query-last-trade-price
          *
-         * @param {string} $outcome unified $outcome handle like BTC_PRICE_1H_UP_DOWN_UP:YES, or an $outcome token id
+         * @param {string} $outcome unified outcome handle like BTC_PRICE_1H_UP_DOWN_UP:YES, or an outcome token id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
          */
@@ -805,8 +875,8 @@ class binance extends Exchange {
     public function parse_prediction_ticker(array $raw, ?array $market = null): array {
         /**
          * @ignore
-         * parses a $last-trade-price response into a unified ticker object; the venue quotes the market's primary (YES) token, so a NO outcome mirrors as 1 - price
-         * @param {array} $raw the $raw $last-trade-price object
+         * parses a last-trade-price response into a unified ticker object; the venue quotes the market's primary (YES) token, so a NO outcome mirrors as 1 - price
+         * @param {array} $raw the raw last-trade-price object
          * @param {array} [$market] the outcome object the ticker belongs to
          * @return {array} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
          */
@@ -867,13 +937,13 @@ class binance extends Exchange {
 
     private function do_fetch_tickers(?array $outcomes = null, $params = array()) {
         /**
-         * fetches last trade prices for multiple $outcomes, one $request per distinct underlying market
+         * fetches last trade prices for multiple outcomes, one request per distinct underlying market
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#query-last-trade-price
          *
-         * @param {string[]} $outcomes unified $outcomes — required => the venue has no all-tickers endpoint
+         * @param {string[]} $outcomes unified outcomes — required: the venue has no all-tickers endpoint
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of prediction [$ticker structures](https://docs.ccxt.com/#/?id=$ticker-structure)
+         * @return {array} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
          */
         if ($outcomes === null) {
             throw new ArgumentsRequired($this->id . ' fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())');
@@ -897,7 +967,7 @@ class binance extends Exchange {
                 $response = Async\await($this->sapiPrivateGetOrderBookLastTradePrice($this->extend($request, $params)));
                 $responsesByMarketId[$marketId] = $response;
             }
-            $ticker = $this->parse_prediction_ticker($response, $outcomeObj);
+            $ticker = $this->parse_prediction_ticker($this->extend(array(), $response), $outcomeObj);
             $symbolKey = $this->safe_string($ticker, 'outcome', $outcomes[$i]);
             $result[$symbolKey] = $ticker;
         }
@@ -910,11 +980,11 @@ class binance extends Exchange {
 
     private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * fetches the order book for a single prediction $outcome token
+         * fetches the order book for a single prediction outcome token
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#query-order-book
          *
-         * @param {string} $outcome unified $outcome handle, or an $outcome token id
+         * @param {string} $outcome unified outcome handle, or an outcome token id
          * @param {int} [$limit] not used by binance fetchOrderBook
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
@@ -948,13 +1018,13 @@ class binance extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * query for $balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/wallet#query-payment-option-$balances
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/wallet#query-payment-option-balances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'CeDefi', 'FUNDING', or 'SPOT'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {string} [$params.type] 'CeDefi', 'FUNDING', or 'SPOT'
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         list($type, $paramsType) = $this->handle_option_string_and_params($params, 'fetchBalance', 'type', 'SPOT');
         $response = Async\await($this->sapiPrivateGetBalancePaymentOptions($paramsType));
@@ -989,10 +1059,10 @@ class binance extends Exchange {
     public function parse_prediction_order(array $order, ?array $outcomeObj = null): array {
         /**
          * @ignore
-         * parses a raw binance prediction $order object into a unified $order object
-         * @param {array} $order the raw $order object
-         * @param {array} [$outcomeObj] the ourtome the $order belongs to
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * parses a raw binance prediction order object into a unified order object
+         * @param {array} $order the raw order object
+         * @param {array} [$outcomeObj] the ourtome the order belongs to
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         //
         // {
@@ -1027,12 +1097,11 @@ class binance extends Exchange {
             $marketId = $this->safe_string($order, 'marketId');
             $outcome = $this->safe_string_upper($order, 'outcome');
             $market = $this->safe_market($marketId);
-            $outcomeName = $this->safe_string($market, 'market');
-            if ($outcomeName === null) {
-                $outcomeName = $marketId;
+            $marketName = $this->safe_string($market, 'market', $marketId);
+            if (($marketName !== null) && ($outcome !== null)) {
+                $outcomeKey = $marketName . ':' . $outcome;
+                $outcomeObjResolved = $this->safe_outcome($outcomeKey);
             }
-            $outcomeName .= ':' . $outcome;
-            $outcomeObjResolved = $this->safe_outcome($outcomeName);
         }
         $side = $this->safe_string_lower($order, 'side');
         $timestamp = $this->safe_integer($order, 'createTime');
@@ -1069,9 +1138,6 @@ class binance extends Exchange {
         $statuses = array(
             'OPENING' => 'open',
             'FILLED' => 'closed',
-            // 'canceled': 'canceled',
-            // 'rejected': 'rejected',
-            // 'marginCanceled': 'canceled',
         );
         if ($status === null) {
             return null;
@@ -1091,17 +1157,17 @@ class binance extends Exchange {
 
     private function do_fetch_open_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches currently open $orders for the user
+         * fetches currently open orders for the user
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-$wallet-prediction-trading/api/rest-api/trade#query-active-$orders
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-active-orders
          *
-         * @param {string} [$outcome] filter by $outcome
-         * @param {int} [$since] only return $orders updated $since this timestamp in ms
-         * @param {int} [$limit] max number of $orders to return
+         * @param {string} [$outcome] filter by outcome
+         * @param {int} [$since] only return orders updated since this timestamp in ms
+         * @param {int} [$limit] max number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tradeSide] Filter by trade side. Enum => BUY, SELL
-         * @param {string} [$params->l1Category] Filter by level-1 category
-         * @param {boolean} [$params->paginate] *spot only* default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {string} [$params.tradeSide] Filter by trade side. Enum: BUY, SELL
+         * @param {string} [$params.l1Category] Filter by level-1 category
+         * @param {boolean} [$params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $paginate = false;
@@ -1122,7 +1188,7 @@ class binance extends Exchange {
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
             $outcomeObj = $this->outcome($outcome);
-            $market = $this->market($outcomeObj['market']);
+            $market = $this->market($this->safe_string($outcomeObj, 'market'));
             $request['marketId'] = $market['id'];
         }
         if ($limit !== null) {
@@ -1176,19 +1242,19 @@ class binance extends Exchange {
 
     private function do_fetch_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches all historical $orders for the user
+         * fetches all historical orders for the user
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-$wallet-prediction-trading/api/rest-api/trade#query-order-history
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-order-history
          *
-         * @param {string} [$outcome] filter by $outcome
-         * @param {int} [$since] only return $orders updated $since this timestamp in ms
-         * @param {int} [$limit] max number of $orders to return
+         * @param {string} [$outcome] filter by outcome
+         * @param {int} [$since] only return orders updated since this timestamp in ms
+         * @param {int} [$limit] max number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->orderType] Filter by order type. Enum => MARKET, LIMIT
-         * @param {string} [$params->l1Category] Filter by level-1 category
-         * @param {string} [$params->status] Filter by order status
-         * @param {string} [$params->until] end timestamp in ms
-         * @param {boolean} [$params->paginate] *spot only* default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {string} [$params.orderType] Filter by order type. Enum: MARKET, LIMIT
+         * @param {string} [$params.l1Category] Filter by level-1 category
+         * @param {string} [$params.status] Filter by order status
+         * @param {string} [$params.until] end timestamp in ms
+         * @param {boolean} [$params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $paginate = false;
@@ -1270,14 +1336,14 @@ class binance extends Exchange {
 
     private function do_fetch_positions(?array $outcomes = null, $params = array()) {
         /**
-         * fetches the user's outcome $positions; outcome $positions are spot token balances under the "+<encoding>" coin form (size and entry notional), the value/entry/mark price/pnl are computed from the current mid prices
+         * fetches the user's outcome positions; outcome positions are spot token balances under the "+<encoding>" coin form (size and entry notional), the value/entry/mark price/pnl are computed from the current mid prices
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-$wallet-prediction-trading/api/rest-api/position#query-$positions
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/position#query-positions
          *
-         * @param {string[]} [$outcomes] filter by outcome ids or $outcomes
+         * @param {string[]} [$outcomes] filter by outcome ids or outcomes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tab] Position status tab. Values from PositionQueryType. Default ONGOING
-         * @return {array[]} a list of [prediction $position structures](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * @param {string} [$params.tab] Position status tab. Values from PositionQueryType. Default ONGOING
+         * @return {array[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         Async\await($this->load_outcomes());
         $requestedOutcomeSymbols = array();
@@ -1368,9 +1434,9 @@ class binance extends Exchange {
         /**
          * fetch data on an open position
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-$wallet-prediction-trading/api/rest-api/position#query-$positions-by-filter
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/position#query-positions-by-filter
          *
-         * @param {string} [$outcome] filter by $outcome
+         * @param {string} [$outcome] filter by outcome
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
@@ -1379,8 +1445,8 @@ class binance extends Exchange {
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
             $outcomeObj = $this->outcome($outcome);
-            $market = $this->market($outcomeObj['market']);
-            $request['marketTopicId'] = $market['info']['marketTopicId'];
+            $market = $this->market($this->safe_string($outcomeObj, 'market'));
+            $request['marketTopicId'] = $this->safe_string($market['info'], 'marketTopicId');
         }
         $wallet = Async\await($this->fetch_wallet('fetchOrders', $params));
         $request['walletAddress'] = $this->safe_string($wallet, 'walletAddress');
@@ -1396,22 +1462,21 @@ class binance extends Exchange {
     public function parse_prediction_position(array $position, ?array $outcomeObj = null): array {
         /**
          * @ignore
-         * parses a spot balance entry for an $outcome token into a unified $position object
+         * parses a spot balance entry for an outcome token into a unified position object
          * @param {array} $position the raw balance entry
-         * @param {array} [$outcomeObj] the ourtome the $position belongs to
-         * @return {array} a [prediction $position structure](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * @param {array} [$outcomeObj] the ourtome the position belongs to
+         * @return {array} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         $outcomeObjResolved = $outcomeObj;
         if ($outcomeObjResolved === null) {
             $marketId = $this->safe_string($position, 'marketId');
             $outcome = $this->safe_string_upper($position, 'outcomeName');
             $market = $this->safe_market($marketId);
-            $outcomeName = $this->safe_string($market, 'market');
-            if ($outcomeName === null) {
-                $outcomeName = $marketId;
+            $marketName = $this->safe_string($market, 'market', $marketId);
+            if (($marketName !== null) && ($outcome !== null)) {
+                $outcomeKey = $marketName . ':' . $outcome;
+                $outcomeObjResolved = $this->safe_outcome($outcomeKey);
             }
-            $outcomeName .= ':' . $outcome;
-            $outcomeObjResolved = $this->safe_outcome($outcomeName);
         }
         $timestamp = $this->safe_integer($position, 'createdTime');
         $totalCost = $this->parse_number($this->safe_string($position, 'totalCost'));
@@ -1452,19 +1517,19 @@ class binance extends Exchange {
 
     private function do_fetch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-$wallet-prediction-trading/api/rest-api/trade#query-order-history
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-order-history
          *
-         * @param {string} [$outcome] filter by $outcome
-         * @param {int} [$since] only return orders updated $since this timestamp in ms
+         * @param {string} [$outcome] filter by outcome
+         * @param {int} [$since] only return orders updated since this timestamp in ms
          * @param {int} [$limit] max number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->orderType] Filter by order type. Enum => MARKET, LIMIT
-         * @param {string} [$params->l1Category] Filter by level-1 category
-         * @param {string} [$params->status] Filter by order status
-         * @param {string} [$params->until] end timestamp in ms
-         * @param {boolean} [$params->paginate] *spot only* default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {string} [$params.orderType] Filter by order type. Enum: MARKET, LIMIT
+         * @param {string} [$params.l1Category] Filter by level-1 category
+         * @param {string} [$params.status] Filter by order status
+         * @param {string} [$params.until] end timestamp in ms
+         * @param {boolean} [$params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $paginate = false;
@@ -1545,10 +1610,10 @@ class binance extends Exchange {
     public function parse_prediction_trade(array $trade, ?array $outcomeObj = null): array {
         /**
          * @ignore
-         * parses a single binance fill into a unified $trade object
+         * parses a single binance fill into a unified trade object
          * @param {array} $trade the raw fill object
-         * @param {array} [$outcomeObj] the $outcome the $trade belongs to
-         * @return {array} a [prediction $trade structure](https://docs.ccxt.com/#/?id=prediction-$trade-structure)
+         * @param {array} [$outcomeObj] the outcome the trade belongs to
+         * @return {array} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         //
         // {
@@ -1582,12 +1647,11 @@ class binance extends Exchange {
             $marketId = $this->safe_string($trade, 'marketId');
             $outcome = $this->safe_string_upper($trade, 'outcome');
             $market = $this->safe_market($marketId);
-            $outcomeName = $this->safe_string($market, 'market');
-            if ($outcomeName === null) {
-                $outcomeName = $marketId;
+            $marketName = $this->safe_string($market, 'market', $marketId);
+            if (($marketName !== null) && ($outcome !== null)) {
+                $outcomeKey = $marketName . ':' . $outcome;
+                $outcomeObjResolved = $this->safe_outcome($outcomeKey);
             }
-            $outcomeName .= ':' . $outcome;
-            $outcomeObjResolved = $this->safe_outcome($outcomeName);
         }
         $timestamp = $this->safe_integer($trade, 'createTime');
         $filled = $this->safe_string($trade, 'filledShareQty');
@@ -1630,16 +1694,17 @@ class binance extends Exchange {
 
     private function do_fetch_wallet(string $methodName, $params = array()) {
         /**
-         * fetch wallet for user and save the one match the $walletAddress user provided
+         * fetch wallet for user and save the one match the walletAddress user provided
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/wallet#list-prediction-$wallets
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/wallet#list-prediction-wallets
          *
          * @param {string} [$methodName] method name
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a wallet
          */
-        if ($this->safe_dict($this->options, 'wallet') !== null) {
-            return $this->safe_dict($this->options, 'wallet');
+        $cachedWallet = $this->safe_dict($this->options, 'wallet');
+        if ($cachedWallet !== null) {
+            return $cachedWallet;
         }
         $walletAddress = $this->handle_option_string_and_params($params, $methodName, 'walletAddress', $this->walletAddress)[0];
         $response = Async\await($this->sapiPrivateGetWalletList());
@@ -1676,16 +1741,16 @@ class binance extends Exchange {
 
     private function do_fetch_quote(array $request, $params = array()) {
         /**
-         * $request for quote from binance server
+         * request for quote from binance server
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#get-quote
          *
-         * @param {array} [$request] $request to the exchange API endpoint
+         * @param {array} [$request] request to the exchange API endpoint
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->chainId] Chain ID. Default 56 (BSC)
-         * @param {integer} [$params->feeRateBps] Fee rate in basis points. Default 200, range 1–10000
-         * @param {string} [$params->fundingSource] Funding source. Enum => MPC, CEX. Default MPC
-         * @param {string} [$params->fundTransferAmount] Auto-transfer amount before order (wei). Must be > 0 if provided
+         * @param {string} [$params.chainId] Chain ID. Default 56 (BSC)
+         * @param {integer} [$params.feeRateBps] Fee rate in basis points. Default 200, range 1–10000
+         * @param {string} [$params.fundingSource] Funding source. Enum: MPC, CEX. Default MPC
+         * @param {string} [$params.fundTransferAmount] Auto-transfer amount before order (wei). Must be > 0 if provided
          * @return {array} a quote
          */
         $response = Async\await($this->sapiPrivatePostTradeGetQuote($this->extend($request, $params)));
@@ -1748,23 +1813,23 @@ class binance extends Exchange {
 
     private function do_create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * creates a limit or $market order for an $outcome $market
+         * creates a limit or market order for an outcome market
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-$wallet-prediction-trading/api/rest-api/trade#place-order
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#place-order
          *
-         * @param {string} $outcome unified $outcome
+         * @param {string} $outcome unified outcome
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount quantity of $outcome tokens
-         * @param {float} [$price] limit $price (0–1 range for prediction markets)
+         * @param {float} $amount quantity of outcome tokens
+         * @param {float} [$price] limit price (0–1 range for prediction markets)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] Must match orderType => FOK for MARKET, GTC for LIMIT
-         * @param {string} [$params->slippage] $slippage for $market orders (default 5%)
-         * @param {string} [$params->fundingSource] Funding source. Enum => MPC, CEX. Default MPC
-         * @param {string} [$params->fundTransferAmount] Auto-transfer $amount before order (wei). Must be > 0 if provided
-         * @param {string} [$params->accountType] Payment account $type-> Enum => SPOT, FUNDING
-         * @param {string} [$params->feeRateBps] Payment account $type-> Enum => SPOT, FUNDING
-         * @param {string} [$params->cost] Buy prediction $market with USDT $cost, only for buy $side
+         * @param {string} [$params.timeInForce] Must match orderType: FOK for MARKET, GTC for LIMIT
+         * @param {string} [$params.slippage] slippage for market orders (default 5%)
+         * @param {string} [$params.fundingSource] Funding source. Enum: MPC, CEX. Default MPC
+         * @param {string} [$params.fundTransferAmount] Auto-transfer amount before order (wei). Must be > 0 if provided
+         * @param {string} [$params.accountType] Payment account type. Enum: SPOT, FUNDING
+         * @param {string} [$params.feeRateBps] Payment account type. Enum: SPOT, FUNDING
+         * @param {string} [$params.cost] Buy prediction market with USDT cost, only for buy side
          * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         Async\await($this->load_outcome($outcome));
@@ -1803,10 +1868,8 @@ class binance extends Exchange {
                 $feeRateBps = $this->safe_string($params, 'feeRateBps', '200');
                 if ($typeUpper === 'LIMIT') {
                     $feeRateBps = '0';
-                } else {
-                    if ($price === null) {
-                        throw new ArgumentsRequired($this->id . ' createOrder requires price for ' . $side . ' order');
-                    }
+                } elseif ($price === null) {
+                    throw new ArgumentsRequired($this->id . ' createOrder requires price for ' . $side . ' order');
                 }
                 $feeRate = Precise::string_div($feeRateBps, '10000');
                 $minPrice = Precise::string_min($priceStr, Precise::string_sub('1', $priceStr));
@@ -1819,7 +1882,7 @@ class binance extends Exchange {
         if ($accountType === null) {
             throw new ArgumentsRequired($this->id . ' createOrder requires accountType (SPOT, FUNDING)');
         }
-        $paramsOmitted = $this->omit($params, array( 'timeInForce', 'accountType', 'cost' ));
+        $paramsOmitted = $this->omit($params, array('timeInForce', 'accountType', 'cost'));
         $quoteRequest = $this->extend($commonRequest, array(
             'tokenId' => $outcomeObj['id'],
             'side' => $sideUpper,
@@ -1857,21 +1920,21 @@ class binance extends Exchange {
         ), $market);
     }
 
-    public function create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()) {
+    public function create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()): PromiseInterface {
         return Async\async(self::do_create_market_order_with_cost(...))($symbol, $side, $cost, $params);
     }
 
     private function do_create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()) {
         /**
-         * create a market order by providing the $symbol, $side and $cost
+         * create a market order by providing the symbol, side and cost
          *
          * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#place-order
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $req = array(
             'cost' => $cost,
@@ -1887,14 +1950,14 @@ class binance extends Exchange {
         /**
          * cancels a single open order
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#batch-cancel-$orders
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#batch-cancel-orders
          *
-         * @param {string} $id order $id
-         * @param {string} [$outcome] unified $outcome
+         * @param {string} $id order id
+         * @param {string} [$outcome] unified outcome
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
-        $orders = Async\await($this->cancel_orders(array( $id ), $outcome, $params));
+        $orders = Async\await($this->cancel_orders(array($id), $outcome, $params));
         $first = $this->safe_dict($orders, 0, array());
         return $first;
     }
@@ -1905,14 +1968,14 @@ class binance extends Exchange {
 
     private function do_cancel_orders(array $ids, ?string $outcome = null, $params = array()) {
         /**
-         * cancels multiple open $orders
+         * cancels multiple open orders
          *
-         * @see https://developers.binance.com/en/docs/catalog/web3-$wallet-prediction-trading/api/rest-api/trade#batch-cancel-$orders
+         * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#batch-cancel-orders
          *
-         * @param {string[]} $ids $order $ids
-         * @param {string} [$outcome] unified $outcome (required)
+         * @param {string[]} $ids order ids
+         * @param {string} [$outcome] unified outcome (required)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $order structures](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $outcomeObj = null;
         if ($outcome !== null) {
@@ -1953,7 +2016,7 @@ class binance extends Exchange {
                 $failedOrder = $this->safe_dict($failedOrders, $i);
                 $failedOrderId = $this->safe_string($failedOrder, 'orderId', '');
                 $failedReason = $this->safe_string($failedOrder, 'reason', '');
-                $failedDetails[] = $failedOrderId . ' => ' . $failedReason;
+                $failedDetails[] = $failedOrderId . ': ' . $failedReason;
             }
             throw new OrderNotFound($this->id . ' cancelOrders() failed for ' . implode(', ', $failedDetails));
         }
@@ -1978,7 +2041,7 @@ class binance extends Exchange {
         return $orders;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -1993,19 +2056,21 @@ class binance extends Exchange {
         return null;
     }
 
-    public function sign(string $path, array $api = array('sapi'), string $method = 'GET', $params = array()) {
+    public function sign(string $path, array $api = array('sapi'), string $method = 'GET', $params = array()): array {
         /**
          * @ignore
-         * builds the request URL and attaches the standard binance SAPI HMAC-SHA256 $signature — every prediction endpoint is signed
-         * @param {string} $path the endpoint $path
-         * @param {string|string[]} [$api] the $api group and access level
-         * @param {string} [$method] HTTP $method
+         * builds the request URL and attaches the standard binance SAPI HMAC-SHA256 signature — every prediction endpoint is signed
+         * @param {string} $path the endpoint path
+         * @param {string|string[]} [$api] the api group and access level
+         * @param {string} [$method] HTTP method
          * @param {array} [$params] request parameters
-         * @return {array} a dictionary with $url, $method, body and headers
+         * @return {array} a dictionary with url, method, body and headers
          */
         $apiGroup = $api[0];
-        $baseUrls = $this->urls['api'];
-        $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['sapi']);
+        $baseUrl = $this->safe_string($this->urls['api'], $apiGroup, '');
+        if ($baseUrl === '') {
+            $baseUrl = $this->urls['api']['sapi'];
+        }
         $url = $baseUrl . '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
         $this->check_required_credentials();
@@ -2016,11 +2081,11 @@ class binance extends Exchange {
         if ($defaultRecvWindow !== null) {
             $extendedParams['recvWindow'] = $defaultRecvWindow;
         }
-        $querystring = $this->urlencode_nested($extendedParams);
-        $querystring = str_replace('%5B', '[', $querystring);
-        $querystring = str_replace('%5D', ']', $querystring);
-        $signature = $this->hmac($this->encode($querystring), $this->encode($this->secret), 'sha256');
-        $querystring = $querystring . '&signature=' . $signature;
+        $rawQuery = $this->urlencode_nested($extendedParams);
+        $bracketedQuery = str_replace('%5B', '[', $rawQuery);
+        $cleanQuery = str_replace('%5D', ']', $bracketedQuery);
+        $signature = $this->hmac($this->encode($cleanQuery), $this->encode($this->secret), 'sha256');
+        $querystring = $cleanQuery . '&signature=' . $signature;
         $headersValue = array(
             'X-MBX-APIKEY' => $this->apiKey,
         );
@@ -2031,6 +2096,11 @@ class binance extends Exchange {
             $bodyValue = $querystring;
             $headersValue['Content-Type'] = 'application/x-www-form-urlencoded';
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyValue,
+            'headers' => $headersValue,
+        );
     }
 }
