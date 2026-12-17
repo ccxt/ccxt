@@ -191,6 +191,7 @@ export default class kalshi extends Exchange {
      */
     parsePerpetualTicker (market: Dict): string {
         // Strip the demo version first. Splitting on PERP would truncate KXCOPPERPERP.
+        //
         let ticker = this.safeString (market, 'ticker', '');
         const digits = '0123456789';
         let last = ticker.slice (-1);
@@ -248,6 +249,7 @@ export default class kalshi extends Exchange {
             return false;
         }
         // Energy futures can lack expiration_ts, so require an explicit perpetual ticker.
+        //
         const ticker = this.parsePerpetualTicker (market);
         if (!ticker.endsWith ('PERP') || (ticker === 'KXPERP')) {
             return false;
@@ -262,6 +264,20 @@ export default class kalshi extends Exchange {
     }
 
     override parseMarket (market: Dict): Market {
+        //
+        //     {
+        //         "ticker": "KXBTCPERP",
+        //         "asset_class": "Crypto",
+        //         "underlying_ticker": "BRTI",
+        //         "contract_size": "0.000100",
+        //         "underlying_multiplier": "1.000000",
+        //         "tick_size": "0.0001",
+        //         "minimum_quantity": "1.00",
+        //         "fractional_trading_enabled": false,
+        //         "status": "active",
+        //         "market_version": 1
+        //     }
+        //
         const id = this.safeString (market, 'ticker', '');
         const assetClass = this.safeString (market, 'asset_class', '');
         const parsedBaseId = this.parseBaseId (market);
@@ -372,6 +388,20 @@ export default class kalshi extends Exchange {
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
+        //
+        // prices are in dollars per contract
+        //
+        //     {
+        //         "ticker": "KXBTCPERP",
+        //         "price": "4.5050",
+        //         "bid": "4.5006",
+        //         "ask": "4.5007",
+        //         "bid_size_fp": "1.00",
+        //         "ask_size_fp": "10.53",
+        //         "volume_24h": "300.00",
+        //         "volume_24h_notional_value_dollars": "1350.000000"
+        //     }
+        //
         const resolved = this.safeMarket (this.safeString (ticker, 'ticker'), market);
         const size = this.safeString (resolved, 'contractSize');
         return this.safeTicker ({
@@ -416,6 +446,14 @@ export default class kalshi extends Exchange {
             request['depth'] = limit;
         }
         const response = await this.publicGetMarketsTickerOrderbook (this.extend (params, request));
+        //
+        //     {
+        //         "orderbook": {
+        //             "asks": [ [ "4.5008", "111.10" ], [ "4.5007", "7.53" ] ],
+        //             "bids": [ [ "4.4903", "111.36" ], [ "4.4904", "78.35" ] ]
+        //         }
+        //     }
+        //
         const book = this.safeDict (response, 'orderbook', {});
         const size = this.safeString (market, 'contractSize');
         return this.parseOrderBook ({
@@ -446,6 +484,20 @@ export default class kalshi extends Exchange {
             request['limit'] = Math.min (limit, 1000);
         }
         const response = await this.publicGetTrades (this.extend (params, request));
+        //
+        //     {
+        //         "trades": [
+        //             {
+        //                 "ticker": "KXBTCPERP",
+        //                 "trade_id": "trade-1",
+        //                 "price": "4.4904",
+        //                 "count": "2.00",
+        //                 "created_time": "2026-12-17T01:07:23.374833Z",
+        //                 "taker_side": "ask"
+        //             }
+        //         ]
+        //     }
+        //
         return this.parseTrades (this.safeList (response, 'trades', []), market, since, limit);
     }
 
@@ -455,6 +507,16 @@ export default class kalshi extends Exchange {
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
+        //
+        //     {
+        //         "ticker": "KXBTCPERP",
+        //         "trade_id": "trade-1",
+        //         "price": "4.4904",
+        //         "count": "2.00",
+        //         "created_time": "2026-12-17T01:07:23.374833Z",
+        //         "taker_side": "ask"
+        //     }
+        //
         const resolved = this.safeMarket (this.safeString (trade, 'ticker'), market);
         const timestamp = this.parse8601 (this.safeString (trade, 'created_time'));
         const side = this.parseBookSide (this.safeString (trade, 'taker_side'));
@@ -490,6 +552,15 @@ export default class kalshi extends Exchange {
     }
 
     override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
+        //
+        //     {
+        //         "market_ticker": "KXBTCPERP",
+        //         "computed_time": "2026-12-17T01:07:20.773404Z",
+        //         "funding_rate": 0.0058866740643153,
+        //         "mark_price": "4.5016",
+        //         "next_funding_time": "2026-12-17T05:00:00Z"
+        //     }
+        //
         const resolved = this.safeMarket (this.safeString (contract, 'market_ticker'), market);
         const timestamp = this.parse8601 (this.safeString (contract, 'computed_time'));
         const next = this.safeString (contract, 'next_funding_time');
@@ -539,6 +610,17 @@ export default class kalshi extends Exchange {
             request['start_ts'] = this.parseToInt (since / 1000);
         }
         const response = await this.publicGetFundingRatesHistorical (this.extend (params, request));
+        //
+        //     {
+        //         "funding_rates": [
+        //             {
+        //                 "market_ticker": "KXBTCPERP",
+        //                 "funding_time": "2026-12-16T21:00:00Z",
+        //                 "funding_rate": 0.0055738849929878
+        //             }
+        //         ]
+        //     }
+        //
         const rates = this.safeList (response, 'funding_rates', []);
         const result: List = [];
         for (let i = 0; i < rates.length; i++) {
@@ -565,6 +647,23 @@ export default class kalshi extends Exchange {
      */
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         const response = await this.privateGetBalance (this.extend (params, { 'compute_available_balance': true }));
+        //
+        //     {
+        //         "settled_funds": "980.000000",
+        //         "subaccount_balances": [
+        //             {
+        //                 "account_equity": "880.000000",
+        //                 "available_balance": "880.000000",
+        //                 "initial_margin": "0.0000",
+        //                 "maintenance_margin": "0.0000",
+        //                 "position_value": "0.000000",
+        //                 "resting_orders_margin": "0.0000",
+        //                 "subaccount": 0,
+        //                 "subaccount_type": "cross"
+        //             }
+        //         ]
+        //     }
+        //
         const balances = this.safeList (response, 'subaccount_balances', []);
         let free: Str = '0';
         let total: Str = '0';
@@ -592,6 +691,18 @@ export default class kalshi extends Exchange {
     override async fetchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
         await this.loadMarkets ();
         const response = await this.privateGetPositions (params);
+        //
+        //     {
+        //         "positions": [
+        //             {
+        //                 "market_ticker": "KXBTCPERP",
+        //                 "position": "1.00",
+        //                 "entry_price": "4.6028",
+        //                 ...
+        //             }
+        //         ]
+        //     }
+        //
         const positions = this.safeList (response, 'positions', []);
         const result: List = [];
         for (let i = 0; i < positions.length; i++) {
@@ -607,6 +718,20 @@ export default class kalshi extends Exchange {
     }
 
     override parsePosition (position: Dict, market: Market = undefined): Position {
+        //
+        //     {
+        //         "entry_price": "4.6028",
+        //         "fees": "0.0056",
+        //         "is_portfolio": false,
+        //         "margin_used": "0.6912",
+        //         "market_ticker": "KXBTCPERP",
+        //         "position": "1.00",
+        //         "roe": -0.08680555555556,
+        //         "subaccount": 0,
+        //         "subaccount_type": "cross",
+        //         "unrealized_pnl": "-0.0006"
+        //     }
+        //
         const resolved = this.safeMarket (this.safeString (position, 'market_ticker'), market);
         const count = this.safeString (position, 'position');
         const isShort = Precise.stringLt (count, '0');
@@ -692,6 +817,18 @@ export default class kalshi extends Exchange {
         }
         const extra = this.omit (rest, [ 'clientOrderId', 'timeInForce', 'postOnly', 'reduceOnly', 'market_id' ]);
         const response = await this.privatePostOrders (this.extend (extra, request));
+        //
+        // average_fill_price and average_fee_paid are only present when the order filled on placement
+        //
+        //     {
+        //         "average_fee_paid": "0.0056",
+        //         "average_fill_price": "4.6028",
+        //         "client_order_id": "56f5e055-d190-4af8-9799-7834548d6bba",
+        //         "fill_count": "1.00",
+        //         "order_id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+        //         "remaining_count": "0.00"
+        //     }
+        //
         const order = this.parseOrder (this.extend (request, response), market);
         order['info'] = response;
         const timeInForces: Dict = {
@@ -716,12 +853,65 @@ export default class kalshi extends Exchange {
     override async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const response = await this.privateGetOrdersOrderId (this.extend (params, { 'order_id': id }));
+        //
+        //     {
+        //         "order": {
+        //             "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+        //             "ticker": "KXBTCPERP",
+        //             "side": "bid",
+        //             "price": "3.2214",
+        //             "fill_count": "0.00",
+        //             "remaining_count": "1.00",
+        //             ...
+        //         }
+        //     }
+        //
         const order = this.safeDict (response, 'order', {});
         const market = this.market (this.safeString (order, 'ticker', symbol));
         return this.parseOrder (order, market);
     }
 
     override parseOrder (order: Dict, market: Market = undefined): Order {
+        //
+        // fetchOrder
+        //
+        //     {
+        //         "client_order_id": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+        //         "created_time": "2026-12-17T12:02:46.140981Z",
+        //         "fill_count": "0.00",
+        //         "last_update_reason": "",
+        //         "last_update_time": "2026-12-17T12:02:46.140981Z",
+        //         "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+        //         "order_source": "user",
+        //         "price": "3.2214",
+        //         "remaining_count": "1.00",
+        //         "self_trade_prevention_type": "taker_at_cross",
+        //         "side": "bid",
+        //         "subaccount": 0,
+        //         "ticker": "KXBTCPERP",
+        //         "user_id": "00000000-0000-4000-8000-000000000001"
+        //     }
+        //
+        // createOrder, the request merged with the response
+        //
+        //     {
+        //         "ticker": "KXBTCPERP",
+        //         "side": "bid",
+        //         "client_order_id": "56f5e055-d190-4af8-9799-7834548d6bba",
+        //         "count": "1",
+        //         "price": "4.6259",
+        //         "time_in_force": "immediate_or_cancel",
+        //         "self_trade_prevention_type": "taker_at_cross",
+        //         "post_only": false,
+        //         "reduce_only": false,
+        //         "market_version": 1,
+        //         "average_fee_paid": "0.0056",
+        //         "average_fill_price": "4.6028",
+        //         "fill_count": "1.00",
+        //         "order_id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+        //         "remaining_count": "0.00"
+        //     }
+        //
         const resolved = this.safeMarket (this.safeString (order, 'ticker'), market);
         const size = this.safeString (resolved, 'contractSize');
         const timestamp = this.parse8601 (this.safeString (order, 'created_time'));
@@ -796,6 +986,12 @@ export default class kalshi extends Exchange {
         await this.loadMarkets ();
         const market = (symbol === undefined) ? undefined : this.market (symbol);
         const response = await this.privateDeleteOrdersOrderId (this.extend (params, { 'order_id': id }));
+        //
+        //     {
+        //         "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+        //         "reduced_by": "1.00"
+        //     }
+        //
         return this.safeOrder ({
             'info': response,
             'id': this.safeString (response, 'order_id', id),
