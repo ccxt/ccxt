@@ -5,7 +5,6 @@ namespace ccxt;
 using System;
 using System.Buffers;
 using System.Net.WebSockets;
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,41 +19,19 @@ public partial class BaseExchange
         public string url; // Replace with your WebSocket server URL
         public ClientWebSocket webSocket = new ClientWebSocket();
 
-        // ---- single owner ----
-        // futures / subscriptions / rejections / error / the connect latch are plain fields
-        // touched by one owner loop only; settlements run on the caller, so the hand-off is it.
-        private readonly Dictionary<string, Future> futuresState = new Dictionary<string, Future>();
-        private readonly Dictionary<string, object> subscriptionsState = new Dictionary<string, object>();
-        private readonly Dictionary<string, object> rejectionsState = new Dictionary<string, object>();
-        private bool isConnectedState = false;
-        private bool startedConnectingState = false;
-        private object errorState = null;
-        private Task connectTaskState = null;
-
-        public OwnedTable<Future> futures;
-        public OwnedTable<object> subscriptions;
-        public OwnedTable<object> rejections;
+        // Exposed as IDictionary<string, T> so generated callers can call Remove/Clear directly;
+        // compound transitions run under settleLock, with ConcurrentDictionary for concurrent access.
+        public readonly IDictionary<string, Future> futures = new ConcurrentDictionary<string, Future>();
+        public readonly IDictionary<string, object> subscriptions = new ConcurrentDictionary<string, object>();
+        public readonly IDictionary<string, object> rejections = new ConcurrentDictionary<string, object>();
+        private Task connectTask = null;
 
         public bool verbose = false;
-
-        public bool isConnected
-        {
-            get { lock (this.settleLock) { return this.isConnectedState; } }
-            set { lock (this.settleLock) { this.isConnectedState = value; } }
-        }
-
-        public bool startedConnecting
-        {
-            get { lock (this.settleLock) { return this.startedConnectingState; } }
-            set { lock (this.settleLock) { this.startedConnectingState = value; } }
-        }
+        public volatile bool isConnected = false;
+        public volatile bool startedConnecting = false;
 
         // mirrors js Client.error: null while live, the terminal error once retired.
-        public object error
-        {
-            get { lock (this.settleLock) { return this.errorState; } }
-            set { lock (this.settleLock) { this.errorState = value; } }
-        }
+        public volatile object error = null;
 
         private readonly CancellationTokenSource connectCancellation = new CancellationTokenSource();
 
@@ -106,9 +83,6 @@ public partial class BaseExchange
             this.onErrorCallback = onError;
             this.keepAlive = keepA;
             this.decompressBinary = decompressBinary;
-            this.futures = new OwnedTable<Future>(this.futuresState, this.settleLock);
-            this.subscriptions = new OwnedTable<object>(this.subscriptionsState, this.settleLock);
-            this.rejections = new OwnedTable<object>(this.rejectionsState, this.settleLock);
             if (this.ping == null)
             {
                 // the exchange has no application-level ping, so let the runtime keep the
@@ -159,248 +133,6 @@ public partial class BaseExchange
         {
             Task.Factory.StartNew(sendLoop, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
-
-        // public face of the settle dictionaries: every member runs under the client's settle lock.
-        // the js object shape is kept whole (generic and non-generic) so the generated tiers read it.
-        public sealed class OwnedTable<TValue> : IDictionary<string, TValue>, System.Collections.IDictionary where TValue : class
-        {
-            private readonly Dictionary<string, TValue> state;
-            private readonly object syncRoot;
-
-            public OwnedTable(Dictionary<string, TValue> state, object syncRoot = null)
-            {
-                this.state = state;
-                this.syncRoot = syncRoot ?? new object();
-            }
-
-            public TValue this[string key]
-            {
-                get { lock (this.syncRoot) { return this.state[key]; } }
-                set { lock (this.syncRoot) { this.state[key] = value; } }
-            }
-
-            public ICollection<string> Keys
-            {
-                get { lock (this.syncRoot) { return new List<string>(this.state.Keys); } }
-            }
-
-            public ICollection<TValue> Values
-            {
-                get { lock (this.syncRoot) { return new List<TValue>(this.state.Values); } }
-            }
-
-            public int Count
-            {
-                get { lock (this.syncRoot) { return this.state.Count; } }
-            }
-
-            public bool IsReadOnly
-            {
-                get { return false; }
-            }
-
-            // concurrent-dictionary TryAdd semantics: false when the key is taken
-            public bool TryAdd(string key, TValue value)
-            {
-                lock (this.syncRoot)
-                {
-                    if (this.state.ContainsKey(key))
-                    {
-                        return false;
-                    }
-                    this.state[key] = value;
-                    return true;
-                }
-            }
-
-            // remove-and-return in one step, so an absent key stays distinguishable
-            // from a present key whose value is null
-            public TValue take(string key)
-            {
-                lock (this.syncRoot)
-                {
-                    if (!this.state.TryGetValue(key, out TValue value))
-                    {
-                        return null;
-                    }
-                    this.state.Remove(key);
-                    return value;
-                }
-            }
-
-            public void Add(string key, TValue value)
-            {
-                lock (this.syncRoot)
-                {
-                    this.state.Add(key, value);
-                }
-            }
-
-            public bool ContainsKey(string key)
-            {
-                lock (this.syncRoot)
-                {
-                    return this.state.ContainsKey(key);
-                }
-            }
-
-            public bool Remove(string key)
-            {
-                lock (this.syncRoot)
-                {
-                    return this.state.Remove(key);
-                }
-            }
-
-            public bool TryGetValue(string key, out TValue value)
-            {
-                lock (this.syncRoot)
-                {
-                    return this.state.TryGetValue(key, out value);
-                }
-            }
-
-            public void Add(KeyValuePair<string, TValue> item)
-            {
-                this.Add(item.Key, item.Value);
-            }
-
-            public bool Contains(KeyValuePair<string, TValue> item)
-            {
-                return this.ContainsKey(item.Key);
-            }
-
-            public void CopyTo(KeyValuePair<string, TValue>[] array, int arrayIndex)
-            {
-                List<KeyValuePair<string, TValue>> snapshot;
-                lock (this.syncRoot)
-                {
-                    snapshot = new List<KeyValuePair<string, TValue>>(this.state);
-                }
-                snapshot.CopyTo(array, arrayIndex);
-            }
-
-            public bool Remove(KeyValuePair<string, TValue> item)
-            {
-                return this.Remove(item.Key);
-            }
-
-            public void Clear()
-            {
-                lock (this.syncRoot)
-                {
-                    this.state.Clear();
-                }
-            }
-
-            public IEnumerator<KeyValuePair<string, TValue>> GetEnumerator()
-            {
-                List<KeyValuePair<string, TValue>> snapshot;
-                lock (this.syncRoot)
-                {
-                    snapshot = new List<KeyValuePair<string, TValue>>(this.state);
-                }
-                return snapshot.GetEnumerator();
-            }
-
-            IEnumerator IEnumerable.GetEnumerator()
-            {
-                return this.GetEnumerator();
-            }
-
-            // one snapshot serves the non-generic reads so an enumerator never touches the live table
-            private Hashtable snapshotTable()
-            {
-                List<KeyValuePair<string, TValue>> snapshot;
-                lock (this.syncRoot)
-                {
-                    snapshot = new List<KeyValuePair<string, TValue>>(this.state);
-                }
-                var table = new Hashtable();
-                foreach (var pair in snapshot)
-                {
-                    table[pair.Key] = pair.Value;
-                }
-                return table;
-            }
-
-            object System.Collections.IDictionary.this[object key]
-            {
-                get
-                {
-                    lock (this.syncRoot)
-                    {
-                        return this.state.TryGetValue((string)key, out TValue found) ? found : null;
-                    }
-                }
-                set
-                {
-                    lock (this.syncRoot)
-                    {
-                        this.state[(string)key] = (TValue)value;
-                    }
-                }
-            }
-
-            System.Collections.ICollection System.Collections.IDictionary.Keys
-            {
-                get { return this.snapshotTable().Keys; }
-            }
-
-            System.Collections.ICollection System.Collections.IDictionary.Values
-            {
-                get { return this.snapshotTable().Values; }
-            }
-
-            bool System.Collections.IDictionary.IsFixedSize
-            {
-                get { return false; }
-            }
-
-            bool System.Collections.ICollection.IsSynchronized
-            {
-                get { return false; }
-            }
-
-            object System.Collections.ICollection.SyncRoot
-            {
-                get { return this; }
-            }
-
-            void System.Collections.ICollection.CopyTo(Array array, int index)
-            {
-                this.snapshotTable().CopyTo(array, index);
-            }
-
-            bool System.Collections.IDictionary.Contains(object key)
-            {
-                lock (this.syncRoot)
-                {
-                    return this.state.ContainsKey((string)key);
-                }
-            }
-
-            void System.Collections.IDictionary.Add(object key, object value)
-            {
-                lock (this.syncRoot)
-                {
-                    this.state.Add((string)key, (TValue)value);
-                }
-            }
-
-            void System.Collections.IDictionary.Remove(object key)
-            {
-                lock (this.syncRoot)
-                {
-                    this.state.Remove((string)key);
-                }
-            }
-
-            System.Collections.IDictionaryEnumerator System.Collections.IDictionary.GetEnumerator()
-            {
-                return this.snapshotTable().GetEnumerator();
-            }
-        }
 #nullable enable
 
         // ---- settle api ----
@@ -412,7 +144,7 @@ public partial class BaseExchange
             }
             lock (this.settleLock)
             {
-                return this.futuresState.TryGetValue(messageHash, out Future existing) ? existing : null;
+                return this.futures.TryGetValue(messageHash, out Future existing) ? existing : null;
             }
         }
 
@@ -425,7 +157,7 @@ public partial class BaseExchange
             }
             lock (this.settleLock)
             {
-                if (this.subscriptionsState.TryGetValue(messageHash, out object existing) && existing != null && existing.ToString().Length > 0)
+                if (this.subscriptions.TryGetValue(messageHash, out object existing) && existing != null && existing.ToString().Length > 0)
                 {
                     return existing;
                 }
@@ -451,9 +183,9 @@ public partial class BaseExchange
                     {
                         continue;
                     }
-                    if (!this.subscriptionsState.ContainsKey(key))
+                    if (!this.subscriptions.ContainsKey(key))
                     {
-                        this.subscriptionsState[key] = value;
+                        this.subscriptions[key] = value;
                         won.Add(key);
                     }
                 }
@@ -473,7 +205,7 @@ public partial class BaseExchange
                 {
                     if (key != null)
                     {
-                        this.subscriptionsState.Remove(key);
+                        this.subscriptions.Remove(key);
                     }
                 }
             }
@@ -488,16 +220,16 @@ public partial class BaseExchange
             // the rejection recorded before it arrived, refuse a retired client
             lock (this.settleLock)
             {
-                if (!this.futuresState.TryGetValue(messageHash, out pending))
+                if (!this.futures.TryGetValue(messageHash, out pending))
                 {
                     pending = new Future();
-                    this.futuresState[messageHash] = pending;
+                    this.futures[messageHash] = pending;
                 }
-                if (this.rejectionsState.Count > 0 && this.rejectionsState.TryGetValue(messageHash, out rejection))
+                if (this.rejections.TryGetValue(messageHash, out rejection) && !this.rejections.Remove(messageHash))
                 {
-                    this.rejectionsState.Remove(messageHash);
+                    rejection = null;
                 }
-                rejection ??= this.errorState;
+                rejection ??= this.error;
             }
             if (rejection != null)
             {
@@ -587,9 +319,9 @@ public partial class BaseExchange
             Future future = null;
             lock (this.settleLock)
             {
-                if (this.futuresState.Count > 0 && this.futuresState.TryGetValue(messageHash, out future))
+                if (this.futures.TryGetValue(messageHash, out future) && !this.futures.Remove(messageHash))
                 {
-                    this.futuresState.Remove(messageHash);
+                    future = null;
                 }
             }
             var batch = activeDeferred;
@@ -622,16 +354,13 @@ public partial class BaseExchange
                 var messageHash = messageHash2 as string ?? messageHash2.ToString();
                 // a hash that already answered is remembered, so the future a late
                 // caller attaches below is rejected instead of waited on forever
-                Future future;
+                Future future = null;
                 lock (this.settleLock)
                 {
-                    if (this.futuresState.TryGetValue(messageHash, out future))
+                    if (!this.futures.TryGetValue(messageHash, out future) || !this.futures.Remove(messageHash))
                     {
-                        this.futuresState.Remove(messageHash);
-                    }
-                    else
-                    {
-                        this.rejectionsState[messageHash] = content;
+                        future = null;
+                        this.rejections[messageHash] = content;
                     }
                 }
                 if (future != null)
@@ -652,10 +381,10 @@ public partial class BaseExchange
                 List<Future> settled = null;
                 lock (this.settleLock)
                 {
-                    if (this.futuresState.Count > 0)
+                    if (this.futures.Count > 0)
                     {
-                        settled = new List<Future>(this.futuresState.Values);
-                        this.futuresState.Clear();
+                        settled = new List<Future>(this.futures.Values);
+                        this.futures.Clear();
                     }
                 }
                 if (settled != null)
@@ -685,12 +414,12 @@ public partial class BaseExchange
             List<Future> settled = null;
             lock (this.settleLock)
             {
-                if (this.futuresState.Count > 0)
+                if (this.futures.Count > 0)
                 {
-                    settled = new List<Future>(this.futuresState.Values);
-                    this.futuresState.Clear();
+                    settled = new List<Future>(this.futures.Values);
+                    this.futures.Clear();
                 }
-                this.subscriptionsState.Clear();
+                this.subscriptions.Clear();
             }
             if (settled != null)
             {
@@ -720,13 +449,13 @@ public partial class BaseExchange
             bool elected;
             lock (this.settleLock)
             {
-                if (this.errorState != null)
+                if (this.error != null)
                 {
                     elected = false;
                 }
                 else
                 {
-                    this.errorState = error;
+                    this.error = error;
                     elected = true;
                 }
             }
@@ -765,12 +494,12 @@ public partial class BaseExchange
             object priorError = null;
             lock (this.settleLock)
             {
-                if (!this.startedConnectingState)
+                if (!this.startedConnecting)
                 {
-                    this.startedConnectingState = true;
-                    if (this.errorState != null)
+                    this.startedConnecting = true;
+                    if (this.error != null)
                     {
-                        priorError = this.errorState;
+                        priorError = this.error;
                     }
                     else
                     {
@@ -778,7 +507,7 @@ public partial class BaseExchange
                         // caller's SynchronizationContext (a UI thread) and marshal onOpen and
                         // the whole receive loop onto it
                         var cancellationToken = this.connectCancellation.Token;
-                        this.connectTaskState = Task.Run(() => this.Connect(backoffDelay, cancellationToken));
+                        this.connectTask = Task.Run(() => this.Connect(backoffDelay, cancellationToken));
                     }
                 }
             }
@@ -901,7 +630,7 @@ public partial class BaseExchange
                     await Task.Delay(backoffDelay, cancellationToken);
                 }
 
-                // the owner elected this call as the only dialer for this client, so the
+                // settleLock elected this call as the only dialer for this client, so the
                 // socket is dialled by one path and no other dial can be in flight
                 if (this.webSocket.State == WebSocketState.Open)
                 {
@@ -1345,7 +1074,7 @@ public partial class BaseExchange
             Task pendingConnect;
             lock (this.settleLock)
             {
-                pendingConnect = this.connectTaskState;
+                pendingConnect = this.connectTask;
             }
             this.connectCancellation.Cancel();
             this.onError(new ExchangeClosedByUser("Connection closed by the user"));
