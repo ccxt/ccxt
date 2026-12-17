@@ -395,39 +395,37 @@ func TestClientBatchWriteOnceRejectPreservation(t *testing.T) {
 	})
 }
 
-func TestClientLargeIntQuotingParity(t *testing.T) {
+func TestClientOnMessageDecoding(t *testing.T) {
 	assertPayloads := func(t *testing.T, deliver func(input any, isBinary bool) any) {
 		t.Helper()
-		// 15-digit integer after ':' followed by ',' must be quoted to string.
-		if got := deliver(`{"id":123456789012345,"ok":true}`, false).(map[string]any); got["id"] != "123456789012345" || got["ok"] != true {
+		// Integers fitting in int64 stay exact int64 via ParseJson without regex quoting.
+		if got := deliver(`{"id":123456789012345,"ok":true}`, false).(map[string]any); got["id"] != int64(123456789012345) || got["ok"] != true {
 			t.Fatalf("15-digit int: got %#v", got)
 		}
-		// 19-digit integer beyond float64 precision must be preserved verbatim as string.
-		if got := deliver(`{"id":9007199254740993123,"ok":true}`, false).(map[string]any); got["id"] != "9007199254740993123" {
+		if got := deliver(`{"id":9007199254740993123,"ok":true}`, false).(map[string]any); got["id"] != int64(9007199254740993123) {
 			t.Fatalf("19-digit int: got %#v", got)
 		}
-		// Already-quoted 15+ digit string must stay a valid string (never double-quoted).
+		// Integers overflowing int64 fall back verbatim to string.
+		if got := deliver(`{"a":9223372036854775808,"b":12345678901234567890}`, false).(map[string]any); got["a"] != "9223372036854775808" || got["b"] != "12345678901234567890" {
+			t.Fatalf("overflow int64: got %#v", got)
+		}
+		// Already-quoted 15+ digit string stays a string.
 		if got := deliver(`{"id":"123456789012345","ok":true}`, false).(map[string]any); got["id"] != "123456789012345" {
 			t.Fatalf("already-quoted int: got %#v", got)
 		}
-		// Multiple matches, 14-digit boundary, and trailing 15-digit int before '}' (not ',').
+		// Multiple integers across comma and closing-brace delimiters all parse as int64.
 		multi := deliver(`{"a":123456789012345,"b":9876543210987654,"c":12345678901234,"d":111111111111111}`, false).(map[string]any)
-		if multi["a"] != "123456789012345" || multi["b"] != "9876543210987654" || multi["c"] != int64(12345678901234) || multi["d"] != int64(111111111111111) {
+		if multi["a"] != int64(123456789012345) || multi["b"] != int64(9876543210987654) || multi["c"] != int64(12345678901234) || multi["d"] != int64(111111111111111) {
 			t.Fatalf("multi/boundary: got %#v", multi)
 		}
-		// Normal JSON without 15+ digit ints stays untouched with normalized int64/float64.
+		// Normal JSON normalizes to int64/float64.
 		normal := deliver(`{"e":"depthUpdate","E":1234567890,"p":95000.5,"seq":42}`, false).(map[string]any)
 		if normal["E"] != int64(1234567890) || normal["p"] != 95000.5 || normal["seq"] != int64(42) {
 			t.Fatalf("normal JSON: got %#v", normal)
 		}
-		// Earlier colon without 15 digits must not prevent matching a later large int.
-		later := deliver(`{"s":"a:b","id":123456789012345,"ok":true}`, false).(map[string]any)
-		if later["s"] != "a:b" || later["id"] != "123456789012345" {
-			t.Fatalf("later large int: got %#v", later)
-		}
-		// Binary JSON frame must follow the same quoting rules.
+		// Binary JSON frame follows the same ParseJson rules.
 		bin := deliver([]byte(`{"id":123456789012345,"n":7}`), true).(map[string]any)
-		if bin["id"] != "123456789012345" || bin["n"] != int64(7) {
+		if bin["id"] != int64(123456789012345) || bin["n"] != int64(7) {
 			t.Fatalf("binary JSON large int: got %#v", bin)
 		}
 		// Plain non-JSON text passes through as string.

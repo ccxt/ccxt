@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -543,27 +542,6 @@ func gunzipData(data []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-var largeIntJSONRe = regexp.MustCompile(`:(\d{15,}),`)
-
-func hasLargeIntJSON(s string) bool {
-	for i := 0; i < len(s); {
-		idx := strings.IndexByte(s[i:], ':')
-		if idx < 0 {
-			return false
-		}
-		j := i + idx + 1
-		start := j
-		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-			j++
-		}
-		if j-start >= 15 && j < len(s) && s[j] == ',' {
-			return true
-		}
-		i = j
-	}
-	return false
-}
-
 func IsJSON(b []byte) bool {
 	return json.Valid(b)
 }
@@ -608,10 +586,6 @@ func (this *Client) OnMessage(messageEvent any) {
 
 	var parsedMessage any
 	if this.IsJsonEncodedObject(messageStr) {
-		// Replace large numbers with strings to prevent precision loss.
-		if hasLargeIntJSON(messageStr) {
-			messageStr = largeIntJSONRe.ReplaceAllString(messageStr, `:"$1",`)
-		}
 		parsedMessage = (*BaseExchange)(nil).ParseJson(messageStr)
 		if parsedMessage == nil && this.Verbose {
 			this.Log(time.Now(), "onMessage JSON.parse", "failed to parse message")
