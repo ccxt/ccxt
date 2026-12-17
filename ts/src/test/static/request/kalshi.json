@@ -2,6 +2,8 @@
     "exchange": "kalshi",
     "skipKeys": [],
     "outputType": "json",
+    "apiKey": "a1b2c3d4-test-key",
+    "privateKey": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDl49pjg9qeiN8G\nldZ6GWLhoev5SM462+C/jtamg2zshnG1rThNePDanTMwP5Sup/Z0RbkvFcQTxVem\nslSwicxBu7m2SiW68Jj7BIH+2OMx2HMHKWZ8QLiaHbWa6S8CzkTGcISaxABkbviv\nWM4i+BNgLkQigKBfVOV7EHN9hAzmMEQVmZXlxTeNfBRCAUKvAtnVDM6DsMZNyBO4\n+Dtq0Bu/8L+PhI8zSC0Jbhsl0+XSZ3LyHEQGQZ9G0ppeG1D1BTdXCCoZcgw1fkd0\nRp10zr5uFdlh2VKPjHMtSrReZPMXIQlroD2kzuasnwiOtrOMiMerOszmwXS7gzuk\nNoviQ10/AgMBAAECggEATv18IB6Bo2CHNXWNtPV9FucytDySdAHyFw/m7F8TMbA+\naPzkcCZCp/NEz+rA1URsN+ZvK2EQtvRjWilDVUd70ghFVv/iN/oMro+NdToj0pA7\ncfYFO2NnqrjTmi9OUmn6kq69uYnoUpoYw/NBHR3dVnp/OdW1hRwgH6l27WVOo1bC\naRxnk0LxY/KUx7h/exiR6jJJTs8m9jL1iDI8yvEPs1I3DSKBzzACxuz7/gmjqWnZ\nN0/cxXcxGNnCzR6oCOLRQuHSJSC1D1dXk//CcrVEj6TMn0xS1Xh4geeMXUsckZzU\n0ZuzepErCxZW5DID1b2AWwqqJAIaTOuHQCiA4U5O6QKBgQD9HicazGBP/VwI18XP\nbptKv/xoeu6+DujljC+68YnEJ0iVYjAXM2t23k3UsogKnCfasoC5zN9c8yKZ7atm\nAOe/V0wZHC9XK93Z3pDm9BIPERV9yr/I8RFvHRqrjH14AxvcQOcT4qtjBKJzY+UJ\nLps57uOoevp1DvUjzFaxdSLbmQKBgQDogf2cfIPqeAe1N1I8ZdiLP4Lw7r9XKrvI\nOg2Dl6LFhlIRQOT02d1/FV0qWmGCyaPXDqYGwA3+3bxonAen+donk5AmWeXdYL/v\nxDnAjBjrckpVti6BUReX8IO5zL5EHuO7Nd6sGZyHrApz0UyjMMY/CBUUCAz6scT4\n6FsTQOhGlwKBgQDQ3lDmjD/tweRwZ52TznHW/RYMIWVg8Gy+/y9j1G0asE/09VE5\n0/SZ4lfXbHtWRgWdMi+HIsguq3OiEb2eLqEOA7uH/PoTtN8dKcvoyP8d77sMUoJw\nDn2Ucy/O39+paOdUmToV7rX+v5ROI+Cb8xmkdLzoCpMihXVEVRo01bQuAQKBgA23\nLVi/16BLOFkuTEGX2HBObND9pHfl43HqSsXKeiWgyNKPu3HeMDzA6+AFuN7YOjwD\ndzPKvIieV/Dr01/LU10mTUiV4QNwI6JnNuju2sF42n2344JpYDTsUTjypP6ru89d\nXCdW028FbRBr9lNiGy+4sFWgK/PV7MKqIkU+fPU9AoGADiUqsiNnF2kzathOuS7R\nk7Rjc8HeR/YsmbcjnvQHMTY5G+jYlwy9NkbXxQoiSLATXuSagzSiH9R4ouXdo+al\nfVlOlsxUNLNJ6Vvl1U/OBzKi6fuS7XxpoIT8UOskMzebndCVuVtJzoa8mFcYKo4i\nh0/Mpy/VtOdXG6JTgKF0/Tk=\n-----END PRIVATE KEY-----",
     "methods": {
         "fetchMarkets": [
             {
@@ -92,6 +94,104 @@
                     2
                 ],
                 "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXBTCPERP&start_ts=1797382800"
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "post-only limit buy, price sent in dollars per contract with the market version",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    44000.5,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "postOnly": true
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXBTCPERP\",\"side\":\"bid\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"1\",\"price\":\"4.4001\",\"time_in_force\":\"good_till_canceled\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":true,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "reduce-only IOC sell on a bundled market, the exchange-specific post_only flag is not sent twice",
+                "method": "createOrder",
+                "input": [
+                    "SHIB/USD:USD",
+                    "limit",
+                    "sell",
+                    2,
+                    3.0886e-06,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "timeInForce": "IOC",
+                        "reduceOnly": true
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXKSHIBPERP\",\"side\":\"ask\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"2\",\"price\":\"3.0886\",\"time_in_force\":\"immediate_or_cancel\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":false,\"reduce_only\":true,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "order by id",
+                "method": "fetchOrder",
+                "input": [
+                    "7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel by id",
+                "method": "cancelOrder",
+                "input": [
+                    "7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "asks the exchange to compute the available balance",
+                "method": "fetchBalance",
+                "input": [],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/balance?compute_available_balance=true",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "positions of one subaccount",
+                "method": "fetchPositions",
+                "input": [
+                    null,
+                    {
+                        "subaccount": 0
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/positions?subaccount=0",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
             }
         ]
     }

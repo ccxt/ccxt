@@ -1,6 +1,8 @@
 {
     "exchange": "kalshi",
     "skipKeys": [],
+    "apiKey": "a1b2c3d4-test-key",
+    "privateKey": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDl49pjg9qeiN8G\nldZ6GWLhoev5SM462+C/jtamg2zshnG1rThNePDanTMwP5Sup/Z0RbkvFcQTxVem\nslSwicxBu7m2SiW68Jj7BIH+2OMx2HMHKWZ8QLiaHbWa6S8CzkTGcISaxABkbviv\nWM4i+BNgLkQigKBfVOV7EHN9hAzmMEQVmZXlxTeNfBRCAUKvAtnVDM6DsMZNyBO4\n+Dtq0Bu/8L+PhI8zSC0Jbhsl0+XSZ3LyHEQGQZ9G0ppeG1D1BTdXCCoZcgw1fkd0\nRp10zr5uFdlh2VKPjHMtSrReZPMXIQlroD2kzuasnwiOtrOMiMerOszmwXS7gzuk\nNoviQ10/AgMBAAECggEATv18IB6Bo2CHNXWNtPV9FucytDySdAHyFw/m7F8TMbA+\naPzkcCZCp/NEz+rA1URsN+ZvK2EQtvRjWilDVUd70ghFVv/iN/oMro+NdToj0pA7\ncfYFO2NnqrjTmi9OUmn6kq69uYnoUpoYw/NBHR3dVnp/OdW1hRwgH6l27WVOo1bC\naRxnk0LxY/KUx7h/exiR6jJJTs8m9jL1iDI8yvEPs1I3DSKBzzACxuz7/gmjqWnZ\nN0/cxXcxGNnCzR6oCOLRQuHSJSC1D1dXk//CcrVEj6TMn0xS1Xh4geeMXUsckZzU\n0ZuzepErCxZW5DID1b2AWwqqJAIaTOuHQCiA4U5O6QKBgQD9HicazGBP/VwI18XP\nbptKv/xoeu6+DujljC+68YnEJ0iVYjAXM2t23k3UsogKnCfasoC5zN9c8yKZ7atm\nAOe/V0wZHC9XK93Z3pDm9BIPERV9yr/I8RFvHRqrjH14AxvcQOcT4qtjBKJzY+UJ\nLps57uOoevp1DvUjzFaxdSLbmQKBgQDogf2cfIPqeAe1N1I8ZdiLP4Lw7r9XKrvI\nOg2Dl6LFhlIRQOT02d1/FV0qWmGCyaPXDqYGwA3+3bxonAen+donk5AmWeXdYL/v\nxDnAjBjrckpVti6BUReX8IO5zL5EHuO7Nd6sGZyHrApz0UyjMMY/CBUUCAz6scT4\n6FsTQOhGlwKBgQDQ3lDmjD/tweRwZ52TznHW/RYMIWVg8Gy+/y9j1G0asE/09VE5\n0/SZ4lfXbHtWRgWdMi+HIsguq3OiEb2eLqEOA7uH/PoTtN8dKcvoyP8d77sMUoJw\nDn2Ucy/O39+paOdUmToV7rX+v5ROI+Cb8xmkdLzoCpMihXVEVRo01bQuAQKBgA23\nLVi/16BLOFkuTEGX2HBObND9pHfl43HqSsXKeiWgyNKPu3HeMDzA6+AFuN7YOjwD\ndzPKvIieV/Dr01/LU10mTUiV4QNwI6JnNuju2sF42n2344JpYDTsUTjypP6ru89d\nXCdW028FbRBr9lNiGy+4sFWgK/PV7MKqIkU+fPU9AoGADiUqsiNnF2kzathOuS7R\nk7Rjc8HeR/YsmbcjnvQHMTY5G+jYlwy9NkbXxQoiSLATXuSagzSiH9R4ouXdo+al\nfVlOlsxUNLNJ6Vvl1U/OBzKi6fuS7XxpoIT8UOskMzebndCVuVtJzoa8mFcYKo4i\nh0/Mpy/VtOdXG6JTgKF0/Tk=\n-----END PRIVATE KEY-----",
     "methods": {
         "fetchMarkets": [
             {
@@ -1071,6 +1073,500 @@
                         "datetime": "2026-12-16T21:00:00.000Z"
                     }
                 ]
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "resting order, price converted to USD per BTC (shape of a demo capture)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                        "created_time": "2026-12-17T12:02:46.140981Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:02:46.140981Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "3.2214",
+                        "remaining_count": "1.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                        "created_time": "2026-12-17T12:02:46.140981Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:02:46.140981Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "3.2214",
+                        "remaining_count": "1.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797508966140,
+                    "datetime": "2026-12-17T12:02:46.140Z",
+                    "lastUpdateTimestamp": 1797508966140,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 32214,
+                    "average": null,
+                    "amount": 1,
+                    "filled": 0,
+                    "remaining": 1,
+                    "status": "open",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 0,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "an order filled on placement has an empty update reason and no count, it is closed (shape of a demo capture)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "56f5e055-d190-4af8-9799-7834548d6bba",
+                        "created_time": "2026-12-17T12:03:10.788971Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:03:10.788971Z",
+                        "order_id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+                        "order_source": "user",
+                        "price": "4.6259",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "56f5e055-d190-4af8-9799-7834548d6bba",
+                        "created_time": "2026-12-17T12:03:10.788971Z",
+                        "fill_count": "1.00",
+                        "last_update_reason": "",
+                        "last_update_time": "2026-12-17T12:03:10.788971Z",
+                        "order_id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+                        "order_source": "user",
+                        "price": "4.6259",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+                    "clientOrderId": "56f5e055-d190-4af8-9799-7834548d6bba",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797508990788,
+                    "datetime": "2026-12-17T12:03:10.788Z",
+                    "lastUpdateTimestamp": 1797508990788,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46259,
+                    "average": null,
+                    "amount": 1,
+                    "filled": 1,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 4.6259,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "a canceled order has a Decrease update reason and nothing remaining (shape of a demo capture)",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order": {
+                        "client_order_id": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                        "created_time": "2026-12-17T12:02:46.140981Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "Decrease",
+                        "last_update_time": "2026-12-17T12:02:46.93242Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "3.2214",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "client_order_id": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                        "created_time": "2026-12-17T12:02:46.140981Z",
+                        "fill_count": "0.00",
+                        "last_update_reason": "Decrease",
+                        "last_update_time": "2026-12-17T12:02:46.93242Z",
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "order_source": "user",
+                        "price": "3.2214",
+                        "remaining_count": "0.00",
+                        "self_trade_prevention_type": "taker_at_cross",
+                        "side": "bid",
+                        "subaccount": 0,
+                        "ticker": "KXBTCPERP",
+                        "user_id": "00000000-0000-4000-8000-000000000001"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": "0d307272-ae3a-469f-8e5a-d0958fcd3ee3",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797508966140,
+                    "datetime": "2026-12-17T12:02:46.140Z",
+                    "lastUpdateTimestamp": 1797508966932,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": null,
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 32214,
+                    "average": null,
+                    "amount": 0,
+                    "filled": 0,
+                    "remaining": 0,
+                    "status": "canceled",
+                    "fee": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "fees": [],
+                    "cost": 0,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "sums equity and available balance across subaccounts (shape of a demo capture)",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponse": {
+                    "settled_funds": "980.000000",
+                    "subaccount_balances": [
+                        {
+                            "account_equity": "99.715000",
+                            "available_balance": "45.761300",
+                            "initial_margin": "53.9537",
+                            "maintenance_margin": "46.6312",
+                            "position_value": "237.423875",
+                            "resting_orders_margin": "0.0000",
+                            "subaccount": 432,
+                            "subaccount_type": "managed_isolated"
+                        },
+                        {
+                            "account_equity": "880.000000",
+                            "available_balance": "880.000000",
+                            "initial_margin": "0.0000",
+                            "maintenance_margin": "0.0000",
+                            "position_value": "0.000000",
+                            "resting_orders_margin": "0.0000",
+                            "subaccount": 0,
+                            "subaccount_type": "cross"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "info": {
+                        "settled_funds": "980.000000",
+                        "subaccount_balances": [
+                            {
+                                "account_equity": "99.715000",
+                                "available_balance": "45.761300",
+                                "initial_margin": "53.9537",
+                                "maintenance_margin": "46.6312",
+                                "position_value": "237.423875",
+                                "resting_orders_margin": "0.0000",
+                                "subaccount": 432,
+                                "subaccount_type": "managed_isolated"
+                            },
+                            {
+                                "account_equity": "880.000000",
+                                "available_balance": "880.000000",
+                                "initial_margin": "0.0000",
+                                "maintenance_margin": "0.0000",
+                                "position_value": "0.000000",
+                                "resting_orders_margin": "0.0000",
+                                "subaccount": 0,
+                                "subaccount_type": "cross"
+                            }
+                        ]
+                    },
+                    "USD": {
+                        "free": 925.7613,
+                        "total": 979.715,
+                        "used": 53.9537
+                    },
+                    "free": {
+                        "USD": 925.7613
+                    },
+                    "used": {
+                        "USD": 53.9537
+                    },
+                    "total": {
+                        "USD": 979.715
+                    }
+                }
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "cross and managed isolated positions, the zero-size row of a closed position is dropped (shape of a demo capture, tickers renamed to fixture markets)",
+                "method": "fetchPositions",
+                "input": [],
+                "httpResponse": {
+                    "positions": [
+                        {
+                            "entry_price": "4.6028",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.6912",
+                            "market_ticker": "KXBTCPERP",
+                            "position": "1.00",
+                            "roe": -0.08680555555556,
+                            "subaccount": 0,
+                            "subaccount_type": "cross",
+                            "unrealized_pnl": "-0.0006"
+                        },
+                        {
+                            "entry_price": "5.6195",
+                            "fees": "0.2850",
+                            "is_portfolio": false,
+                            "margin_used": "46.5717",
+                            "market_ticker": "KXAAPLPERP",
+                            "position": "42.25",
+                            "roe": -5.91496552627454,
+                            "subaccount": 432,
+                            "subaccount_type": "managed_isolated",
+                            "unrealized_pnl": "-2.7547"
+                        },
+                        {
+                            "entry_price": "0.0000",
+                            "fees": "0.0000",
+                            "is_portfolio": false,
+                            "margin_used": "0.0000",
+                            "market_ticker": "KXKSHIBPERP",
+                            "position": "0.00",
+                            "subaccount": 0,
+                            "subaccount_type": "cross",
+                            "unrealized_pnl": "0.0000"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USD:USD",
+                        "side": "long",
+                        "marginMode": "cross",
+                        "contracts": 1,
+                        "contractSize": 0.0001,
+                        "entryPrice": 46028,
+                        "unrealizedPnl": -0.0006,
+                        "percentage": -0.08680555555556,
+                        "info": {
+                            "entry_price": "4.6028",
+                            "fees": "0.0056",
+                            "is_portfolio": false,
+                            "margin_used": "0.6912",
+                            "market_ticker": "KXBTCPERP",
+                            "position": "1.00",
+                            "roe": -0.08680555555556,
+                            "subaccount": 0,
+                            "subaccount_type": "cross",
+                            "unrealized_pnl": "-0.0006"
+                        },
+                        "positionMargin": null
+                    },
+                    {
+                        "symbol": "AAPL/USD:USD",
+                        "side": "long",
+                        "marginMode": "isolated",
+                        "contracts": 42.25,
+                        "contractSize": 0.02,
+                        "entryPrice": 280.975,
+                        "unrealizedPnl": -2.7547,
+                        "percentage": -5.91496552627454,
+                        "info": {
+                            "entry_price": "5.6195",
+                            "fees": "0.2850",
+                            "is_portfolio": false,
+                            "margin_used": "46.5717",
+                            "market_ticker": "KXAAPLPERP",
+                            "position": "42.25",
+                            "roe": -5.91496552627454,
+                            "subaccount": 432,
+                            "subaccount_type": "managed_isolated",
+                            "unrealized_pnl": "-2.7547"
+                        },
+                        "positionMargin": null
+                    }
+                ]
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "IOC buy filled on placement, average price converted to USD per BTC and the fee per contract multiplied by the fill (shape of a demo capture)",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    46259,
+                    {
+                        "timeInForce": "IOC",
+                        "clientOrderId": "56f5e055-d190-4af8-9799-7834548d6bba"
+                    }
+                ],
+                "httpResponse": {
+                    "average_fee_paid": "0.0056",
+                    "average_fill_price": "4.6028",
+                    "client_order_id": "56f5e055-d190-4af8-9799-7834548d6bba",
+                    "fill_count": "1.00",
+                    "order_id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+                    "remaining_count": "0.00"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "average_fee_paid": "0.0056",
+                        "average_fill_price": "4.6028",
+                        "client_order_id": "56f5e055-d190-4af8-9799-7834548d6bba",
+                        "fill_count": "1.00",
+                        "order_id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+                        "remaining_count": "0.00"
+                    },
+                    "id": "01a283e2-8430-7e74-8d1e-d2f91d90de78",
+                    "clientOrderId": "56f5e055-d190-4af8-9799-7834548d6bba",
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastUpdateTimestamp": null,
+                    "lastTradeTimestamp": null,
+                    "timeInForce": "IOC",
+                    "stopPrice": null,
+                    "type": "limit",
+                    "side": "buy",
+                    "price": 46259,
+                    "average": 46028,
+                    "amount": 1,
+                    "filled": 1,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": {
+                        "currency": "USD",
+                        "cost": 0.0056
+                    },
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "fees": [
+                        {
+                            "currency": "USD",
+                            "cost": 0.0056
+                        }
+                    ],
+                    "cost": 4.6028,
+                    "trades": [],
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel reply carries the order id and the canceled size (shape of a demo capture)",
+                "method": "cancelOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "reduced_by": "1.00"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "order_id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                        "reduced_by": "1.00"
+                    },
+                    "id": "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    "clientOrderId": null,
+                    "symbol": "BTC/USD:USD",
+                    "status": "canceled",
+                    "fees": [],
+                    "timestamp": null,
+                    "datetime": null,
+                    "type": null,
+                    "side": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "price": null,
+                    "amount": null,
+                    "cost": null,
+                    "average": null,
+                    "filled": null,
+                    "remaining": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "trades": [],
+                    "reduceOnly": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "fee": null
+                }
             }
         ]
     }

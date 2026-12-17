@@ -2,7 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/kalshi.js';
 import { rsa } from './base/functions/rsa.js';
 import { Precise } from './base/Precise.js';
-import { ArgumentsRequired, BadRequest, BadSymbol, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound, OrderNotFillable } from './base/errors.js';
+import { ArgumentsRequired, BadRequest, BadSymbol, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound, OrderNotFillable, PermissionDenied } from './base/errors.js';
 import type { Balances, Bool, Dict, Endpoint, FundingRate, FundingRateHistory, Int, int, List, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade } from './base/types.js';
 
 // ---------------------------------------------------------------------------
@@ -105,7 +105,7 @@ export default class kalshi extends Exchange {
                 },
                 'private': {
                     'get': {
-                        'balance': { 'cost': 10 } as Endpoint<Dict>,
+                        'balance': { 'cost': 5 } as Endpoint<Dict>, // 50 tokens with compute_available_balance, 10 tokens per unit of cost
                         'positions': { 'cost': 1 } as Endpoint<Dict>,
                         'orders/{order_id}': { 'cost': 1 } as Endpoint<Dict>,
                     },
@@ -146,11 +146,15 @@ export default class kalshi extends Exchange {
                     'invalid_order_size': InvalidOrder,
                     'invalid_order': InvalidOrder,
                     'insufficient_balance': InsufficientFunds,
+                    'insufficient_shard_balance': InsufficientFunds,
                     'fill_or_kill_insufficient_resting_volume': OrderNotFillable,
                     'market_version_mismatch': InvalidOrder,
                     'order_already_exists': InvalidOrder,
                     'market_not_found': BadSymbol,
                     'order_not_found': OrderNotFound,
+                },
+                'broad': {
+                    'user is not enabled for margin trading': PermissionDenied,
                 },
             },
         });
@@ -169,62 +173,122 @@ export default class kalshi extends Exchange {
         const markets = this.safeList (response, 'markets', []);
         const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
-            const market = this.parseMarket (markets[i]);
-            if (market !== undefined) {
-                result.push (market);
+            const market = this.safeDict (markets, i, {});
+            if (this.isListedPerpetual (market)) {
+                result.push (this.parseMarket (market));
             }
         }
         return result;
     }
 
-    override parseMarket (market: Dict): Market {
-        const id = this.safeString (market, 'ticker', '');
+    /**
+     * @ignore
+     * @method
+     * @name kalshi#parsePerpetualTicker
+     * @description strips the version digits the demo environment appends to a ticker
+     * @param {object} market a row of the markets endpoint
+     * @returns {string} the ticker without its version, KXBTCPERP for KXBTCPERP2
+     */
+    parsePerpetualTicker (market: Dict): string {
+        // Strip the demo version first. Splitting on PERP would truncate KXCOPPERPERP.
+        let ticker = this.safeString (market, 'ticker', '');
+        const digits = '0123456789';
+        let last = ticker.slice (-1);
+        while ((last !== '') && (digits.indexOf (last) >= 0)) {
+            ticker = ticker.slice (0, -1);
+            last = ticker.slice (-1);
+        }
+        return ticker;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name kalshi#parseBaseId
+     * @description reads the base of a perpetual from its index for crypto and equities, and from its ticker for FX, metals and indices
+     * @param {object} market a row of the markets endpoint
+     * @returns {string|undefined} the base id, undefined for an asset class or a crypto index that is not supported
+     */
+    parseBaseId (market: Dict): Str {
         const assetClass = this.safeString (market, 'asset_class', '');
         const index = this.safeString (market, 'underlying_ticker', '');
-        if (!id.startsWith ('KX') || (this.safeString (market, 'status') === 'finalized') || (this.safeString (market, 'expiration_ts') !== undefined)) {
-            return undefined;
-        }
-        // Strip the demo version first. Splitting on PERP would truncate KXCOPPERPERP.
-        let ticker = id;
-        const digits = '0123456789';
-        while (digits.indexOf (ticker.slice (-1)) >= 0) {
-            ticker = ticker.slice (0, -1);
-        }
-        // Energy futures can lack expiration_ts, so require an explicit perpetual ticker.
-        if (!ticker.endsWith ('PERP') || (ticker === 'KXPERP')) {
-            return undefined;
-        }
-        // FX contracts settle in USD on the quoted pair level, including pairs like USDJPY.
-        let baseId = ticker.slice (2, -4);
-        let product = 'other';
         if (assetClass === 'Crypto') {
             // KXKSHIBPERP tracks bundles of SHIB.
             if (index === 'BRTI') {
-                baseId = 'BTC';
-            } else if (index.endsWith ('USD_RTI')) {
-                baseId = index.slice (0, -7);
-            } else {
-                return undefined;
+                return 'BTC';
             }
+            if (index.endsWith ('USD_RTI')) {
+                return index.slice (0, -7);
+            }
+            return undefined;
+        }
+        if (assetClass === 'Equities') {
+            return index;
+        }
+        if ((assetClass === 'FX') || (assetClass === 'Metals') || (assetClass === 'Indices')) {
+            // FX contracts settle in USD on the quoted pair level, including pairs like USDJPY.
+            // Two slices: slice (2, -4) loses two more characters in PHP.
+            const unprefixed = this.parsePerpetualTicker (market).slice (2);
+            return unprefixed.slice (0, -4);
+        }
+        return undefined;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name kalshi#isListedPerpetual
+     * @description tells if a row of the markets endpoint is a perpetual this class supports, the endpoint also returns event contracts and dated or finalized rows
+     * @param {object} market a row of the markets endpoint
+     * @returns {boolean} true if parseMarket can parse the row
+     */
+    isListedPerpetual (market: Dict): boolean {
+        const id = this.safeString (market, 'ticker', '');
+        if (!id.startsWith ('KX') || (this.safeString (market, 'status') === 'finalized') || (this.safeString (market, 'expiration_ts') !== undefined)) {
+            return false;
+        }
+        // Energy futures can lack expiration_ts, so require an explicit perpetual ticker.
+        const ticker = this.parsePerpetualTicker (market);
+        if (!ticker.endsWith ('PERP') || (ticker === 'KXPERP')) {
+            return false;
+        }
+        const baseId = this.parseBaseId (market);
+        if ((baseId === undefined) || (baseId === '')) {
+            return false;
+        }
+        const size = Precise.stringMul (this.safeString (market, 'contract_size', '0'), this.safeString (market, 'underlying_multiplier', '0'));
+        const tick = this.safeString (market, 'tick_size', '0');
+        return Precise.stringGt (size, '0') && Precise.stringGt (tick, '0');
+    }
+
+    override parseMarket (market: Dict): Market {
+        const id = this.safeString (market, 'ticker', '');
+        const assetClass = this.safeString (market, 'asset_class', '');
+        const parsedBaseId = this.parseBaseId (market);
+        let baseId = '';
+        if (parsedBaseId !== undefined) {
+            baseId = parsedBaseId;
+        }
+        let product = 'other';
+        let base = baseId;
+        if (assetClass === 'Crypto') {
             product = 'crypto';
+            const code = this.safeCurrencyCode (baseId);
+            if (code !== undefined) {
+                base = code;
+            }
         } else if (assetClass === 'Equities') {
-            baseId = index;
-            product = this.inArray (baseId, this.options['etfs']) ? 'etf' : 'stock';
+            const isEtf = this.inArray (baseId, this.options['etfs']);
+            product = (isEtf) ? 'etf' : 'stock';
         } else if (assetClass === 'FX') {
             product = 'forex';
         } else if (assetClass === 'Metals') {
             product = 'commodity';
-        } else if (assetClass !== 'Indices') {
-            return undefined;
         }
-        const base = (product === 'crypto') ? this.safeCurrencyCode (baseId) : baseId;
         const size = Precise.stringMul (this.safeString (market, 'contract_size'), this.safeString (market, 'underlying_multiplier'));
         const tick = this.safeString (market, 'tick_size');
-        if ((base === undefined) || (base === '') || !Precise.stringGt (size, '0') || !Precise.stringGt (tick, '0')) {
-            return undefined;
-        }
         const fractional = this.safeBool (market, 'fractional_trading_enabled', false);
-        const amountStep = fractional ? 0.01 : 1;
+        const amountStep = (fractional) ? 0.01 : 1;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': base + '/USD:USD',
@@ -533,7 +597,9 @@ export default class kalshi extends Exchange {
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
             const id = this.safeString (position, 'market_ticker', '');
-            if ((this.markets_by_id !== undefined) && (id in this.markets_by_id)) {
+            // a closed position stays in the response with a zero size
+            const isOpen = !Precise.stringEq (this.safeString (position, 'position', '0'), '0');
+            if (isOpen && (this.markets_by_id !== undefined) && (id in this.markets_by_id)) {
                 result.push (position);
             }
         }
@@ -543,9 +609,11 @@ export default class kalshi extends Exchange {
     override parsePosition (position: Dict, market: Market = undefined): Position {
         const resolved = this.safeMarket (this.safeString (position, 'market_ticker'), market);
         const count = this.safeString (position, 'position');
-        const side = Precise.stringLt (count, '0') ? 'short' : 'long';
+        const isShort = Precise.stringLt (count, '0');
+        const side = (isShort) ? 'short' : 'long';
         const subaccountType = this.safeString (position, 'subaccount_type');
-        const marginMode = (subaccountType === 'isolated') ? 'isolated' : 'cross';
+        const isIsolated = (subaccountType === 'isolated') || (subaccountType === 'managed_isolated');
+        const marginMode = (isIsolated) ? 'isolated' : 'cross';
         return this.safePosition ({
             'symbol': resolved['symbol'],
             'side': side,
@@ -591,7 +659,8 @@ export default class kalshi extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const [ postOnly, rest ] = this.handlePostOnly (false, this.safeBool (params, 'post_only', false), params);
+        const exchangeSpecificPostOnly = this.safeBool (params, 'post_only', false);
+        const [ postOnly, rest ] = this.handlePostOnly (false, exchangeSpecificPostOnly === true, params);
         const tif = this.safeStringUpper (rest, 'timeInForce', 'GTC');
         const timeInForce = this.safeString (rest, 'time_in_force', this.safeString (this.options['timeInForce'], tif));
         const immediate = (timeInForce === 'immediate_or_cancel') || (timeInForce === 'fill_or_kill');
@@ -664,8 +733,15 @@ export default class kalshi extends Exchange {
         if (Precise.stringGt (remaining, '0')) {
             status = 'open';
         } else if (Precise.stringEq (remaining, '0')) {
-            // An IOC may cancel an unfilled remainder. GetOrder does not include the original count.
-            const complete = (amount !== undefined) ? Precise.stringEq (filled, amount) : (reason === 'Trade');
+            // GetOrder does not include the original count, and an order filled on placement has an empty reason,
+            // so without the count an order with fills counts as closed unless its last update canceled the rest.
+            const cancelReasons = [ 'Decrease', 'MarginCancel', 'SelfTradeCancel', 'ExpiryCancel', 'PostOnlyCrossCancel', 'ReduceOnlyCancel' ];
+            let complete = false;
+            if (amount !== undefined) {
+                complete = Precise.stringEq (filled, amount);
+            } else if (filled !== undefined) {
+                complete = Precise.stringGt (filled, '0') && !this.inArray (reason, cancelReasons);
+            }
             if (complete) {
                 status = 'closed';
             } else {
@@ -761,6 +837,11 @@ export default class kalshi extends Exchange {
             const errorCode = this.safeString (error, 'code', this.safeString (response, 'code'));
             const feedback = this.id + ' ' + body;
             this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
+            this.throwBroadlyMatchedException (this.exceptions['broad'], body, feedback);
+            // an unknown order id answers with the generic not_found code
+            if ((errorCode === 'not_found') && (url.indexOf ('/orders/') >= 0)) {
+                throw new OrderNotFound (feedback);
+            }
             if ((code === 400) || (code === 409)) {
                 throw new BadRequest (feedback);
             }
