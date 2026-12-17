@@ -133,6 +133,7 @@ export default class kalshi extends Exchange {
             },
             'options': {
                 'defaultType': 'swap',
+                'etfs': [ 'QQQ', 'SPY' ],
                 'timeInForce': {
                     'GTC': 'good_till_canceled',
                     'IOC': 'immediate_or_cancel',
@@ -158,7 +159,7 @@ export default class kalshi extends Exchange {
     /**
      * @method
      * @name kalshi#fetchMarkets
-     * @description retrieves USD-settled crypto perpetuals. Amounts are contracts and prices are USD per underlying asset.
+     * @description retrieves USD-settled perpetuals across crypto, stocks, ETFs, indices, FX and metals. Amounts are contracts.
      * @see https://docs.kalshi.com/margin-rest/market/get-markets
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of market structures
@@ -168,33 +169,58 @@ export default class kalshi extends Exchange {
         const markets = this.safeList (response, 'markets', []);
         const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
-            const raw = markets[i];
-            if ((this.safeString (raw, 'asset_class') === 'Crypto') && (this.safeString (raw, 'expiration_ts') === undefined)) {
-                const market = this.parseMarket (raw);
-                if (market !== undefined) {
-                    result.push (market);
-                }
+            const market = this.parseMarket (markets[i]);
+            if (market !== undefined) {
+                result.push (market);
             }
         }
         return result;
     }
 
     override parseMarket (market: Dict): Market {
-        const id = this.safeString (market, 'ticker');
+        const id = this.safeString (market, 'ticker', '');
+        const assetClass = this.safeString (market, 'asset_class', '');
         const index = this.safeString (market, 'underlying_ticker', '');
-        // Use the price feed, not the exchange ticker (KXKSHIBPERP tracks bundles of SHIB).
-        const parts = index.split ('USD_RTI');
-        const length = parts.length;
-        let baseId = parts[0];
-        if (index === 'BRTI') {
-            baseId = 'BTC';
-        } else if ((length !== 2) || (parts[1] !== '') || (baseId === '')) {
+        if (!id.startsWith ('KX') || (this.safeString (market, 'status') === 'finalized') || (this.safeString (market, 'expiration_ts') !== undefined)) {
             return undefined;
         }
-        const base = this.safeCurrencyCode (baseId);
+        // Strip the demo version first. Splitting on PERP would truncate KXCOPPERPERP.
+        let ticker = id;
+        const digits = '0123456789';
+        while (digits.indexOf (ticker.slice (-1)) >= 0) {
+            ticker = ticker.slice (0, -1);
+        }
+        // Energy futures can lack expiration_ts, so require an explicit perpetual ticker.
+        if (!ticker.endsWith ('PERP') || (ticker === 'KXPERP')) {
+            return undefined;
+        }
+        // FX contracts settle in USD on the quoted pair level, including pairs like USDJPY.
+        let baseId = ticker.slice (2, -4);
+        let product = 'other';
+        if (assetClass === 'Crypto') {
+            // KXKSHIBPERP tracks bundles of SHIB.
+            if (index === 'BRTI') {
+                baseId = 'BTC';
+            } else if (index.endsWith ('USD_RTI')) {
+                baseId = index.slice (0, -7);
+            } else {
+                return undefined;
+            }
+            product = 'crypto';
+        } else if (assetClass === 'Equities') {
+            baseId = index;
+            product = this.inArray (baseId, this.options['etfs']) ? 'etf' : 'stock';
+        } else if (assetClass === 'FX') {
+            product = 'forex';
+        } else if (assetClass === 'Metals') {
+            product = 'commodity';
+        } else if (assetClass !== 'Indices') {
+            return undefined;
+        }
+        const base = (product === 'crypto') ? this.safeCurrencyCode (baseId) : baseId;
         const size = Precise.stringMul (this.safeString (market, 'contract_size'), this.safeString (market, 'underlying_multiplier'));
         const tick = this.safeString (market, 'tick_size');
-        if ((base === undefined) || (id === undefined) || !Precise.stringGt (size, '0') || !Precise.stringGt (tick, '0')) {
+        if ((base === undefined) || (base === '') || !Precise.stringGt (size, '0') || !Precise.stringGt (tick, '0')) {
             return undefined;
         }
         const fractional = this.safeBool (market, 'fractional_trading_enabled', false);
@@ -209,6 +235,7 @@ export default class kalshi extends Exchange {
             'quoteId': 'USD',
             'settleId': 'USD',
             'type': 'swap',
+            'product': product,
             'spot': false,
             'margin': false,
             'swap': true,
@@ -254,7 +281,7 @@ export default class kalshi extends Exchange {
     /**
      * @method
      * @name kalshi#fetchTickers
-     * @description fetches tickers for crypto perpetuals
+     * @description fetches tickers for perpetuals
      * @see https://docs.kalshi.com/margin-rest/market/get-markets
      * @param {string[]} [symbols] unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -402,6 +429,7 @@ export default class kalshi extends Exchange {
         const resolved = this.safeMarket (this.safeString (contract, 'market_ticker'), market);
         const timestamp = this.parse8601 (this.safeString (contract, 'computed_time'));
         const next = this.safeString (contract, 'next_funding_time');
+        const interval = (this.safeString (resolved['info'], 'asset_class') === 'Crypto') ? '8h' : '24h';
         const fundingTimestamp = (next === '0001-01-01T00:00:00Z') ? undefined : this.parse8601 (next);
         return {
             'info': contract,
@@ -421,7 +449,7 @@ export default class kalshi extends Exchange {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': '8h',
+            'interval': interval,
         } as FundingRate;
     }
 
@@ -490,7 +518,7 @@ export default class kalshi extends Exchange {
     /**
      * @method
      * @name kalshi#fetchPositions
-     * @description fetches crypto perpetual positions, preserving separate subaccounts
+     * @description fetches perpetual positions, preserving separate subaccounts
      * @see https://docs.kalshi.com/margin-rest/portfolio/get-positions
      * @param {string[]} [symbols] unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
