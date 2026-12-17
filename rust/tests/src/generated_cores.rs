@@ -168,6 +168,7 @@ pub(crate) use ccxt_pro::pro::{
     derive::Derive as WsDerive,
     dydx::Dydx as WsDydx,
     extended::Extended as WsExtended,
+    foxbit::Foxbit as WsFoxbit,
     gate::Gate as WsGate,
     gateeu::Gateeu as WsGateeu,
     gemini::Gemini as WsGemini,
@@ -366,6 +367,7 @@ macro_rules! for_each_ws_core {
         $cb!(derive, WsDerive);
         $cb!(dydx, WsDydx);
         $cb!(extended, WsExtended);
+        $cb!(foxbit, WsFoxbit);
         $cb!(gate, WsGate);
         $cb!(gateeu, WsGateeu);
         $cb!(gemini, WsGemini);
