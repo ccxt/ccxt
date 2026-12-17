@@ -10114,7 +10114,11 @@ export default class bitget extends Exchange {
         }
         const holdSide = this.safeString (params, 'holdSide');
         const market = this.market (symbol);
-        this.checkCoinFutures (market, (type === 'add') ? 'addMargin' : 'reduceMargin');
+        let marginMethod = 'reduceMargin';
+        if (type === 'add') {
+            marginMethod = 'addMargin';
+        }
+        this.checkCoinFutures (market, marginMethod);
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const request: Dict = {
             'symbol': market['id'],
