@@ -6,6 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.delta import ImplicitAPI
 import hashlib
+from typing import Optional
 from ccxt.base.types import ADL, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, FundingRate, FundingRates, Greeks, Int, LedgerEntry, Leverage, MarginMode, MarginModification, Market, MarketInterface, Num, OpenInterest, Option, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
@@ -734,7 +735,7 @@ class delta(Exchange, ImplicitAPI):
             self.options['marketsByNumericId'] = self.index_by_stringified_numeric_id(self.markets)
         return markets
 
-    def index_by_stringified_numeric_id(self, input: dict) -> dict:
+    def index_by_stringified_numeric_id(self, input: dict) -> Optional[dict]:
         result = {}
         if input is None:
             return None

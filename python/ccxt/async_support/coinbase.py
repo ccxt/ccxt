@@ -5377,9 +5377,12 @@ class coinbase(Exchange, ImplicitAPI):
                     self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessage, feedback)
                     raise ExchangeError(feedback)
         advancedTrade = self.safe_bool(self.options, 'advanced', False)
-        envelope = {} if ((response is None) or isinstance(response, list)) else response
-        if not ('data' in envelope) and not advancedTrade:
-            raise ExchangeError(self.id + ' failed due to a malformed response ' + self.json(response))
+        if not advancedTrade:
+            if (response is None) or isinstance(response, list) or not self.is_dictionary(response):
+                raise ExchangeError(self.id + ' failed due to a malformed response ' + self.json(response))
+            envelope = response
+            if not ('data' in envelope):
+                raise ExchangeError(self.id + ' failed due to a malformed response ' + self.json(response))
         return None
 
     async def fetch_deposit_addresses(self, codes: Strings = None, params: dict = {}) -> list[DepositAddress]:

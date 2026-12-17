@@ -4,6 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Int, Market, Order, OrderBook, Str, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -524,7 +525,7 @@ class alpaca(ccxt.async_support.alpaca):
         messageHash = 'myTrades'
         client.resolve(myTrades, messageHash)
 
-    def parse_my_trade(self, trade: dict, market: Market = None) -> Trade:
+    def parse_my_trade(self, trade: dict, market: Market = None) -> Optional[Trade]:
         #
         #    {
         #        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",

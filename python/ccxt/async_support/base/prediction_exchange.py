@@ -323,7 +323,7 @@ class PredictionExchange(BaseExchange):
             return []
         result = []
         seen = {}
-        cachedEvents = self.extend({}, self.events)
+        cachedEvents = self.events
         keys = list(cachedEvents.keys())
         for i in range(0, len(keys)):
             event = cachedEvents[keys[i]]

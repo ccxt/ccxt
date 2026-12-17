@@ -11295,13 +11295,11 @@ class kucoin(Exchange, ImplicitAPI):
         return self.parse_market_leverage_tiers(data, market)
 
     def parse_market_leverage_tiers(self, info: list, market: Market = None) -> list[LeverageTier]:
-        # *
-        # @ignore
-        # @method
-        # @name kucoin#parseMarketLeverageTiers
-        # @param {object} info Exchange market response for 1 market
-        # @param {object} market CCXT market
-        #
+        """
+        @ignore
+        :param dict info: Exchange market response for 1 market
+        :param dict market: CCXT market
+        """
         #
         # futures
         #    {

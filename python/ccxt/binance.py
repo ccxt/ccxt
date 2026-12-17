@@ -7,6 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.binance import ImplicitAPI
 import hashlib
 import json
+from typing import Optional
 from ccxt.base.types import ADL, AllGreeks, Balances, Bool, BorrowInterest, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Greeks, Int, IsolatedBorrowRate, IsolatedBorrowRates, LastPrice, LastPrices, LedgerEntry, Leverage, LeverageTier, LeverageTiers, Leverages, Liquidation, LongShortRatio, MarginLoan, MarginMode, MarginModes, MarginModification, Market, MarketInterface, Num, OpenInterest, Option, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import OperationFailed
 from ccxt.base.errors import AuthenticationError
@@ -5542,16 +5543,24 @@ class binance(Exchange, ImplicitAPI):
         symbol = base + '/' + quote
         strike = None
         if contract:
-            if swap and (settle is not None):
-                symbol = base + '/' + quote + ':' + settle
-            elif future and (settle is not None):
-                symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry)
+            if swap:
+                if settle is not None:
+                    symbol = base + '/' + quote + ':' + settle
+                else:
+                    symbol = None
+            elif future:
+                if settle is not None:
+                    symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry)
+                else:
+                    symbol = None
             elif option:
                 strikeString = self.number_to_string(self.parse_to_numeric(self.safe_string(market, 'strikePrice')))
                 optionType = self.safe_string(optionParts, 3, '')
                 strike = strikeString
                 if settle is not None:
                     symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry) + '-' + strikeString + '-' + optionType
+                else:
+                    symbol = None
             contractSize = self.safe_number_2(market, 'contractSize', 'unit', self.parse_number('1'))
             linear = settle == quote
             inverse = settle == base
@@ -7546,7 +7555,7 @@ class binance(Exchange, ImplicitAPI):
             raise NullResponse(self.id + ' parseOrder() returned empty response')
         return self.parse_order(response, market)
 
-    def request_contract_order_edit(self, market: Market, request: dict, isPortfolioMargin: bool) -> dict:
+    def request_contract_order_edit(self, market: Market, request: dict, isPortfolioMargin: bool) -> Optional[dict]:
         if self.safe_bool(market, 'linear', False):
             if isPortfolioMargin is True:
                 return self.papiPutUmOrder(request)
@@ -8554,7 +8563,7 @@ class binance(Exchange, ImplicitAPI):
         response = self.submit_order(market, symbol, type, side, amount, price, params)
         return self.parse_order_response(response, market)
 
-    def submit_order(self, market: Market, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> dict:
+    def submit_order(self, market: Market, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Optional[dict]:
         # don't handle/omit params here, omitting happens inside createOrderRequest
         marketType = self.safe_string(params, 'type', self.safe_string(market, 'type'))
         marginMode = self.safe_string(params, 'marginMode')
@@ -9189,7 +9198,7 @@ class binance(Exchange, ImplicitAPI):
         response = self.request_order_details(id, market, request, paramsStock, stock)
         return self.parse_order_response(response, market)
 
-    def request_order_details(self, id: str, market: Market, request: dict, params: dict, stock: bool) -> dict:
+    def request_order_details(self, id: str, market: Market, request: dict, params: dict, stock: bool) -> Optional[dict]:
         type, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params, 'spot')
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOrder', market, paramsMarketType)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrder', paramsSubType)
@@ -9680,7 +9689,7 @@ class binance(Exchange, ImplicitAPI):
         response = self.request_open_order(id, market, request, params)
         return self.parse_order_response(response, market)
 
-    def request_open_order(self, id: str, market: Market, request: dict, params: dict = {}) -> dict:
+    def request_open_order(self, id: str, market: Market, request: dict, params: dict = {}) -> Optional[dict]:
         isPortfolioMargin, paramsPapi = self.handle_option_bool_and_params_2(params, 'fetchOpenOrder', 'papi', 'portfolioMargin', False)
         isConditional = self.safe_bool_n(paramsPapi, ['stop', 'trigger', 'conditional'])
         paramsOmitted = self.omit(paramsPapi, ['stop', 'trigger', 'conditional'])
@@ -10034,7 +10043,7 @@ class binance(Exchange, ImplicitAPI):
         response = self.request_order_cancellation(id, market, request, paramsStock, stock)
         return self.parse_order_response(response, market)
 
-    def request_order_cancellation(self, id: str, market: Market, request: dict, params: dict, stock: bool) -> dict:
+    def request_order_cancellation(self, id: str, market: Market, request: dict, params: dict, stock: bool) -> Optional[dict]:
         type, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params, 'spot')
         subType, paramsSubType = self.handle_sub_type_and_params('cancelOrder', market, paramsMarketType)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelOrder', paramsSubType)
@@ -11911,7 +11920,7 @@ class binance(Exchange, ImplicitAPI):
             return inverseFees
         raise NotSupported(self.id + ' fetchTradingFees() is not supported for ' + type + ' markets')
 
-    def futures_transfer(self, code: str, amount: float, type: float, params: dict = {}) -> TransferEntry:
+    def futures_transfer(self, code: str, amount: float, type: Int, params: dict = {}) -> TransferEntry:
         """
         @ignore
         transfer between futures account
@@ -11922,7 +11931,7 @@ class binance(Exchange, ImplicitAPI):
         :param float params['recvWindow']:
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=futures-transfer-structure>`
         """
-        if (type < 1) or (type > 4):
+        if (type is None) or (type < 1) or (type > 4):
             raise ArgumentsRequired(self.id + ' type must be between 1 and 4')
         if self.markets is None:
             self.load_markets()
@@ -12642,7 +12651,7 @@ class binance(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def request_leverage_brackets(self, type: str, subType: SubType, request: dict, method: str, isPortfolioMargin: bool) -> list:
+    def request_leverage_brackets(self, type: str, subType: SubType, request: dict, method: str, isPortfolioMargin: bool) -> Optional[list]:
         if self.is_linear(type, subType):
             if isPortfolioMargin is True:
                 return self.papiGetUmLeverageBracket(request)
@@ -12748,12 +12757,11 @@ class binance(Exchange, ImplicitAPI):
         return self.parse_leverage_tiers(response, symbols, 'symbol')
 
     def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
-        # *
-        # @ignore
-        # @method
-        # @param {object} info Exchange response for 1 market
-        # @param {object} market CCXT market
-        #
+        """
+        @ignore
+        :param dict info: Exchange response for 1 market
+        :param dict market: CCXT market
+        """
         #
         #    {
         #        "symbol": "SUSHIUSDT",
@@ -13066,7 +13074,7 @@ class binance(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols)
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
-    def request_position_risk(self, params: dict = {}) -> list:
+    def request_position_risk(self, params: dict = {}) -> Optional[list]:
         request = {}
         defaultType = self.safe_string(self.options, 'defaultType', 'swap')
         type = self.safe_string(params, 'type', defaultType)
@@ -16082,7 +16090,7 @@ class binance(Exchange, ImplicitAPI):
         rows = [] if (response is None) else self.to_array(response)
         return self.parse_adl_ranks(rows, symbolsNormalized)
 
-    def request_adl_quantiles(self, subType: SubType, request: dict, isPortfolioMargin: bool) -> list:
+    def request_adl_quantiles(self, subType: SubType, request: dict, isPortfolioMargin: bool) -> Optional[list]:
         if subType == 'linear':
             if isPortfolioMargin is True:
                 return self.papiGetUmAdlQuantile(request)

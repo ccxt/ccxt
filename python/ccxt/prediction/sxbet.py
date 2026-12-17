@@ -743,7 +743,7 @@ class sxbet(PredictionExchange, ImplicitAPI):
         sRaw = self.safe_string(signature, 's', '')
         r = rRaw.rjust(64, '0')
         s = sRaw.rjust(64, '0')
-        v = self.int_to_base16(sum(x for x in (27, signature['v']) if isinstance(x, (int, float))))
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         return '0x' + r + s + v
 
     async def fetch_erc20_name(self, rpcUrl: Str, tokenAddress: str) -> str:

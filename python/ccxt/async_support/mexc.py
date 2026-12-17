@@ -7,6 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.mexc import ImplicitAPI
 import asyncio
 import hashlib
+from typing import Optional
 from ccxt.base.types import Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, IndexType, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, MarketInterface, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
@@ -3990,7 +3991,7 @@ class mexc(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, (orderType), orderType)
 
-    async def fetch_account_helper(self, type: Str, params: dict) -> dict:
+    async def fetch_account_helper(self, type: Str, params: dict) -> Optional[dict]:
         if type == 'spot':
             return await self.spotPrivateGetAccount(params)
         elif type == 'swap':
@@ -4394,7 +4395,7 @@ class mexc(Exchange, ImplicitAPI):
                 request['start_time'] = since
                 end = self.safe_integer(paramsMarketType, 'end_time')
                 if end is None:
-                    request['end_time'] = sum(x for x in (since, self.options['maxTimeTillEnd']) if isinstance(x, (int, float)))
+                    request['end_time'] = (since + (self.options['maxTimeTillEnd'] if isinstance(self.options['maxTimeTillEnd'], (int, float)) else 0))
             if limit is not None:
                 request['page_size'] = limit
             response = await self.contractPrivateGetOrderListOrderDeals(self.extend(request, paramsMarketType))
@@ -6218,14 +6219,13 @@ class mexc(Exchange, ImplicitAPI):
         }
 
     def handle_margin_mode_and_params(self, methodName: str, params: dict = {}, defaultValue: Str = None) -> list:
-        # *
-        # @ignore
-        # @method
-        # @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @param {bool} [params.margin] true for trading spot-margin
-        # @returns {Array} the marginMode in lowercase
-        #
+        """
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.margin]: True for trading spot-margin
+        :returns Array: the marginMode in lowercase
+        """
         defaultType = self.safe_string(self.options, 'defaultType')
         isMargin = self.safe_bool(params, 'margin', False)
         marginMode, paramsMarginMode = super(mexc, self).handle_margin_mode_and_params(methodName, params, defaultValue)

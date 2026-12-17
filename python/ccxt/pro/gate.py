@@ -5,6 +5,7 @@
 
 import ccxt.async_support
 import hashlib
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Bool, Int, Liquidation, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -2336,7 +2337,7 @@ class gate(ccxt.async_support.gate):
             future = client.futures[messageHash]
             future.resolve(True)
 
-    async def request_private(self, url: Str, reqParams: dict, channel: Str, requestId: Str = None) -> dict | list | bool:
+    async def request_private(self, url: Str, reqParams: dict, channel: Str, requestId: Str = None) -> Optional[dict | list | bool]:
         self.check_required_credentials()
         # uid is required for some subscriptions only so it's not a part of required credentials
         event = 'api'

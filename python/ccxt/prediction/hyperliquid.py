@@ -1918,7 +1918,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         return {
             'r': '0x' + r,
             's': '0x' + s,
-            'v': sum(x for x in (27, signature['v']) if isinstance(x, (int, float))),
+            'v': (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)),
         }
 
     def sign_message(self, message: str | bytes, privateKey: str) -> dict:

@@ -5,6 +5,7 @@
 
 import ccxt.async_support
 import hashlib
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -753,7 +754,7 @@ class cex(ccxt.async_support.cex):
         messageHash = 'orders:' + symbol
         client.resolve(storedOrders, messageHash)
 
-    def parse_ws_order_update(self, order: dict, market: Market = None) -> dict:
+    def parse_ws_order_update(self, order: dict, market: Market = None) -> Optional[dict]:
         #
         #      {
         #          "id": "150714937",

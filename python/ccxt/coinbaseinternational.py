@@ -1200,7 +1200,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'end_timestamp': now,
         }
         if limit is not None:
-            endTimestamp = sum(x for x in (sinceResolved, limit * duration) if isinstance(x, (int, float)))
+            endTimestamp = ((sinceResolved if isinstance(sinceResolved, (int, float)) else 0) + (limit * duration))
             request['end_timestamp'] = endTimestamp
         until = self.safe_integer(paramsPaginate, 'until')
         if until is not None:

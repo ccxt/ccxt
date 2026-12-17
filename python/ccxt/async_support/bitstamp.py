@@ -3100,12 +3100,11 @@ class bitstamp(Exchange, ImplicitAPI):
         })
 
     def get_currency_name(self, code: str) -> str:
-        # *
-        # @ignore
-        # @method
-        # @param {string} code Unified currency code
-        # @returns {string} lowercase version of code
-        #
+        """
+        @ignore
+        :param str code: Unified currency code
+        :returns str: lowercase version of code
+        """
         return code.lower()
 
     def is_fiat(self, code: Str) -> bool:

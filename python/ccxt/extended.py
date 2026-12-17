@@ -7,6 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.extended import ImplicitAPI
 import json
 import math
+from typing import Optional
 from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRateHistory, Int, LedgerEntry, Leverage, Market, Num, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import ExchangeError
@@ -503,7 +504,7 @@ class extended(Exchange, ImplicitAPI):
             self.options['currenciesByNumericId'] = self.index_by_stringified_numeric_id(self.currencies)
         return markets
 
-    def index_by_stringified_numeric_id(self, input: dict) -> dict:
+    def index_by_stringified_numeric_id(self, input: dict) -> Optional[dict]:
         result = {}
         if input is None:
             return None
