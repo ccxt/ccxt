@@ -5,7 +5,7 @@
     "methods": {
         "fetchMarkets": [
             {
-                "description": "crypto swaps only, including a bundled underlying",
+                "description": "perpetuals by asset class, excluding dated and finalized contracts",
                 "method": "fetchMarkets",
                 "input": [],
                 "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
@@ -19,11 +19,19 @@
                     "BTC/USD:USD"
                 ],
                 "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP"
+            },
+            {
+                "description": "USD-settled FX pair level",
+                "method": "fetchTicker",
+                "input": [
+                    "USDJPY/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXUSDJPYPERP"
             }
         ],
         "fetchTickers": [
             {
-                "description": "filter non-crypto markets and unrequested symbols",
+                "description": "filter unrequested symbols and unknown tickers",
                 "method": "fetchTickers",
                 "input": [
                     [
@@ -64,6 +72,14 @@
                     "BTC/USD:USD"
                 ],
                 "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXBTCPERP"
+            },
+            {
+                "description": "daily funding for stock perpetuals",
+                "method": "fetchFundingRate",
+                "input": [
+                    "AAPL/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXAAPLPERP"
             }
         ],
         "fetchFundingRateHistory": [
