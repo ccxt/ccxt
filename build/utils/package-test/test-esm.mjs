@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import ccxt from 'ccxt';
 import BinancePro from 'ccxt/pro/binance';
-import BinanceProJs from 'ccxt/pro/binance.js';
 import BinanceRest from 'ccxt/binance';
 import Polymarket from 'ccxt/prediction/polymarket';
 import { Exchange, BaseExchange } from 'ccxt/base/Exchange';
@@ -13,7 +12,6 @@ console.log('[ESM] number of exchanges:', Object.keys(ccxt.exchanges).length);
 const pro = new BinancePro();
 assert.equal(pro.id, 'binance');
 assert.equal(pro.has.ws, true);
-assert.equal(BinancePro, BinanceProJs);
 assert.ok(pro instanceof Exchange);
 
 const rest = new BinanceRest();

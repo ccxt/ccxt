@@ -16,22 +16,10 @@
         "default": "./dist/ccxt.cjs"
       }
     },
-    "./pro/*.js": {
-      "import": {
-        "types": "./js/src/pro/*.d.ts",
-        "default": "./js/src/pro/*.js"
-      }
-    },
     "./pro/*": {
       "import": {
         "types": "./js/src/pro/*.d.ts",
         "default": "./js/src/pro/*.js"
-      }
-    },
-    "./prediction/*.js": {
-      "import": {
-        "types": "./js/src/prediction/*.d.ts",
-        "default": "./js/src/prediction/*.js"
       }
     },
     "./prediction/*": {
@@ -44,12 +32,6 @@
     "./static_dependencies/*": null,
     "./test/*": null,
     "./pro/test/*": null,
-    "./*.js": {
-      "import": {
-        "types": "./js/src/*.d.ts",
-        "default": "./js/src/*.js"
-      }
-    },
     "./*": {
       "import": {
         "types": "./js/src/*.d.ts",
