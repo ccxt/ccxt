@@ -79,13 +79,15 @@ type Client struct {
 	dispatching     bool
 	deferred        []deferredSettlement
 
-	// connState, dials, and subscriptions manage the transport handle, once-only
-	// dial, and subscription table.
-	connState *connOwner
-
-	dials *dialOwner
-
-	subscriptions *subscriptionMap // map[string]any, owned by its own goroutine
+	// connMu guards conn, writeMu serializes outbound writes (never held across
+	// Close, which runs outside both locks), dialMu serializes once-only dialing,
+	// and subsMu guards subscriptions.
+	connMu        sync.Mutex
+	writeMu       sync.Mutex
+	conn          *websocket.Conn
+	dialMu        sync.Mutex
+	subsMu        sync.Mutex
+	subscriptions map[string]any
 
 	ReadLoopClosed chan struct{}
 
@@ -114,7 +116,6 @@ type Client struct {
 	OnCloseCallback       func(client ClientInterface, err any)     // connection closed callback
 	Ping                  any                                       // e.g. timer or pong/ping state
 	Throttle              any                                       // throttling mechanism (rate limiter, etc.)
-	// Owner any 											// pointer to the exchange that created the client
 }
 
 func (this *Client) Resolve(data any, subHash any) any {
@@ -143,7 +144,7 @@ func (this *Client) Resolve(data any, subHash any) any {
 	if this.dispatching {
 		for i := len(this.deferred) - 1; i >= 0; i-- {
 			if this.deferred[i].hash == hash {
-				if !this.deferred[i].isReject && this.deferred[i].custom == nil {
+				if !this.deferred[i].isReject {
 					this.deferred[i].value = data
 				}
 				break
@@ -172,7 +173,7 @@ func (this *Client) NewFuture(messageHash string) *Future {
 		delete(this.rejections, messageHash)
 		this.storeMu.Unlock()
 		spent := NewFuture()
-		rejectFuture(spent, retained)
+		spent.Reject(retained)
 		return spent
 	}
 	if this.futures == nil {
@@ -188,6 +189,21 @@ func (this *Client) NewFuture(messageHash string) *Future {
 	return future
 }
 
+func (this *Client) takeRejectLocked(hash string, future *Future, err any, pending []*Future) []*Future {
+	delete(this.futures, hash)
+	this.futuresSnapshot = nil
+	if this.dispatching {
+		this.deferred = append(this.deferred, deferredSettlement{
+			hash:     hash,
+			future:   future,
+			isReject: true,
+			value:    err,
+		})
+		return pending
+	}
+	return append(pending, future)
+}
+
 // Reject rejects specific future or all
 func (this *Client) Reject(err any, messageHash ...any) {
 	// An absent SafeString hash is the same as omitting the optional hash.
@@ -195,76 +211,38 @@ func (this *Client) Reject(err any, messageHash ...any) {
 	if len(messageHash) > 0 {
 		key = derefScalar(messageHash[0])
 	}
+	var pending []*Future
 	if key == nil || key == "" {
 		this.storeMu.Lock()
-		if len(this.futures) == 0 {
-			this.storeMu.Unlock()
-			return
+		if !this.dispatching && len(this.futures) > 0 {
+			pending = make([]*Future, 0, len(this.futures))
 		}
-		if this.dispatching {
-			for hash, future := range this.futures {
-				delete(this.futures, hash)
-				this.deferred = append(this.deferred, deferredSettlement{
-					hash:     hash,
-					future:   future,
-					isReject: true,
-					value:    err,
-				})
-			}
-			this.futuresSnapshot = nil
-			this.storeMu.Unlock()
-			return
-		}
-		pending := make([]*Future, 0, len(this.futures))
 		for hash, future := range this.futures {
-			pending = append(pending, future)
-			delete(this.futures, hash)
-		}
-		this.futuresSnapshot = nil
-		this.storeMu.Unlock()
-		for _, future := range pending {
-			rejectFuture(future, err)
-		}
-		return
-	}
-	hash, ok := key.(string)
-	if !ok {
-		panic(fmt.Sprintf("messageHash must be a string, got %T: %v", messageHash[0], messageHash[0]))
-	}
-	this.storeMu.Lock()
-	if future, exists := this.futures[hash]; exists {
-		delete(this.futures, hash)
-		this.futuresSnapshot = nil
-		if this.dispatching {
-			this.deferred = append(this.deferred, deferredSettlement{
-				hash:     hash,
-				future:   future,
-				isReject: true,
-				value:    err,
-			})
-			this.storeMu.Unlock()
-			return
+			pending = this.takeRejectLocked(hash, future, err, pending)
 		}
 		this.storeMu.Unlock()
-		rejectFuture(future, err)
-		return
+	} else {
+		hash, ok := key.(string)
+		if !ok {
+			panic(fmt.Sprintf("messageHash must be a string, got %T: %v", messageHash[0], messageHash[0]))
+		}
+		var one [1]*Future
+		this.storeMu.Lock()
+		if future, exists := this.futures[hash]; exists {
+			pending = this.takeRejectLocked(hash, future, err, one[:0])
+		} else {
+			// ts parity: an error arriving while no consumer future exists is retained
+			// so the next NewFuture fails fast instead of the error being dropped
+			if this.rejections == nil {
+				this.rejections = make(map[string]any)
+			}
+			this.rejections[hash] = err
+		}
+		this.storeMu.Unlock()
 	}
-	// ts parity: an error arriving while no consumer future exists is retained
-	// so the next NewFuture fails fast instead of the error being dropped
-	if this.rejections == nil {
-		this.rejections = make(map[string]any)
+	for _, future := range pending {
+		future.Reject(err)
 	}
-	this.rejections[hash] = err
-	this.storeMu.Unlock()
-}
-
-// rejectFuture rejects a taken future, unwrapping the reason like the map path did.
-func rejectFuture(future any, err any) {
-	if failure, ok := err.(error); ok {
-		future.(*Future).Reject(failure)
-		return
-	}
-	future.(*Future).Reject(err)
 }
 
 // Close terminates the underlying websocket connection (if any)
@@ -284,96 +262,68 @@ func (this *Client) Close() error {
 // NewClient creates a new WebSocket client with the given URL and callbacks
 // Matches the TypeScript constructor exactly with all the same properties
 func NewClient(url string, onMessageCallback func(client any, err any), onErrorCallback func(client ClientInterface, err any), onCloseCallback func(client ClientInterface, err any), onConnectedCallback func(client ClientInterface, err any), config ...map[string]any) *Client {
-	// Set up defaults exactly like TypeScript constructor
-	defaults := map[string]any{
-		"Url":                   url,
-		"OnMessageCallback":     onMessageCallback,
-		"OnErrorCallback":       onErrorCallback,
-		"OnCloseCallback":       onCloseCallback,
-		"OnConnectedCallback":   onConnectedCallback,
-		"Verbose":               false,
-		"Protocols":             nil,
-		"Options":               nil,
-		"Futures":               make(map[string]*Future),
-		"Rejections":            make(map[string]any),
-		"Connected":             nil,
-		"Error":                 nil,
-		"ConnectionStarted":     nil,
-		"ConnectionEstablished": nil,
-		"IsConnected":           false,
-		"ConnectionTimer":       nil,
-		"ConnectionTimeout":     10000,
-		"PingInterval":          nil,
-		"Ping":                  nil,
-		"MaxPingPongMisses":     2.0,
-		"Connection":            nil,
-		"StartedConnecting":     false,
-		"gunzip":                false,
-		"inflate":               false,
-		"DecompressBinary":      true,
+	initialSnapshot := make(map[string]*Future)
+	c := &Client{
+		Url:                 url,
+		Futures:             initialSnapshot,
+		futures:             make(map[string]*Future),
+		futuresSnapshot:     initialSnapshot,
+		subscriptions:       make(map[string]any),
+		KeepAlive:           30000,
+		MaxPingPongMisses:   2.0,
+		OnConnectedCallback: onConnectedCallback,
+		OnMessageCallback:   onMessageCallback,
+		OnErrorCallback:     onErrorCallback,
+		OnCloseCallback:     onCloseCallback,
+		ConnectionTimeout:   10000,
+		ReadLoopClosed:      make(chan struct{}),
+		Connected:           NewFuture(),
+		Disconnected:        NewFuture(),
+		DecompressBinary:    true,
 	}
-
-	// Apply config overrides if provided
-	finalConfig := defaults
 	if len(config) > 0 {
 		for key, value := range config[0] {
-			if value != nil {
-				finalConfig[key] = value
+			if value == nil {
+				continue
+			}
+			switch key {
+			case "Verbose":
+				if v, ok := value.(bool); ok {
+					c.Verbose = v
+				}
+			case "IsConnected":
+				if v, ok := value.(bool); ok {
+					c.IsConnected = v
+				}
+			case "MaxPingPongMisses":
+				c.MaxPingPongMisses = value
+			case "ConnectionTimeout":
+				c.ConnectionTimeout = value
+			case "ConnectionTimer":
+				c.ConnectionTimer = value
+			case "PingInterval":
+				c.PingInterval = value
+			case "Ping":
+				c.Ping = value
+			case "ConnectionEstablished":
+				c.ConnectionEstablished = value
+			case "gunzip":
+				if v, ok := value.(bool); ok {
+					c.Gunzip = v
+				}
+			case "inflate":
+				if v, ok := value.(bool); ok {
+					c.Inflate = v
+				}
+			case "Throttle":
+				c.Throttle = value
+			case "DecompressBinary":
+				if v, ok := value.(bool); ok {
+					c.DecompressBinary = v
+				}
 			}
 		}
 	}
-
-	isConnected, _ := finalConfig["IsConnected"].(bool)
-	gunzip, _ := finalConfig["gunzip"].(bool)
-	inflate, _ := finalConfig["inflate"].(bool)
-	initialFutures := make(map[string]*Future)
-	if cfgFutures, ok := finalConfig["Futures"].(map[string]*Future); ok {
-		for hash, future := range cfgFutures {
-			initialFutures[hash] = future
-		}
-	}
-	initialSnapshot := make(map[string]*Future, len(initialFutures))
-	for hash, future := range initialFutures {
-		initialSnapshot[hash] = future
-	}
-	var initialRejections map[string]any
-	if cfgRejections, ok := finalConfig["Rejections"].(map[string]any); ok && len(cfgRejections) > 0 {
-		initialRejections = make(map[string]any, len(cfgRejections))
-		for hash, err := range cfgRejections {
-			initialRejections[hash] = err
-		}
-	}
-	// Create the client with all properties from TypeScript constructor
-	c := &Client{
-		Url:                   url,
-		Futures:               initialSnapshot,
-		futures:               initialFutures,
-		futuresSnapshot:       initialSnapshot,
-		rejections:            initialRejections,
-		subscriptions:         newSubscriptionMap(),
-		Verbose:               finalConfig["Verbose"].(bool),
-		KeepAlive:             30000,
-		MaxPingPongMisses:     finalConfig["MaxPingPongMisses"],
-		IsConnected:           isConnected,
-		OnConnectedCallback:   onConnectedCallback,
-		OnMessageCallback:     onMessageCallback,
-		OnErrorCallback:       onErrorCallback,
-		OnCloseCallback:       onCloseCallback,
-		ConnectionTimeout:     finalConfig["ConnectionTimeout"],
-		ConnectionTimer:       finalConfig["ConnectionTimer"],
-		PingInterval:          finalConfig["PingInterval"],
-		Ping:                  finalConfig["Ping"],
-		ConnectionEstablished: finalConfig["ConnectionEstablished"],
-		Gunzip:                gunzip,
-		Inflate:               inflate,
-		Throttle:              finalConfig["Throttle"],
-		ReadLoopClosed:        make(chan struct{}),
-		Connected:             NewFuture(),
-		Disconnected:          NewFuture(),
-		DecompressBinary:      finalConfig["DecompressBinary"].(bool),
-	}
-	c.connState = newConnOwner()
-	c.dials = newDialOwner()
 	return c
 }
 
@@ -403,16 +353,14 @@ func (this *Client) Reset(err any) {
 
 func (this *Client) Log(args ...any) {
 	fmt.Println(args...)
-	// fmt.Printf("%+v\n", args) // equivalent to console.dir with depth
 }
 
 func (this *Client) OnConnectionTimeout() {
 	if !this.IsConnected {
 		err := RequestTimeout("Connection to " + this.Url + " failed due to a connection timeout")
 		this.OnError(err)
-		// the conn owner drops the handle; a client without one is a no-op
+		// closeConnection drops the handle; a client without one is a no-op
 		this.closeConnection()
-		// ? this.Connection.Close(1006)
 	}
 }
 
@@ -454,14 +402,9 @@ func (this *Client) OnClose(event any) {
 		this.Log(time.Now(), "onClose", event)
 	}
 	if this.Error.Get() == nil {
-		// todo: exception types for server-side disconnects
-		// this.Reset(NetworkError("connection closed by remote server, closing code " + event.code)) // TODO: what type is event?
 		eventStr := fmt.Sprintf("%v", event)
 		this.Reset(NetworkError("connection closed by remote server, closing code " + eventStr))
 	}
-	// if err, ok := this.Error.(ExchangeClosedByUser); ok {  // TODO: how to do this
-	// 	this.Reset(err)
-	// }
 	if this.Disconnected != nil {
 		this.Disconnected.(*Future).Resolve(true)
 	}
@@ -481,41 +424,32 @@ func (this *Client) SendAsync(message any) <-chan AsyncResult[bool] {
 		this.Log(time.Now(), "sending", msgStr)
 	}
 
-	future := NewFuture()
 	ch := make(chan AsyncResult[bool])
 	go func() {
-		// ? if (isNode)
 		if this.IsMock {
 			// static ws tests: record the outgoing frame so the test can assert it,
 			// non-json text frames (e.g. interactivebrokers 'sbd+...') are kept as the raw string
-			var parsed any
-			if err := json.Unmarshal([]byte(msgStr), &parsed); err == nil {
-				this.mockSentMu.Lock()
-				this.MockSentMessages = append(this.MockSentMessages, parsed)
-				this.mockSentMu.Unlock()
-			} else {
-				this.mockSentMu.Lock()
-				this.MockSentMessages = append(this.MockSentMessages, msgStr)
-				this.mockSentMu.Unlock()
+			var recorded any
+			if err := json.Unmarshal([]byte(msgStr), &recorded); err != nil {
+				recorded = msgStr
 			}
-			future.Resolve(true)
+			this.mockSentMu.Lock()
+			this.MockSentMessages = append(this.MockSentMessages, recorded)
+			this.mockSentMu.Unlock()
 			ch <- AsyncResult[bool]{Value: true}
 			return
 		}
-		// the write goes through the conn owner, which reports "no handle" itself so
-		// the check and the write cannot straddle a close
+		// writeText reads conn under connMu and reports ok=false with nil error when absent
 		sent, err := this.writeText(msgStr)
 		if !sent && err == nil {
 			err = NetworkError("not connected to " + this.Url)
 		}
 		if err != nil {
-			future.Reject(err)
 			// the caller receives on ch (see Exchange.watch); without sending here
 			// it would block forever when the connection is not established
 			ch <- AsyncResult[bool]{Err: err}
 			return
 		}
-		future.Resolve(true)
 		ch <- AsyncResult[bool]{Value: true}
 	}()
 
@@ -548,19 +482,8 @@ func IsJSON(b []byte) bool {
 }
 
 func (this *Client) OnMessage(messageEvent any) {
-	// if we use onmessage we get MessageEvent objects
-	// MessageEvent {isTrusted: true, data: "{"e":"depthUpdate","E":1581358737706,"s":"ETHBTC",…"0.06200000"]],"a":[["0.02261300","0.00000000"]]}", origin: "wss://stream.binance.com:9443", lastEventId: "", source: null, …}
-	var message any
-	if eventMap, ok := messageEvent.(map[string]any); ok {
-		if data, exists := eventMap["data"]; exists {
-			message = data
-		}
-	} else {
-		message = messageEvent
-	}
-
 	var messageStr string
-	switch data := message.(type) {
+	switch data := messageEvent.(type) {
 	case string:
 		messageStr = data
 	case []byte:
@@ -582,7 +505,7 @@ func (this *Client) OnMessage(messageEvent any) {
 			messageStr = string(data)
 		}
 	default:
-		messageStr = fmt.Sprintf("%v", message)
+		messageStr = fmt.Sprintf("%v", messageEvent)
 	}
 
 	var parsedMessage any
@@ -621,100 +544,6 @@ func (this *Client) GetUrl() string {
 	return this.Url
 }
 
-// subscriptionMap is the client's subscription table: a plain map[string]any that only the
-// goroutine below ever touches, so concurrent subscribe/handler/enqueue paths hand off a
-// request instead of sharing the map.
-type subscriptionMap struct {
-	req chan subsOp
-}
-
-type subsKind int
-
-const (
-	subsHas subsKind = iota
-	subsGet
-	subsSet
-	subsDel
-	subsLoadOrStore
-	subsKeys
-	subsValues
-	subsSnapshot
-)
-
-type subsOp struct {
-	kind  subsKind
-	key   string
-	value any
-	reply chan subsReply
-}
-
-type subsReply struct {
-	value any
-	ok    bool
-}
-
-func newSubscriptionMap() *subscriptionMap {
-	subs := &subscriptionMap{req: make(chan subsOp)}
-	go subs.own()
-	return subs
-}
-
-// own is the only function that reads or writes the table; it never calls back out.
-func (this *subscriptionMap) own() {
-	data := map[string]any{}
-	for op := range this.req {
-		switch op.kind {
-		case subsHas:
-			_, ok := data[op.key]
-			op.reply <- subsReply{ok: ok}
-		case subsGet:
-			op.reply <- subsReply{value: derefScalar(data[op.key])}
-		case subsSet:
-			data[op.key] = op.value
-			op.reply <- subsReply{}
-		case subsDel:
-			delete(data, op.key)
-			op.reply <- subsReply{}
-		case subsLoadOrStore:
-			if existing, ok := data[op.key]; ok {
-				op.reply <- subsReply{value: existing, ok: true}
-			} else {
-				data[op.key] = op.value
-				op.reply <- subsReply{value: op.value}
-			}
-		case subsKeys:
-			keys := make([]string, 0, len(data))
-			for key := range data {
-				keys = append(keys, key)
-			}
-			op.reply <- subsReply{value: keys}
-		case subsValues:
-			values := make([]any, 0, len(data))
-			for _, value := range data {
-				values = append(values, value)
-			}
-			op.reply <- subsReply{value: values}
-		case subsSnapshot:
-			snapshot := make(map[string]any, len(data))
-			for key, value := range data {
-				snapshot[key] = value
-			}
-			op.reply <- subsReply{value: snapshot}
-		}
-	}
-}
-
-func (this *subscriptionMap) call(kind subsKind, key string, value any) subsReply {
-	reply := make(chan subsReply)
-	this.req <- subsOp{kind: kind, key: key, value: value, reply: reply}
-	return <-reply
-}
-
-// subsTable returns the subscription owner NewClient created.
-func (this *Client) subsTable() *subscriptionMap {
-	return this.subscriptions
-}
-
 // subsKey normalizes a subscription key like the table helpers did: pointers are unwrapped
 // and anything but a string cannot address the table.
 func subsKey(key any) (string, bool) {
@@ -731,7 +560,10 @@ func (this *Client) SubscriptionHas(key any) bool {
 	if !ok {
 		return false
 	}
-	return this.subsTable().call(subsHas, keyStr, nil).ok
+	this.subsMu.Lock()
+	_, exists := this.subscriptions[keyStr]
+	this.subsMu.Unlock()
+	return exists
 }
 
 // SubscriptionGet reads a subscription, unwrapping a pointer-carried value like GetValue.
@@ -740,7 +572,10 @@ func (this *Client) SubscriptionGet(key any) any {
 	if !ok {
 		return nil
 	}
-	return this.subsTable().call(subsGet, keyStr, nil).value
+	this.subsMu.Lock()
+	value := derefScalar(this.subscriptions[keyStr])
+	this.subsMu.Unlock()
+	return value
 }
 
 // SubscriptionGroup shares a mutable channel table, not a plain map owned by one watcher.
@@ -846,7 +681,12 @@ func (this *Client) SubscriptionSet(key any, value any) {
 	if !ok {
 		return
 	}
-	this.subsTable().call(subsSet, keyStr, value)
+	this.subsMu.Lock()
+	if this.subscriptions == nil {
+		this.subscriptions = make(map[string]any)
+	}
+	this.subscriptions[keyStr] = value
+	this.subsMu.Unlock()
 }
 
 // SubscriptionDel removes a subscription, panicking on a non-string key like Remove.
@@ -855,40 +695,62 @@ func (this *Client) SubscriptionDel(key any) {
 	if !ok {
 		panic("provided key is not a string")
 	}
-	this.subsTable().call(subsDel, keyStr, nil)
+	this.subsMu.Lock()
+	delete(this.subscriptions, keyStr)
+	this.subsMu.Unlock()
 }
 
 // SubscriptionLoadOrStore registers a subscription, reporting whether it was already there.
 func (this *Client) SubscriptionLoadOrStore(key string, value any) (any, bool) {
-	reply := this.subsTable().call(subsLoadOrStore, key, value)
-	return reply.value, reply.ok
+	this.subsMu.Lock()
+	if existing, ok := this.subscriptions[key]; ok {
+		this.subsMu.Unlock()
+		return existing, true
+	}
+	if this.subscriptions == nil {
+		this.subscriptions = make(map[string]any)
+	}
+	this.subscriptions[key] = value
+	this.subsMu.Unlock()
+	return value, false
 }
 
 // SubscriptionKeys lists the subscription hashes.
 func (this *Client) SubscriptionKeys() []string {
-	keys, _ := this.subsTable().call(subsKeys, "", nil).value.([]string)
+	this.subsMu.Lock()
+	keys := make([]string, 0, len(this.subscriptions))
+	for key := range this.subscriptions {
+		keys = append(keys, key)
+	}
+	this.subsMu.Unlock()
 	return keys
 }
 
 // SubscriptionValues lists the stored subscriptions.
 func (this *Client) SubscriptionValues() []any {
-	values, _ := this.subsTable().call(subsValues, "", nil).value.([]any)
+	this.subsMu.Lock()
+	values := make([]any, 0, len(this.subscriptions))
+	for _, value := range this.subscriptions {
+		values = append(values, value)
+	}
+	this.subsMu.Unlock()
 	return values
 }
 
 // SubscriptionsSnapshot copies the table for read-only iteration.
 func (this *Client) SubscriptionsSnapshot() map[string]any {
-	snapshot, _ := this.subsTable().call(subsSnapshot, "", nil).value.(map[string]any)
+	this.subsMu.Lock()
+	snapshot := make(map[string]any, len(this.subscriptions))
+	for key, value := range this.subscriptions {
+		snapshot[key] = value
+	}
+	this.subsMu.Unlock()
 	return snapshot
 }
 
 // SubscriptionSafe reads a subscription like SafeValue: nil and the empty string are absent.
 func (this *Client) SubscriptionSafe(key any) any {
-	keyStr, ok := subsKey(key)
-	if !ok {
-		return nil
-	}
-	value := this.subsTable().call(subsGet, keyStr, nil).value
+	value := this.SubscriptionGet(key)
 	if value == nil || value == "" {
 		return nil
 	}
@@ -1041,7 +903,6 @@ type deferredSettlement struct {
 	future   *Future
 	isReject bool
 	value    any
-	custom   func(*Future)
 }
 
 func (this *Client) beginDispatchBatch() bool {
@@ -1063,222 +924,103 @@ func (this *Client) finishDispatchBatch() {
 	this.storeMu.Unlock()
 
 	for _, item := range queued {
-		if item.custom != nil {
-			item.custom(item.future)
-		} else if item.isReject {
-			rejectFuture(item.future, item.value)
+		if item.isReject {
+			item.future.Reject(item.value)
 		} else {
 			item.future.Resolve(item.value)
 		}
 	}
 }
 
-type wsMessageHandler interface {
-	HandleMessage(client *Client, msg any)
-}
-
 type storeKind int
 
-const (
-	storeSettle storeKind = iota
-)
-
-type storeReply struct {
-	value any
-	ok    bool
-	count int
-}
+const storeSettle storeKind = iota
 
 // storeCall preserves compatibility for generated code that drops a pending
 // future by hash without resolving or rejecting it (e.g. fetchPositionsSnapshot).
-func (this *Client) storeCall(kind storeKind, hash string, value any) storeReply {
-	if kind != storeSettle {
-		return storeReply{}
-	}
+func (this *Client) storeCall(_ storeKind, hash string, _ any) {
 	this.storeMu.Lock()
-	future, ok := this.futures[hash]
-	if ok {
+	if _, ok := this.futures[hash]; ok {
 		delete(this.futures, hash)
 		this.futuresSnapshot = nil
-		if this.dispatching {
-			if settle, valid := value.(func(*Future)); valid && settle != nil {
-				this.deferred = append(this.deferred, deferredSettlement{
-					hash:   hash,
-					future: future,
-					custom: settle,
-				})
-			}
-			this.storeMu.Unlock()
-			return storeReply{count: 1}
-		}
 	}
 	this.storeMu.Unlock()
-	return storeReply{value: future, ok: ok}
 }
 
-// connOwner is the one goroutine holding a client's transport handle: every
-// hand-off, write, control frame and close goes through it, so no two paths touch
-// the socket at once and the handle needs no lock.
-type connOwner struct {
-	req chan connOp
-}
-
-type connKind int
-
-const (
-	connAdopt connKind = iota
-	connSend
-	connPing
-	connClose
-	connRelease
-	connCurrent
-)
-
-type connOp struct {
-	kind  connKind
-	conn  *websocket.Conn
-	data  []byte
-	reply chan connReply
-}
-
-type connReply struct {
-	conn *websocket.Conn
-	ok   bool
-	err  error
-}
-
-func newConnOwner() *connOwner {
-	owner := &connOwner{req: make(chan connOp)}
-	go owner.own()
-	return owner
-}
-
-// own is the only function that holds the handle; the write path blocks here, as
-// it blocked on the old lock, and the read loop gets its own reference on adopt.
-func (this *connOwner) own() {
-	var conn *websocket.Conn
-	for op := range this.req {
-		switch op.kind {
-		case connAdopt:
-			if conn != nil && conn != op.conn {
-				_ = conn.Close()
-			}
-			conn = op.conn
-			op.reply <- connReply{conn: conn, ok: conn != nil}
-		case connSend:
-			if conn == nil {
-				op.reply <- connReply{}
-				continue
-			}
-			err := conn.WriteMessage(websocket.TextMessage, op.data)
-			op.reply <- connReply{ok: err == nil, err: err}
-		case connPing:
-			if conn == nil {
-				op.reply <- connReply{}
-				continue
-			}
-			err := conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second))
-			op.reply <- connReply{ok: err == nil, err: err}
-		case connClose:
-			if conn == nil {
-				op.reply <- connReply{}
-				continue
-			}
-			closing := conn
-			conn = nil
-			op.reply <- connReply{ok: true, err: closing.Close()}
-		case connRelease:
-			if conn == nil || conn != op.conn {
-				op.reply <- connReply{}
-				continue
-			}
-			closing := conn
-			conn = nil
-			op.reply <- connReply{ok: true, err: closing.Close()}
-		case connCurrent:
-			op.reply <- connReply{conn: conn, ok: conn != nil}
-		}
-	}
-}
-
-func (this *connOwner) call(op connOp) connReply {
-	op.reply = make(chan connReply)
-	this.req <- op
-	return <-op.reply
-}
-
-// connTable returns the conn owner NewClient created.
-func (this *Client) connTable() *connOwner {
-	return this.connState
-}
-
-// AdoptConnection hands a freshly dialed handle to the owner; the caller keeps at
-// most a read reference and must not write or close it.
+// AdoptConnection installs a freshly dialed handle, closing any different prior
+// handle outside connMu and writeMu; the caller keeps at most a read reference
+// and must not write or close it.
 func (this *Client) AdoptConnection(conn *websocket.Conn) {
-	this.connTable().call(connOp{kind: connAdopt, conn: conn})
+	this.connMu.Lock()
+	prev := this.conn
+	this.conn = conn
+	this.connMu.Unlock()
+	if prev != nil && prev != conn {
+		_ = prev.Close()
+	}
 }
 
-// HasConnection reports whether the owner still holds a handle.
+// HasConnection reports whether the client still holds a transport handle.
 func (this *Client) HasConnection() bool {
-	return this.connTable().call(connOp{kind: connCurrent}).ok
+	this.connMu.Lock()
+	has := this.conn != nil
+	this.connMu.Unlock()
+	return has
 }
 
-// writeText sends one text frame through the owner; ok is false with a nil error
-// when there is no handle.
+// writeText sends one text frame serialized by writeMu; ok is false with a nil
+// error when there is no handle.
 func (this *Client) writeText(message string) (bool, error) {
-	reply := this.connTable().call(connOp{kind: connSend, data: []byte(message)})
-	return reply.ok, reply.err
+	this.connMu.Lock()
+	c := this.conn
+	this.connMu.Unlock()
+	if c == nil {
+		return false, nil
+	}
+	this.writeMu.Lock()
+	defer this.writeMu.Unlock()
+	err := c.WriteMessage(websocket.TextMessage, []byte(message))
+	return err == nil, err
 }
 
-// writePing sends one control ping through the owner; ok is false when there is
-// no handle, an error carries the transport failure.
+// writePing sends one control ping serialized by writeMu; ok is false when there
+// is no handle, and an error carries the transport failure.
 func (this *Client) writePing() (bool, error) {
-	reply := this.connTable().call(connOp{kind: connPing})
-	return reply.ok, reply.err
+	this.connMu.Lock()
+	c := this.conn
+	this.connMu.Unlock()
+	if c == nil {
+		return false, nil
+	}
+	this.writeMu.Lock()
+	defer this.writeMu.Unlock()
+	err := c.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second))
+	return err == nil, err
 }
 
-// closeConnection drops the handle and closes it; ok is false when there was none.
+// closeConnection drops the handle under connMu and closes it outside both
+// locks; ok is false when there was none.
 func (this *Client) closeConnection() (bool, error) {
-	reply := this.connTable().call(connOp{kind: connClose})
-	return reply.ok, reply.err
+	this.connMu.Lock()
+	closing := this.conn
+	this.conn = nil
+	this.connMu.Unlock()
+	if closing == nil {
+		return false, nil
+	}
+	return true, closing.Close()
 }
 
-// ReleaseConnection closes a handle the caller still refers to, but only while it
-// is the current one: a handle the owner already replaced is left alone.
+// ReleaseConnection closes a handle the caller still refers to (outside both
+// locks), but only while it is the current one: a handle already replaced is
+// left alone.
 func (this *Client) ReleaseConnection(conn *websocket.Conn) {
-	this.connTable().call(connOp{kind: connRelease, conn: conn})
-}
-
-// dialOwner is the one goroutine that may start a connection for a client: the
-// once-only "started connecting" decision and the dial itself run on it, so
-// neither needs a lock.
-type dialOwner struct {
-	req chan func()
-}
-
-func newDialOwner() *dialOwner {
-	owner := &dialOwner{req: make(chan func())}
-	go owner.own()
-	return owner
-}
-
-func (this *dialOwner) own() {
-	for fn := range this.req {
-		fn()
+	this.connMu.Lock()
+	if this.conn == nil || this.conn != conn {
+		this.connMu.Unlock()
+		return
 	}
-}
-
-// run performs a dial request on the owner goroutine and returns when it is done.
-func (this *dialOwner) run(fn func()) {
-	done := make(chan struct{})
-	this.req <- func() {
-		defer close(done)
-		fn()
-	}
-	<-done
-}
-
-// dialTable returns the dial owner NewClient created.
-func (this *Client) dialTable() *dialOwner {
-	return this.dials
+	this.conn = nil
+	this.connMu.Unlock()
+	_ = conn.Close()
 }
