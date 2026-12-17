@@ -506,128 +506,26 @@ public partial class BaseExchange
             return pending;
         }
 
-        private readonly struct DeferredSettlement
+        private struct DeferredSettlement
         {
-            public readonly WebSocketClient Client;
-            public readonly Future Future;
-            public readonly object Value;
-            public readonly bool IsReject;
-            public readonly string Hash;
-
-            public DeferredSettlement(WebSocketClient client, Future future, object value, bool isReject, string hash)
-            {
-                Client = client;
-                Future = future;
-                Value = value;
-                IsReject = isReject;
-                Hash = hash;
-            }
+            public WebSocketClient Client;
+            public Future Future;
+            public object Value;
+            public bool IsReject;
+            public string Hash;
         }
 
-        private sealed class DeferredBatch
+        // Only synchronous dispatch shares a batch; no await may cross this thread-local scope.
+        [ThreadStatic]
+        private static List<DeferredSettlement> activeDeferred;
+
+        private static void flushDeferred(List<DeferredSettlement> batch)
         {
-            private const int IndexThreshold = 16;
-            public readonly List<DeferredSettlement> Items = new List<DeferredSettlement>(16);
-            private Dictionary<string, int> resolveIndex;
-            private bool indexActive;
-            private bool hasDuplicateHash;
-
-            public void AddResolve(WebSocketClient client, Future future, object value, string hash)
+            try
             {
-                int count = Items.Count;
-                if (indexActive)
+                for (int i = 0; i < batch.Count; i++)
                 {
-                    if (resolveIndex.TryGetValue(hash, out int idx))
-                    {
-                        var existing = Items[idx];
-                        if (ReferenceEquals(existing.Client, client))
-                        {
-                            Items[idx] = new DeferredSettlement(existing.Client, existing.Future, value, false, existing.Hash);
-                        }
-                        hasDuplicateHash = true;
-                        indexActive = false;
-                        resolveIndex.Clear();
-                    }
-                    else
-                    {
-                        resolveIndex[hash] = count;
-                    }
-                    Items.Add(new DeferredSettlement(client, future, value, false, hash));
-                    return;
-                }
-
-                if (count > 0)
-                {
-                    for (int i = 0; i < count; i++)
-                    {
-                        var existing = Items[i];
-                        if (!existing.IsReject && string.Equals(existing.Hash, hash, StringComparison.Ordinal))
-                        {
-                            if (ReferenceEquals(existing.Client, client))
-                            {
-                                Items[i] = new DeferredSettlement(existing.Client, existing.Future, value, false, existing.Hash);
-                            }
-                            hasDuplicateHash = true;
-                        }
-                    }
-                }
-                Items.Add(new DeferredSettlement(client, future, value, false, hash));
-
-                if (!hasDuplicateHash && Items.Count >= IndexThreshold)
-                {
-                    resolveIndex ??= new Dictionary<string, int>(32, StringComparer.Ordinal);
-                    for (int i = 0; i < Items.Count; i++)
-                    {
-                        var item = Items[i];
-                        if (!item.IsReject && item.Hash != null)
-                        {
-                            resolveIndex[item.Hash] = i;
-                        }
-                    }
-                    indexActive = true;
-                }
-            }
-
-            public void UpdateResolve(WebSocketClient client, object value, string hash)
-            {
-                int count = Items.Count;
-                if (count == 0)
-                {
-                    return;
-                }
-                if (indexActive)
-                {
-                    if (resolveIndex.TryGetValue(hash, out int idx))
-                    {
-                        var existing = Items[idx];
-                        if (ReferenceEquals(existing.Client, client))
-                        {
-                            Items[idx] = new DeferredSettlement(existing.Client, existing.Future, value, false, existing.Hash);
-                        }
-                    }
-                    return;
-                }
-                for (int i = 0; i < count; i++)
-                {
-                    var existing = Items[i];
-                    if (!existing.IsReject && ReferenceEquals(existing.Client, client) && string.Equals(existing.Hash, hash, StringComparison.Ordinal))
-                    {
-                        Items[i] = new DeferredSettlement(existing.Client, existing.Future, value, false, existing.Hash);
-                    }
-                }
-            }
-
-            public void AddReject(WebSocketClient client, Future future, object error, string hash)
-            {
-                Items.Add(new DeferredSettlement(client, future, error, true, hash));
-            }
-
-            public void Flush()
-            {
-                int count = Items.Count;
-                for (int i = 0; i < count; i++)
-                {
-                    var item = Items[i];
+                    var item = batch[i];
                     if (item.IsReject)
                     {
                         item.Future.reject(item.Value);
@@ -638,71 +536,30 @@ public partial class BaseExchange
                     }
                 }
             }
-
-            public void Clear()
-            {
-                Items.Clear();
-                if (indexActive)
-                {
-                    resolveIndex.Clear();
-                    indexActive = false;
-                }
-                hasDuplicateHash = false;
-            }
-        }
-
-        // Only synchronous dispatch shares a batch; no await may cross this thread-local scope.
-        [ThreadStatic]
-        private static DeferredBatch activeDeferredBatch;
-
-        [ThreadStatic]
-        private static DeferredBatch cachedDeferredBatch;
-
-        private static DeferredBatch acquireDeferredBatch()
-        {
-            var batch = cachedDeferredBatch;
-            if (batch != null)
-            {
-                cachedDeferredBatch = null;
-                return batch;
-            }
-            return new DeferredBatch();
-        }
-
-        private static void flushAndReleaseDeferredBatch(DeferredBatch batch)
-        {
-            try
-            {
-                batch.Flush();
-            }
             finally
             {
                 batch.Clear();
-                if (batch.Items.Capacity <= 256)
-                {
-                    cachedDeferredBatch = batch;
-                }
             }
         }
 
         // A re-watch must see all sibling hashes removed and the whole batch applied.
         public void dispatchMessage(object message)
         {
-            if (activeDeferredBatch != null)
+            if (activeDeferred != null)
             {
                 this.handleMessage(this, message);
                 return;
             }
-            var batch = acquireDeferredBatch();
-            activeDeferredBatch = batch;
+            var batch = new List<DeferredSettlement>();
+            activeDeferred = batch;
             try
             {
                 this.handleMessage(this, message);
             }
             finally
             {
-                activeDeferredBatch = null;
-                flushAndReleaseDeferredBatch(batch);
+                activeDeferred = null;
+                flushDeferred(batch);
             }
         }
 
@@ -735,16 +592,21 @@ public partial class BaseExchange
                     this.futuresState.Remove(messageHash);
                 }
             }
-            var batch = activeDeferredBatch;
+            var batch = activeDeferred;
             if (batch != null)
             {
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    var existing = batch[i];
+                    if (!existing.IsReject && ReferenceEquals(existing.Client, this) && string.Equals(existing.Hash, messageHash, StringComparison.Ordinal))
+                    {
+                        existing.Value = content;
+                        batch[i] = existing;
+                    }
+                }
                 if (future != null)
                 {
-                    batch.AddResolve(this, future, content, messageHash);
-                }
-                else
-                {
-                    batch.UpdateResolve(this, content, messageHash);
+                    batch.Add(new DeferredSettlement { Client = this, Future = future, Value = content, Hash = messageHash });
                 }
             }
             else if (future != null)
@@ -774,10 +636,10 @@ public partial class BaseExchange
                 }
                 if (future != null)
                 {
-                    var batch = activeDeferredBatch;
+                    var batch = activeDeferred;
                     if (batch != null)
                     {
-                        batch.AddReject(this, future, content, messageHash);
+                        batch.Add(new DeferredSettlement { Client = this, Future = future, Value = content, IsReject = true });
                     }
                     else
                     {
@@ -798,12 +660,12 @@ public partial class BaseExchange
                 }
                 if (settled != null)
                 {
-                    var batch = activeDeferredBatch;
+                    var batch = activeDeferred;
                     if (batch != null)
                     {
                         for (int i = 0; i < settled.Count; i++)
                         {
-                            batch.AddReject(this, settled[i], content, null);
+                            batch.Add(new DeferredSettlement { Client = this, Future = settled[i], Value = content, IsReject = true });
                         }
                     }
                     else
@@ -832,12 +694,12 @@ public partial class BaseExchange
             }
             if (settled != null)
             {
-                var batch = activeDeferredBatch;
+                var batch = activeDeferred;
                 if (batch != null)
                 {
                     for (int i = 0; i < settled.Count; i++)
                     {
-                        batch.AddReject(this, settled[i], error, null);
+                        batch.Add(new DeferredSettlement { Client = this, Future = settled[i], Value = error, IsReject = true });
                     }
                 }
                 else
@@ -1197,62 +1059,21 @@ public partial class BaseExchange
 
         private const int MaxDrainBatch = 1024;
         private const int ReceiveBufferSize = 65536;
+        private static readonly object CloseMarker = new object();
 
-        private readonly struct InboundFrame
+        private void onMessage(object payload)
         {
-            public readonly WebSocketMessageType MessageType;
-            public readonly string Text;
-            public readonly byte[] Binary;
-
-            private InboundFrame(WebSocketMessageType messageType, string text, byte[] binary)
-            {
-                MessageType = messageType;
-                Text = text;
-                Binary = binary;
-            }
-
-            public static InboundFrame FromSingleChunk(WebSocketReceiveResult result, byte[] buffer)
-            {
-                if (result.MessageType == WebSocketMessageType.Text)
-                {
-                    return new InboundFrame(WebSocketMessageType.Text, Encoding.UTF8.GetString(buffer, 0, result.Count), null);
-                }
-                if (result.MessageType == WebSocketMessageType.Binary)
-                {
-                    var copy = new byte[result.Count];
-                    Buffer.BlockCopy(buffer, 0, copy, 0, result.Count);
-                    return new InboundFrame(WebSocketMessageType.Binary, null, copy);
-                }
-                return new InboundFrame(result.MessageType, null, null);
-            }
-
-            public static InboundFrame FromMemory(WebSocketReceiveResult result, MemoryStream memory)
-            {
-                if (result.MessageType == WebSocketMessageType.Text)
-                {
-                    return new InboundFrame(WebSocketMessageType.Text, Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length), null);
-                }
-                if (result.MessageType == WebSocketMessageType.Binary)
-                {
-                    return new InboundFrame(WebSocketMessageType.Binary, null, memory.ToArray());
-                }
-                return new InboundFrame(result.MessageType, null, null);
-            }
-        }
-
-        private void processInboundFrame(InboundFrame frame)
-        {
-            if (frame.MessageType == WebSocketMessageType.Text)
+            if (payload is string text)
             {
                 if (this.verbose)
                 {
-                    Console.WriteLine($"On message: {frame.Text}");
+                    Console.WriteLine($"On message: {text}");
                 }
-                this.TryHandleMessage(frame.Text);
+                this.TryHandleMessage(text);
                 return;
             }
 
-            var binary = frame.Binary;
+            var binary = (byte[])payload;
             if (this.verbose)
             {
                 Console.WriteLine($"On binary message: {binary.Length} bytes");
@@ -1265,12 +1086,12 @@ public partial class BaseExchange
             }
             if (this.LooksLikeRawDeflate(binary))
             {
-                var text = Encoding.UTF8.GetString(binary);
+                var rawText = Encoding.UTF8.GetString(binary);
                 if (this.verbose)
                 {
-                    Console.WriteLine($"On raw binary message decompressed {text}");
+                    Console.WriteLine($"On raw binary message decompressed {rawText}");
                 }
-                this.TryHandleMessage(text);
+                this.TryHandleMessage(rawText);
                 return;
             }
 
@@ -1296,7 +1117,7 @@ public partial class BaseExchange
         private async Task Receiving(ClientWebSocket webSocket)
         {
             var inboundLock = new object();
-            var inboundQueue = new Queue<InboundFrame>();
+            var inboundQueue = new Queue<object>();
             using var itemsAvailable = new SemaphoreSlim(0, 1);
             using var slotsAvailable = new SemaphoreSlim(MaxDrainBatch, MaxDrainBatch);
             using var stopReader = new CancellationTokenSource();
@@ -1314,10 +1135,23 @@ public partial class BaseExchange
                     while (webSocket.State == WebSocketState.Open)
                     {
                         var result = await webSocket.ReceiveAsync(segment, stopReader.Token);
-                        InboundFrame frame;
-                        if (result.EndOfMessage)
+                        object payload;
+                        if (result.MessageType == WebSocketMessageType.Close)
                         {
-                            frame = InboundFrame.FromSingleChunk(result, buffer);
+                            payload = CloseMarker;
+                        }
+                        else if (result.EndOfMessage)
+                        {
+                            if (result.MessageType == WebSocketMessageType.Text)
+                            {
+                                payload = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                            }
+                            else
+                            {
+                                var copy = new byte[result.Count];
+                                Buffer.BlockCopy(buffer, 0, copy, 0, result.Count);
+                                payload = copy;
+                            }
                         }
                         else
                         {
@@ -1327,21 +1161,36 @@ public partial class BaseExchange
                             do
                             {
                                 result = await webSocket.ReceiveAsync(segment, stopReader.Token);
+                                if (result.MessageType == WebSocketMessageType.Close)
+                                {
+                                    break;
+                                }
                                 memory.Write(buffer, 0, result.Count);
                             } while (!result.EndOfMessage);
-                            frame = InboundFrame.FromMemory(result, memory);
+                            if (result.MessageType == WebSocketMessageType.Close)
+                            {
+                                payload = CloseMarker;
+                            }
+                            else if (result.MessageType == WebSocketMessageType.Text)
+                            {
+                                payload = Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+                            }
+                            else
+                            {
+                                payload = memory.ToArray();
+                            }
                         }
                         await slotsAvailable.WaitAsync(stopReader.Token);
                         lock (inboundLock)
                         {
-                            inboundQueue.Enqueue(frame);
+                            inboundQueue.Enqueue(payload);
                             if (!wakeupSignaled)
                             {
                                 wakeupSignaled = true;
                                 itemsAvailable.Release();
                             }
                         }
-                        if (frame.MessageType == WebSocketMessageType.Close)
+                        if (ReferenceEquals(payload, CloseMarker))
                         {
                             break;
                         }
@@ -1378,7 +1227,8 @@ public partial class BaseExchange
 
             try
             {
-                var batch = new List<InboundFrame>();
+                var batch = new List<object>();
+                var deferred = new List<DeferredSettlement>();
                 bool needWait = true;
                 while (true)
                 {
@@ -1386,8 +1236,7 @@ public partial class BaseExchange
                     {
                         await itemsAvailable.WaitAsync();
                     }
-                    InboundFrame first;
-                    bool hasFirst = false;
+                    object first = null;
                     lock (inboundLock)
                     {
                         if (needWait)
@@ -1398,7 +1247,6 @@ public partial class BaseExchange
                         {
                             first = inboundQueue.Dequeue();
                             slotsAvailable.Release(1);
-                            hasFirst = true;
                         }
                         else if (readerDone)
                         {
@@ -1408,37 +1256,32 @@ public partial class BaseExchange
                             }
                             break;
                         }
-                        else
-                        {
-                            first = default;
-                        }
                     }
-                    if (!hasFirst)
+                    if (first == null)
                     {
                         needWait = true;
                         continue;
                     }
-                    if (first.MessageType == WebSocketMessageType.Close)
+                    if (ReferenceEquals(first, CloseMarker))
                     {
-                        this.onClose(this, null);
+                        this.onClose?.Invoke(this, null);
                         await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
                         this.isConnected = false;
                         break;
                     }
                     // Drain frames arriving during dispatch up to MaxDrainBatch, stopping before Close.
                     needWait = false;
-                    var deferred = acquireDeferredBatch();
-                    activeDeferredBatch = deferred;
+                    activeDeferred = deferred;
                     try
                     {
-                        this.processInboundFrame(first);
+                        this.onMessage(first);
                         int drained = 1;
                         while (drained < MaxDrainBatch)
                         {
                             lock (inboundLock)
                             {
                                 int remaining = Math.Min(inboundQueue.Count, MaxDrainBatch - drained);
-                                while (batch.Count < remaining && inboundQueue.Peek().MessageType != WebSocketMessageType.Close)
+                                while (batch.Count < remaining && !ReferenceEquals(inboundQueue.Peek(), CloseMarker))
                                 {
                                     batch.Add(inboundQueue.Dequeue());
                                 }
@@ -1457,7 +1300,7 @@ public partial class BaseExchange
                             }
                             for (int i = 0; i < batch.Count; i++)
                             {
-                                this.processInboundFrame(batch[i]);
+                                this.onMessage(batch[i]);
                             }
                             drained += batch.Count;
                             batch.Clear();
@@ -1465,8 +1308,8 @@ public partial class BaseExchange
                     }
                     finally
                     {
-                        activeDeferredBatch = null;
-                        flushAndReleaseDeferredBatch(deferred);
+                        activeDeferred = null;
+                        flushDeferred(deferred);
                     }
                 }
             }
