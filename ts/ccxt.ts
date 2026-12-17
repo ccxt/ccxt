@@ -115,6 +115,7 @@ import hyperliquid from  './src/hyperliquid.js'
 import independentreserve from  './src/independentreserve.js'
 import indodax from  './src/indodax.js'
 import interactivebrokers from  './src/interactivebrokers.js'
+import kalshi from  './src/kalshi.js'
 import kraken from  './src/kraken.js'
 import krakenfutures from  './src/krakenfutures.js'
 import kucoin from  './src/kucoin.js'
@@ -313,6 +314,7 @@ const exchanges = {
     'independentreserve':     independentreserve,
     'indodax':                indodax,
     'interactivebrokers':     interactivebrokers,
+    'kalshi':                 kalshi,
     'kraken':                 kraken,
     'krakenfutures':          krakenfutures,
     'kucoin':                 kucoin,
@@ -692,6 +694,7 @@ export {
     independentreserve,
     indodax,
     interactivebrokers,
+    kalshi,
     kraken,
     krakenfutures,
     kucoin,

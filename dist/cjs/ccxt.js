@@ -79,6 +79,7 @@ var hyperliquid = require('./src/hyperliquid.js');
 var independentreserve = require('./src/independentreserve.js');
 var indodax = require('./src/indodax.js');
 var interactivebrokers = require('./src/interactivebrokers.js');
+var kalshi = require('./src/kalshi.js');
 var kraken = require('./src/kraken.js');
 var krakenfutures = require('./src/krakenfutures.js');
 var kucoin = require('./src/kucoin.js');
@@ -195,7 +196,7 @@ var woofipro$1 = require('./src/pro/woofipro.js');
 var xt$1 = require('./src/pro/xt.js');
 var binance$2 = require('./src/prediction/binance.js');
 var hyperliquid$2 = require('./src/prediction/hyperliquid.js');
-var kalshi = require('./src/prediction/kalshi.js');
+var kalshi$1 = require('./src/prediction/kalshi.js');
 var limitless = require('./src/prediction/limitless.js');
 var myriad = require('./src/prediction/myriad.js');
 var opinion = require('./src/prediction/opinion.js');
@@ -276,6 +277,7 @@ const exchanges = {
     'independentreserve': independentreserve["default"],
     'indodax': indodax["default"],
     'interactivebrokers': interactivebrokers["default"],
+    'kalshi': kalshi["default"],
     'kraken': kraken["default"],
     'krakenfutures': krakenfutures["default"],
     'kucoin': kucoin["default"],
@@ -399,7 +401,7 @@ pro['Exchange'] = Exchange["default"]; // now the same for rest and ts
 const prediction = {
     'binance': binance$2["default"],
     'hyperliquid': hyperliquid$2["default"],
-    'kalshi': kalshi["default"],
+    'kalshi': kalshi$1["default"],
     'limitless': limitless["default"],
     'myriad': myriad["default"],
     'opinion': opinion["default"],
@@ -532,6 +534,7 @@ exports.hyperliquid = hyperliquid["default"];
 exports.independentreserve = independentreserve["default"];
 exports.indodax = indodax["default"];
 exports.interactivebrokers = interactivebrokers["default"];
+exports.kalshi = kalshi["default"];
 exports.kraken = kraken["default"];
 exports.krakenfutures = krakenfutures["default"];
 exports.kucoin = kucoin["default"];
