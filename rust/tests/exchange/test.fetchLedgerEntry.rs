@@ -8,18 +8,20 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchLedgerEntry(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method = Value::Str("fetchLedgerEntry".into());
-    let mut items = crate::live_dispatch::dispatch(&mut exchange, "fetch_ledger", vec![code.clone()]).await;
-    let mut length = (items.len() as i64);
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), items.clone(), code.clone()]);
+pub async fn testFetchLedgerEntry(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "fetchLedgerEntry";
+    let items = crate::live_dispatch::dispatch(&mut exchange, "fetch_ledger", vec![Value::from(code)]).await;
+    let length = (items.len() as i64);
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), items.clone(), Value::from(code)]);
     if (length > 0i64) {
-        let mut firstItem = items.read(&Value::Int(0i64));
-        let mut id = firstItem.key_read("id");
-        if (id != Value::Null) {
-            let mut item = crate::live_dispatch::dispatch(&mut exchange, "fetch_ledger_entry", vec![id.clone()]).await;
-            let mut now = exchange.milliseconds();
-            testLedgerEntry(exchange.clone(), skippedProperties.clone(), method.clone(), item.clone(), code.clone(), Value::Int(now));
+        let firstItem = items.read(&Value::Int(0i64));
+        let id = firstItem.key_read("id");
+        if !matches!(&id, Value::Null) {
+            let item = crate::live_dispatch::dispatch(&mut exchange, "fetch_ledger_entry", vec![id]).await;
+            let now = exchange.milliseconds();
+            testLedgerEntry(&exchange, skippedProperties, method, match &item { Value::Dict(d) => Some(d), _ => None }, code, now);
         }
     }
     return Value::Bool(true);

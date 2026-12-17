@@ -973,7 +973,7 @@ public partial class modetrade : ccxt.modetrade
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((((symbolsNormalized != null)) && !(this.isEmpty(symbolsNormalized))))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(("positions::" + symbol));
@@ -1030,7 +1030,7 @@ public partial class modetrade : ccxt.modetrade
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             string contracts = this.safeString(position, "contracts", "0");

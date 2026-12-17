@@ -533,7 +533,7 @@ public partial class hyperliquid : PredictionExchange
             // one warm-up for the whole list (a cold cache bulk-loads once via loadAllOutcomes),
             // then identities resolve synchronously
             await this.loadOutcomes(outcomes);
-            for (int i = 0; i < (outcomes).Count; i++)
+            for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
             {
                 string requested = ((string)outcomes[i]);
                 IDictionary<string, object> requestedOutcomeObj = this.safeOutcome(requested);
@@ -831,7 +831,7 @@ public partial class hyperliquid : PredictionExchange
             // one warm-up for the whole list (a cold cache bulk-loads once via loadAllOutcomes),
             // then identities resolve synchronously
             await this.loadOutcomes(outcomes);
-            for (int i = 0; i < (outcomes).Count; i++)
+            for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
             {
                 string requested = ((string)outcomes[i]);
                 IDictionary<string, object> requestedOutcomeObj = this.safeOutcome(requested);
@@ -1002,9 +1002,9 @@ public partial class hyperliquid : PredictionExchange
         }
         string digitChars = "0123456789";
         List<object> inputChars = this.stringToCharsArray(outcomeInput);
-        Int64 inputCharsLength = (inputChars).Count;
+        Int64 inputCharsLength = ((inputChars)?.Count ?? 0);
         bool? isNumericInput = (inputCharsLength > 0L);
-        for (int di = 0; di < (inputChars).Count; di++)
+        for (int di = 0; di < ((inputChars)?.Count ?? 0); di++)
         {
             if (((digitChars).IndexOf(((string)inputChars[di])) < 0L))
             {
@@ -1225,7 +1225,7 @@ public partial class hyperliquid : PredictionExchange
         if ((clientOrderIds != null))
         {
             cancelAction["type"] = "cancelByCloid";
-            for (int i = 0; i < (clientOrderIds).Count; i++)
+            for (int i = 0; i < ((clientOrderIds)?.Count ?? 0); i++)
             {
                 cancelReq.Add(new Dictionary<string, object>() { { "asset", assetId }, { "cloid", clientOrderIds[i] } });
             }
@@ -1233,7 +1233,7 @@ public partial class hyperliquid : PredictionExchange
         else
         {
             cancelAction["type"] = "cancel";
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 cancelReq.Add(new Dictionary<string, object>() { { "a", assetId }, { "o", this.parseToNumeric(ids[i]) } });
             }
@@ -1304,7 +1304,7 @@ public partial class hyperliquid : PredictionExchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", method }, { "user", userAddress } };
         List<object> rawOrders = this.infoList(await this.publicPostInfo(this.extend(request, paramsMethod)));
         List<object> ordersWithStatus = new List<object>();
-        for (int i = 0; i < (rawOrders).Count; i++)
+        for (int i = 0; i < ((rawOrders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = ((IDictionary<string, object>)rawOrders[i]);
             ordersWithStatus.Add(this.extend(order, new Dictionary<string, object>() { { "ccxtStatus", "open" } }));
@@ -1342,7 +1342,7 @@ public partial class hyperliquid : PredictionExchange
         List<object> historicalOrders = this.infoList(await this.publicPostInfo(this.extend(request, paramsPublicAddress)));
         // Deduplicate by oid keeping most recent statusTimestamp
         Dictionary<string, object> deduped = new Dictionary<string, object>() {};
-        for (int i = 0; i < (historicalOrders).Count; i++)
+        for (int i = 0; i < ((historicalOrders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)historicalOrders[i]);
             IDictionary<string, object> entry = this.safeDict(raw, "order");
@@ -1695,13 +1695,13 @@ public partial class hyperliquid : PredictionExchange
             throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
         List<object> lowerQueries = new List<object>();
-        for (int i = 0; i < (queries).Count; i++)
+        for (int i = 0; i < ((queries)?.Count ?? 0); i++)
         {
             string queryString = ((string)queries[i]);
             lowerQueries.Add((queryString).ToLower());
         }
         Int64 lowerQueriesLength = (lowerQueries).Count;
-        for (int i = 0; i < (marketValues).Count; i++)
+        for (int i = 0; i < ((marketValues)?.Count ?? 0); i++)
         {
             IDictionary<string, object> mkt = ((IDictionary<string, object>)marketValues[i]);
             if (!((this.safeBool(mkt, "prediction", false) == true)))

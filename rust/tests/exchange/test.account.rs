@@ -8,9 +8,9 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testAccount(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("code".to_string(), Value::Str("BTC".into())), ("type".to_string(), Value::Str("spot".into())), ("id".to_string(), Value::Str("12345".into()))]));
-    let mut emptyAllowedFor = vec![Value::Str("code".into()), Value::Str("id".into())];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
-    crate::tests_support::shared::assert_currency_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("code")]);
+pub fn testAccount(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("code".to_string(), Value::Str("BTC".into())), ("type".to_string(), Value::Str("spot".into())), ("id".to_string(), Value::Str("12345".into()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("code".into()), Value::Str("id".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("code")]);
 }

@@ -77,7 +77,7 @@ public partial class bithumb : Exchange
             //         },
             //     ]
             //
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 object entry = response[i];
                 string marketId = this.safeString(entry, "market");
@@ -228,7 +228,7 @@ public partial class bithumb : Exchange
             //     ]
             //
             Dictionary<string, object> result = new Dictionary<string, object>() { { "info", accounts } };
-            for (int i = 0; i < (accounts).Count; i++)
+            for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(accounts, i);
                 Dictionary<string, object> account = this.account();
@@ -495,7 +495,7 @@ public partial class bithumb : Exchange
             {
                 symbolsForMarketIds = symbols;
             }
-            Int64 symbolsForMarketIdsLength = (symbolsForMarketIds).Count;
+            Int64 symbolsForMarketIdsLength = ((symbolsForMarketIds)?.Count ?? 0);
             for (int i = 0; i < ((int)symbolsForMarketIdsLength); i++)
             {
                 Dictionary<string, object> market = this.market(this.safeString(symbolsForMarketIds, i));
@@ -519,7 +519,7 @@ public partial class bithumb : Exchange
             for (int i = 0; i < ((int)marketIdsLength); i++)
             {
                 marketIdsChunk.Add(marketIds[i]);
-                Int64 marketIdsChunkLength = (marketIdsChunk).Count;
+                Int64 marketIdsChunkLength = ((marketIdsChunk)?.Count ?? 0);
                 bool isLastMarketId = ((i == ((marketIdsLength - 1L))));
                 if ((((marketIdsChunkLength >= maxMarketIdsPerRequest)) || isLastMarketId))
                 {
@@ -570,7 +570,7 @@ public partial class bithumb : Exchange
             //
             List<object> batches = new List<object>(await Task.WhenAll(promises));
             List<object> responses = batches;
-            Int64 responsesLength = (responses).Count;
+            Int64 responsesLength = ((responses)?.Count ?? 0);
             for (int i = 0; i < ((int)responsesLength); i++)
             {
                 IDictionary<string, object> envelope = this.safeDict(responses, i);
@@ -607,7 +607,7 @@ public partial class bithumb : Exchange
                 {
                     tickers = this.safeList(responses, i, new List<object>() {});
                 }
-                for (int j = 0; j < (tickers).Count; j++)
+                for (int j = 0; j < ((tickers)?.Count ?? 0); j++)
                 {
                     IDictionary<string, object> entry = ((IDictionary<string, object>)tickers[j]);
                     string marketId = this.safeString(entry, "market", expectedMarketId);
@@ -632,7 +632,7 @@ public partial class bithumb : Exchange
             if ((symbols != null))
             {
                 Dictionary<string, object> requiredQuotes = new Dictionary<string, object>() {};
-                for (int i = 0; i < (symbols).Count; i++)
+                for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
                 {
                     string symbol = ((string)symbols[i]);
                     Dictionary<string, object> market = this.market(symbol);
@@ -650,13 +650,13 @@ public partial class bithumb : Exchange
                 }
             }
             List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>();
-            for (int i = 0; i < (quotes).Count; i++)
+            for (int i = 0; i < ((quotes)?.Count ?? 0); i++)
             {
                 request["quoteId"] = quotes[i];
                 promises.Add(this.publicGetPublicTickerALLQuoteId(this.extend(request, paramsGeneration)));
             }
             List<object> responses = new List<object>(await Task.WhenAll(promises));
-            for (int i = 0; i < (quotes).Count; i++)
+            for (int i = 0; i < ((quotes)?.Count ?? 0); i++)
             {
                 string quote = ((string)quotes[i]);
                 IDictionary<string, object> response = this.safeDict(responses, i);
@@ -1193,14 +1193,14 @@ public partial class bithumb : Exchange
         {
             throw new BadRequest((this.id + " createOrders is only supported for the generation 2 API"));
         }
-        Int64 ordersCount = (orders).Count;
+        Int64 ordersCount = ((orders)?.Count ?? 0);
         if ((ordersCount == 0L))
         {
             throw new ArgumentsRequired((this.id + " createOrders() requires a non-empty orders array"));
         }
         List<object> ordersRequests = new List<object>();
         List<object> orderSymbols = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -2988,7 +2988,7 @@ public partial class bithumb : Exchange
             if ((value != null))
             {
                 string encodedKey = (this.encodeURIComponent(key) + "[]");
-                for (int j = 0; j < (value).Count; j++)
+                for (int j = 0; j < ((value)?.Count ?? 0); j++)
                 {
                     object item = value[j];
                     string valueString = this.safeString(value, j);

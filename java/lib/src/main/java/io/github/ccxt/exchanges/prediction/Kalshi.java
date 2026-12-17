@@ -55,10 +55,10 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
         Long queriesLength = Long.valueOf((long) (queries).size());
@@ -1052,7 +1052,7 @@ public class Kalshi extends KalshiApi {
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1066,8 +1066,7 @@ public class Kalshi extends KalshiApi {
         if (((periodMin) == null)) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            Map<String, Object> timeframes = this.extend(new HashMap<String, Object>(), this.timeframes);
-            List<String> tfKeys = new ArrayList<String>((timeframes).keySet());
+            List<String> tfKeys = new ArrayList<String>((this.timeframes).keySet());
             String supported = String.join(", ", tfKeys);
             throw new BadRequest((((((this.id + " fetchOHLCV() does not support the ") + timeframe) + " timeframe (supported: ") + supported) + ")"));
         }
@@ -1213,7 +1212,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1309,7 +1308,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1482,7 +1481,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
@@ -1540,7 +1539,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of prediction settlement structures
      */
     public CompletableFuture<List<PredictionSettlement>> fetchSettlements(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementsCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionSettlement::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementsCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionSettlement ? (PredictionSettlement) _el : new PredictionSettlement(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchSettlementsCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1710,7 +1709,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1745,7 +1744,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1780,7 +1779,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -2113,7 +2112,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String outcome, Map<String, Object> parameters) {
@@ -2166,7 +2165,7 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} an array of event structures
      */
     public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchEventsCore(Map<String, Object> parameters) {
@@ -2259,10 +2258,10 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} raw kalshi event objects with nested markets
      */
     public CompletableFuture<List<Object>> fetchEventsByQuery(List<String> queries, Long limit, Map<String, Object> rest) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsByQueryCore(queries, limit, rest)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchEventsByQueryCore(queries, limit, rest));
     }
 
-    private Object fetchEventsByQueryCore(List<String> queries, Long limit, Map<String, Object> rest) {
+    private List<Object> fetchEventsByQueryCore(List<String> queries, Long limit, Map<String, Object> rest) {
         if (rest == null) { rest = new HashMap<String, Object>(); }
         Long pageSize = (((((limit) != null))) ? (limit) : (this.safeInteger(this.options, "searchSeriesLimit", 25L)));
         // free-text query -> kalshi's series search endpoint (elections web host, ranked server-side)
@@ -2323,10 +2322,10 @@ public class Kalshi extends KalshiApi {
      * @returns {object} the raw kalshi event object with nested markets
      */
     public CompletableFuture<Map<String, Object>> fetchRawEventByTicker(String ticker, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawEventByTickerCore(ticker, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawEventByTickerCore(ticker, parameters));
     }
 
-    private Object fetchRawEventByTickerCore(String ticker, Map<String, Object> parameters) {
+    private Map<String, Object> fetchRawEventByTickerCore(String ticker, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event_ticker", ticker);
@@ -2350,10 +2349,10 @@ public class Kalshi extends KalshiApi {
      * @returns {string[]} deduplicated series tickers
      */
     public CompletableFuture<List<String>> resolveEventSeriesTickers(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.resolveEventSeriesTickersCore(parameters)).thenApply(res -> (List<String>) res);
+        return BaseExchange.supplyAsync(() -> this.resolveEventSeriesTickersCore(parameters));
     }
 
-    private Object resolveEventSeriesTickersCore(Map<String, Object> parameters) {
+    private List<String> resolveEventSeriesTickersCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<String> collected = (List<String>) (Object) (new ArrayList<Object>());
         // tags / category -> documented /series listing
@@ -2422,10 +2421,10 @@ public class Kalshi extends KalshiApi {
      * @returns {object[]} raw kalshi event objects with nested markets
      */
     public CompletableFuture<List<Object>> fetchSeriesEvents(List<String> seriesTickers, String status, Long limit, Map<String, Object> rest) {
-        return BaseExchange.supplyAsync(() -> this.fetchSeriesEventsCore(seriesTickers, status, limit, rest)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSeriesEventsCore(seriesTickers, status, limit, rest));
     }
 
-    private Object fetchSeriesEventsCore(List<String> seriesTickers, String status, Long limit, Map<String, Object> rest) {
+    private List<Object> fetchSeriesEventsCore(List<String> seriesTickers, String status, Long limit, Map<String, Object> rest) {
         if (rest == null) { rest = new HashMap<String, Object>(); }
         List<Object> rawEvents = new ArrayList<Object>();
         Long seriesTickersLength = Long.valueOf((long) (seriesTickers).size());

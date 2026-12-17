@@ -50,7 +50,7 @@ public partial class backpack : Exchange
         //     ]
         //
         Dictionary<string, object> currencies = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             Dictionary<string, object> currency = this.parseCurrency(this.safeDict(response, i, new Dictionary<string, object>() {}));
             if ((!((stock == true)) || ((this.safeString(currency, "type") == "stock"))))
@@ -158,7 +158,7 @@ public partial class backpack : Exchange
         Dictionary<string, object> securityById = this.indexBy(securities, "asset");
         List<object> markets = new List<object>();
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawMarket = this.safeDict(response, i, new Dictionary<string, object>() {});
             string rawType = this.safeString(rawMarket, "marketType", "");
@@ -185,7 +185,7 @@ public partial class backpack : Exchange
         }
         if (includeRfq)
         {
-            for (int i = 0; i < (securities).Count; i++)
+            for (int i = 0; i < ((securities)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> security = ((IDictionary<string, object>)securities[i]);
                 string assetId = this.safeString(security, "asset");
@@ -879,7 +879,7 @@ public partial class backpack : Exchange
     public virtual List<object> filterStockStructures(IList<object> entries)
     {
         List<object> result = new List<object>();
-        for (int i = 0; i < (entries).Count; i++)
+        for (int i = 0; i < ((entries)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(entries[i], "symbol");
             IDictionary<string, object> market = this.safeDict(this.markets, symbol);
@@ -923,7 +923,7 @@ public partial class backpack : Exchange
         Int64? symbolsLength = 0L;
         if ((symbols != null))
         {
-            symbolsLength = (symbols).Count;
+            symbolsLength = ((symbols)?.Count ?? 0);
         }
         if ((this.markets == null))
         {
@@ -938,7 +938,7 @@ public partial class backpack : Exchange
         bool? hasStockSymbol = false;
         if ((symbols != null))
         {
-            for (int i = 0; i < (symbolsResolved).Count; i++)
+            for (int i = 0; i < ((symbolsResolved)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i));
                 if (((market != null && market.ContainsKey("stock") ? market["stock"] : null) is true))
@@ -970,7 +970,7 @@ public partial class backpack : Exchange
             externalResponseById = this.indexBy(externalResponse, "symbol");
         }
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbolsResolved).Count; i++)
+        for (int i = 0; i < ((symbolsResolved)?.Count ?? 0); i++)
         {
             string marketSymbol = ((string)symbolsResolved[i]);
             Dictionary<string, object> market = this.market(marketSymbol);
@@ -1344,7 +1344,7 @@ public partial class backpack : Exchange
         //
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>();
         List<object> rawRates = response;
-        for (int i = 0; i < (rawRates).Count; i++)
+        for (int i = 0; i < ((rawRates)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rate = ((IDictionary<string, object>)rawRates[i]);
             string datetime = this.safeString(rate, "intervalEndTimestamp");
@@ -1468,7 +1468,7 @@ public partial class backpack : Exchange
                 rfqTrades = ccxt.BaseExchange.ToTradeList(this.filterStockStructures(ccxt.BaseExchange.FromTradeList(rfqTrades)));
             }
             List<object> filtered = new List<object>();
-            for (int i = 0; i < (rfqTrades).Count; i++)
+            for (int i = 0; i < ((rfqTrades)?.Count ?? 0); i++)
             {
                 Int64? timestamp = (rfqTrades[i]).timestamp;
                 if ((((until == null)) || ((((timestamp != null)) && ((timestamp <= until))))))
@@ -2199,7 +2199,7 @@ public partial class backpack : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -2401,7 +2401,7 @@ public partial class backpack : Exchange
         {
             Dictionary<string, object> venueParams = this.omit(accountParams, new List<object>() { "rfqId", "deferredSettlement" });
             List<object> venueOrders = await this.privateGetApiV1Orders(this.extend(request, venueParams));
-            for (int i = 0; i < (venueOrders).Count; i++)
+            for (int i = 0; i < ((venueOrders)?.Count ?? 0); i++)
             {
                 response.Add(venueOrders[i]);
             }
@@ -2409,7 +2409,7 @@ public partial class backpack : Exchange
         if ((rfq || ((stock && ((market == null))))))
         {
             List<object> rfqOrders = await this.privateGetApiV1Rfqs(this.extend(request, this.omit(accountParams, "marketType")));
-            for (int j = 0; j < (rfqOrders).Count; j++)
+            for (int j = 0; j < ((rfqOrders)?.Count ?? 0); j++)
             {
                 response.Add(rfqOrders[j]);
             }
@@ -2451,7 +2451,7 @@ public partial class backpack : Exchange
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))
         {
             List<object> rfqResponse = await this.privateGetApiV1Rfqs(this.extend(query, new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "rfqId", id } }));
-            for (int i = 0; i < (rfqResponse).Count; i++)
+            for (int i = 0; i < ((rfqResponse)?.Count ?? 0); i++)
             {
                 ccxt.Order order = this.parseOrder(this.safeDict(rfqResponse, i, new Dictionary<string, object>() {}), market);
                 if ((order.id == id))
@@ -2502,7 +2502,7 @@ public partial class backpack : Exchange
             request["orderId"] = id;
         }
         List<object> response = await this.requestOrderHistory(rfq, this.extend(query, request));
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             ccxt.Order order = this.parseOrder(this.safeDict(response, i, new Dictionary<string, object>() {}), market);
             if ((order.id == id))
@@ -2656,7 +2656,7 @@ public partial class backpack : Exchange
         {
             Dictionary<string, object> venueParams = this.omit(accountParams, new List<object>() { "rfqId", "status", "side", "deferredSettlement" });
             List<object> venueOrders = await this.privateGetWapiV1HistoryOrders(this.extend(request, venueParams));
-            for (int i = 0; i < (venueOrders).Count; i++)
+            for (int i = 0; i < ((venueOrders)?.Count ?? 0); i++)
             {
                 response.Add(venueOrders[i]);
             }
@@ -2664,7 +2664,7 @@ public partial class backpack : Exchange
         if ((rfq || ((stock && ((market == null))))))
         {
             List<object> rfqOrders = await this.privateGetWapiV1HistoryRfq(this.extend(request, this.omit(accountParams, "marketType")));
-            for (int j = 0; j < (rfqOrders).Count; j++)
+            for (int j = 0; j < ((rfqOrders)?.Count ?? 0); j++)
             {
                 response.Add(rfqOrders[j]);
             }
@@ -3039,7 +3039,7 @@ public partial class backpack : Exchange
     public virtual string generateBatchPayload(IList<object> parameters, string ts, string recvWindow, string instruction)
     {
         string payload = "";
-        Int64 paramsLength = (parameters).Count;
+        Int64 paramsLength = ((parameters)?.Count ?? 0);
         for (int i = 0; i < ((int)paramsLength); i++)
         {
             IDictionary<string, object> order = this.safeDict(parameters, i, new Dictionary<string, object>() {});

@@ -10,7 +10,6 @@ import io.github.ccxt.Client;
 import io.github.ccxt.types.OrderBook;
 import io.github.ccxt.types.Trade;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,7 +102,7 @@ public class Coincheck extends io.github.ccxt.exchanges.Coincheck {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -143,8 +142,7 @@ public class Coincheck extends io.github.ccxt.exchanges.Coincheck {
         //
         List<Object> first = (List<Object>) (Object) (this.safeList(message, 0L, new ArrayList<Object>()));
         String symbol = this.safeString(this.market(this.safeString(first, 2L)), "symbol", "");
-        Map<String, Object> tradesBySymbol = this.extend(new HashMap<String, Object>(), this.trades);
-        if (!((((tradesBySymbol) != null && (tradesBySymbol).containsKey(symbol))))) {
+        if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }

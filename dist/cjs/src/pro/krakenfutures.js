@@ -937,9 +937,8 @@ class krakenfutures extends krakenfutures$1["default"] {
         // no longer open on the venue - it filled or was cancelled while we were
         // disconnected. the snapshot does not say which, so mark it canceled
         // instead of leaving it open in the cache forever
-        const cachedRows = this.toArray(cachedOrders);
-        const ordersBySymbol = this.indexBy(cachedRows, 'symbol');
-        const cachedSymbols = Object.keys(ordersBySymbol);
+        const cachedHashmap = cachedOrders.hashmap;
+        const cachedSymbols = Object.keys(cachedHashmap);
         for (let i = 0; i < cachedSymbols.length; i++) {
             const cachedSymbol = cachedSymbols[i];
             const ordersById = this.safeDict(cachedOrders.hashmap, cachedSymbol, {});

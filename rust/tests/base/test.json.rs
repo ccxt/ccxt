@@ -9,10 +9,10 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testJson() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
-    let mut obj = Value::Map(indexmap::IndexMap::from([("k".to_string(), Value::Str("v".into()))]));
-    let mut objJson = exchange.json(obj.clone());
-    assert!((objJson == Value::Str("{\"k\":\"v\"}".into())));
-    let mut list = vec![Value::Int(1i64), Value::Int(2i64)];
-    let mut listJson = exchange.json(Value::Array(list.clone()));
-    assert!((listJson == Value::Str("[1,2]".into())));
+    let obj = std::sync::Arc::new(indexmap::IndexMap::from([("k".to_string(), Value::Str("v".into()))]));
+    let objJson = exchange.json(&obj);
+    assert!((objJson.as_str() == Some("{\"k\":\"v\"}")));
+    let list = std::sync::Arc::new(vec![Value::Int(1i64), Value::Int(2i64)]);
+    let listJson = exchange.json(&list);
+    assert!((listJson.as_str() == Some("[1,2]")));
 }

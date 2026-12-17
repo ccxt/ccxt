@@ -487,7 +487,7 @@ public partial class poloniex : ccxt.poloniex
         List<object> messageHashes = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 messageHashes.Add(((name + "::") + ((string)symbolsNormalized[i])));
             }
@@ -537,7 +537,7 @@ public partial class poloniex : ccxt.poloniex
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
         string name = "trades";
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             messageHashes.Add(((("unsubscribe:" + name) + "::") + ((string)symbolsNormalized[i])));
         }
@@ -1166,7 +1166,7 @@ public partial class poloniex : ccxt.poloniex
             }
         }
         List<object> messageHashes = this.findMessageHashes(client, "ticker::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));

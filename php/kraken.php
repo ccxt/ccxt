@@ -1973,7 +1973,7 @@ class kraken extends Exchange {
         return $this->safe_market($id);
     }
 
-    public function resolve_market_by_altname_or_id(?string $marketId, ?array $market = null): array {
+    public function resolve_market_by_altname_or_id(?string $marketId, ?array $market = null): ?array {
         $foundMarket = $this->find_market_by_altname_or_id($marketId);
         if ($foundMarket !== null) {
             return $foundMarket;
@@ -1985,7 +1985,7 @@ class kraken extends Exchange {
         return $market;
     }
 
-    public function get_delisted_market_by_id(?string $id): array {
+    public function get_delisted_market_by_id(?string $id): ?array {
         if ($id === null) {
             return null;
         }
@@ -2227,7 +2227,7 @@ class kraken extends Exchange {
         }
         $flags = $this->safe_string($orderOmitted, 'oflags', '');
         $isPostOnly = mb_strpos($flags, 'post') !== false;
-        $average = $this->safe_number($orderOmitted, 'price');
+        $average = $this->safe_string($orderOmitted, 'price');
         if ($marketResolved !== null) {
             $symbol = $this->safe_string($marketResolved, 'symbol');
             $feeCost = $this->safe_string($orderOmitted, 'fee');

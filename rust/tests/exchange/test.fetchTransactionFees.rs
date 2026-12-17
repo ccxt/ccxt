@@ -8,6 +8,7 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTransactionFees(mut exchange: Value, mut skippedProperties: Value) -> Value {
+pub async fn testFetchTransactionFees(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
     return Value::Null;
 }

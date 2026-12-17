@@ -632,7 +632,7 @@ class extended extends Exchange {
         return $this->parse_markets($data);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //       "name": "BTC-USD",

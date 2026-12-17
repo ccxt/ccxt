@@ -101,7 +101,7 @@ public partial class bitrue : ccxt.bitrue
         //     }]
         //
         this.balance["info"] = balances;
-        for (int i = 0; i < (balances).Count; i++)
+        for (int i = 0; i < ((balances)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(balances, i);
             string currencyId = this.safeString(balance, "a");
@@ -389,7 +389,7 @@ public partial class bitrue : ccxt.bitrue
     public virtual List<object> parseContractBidsAsks(IList<object> bidsAsks, string symbol)
     {
         List<object> result = new List<object>();
-        for (int i = 0; i < (bidsAsks).Count; i++)
+        for (int i = 0; i < ((bidsAsks)?.Count ?? 0); i++)
         {
             List<object> level = this.safeList(bidsAsks, i);
             double? price = this.safeNumber(level, 0);

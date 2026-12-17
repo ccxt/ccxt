@@ -674,7 +674,7 @@ class binance extends Exchange {
         );
     }
 
-    public function parse_topic_market(array $rawMarket, array $rawTopic): array {
+    public function parse_topic_market(array $rawMarket, array $rawTopic): ?array {
         /**
          * @ignore
          * parses one nested market of a market topic into the unified market shape, building its outcome tokens

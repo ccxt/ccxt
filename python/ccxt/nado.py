@@ -2890,7 +2890,7 @@ class nado(Exchange, ImplicitAPI):
         return self.parse_number(Precise.string_div(value, '1000000000000000000'))
 
     def create_order_nonce(self, recvWindow: Int) -> Str:
-        expires = sum(x for x in (self.milliseconds(), recvWindow) if isinstance(x, (int, float)))
+        expires = (self.milliseconds() + (recvWindow if isinstance(recvWindow, (int, float)) else 0))
         highBits = Precise.string_mul(self.number_to_string(expires), '1048576')
         # the exchange defines the nonce to be the recv time moved left by 20 bits
         # plus a random value on the low bits, otherwise two orders created
@@ -3086,7 +3086,7 @@ class nado(Exchange, ImplicitAPI):
         signature = self.ecdsa(hash, privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(sum(x for x in (27, signature['v']) if isinstance(x, (int, float)))).lower()
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0))).lower()
         return '0x' + self.pad_hex(r, 64) + self.pad_hex(s, 64) + v
 
     def remove_market_suffix(self, marketId: Str) -> Str:

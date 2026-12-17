@@ -8,9 +8,10 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testSignIn(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method = Value::Str("signIn".into());
-    if ((exchange.has().read(&method) != Value::Null) && (exchange.has().read(&method) != Value::Bool(false))) {
+pub async fn testSignIn(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "signIn";
+    if (!matches!(&exchange.has().read(&Value::from(method)), Value::Null) && (exchange.has().read(&Value::from(method)) != Value::Bool(false))) {
         crate::live_dispatch::dispatch(&mut exchange, "sign_in", vec![]).await;
     }
     return Value::Bool(true);

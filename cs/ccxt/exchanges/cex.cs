@@ -510,7 +510,7 @@ public partial class cex : Exchange
             }
         }
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             if (!(((result != null && symbol != null && result.ContainsKey(symbol)))))

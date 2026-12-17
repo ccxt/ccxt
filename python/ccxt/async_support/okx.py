@@ -4725,13 +4725,11 @@ class okx(Exchange, ImplicitAPI):
         return self.parse_order(self.safe_dict(data, 0, {}), market)
 
     def parse_ids(self, ids: Str | list[str]) -> Strings:
-        # *
-        # @ignore
-        # @method
-        # @name okx#parseIds
-        # @param {string[]|string} ids order ids
-        # @returns {string[]} list of order ids
-        #
+        """
+        @ignore
+        :param str[]|str ids: order ids
+        :returns str[]: list of order ids
+        """
         if (ids is not None) and isinstance(ids, str):
             return ids.split(',')
         else:
@@ -8288,12 +8286,11 @@ class okx(Exchange, ImplicitAPI):
         return self.parse_market_leverage_tiers(data, market)
 
     def parse_market_leverage_tiers(self, info: list, market: Market = None) -> list[LeverageTier]:
-        # *
-        # @ignore
-        # @method
-        # @param {object} info Exchange response for 1 market
-        # @param {object} market CCXT market
-        #
+        """
+        @ignore
+        :param dict info: Exchange response for 1 market
+        :param dict market: CCXT market
+        """
         #
         #    [
         #        {
@@ -8789,7 +8786,7 @@ class okx(Exchange, ImplicitAPI):
                 request['limit'] = maxLimit
             else:
                 windowDuration = effectiveLimit * self.parse_timeframe(unitPeriod.lower()) * 1000
-            windowEnd = self.parse_to_int(sum(x for x in (since, windowDuration) if isinstance(x, (int, float))))
+            windowEnd = self.parse_to_int((since + (windowDuration if isinstance(windowDuration, (int, float)) else 0)))
             end = windowEnd if (end is None) else self.parse_to_int(min(end, windowEnd))
         if end is not None:
             request['end'] = end

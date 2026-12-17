@@ -203,7 +203,7 @@ public partial class hyperliquid : Exchange
         }
         List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(rawPromises));
         List<object> result = new List<object>();
-        for (int i = 0; i < (promises).Count; i++)
+        for (int i = 0; i < ((promises)?.Count ?? 0); i++)
         {
             result = this.arrayConcat(result, this.safeList(promises, i, new List<object>() {}));
         }
@@ -242,7 +242,7 @@ public partial class hyperliquid : Exchange
         //     ]
         //
         Dictionary<string, object> perpDexesOffset = new Dictionary<string, object>() {};
-        Int64 dexesCount = (fetchDexes).Count;
+        Int64 dexesCount = ((fetchDexes)?.Count ?? 0);
         for (int i = 1; i < ((int)dexesCount); i++)
         {
             // builder-deployed perp dexs start at 110000
@@ -259,15 +259,15 @@ public partial class hyperliquid : Exchange
         Int64? userProvidedDexesLength = 0L;
         if ((dexesProvided != null))
         {
-            userProvidedDexesLength = (dexesProvided).Count;
-            for (int i = 0; i < (dexesProvided).Count; i++)
+            userProvidedDexesLength = ((dexesProvided)?.Count ?? 0);
+            for (int i = 0; i < ((dexesProvided)?.Count ?? 0); i++)
             {
                 fetchDexesList.Add(this.safeString(dexesProvided, i));
             }
         }
         if ((userProvidedDexesLength == 0L))
         {
-            Int64 fetchDexesLength = (fetchDexes).Count;
+            Int64 fetchDexesLength = ((fetchDexes)?.Count ?? 0);
             // index 0 is the null main dex, so the loop runs 1..maxLimit to load
             // exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
             // python transpiler collapses every for-loop bound to an exclusive
@@ -293,7 +293,7 @@ public partial class hyperliquid : Exchange
         List<object> promises = new List<object>(await Task.WhenAll(rawPromises));
         this.options["hip3TokensByName"] = new Dictionary<string, object>() {};
         List<object> markets = new List<object>();
-        for (int i = 0; i < (promises).Count; i++)
+        for (int i = 0; i < ((promises)?.Count ?? 0); i++)
         {
             string dexName = this.safeString(fetchDexesList, i);
             Int64? offset = this.safeInteger(perpDexesOffset, dexName);
@@ -778,7 +778,7 @@ public partial class hyperliquid : Exchange
         if ((balances != null))
         {
             Dictionary<string, object> spotBalances = new Dictionary<string, object>() { { "info", response } };
-            for (int i = 0; i < (balances).Count; i++)
+            for (int i = 0; i < ((balances)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> balance = this.safeDict(balances, i);
                 string unifiedCode = this.safeCurrencyCode(this.safeString(balance, "coin"));
@@ -904,7 +904,7 @@ public partial class hyperliquid : Exchange
         List<object> response = await this.requestTickerMarkets((hip3 == true), type, paramsHip3);
         // same response as under "fetchMarkets"
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tickerMarket = this.safeDict(response, i, new Dictionary<string, object>() {});
             IDictionary<string, object> info = this.safeDict(tickerMarket, "info", new Dictionary<string, object>() {});
@@ -995,7 +995,7 @@ public partial class hyperliquid : Exchange
             //
             List<object> predictedRows = this.infoList(await this.publicPostInfo(this.extend(new Dictionary<string, object>() { { "type", "predictedFundings" } }, paramsMethod)));
             List<object> predicted = new List<object>();
-            for (int i = 0; i < (predictedRows).Count; i++)
+            for (int i = 0; i < ((predictedRows)?.Count ?? 0); i++)
             {
                 List<object> coinEntry = this.safeList(predictedRows, i, new List<object>() {});
                 List<object> venues = this.safeList(coinEntry, 1, new List<object>() {});
@@ -2057,7 +2057,7 @@ public partial class hyperliquid : Exchange
         string defaultSlippage = this.safeString(this.options, "defaultSlippage");
         defaultSlippage = this.safeString(parameters, "slippage", defaultSlippage);
         bool? hasClientOrderId = false;
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         for (int i = 0; i < ((int)ordersLength); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
@@ -2402,7 +2402,7 @@ public partial class hyperliquid : Exchange
         if ((clientOrderIds != null))
         {
             cancelAction["type"] = "cancelByCloid";
-            for (int i = 0; i < (clientOrderIds).Count; i++)
+            for (int i = 0; i < ((clientOrderIds)?.Count ?? 0); i++)
             {
                 cancelReq.Add(new Dictionary<string, object>() { { "asset", baseId }, { "cloid", this.safeString(clientOrderIds, i) } });
             }
@@ -2410,7 +2410,7 @@ public partial class hyperliquid : Exchange
         else
         {
             cancelAction["type"] = "cancel";
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 object o = this.parseToNumeric(this.safeString(ids, i));
                 cancelReq.Add(new Dictionary<string, object>() { { "a", baseId }, { "o", o } });
@@ -2469,7 +2469,7 @@ public partial class hyperliquid : Exchange
         List<object> cancelReq = new List<object>();
         Dictionary<string, object> cancelAction = new Dictionary<string, object>() { { "type", "" }, { "cancels", new List<object>() {} } };
         bool? cancelByCloid = false;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string clientOrderId = this.safeString(order, "clientOrderId");
@@ -2589,7 +2589,7 @@ public partial class hyperliquid : Exchange
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         bool? hasClientOrderId = false;
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         for (int i = 0; i < ((int)ordersLength); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
@@ -2912,7 +2912,7 @@ public partial class hyperliquid : Exchange
         //     ]
         //
         List<ccxt.FundingRateHistory> result = new List<ccxt.FundingRateHistory>();
-        for (int i = 0; i < (fundings).Count; i++)
+        for (int i = 0; i < ((fundings)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(fundings, i);
             Int64? timestamp = this.safeInteger(entry, "time");
@@ -2989,7 +2989,7 @@ public partial class hyperliquid : Exchange
         //     ]
         //
         List<object> orderWithStatus = new List<object>();
-        for (int i = 0; i < (rawOrders).Count; i++)
+        for (int i = 0; i < ((rawOrders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(rawOrders, i);
             Dictionary<string, object> extendOrder = new Dictionary<string, object>() {};
@@ -3128,7 +3128,7 @@ public partial class hyperliquid : Exchange
         // so a canceled order appears twice: once as 'open' and once as 'canceled'.
         // Deduplicate by oid, keeping the entry with the most recent statusTimestamp.
         Dictionary<string, object> deduplicatedByOid = new Dictionary<string, object>() {};
-        for (int i = 0; i < (historicalOrders).Count; i++)
+        for (int i = 0; i < ((historicalOrders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = ((IDictionary<string, object>)historicalOrders[i]);
             IDictionary<string, object> entry = this.safeDict(rawOrder, "order", rawOrder);
@@ -3519,7 +3519,7 @@ public partial class hyperliquid : Exchange
             //     ]
             //
             List<object> twapFills = new List<object>();
-            for (int i = 0; i < (myFills).Count; i++)
+            for (int i = 0; i < ((myFills)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> twapFill = this.safeDict(myFills, i, new Dictionary<string, object>() {});
                 IDictionary<string, object> fill = this.safeDict(twapFill, "fill", new Dictionary<string, object>() {});
@@ -3652,7 +3652,7 @@ public partial class hyperliquid : Exchange
         //
         List<object> fills = new List<object>();
         string user = this.safeStringLower(request, "user");
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> fill = this.safeDict(response, i, new Dictionary<string, object>() {});
             IDictionary<string, object> liquidation = this.safeDict(fill, "liquidation", new Dictionary<string, object>() {});
@@ -3712,7 +3712,7 @@ public partial class hyperliquid : Exchange
         {
             return null;
         }
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             return null;
@@ -4005,7 +4005,7 @@ public partial class hyperliquid : Exchange
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         Dictionary<string, object> tiers = new Dictionary<string, object>() {};
         for (int i = 0; i < (universe).Count; i++)
@@ -4760,7 +4760,7 @@ public partial class hyperliquid : Exchange
             return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(filtered, null, since, limit));
         }
         List<object> deposits = new List<object>();
-        for (int i = 0; i < (records).Count; i++)
+        for (int i = 0; i < ((records)?.Count ?? 0); i++)
         {
             IDictionary<string, object> record = ((IDictionary<string, object>)records[i]);
             if ((this.safeString(record, "type") == "vaultDeposit"))
@@ -4835,7 +4835,7 @@ public partial class hyperliquid : Exchange
             return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(filtered, null, since, limit));
         }
         List<object> withdrawals = new List<object>();
-        for (int i = 0; i < (records).Count; i++)
+        for (int i = 0; i < ((records)?.Count ?? 0); i++)
         {
             IDictionary<string, object> record = ((IDictionary<string, object>)records[i]);
             if ((this.safeString(record, "type") == "vaultWithdraw"))
@@ -5034,6 +5034,66 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> signature = this.signL1Action(action, (nonce ?? 0L));
         request["action"] = action;
         request["signature"] = signature;
+        Dictionary<string, object> response = await this.privatePostExchange(this.extend(request, parameters));
+        return response;
+    }
+
+    /**
+    * @method
+    * @name hyperliquid#setFundingPremiumFormulas
+    * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+    * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+    * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a response object
+    */
+    public async virtual Task<Dictionary<string, object>> setFundingPremiumFormulas(IDictionary<string, object> formulas, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        await this.loadMarkets();
+        Dictionary<string, object> formulaIds = new Dictionary<string, object>() { { "impactMid", "m" }, { "impactSpread", "s" }, { "m", "m" }, { "s", "s" } };
+        List<object> keys = new List<object>(formulas.Keys);
+        Dictionary<string, object> formulasByAsset = new Dictionary<string, object>() {};
+        for (int i = 0; i < (keys).Count; i++)
+        {
+            string key = ((string)keys[i]);
+            string formula = this.safeString(formulas, key, "");
+            string formulaId = this.safeString(formulaIds, formula);
+            if ((formulaId == null))
+            {
+                throw new BadRequest(((((this.id + " setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ") + formula) + " for ") + key));
+            }
+            IDictionary<string, object> market = this.safeDict(this.markets, key);
+            string asset = this.safeString(market, "baseName", key);
+            formulasByAsset[asset] = formulaId;
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        List<string> assets = this.sort(new List<object>(formulasByAsset.Keys));
+        Int64 assetsLength = ((assets)?.Count ?? 0);
+        if ((assetsLength == 0L))
+        {
+            throw new ArgumentsRequired((this.id + " setFundingPremiumFormulas() requires at least one asset in the formulas argument"));
+        }
+        List<object> sortedFormulas = new List<object>();
+        for (int i = 0; i < ((int)assetsLength); i++)
+        {
+            string asset = ((string)assets[i]);
+            sortedFormulas.Add(new List<object>() { asset, this.safeString(formulasByAsset, asset) });
+        }
+        Int64? nonce = this.incrementingNonce();
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "nonce", nonce } };
+        Dictionary<string, object> action = new Dictionary<string, object>() { { "type", "perpDeploy" }, { "setFundingPremiumFormulas", sortedFormulas } };
+        Dictionary<string, object> signature = this.signL1Action(action, (nonce ?? 0L));
+        request["action"] = action;
+        request["signature"] = signature;
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
         Dictionary<string, object> response = await this.privatePostExchange(this.extend(request, parameters));
         return response;
     }
@@ -5336,7 +5396,7 @@ public partial class hyperliquid : Exchange
         //
         List<object> rows = this.infoList(await this.publicPostInfo(this.extend(request, paramsPublicAddress)));
         List<object> result = new List<object>();
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             string item = this.safeString(rows, i);
             if ((item != null))
@@ -5540,7 +5600,7 @@ public partial class hyperliquid : Exchange
         // the response is null when the account has no sub-accounts
         List<object> rows = this.infoList(await this.publicPostInfo(this.extend(request, paramsPublicAddress)));
         List<ccxt.Account> result = new List<ccxt.Account>();
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             result.Add(new ccxt.Account(this.parseAccount(this.safeDict(rows, i, new Dictionary<string, object>() {}))));
         }
@@ -5587,7 +5647,7 @@ public partial class hyperliquid : Exchange
         //
         List<object> rows = this.infoList(await this.publicPostInfo(this.extend(request, parameters)));
         Dictionary<string, object> rates = new Dictionary<string, object>() {};
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             List<object> reserve = this.safeList(rows, i, new List<object>() {});
             IDictionary<string, object> reserveState = this.safeDict(reserve, 1, new Dictionary<string, object>() {});
@@ -5785,7 +5845,7 @@ public partial class hyperliquid : Exchange
     public virtual List<object> extractTypeFromDelta(IList<object> data)
     {
         List<object> records = new List<object>();
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             IDictionary<string, object> record = this.safeDict(data, i, new Dictionary<string, object>() {});
             IDictionary<string, object> delta = this.safeDict(record, "delta", new Dictionary<string, object>() {});

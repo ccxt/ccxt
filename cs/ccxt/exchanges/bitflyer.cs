@@ -77,7 +77,7 @@ public partial class bitflyer : Exchange
         List<object> markets = this.arrayConcat(jp_markets, us_markets);
         markets = this.arrayConcat(markets, eu_markets);
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string id = this.safeString(market, "product_code");
@@ -167,7 +167,7 @@ public partial class bitflyer : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i);
             string currencyId = this.safeString(balance, "currency_code");

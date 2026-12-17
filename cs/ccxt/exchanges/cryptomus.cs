@@ -120,7 +120,7 @@ public partial class cryptomus : Exchange
             string id = this.safeString(this.safeDict(chains, 0), "currency_code");
             string code = this.safeCurrencyCode(id);
             Dictionary<string, object> networks = new Dictionary<string, object>() {};
-            for (int j = 0; j < (chains).Count; j++)
+            for (int j = 0; j < ((chains)?.Count ?? 0); j++)
             {
                 IDictionary<string, object> networkEntry = this.safeDict(chains, j);
                 string networkId = this.safeString(networkEntry, "network_code");
@@ -329,7 +329,7 @@ public partial class cryptomus : Exchange
         //     }
         //
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", balance } };
-        for (int i = 0; i < (balance).Count; i++)
+        for (int i = 0; i < ((balance)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balanceEntry = this.safeDict(balance, i);
             string currencyId = this.safeString(balanceEntry, "ticker");
@@ -774,7 +774,7 @@ public partial class cryptomus : Exchange
         {
             return new ccxt.TradingFees(result);
         }
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", this.parseNumber(makerFee) }, { "taker", this.parseNumber(takerFee) }, { "percentage", true }, { "tierBased", true }, { "tiers", tiers } };
@@ -786,7 +786,7 @@ public partial class cryptomus : Exchange
     {
         List<object> takerFees = new List<object>();
         List<object> makerFees = new List<object>();
-        for (int i = 0; i < (feeTiers).Count; i++)
+        for (int i = 0; i < ((feeTiers)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(feeTiers, i);
             double? turnover = this.safeNumber(tier, "from_turnover");

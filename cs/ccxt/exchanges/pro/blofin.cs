@@ -116,7 +116,7 @@ public partial class blofin : ccxt.blofin
         {
             return;
         }
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawTrade = this.safeDict(data, i, new Dictionary<string, object>() {});
             ccxt.Trade trade = this.parseWsTrade(rawTrade);
@@ -314,7 +314,7 @@ public partial class blofin : ccxt.blofin
         IDictionary<string, object> arg = this.safeDict(message, "arg");
         string channelName = this.safeString(arg, "channel");
         List<object> data = this.safeList(message, "data");
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             ccxt.Ticker ticker = this.parseTicker(this.safeDict(data, i, new Dictionary<string, object>() {}));
             string symbol = (ticker.symbol is { Length: > 0 } _text6 ? _text6 : "");
@@ -353,7 +353,7 @@ public partial class blofin : ccxt.blofin
         string url = this.safeString(typeUrls, "public");
         List<object> messageHashes = new List<object>();
         List<object> args = new List<object>();
-        for (int i = 0; i < (symbolsList).Count; i++)
+        for (int i = 0; i < ((symbolsList)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsList[i]));
             messageHashes.Add(("bidask:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
@@ -377,7 +377,7 @@ public partial class blofin : ccxt.blofin
     public virtual void handleBidAsk(WebSocketClient client, IDictionary<string, object> message)
     {
         List<object> data = this.safeList(message, "data");
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             ccxt.Ticker ticker = this.parseWsBidAsk(this.safeDict(data, i, new Dictionary<string, object>() {}));
             Dictionary<string, object> _payload9 = ccxt.BaseExchange.FromTicker(ticker);
@@ -432,7 +432,7 @@ public partial class blofin : ccxt.blofin
     public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || (this.safeList(symbolsAndTimeframes, 0) == null)))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"));
@@ -484,7 +484,7 @@ public partial class blofin : ccxt.blofin
     public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"));
@@ -527,7 +527,7 @@ public partial class blofin : ccxt.blofin
             ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
         ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key27 && ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)?.TryGetValue(_key27, out var _item26) == true && _item26 is ccxt.pro.ArrayCacheByTimestamp _found28 ? _found28 : null);
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             List<object> candle = this.safeList(data, i, new List<object>() {});
             IList<object> parsed = this.parseOHLCV(candle, market);
@@ -673,7 +673,7 @@ public partial class blofin : ccxt.blofin
         IList<object> unifiedSymbols = this.marketSymbols(symbols, null, true);
         if ((unifiedSymbols != null))
         {
-            Int64 symbolsLength = (unifiedSymbols).Count;
+            Int64 symbolsLength = ((unifiedSymbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 requestedSymbols = unifiedSymbols;
@@ -728,7 +728,7 @@ public partial class blofin : ccxt.blofin
         string channelName = this.safeString(arg, "channel");
         List<object> data = this.safeList(message, "data");
         List<object> symbols = new List<object>();
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             ccxt.Order order = this.parseWsOrder(this.safeDict(data, i, new Dictionary<string, object>() {}));
             orders.append(ccxt.BaseExchange.FromOrder(order));
@@ -796,7 +796,7 @@ public partial class blofin : ccxt.blofin
         string channelName = this.safeString(arg, "channel");
         List<object> data = this.safeList(message, "data");
         List<object> newPositions = new List<object>();
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             Dictionary<string, object> position = this.parsePosition(this.safeDict(data, i, new Dictionary<string, object>() {}));
             newPositions.Add(position);
@@ -896,10 +896,10 @@ public partial class blofin : ccxt.blofin
         }
         List<object> rawSubscriptions = new List<object>();
         List<object> messageHashes = new List<object>();
-        Int64 symbolsLength = ((((symbols == null))) ? 0L : (symbols).Count);
+        Int64 symbolsLength = ((((symbols == null))) ? 0L : ((symbols)?.Count ?? 0));
         if ((((symbols != null)) && ((symbolsLength > 0L))))
         {
-            for (int i = 0; i < (symbols).Count; i++)
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
             {
                 string current = ((string)symbols[i]);
                 IDictionary<string, object> market = null;
@@ -972,7 +972,7 @@ public partial class blofin : ccxt.blofin
         }
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbols, i));
             string interval = "";

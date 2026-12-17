@@ -1533,9 +1533,9 @@ public partial class BaseExchange
         // in PHP:    1 == 1.0 is true, but 1 === 1.0 is false.
         if (((stringVersion).IndexOf(".") >= 0L))
         {
-            return Double.Parse(stringVersion, System.Globalization.CultureInfo.InvariantCulture);
+            return (double.TryParse(stringVersion, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double _parsed6) ? (double?)_parsed6 : null);
         }
-        return this.parseToInt(stringVersion);
+        return (Int64.TryParse(stringVersion, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out Int64 _parsed7) ? (Int64?)_parsed7 : null);
     }
 
     public virtual bool isRoundNumber(double? value)
@@ -1800,7 +1800,7 @@ public partial class BaseExchange
             return defaultValue;
         }
         // if marketType (e.g. 'option') does not exist in features
-        if (!(((marketType is string _name6 && this.features?.ContainsKey(_name6) == true))))
+        if (!(((marketType is string _name8 && this.features?.ContainsKey(_name8) == true))))
         {
             return defaultValue;
         }
@@ -1819,7 +1819,7 @@ public partial class BaseExchange
         }
         else
         {
-            if (!(((subType is string _name8 && methodsContainer?.ContainsKey(_name8) == true))))
+            if (!(((subType is string _name10 && methodsContainer?.ContainsKey(_name10) == true))))
             {
                 return defaultValue;
             }
@@ -1956,11 +1956,12 @@ public partial class BaseExchange
     public virtual Dictionary<string, object> safeCurrencyStructure(Dictionary<string, object> currency)
     {
         // derive data from networks: deposit, withdraw, active, fee, limits, precision
-        IDictionary<string, object> networks = this.safeDict(currency, "networks", new Dictionary<string, object>() {});
-        List<string> keys = new List<string>(networks.Keys);
-        Int64 length = (keys?.Count ?? 0);
-        if ((length != 0L))
+        // Skip dictionary checks and key enumeration when no networks were supplied.
+        if ((currency != null && currency.ContainsKey("networks")))
         {
+            IDictionary<string, object> networks = this.safeDict(currency, "networks", new Dictionary<string, object>() {});
+            List<string> keys = new List<string>(networks.Keys);
+            Int64 length = (keys?.Count ?? 0);
             for (int i = 0; i < ((int)length); i++)
             {
                 string key = keys[i];
@@ -2036,6 +2037,21 @@ public partial class BaseExchange
                 });
             }
         }
+        // Avoid building nested limits when the exchange already supplied them.
+        Dictionary<string, object> defaultLimits = null;
+        if (!(((currency != null && currency.ContainsKey("limits")))))
+        {
+            defaultLimits = new Dictionary<string, object>() {
+                { "deposit", new Dictionary<string, object>() {
+                    { "min", null },
+                    { "max", null }
+                } },
+                { "withdraw", new Dictionary<string, object>() {
+                    { "min", null },
+                    { "max", null }
+                } }
+            };
+        }
         return this.extend(new Dictionary<string, object>() {
             { "info", null },
             { "id", null },
@@ -2050,16 +2066,7 @@ public partial class BaseExchange
             { "fee", null },
             { "fees", new Dictionary<string, object>() {} },
             { "networks", new Dictionary<string, object>() {} },
-            { "limits", new Dictionary<string, object>() {
-                { "deposit", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null }
-                } },
-                { "withdraw", new Dictionary<string, object>() {
-                    { "min", null },
-                    { "max", null }
-                } }
-            } }
+            { "limits", defaultLimits }
         }, currency);
     }
 
@@ -2427,25 +2434,20 @@ public partial class BaseExchange
         bool shouldParseFees = (parseFee || parseFees);
         List<object> tradeFeeCopies = new List<object>();
         IList<object> trades = new List<object>() {};
-        bool isTriggerOrSLTpOrder = (((((this.safeString(orderDict, "triggerPrice") != null) || ((this.safeString(orderDict, "stopLossPrice") != null)))) || ((this.safeString(orderDict, "takeProfitPrice") != null))));
         if (((parseFilled || parseCost) || shouldParseFees))
         {
-            // const oldNumber = this.number;
-            // we parse trades as strings here!
-            // i don't think this is needed anymore
-            // (this as any).number = String;
-            IDictionary<string, object> firstTrade = this.safeDict(this.safeList(orderDict, "trades"), 0);
-            // parse trades if they haven't already been parsed
-            bool tradesAreParsed = (((((firstTrade != null)) && ((firstTrade != null && firstTrade.ContainsKey("info")))) && ((firstTrade != null && firstTrade.ContainsKey("id")))));
-            if (!(tradesAreParsed))
+            trades = this.safeList(orderDict, "trades", new List<object>() {});
+            // Skip trade parsing for orders with no fills.
+            Int64 rawTradesLength = (trades?.Count ?? 0);
+            if ((rawTradesLength > 0L))
             {
-                trades = ccxt.BaseExchange.FromTradeList(this.parseTrades(this.safeList(orderDict, "trades", new List<object>() {}), market));
+                IDictionary<string, object> firstTrade = this.safeDict(trades, 0);
+                bool tradesAreParsed = (((((firstTrade != null)) && ((firstTrade != null && firstTrade.ContainsKey("info")))) && ((firstTrade != null && firstTrade.ContainsKey("id")))));
+                if (!(tradesAreParsed))
+                {
+                    trades = ccxt.BaseExchange.FromTradeList(this.parseTrades(trades, market));
+                }
             }
-            else
-            {
-                trades = this.safeList(orderDict, "trades", new List<object>() {});
-            }
-            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             Int64 tradesLength = (trades?.Count ?? 0);
             if ((tradesLength > 0L))
             {
@@ -2529,7 +2531,13 @@ public partial class BaseExchange
                 }
             }
         }
-        if (shouldParseFees)
+        // Skip fee aggregation when neither the order nor its trades report fees.
+        Int64 tradeFeeCount = (tradeFeeCopies?.Count ?? 0);
+        if (((parseFee && parseFees) && ((tradeFeeCount == 0L))))
+        {
+            orderDict["fees"] = new List<object>() {};
+        }
+        else if (shouldParseFees)
         {
             List<object> fees = this.arrayConcat(this.safeList(orderDict, "fees", new List<object>() {}), tradeFeeCopies);
             List<object> reducedFees = fees;
@@ -2591,62 +2599,27 @@ public partial class BaseExchange
                 remaining = "0";
             }
         }
-        // ensure that the average field is calculated correctly
-        bool? inverse = this.safeBool(market, "inverse", false);
-        string contractSize = this.numberToString(this.safeValue(market, "contractSize", 1));
-        // inverse
-        // price = filled * contract size / cost
-        //
-        // linear
-        // price = cost / (filled * contract size)
-        if ((average == null))
+        // Defer market lookups and decimal math until we need to derive average or cost.
+        bool calculateAverage = (((((average == null)) && ((filled != null))) && ((cost != null))) && Precise.stringGt(filled, "0"));
+        bool calculateCost = ((parseCost && ((filled != null))) && (((((average != null)) || ((price != null))) || calculateAverage)));
+        if ((calculateAverage || calculateCost))
         {
-            if (((((filled != null)) && ((cost != null))) && Precise.stringGt(filled, "0")))
-            {
-                string filledTimesContractSize = Precise.stringMul(filled, contractSize);
-                if ((inverse == true))
-                {
-                    average = Precise.stringDiv(filledTimesContractSize, cost);
-                }
-                else
-                {
-                    average = Precise.stringDiv(cost, filledTimesContractSize);
-                }
-            }
-        }
-        // similarly
-        // inverse
-        // cost = filled * contract size / price
-        //
-        // linear
-        // cost = filled * contract size * price
-        bool costPriceExists = (((average != null)) || ((price != null)));
-        if (((parseCost && ((filled != null))) && costPriceExists))
-        {
-            string multiplyPrice = null;
-            if ((average == null))
-            {
-                multiplyPrice = price;
-            }
-            else
-            {
-                multiplyPrice = average;
-            }
-            // contract trading
+            bool? inverse = this.safeBool(market, "inverse", false);
+            string contractSize = this.numberToString(this.safeValue(market, "contractSize", 1));
             string filledTimesContractSize = Precise.stringMul(filled, contractSize);
-            if ((inverse == true))
+            if (calculateAverage)
             {
-                cost = Precise.stringDiv(filledTimesContractSize, multiplyPrice);
+                average = ((((inverse == true))) ? Precise.stringDiv(filledTimesContractSize, cost) : Precise.stringDiv(cost, filledTimesContractSize));
             }
-            else
+            if ((parseCost && ((((average != null)) || ((price != null))))))
             {
-                cost = Precise.stringMul(filledTimesContractSize, multiplyPrice);
+                string multiplyPrice = ((((average == null))) ? price : average);
+                cost = ((((inverse == true))) ? Precise.stringDiv(filledTimesContractSize, multiplyPrice) : Precise.stringMul(filledTimesContractSize, multiplyPrice));
             }
         }
         // support for market orders
         string orderType = this.safeString(orderDict, "type");
-        bool emptyPrice = (((price == null)) || Precise.stringEquals(price, "0"));
-        if ((emptyPrice && ((orderType == "market"))))
+        if ((((orderType == "market")) && ((((price == null)) || Precise.stringEquals(price, "0")))))
         {
             price = average;
         }
@@ -2683,10 +2656,11 @@ public partial class BaseExchange
         string timeInForce = this.safeString(orderDict, "timeInForce");
         bool? requestedPostOnly = this.safeBool(orderDict, "postOnly");
         bool? postOnly = requestedPostOnly;
-        // timeInForceHandling
+        // Only look up trigger prices for market orders missing timeInForce.
         if ((timeInForce == null))
         {
-            if ((!(isTriggerOrSLTpOrder) && ((this.safeString(orderDict, "type") == "market"))))
+            if ((((((orderType == "market")) && ((this.safeString(orderDict, "triggerPrice") == null))) && ((this.safeString(orderDict, "stopLossPrice") == null))) &&
+                ((this.safeString(orderDict, "takeProfitPrice") == null))))
             {
                 timeInForce = "IOC";
             }
@@ -2716,7 +2690,7 @@ public partial class BaseExchange
             { "timestamp", timestamp },
             { "datetime", datetime },
             { "symbol", symbol },
-            { "type", this.safeString(orderDict, "type") },
+            { "type", orderType },
             { "side", side },
             { "lastTradeTimestamp", lastTradeTimeTimestamp },
             { "lastUpdateTimestamp", lastUpdateTimestamp },
@@ -2768,9 +2742,9 @@ public partial class BaseExchange
             return new List<ccxt.Order>();
         }
         List<ccxt.Order> results = new List<ccxt.Order>();
-        if (orders is System.Collections.IList _list10)
+        if (orders is System.Collections.IList _list12)
         {
-            for (int i = 0; i < _list10.Count; i++)
+            for (int i = 0; i < _list12.Count; i++)
             {
                 ccxt.Order parsed = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}), market);
                 Dictionary<string, object> order = this.extend(ccxt.BaseExchange.FromOrder(parsed), parameters);
@@ -2894,27 +2868,39 @@ public partial class BaseExchange
         string amount = this.safeString(trade, "amount");
         string price = this.safeString(trade, "price");
         string cost = this.safeString(trade, "cost");
-        if ((cost == null))
+        // Avoid contract lookups and decimal math unless we can derive cost.
+        if (((((cost == null)) && ((price != null))) && ((amount != null))))
         {
-            // contract trading
             string contractSize = this.safeString(market, "contractSize");
-            string multiplyPrice = price;
-            if ((contractSize != null))
+            if ((contractSize == null))
+            {
+                cost = Precise.stringMul(price, amount);
+            }
+            else
             {
                 bool? inverse = this.safeBool(market, "inverse", false);
-                if ((inverse == true))
-                {
-                    multiplyPrice = Precise.stringDiv("1", price);
-                }
-                multiplyPrice = Precise.stringMul(multiplyPrice, contractSize);
+                string multiplyPrice = ((((inverse == true))) ? Precise.stringDiv("1", price) : price);
+                cost = Precise.stringMul(Precise.stringMul(multiplyPrice, contractSize), amount);
             }
-            cost = Precise.stringMul(multiplyPrice, amount);
         }
-        IList<object> _tuple11 = this.parsedFeeAndFees(((IDictionary<string, object>)trade));
-        IDictionary<string, object> resultFee = ((IDictionary<string, object>)_tuple11[0]);
-        IList<object> resultFees = ((IList<object>)_tuple11[1]);
-        ((IDictionary<string, object>)trade)["fee"] = resultFee;
-        ((IDictionary<string, object>)trade)["fees"] = resultFees;
+        // Bypass fee parsing for public trades without fee data.
+        if ((((this.safeDict(trade, "fee") == null)) && ((this.safeList(trade, "fees") == null))))
+        {
+            Dictionary<string, object> emptyFee = new Dictionary<string, object>() {
+                { "cost", null },
+                { "currency", null }
+            };
+            ((IDictionary<string, object>)trade)["fee"] = emptyFee;
+            ((IDictionary<string, object>)trade)["fees"] = new List<object>() {};
+        }
+        else
+        {
+            IList<object> _tuple13 = this.parsedFeeAndFees(((IDictionary<string, object>)trade));
+            IDictionary<string, object> resultFee = ((IDictionary<string, object>)_tuple13[0]);
+            IList<object> resultFees = ((IList<object>)_tuple13[1]);
+            ((IDictionary<string, object>)trade)["fee"] = resultFee;
+            ((IDictionary<string, object>)trade)["fees"] = resultFees;
+        }
         ((IDictionary<string, object>)trade)["amount"] = this.parseNumber(amount);
         ((IDictionary<string, object>)trade)["price"] = this.parseNumber(price);
         ((IDictionary<string, object>)trade)["cost"] = this.parseNumber(cost);
@@ -3185,7 +3171,8 @@ public partial class BaseExchange
         string vwap = this.safeString(ticker, "vwap");
         string baseVolume = this.safeString(ticker, "baseVolume");
         string quoteVolume = this.safeString(ticker, "quoteVolume");
-        if ((vwap == null))
+        // Skip decimal division when either volume is missing.
+        if (((((vwap == null)) && ((baseVolume != null))) && ((quoteVolume != null))))
         {
             vwap = Precise.stringDiv(this.omitZero(quoteVolume), baseVolume);
         }
@@ -3730,7 +3717,7 @@ public partial class BaseExchange
 
     public virtual IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
-        if (ohlcv is System.Collections.IList _list12)
+        if (ohlcv is System.Collections.IList _list14)
         {
             return new List<object>() { this.safeInteger(ohlcv, 0), this.safeNumber(ohlcv, 1), this.safeNumber(ohlcv, 2), this.safeNumber(ohlcv, 3), this.safeNumber(ohlcv, 4), this.safeNumber(ohlcv, 5) };
         }
@@ -3972,7 +3959,7 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = (((symbolsNormalized == null)) || ((symbolsLength == 0L)));
-        if (response is System.Collections.IList _list13)
+        if (response is System.Collections.IList _list15)
         {
             IList<object> tierRows = ((IList<object>)response);
             for (int i = 0; i < (tierRows?.Count ?? 0); i++)
@@ -4804,11 +4791,44 @@ public partial class BaseExchange
                 return objectsValue;
             }
         }
+        // Index large string filters once instead of scanning the values for every row.
+        Int64 rowsLength = (objectsValue?.Count ?? 0);
+        bool? useLookup = false;
+        Dictionary<string, object> lookup = new Dictionary<string, object>() {};
+        if ((((rowsLength >= 64L)) && ((values) is IList<object>)))
+        {
+            Int64 valuesLength = ((((IList<object>)values))?.Count ?? 0);
+            if ((valuesLength >= 16L))
+            {
+                useLookup = true;
+                IList<object> filters = (IList<object>)values;
+                for (int j = 0; j < (filters?.Count ?? 0); j++)
+                {
+                    object candidate = filters[j];
+                    if (!((candidate) is string))
+                    {
+                        useLookup = false;
+                        break;
+                    }
+                    // Prefix keys to avoid special object properties and numeric key coercion.
+                    lookup[(":" + ((string)candidate))] = true;
+                }
+            }
+        }
         List<object> results = new List<object>();
         for (int i = 0; i < (objectsValue?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = ((IDictionary<string, object>)objectsValue[i]);
-            if (this.inArray((item != null && key != null && item.ContainsKey(key) ? item[key] : null), values))
+            object fieldValue = (item != null && key != null && item.ContainsKey(key) ? item[key] : null);
+            if (((useLookup == true) && (((fieldValue) is string))))
+            {
+                string lookupKey = (":" + ((string)fieldValue));
+                if ((lookup != null && lookupKey != null && lookup.ContainsKey(lookupKey)))
+                {
+                    results.Add(item);
+                }
+            }
+            else if (this.inArray(fieldValue, values))
             {
                 results.Add(item);
             }
@@ -4991,7 +5011,7 @@ public partial class BaseExchange
         Int64 i_volume = 5L;
         Int64 i_count = 6L;
         Int64 tradesLength = (trades?.Count ?? 0);
-        Int64? oldest = (limit is Int64 _value14 ? (Int64?)Math.Min(tradesLength, _value14) : null);
+        Int64? oldest = (limit is Int64 _value16 ? (Int64?)Math.Min(tradesLength, _value16) : null);
         IDictionary<string, object> options = this.safeDict(this.options, "buildOHLCVC", new Dictionary<string, object>() {});
         bool? skipZeroPrices = this.safeBool(options, "skipZeroPrices", true);
         for (int i = 0; i < ((int)(oldest ?? 0L)); i++)
@@ -5055,7 +5075,7 @@ public partial class BaseExchange
                 prevCandle[((int)i_high)] = high;
                 prevCandle[((int)i_low)] = low;
                 prevCandle[((int)i_close)] = price;
-                prevCandle[((int)i_volume)] = this.sum(this.safeFloat(prevCandle, i_volume), (trade != null && trade.ContainsKey("amount") ? trade["amount"] : null));
+                prevCandle[((int)i_volume)] = this.sum(prevCandle[5], (trade != null && trade.ContainsKey("amount") ? trade["amount"] : null));
                 prevCandle[((int)i_count)] = this.sum(this.safeInteger(prevCandle, i_count), 1);
                 ohlcvs[((int)candle)] = prevCandle;
             }
@@ -5126,11 +5146,13 @@ public partial class BaseExchange
         {
             return (currency as Dictionary<string, object>);
         }
-        if (((((currencyId != null)) && ((this.currencies_by_id != null))) && ((currencyId is string _name15 && this.currencies_by_id?.ContainsKey(_name15) == true))))
+        // Read a cached currency once instead of checking membership and indexing twice.
+        if ((((currencyId != null)) && ((this.currencies_by_id != null))))
         {
-            if (((currencyId is string _name17 && this.currencies_by_id?.TryGetValue(_name17, out var _entry18) == true ? _entry18 : null) != null))
+            IDictionary<string, object> cached = this.safeDict(this.currencies_by_id, currencyId);
+            if ((cached != null))
             {
-                return ((currencyId is string _name19 && this.currencies_by_id?.TryGetValue(_name19, out var _entry20) == true ? _entry20 : null) as Dictionary<string, object>);
+                return ((Dictionary<string, object>)cached);
             }
         }
         string code = ((string)currencyId);
@@ -5274,7 +5296,7 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         ccxt.Balances balance = await this.FetchBalance(parameters);
-        return ((((string)part)) is string _key22 && (balance).balances?.TryGetValue(_key22, out var _item21) == true ? _item21 : default(ccxt.Balance));
+        return ((((string)part)) is string _key18 && (balance).balances?.TryGetValue(_key18, out var _item17) == true ? _item17 : default(ccxt.Balance));
     }
 
     public async virtual Task<ccxt.Balance> FetchFreeBalance(IDictionary<string, object> parameters = null)
@@ -5333,7 +5355,7 @@ public partial class BaseExchange
             throw new NotSupported((this.id + " fetchDepositWithdrawFee() is not supported yet"));
         }
         ccxt.DepositWithdrawFees fees = await this.FetchDepositWithdrawFees(new List<object>() { code }, parameters);
-        return ((code) is string _key24 && (fees).depositWithdrawFees?.TryGetValue(_key24, out var _item23) == true ? _item23 : default(ccxt.DepositWithdrawFee));
+        return ((code) is string _key20 && (fees).depositWithdrawFees?.TryGetValue(_key20, out var _item19) == true ? _item19 : default(ccxt.DepositWithdrawFee));
     }
 
     public virtual string getSupportedMapping(object key, Dictionary<string, object> mapping = null)
@@ -5343,7 +5365,7 @@ public partial class BaseExchange
         {
             throw new ArgumentsRequired((this.id + " getSupportedMapping() requires a key argument"));
         }
-        if ((key is string _name25 && mapping?.ContainsKey(_name25) == true))
+        if ((key is string _name21 && mapping?.ContainsKey(_name21) == true))
         {
             return this.safeString(mapping, key, key);
         }
@@ -5367,7 +5389,7 @@ public partial class BaseExchange
             throw new NotSupported((this.id + " fetchCrossBorrowRate() is not supported yet"));
         }
         ccxt.CrossBorrowRates borrowRates = await this.FetchCrossBorrowRates(parameters);
-        ccxt.CrossBorrowRate rate = ((code) is string _key28 && (borrowRates).crossBorrowRates?.TryGetValue(_key28, out var _item27) == true ? _item27 : default(ccxt.CrossBorrowRate));
+        ccxt.CrossBorrowRate rate = ((code) is string _key24 && (borrowRates).crossBorrowRates?.TryGetValue(_key24, out var _item23) == true ? _item23 : default(ccxt.CrossBorrowRate));
         if (EqualityComparer<ccxt.CrossBorrowRate>.Default.Equals(rate, default(ccxt.CrossBorrowRate)))
         {
             throw new ExchangeError(((this.id + " fetchCrossBorrowRate() could not find the borrow rate for currency code ") + code));
@@ -5385,7 +5407,7 @@ public partial class BaseExchange
             throw new NotSupported((this.id + " fetchIsolatedBorrowRate() is not supported yet"));
         }
         ccxt.IsolatedBorrowRates borrowRates = await this.FetchIsolatedBorrowRates(parameters);
-        ccxt.IsolatedBorrowRate rate = ((symbol) is string _key30 && (borrowRates).isolatedBorrowRates?.TryGetValue(_key30, out var _item29) == true ? _item29 : default(ccxt.IsolatedBorrowRate));
+        ccxt.IsolatedBorrowRate rate = ((symbol) is string _key26 && (borrowRates).isolatedBorrowRates?.TryGetValue(_key26, out var _item25) == true ? _item25 : default(ccxt.IsolatedBorrowRate));
         if (EqualityComparer<ccxt.IsolatedBorrowRate>.Default.Equals(rate, default(ccxt.IsolatedBorrowRate)))
         {
             throw new ExchangeError(((this.id + " fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ") + symbol));
@@ -5419,9 +5441,9 @@ public partial class BaseExchange
         else
         {
             // handle routed methods like "watchTrades > watchTradesForSymbols" (or "watchTicker > watchTickers")
-            IList<object> _tuple31 = this.handleParamString(parameters, "callerMethodName", methodName);
-            string callerMethodName = ((string)_tuple31[0]);
-            object paramsCallerMethodName = _tuple31[1];
+            IList<object> _tuple27 = this.handleParamString(parameters, "callerMethodName", methodName);
+            string callerMethodName = ((string)_tuple27[0]);
+            object paramsCallerMethodName = _tuple27[1];
             // check if exchange has properties for this method
             IDictionary<string, object> exchangeWideMethodOptions = this.safeDict(this.options, callerMethodName);
             if ((exchangeWideMethodOptions != null))
@@ -5446,9 +5468,9 @@ public partial class BaseExchange
     /* eslint-enable no-unused-vars */
     public virtual List<object> handleOptionAndParams2(object parameters, object methodName1, string? optionName1, string? optionName2, object defaultValue = null)
     {
-        IList<object> _tuple32 = this.handleOptionAndParams(parameters, methodName1, optionName1);
-        object value = _tuple32[0];
-        IDictionary<string, object> paramsOption1 = ((IDictionary<string, object>)_tuple32[1]);
+        IList<object> _tuple28 = this.handleOptionAndParams(parameters, methodName1, optionName1);
+        object value = _tuple28[0];
+        IDictionary<string, object> paramsOption1 = ((IDictionary<string, object>)_tuple28[1]);
         if ((value != null))
         {
             // omit optionName2 too from params
@@ -5463,18 +5485,18 @@ public partial class BaseExchange
     public virtual (string?, IDictionary<string, object>) handleOptionStringAndParams(object parameters, object methodName, string optionName, object defaultValue = null)
     {
         // handleOptionAndParams read as a string; the statically typed ports throw on another type
-        IList<object> _tuple33 = this.handleOptionAndParams(parameters, methodName, optionName, defaultValue);
-        object value = _tuple33[0];
-        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple33[1]);
+        IList<object> _tuple29 = this.handleOptionAndParams(parameters, methodName, optionName, defaultValue);
+        object value = _tuple29[0];
+        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple29[1]);
         return (this.checkOptionString(methodName, optionName, value), newParams);
     }
 
     /* eslint-enable no-unused-vars */
     public virtual (string?, IDictionary<string, object>) handleOptionStringAndParams2(object parameters, string? methodName, string? optionName1, string optionName2, string? defaultValue = null)
     {
-        IList<object> _tuple34 = this.handleOptionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue);
-        string value = ((string)_tuple34[0]);
-        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple34[1]);
+        IList<object> _tuple30 = this.handleOptionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue);
+        string value = ((string)_tuple30[0]);
+        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple30[1]);
         return (this.checkOptionString(methodName, optionName1, value), newParams);
     }
 
@@ -5482,18 +5504,18 @@ public partial class BaseExchange
     public virtual (bool?, IDictionary<string, object>) handleOptionBoolAndParams(object parameters, object methodName, string optionName, object defaultValue = null)
     {
         // handleOptionAndParams read as a boolean (see checkOptionBool)
-        IList<object> _tuple35 = this.handleOptionAndParams(parameters, methodName, optionName, defaultValue);
-        object value = _tuple35[0];
-        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple35[1]);
+        IList<object> _tuple31 = this.handleOptionAndParams(parameters, methodName, optionName, defaultValue);
+        object value = _tuple31[0];
+        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple31[1]);
         return (this.checkOptionBool(methodName, optionName, value), newParams);
     }
 
     /* eslint-enable no-unused-vars */
     public virtual (bool?, IDictionary<string, object>) handleOptionBoolAndParams2(object parameters, object methodName, string optionName1, string optionName2, object defaultValue = null)
     {
-        IList<object> _tuple36 = this.handleOptionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue);
-        bool? value = ((bool?)_tuple36[0]);
-        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple36[1]);
+        IList<object> _tuple32 = this.handleOptionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue);
+        bool? value = ((bool?)_tuple32[0]);
+        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple32[1]);
         return (this.checkOptionBool(methodName, optionName1, value), newParams);
     }
 
@@ -5501,25 +5523,25 @@ public partial class BaseExchange
     public virtual (Int64?, object) handleOptionIntegerAndParams(object parameters, object methodName, string optionName, object defaultValue = null)
     {
         // handleOptionAndParams read as an integer; the statically typed ports throw on another type
-        IList<object> _tuple37 = this.handleOptionAndParams(parameters, methodName, optionName, defaultValue);
-        object value = _tuple37[0];
-        object newParams = _tuple37[1];
+        IList<object> _tuple33 = this.handleOptionAndParams(parameters, methodName, optionName, defaultValue);
+        object value = _tuple33[0];
+        object newParams = _tuple33[1];
         return (this.checkOptionInteger(methodName, optionName, value), newParams);
     }
 
     /* eslint-enable no-unused-vars */
     public virtual (Int64?, object) handleOptionIntegerAndParams2(object parameters, object methodName, string optionName1, string optionName2, object defaultValue = null)
     {
-        IList<object> _tuple38 = this.handleOptionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue);
-        Int64? value = this.parseToInt(_tuple38[0]);
-        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple38[1]);
+        IList<object> _tuple34 = this.handleOptionAndParams2(parameters, methodName, optionName1, optionName2, defaultValue);
+        Int64? value = this.parseToInt(_tuple34[0]);
+        IDictionary<string, object> newParams = ((IDictionary<string, object>)_tuple34[1]);
         return (this.checkOptionInteger(methodName, optionName1, value), newParams);
     }
 
     public virtual object handleOption(object methodName, string optionName, object defaultValue = null)
     {
-        IList<object> _tuple39 = this.handleOptionAndParams(new Dictionary<string, object>() {}, methodName, optionName, defaultValue);
-        object value = _tuple39[0];
+        IList<object> _tuple35 = this.handleOptionAndParams(new Dictionary<string, object>() {}, methodName, optionName, defaultValue);
+        object value = _tuple35[0];
         return ((this.isEmptyString(value)) ? null : value);
     }
 
@@ -5963,11 +5985,11 @@ public partial class BaseExchange
         {
             List<ccxt.DepositAddress> depositAddressesList = await this.FetchDepositAddresses(new List<object>() { code }, parameters);
             Dictionary<string, ccxt.DepositAddress> depositAddresses = this.indexBy(depositAddressesList, "currency");
-            if (EqualityComparer<ccxt.DepositAddress>.Default.Equals((code != null && depositAddresses?.TryGetValue(code, out var _item40) == true ? _item40 : default(ccxt.DepositAddress)), default(ccxt.DepositAddress)))
+            if (EqualityComparer<ccxt.DepositAddress>.Default.Equals((code != null && depositAddresses?.TryGetValue(code, out var _item36) == true ? _item36 : default(ccxt.DepositAddress)), default(ccxt.DepositAddress)))
             {
                 throw new InvalidAddress((((this.id + " fetchDepositAddress() could not find a deposit address for ") + code) + ", make sure you have created a corresponding deposit address in your wallet on the exchange website"));
             }
-            return (code != null && depositAddresses?.TryGetValue(code, out var _item41) == true ? _item41 : default(ccxt.DepositAddress));
+            return (code != null && depositAddresses?.TryGetValue(code, out var _item37) == true ? _item37 : default(ccxt.DepositAddress));
         }
         else if ((((this.has != null && this.has.ContainsKey("fetchDepositAddressesByNetwork") ? this.has["fetchDepositAddressesByNetwork"] : null) != null) &&
             ((this.has != null && this.has.ContainsKey("fetchDepositAddressesByNetwork") ? this.has["fetchDepositAddressesByNetwork"] : null) is not false)))
@@ -5977,13 +5999,13 @@ public partial class BaseExchange
             ccxt.DepositAddresses addressStructures = await this.FetchDepositAddressesByNetwork(code, paramsOmitted);
             if ((network != null))
             {
-                return ((network) is string _key43 && (addressStructures).depositAddresses?.TryGetValue(_key43, out var _item42) == true ? _item42 : default(ccxt.DepositAddress));
+                return ((network) is string _key39 && (addressStructures).depositAddresses?.TryGetValue(_key39, out var _item38) == true ? _item38 : default(ccxt.DepositAddress));
             }
             else
             {
-                List<object> keys = ((addressStructures).depositAddresses is { } _keys44 ? new List<object>(_keys44.Keys) : new List<object>());
+                List<object> keys = ((addressStructures).depositAddresses is { } _keys40 ? new List<object>(_keys40.Keys) : new List<object>());
                 string key = ((string)keys[0]);
-                return ((key) is string _key46 && (addressStructures).depositAddresses?.TryGetValue(_key46, out var _item45) == true ? _item45 : default(ccxt.DepositAddress));
+                return ((key) is string _key42 && (addressStructures).depositAddresses?.TryGetValue(_key42, out var _item41) == true ? _item41 : default(ccxt.DepositAddress));
             }
         }
         else
@@ -6090,13 +6112,13 @@ public partial class BaseExchange
             throw new ExchangeError((this.id + " markets not loaded"));
         }
         IDictionary<string, List<object>> marketsById = this.markets_by_id;
-        if ((symbol is string _name47 && markets?.ContainsKey(_name47) == true))
+        if ((symbol is string _name43 && markets?.ContainsKey(_name43) == true))
         {
-            return ((symbol is string _name49 && markets?.TryGetValue(_name49, out var _entry50) == true ? _entry50 : null) as Dictionary<string, object>);
+            return ((symbol is string _name45 && markets?.TryGetValue(_name45, out var _entry46) == true ? _entry46 : null) as Dictionary<string, object>);
         }
-        else if ((((marketsById != null)) && ((symbol is string _name51 && marketsById?.ContainsKey(_name51) == true))))
+        else if ((((marketsById != null)) && ((symbol is string _name47 && marketsById?.ContainsKey(_name47) == true))))
         {
-            List<object> marketsList = (symbol is string _name53 && marketsById?.TryGetValue(_name53, out var _entry54) == true ? _entry54 : null);
+            List<object> marketsList = (symbol is string _name49 && marketsById?.TryGetValue(_name49, out var _entry50) == true ? _entry50 : null);
             string defaultType = this.safeString2(this.options, "defaultType", "defaultSubType", "spot");
             for (int i = 0; i < (marketsList?.Count ?? 0); i++)
             {
@@ -6220,7 +6242,7 @@ public partial class BaseExchange
             throw new ArgumentsRequired((this.id + " currencyToPrecision() requires a code argument"));
         }
         IDictionary<string, object> currency = ((IDictionary<string, object>)this.safeValue(this.currencies, code));
-        object precision = ("precision" is string _name55 && currency?.TryGetValue(_name55, out var _entry56) == true ? _entry56 : null);
+        object precision = ("precision" is string _name51 && currency?.TryGetValue(_name51, out var _entry52) == true ? _entry52 : null);
         if ((networkCode != null))
         {
             IDictionary<string, object> networks = this.safeDict(currency, "networks", new Dictionary<string, object>() {});
@@ -6378,7 +6400,7 @@ public partial class BaseExchange
                 throw new BadSymbol((this.id + " fetchMarketLeverageTiers() supports contract markets only"));
             }
             ccxt.LeverageTiers tiers = await this.FetchLeverageTiers(new List<object>() { symbol });
-            List<ccxt.LeverageTier> marketTiers = ((symbol) is string _key58 && (tiers).tiers?.TryGetValue(_key58, out var _item57) == true ? _item57 : default(List<ccxt.LeverageTier>));
+            List<ccxt.LeverageTier> marketTiers = ((symbol) is string _key54 && (tiers).tiers?.TryGetValue(_key54, out var _item53) == true ? _item53 : default(List<ccxt.LeverageTier>));
             return marketTiers;
         }
         else
@@ -6395,8 +6417,21 @@ public partial class BaseExchange
 
     public virtual string? safeCurrencyCode(object currencyId, IDictionary<string, object> currency = null)
     {
-        Dictionary<string, object> currencyResolved = this.safeCurrency(currencyId, currency);
-        return this.safeString(currencyResolved, "code");
+        // Code-only lookups do not need a full currency structure on a cache miss.
+        if ((currencyId == null))
+        {
+            return this.safeString(currency, "code");
+        }
+        if ((this.currencies_by_id != null))
+        {
+            IDictionary<string, object> cached = this.safeDict(this.currencies_by_id, currencyId);
+            if ((cached != null))
+            {
+                return this.safeString(cached, "code");
+            }
+        }
+        string code = this.commonCurrencyCode((((string)currencyId)).ToUpper());
+        return ((((code == ""))) ? null : code);
     }
 
     public virtual List<T> filterBySymbolSinceLimit<T>(IList<T> array, string? symbol = null, Int64? since = null, Int64? limit = null, bool? tail = null)
@@ -6701,7 +6736,7 @@ public partial class BaseExchange
         * @returns {[string, object]} the trigger-direction value and omited params
         */
         string triggerDirection = this.safeString(parameters, "triggerDirection");
-        bool exchangeSpecificDefined = (((exchangeSpecificKey != null)) && ((exchangeSpecificKey is string _name59 && parameters?.ContainsKey(_name59) == true)));
+        bool exchangeSpecificDefined = (((exchangeSpecificKey != null)) && ((exchangeSpecificKey is string _name55 && parameters?.ContainsKey(_name55) == true)));
         IDictionary<string, object> paramsOmitted = ((((triggerDirection != null))) ? this.omit(parameters, "triggerDirection") : parameters);
         // throw exception if:
         // A) if provided value is not unified (support old "up/down" strings too)
@@ -6887,7 +6922,7 @@ public partial class BaseExchange
                 throw new BadSymbol((this.id + " fetchFundingRate() supports contract markets only"));
             }
             ccxt.FundingRates rates = await this.FetchFundingRates(new List<object>() { symbolResolved }, parameters);
-            ccxt.FundingRate rate = ((symbolResolved) is string _key62 && (rates).fundingRates?.TryGetValue(_key62, out var _item61) == true ? _item61 : default(ccxt.FundingRate));
+            ccxt.FundingRate rate = ((symbolResolved) is string _key58 && (rates).fundingRates?.TryGetValue(_key58, out var _item57) == true ? _item57 : default(ccxt.FundingRate));
             if (EqualityComparer<ccxt.FundingRate>.Default.Equals(rate, default(ccxt.FundingRate)))
             {
                 throw new NullResponse(((this.id + " fetchFundingRate () returned no data for ") + symbolResolved));
@@ -6917,7 +6952,7 @@ public partial class BaseExchange
                 throw new BadSymbol((this.id + " fetchFundingInterval() supports contract markets only"));
             }
             ccxt.FundingRates rates = await this.FetchFundingIntervals(new List<object>() { symbolResolved }, parameters);
-            ccxt.FundingRate rate = ((symbolResolved) is string _key64 && (rates).fundingRates?.TryGetValue(_key64, out var _item63) == true ? _item63 : default(ccxt.FundingRate));
+            ccxt.FundingRate rate = ((symbolResolved) is string _key60 && (rates).fundingRates?.TryGetValue(_key60, out var _item59) == true ? _item59 : default(ccxt.FundingRate));
             if (EqualityComparer<ccxt.FundingRate>.Default.Equals(rate, default(ccxt.FundingRate)))
             {
                 throw new NullResponse(((this.id + " fetchFundingInterval() returned no data for ") + symbolResolved));
@@ -7053,8 +7088,8 @@ public partial class BaseExchange
         }
         IDictionary<string, object> markets = this.markets;
         IDictionary<string, List<object>> marketsById = this.markets_by_id;
-        if ((((((markets != null)) && ((account is string _name65 && markets?.ContainsKey(_name65) == true)))) ||
-            ((((marketsById != null)) && ((account is string _name67 && marketsById?.ContainsKey(_name67) == true))))))
+        if ((((((markets != null)) && ((account is string _name61 && markets?.ContainsKey(_name61) == true)))) ||
+            ((((marketsById != null)) && ((account is string _name63 && marketsById?.ContainsKey(_name63) == true))))))
         {
             Dictionary<string, object> market = this.market(((string)account));
             return this.safeString(market, "id", account);
@@ -7120,7 +7155,7 @@ public partial class BaseExchange
         * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
         */
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
-        if (response is System.Collections.IList _list69)
+        if (response is System.Collections.IList _list65)
         {
             IList<object> feeRows = ((IList<object>)response);
             for (int i = 0; i < (feeRows?.Count ?? 0); i++)
@@ -7323,9 +7358,9 @@ public partial class BaseExchange
         parameters ??= new Dictionary<string, object>();
         // the option wins, then the argument, then 1000; the default goes through the integer reader so every port gets an integer
         object maxEntriesPerRequestDefault = ((((maxEntriesPerRequest == null))) ? 1000 : maxEntriesPerRequest);
-        (Int64?, object) _tuple70 = this.handleOptionIntegerAndParams(parameters, method, "maxEntriesPerRequest", maxEntriesPerRequestDefault);
-        Int64? maxEntriesPerRequestResolved = _tuple70.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple70.Item2);
+        (Int64?, object) _tuple66 = this.handleOptionIntegerAndParams(parameters, method, "maxEntriesPerRequest", maxEntriesPerRequestDefault);
+        Int64? maxEntriesPerRequestResolved = _tuple66.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple66.Item2);
         return (maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest);
     }
 
@@ -7333,25 +7368,25 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         removeRepeated ??= true;
-        (Int64?, object) _tuple71 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", 10);
-        Int64? maxCallsPaginationCalls = _tuple71.Item1;
-        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple71.Item2);
-        (Int64?, object) _tuple72 = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", 3);
-        Int64? maxRetriesOption = _tuple72.Item1;
-        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple72.Item2);
-        (bool?, IDictionary<string, object>) _tuple73 = this.handleOptionBoolAndParams(paramsMaxRetries, method, "removeRepeated", removeRepeated);
-        bool? removeRepeatedOption = _tuple73.Item1;
-        IDictionary<string, object> paramsRemoveRepeated = _tuple73.Item2;
-        (string?, IDictionary<string, object>) _tuple74 = this.handleOptionStringAndParams(paramsRemoveRepeated, method, "paginationDirection", "backward");
-        string paginationDirection = _tuple74.Item1;
-        IDictionary<string, object> paramsPaginationDirection = _tuple74.Item2;
+        (Int64?, object) _tuple67 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", 10);
+        Int64? maxCallsPaginationCalls = _tuple67.Item1;
+        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple67.Item2);
+        (Int64?, object) _tuple68 = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", 3);
+        Int64? maxRetriesOption = _tuple68.Item1;
+        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple68.Item2);
+        (bool?, IDictionary<string, object>) _tuple69 = this.handleOptionBoolAndParams(paramsMaxRetries, method, "removeRepeated", removeRepeated);
+        bool? removeRepeatedOption = _tuple69.Item1;
+        IDictionary<string, object> paramsRemoveRepeated = _tuple69.Item2;
+        (string?, IDictionary<string, object>) _tuple70 = this.handleOptionStringAndParams(paramsRemoveRepeated, method, "paginationDirection", "backward");
+        string paginationDirection = _tuple70.Item1;
+        IDictionary<string, object> paramsPaginationDirection = _tuple70.Item2;
         Int64? paginationTimestamp = null;
         List<T> result = new List<T>();
         Int64? errors = 0L;
         Int64? until = this.safeIntegerN(paramsPaginationDirection, new List<object>() { "until", "untill", "till" });
-        (Int64?, IDictionary<string, object>) _tuple75 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationDirection);
-        Int64? maxEntriesPerRequestOption = _tuple75.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple75.Item2;
+        (Int64?, IDictionary<string, object>) _tuple71 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationDirection);
+        Int64? maxEntriesPerRequestOption = _tuple71.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple71.Item2;
         if (((paginationDirection == "forward")))
         {
             if ((since == null))
@@ -7467,9 +7502,9 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         Int64 maxRetries = 3L;
-        (Int64?, object) _tuple76 = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", maxRetries);
-        Int64? maxRetriesOption = _tuple76.Item1;
-        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple76.Item2);
+        (Int64?, object) _tuple72 = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", maxRetries);
+        Int64? maxRetriesOption = _tuple72.Item1;
+        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple72.Item2);
         Int64? errors = 0L;
         while ((errors <= maxRetriesOption))
         {
@@ -7504,13 +7539,13 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         Int64 maxCalls = 10L;
-        (Int64?, object) _tuple77 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", maxCalls);
-        Int64? maxCallsPaginationCalls = _tuple77.Item1;
-        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple77.Item2);
+        (Int64?, object) _tuple73 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", maxCalls);
+        Int64? maxCallsPaginationCalls = _tuple73.Item1;
+        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple73.Item2);
         Int64? maxCallsLimit = this.parseToInt(maxCallsPaginationCalls);
-        (Int64?, IDictionary<string, object>) _tuple78 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationCalls);
-        Int64? maxEntriesPerRequestOption = _tuple78.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple78.Item2;
+        (Int64?, IDictionary<string, object>) _tuple74 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationCalls);
+        Int64? maxEntriesPerRequestOption = _tuple74.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple74.Item2;
         // paginationDirection is only relevant to fetchPaginatedCallDynamic/Cursor; deterministic
         // pagination always walks forward internally, so strip it here to avoid leaking an
         // unrecognized param into the underlying exchange request (e.g. binance -1104 errors)
@@ -7534,12 +7569,12 @@ public partial class BaseExchange
             }
             else
             {
-                firstSince = (firstSince is Int64 _value79 && since is Int64 _value80 ? (Int64?)Math.Max(_value79, _value80) : null);
+                firstSince = (firstSince is Int64 _value75 && since is Int64 _value76 ? (Int64?)Math.Max(_value75, _value76) : null);
             }
         }
         else
         {
-            firstSince = (firstSince is Int64 _value81 ? (Int64?)Math.Max(_value81, 1241440531000L) : null);
+            firstSince = (firstSince is Int64 _value77 ? (Int64?)Math.Max(_value77, 1241440531000L) : null);
         }
         if ((until != null))
         {
@@ -7591,16 +7626,16 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         Int64 maxCalls = 10L;
-        (Int64?, object) _tuple82 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", maxCalls);
-        Int64? maxCallsPaginationCalls = _tuple82.Item1;
-        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple82.Item2);
+        (Int64?, object) _tuple78 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", maxCalls);
+        Int64? maxCallsPaginationCalls = _tuple78.Item1;
+        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple78.Item2);
         Int64 maxRetries = 3L;
-        (Int64?, object) _tuple83 = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", maxRetries);
-        Int64? maxRetriesOption = _tuple83.Item1;
-        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple83.Item2);
-        (Int64?, IDictionary<string, object>) _tuple84 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
-        Int64? maxEntriesPerRequestOption = _tuple84.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple84.Item2;
+        (Int64?, object) _tuple79 = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", maxRetries);
+        Int64? maxRetriesOption = _tuple79.Item1;
+        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple79.Item2);
+        (Int64?, IDictionary<string, object>) _tuple80 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
+        Int64? maxEntriesPerRequestOption = _tuple80.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple80.Item2;
         object cursorValue = null;
         Int64? errors = 0L;
         List<T> result = new List<T>();
@@ -7677,7 +7712,7 @@ public partial class BaseExchange
                         IDictionary<string, object> info = this.safeDict(entry, "info");
                         if ((cursorReceived != null))
                         {
-                            cursorValue = (cursorReceived is string _name85 && info?.TryGetValue(_name85, out var _entry86) == true ? _entry86 : null);
+                            cursorValue = (cursorReceived is string _name81 && info?.TryGetValue(_name81, out var _entry82) == true ? _entry82 : null);
                         }
                     }
                 }
@@ -7719,17 +7754,17 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         Int64 maxCalls = 10L;
-        (Int64?, object) _tuple87 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", maxCalls);
-        Int64? maxCallsPaginationCalls = _tuple87.Item1;
-        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple87.Item2);
+        (Int64?, object) _tuple83 = this.handleOptionIntegerAndParams(parameters, method, "paginationCalls", maxCalls);
+        Int64? maxCallsPaginationCalls = _tuple83.Item1;
+        IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)_tuple83.Item2);
         Int64? maxCallsLimit = this.parseToInt(maxCallsPaginationCalls);
         Int64 maxRetries = 3L;
-        (Int64?, object) _tuple88 = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", maxRetries);
-        Int64? maxRetriesOption = _tuple88.Item1;
-        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple88.Item2);
-        (Int64?, IDictionary<string, object>) _tuple89 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
-        Int64? maxEntriesPerRequestOption = _tuple89.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple89.Item2;
+        (Int64?, object) _tuple84 = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", maxRetries);
+        Int64? maxRetriesOption = _tuple84.Item1;
+        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple84.Item2);
+        (Int64?, IDictionary<string, object>) _tuple85 = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
+        Int64? maxEntriesPerRequestOption = _tuple85.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = _tuple85.Item2;
         Int64? errors = 0L;
         List<T> result = new List<T>();
         bool? shouldBreak = false;
@@ -7775,11 +7810,11 @@ public partial class BaseExchange
         T first = result != null && result.Count != 0 ? result[0] : default;
         if ((first != null))
         {
-            if ((first is IDictionary<string, object> _row90 ? _row90.ContainsKey("timestamp") : this.safeValue(first, "timestamp") != null))
+            if ((first is IDictionary<string, object> _row86 ? _row86.ContainsKey("timestamp") : this.safeValue(first, "timestamp") != null))
             {
                 return this.sortBy(result, "timestamp", true);
             }
-            if ((first is IDictionary<string, object> _row91 ? _row91.ContainsKey("id") : this.safeValue(first, "id") != null))
+            if ((first is IDictionary<string, object> _row87 ? _row87.ContainsKey("id") : this.safeValue(first, "id") != null))
             {
                 return this.sortBy(result, "id", true);
             }
@@ -7921,7 +7956,7 @@ public partial class BaseExchange
         //
         // the value of greeks is either a dict or a list
         //
-        if (greeks is System.Collections.IList _list92)
+        if (greeks is System.Collections.IList _list88)
         {
             return new ccxt.AllGreeks(this.parseAllGreeksList(((IList<object>)greeks), symbols, parameters));
         }
@@ -8073,9 +8108,9 @@ public partial class BaseExchange
             return null;
         }
         // parse YYMMDD to datetime string
-        string year = (((date) is string _ss93) ? _ss93.Substring(0, Math.Min(2, _ss93.Length)) : null);
-        string month = (((date) is string _ss94) ? _ss94.Substring(Math.Min(2, _ss94.Length), Math.Max(0, Math.Min(4, _ss94.Length) - Math.Min(2, _ss94.Length))) : null);
-        string day = (((date) is string _ss95) ? _ss95.Substring(Math.Min(4, _ss95.Length), Math.Max(0, Math.Min(6, _ss95.Length) - Math.Min(4, _ss95.Length))) : null);
+        string year = (((date) is string _ss89) ? _ss89.Substring(0, Math.Min(2, _ss89.Length)) : null);
+        string month = (((date) is string _ss90) ? _ss90.Substring(Math.Min(2, _ss90.Length), Math.Max(0, Math.Min(4, _ss90.Length) - Math.Min(2, _ss90.Length))) : null);
+        string day = (((date) is string _ss91) ? _ss91.Substring(Math.Min(4, _ss91.Length), Math.Max(0, Math.Min(6, _ss91.Length) - Math.Min(4, _ss91.Length))) : null);
         // the milliseconds are spelled out because every caller writes the result into
         // expiryDatetime, which types.ts documents in the ISO 8601 form with them
         string reconstructedDate = (((((("20" + year) + "-") + month) + "-") + day) + "T00:00:00.000Z");
@@ -8089,10 +8124,10 @@ public partial class BaseExchange
             return null;
         }
         // parse 240119 to 19JAN24
-        string year = (((date) is string _ss96) ? _ss96.Substring(0, Math.Min(2, _ss96.Length)) : null);
-        string monthRaw = (((date) is string _ss97) ? _ss97.Substring(Math.Min(2, _ss97.Length), Math.Max(0, Math.Min(4, _ss97.Length) - Math.Min(2, _ss97.Length))) : null);
+        string year = (((date) is string _ss92) ? _ss92.Substring(0, Math.Min(2, _ss92.Length)) : null);
+        string monthRaw = (((date) is string _ss93) ? _ss93.Substring(Math.Min(2, _ss93.Length), Math.Max(0, Math.Min(4, _ss93.Length) - Math.Min(2, _ss93.Length))) : null);
         string month = null;
-        string day = (((date) is string _ss98) ? _ss98.Substring(Math.Min(4, _ss98.Length), Math.Max(0, Math.Min(6, _ss98.Length) - Math.Min(4, _ss98.Length))) : null);
+        string day = (((date) is string _ss94) ? _ss94.Substring(Math.Min(4, _ss94.Length), Math.Max(0, Math.Min(6, _ss94.Length) - Math.Min(4, _ss94.Length))) : null);
         if ((monthRaw == "01"))
         {
             month = "JAN";
@@ -8190,9 +8225,9 @@ public partial class BaseExchange
 
     public async virtual Task loadMarketsAndSignIn()
     {
-        Task<IDictionary<string, object>> _pt99 = this.loadMarkets();
-        Task<object> _pt100 = this.signIn();
-        await Task.WhenAll(_pt99, _pt100);
+        Task<IDictionary<string, object>> _pt95 = this.loadMarkets();
+        Task<object> _pt96 = this.signIn();
+        await Task.WhenAll(_pt95, _pt96);
     }
 
     public virtual Dictionary<string, object> parseMarginModification(IDictionary<string, object> data, IDictionary<string, object> market = null)
@@ -8333,7 +8368,7 @@ public partial class BaseExchange
     public virtual void cleanUnsubscription(WebSocketClient client, object subHash, object unsubHash, bool? subHashIsPrefix = null)
     {
         subHashIsPrefix ??= false;
-        if ((((unsubHash != null)) && ((unsubHash is string _name101 && client.subscriptions?.ContainsKey(_name101) == true))))
+        if ((((unsubHash != null)) && ((unsubHash is string _name97 && client.subscriptions?.ContainsKey(_name97) == true))))
         {
             client.subscriptions.Remove(((string)unsubHash));
         }
@@ -8341,11 +8376,11 @@ public partial class BaseExchange
         {
             if (!((subHashIsPrefix == true)))
             {
-                if ((subHash is string _name103 && client.subscriptions?.ContainsKey(_name103) == true))
+                if ((subHash is string _name99 && client.subscriptions?.ContainsKey(_name99) == true))
                 {
                     client.subscriptions.Remove(((string)subHash));
                 }
-                if ((subHash is string _name105 && client.futures?.ContainsKey(_name105) == true))
+                if ((subHash is string _name101 && client.futures?.ContainsKey(_name101) == true))
                 {
                     UnsubscribeError error = new UnsubscribeError(((this.id + " ") + ((string)subHash)));
                     client.reject(error, ((string)subHash));
@@ -8400,9 +8435,9 @@ public partial class BaseExchange
                 }
                 if ((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol)))
                 {
-                    if ((((symbol) is string _key108 && this.ohlcvs?.TryGetValue(_key108, out var _item107) == true ? _item107 : null) is { } _map109 && (timeframe) is string _key110 && _map109.ContainsKey(_key110)))
+                    if ((((symbol) is string _key104 && this.ohlcvs?.TryGetValue(_key104, out var _item103) == true ? _item103 : null) is { } _map105 && (timeframe) is string _key106 && _map105.ContainsKey(_key106)))
                     {
-                        ((symbol) is string _key112 && this.ohlcvs?.TryGetValue(_key112, out var _item111) == true ? _item111 : null).Remove(timeframe);
+                        ((symbol) is string _key108 && this.ohlcvs?.TryGetValue(_key108, out var _item107) == true ? _item107 : null).Remove(timeframe);
                     }
                 }
             }
@@ -8477,8 +8512,8 @@ public partial class BaseExchange
         }
         else if (((topic == "bidsasks") && ((this.bidsasks != null))))
         {
-            Dictionary<string, object> bidsasksSnapshot = this.extend(new Dictionary<string, object>() {}, this.bidsasks);
-            List<string> bidsaskSymbols = new List<string>(bidsasksSnapshot.Keys);
+            IDictionary<string, object> bidsasks = this.bidsasks;
+            List<string> bidsaskSymbols = new List<string>(bidsasks.Keys);
             for (int i = 0; i < (bidsaskSymbols?.Count ?? 0); i++)
             {
                 string bidsaskSymbol = bidsaskSymbols[i];
@@ -8529,5 +8564,23 @@ public partial class BaseExchange
     {
         parameters ??= new Dictionary<string, object>();
         return false;
+    }
+
+    protected List<ccxt.Order> filterOrdersByStatus(IList<ccxt.Order> orders, object value)
+    {
+        var outList = new List<ccxt.Order>();
+        if (orders == null)
+        {
+            return outList;
+        }
+        string? target = value?.ToString();
+        foreach (var elem in orders)
+        {
+            if (elem.status == target)
+            {
+                outList.Add(elem);
+            }
+        }
+        return outList;
     }
 }

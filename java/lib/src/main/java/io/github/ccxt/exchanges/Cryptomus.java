@@ -10,6 +10,7 @@ import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.types.Pair;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Trade;
 import io.github.ccxt.types.TradingFees;
@@ -43,10 +44,10 @@ public class Cryptomus extends CryptomusApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicGetV2UserApiExchangeMarkets(parameters)).join();
         //
@@ -166,10 +167,10 @@ public class Cryptomus extends CryptomusApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicGetV1ExchangeMarketAssets(parameters)).join();
         //
@@ -326,7 +327,7 @@ public class Cryptomus extends CryptomusApi {
         request.put("currencyPair", ((market) == null ? null : (market).get("id")));
         Long level = 0L;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "level", level));
-        Long levelOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long levelOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsLevel = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         (request).put("level", levelOption);
         Map<String, Object> response = (this.publicGetV1ExchangeMarketOrderBookCurrencyPair(this.extend(request, paramsLevel))).join();
@@ -366,7 +367,7 @@ public class Cryptomus extends CryptomusApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -532,13 +533,13 @@ public class Cryptomus extends CryptomusApi {
         String costParam = this.safeString(paramsOmitted, "cost");
         String cost = costParam;
         if (java.util.Objects.equals(type, "market")) {
-            List<Object> requiresPriceAndParams = this.handleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true);
+            Pair<Boolean, Map<String, Object>> requiresPriceAndParams = this.handleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             Map<String, Object> paramsMarket = paramsCost;
             if (Boolean.TRUE.equals(sideBuy)) {
-                paramsMarket = (Map<String, Object>) (((requiresPriceAndParams) == null || (1) < 0 || (1) >= (requiresPriceAndParams).size() ? null : (requiresPriceAndParams).get(1)));
+                paramsMarket = ((requiresPriceAndParams) == null ? null : (requiresPriceAndParams).second());
             }
             if (Boolean.TRUE.equals(sideBuy)) {
-                Boolean createMarketBuyOrderRequiresPrice = (Boolean) (((requiresPriceAndParams) == null || (0) < 0 || (0) >= (requiresPriceAndParams).size() ? null : (requiresPriceAndParams).get(0)));
+                Boolean createMarketBuyOrderRequiresPrice = ((requiresPriceAndParams) == null ? null : (requiresPriceAndParams).first());
                 if (Boolean.TRUE.equals(createMarketBuyOrderRequiresPrice)) {
                     if ((((((price) == null))) && ((((costParam) == null))))) {
                         throw new InvalidOrder((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option of param to false and pass the cost to spend in the amount argument"));
@@ -621,10 +622,10 @@ public class Cryptomus extends CryptomusApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -683,7 +684,7 @@ public class Cryptomus extends CryptomusApi {
         for (int i = 0; i < (int) ((long) (result).size()); i++) {
             (orders).add(this.parseOrder(this.safeDict(result, i, new HashMap<String, Object>()), market));
         }
-        return orders;
+        return (List<Order>) (Object) (orders);
     }
 
     /**
@@ -703,7 +704,7 @@ public class Cryptomus extends CryptomusApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {

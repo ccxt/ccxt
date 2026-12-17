@@ -2795,24 +2795,22 @@ class hashkey(Exchange, ImplicitAPI):
         return self.extend(request, paramsClientOrderId)
 
     def create_swap_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
-        # *
-        # @method
-        # @ignore
-        # @name hashkey#createSwapOrderRequest
-        # @description helper function to build request
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit' or 'STOP'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much of you want to trade in units of the base currency
-        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
-        # @param {bool} [params.reduceOnly] true or false whether the order is reduce only
-        # @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
-        # @param {string} [params.timeInForce] 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
-        # @param {string} [params.clientOrderId] a unique id for the order
-        # @returns {object} request to be sent to the exchange
-        #
+        """
+        @ignore
+        helper function to build request
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit' or 'STOP'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much of you want to trade in units of the base currency
+        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.postOnly]: if True, the order will only be posted to the order book and not executed immediately
+        :param bool [params.reduceOnly]: True or False whether the order is reduce only
+        :param float [params.triggerPrice]: The price at which a trigger order is triggered at
+        :param str [params.timeInForce]: 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
+        :param str [params.clientOrderId]: a unique id for the order
+        :returns dict: request to be sent to the exchange
+        """
         market = self.market(symbol)
         request = {
             'symbol': market['id'],

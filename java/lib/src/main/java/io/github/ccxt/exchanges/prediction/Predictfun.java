@@ -53,10 +53,10 @@ public class Predictfun extends PredictfunApi {
      * @returns {Market[]} array of market structures
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> events = (List<Object>) (Object) ((this.fetchEvents(parameters)).join());
         Long eventsLength = Long.valueOf((long) (events).size());
@@ -117,7 +117,7 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [prediction event structures](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
     public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchEventsCore(Map<String, Object> parameters) {
@@ -403,10 +403,10 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} an array of raw market topics, each with a nested markets list
      */
     public CompletableFuture<List<Object>> fetchRawTopicsByQueries(List<String> queries, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawTopicsByQueriesCore(queries, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawTopicsByQueriesCore(queries, parameters));
     }
 
-    private Object fetchRawTopicsByQueriesCore(List<String> queries, Map<String, Object> parameters) {
+    private List<Object> fetchRawTopicsByQueriesCore(List<String> queries, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // always ask for the venue's maximum page size - this is the per-type page size of the
         // search endpoint (it caps at 25 and defaults to 10), not the caller's event limit, which
@@ -1310,7 +1310,7 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1387,7 +1387,7 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1639,10 +1639,10 @@ public class Predictfun extends PredictfunApi {
      * @returns {string} the JWT
      */
     public CompletableFuture<String> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
+    private String authenticateCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if ((((((this.walletAddress) == null))) || ((((this.privateKey) == null))))) {
             throw new ArgumentsRequired((this.id + " authenticate() requires a walletAddress and a privateKey"));
@@ -1980,7 +1980,7 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
     public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
@@ -2040,10 +2040,10 @@ public class Predictfun extends PredictfunApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestPositions(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestPositionsCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestPositionsCore(parameters));
     }
 
-    private Object requestPositionsCore(Map<String, Object> parameters) {
+    private Map<String, Object> requestPositionsCore(Map<String, Object> parameters) {
         String address = this.safeString(parameters, "address");
         if (((address) != null)) {
             // the by-address endpoint reads any wallet and is happy with just the api key
@@ -2200,7 +2200,7 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters) {
@@ -2336,10 +2336,10 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "OPEN");
@@ -2359,10 +2359,10 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // the venue's status filter is an enum of OPEN and FILLED only - expired and cancelled
         // orders cannot be asked for, so a closed order here means one that filled
@@ -2385,8 +2385,8 @@ public class Predictfun extends PredictfunApi {
      * @param {string} [params.after] cursor from a previous response, the venue pages back from the newest order
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Object>> fetchOrdersHelper(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersHelperCore(outcome, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<PredictionOrder>> fetchOrdersHelper(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersHelperCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersHelperCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -3045,7 +3045,7 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -3087,7 +3087,7 @@ public class Predictfun extends PredictfunApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -3158,10 +3158,10 @@ public class Predictfun extends PredictfunApi {
      * @returns {string} the topic to subscribe to
      */
     public CompletableFuture<String> walletEventsTopic() {
-        return BaseExchange.supplyAsync(() -> this.walletEventsTopicCore()).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.walletEventsTopicCore());
     }
 
-    private Object walletEventsTopicCore() {
+    private String walletEventsTopicCore() {
         // authenticate () serves the cached token until it expires, so subscribe and unsubscribe
         // name the same topic. a re-minted token is a different topic, which is why the socket
         // subscription is keyed by a stable hash instead of by this string - the token is a secret
@@ -3245,10 +3245,10 @@ public class Predictfun extends PredictfunApi {
      * @returns {any} the venue's acknowledgement
      */
     public CompletableFuture<Boolean> unWatchWalletEvents(String channel, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchWalletEventsCore(channel, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.unWatchWalletEventsCore(channel, parameters));
     }
 
-    private Object unWatchWalletEventsCore(String channel, Map<String, Object> parameters) {
+    private Boolean unWatchWalletEventsCore(String channel, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String topic = (this.walletEventsTopic()).join();
         Long requestId = this.requestId();

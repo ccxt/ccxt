@@ -76,7 +76,7 @@ public partial class indodax : Exchange
         //
         List<MarketInterface> result = new List<MarketInterface>();
         List<object> rawMarkets = response;
-        for (int i = 0; i < (rawMarkets).Count; i++)
+        for (int i = 0; i < ((rawMarkets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)rawMarkets[i]);
             string id = this.safeString(market, "id");
@@ -593,7 +593,7 @@ public partial class indodax : Exchange
         Dictionary<string, object> response = await this.privatePostOrderHistory(this.extend(request, parameters));
         IDictionary<string, object> historyResult = this.safeDict(response, "return", new Dictionary<string, object>() {});
         List<ccxt.Order> orders = this.parseOrders((historyResult != null && historyResult.ContainsKey("orders") ? historyResult["orders"] : null), market);
-        List<ccxt.Order> closedOrders = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        List<ccxt.Order> closedOrders = this.filterOrdersByStatus(orders, "closed");
         return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit);
     }
 
@@ -1198,7 +1198,7 @@ public partial class indodax : Exchange
         // or
         // [{ data, ... }, { ... }, ... ]
         // {"success":"1","status":"approved","withdraw_currency":"strm","withdraw_address":"0x2b9A8cd5535D99b419aEfFBF1ae8D90a7eBdb24E","withdraw_amount":"2165.05767839","fee":"21.11000000","amount_after_fee":"2143.94767839","submit_time":"1730759489","withdraw_id":"strm-3423","txid":""}
-        if (((response) is IList<object>))
+        if ((((response) is IList<object>) || !(this.isDictionary(response))))
         {
             return null;
         }

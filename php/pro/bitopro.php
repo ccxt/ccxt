@@ -201,8 +201,7 @@ class bitopro extends \ccxt\async\bitopro {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $this->trades[$symbol] = new ArrayCache($limit);
         }
-        $tradesBySymbol = $this->extend(array(), $this->trades);
-        $tradesCache = $tradesBySymbol[$symbol];
+        $tradesCache = $this->trades[$symbol];
         for ($i = 0; $i < count($trades); $i++) {
             $tradesCache->append($trades[$i]);
         }

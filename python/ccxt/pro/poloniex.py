@@ -5,6 +5,7 @@
 
 import ccxt.async_support
 import hashlib
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -90,7 +91,7 @@ class poloniex(ccxt.async_support.poloniex):
             },
         })
 
-    async def authenticate(self, params: dict = {}) -> dict:
+    async def authenticate(self, params: dict = {}) -> Optional[dict]:
         """
         @ignore
         authenticates the user to access private web socket channels

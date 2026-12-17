@@ -280,7 +280,7 @@ export default class hibachi extends Exchange {
         });
     }
 
-    getAccountId (): number {
+    getAccountId (): Int {
         this.checkRequiredCredentials ();
         const id = this.parseToInt (this.accountId);
         return id;
@@ -831,7 +831,7 @@ export default class hibachi extends Exchange {
         return result;
     }
 
-    orderMessage (market: Market, nonce: number, feeRate: number, type: Str, side: Str, amount: Num, price: Num = undefined): Uint8Array {
+    orderMessage (market: Market, nonce: Int, feeRate: number, type: Str, side: Str, amount: Num, price: Num = undefined): Uint8Array {
         let sideInternal = 0;
         if (side === 'sell') {
             sideInternal = 0;
@@ -880,7 +880,7 @@ export default class hibachi extends Exchange {
         return message;
     }
 
-    createOrderRequest (nonce: number, symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
+    createOrderRequest (nonce: Int, symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
         if (type === undefined) {
             throw new ArgumentsRequired (this.id + ' requires a type argument');
         }
@@ -1014,7 +1014,7 @@ export default class hibachi extends Exchange {
         return ret;
     }
 
-    editOrderRequest (nonce: number, id: Str, symbol: Str, type: Str, side: Str, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
+    editOrderRequest (nonce: Int, id: Str, symbol: Str, type: Str, side: Str, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
         if (type === undefined) {
             throw new ArgumentsRequired (this.id + ' requires a type argument');
         }

@@ -541,7 +541,7 @@ export class JavaTestPrinter {
             else args.push(pad?.defaults[i] ?? (core?.[i] === MAP ? 'new HashMap<String, Object>()' : name === 'fetchOpenInterestHistory' && i === 1 ? '"1h"' : 'null'));
         }
         let type = core ? FUTURE : BASE_METHOD_RETURNS[name];
-        if (type?.startsWith('Pair<') || type === 'Ticker' || type === 'BigInteger') type = 'Object';
+        if (type?.startsWith('Pair<') || type === 'Ticker' || type === 'Trade' || type === 'Order' || type === 'BigInteger') type = 'Object';
         if (name === 'safeIntegerOmitZero') return expr(`((Long) ${receiver.code}.${name}(${args.join(', ')}))`, 'Long');
         return expr(`${receiver.code}.${name}(${args.join(', ')})`, type);
     }

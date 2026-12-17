@@ -779,7 +779,7 @@ public partial class polymarket : Exchange
         }
         IDictionary<string, object> fallback = this.safeDict(schedule, 0, new Dictionary<string, object>() {});
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (this.symbols).Count; i++)
+        for (int i = 0; i < ((this.symbols)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(this.symbols, i, "");
             Dictionary<string, object> market = this.market(symbol);
@@ -947,7 +947,7 @@ public partial class polymarket : Exchange
         List<object> entries = new List<object>();
         List<object> ordersMarkets = new List<object>();
         List<object> ordersEntries = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = ((IDictionary<string, object>)orders[i]);
             Dictionary<string, object> market = this.market(this.safeString(rawOrder, "symbol"));
@@ -972,7 +972,7 @@ public partial class polymarket : Exchange
         //     ]
         //
         List<ccxt.Order> results = new List<ccxt.Order>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ack = this.safeDict(response, i, new Dictionary<string, object>() {});
             IDictionary<string, object> marketInner = this.safeDict(ordersMarkets, i);
@@ -1048,7 +1048,7 @@ public partial class polymarket : Exchange
         else
         {
             List<object> numericIds = new List<object>();
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 numericIds.Add(this.parseToInt(this.safeString(ids, i)));
             }
@@ -1063,7 +1063,7 @@ public partial class polymarket : Exchange
         //     ]
         //
         List<ccxt.Order> results = new List<ccxt.Order>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ack = this.safeDict(response, i, new Dictionary<string, object>() {});
             string status = this.safeString(ack, "status");
@@ -1498,7 +1498,7 @@ public partial class polymarket : Exchange
         List<object> response = await this.privateGetAccountOrders(this.extend(request, parameters));
         // select the requested row explicitly in case the documented
         // order_id filter is ever ignored the way the tickers one is
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> row = this.safeDict(response, i, new Dictionary<string, object>() {});
             string rowId = this.safeString(row, "order_id");
@@ -1844,7 +1844,7 @@ public partial class polymarket : Exchange
         //
         // select the requested row explicitly in case the documented
         // instrument_id filter is ever ignored the way the tickers one is
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> row = this.safeDict(response, i, new Dictionary<string, object>() {});
             string rowId = this.safeString(row, "instrument_id");

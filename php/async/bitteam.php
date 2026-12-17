@@ -516,7 +516,7 @@ class bitteam extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'name');
         $numericId = $this->safe_integer($market, 'id');
         $parts = explode('_', ($id));

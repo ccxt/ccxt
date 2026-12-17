@@ -2088,7 +2088,7 @@ class kraken extends kraken$1["default"] {
         }
         const flags = this.safeString(orderOmitted, 'oflags', '');
         let isPostOnly = flags.indexOf('post') > -1;
-        const average = this.safeNumber(orderOmitted, 'price');
+        const average = this.safeString(orderOmitted, 'price');
         if (marketResolved !== undefined) {
             symbol = this.safeString(marketResolved, 'symbol');
             const feeCost = this.safeString(orderOmitted, 'fee');

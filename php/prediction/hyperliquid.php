@@ -464,7 +464,7 @@ class hyperliquid extends Exchange {
         return $markets;
     }
 
-    public function parse_outcome_market(array $outcomeInfo, string $outcomeKey, float $outcomeId, array $question = array()): array {
+    public function parse_outcome_market(array $outcomeInfo, string $outcomeKey, float $outcomeId, array $question = array()): ?array {
         /**
          * @ignore
          * parses a single binary outcome market into a CCXT market structure with outcomes[]

@@ -348,7 +348,7 @@ class sxbet extends Exchange {
         return $result;
     }
 
-    public function parse_sxbet_market(array $raw): array {
+    public function parse_sxbet_market(array $raw): ?array {
         /**
          * @ignore
          * converts a single raw sx.bet market into one ccxt market whose two sides become the outcomes

@@ -4463,7 +4463,7 @@ class aster(Exchange, ImplicitAPI):
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(sum(x for x in (27, signature['v']) if isinstance(x, (int, float))))
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:

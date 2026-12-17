@@ -894,7 +894,7 @@ public partial class mexc : Exchange
         bool? isSingularMarket = false;
         if ((symbols != null))
         {
-            Int64 length = (symbols).Count;
+            Int64 length = ((symbols)?.Count ?? 0);
             isSingularMarket = (length == 1L);
             market = this.market(((string)symbols[0]));
         }
@@ -1208,7 +1208,7 @@ public partial class mexc : Exchange
         bool? isSingularMarket = false;
         if ((symbols != null))
         {
-            Int64 length = (symbols).Count;
+            Int64 length = ((symbols)?.Count ?? 0);
             isSingularMarket = (length == 1L);
             market = this.market(((string)symbols[0]));
         }
@@ -1700,7 +1700,7 @@ public partial class mexc : Exchange
         List<object> ordersRequests = new List<object>();
         string symbol = null;
         IDictionary<string, object> paramsLoop = parameters;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -3076,7 +3076,7 @@ public partial class mexc : Exchange
         IDictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         if (isMarginType)
         {
-            for (int i = 0; i < (wallet).Count; i++)
+            for (int i = 0; i < ((wallet)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(wallet, i);
                 IDictionary<string, object> baseVar = this.safeDict(entry, "baseAsset", new Dictionary<string, object>() {});
@@ -3096,7 +3096,7 @@ public partial class mexc : Exchange
         }
         else if (isSwapType)
         {
-            for (int i = 0; i < (wallet).Count; i++)
+            for (int i = 0; i < ((wallet)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(wallet, i);
                 string currencyId = this.safeString(entry, "currency");
@@ -3113,7 +3113,7 @@ public partial class mexc : Exchange
         }
         else
         {
-            for (int i = 0; i < (wallet).Count; i++)
+            for (int i = 0; i < ((wallet)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(wallet, i);
                 string currencyId = this.safeString(entry, "asset");
@@ -3671,14 +3671,19 @@ public partial class mexc : Exchange
     public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
     {
         //
+        // fetchFundingRate, fetchFundingRates
+        //
         //     {
         //         "symbol": "BTC_USDT",
-        //         "fundingRate": 0.000014,
-        //         "maxFundingRate": 0.003,
-        //         "minFundingRate": -0.003,
+        //         "fundingRate": 0.000074,
+        //         "maxFundingRate": 0.0018,
+        //         "minFundingRate": -0.0018,
         //         "collectCycle": 8,
-        //         "nextSettleTime": 1643241600000,
-        //         "timestamp": 1643240373359
+        //         "nextSettleTime": 1797465600000,
+        //         "timestamp": 1797446612372,
+        //         "idxPrice": 42962,
+        //         "fairPrice": 42946.2,
+        //         "fundingType": 0
         //     }
         //
         // watchFundingRate
@@ -3700,7 +3705,7 @@ public partial class mexc : Exchange
         {
             intervalString = (interval + "h");
         }
-        return new Dictionary<string, object>() { { "info", contract }, { "symbol", symbol }, { "markPrice", null }, { "indexPrice", null }, { "interestRate", null }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", nextFundingRate }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", intervalString } };
+        return new Dictionary<string, object>() { { "info", contract }, { "symbol", symbol }, { "markPrice", this.safeNumber(contract, "fairPrice") }, { "indexPrice", this.safeNumber(contract, "idxPrice") }, { "interestRate", null }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", nextFundingRate }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", intervalString } };
     }
 
     /**
@@ -3743,12 +3748,15 @@ public partial class mexc : Exchange
         //         "code": 0,
         //         "data": {
         //             "symbol": "BTC_USDT",
-        //             "fundingRate": 0.000014,
-        //             "maxFundingRate": 0.003,
-        //             "minFundingRate": -0.003,
+        //             "fundingRate": 0.000074,
+        //             "maxFundingRate": 0.0018,
+        //             "minFundingRate": -0.0018,
         //             "collectCycle": 8,
-        //             "nextSettleTime": 1643241600000,
-        //             "timestamp": 1643240373359
+        //             "nextSettleTime": 1797465600000,
+        //             "timestamp": 1797446612372,
+        //             "idxPrice": 42962,
+        //             "fairPrice": 42946.2,
+        //             "fundingType": 0
         //         }
         //     }
         //
@@ -5051,7 +5059,7 @@ public partial class mexc : Exchange
     public virtual Dictionary<string, object> parseTransactionFees(IList<object> response, IList<object> codes = null)
     {
         Dictionary<string, object> withdrawFees = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)response[i]);
             string currencyId = this.safeString(entry, "coin");
@@ -5258,7 +5266,7 @@ public partial class mexc : Exchange
         string marginMode = null;
         Int64? longLeverage = null;
         Int64? shortLeverage = null;
-        Int64 numLeverages = (leverages).Count;
+        Int64 numLeverages = ((leverages)?.Count ?? 0);
         for (int i = 0; i < ((int)numLeverages); i++)
         {
             IDictionary<string, object> entry = this.safeDict(leverages, i);
@@ -5331,7 +5339,7 @@ public partial class mexc : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbols[0]));

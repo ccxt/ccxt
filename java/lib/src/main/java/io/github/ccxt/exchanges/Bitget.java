@@ -81,7 +81,7 @@ public class Bitget extends BitgetApi {
         this.setSandboxMode(enabled);
     }
 
-    public List<Object> handleProductTypeAndParams(Map<String, Object> market, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> handleProductTypeAndParams(Map<String, Object> market, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String subType = null;
         Map<String, Object> paramsSubType = (Map<String, Object>) null;
@@ -128,21 +128,21 @@ public class Bitget extends BitgetApi {
             throw new ArgumentsRequired((this.id + " requires a productType param, one of \"USDT-FUTURES\", \"USDC-FUTURES\", \"COIN-FUTURES\", \"SUSDT-FUTURES\", \"SUSDC-FUTURES\", \"SCOIN-FUTURES\" or for uta only \"SPOT\""));
         }
         paramsSubType = this.omit(paramsSubType, new ArrayList<String>(Arrays.asList("productType", "category")));
-        return new ArrayList<Object>(Arrays.asList(productType, paramsSubType));
+        return new Pair<>(productType, paramsSubType);
     }
 
-    public CompletableFuture<List<Object>> handleUTAAndParams(Map<String, Object> parameters, String methodName, Boolean defaultValue) {
-        return BaseExchange.supplyAsync(() -> this.handleUTAAndParamsCore(parameters, methodName, defaultValue)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<Pair<Boolean, Map<String, Object>>> handleUTAAndParams(Map<String, Object> parameters, String methodName, Boolean defaultValue) {
+        return BaseExchange.supplyAsync(() -> this.handleUTAAndParamsCore(parameters, methodName, defaultValue));
     }
 
-    private Object handleUTAAndParamsCore(Map<String, Object> parameters, String methodName, Boolean defaultValue) {
+    private Pair<Boolean, Map<String, Object>> handleUTAAndParamsCore(Map<String, Object> parameters, String methodName, Boolean defaultValue) {
         if (defaultValue == null) { defaultValue = false; }
         List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, methodName, "uta", null));
         Object uta = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> paramsUta = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((uta) != null)) {
             Boolean utaFlag = this.safeBool(new ArrayList<Object>(Arrays.asList(uta)), 0L, null);
-            return new ArrayList<Object>(Arrays.asList((java.util.Objects.equals(utaFlag, true)), paramsUta));
+            return new Pair<>((java.util.Objects.equals(utaFlag, true)), paramsUta);
         }
         if (Boolean.TRUE.equals(this.checkRequiredCredentials(false))) {
             // use the api to determine if the account is uta or not
@@ -155,9 +155,9 @@ public class Bitget extends BitgetApi {
                 accountIsUTa = false;
             }
             (this.options).put("uta", accountIsUTa);
-            return new ArrayList<Object>(Arrays.asList(accountIsUTa, paramsUta));
+            return new Pair<>(accountIsUTa, paramsUta);
         }
-        return new ArrayList<Object>(Arrays.asList(defaultValue, paramsUta));
+        return new Pair<>(defaultValue, paramsUta);
     }
 
     /**
@@ -169,10 +169,10 @@ public class Bitget extends BitgetApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicCommonGetV2PublicTime(parameters)).join();
         //
@@ -203,10 +203,10 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Boolean adjustForTimeDifference = this.safeBool(this.options, "adjustForTimeDifference", false);
         if (Boolean.TRUE.equals(adjustForTimeDifference)) {
@@ -215,20 +215,20 @@ public class Bitget extends BitgetApi {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "stock", false);
         Boolean stock = _arr0.first();
         Map<String, Object> paramsStock = _arr0.second();
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchMarkets", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchMarkets", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (((Boolean.TRUE.equals(stock)) || ((java.util.Objects.equals(uta, true))))) {
-            return (this.fetchUtaMarkets(paramsUTA)).join();
+            return (List<Object>) (Object) ((this.fetchUtaMarkets(paramsUTA)).join());
         }
-        return (this.fetchDefaultMarkets(paramsUTA)).join();
+        return (List<Object>) (Object) ((this.fetchDefaultMarkets(paramsUTA)).join());
     }
 
     public CompletableFuture<List<MarketInterface>> fetchDefaultMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDefaultMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDefaultMarketsCore(parameters));
     }
 
-    private Object fetchDefaultMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchDefaultMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> types = (List<Object>) null;
         Object fetchMarketsOptions = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
@@ -239,7 +239,7 @@ public class Bitget extends BitgetApi {
             // for backward-compatibility
             types = (List<Object>) (Object) (this.safeList(this.options, "fetchMarkets", defaultMarkets));
         }
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         Boolean fetchMargins = false;
         for (int i = 0; i < (int) ((long) (types).size()); i++) {
             String type = this.safeString(types, i, "");
@@ -264,8 +264,7 @@ public class Bitget extends BitgetApi {
             _m1.put("category", "SPOT");
             (promises).add(this.publicUtaGetV3MarketInstruments(_m1));
         }
-        List<CompletableFuture<?>> _pf2 = (promises).stream().map(_pi3 -> (_pi3 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi3).getFuture() : (CompletableFuture<?>) _pi3)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf2.toArray(new CompletableFuture<?>[0])).thenApply(_pd4 -> (List<Object>) new ArrayList<Object>(_pf2.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> spotInstruments = new HashMap<String, Object>();
         if (Boolean.TRUE.equals(fetchMargins)) {
             Map<String, Object> instrumentsResponse = this.safeDict(results, spotInstrumentsIndex, (Map<String, Object>) null);
@@ -388,7 +387,7 @@ public class Bitget extends BitgetApi {
             }
             (result).add(parsedMarket);
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     /**
@@ -576,20 +575,19 @@ public class Bitget extends BitgetApi {
     }
 
     public CompletableFuture<List<MarketInterface>> fetchUtaMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUtaMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchUtaMarketsCore(parameters));
     }
 
-    private Object fetchUtaMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchUtaMarketsCore(Map<String, Object> parameters) {
         List<String> subTypes = new ArrayList<String>(Arrays.asList("SPOT", "USDT-FUTURES", "COIN-FUTURES", "USDC-FUTURES"));
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < (int) ((long) (subTypes).size()); i++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("category", ((subTypes) == null || (i) < 0 || (i) >= (subTypes).size() ? null : (subTypes).get(i)));
             Map<String, Object> req = this.extend(parameters, _m0);
             (promises).add(this.publicUtaGetV3MarketInstruments(req));
         }
-        List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> markets = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) (results).size()); i2++) {
             Map<String, Object> res = this.safeDict(results, i2, (Map<String, Object>) null);
@@ -703,7 +701,7 @@ public class Bitget extends BitgetApi {
             Map<String, Object> parsedMarket = this.parseMarket(market);
             (result).add(parsedMarket);
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     /**
@@ -873,10 +871,10 @@ public class Bitget extends BitgetApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicSpotGetV2SpotPublicCoins(parameters)).join();
         //
@@ -1012,7 +1010,7 @@ public class Bitget extends BitgetApi {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LeverageTier::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
@@ -1029,12 +1027,12 @@ public class Bitget extends BitgetApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchMarketLeverageTiers", parameters, "isolated");
         marginMode = _arr0.first();
         paramsMarginMode = _arr0.second();
-        List<Object> _arr1 = this.handleProductTypeAndParams(market, paramsMarginMode);
-        productType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
-        List<Object> _arr2 = (this.handleUTAAndParams(paramsMarginMode, "fetchMarketLeverageTiers", false)).join();
-        uta = (Boolean) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.handleProductTypeAndParams(market, paramsMarginMode);
+        productType = _arr1.first();
+        paramsMarginMode = _arr1.second();
+        Pair<Boolean, Map<String, Object>> _arr2 = (this.handleUTAAndParams(paramsMarginMode, "fetchMarketLeverageTiers", false)).join();
+        uta = _arr2.first();
+        paramsMarginMode = _arr2.second();
         if (java.util.Objects.equals(uta, true)) {
             if (java.util.Objects.equals(productType, "SPOT")) {
                 if (((marginMode) != null)) {
@@ -1235,7 +1233,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1243,9 +1241,9 @@ public class Bitget extends BitgetApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchDeposits", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchDeposits", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsUTA, "fetchDeposits", "paginate", false);
         Boolean paginate = _arr1.first();
         Map<String, Object> paramsPaginate = _arr1.second();
@@ -1339,8 +1337,8 @@ public class Bitget extends BitgetApi {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(Transaction::new);
     }
 
     private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
@@ -1386,9 +1384,9 @@ public class Bitget extends BitgetApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr2 = (this.handleUTAAndParams(paramsNetworkCode, "withdraw", false)).join();
-        Boolean uta = (Boolean) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr2 = (this.handleUTAAndParams(paramsNetworkCode, "withdraw", false)).join();
+        Boolean uta = _arr2.first();
+        Map<String, Object> paramsUTA = _arr2.second();
         Map<String, Object> currency = this.currency(code);
         String networkId = this.networkCodeToId(networkCode, code);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1446,7 +1444,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1454,9 +1452,9 @@ public class Bitget extends BitgetApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchWithdrawals", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchWithdrawals", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsUTA, "fetchWithdrawals", "paginate", false);
         Boolean paginate = _arr1.first();
         Map<String, Object> paramsPaginate = _arr1.second();
@@ -1557,8 +1555,8 @@ public class Bitget extends BitgetApi {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(Transaction::new);
     }
 
     private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
@@ -1708,9 +1706,9 @@ public class Bitget extends BitgetApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchDepositAddress", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchDepositAddress", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleNetworkCodeAndParams(paramsUTA));
         String networkCode = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
@@ -1795,14 +1793,14 @@ public class Bitget extends BitgetApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
         Map<String, Object> paramsStock = this.omit(paramsProductType, "stock");
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchOrderBook", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchOrderBook", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         Boolean isStockSpot = ((Boolean.TRUE.equals(isStock)) && ((java.util.Objects.equals(((market) == null ? null : (market).get("spot")), true))));
         if (Boolean.TRUE.equals(isStockSpot)) {
             if (((limit) != null)) {
@@ -1963,8 +1961,7 @@ public class Bitget extends BitgetApi {
         //
         String marketId = this.safeString(ticker, "symbol");
         String close = this.safeString2(ticker, "lastPr", "lastPrice");
-        Number _num0 = (Number) (this.safeIntegerOmitZero(ticker, "ts", null));
-        Long timestamp = ((_num0) == null ? null : Long.valueOf((_num0).longValue()));
+        Long timestamp = ((this.safeIntegerOmitZero(ticker, "ts", null)) instanceof Number _n0 ? Long.valueOf(_n0.longValue()) : null);
         String category = this.safeString(ticker, "category");
         String markPrice = this.safeString(ticker, "markPrice");
         String marketType = null;
@@ -2026,14 +2023,14 @@ public class Bitget extends BitgetApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
         Map<String, Object> paramsStock = this.omit(paramsProductType, "stock");
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchTicker", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchTicker", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         Boolean isStockOrUta = ((((((Boolean.TRUE.equals(isStock)) && ((java.util.Objects.equals(((market) == null ? null : (market).get("spot")), true)))))) || ((java.util.Objects.equals(uta, true)))));
         if (Boolean.TRUE.equals(isStockOrUta)) {
             (request).put("category", productType);
@@ -2200,9 +2197,9 @@ public class Bitget extends BitgetApi {
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
             throw new NotSupported((this.id + " fetchMarkPrice() is not supported for spot markets"));
         }
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         (request).put("productType", productType);
         Map<String, Object> response = (this.publicMixGetV2MixMarketSymbolPrice(this.extend(request, paramsProductType))).join();
         return this.parseTickerResponse(response, market);
@@ -2247,16 +2244,16 @@ public class Bitget extends BitgetApi {
         // as "options.defaultSubType" is also set in exchange options, we should consider `params.subType`
         // with higher priority and only default to spot, if `subType` is not set in params
         String passedSubType = this.safeString(paramsMarketType, "subType");
-        List<Object> _arr1 = this.handleProductTypeAndParams(market, paramsMarketType);
-        String productType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.handleProductTypeAndParams(market, paramsMarketType);
+        String productType = _arr1.first();
+        Map<String, Object> paramsProductType = _arr1.second();
         Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(paramsProductType, "fetchTickers", "stock", stockDefault);
         Boolean stock = _arr2.first();
         Map<String, Object> paramsStock = _arr2.second();
         // only if passedSubType && productType is undefined, then use spot
-        List<Object> _arr3 = (this.handleUTAAndParams(paramsStock, "fetchTickers", false)).join();
-        Boolean uta = (Boolean) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr3 = (this.handleUTAAndParams(paramsStock, "fetchTickers", false)).join();
+        Boolean uta = _arr3.first();
+        Map<String, Object> paramsUTA = _arr3.second();
         Boolean isStock = (java.util.Objects.equals(stock, true));
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStock)) || ((java.util.Objects.equals(uta, true)))));
         List<Object> data = new ArrayList<Object>();
@@ -2603,7 +2600,7 @@ public class Bitget extends BitgetApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2629,9 +2626,9 @@ public class Bitget extends BitgetApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Boolean uta = false;
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsPaginate, "fetchTrades", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsPaginate = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsPaginate, "fetchTrades", false)).join();
+        uta = _arr1.first();
+        paramsPaginate = _arr1.second();
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStockSpot)) || ((java.util.Objects.equals(uta, true)))));
         if (((limit) != null)) {
             if (Boolean.TRUE.equals(isStockOrUta)) {
@@ -2645,9 +2642,9 @@ public class Bitget extends BitgetApi {
         Object options = ((this.options) == null ? null : (this.options).get("fetchTrades"));
         List<Object> data = new ArrayList<Object>();
         String productType = null;
-        List<Object> _arr2 = this.handleProductTypeAndParams(market, paramsPaginate);
-        productType = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        paramsPaginate = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<String, Map<String, Object>> _arr2 = this.handleProductTypeAndParams(market, paramsPaginate);
+        productType = _arr2.first();
+        paramsPaginate = _arr2.second();
         if (Boolean.TRUE.equals(isStockSpot)) {
             if (((since) != null)) {
                 throw new BadRequest((this.id + " fetchTrades() does not support since for tokenized stock markets"));
@@ -2792,14 +2789,14 @@ public class Bitget extends BitgetApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Boolean uta = false;
         Map<String, Object> paramsUTA = (Map<String, Object>) null;
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchTradingFee", false)).join();
-        uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchTradingFee", false)).join();
+        uta = _arr0.first();
+        paramsUTA = _arr0.second();
         if (java.util.Objects.equals(uta, true)) {
             String productType = null;
-            List<Object> _arr1 = this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<String, Map<String, Object>> _arr1 = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = _arr1.first();
+            paramsUTA = _arr1.second();
             (request).put("category", productType);
             Map<String, Object> utaResponse = (this.privateUtaGetV3AccountFeeRate(this.extend(request, paramsUTA))).join();
             //
@@ -2878,9 +2875,9 @@ public class Bitget extends BitgetApi {
         marketType = _arr1.first();
         paramsMarginMode = _arr1.second();
         Boolean uta = false;
-        List<Object> _arr2 = (this.handleUTAAndParams(paramsMarginMode, "fetchTradingFees", false)).join();
-        uta = (Boolean) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr2 = (this.handleUTAAndParams(paramsMarginMode, "fetchTradingFees", false)).join();
+        uta = _arr2.first();
+        paramsMarginMode = _arr2.second();
         if (java.util.Objects.equals(uta, true)) {
             Boolean utaMargin = this.safeBool(paramsMarginMode, "margin", false);
             paramsMarginMode = this.omit(paramsMarginMode, "margin");
@@ -2893,9 +2890,9 @@ public class Bitget extends BitgetApi {
                 }
             } else if ((((java.util.Objects.equals(marketType, "swap"))) || ((java.util.Objects.equals(marketType, "future"))))) {
                 String utaProductType = null;
-                List<Object> _arr3 = this.handleProductTypeAndParams((Map<String, Object>) null, paramsMarginMode);
-                utaProductType = (String) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
-                paramsMarginMode = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+                Pair<String, Map<String, Object>> _arr3 = this.handleProductTypeAndParams((Map<String, Object>) null, paramsMarginMode);
+                utaProductType = _arr3.first();
+                paramsMarginMode = _arr3.second();
                 (request).put("category", utaProductType);
             } else {
                 throw new NotSupported((((this.id + " does not support ") + marketType) + " market"));
@@ -2940,9 +2937,9 @@ public class Bitget extends BitgetApi {
             data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
         } else if ((((java.util.Objects.equals(marketType, "swap"))) || ((java.util.Objects.equals(marketType, "future"))))) {
             String productType = null;
-            List<Object> _arr4 = this.handleProductTypeAndParams((Map<String, Object>) null, paramsMarginMode);
-            productType = (String) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)));
-            paramsMarginMode = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
+            Pair<String, Map<String, Object>> _arr4 = this.handleProductTypeAndParams((Map<String, Object>) null, paramsMarginMode);
+            productType = _arr4.first();
+            paramsMarginMode = _arr4.second();
             Map<String, Object> _m5 = new HashMap<String, Object>();
             _m5.put("productType", productType);
             paramsMarginMode = this.extend(paramsMarginMode, _m5);
@@ -3089,7 +3086,7 @@ public class Bitget extends BitgetApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -3106,9 +3103,9 @@ public class Bitget extends BitgetApi {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsPaginate, "fetchOHLCV", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsPaginate, "fetchOHLCV", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             maxLimitForHistoryEndpoint = 100L;
         }
@@ -3221,9 +3218,9 @@ public class Bitget extends BitgetApi {
         List<?> _arr4 = (List<?>) (this.handleParamString(paramsOmitted, "price", null));
         String priceType = (String) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)));
         Map<String, Object> paramsPrice = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
-        List<Object> _arr5 = this.handleProductTypeAndParams(market, paramsPrice);
-        String productType = (String) ((_arr5 == null || 0 >= _arr5.size() ? null : _arr5.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr5 == null || 1 >= _arr5.size() ? null : _arr5.get(1)));
+        Pair<String, Map<String, Object>> _arr5 = this.handleProductTypeAndParams(market, paramsPrice);
+        String productType = _arr5.first();
+        Map<String, Object> paramsProductType = _arr5.second();
         if (((Boolean.TRUE.equals(isStockSpot)) && ((((priceType) != null))))) {
             throw new BadRequest((this.id + " fetchOHLCV() for stock markets supports only market-price candles"));
         }
@@ -3329,9 +3326,9 @@ public class Bitget extends BitgetApi {
         Map<String, Object> paramsStock = _arr0.second();
         Boolean uta = false;
         Map<String, Object> paramsUTA = (Map<String, Object>) null;
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchBalance", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsStock, "fetchBalance", false)).join();
+        uta = _arr1.first();
+        paramsUTA = _arr1.second();
         Boolean isStock = (java.util.Objects.equals(stock, true));
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStock)) || ((java.util.Objects.equals(uta, true)))));
         Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, paramsUTA, null);
@@ -3352,9 +3349,9 @@ public class Bitget extends BitgetApi {
         List<Object> data = new ArrayList<Object>();
         if ((((java.util.Objects.equals(marketType, "swap"))) || ((java.util.Objects.equals(marketType, "future"))))) {
             String productType = null;
-            List<Object> _arr4 = this.handleProductTypeAndParams((Map<String, Object>) null, paramsUTA);
-            productType = (String) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)));
-            paramsUTA = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
+            Pair<String, Map<String, Object>> _arr4 = this.handleProductTypeAndParams((Map<String, Object>) null, paramsUTA);
+            productType = _arr4.first();
+            paramsUTA = _arr4.second();
             (request).put("productType", productType);
             Map<String, Object> response2 = (this.privateMixGetV2MixAccountAccounts(this.extend(request, paramsUTA))).join();
             data = (List<Object>) (Object) (this.safeList(response2, "data", new ArrayList<Object>()));
@@ -4045,8 +4042,8 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> marginParams = this.handleMarginModeAndParams("createOrder", parameters, null);
-        String marginMode = (String) (((marginParams) == null || (0) < 0 || (0) >= (marginParams).size() ? null : (marginParams).get(0)));
+        Pair<String, Map<String, Object>> marginParams = this.handleMarginModeAndParams("createOrder", parameters, null);
+        String marginMode = ((marginParams) == null ? null : (marginParams).first());
         Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
         Boolean isStockSpot = ((Boolean.TRUE.equals(isStock)) && ((java.util.Objects.equals(((market) == null ? null : (market).get("spot")), true))));
         Map<String, Object> paramsStock = this.omit(parameters, "stock");
@@ -4063,9 +4060,9 @@ public class Bitget extends BitgetApi {
         Boolean isStopLossOrTakeProfitTrigger = ((Boolean.TRUE.equals(isStopLossTriggerOrder)) || (Boolean.TRUE.equals(isTakeProfitTriggerOrder)));
         Boolean hasStopLoss = ((stopLoss) != null);
         Boolean hasTakeProfit = ((takeProfit) != null);
-        List<Object> _arr0 = (this.handleUTAAndParams(paramsStock, "createOrder", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(paramsStock, "createOrder", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStockSpot)) || ((java.util.Objects.equals(uta, true)))));
         if (Boolean.TRUE.equals(isStockSpot)) {
             if (((((((((Boolean.TRUE.equals(isTriggerOrder)) || (Boolean.TRUE.equals(isStopLossOrTakeProfitTrigger)))) || (Boolean.TRUE.equals(hasStopLoss)))) || (Boolean.TRUE.equals(hasTakeProfit)))) || (Boolean.TRUE.equals(isTrailingPercentOrder)))) {
@@ -4127,9 +4124,9 @@ public class Bitget extends BitgetApi {
         Map<String, Object> market = this.market(symbol);
         String productType = null;
         Map<String, Object> paramsProductType = (Map<String, Object>) null;
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        productType = _arr0.first();
+        paramsProductType = _arr0.second();
         if (java.util.Objects.equals(productType, "SPOT")) {
             String marginMode = null;
             Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("createOrder", paramsProductType, null);
@@ -4348,9 +4345,9 @@ public class Bitget extends BitgetApi {
             (request).put("marginCoin", ((market) == null ? null : (market).get("settleId")));
             (request).put("size", this.amountToPrecision(symbol, amount));
             String productType = null;
-            List<Object> _arr6 = this.handleProductTypeAndParams(market, paramsMarketType);
-            productType = (String) ((_arr6 == null || 0 >= _arr6.size() ? null : _arr6.get(0)));
-            paramsMarketType = (Map<String, Object>) (Object) ((_arr6 == null || 1 >= _arr6.size() ? null : _arr6.get(1)));
+            Pair<String, Map<String, Object>> _arr6 = this.handleProductTypeAndParams(market, paramsMarketType);
+            productType = _arr6.first();
+            paramsMarketType = _arr6.second();
             (request).put("productType", productType);
             if (((clientOrderId) != null)) {
                 (request).put("clientOid", clientOrderId);
@@ -4518,7 +4515,7 @@ public class Bitget extends BitgetApi {
     }
 
     public CompletableFuture<List<Order>> createUtaOrders(List<Object> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createUtaOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createUtaOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createUtaOrdersCore(List<Object> orders, Map<String, Object> parameters) {
@@ -4542,8 +4539,8 @@ public class Bitget extends BitgetApi {
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
-            List<Object> marginResult = this.handleMarginModeAndParams("createOrders", orderParams, null);
-            String currentMarginMode = (String) (((marginResult) == null || (0) < 0 || (0) >= (marginResult).size() ? null : (marginResult).get(0)));
+            Pair<String, Map<String, Object>> marginResult = this.handleMarginModeAndParams("createOrders", orderParams, null);
+            String currentMarginMode = ((marginResult) == null ? null : (marginResult).first());
             if (((currentMarginMode) != null)) {
                 if (((marginMode) == null)) {
                     marginMode = currentMarginMode;
@@ -4588,7 +4585,7 @@ public class Bitget extends BitgetApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -4598,9 +4595,9 @@ public class Bitget extends BitgetApi {
         }
         Boolean uta = false;
         Map<String, Object> paramsUTA = (Map<String, Object>) null;
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "createOrders", false)).join();
-        uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "createOrders", false)).join();
+        uta = _arr0.first();
+        paramsUTA = _arr0.second();
         if (java.util.Objects.equals(uta, true)) {
             return (this.createUtaOrders((List<Object>) (Object) (orders), paramsUTA)).join();
         }
@@ -4620,8 +4617,8 @@ public class Bitget extends BitgetApi {
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
-            List<Object> marginResult = this.handleMarginModeAndParams("createOrders", orderParams, null);
-            String currentMarginMode = (String) (((marginResult) == null || (0) < 0 || (0) >= (marginResult).size() ? null : (marginResult).get(0)));
+            Pair<String, Map<String, Object>> marginResult = this.handleMarginModeAndParams("createOrders", orderParams, null);
+            String currentMarginMode = ((marginResult) == null ? null : (marginResult).first());
             if (((currentMarginMode) != null)) {
                 if (((marginMode) == null)) {
                     marginMode = currentMarginMode;
@@ -4644,9 +4641,9 @@ public class Bitget extends BitgetApi {
             (request).put("marginMode", marginModeRequest);
             (request).put("marginCoin", ((market) == null ? null : (market).get("settleId")));
             String productType = null;
-            List<Object> _arr1 = this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<String, Map<String, Object>> _arr1 = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = _arr1.first();
+            paramsUTA = _arr1.second();
             (request).put("productType", productType);
             return this.parseBatchOrderResponse((this.privateMixPostV2MixOrderBatchPlaceOrder(request)).join(), market);
         } else if (java.util.Objects.equals(marginMode, "isolated")) {
@@ -4766,12 +4763,12 @@ public class Bitget extends BitgetApi {
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stopPrice", "triggerType", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit", "clientOrderId", "trailingTriggerPrice", "trailingPercent")));
         String productType = null;
         Boolean uta = false;
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, paramsOmitted);
-        productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsOmitted = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsOmitted, "editOrder", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsOmitted = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, paramsOmitted);
+        productType = _arr0.first();
+        paramsOmitted = _arr0.second();
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsOmitted, "editOrder", false)).join();
+        uta = _arr1.first();
+        paramsOmitted = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             if (((amount) != null)) {
                 (request).put("qty", this.amountToPrecision(symbol, amount));
@@ -4983,9 +4980,9 @@ public class Bitget extends BitgetApi {
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
         Boolean uta = false;
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsMarginMode, "cancelOrder", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsMarginMode, "cancelOrder", false)).join();
+        uta = _arr1.first();
+        paramsMarginMode = _arr1.second();
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStockSpot)) || ((java.util.Objects.equals(uta, true)))));
         Boolean isPlanOrder = (((java.util.Objects.equals(trigger, true))) || (Boolean.TRUE.equals(trailing)));
         Boolean isContract = (((java.util.Objects.equals(((market) == null ? null : (market).get("swap")), true))) || ((java.util.Objects.equals(((market) == null ? null : (market).get("future")), true))));
@@ -5025,9 +5022,9 @@ public class Bitget extends BitgetApi {
             }
         } else if ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("future"))))))) {
             String productType = null;
-            List<Object> _arr2 = this.handleProductTypeAndParams(market, paramsMarginMode);
-            productType = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-            paramsMarginMode = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+            Pair<String, Map<String, Object>> _arr2 = this.handleProductTypeAndParams(market, paramsMarginMode);
+            productType = _arr2.first();
+            paramsMarginMode = _arr2.second();
             (request).put("productType", productType);
             if (Boolean.TRUE.equals(trailing)) {
                 String planType = this.safeString(paramsMarginMode, "planType", "track_plan");
@@ -5113,7 +5110,7 @@ public class Bitget extends BitgetApi {
     }
 
     public CompletableFuture<List<Order>> cancelUtaOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelUtaOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelUtaOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelUtaOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -5125,8 +5122,8 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
         List<Object> requestList = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (ids).size()); i++) {
             String individualId = this.safeString(ids, i);
@@ -5173,7 +5170,7 @@ public class Bitget extends BitgetApi {
      * @returns {object} an array of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -5187,9 +5184,9 @@ public class Bitget extends BitgetApi {
         Map<String, Object> market = this.market(symbol);
         Boolean uta = false;
         Map<String, Object> paramsUTA = (Map<String, Object>) null;
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "cancelOrders", false)).join();
-        uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "cancelOrders", false)).join();
+        uta = _arr0.first();
+        paramsUTA = _arr0.second();
         if (java.util.Objects.equals(uta, true)) {
             return (this.cancelUtaOrders(ids, symbol, paramsUTA)).join();
         }
@@ -5225,9 +5222,9 @@ public class Bitget extends BitgetApi {
             }
         } else {
             String productType = null;
-            List<Object> _arr2 = this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-            paramsUTA = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+            Pair<String, Map<String, Object>> _arr2 = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = _arr2.first();
+            paramsUTA = _arr2.second();
             (request).put("productType", productType);
             Map<String, Object> payload2 = this.extend(request, paramsUTA);
             Map<String, Object> response3 = (((java.util.Objects.equals(trigger, true))) ? ((this.privateMixPostV2MixOrderCancelPlanOrder(payload2)).join()) : ((this.privateMixPostV2MixOrderBatchCancelOrders(payload2)).join()));
@@ -5270,7 +5267,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
@@ -5288,17 +5285,17 @@ public class Bitget extends BitgetApi {
         marginMode = _arr0.first();
         paramsMarginMode = _arr0.second();
         String productType = null;
-        List<Object> _arr1 = this.handleProductTypeAndParams(market, paramsMarginMode);
-        productType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.handleProductTypeAndParams(market, paramsMarginMode);
+        productType = _arr1.first();
+        paramsMarginMode = _arr1.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Boolean trigger = this.safeBool2(paramsMarginMode, "stop", "trigger", null);
         paramsMarginMode = this.omit(paramsMarginMode, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Boolean uta = false;
-        List<Object> _arr2 = (this.handleUTAAndParams(paramsMarginMode, "cancelAllOrders", false)).join();
-        uta = (Boolean) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr2 = (this.handleUTAAndParams(paramsMarginMode, "cancelAllOrders", false)).join();
+        uta = _arr2.first();
+        paramsMarginMode = _arr2.second();
         Map<String, Object> data = (Map<String, Object>) null;
         if (java.util.Objects.equals(uta, true)) {
             if (java.util.Objects.equals(productType, "SPOT")) {
@@ -5389,9 +5386,9 @@ public class Bitget extends BitgetApi {
             (request).put("orderId", id);
         }
         Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId")))) : (parameters));
-        List<Object> _arr0 = (this.handleUTAAndParams(paramsOmitted, "fetchOrder", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(paramsOmitted, "fetchOrder", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         if (java.util.Objects.equals(uta, true)) {
             Map<String, Object> response = (this.privateUtaGetV3TradeOrderInfo(this.extend(request, paramsUTA))).join();
             return this.parseFetchedOrder(response, market, id);
@@ -5400,9 +5397,9 @@ public class Bitget extends BitgetApi {
             return this.parseFetchedOrder(response2, market, id);
         } else if ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("future"))))))) {
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
-            List<Object> _arr1 = this.handleProductTypeAndParams(market, paramsUTA);
-            String productType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<String, Map<String, Object>> _arr1 = this.handleProductTypeAndParams(market, paramsUTA);
+            String productType = _arr1.first();
+            Map<String, Object> paramsProductType = _arr1.second();
             (request).put("productType", productType);
             Map<String, Object> response3 = this.decodeOrderResponse((this.privateMixGetV2MixOrderDetail(this.extend(request, paramsProductType))).join());
             return this.parseFetchedOrder(response3, market, id);
@@ -5570,7 +5567,7 @@ public class Bitget extends BitgetApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -5587,9 +5584,9 @@ public class Bitget extends BitgetApi {
         marginMode = _arr0.first();
         paramsMarginMode = _arr0.second();
         Boolean uta = false;
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsMarginMode, "fetchOpenOrders", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsMarginMode, "fetchOpenOrders", false)).join();
+        uta = _arr1.first();
+        paramsMarginMode = _arr1.second();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -5648,9 +5645,9 @@ public class Bitget extends BitgetApi {
             }
         }
         String productType = null;
-        List<Object> _arr4 = this.handleProductTypeAndParams(market, paramsMarginMode);
-        productType = (String) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)));
-        paramsMarginMode = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
+        Pair<String, Map<String, Object>> _arr4 = this.handleProductTypeAndParams(market, paramsMarginMode);
+        productType = _arr4.first();
+        paramsMarginMode = _arr4.second();
         paramsMarginMode = this.omit(paramsMarginMode, new ArrayList<String>(Arrays.asList("type", "stop", "trigger", "trailing")));
         List<Object> orders = new ArrayList<Object>();
         if (java.util.Objects.equals(uta, true)) {
@@ -5987,7 +5984,7 @@ public class Bitget extends BitgetApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6023,7 +6020,7 @@ public class Bitget extends BitgetApi {
      * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6061,16 +6058,16 @@ public class Bitget extends BitgetApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Boolean uta = false;
         Map<String, Object> paramsUTA = (Map<String, Object>) null;
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchCanceledAndClosedOrders", false)).join();
-        uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchCanceledAndClosedOrders", false)).join();
+        uta = _arr0.first();
+        paramsUTA = _arr0.second();
         if (java.util.Objects.equals(uta, true)) {
             return (this.fetchUtaCanceledAndClosedOrders(symbol, since, limit, paramsUTA)).join();
         }
@@ -6162,9 +6159,9 @@ public class Bitget extends BitgetApi {
             }
         } else {
             String productType = null;
-            List<Object> _arr5 = this.handleProductTypeAndParams(market, paramsUTA);
-            productType = (String) ((_arr5 == null || 0 >= _arr5.size() ? null : _arr5.get(0)));
-            paramsUTA = (Map<String, Object>) (Object) ((_arr5 == null || 1 >= _arr5.size() ? null : _arr5.get(1)));
+            Pair<String, Map<String, Object>> _arr5 = this.handleProductTypeAndParams(market, paramsUTA);
+            productType = _arr5.first();
+            paramsUTA = _arr5.second();
             (request).put("productType", productType);
             String planTypeValue = this.safeString(paramsUTA, "planType");
             Boolean isPlanOrder = ((((Boolean.TRUE.equals(trailing)) || ((java.util.Objects.equals(trigger, true))))) || ((((planTypeValue) != null))));
@@ -6360,7 +6357,7 @@ public class Bitget extends BitgetApi {
     }
 
     public CompletableFuture<List<Order>> fetchUtaCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUtaCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchUtaCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchUtaCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6374,9 +6371,9 @@ public class Bitget extends BitgetApi {
         }
         String productType = null;
         Map<String, Object> paramsProductType = (Map<String, Object>) null;
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        productType = _arr0.first();
+        paramsProductType = _arr0.second();
         if (java.util.Objects.equals(productType, "SPOT")) {
             String marginMode = null;
             Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("fetchCanceledAndClosedOrders", paramsProductType, null);
@@ -6517,7 +6514,7 @@ public class Bitget extends BitgetApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -6537,9 +6534,9 @@ public class Bitget extends BitgetApi {
         marketType = _arr0.first();
         paramsOmitted = _arr0.second();
         Boolean uta = false;
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsOmitted, "fetchLedger", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsOmitted = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsOmitted, "fetchLedger", false)).join();
+        uta = _arr1.first();
+        paramsOmitted = _arr1.second();
         Boolean paginate = false;
         Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(paramsOmitted, "fetchLedger", "paginate", false);
         paginate = _arr2.first();
@@ -6626,9 +6623,9 @@ public class Bitget extends BitgetApi {
                     }
                 } else {
                     String utaProductType = null;
-                    List<Object> _arr9 = this.handleProductTypeAndParams(market, paramsOmitted);
-                    utaProductType = (String) ((_arr9 == null || 0 >= _arr9.size() ? null : _arr9.get(0)));
-                    paramsOmitted = (Map<String, Object>) (Object) ((_arr9 == null || 1 >= _arr9.size() ? null : _arr9.get(1)));
+                    Pair<String, Map<String, Object>> _arr9 = this.handleProductTypeAndParams(market, paramsOmitted);
+                    utaProductType = _arr9.first();
+                    paramsOmitted = _arr9.second();
                     (request).put("category", utaProductType);
                 }
                 if (((symbol) != null)) {
@@ -6670,9 +6667,9 @@ public class Bitget extends BitgetApi {
                 (request).put("symbol", this.safeString(market, "id"));
             }
             String productType = null;
-            List<Object> _arr10 = this.handleProductTypeAndParams(market, paramsOmitted);
-            productType = (String) ((_arr10 == null || 0 >= _arr10.size() ? null : _arr10.get(0)));
-            paramsOmitted = (Map<String, Object>) (Object) ((_arr10 == null || 1 >= _arr10.size() ? null : _arr10.get(1)));
+            Pair<String, Map<String, Object>> _arr10 = this.handleProductTypeAndParams(market, paramsOmitted);
+            productType = _arr10.first();
+            paramsOmitted = _arr10.second();
             (request).put("productType", productType);
         }
         Map<String, Object> payload = this.extend(request, paramsOmitted);
@@ -7038,16 +7035,16 @@ public class Bitget extends BitgetApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Boolean uta = false;
         Map<String, Object> paramsUTA = (Map<String, Object>) null;
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchMyTrades", false)).join();
-        uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchMyTrades", false)).join();
+        uta = _arr0.first();
+        paramsUTA = _arr0.second();
         if ((((!java.util.Objects.equals(uta, true))) && ((((symbol) == null))))) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -7114,9 +7111,9 @@ public class Bitget extends BitgetApi {
                 }
             } else {
                 String productType = null;
-                List<Object> _arr4 = this.handleProductTypeAndParams(market, paramsUTA);
-                productType = (String) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)));
-                paramsUTA = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
+                Pair<String, Map<String, Object>> _arr4 = this.handleProductTypeAndParams(market, paramsUTA);
+                productType = _arr4.first();
+                paramsUTA = _arr4.second();
                 (request).put("productType", productType);
                 Map<String, Object> response4 = (this.privateMixGetV2MixOrderFills(this.extend(request, paramsUTA))).join();
                 Map<String, Object> data3 = this.safeDict(response4, "data", new HashMap<String, Object>());
@@ -7284,14 +7281,14 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchPosition", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchPosition", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             (request).put("category", productType);
             Map<String, Object> response = (this.privateUtaGetV3PositionCurrentPosition(this.extend(request, paramsUTA))).join();
@@ -7393,7 +7390,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -7427,15 +7424,15 @@ public class Bitget extends BitgetApi {
             }
         }
         String productType = null;
-        List<Object> _arr2 = this.handleProductTypeAndParams(market, paramsPaginate);
-        productType = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        paramsPaginate = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<String, Map<String, Object>> _arr2 = this.handleProductTypeAndParams(market, paramsPaginate);
+        productType = _arr2.first();
+        paramsPaginate = _arr2.second();
         Map<String, Object> request = new HashMap<String, Object>();
         List<Object> position = new ArrayList<Object>();
         Boolean uta = false;
-        List<Object> _arr3 = (this.handleUTAAndParams(paramsPaginate, "fetchPositions", false)).join();
-        uta = (Boolean) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
-        paramsPaginate = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr3 = (this.handleUTAAndParams(paramsPaginate, "fetchPositions", false)).join();
+        uta = _arr3.first();
+        paramsPaginate = _arr3.second();
         if (java.util.Objects.equals(uta, true)) {
             (request).put("category", productType);
             Map<String, Object> response = (this.privateUtaGetV3PositionCurrentPosition(this.extend(request, paramsPaginate))).join();
@@ -7833,7 +7830,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -7851,12 +7848,12 @@ public class Bitget extends BitgetApi {
         Boolean uta = false;
         List<Object> result = new ArrayList<Object>();
         Map<String, Object> paramsProductType = (Map<String, Object>) null;
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingRateHistory", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        productType = _arr0.first();
+        paramsProductType = _arr0.second();
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingRateHistory", false)).join();
+        uta = _arr1.first();
+        paramsProductType = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             if (((limit) != null)) {
                 (request).put("limit", limit);
@@ -7957,16 +7954,16 @@ public class Bitget extends BitgetApi {
         }
         String productType = null;
         Map<String, Object> paramsProductType = (Map<String, Object>) null;
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        productType = _arr0.first();
+        paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         Boolean uta = false;
         List<Object> data = new ArrayList<Object>();
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingRate", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingRate", false)).join();
+        uta = _arr1.first();
+        paramsProductType = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             Map<String, Object> response = (this.publicUtaGetV3MarketCurrentFundRate(this.extend(request, paramsProductType))).join();
             data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
@@ -8016,12 +8013,12 @@ public class Bitget extends BitgetApi {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingRates", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingRates", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         String method = "publicMixGetV2MixMarketTickers";
         Pair<String, Map<String, Object>> _arr2 = this.handleOptionStringAndParams(paramsUTA, "fetchFundingRates", "method", method);
         String methodOption = _arr2.first();
@@ -8229,7 +8226,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -8240,9 +8237,9 @@ public class Bitget extends BitgetApi {
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingHistory() requires a symbol argument"));
         }
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchFundingHistory", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchFundingHistory", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsUTA, "fetchFundingHistory", "paginate", false);
         Boolean paginate = _arr1.first();
         Map<String, Object> paramsPaginate = _arr1.second();
@@ -8256,9 +8253,9 @@ public class Bitget extends BitgetApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " fetchFundingHistory() supports swap contracts only"));
         }
-        List<Object> _arr2 = this.handleProductTypeAndParams(market, paramsPaginate);
-        String productType = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<String, Map<String, Object>> _arr2 = this.handleProductTypeAndParams(market, paramsPaginate);
+        String productType = _arr2.first();
+        Map<String, Object> paramsProductType = _arr2.second();
         Map<String, Object> request = new HashMap<String, Object>();
         Pair<Map<String, Object>, Map<String, Object>> _arr3 = this.handleUntilOption("endTime", request, paramsProductType, 1.0);
         Map<String, Object> requestUntil = _arr3.first();
@@ -8352,8 +8349,8 @@ public class Bitget extends BitgetApi {
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(MarginModification::new);
     }
 
     private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
@@ -8363,9 +8360,9 @@ public class Bitget extends BitgetApi {
         }
         String holdSide = this.safeString(parameters, "holdSide");
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginCoin", ((market) == null ? null : (market).get("settleId")));
@@ -8488,9 +8485,9 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginCoin", ((market) == null ? null : (market).get("settleId")));
@@ -8564,10 +8561,10 @@ public class Bitget extends BitgetApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
@@ -8578,16 +8575,16 @@ public class Bitget extends BitgetApi {
         Map<String, Object> market = this.market(symbol);
         String productType = null;
         Map<String, Object> paramsProductType = (Map<String, Object>) null;
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        productType = _arr0.first();
+        paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("leverage", this.numberToString(leverage));
         Boolean uta = false;
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "setLeverage", false)).join();
-        uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        paramsProductType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "setLeverage", false)).join();
+        uta = _arr1.first();
+        paramsProductType = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             if (java.util.Objects.equals(productType, "SPOT")) {
                 String marginMode = null;
@@ -8619,10 +8616,10 @@ public class Bitget extends BitgetApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
@@ -8638,9 +8635,9 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginCoin", ((market) == null ? null : (market).get("settleId")));
@@ -8678,10 +8675,10 @@ public class Bitget extends BitgetApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
     }
 
-    private Object setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -8695,12 +8692,12 @@ public class Bitget extends BitgetApi {
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "setPositionMode", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "setPositionMode", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             (request).put("holdMode", posMode);
             return (this.privateUtaPostV3AccountSetHoldMode(this.extend(request, paramsUTA))).join();
@@ -8735,14 +8732,14 @@ public class Bitget extends BitgetApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
             throw new BadRequest((this.id + " fetchOpenInterest() supports contract markets only"));
         }
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchOpenInterest", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchOpenInterest", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             (request).put("category", productType);
         } else {
@@ -8806,7 +8803,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -8890,9 +8887,9 @@ public class Bitget extends BitgetApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "transfer", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "transfer", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         Map<String, Object> currency = this.currency(code);
         Object accountsByType = ((this.options) == null ? null : (this.options).get("accountsByType"));
         String fromType = this.safeString(accountsByType, fromAccount);
@@ -9334,7 +9331,7 @@ public class Bitget extends BitgetApi {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -9639,9 +9636,9 @@ public class Bitget extends BitgetApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", ((currency) == null ? null : (currency).get("id")));
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> _arr0 = (this.handleUTAAndParams(parameters, "fetchCrossBorrowRate", false)).join();
-        Boolean uta = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr0 = (this.handleUTAAndParams(parameters, "fetchCrossBorrowRate", false)).join();
+        Boolean uta = _arr0.first();
+        Map<String, Object> paramsUTA = _arr0.second();
         Map<String, Object> payload = this.extend(request, paramsUTA);
         Map<String, Object> response = (((java.util.Objects.equals(uta, true))) ? ((this.publicUtaGetV3MarketMarginLoans(payload)).join()) : ((this.privateMarginGetV2MarginCrossedInterestRateAndLimit(payload)).join()));
         if (java.util.Objects.equals(uta, true)) {
@@ -9750,7 +9747,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
     public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(BorrowInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -9927,12 +9924,12 @@ public class Bitget extends BitgetApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "closePosition", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "closePosition", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             if (((side) != null)) {
                 (request).put("posSide", side);
@@ -9949,13 +9946,13 @@ public class Bitget extends BitgetApi {
     }
 
     public CompletableFuture<List<Object>> closePositionsRequest(Boolean uta, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.closePositionsRequestCore(uta, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.closePositionsRequestCore(uta, request));
     }
 
-    private Object closePositionsRequestCore(Boolean uta, Map<String, Object> request) {
+    private List<Object> closePositionsRequestCore(Boolean uta, Map<String, Object> request) {
         Map<String, Object> response = (((java.util.Objects.equals(uta, true))) ? ((this.privateUtaPostV3TradeClosePositions(request)).join()) : ((this.privateMixPostV2MixOrderClosePositions(request)).join()));
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.safeList2(data, "successList", "list", new ArrayList<Object>());
+        return (List<Object>) (Object) (this.safeList2(data, "successList", "list", new ArrayList<Object>()));
     }
 
     /**
@@ -9970,7 +9967,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} A list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object closeAllPositionsCore(Map<String, Object> parameters) {
@@ -9979,12 +9976,12 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> _arr0 = this.handleProductTypeAndParams((Map<String, Object>) null, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "closeAllPositions", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams((Map<String, Object>) null, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "closeAllPositions", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             (request).put("category", productType);
         } else {
@@ -10013,9 +10010,9 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginCoin", ((market) == null ? null : (market).get("settleId")));
@@ -10081,7 +10078,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -10107,12 +10104,12 @@ public class Bitget extends BitgetApi {
         Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
-        List<Object> _arr1 = this.handleProductTypeAndParams(market, paramsUntil);
-        String productType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
-        List<Object> _arr2 = (this.handleUTAAndParams(paramsProductType, "fetchPositionsHistory", false)).join();
-        Boolean uta = (Boolean) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.handleProductTypeAndParams(market, paramsUntil);
+        String productType = _arr1.first();
+        Map<String, Object> paramsProductType = _arr1.second();
+        Pair<Boolean, Map<String, Object>> _arr2 = (this.handleUTAAndParams(paramsProductType, "fetchPositionsHistory", false)).join();
+        Boolean uta = _arr2.first();
+        Map<String, Object> paramsUTA = _arr2.second();
         List<Object> responseList = new ArrayList<Object>();
         if (java.util.Objects.equals(uta, true)) {
             (requestUntil).put("category", productType);
@@ -10248,7 +10245,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} a list of [conversion structures]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
     public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Conversion::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Conversion ? (Conversion) _el : new Conversion(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -10451,15 +10448,15 @@ public class Bitget extends BitgetApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-        String productType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+        String productType = _arr0.first();
+        Map<String, Object> paramsProductType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         List<Object> data = new ArrayList<Object>();
-        List<Object> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingInterval", false)).join();
-        Boolean uta = (Boolean) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUTA = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr1 = (this.handleUTAAndParams(paramsProductType, "fetchFundingInterval", false)).join();
+        Boolean uta = _arr1.first();
+        Map<String, Object> paramsUTA = _arr1.second();
         if (java.util.Objects.equals(uta, true)) {
             Map<String, Object> response = (this.publicUtaGetV3MarketCurrentFundRate(this.extend(request, paramsUTA))).join();
             data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
@@ -10486,7 +10483,7 @@ public class Bitget extends BitgetApi {
      * @returns {object[]} an array of [long short ratio structures]{@link https://docs.ccxt.com/?id=long-short-ratio-structure}
      */
     public CompletableFuture<List<LongShortRatio>> fetchLongShortRatioHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LongShortRatio::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LongShortRatio ? (LongShortRatio) _el : new LongShortRatio(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLongShortRatioHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -10513,8 +10510,7 @@ public class Bitget extends BitgetApi {
 
     public Map<String, Object> parseLongShortRatio(Map<String, Object> info, Map<String, Object> market) {
         String marketId = this.safeString(info, "symbol");
-        Number _num0 = (Number) (this.safeIntegerOmitZero(info, "ts", null));
-        Long timestamp = ((_num0) == null ? null : Long.valueOf((_num0).longValue()));
+        Long timestamp = ((this.safeIntegerOmitZero(info, "ts", null)) instanceof Number _n0 ? Long.valueOf(_n0.longValue()) : null);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", info);
         _m1.put("symbol", this.safeSymbol(marketId, market, null, "contract"));

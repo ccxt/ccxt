@@ -255,10 +255,10 @@ public class Grvt extends GrvtApi {
     }
 
     public CompletableFuture<Map<String, Object>> signInWithApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signInWithApiKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.signInWithApiKeyCore(parameters));
     }
 
-    private Object signInWithApiKeyCore(Map<String, Object> parameters) {
+    private Map<String, Object> signInWithApiKeyCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long now = this.milliseconds();
         // expires in 24 hours as CS suggested
@@ -281,10 +281,10 @@ public class Grvt extends GrvtApi {
     }
 
     public CompletableFuture<Map<String, Object>> signInWithPrivateKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signInWithPrivateKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.signInWithPrivateKeyCore(parameters));
     }
 
-    private Object signInWithPrivateKeyCore(Map<String, Object> parameters) {
+    private Map<String, Object> signInWithPrivateKeyCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         Long now = this.milliseconds();
@@ -310,10 +310,10 @@ public class Grvt extends GrvtApi {
     }
 
     public CompletableFuture<Boolean> initializeClient(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.initializeClientCore(parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.initializeClientCore(parameters));
     }
 
-    private Object initializeClientCore(Map<String, Object> parameters) {
+    private Boolean initializeClientCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Boolean builderFee = this.safeBool(parameters, "builderFee", this.safeBool(this.options, "builderFee", true));
         if (!(Boolean.TRUE.equals(builderFee))) {
@@ -391,10 +391,10 @@ public class Grvt extends GrvtApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         CompletableFuture<?> marketsPromise = (CompletableFuture<?>) (Object) (this.publicMarketPostFullV1AllInstruments(parameters));
         //
@@ -423,12 +423,11 @@ public class Grvt extends GrvtApi {
         //            },
         //            ...
         //
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(marketsPromise));
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(marketsPromise));
         if (((!(Boolean.TRUE.equals(this.isEmptyString(this.apiKey)))) || (!(Boolean.TRUE.equals(this.isEmptyString(this.privateKey)))))) {
             (promises).add(this.signIn(new HashMap<String, Object>()));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> response = this.safeDict(results, 0L, (Map<String, Object>) null);
         List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
         return this.parseMarkets(result);
@@ -544,10 +543,10 @@ public class Grvt extends GrvtApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("", "");
@@ -791,7 +790,7 @@ public class Grvt extends GrvtApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -808,9 +807,9 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr0.first();
+        Map<String, Object> paramsUntilOptionString = _arr0.second();
         Map<String, Object> response = (this.publicMarketPostFullV1TradeHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -936,7 +935,7 @@ public class Grvt extends GrvtApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -968,9 +967,9 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr1.first();
+        Map<String, Object> paramsUntilOptionString = _arr1.second();
         Map<String, Object> response = (this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -1027,7 +1026,7 @@ public class Grvt extends GrvtApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1053,9 +1052,9 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr1.first();
+        Map<String, Object> paramsUntilOptionString = _arr1.second();
         Map<String, Object> response = (this.publicMarketPostFullV1Funding(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -1221,7 +1220,7 @@ public class Grvt extends GrvtApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1239,12 +1238,12 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr0.first();
+        Map<String, Object> paramsUntilOptionString = _arr0.second();
         Boolean useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if (Boolean.TRUE.equals(useTransfersEndpoint)) {
-            List<Object> transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
+            List<Object> transfers = (List<Object>) (Object) ((this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join());
             List<String> transactions = (List<String>) (Object) (this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "deposit", true), 0L, new ArrayList<Object>()), "info"));
             return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>());
         } else {
@@ -1282,7 +1281,7 @@ public class Grvt extends GrvtApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1302,12 +1301,12 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr0.first();
+        Map<String, Object> paramsUntilOptionString = _arr0.second();
         Boolean useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if (Boolean.TRUE.equals(useTransfersEndpoint)) {
-            List<Object> transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
+            List<Object> transfers = (List<Object>) (Object) ((this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join());
             List<String> transactions = (List<String>) (Object) (this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "withdrawal", true), 0L, new ArrayList<Object>()), "info"));
             return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>());
         } else {
@@ -1341,8 +1340,8 @@ public class Grvt extends GrvtApi {
         }
     }
 
-    public CompletableFuture<List<Object>> internalFetchTransfers(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit) {
-        return BaseExchange.supplyAsync(() -> this.internalFetchTransfersCore(req, currency, since, limit)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<TransferEntry>> internalFetchTransfers(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit) {
+        return BaseExchange.supplyAsync(() -> this.internalFetchTransfersCore(req, currency, since, limit)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object internalFetchTransfersCore(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit) {
@@ -1506,7 +1505,7 @@ public class Grvt extends GrvtApi {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1530,9 +1529,9 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr1.first();
+        Map<String, Object> paramsUntilOptionString = _arr1.second();
         Map<String, Object> response = (this.privateTradingPostFullV1TransferHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -1668,10 +1667,10 @@ public class Grvt extends GrvtApi {
     }
 
     public CompletableFuture<Map<String, Object>> submitTransfer(Map<String, Object> request, Map<String, Object> currency, Boolean isFromFundingAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitTransferCore(request, currency, isFromFundingAccount, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.submitTransferCore(request, currency, isFromFundingAccount, parameters));
     }
 
-    private Object submitTransferCore(Map<String, Object> request, Map<String, Object> currency, Boolean isFromFundingAccount, Map<String, Object> parameters) {
+    private Map<String, Object> submitTransferCore(Map<String, Object> request, Map<String, Object> currency, Boolean isFromFundingAccount, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         try {
             return (this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, "EIP712_TRANSFER_TYPE", currency, null), parameters))).join();
@@ -1735,14 +1734,14 @@ public class Grvt extends GrvtApi {
     }
 
     public CompletableFuture<Boolean> loadAccountInfos() {
-        return BaseExchange.supplyAsync(() -> this.loadAccountInfosCore()).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.loadAccountInfosCore());
     }
 
-    private Object loadAccountInfosCore() {
+    private Boolean loadAccountInfosCore() {
         if (((this.safeString(this.options, "userMainAccountId")) != null)) {
             return false;
         }
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         (promises).add(this.privateTradingPostFullV1AggregatedAccountSummary());
         //
         //     {
@@ -1777,8 +1776,7 @@ public class Grvt extends GrvtApi {
         //         "sub_account_ids": ["4724219064482495","2095919380","1170592370"]
         //     }
         //
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> result1 = this.safeDict(((responses) == null || (0) < 0 || (0) >= (responses).size() ? null : (responses).get(0)), "result", new HashMap<String, Object>());
         String mainAccountId = this.safeString(result1, "main_account_id");
         (this.options).put("userMainAccountId", mainAccountId);
@@ -2135,7 +2133,7 @@ public class Grvt extends GrvtApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2161,9 +2159,9 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr1.first();
+        Map<String, Object> paramsUntilOptionString = _arr1.second();
         Map<String, Object> response = (this.privateTradingPostFullV1FillHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -2210,7 +2208,7 @@ public class Grvt extends GrvtApi {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -2377,10 +2375,10 @@ public class Grvt extends GrvtApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
@@ -2498,7 +2496,7 @@ public class Grvt extends GrvtApi {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2524,9 +2522,9 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr1.first();
+        Map<String, Object> paramsUntilOptionString = _arr1.second();
         Map<String, Object> response = (this.privateTradingPostFullV1FundingPaymentHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -2586,7 +2584,7 @@ public class Grvt extends GrvtApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2607,9 +2605,9 @@ public class Grvt extends GrvtApi {
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
         }
-        List<Object> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        Map<String, Object> requestUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsUntilOptionString = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr0.first();
+        Map<String, Object> paramsUntilOptionString = _arr0.second();
         Map<String, Object> response = (this.privateTradingPostFullV1OrderHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -2689,7 +2687,7 @@ public class Grvt extends GrvtApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3028,7 +3026,7 @@ public class Grvt extends GrvtApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
@@ -3213,15 +3211,15 @@ public class Grvt extends GrvtApi {
         return _m0;
     }
 
-    public List<Object> handleUntilOptionString(String key, Map<String, Object> request, Map<String, Object> parameters, Long multiplier) {
+    public Pair<Map<String, Object>, Map<String, Object>> handleUntilOptionString(String key, Map<String, Object> request, Map<String, Object> parameters, Long multiplier) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (multiplier == null) { multiplier = 1L; }
         Long until = this.safeInteger2(parameters, "until", "till");
         if (((until) != null)) {
             (request).put(key, this.numberToString(this.parseToInt((java.util.Objects.requireNonNullElse(until, 0L).longValue() * java.util.Objects.requireNonNullElse(multiplier, 0L).longValue()))));
-            return new ArrayList<Object>(Arrays.asList(request, this.omit(parameters, new ArrayList<String>(Arrays.asList("until", "till")))));
+            return new Pair<>(request, this.omit(parameters, new ArrayList<String>(Arrays.asList("until", "till"))));
         }
-        return new ArrayList<Object>(Arrays.asList(request, parameters));
+        return new Pair<>(request, parameters);
     }
 
     public Long requestId() {

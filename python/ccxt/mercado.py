@@ -927,7 +927,7 @@ class mercado(Exchange, ImplicitAPI):
         limitResolved = 100 if (limit is None) else limit
         if since is not None:
             request['from'] = self.parse_to_int(since / 1000)
-            request['to'] = sum(x for x in (request['from'], limitResolved * self.parse_timeframe(timeframe)) if isinstance(x, (int, float)))
+            request['to'] = ((request['from'] if isinstance(request['from'], (int, float)) else 0) + (limitResolved * self.parse_timeframe(timeframe)))
         else:
             to = self.seconds()
             request['to'] = to

@@ -526,7 +526,7 @@ public partial class nado : Exchange
         IDictionary<string, object> paramsSubaccount = _tuple10.Item2;
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         List<object> productIds = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             productIds.Add(productId);
         }
@@ -1401,7 +1401,7 @@ public partial class nado : Exchange
         List<object> response = await this.gatewayV2PublicGetAssets(parameters);
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> assets = response;
-        for (int i = 0; i < (assets).Count; i++)
+        for (int i = 0; i < ((assets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> currency = this.safeDict(assets, i, new Dictionary<string, object>() {});
             Dictionary<string, object> parsed = this.parseCurrency(currency);

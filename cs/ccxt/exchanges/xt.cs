@@ -305,7 +305,7 @@ public partial class xt : Exchange
     public override IList<object> parseMarkets(IList<object> markets)
     {
         List<object> result = new List<object>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parseMarket(markets[i]);
             if ((parsed != null))
@@ -914,7 +914,7 @@ public partial class xt : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
@@ -1025,7 +1025,7 @@ public partial class xt : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
@@ -1719,7 +1719,7 @@ public partial class xt : Exchange
         //     }
         //
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i);
             string currencyId = this.safeString2(balance, "currency", "coin");
@@ -2754,7 +2754,7 @@ public partial class xt : Exchange
             // and return entries in every state, so filter by status first,
             // otherwise since/limit could cut off matching rows
             List<ccxt.Order> parsedOrders = this.parseOrders(orders, market);
-            List<ccxt.Order> filteredOrders = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(parsedOrders), "status", status));
+            List<ccxt.Order> filteredOrders = this.filterOrdersByStatus(parsedOrders, status);
             return this.filterBySinceLimit(filteredOrders, since, limit);
         }
         return this.parseOrders(orders, market, since, limit);
@@ -4005,7 +4005,7 @@ public partial class xt : Exchange
         //     }
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i);
             string marketId = this.safeString(entry, "symbol");
@@ -4393,7 +4393,7 @@ public partial class xt : Exchange
         IDictionary<string, object> fee = this.safeDict(response, "result", new Dictionary<string, object>() {});
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -4509,7 +4509,7 @@ public partial class xt : Exchange
     public virtual Dictionary<string, object> indexPositionBreakList(IList<object> breakList)
     {
         Dictionary<string, object> breakBySymbolSide = new Dictionary<string, object>() {};
-        for (int i = 0; i < (breakList).Count; i++)
+        for (int i = 0; i < ((breakList)?.Count ?? 0); i++)
         {
             IDictionary<string, object> breakEntry = ((IDictionary<string, object>)breakList[i]);
             // xt is hedge-mode only (positionSide is always 'LONG'/'SHORT' on every
@@ -4749,7 +4749,7 @@ public partial class xt : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 market = this.market(((string)symbolsNormalized[0]));

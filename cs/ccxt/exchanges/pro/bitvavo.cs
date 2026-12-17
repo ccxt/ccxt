@@ -36,7 +36,7 @@ public partial class bitvavo : ccxt.bitvavo
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> messageHashes = new List<object>() { methodName };
         List<object> args = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             args.Add(((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -254,7 +254,7 @@ public partial class bitvavo : ccxt.bitvavo
         string name = "trades";
         List<object> marketIds = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             marketIds.Add(((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -309,7 +309,7 @@ public partial class bitvavo : ccxt.bitvavo
         string name = "trades";
         List<object> marketIds = new List<object>();
         List<object> subMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             marketIds.Add(((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -446,7 +446,7 @@ public partial class bitvavo : ccxt.bitvavo
         string name = "candles";
         List<object> messageHashes = new List<object>();
         Dictionary<string, object> marketIdsByInterval = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             IList<object> symbolAndTimeframe = ((IList<object>)symbolsAndTimeframes[i]);
             Dictionary<string, object> market = this.market(this.safeString(symbolAndTimeframe, 0, ""));
@@ -523,7 +523,7 @@ public partial class bitvavo : ccxt.bitvavo
         string name = "candles";
         List<object> subMessageHashes = new List<object>();
         Dictionary<string, object> marketIdsByInterval = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             IList<object> symbolAndTimeframe = ((IList<object>)symbolsAndTimeframes[i]);
             Dictionary<string, object> market = this.market(this.safeString(symbolAndTimeframe, 0, ""));
@@ -603,7 +603,7 @@ public partial class bitvavo : ccxt.bitvavo
         string name = "book";
         List<object> marketIds = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             marketIds.Add(((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -654,7 +654,7 @@ public partial class bitvavo : ccxt.bitvavo
         string name = "book";
         List<object> marketIds = new List<object>();
         List<object> subMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             marketIds.Add(((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -674,7 +674,7 @@ public partial class bitvavo : ccxt.bitvavo
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -785,7 +785,7 @@ public partial class bitvavo : ccxt.bitvavo
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item18) == true ? _item18 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "action", name }, { "market", marketId } };
         ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, messageHash, this.extend(request, parameters), messageHash, subscription);
-        return orderbook.limit().Copy();
+        return orderbook.limit();
     }
 
     public virtual void handleOrderBookSnapshot(WebSocketClient client, IDictionary<string, object> message)
@@ -829,7 +829,7 @@ public partial class bitvavo : ccxt.bitvavo
         orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
         // unroll the accumulated deltas
         IList<object> messages = orderbook.cache;
-        for (int i = 0; i < (messages).Count; i++)
+        for (int i = 0; i < ((messages)?.Count ?? 0); i++)
         {
             IDictionary<string, object> messageItem = this.safeDict(messages, i, new Dictionary<string, object>() {});
             this.handleOrderBookMessage(client, messageItem, orderbook);
@@ -866,7 +866,7 @@ public partial class bitvavo : ccxt.bitvavo
     public virtual void handleOrderBookSubscriptions(WebSocketClient client, IDictionary<string, object> message, IList<object> marketIds)
     {
         string name = "book";
-        for (int i = 0; i < (marketIds).Count; i++)
+        for (int i = 0; i < ((marketIds)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(marketIds, i);
             string symbol = this.safeSymbol(marketId, null, "-");
@@ -896,7 +896,7 @@ public partial class bitvavo : ccxt.bitvavo
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item19) == true ? _item19 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "action", "unsubscribe" }, { "channels", channels } };
         List<object> unsubHashes = new List<object>();
-        for (int i = 0; i < (subMessageHashes).Count; i++)
+        for (int i = 0; i < ((subMessageHashes)?.Count ?? 0); i++)
         {
             unsubHashes.Add(("unsubscribe:" + this.safeString(subMessageHashes, i, "")));
         }

@@ -349,6 +349,54 @@ func TestSafeBool() {
 	Assert(exchange.SafeBoolN(inputList, []any{3, 2, 1}) == nil)
 }
 
+func TestNormalizationShortcuts() {
+	exchange := ccxt.NewExchange().(*ccxt.Exchange)
+	exchange.DerivedExchange = exchange
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	tradeInput := map[string]any{"price": "2.5", "amount": "4.1"}
+	trade := ccxt.TradeToMap(exchange.SafeTrade(tradeInput))
+	Assert(IsEqual(exchange.SafeNumber(trade, "cost"), 10.25))
+	fee := exchange.SafeDict(trade, "fee")
+	Assert(exchange.SafeNumber(fee, "cost") == nil)
+	Assert(exchange.SafeString(fee, "currency") == nil)
+	tradeFees := exchange.SafeList(trade, "fees")
+	Assert(!IsEqual(tradeFees, nil))
+	Assert(exchange.IsEmpty(tradeFees))
+	withFeeInput := map[string]any{"cost": "7.5", "fee": map[string]any{"cost": "0.5", "currency": "USD"}}
+	withFee := ccxt.TradeToMap(exchange.SafeTrade(withFeeInput))
+	Assert(IsEqual(exchange.SafeNumber(withFee, "cost"), 7.5))
+	fees := exchange.SafeList(withFee, "fees")
+	singleFee := exchange.SafeDict(fees, 0)
+	Assert(IsEqual(exchange.SafeNumber(singleFee, "cost"), 0.5))
+	orderInput := map[string]any{
+		"type":    "market",
+		"filled":  "2",
+		"average": "3.25",
+		"trades":  []any{},
+	}
+	order := ccxt.OrderToMap(exchange.SafeOrder(orderInput))
+	Assert(IsEqual(exchange.SafeNumber(order, "cost"), 6.5))
+	Assert(IsEqual(exchange.SafeString(order, "timeInForce"), "IOC"))
+	orderTrades := exchange.SafeList(order, "trades")
+	orderFees := exchange.SafeList(order, "fees")
+	Assert(!IsEqual(orderTrades, nil))
+	Assert(!IsEqual(orderFees, nil))
+	Assert(exchange.IsEmpty(orderTrades))
+	Assert(exchange.IsEmpty(orderFees))
+	triggeredInput := map[string]any{"type": "market", "triggerPrice": "25.5", "fee": map[string]any{"cost": "1.5"}}
+	triggered := ccxt.OrderToMap(exchange.SafeOrder(triggeredInput))
+	Assert(exchange.SafeString(triggered, "timeInForce") == nil)
+	Assert(IsEqual(exchange.SafeNumber(triggered, "triggerPrice"), 25.5))
+	triggeredFees := exchange.SafeList(triggered, "fees")
+	triggeredFee := exchange.SafeDict(triggeredFees, 0)
+	Assert(IsEqual(exchange.SafeNumber(triggeredFee, "cost"), 1.5))
+	tickerInput := map[string]any{"last": "12.5", "baseVolume": "10", "symbol": "BTC/USD"}
+	ticker := ccxt.TickerToMap(exchange.SafeTicker(tickerInput))
+	Assert(exchange.SafeNumber(ticker, "vwap") == nil)
+	Assert(IsEqual(exchange.SafeNumber(ticker, "last"), 12.5))
+	Assert(IsEqual(exchange.SafeString(ticker, "symbol"), "BTC/USD"))
+}
+
 func TestCacheSafeCalls() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
@@ -443,4 +491,5 @@ func TestSafeMethods() {
 	TestSafeNumber()
 	TestSafeBool()
 	TestCacheSafeCalls()
+	TestNormalizationShortcuts()
 }

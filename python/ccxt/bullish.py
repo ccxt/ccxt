@@ -1522,7 +1522,7 @@ class bullish(Exchange, ImplicitAPI):
         elif (since is None) and (untilParam is not None):
             startTime = untilParam - maxDelta
         elif untilParam is None:
-            until = sum(x for x in (startTime, maxDelta) if isinstance(x, (int, float)))
+            until = ((startTime if isinstance(startTime, (int, float)) else 0) + maxDelta)
         request['createdAtDatetime[gte]'] = self.iso8601(startTime)
         request['createdAtDatetime[lte]'] = self.iso8601(until)
         response = self.publicGetV1MarketsSymbolCandle(self.extend(request, paramsUntil))

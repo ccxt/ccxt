@@ -47,8 +47,8 @@ impl crate::exchange_generated::ExchangeBase for Binancecoinm {
         -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
     {
         match method {
-            "transfer_in" => return Box::pin(async move { Value::from(self.transfer_in((args.get(0).unwrap_or(&crate::Value::Null)).as_text().as_deref().unwrap_or("").to_string(), (args.get(1).unwrap_or(&crate::Value::Null)).as_f64().unwrap_or(0.0), (if let Value::Dict(__d) = args.get(2).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
-            "transfer_out" => return Box::pin(async move { Value::from(self.transfer_out((args.get(0).unwrap_or(&crate::Value::Null)).as_text().as_deref().unwrap_or("").to_string(), (args.get(1).unwrap_or(&crate::Value::Null)).as_f64().unwrap_or(0.0), (if let Value::Dict(__d) = args.get(2).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
+            "transfer_in" => return Box::pin(async move { { let __da0 = crate::value::arg_ref(args, 0).as_text(); Value::Dict(self.transfer_in(__da0.as_deref().unwrap_or(""), crate::value::arg_ref(args, 1).as_f64().unwrap_or(0.0), crate::value::arg_dict_borrow(args, 2)).await) } }),
+            "transfer_out" => return Box::pin(async move { { let __da0 = crate::value::arg_ref(args, 0).as_text(); Value::Dict(self.transfer_out(__da0.as_deref().unwrap_or(""), crate::value::arg_ref(args, 1).as_f64().unwrap_or(0.0), crate::value::arg_dict_borrow(args, 2)).await) } }),
             _ => {}
         }
         Box::pin(async move {
@@ -70,17 +70,17 @@ impl std::ops::DerefMut for Binancecoinm {
 
 impl Binancecoinm {
     pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("binancecoinm")); __m.insert("name".to_string(), Value::from("Binance COIN-M")); __m.insert("urls".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("logo".to_string(), Value::from("https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c")); __m.insert("doc".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("https://binance-docs.github.io/apidocs/delivery/en/"), Value::from("https://binance-docs.github.io/apidocs/spot/en"), Value::from("https://developers.binance.com/en")]))); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(true)); __m.insert("option".to_string(), Value::Null); __m.insert("createStopMarketOrder".to_string(), Value::from(true)); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("inverse")]))); std::sync::Arc::new(__m) })); __m.insert("defaultSubType".to_string(), Value::from("inverse")); __m.insert("leverageBrackets".to_string(), Value::Null); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("binancecoinm")); __m.insert("name".to_string(), Value::from("Binance COIN-M")); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("logo".to_string(), Value::from("https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c")); __m.insert("doc".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("https://binance-docs.github.io/apidocs/delivery/en/"), Value::from("https://binance-docs.github.io/apidocs/spot/en"), Value::from("https://developers.binance.com/en")]))); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(true)); __m.insert("option".to_string(), Value::Null); __m.insert("createStopMarketOrder".to_string(), Value::from(true)); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("inverse")]))); std::sync::Arc::new(__m) })); __m.insert("defaultSubType".to_string(), Value::from("inverse")); __m.insert("leverageBrackets".to_string(), Value::Null); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
     }
 
-    pub async fn transfer_in(&mut self, mut code: String, mut amount: f64, mut params: crate::value::Dict) -> crate::value::Dict {
+    pub async fn transfer_in(&mut self, code: &str, mut amount: f64, params: &crate::value::Dict) -> crate::value::Dict {
         // transfer from spot wallet to coinm futures wallet
-        return self.parent.futures_transfer(code.clone(), amount, ((3i64) as f64), params.clone()).await;
+        return self.parent.futures_transfer(code, amount, Some(3i64), params).await;
     }
 
-    pub async fn transfer_out(&mut self, mut code: String, mut amount: f64, mut params: crate::value::Dict) -> crate::value::Dict {
+    pub async fn transfer_out(&mut self, code: &str, mut amount: f64, params: &crate::value::Dict) -> crate::value::Dict {
         // transfer from coinm futures wallet to spot wallet
-        return self.parent.futures_transfer(code.clone(), amount, ((4i64) as f64), params.clone()).await;
+        return self.parent.futures_transfer(code, amount, Some(4i64), params).await;
     }
 
 }

@@ -52,10 +52,10 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
         Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries", "limit")));
@@ -99,7 +99,7 @@ public class Limitless extends LimitlessApi {
             Map<String, Object> firstPageResponse = (this.limitlessPublicGetMarketsActive(this.extend(request, rest))).join();
             List<Object> firstData = (List<Object>) (Object) (this.safeList(firstPageResponse, "data", new ArrayList<Object>()));
             allRaw = this.arrayConcat(allRaw, firstData);
-            List<Object> promises = new ArrayList<Object>();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
             Long cappedPages = Long.valueOf((long) Math.ceil((java.util.Objects.requireNonNullElse(maxMarkets, 0L).doubleValue() / java.util.Objects.requireNonNullElse(pageSize, 0L).doubleValue())));
             Long knownTotal = this.safeInteger(firstPageResponse, "totalMarketsCount", 0L);
             Long allPages = this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(knownTotal, 0L).doubleValue() / java.util.Objects.requireNonNullElse(pageSize, 0L).doubleValue())));
@@ -111,8 +111,7 @@ public class Limitless extends LimitlessApi {
                 (request).put("page", page);
                 (promises).add(this.limitlessPublicGetMarketsActive(this.extend(request, rest)));
             }
-            List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-            List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             Long length = Long.valueOf((long) (responses).size());
             for (int j2 = 0; j2 < java.util.Objects.requireNonNullElse(length, 0L).intValue(); j2++) {
                 Map<String, Object> response2 = this.safeDict(responses, j2, (Map<String, Object>) null);
@@ -156,12 +155,12 @@ public class Limitless extends LimitlessApi {
             Map<String, Object> m = this.parseMarket(raw3);
             (markets).add(m);
             if (!java.util.Objects.equals(eventKey, "")) {
-                Map<String, Object> _m4 = new HashMap<String, Object>();
-                _m4.put("groupId", groupId);
-                _m4.put("title", this.safeString2(raw3, "groupTitle", "title", groupId));
-                _m4.put("raw", raw3);
-                _m4.put("markets", new ArrayList<Object>());
-                Map<String, Object> eventGroup = this.safeDict(eventGroups, eventKey, _m4);
+                Map<String, Object> _m2 = new HashMap<String, Object>();
+                _m2.put("groupId", groupId);
+                _m2.put("title", this.safeString2(raw3, "groupTitle", "title", groupId));
+                _m2.put("raw", raw3);
+                _m2.put("markets", new ArrayList<Object>());
+                Map<String, Object> eventGroup = this.safeDict(eventGroups, eventKey, _m2);
                 List<Object> groupMarkets = (List<Object>) (((eventGroup) == null ? null : (eventGroup).get("markets")));
                 (groupMarkets).add(m);
                 (eventGroup).put("markets", groupMarkets);
@@ -775,9 +774,8 @@ public class Limitless extends LimitlessApi {
         request.put("addressOrSlug", slug);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("slug", slug);
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(this.limitlessPublicGetMarketsAddressOrSlug(this.extend(request, parameters)), this.limitlessPublicGetMarketsSlugOrderbook(_m0)));
-        List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.limitlessPublicGetMarketsAddressOrSlug(this.extend(request, parameters)), this.limitlessPublicGetMarketsSlugOrderbook(_m0)));
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Object response = ((responses) == null || (0) < 0 || (0) >= (responses).size() ? null : (responses).get(0));
         //
         //     {
@@ -1065,7 +1063,7 @@ public class Limitless extends LimitlessApi {
                 (outcomesBySlug).put(slug, grouped);
             }
         }
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i2 = 0; i2 < (int) ((long) (slugs).size()); i2++) {
             String slug2 = ((slugs) == null || (i2) < 0 || (i2) >= (slugs).size() ? null : (slugs).get(i2));
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1075,8 +1073,7 @@ public class Limitless extends LimitlessApi {
             _m1.put("slug", slug2);
             (promises).add(this.limitlessPublicGetMarketsSlugOrderbook(_m1));
         }
-        List<CompletableFuture<?>> _pf2 = (promises).stream().map(_pi3 -> (_pi3 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi3).getFuture() : (CompletableFuture<?>) _pi3)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf2.toArray(new CompletableFuture<?>[0])).thenApply(_pd4 -> (List<Object>) new ArrayList<Object>(_pf2.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i3 = 0; i3 < (int) ((long) (slugs).size()); i3++) {
             String slug3 = ((slugs) == null || (i3) < 0 || (i3) >= (slugs).size() ? null : (slugs).get(i3));
             Long detailIndex = Long.valueOf(((long) (i3) * 2L));
@@ -1109,7 +1106,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1264,7 +1261,7 @@ public class Limitless extends LimitlessApi {
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1419,7 +1416,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1474,10 +1471,10 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((outcome) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenOrders requires an outcome argument"));
@@ -1501,10 +1498,10 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((outcome) == null)) {
             throw new ArgumentsRequired((this.id + " fetchClosedOrders requires an outcome argument"));
@@ -1526,8 +1523,8 @@ public class Limitless extends LimitlessApi {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<Object>> fetchOrdersByIds(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByIdsCore(ids, outcome, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<PredictionOrder>> fetchOrdersByIds(List<String> ids, String outcome, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByIdsCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersByIdsCore(List<String> ids, String outcome, Map<String, Object> parameters) {
@@ -1676,7 +1673,7 @@ public class Limitless extends LimitlessApi {
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
         }
-        List<Object> orders = (this.fetchOrdersByIds(new ArrayList<String>(Arrays.asList(id)), outcome, parameters)).join();
+        List<Object> orders = (List<Object>) (Object) ((this.fetchOrdersByIds(new ArrayList<String>(Arrays.asList(id)), outcome, parameters)).join());
         Map<String, Object> order = this.safeDict(orders, 0L, (Map<String, Object>) null);
         if (((order) == null)) {
             throw new OrderNotFound(((this.id + " fetchOrder() could not find order ") + id));
@@ -1963,7 +1960,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [account structures]
      */
     public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchAccountsCore(Map<String, Object> parameters) {
@@ -2060,7 +2057,7 @@ public class Limitless extends LimitlessApi {
         // signatureType: 0 = EOA, 2 = smart-wallet (the embedded owner signs on behalf of the safe)
         Long signatureType = Long.valueOf(((Boolean.TRUE.equals(isSmartWallet)) ? (2L) : (0L)));
         List<?> _arr6 = (List<?>) (this.handleOptionAndParams(paramsValue, "createOrder", "signatureType", signatureType));
-        signatureType = (((_arr6 == null || 0 >= _arr6.size() ? null : _arr6.get(0))) == null ? null : Long.valueOf(((Number) ((_arr6 == null || 0 >= _arr6.size() ? null : _arr6.get(0)))).longValue()));
+        signatureType = (((_arr6 == null || 0 >= _arr6.size() ? null : _arr6.get(0))) instanceof Number _n7 ? Long.valueOf(_n7.longValue()) : null);
         paramsValue = (Map<String, Object>) (Object) ((_arr6 == null || 1 >= _arr6.size() ? null : _arr6.get(1)));
         Map<String, Object> signRequest = new HashMap<String, Object>();
         signRequest.put("salt", nonce);
@@ -2086,9 +2083,9 @@ public class Limitless extends LimitlessApi {
         String takerAmount = null;
         Boolean isMarket = java.util.Objects.equals(type, "market");
         Boolean postOnly = false;
-        Pair<Boolean, Map<String, Object>> _arr7 = this.handlePostOnly(isMarket, false, paramsValue);
-        postOnly = _arr7.first();
-        paramsValue = _arr7.second();
+        Pair<Boolean, Map<String, Object>> _arr8 = this.handlePostOnly(isMarket, false, paramsValue);
+        postOnly = _arr8.first();
+        paramsValue = _arr8.second();
         String timeInForce = this.safeString(paramsValue, "timeInForce");
         paramsValue = this.omit(paramsValue, "timeInForce");
         if (((timeInForce) == null)) {
@@ -2097,9 +2094,9 @@ public class Limitless extends LimitlessApi {
         String marketSymbol = this.safeString(outcomeObj, "market");
         if (((Boolean.TRUE.equals(isMarket)) && ((java.util.Objects.equals(side, "buy"))))) {
             Boolean createMarketBuyOrderRequiresPrice = true;
-            Pair<Boolean, Map<String, Object>> _arr8 = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            createMarketBuyOrderRequiresPrice = _arr8.first();
-            paramsValue = _arr8.second();
+            Pair<Boolean, Map<String, Object>> _arr9 = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
+            createMarketBuyOrderRequiresPrice = _arr9.first();
+            paramsValue = _arr9.second();
             Double cost = this.safeNumber(paramsValue, "cost", null);
             paramsValue = this.omit(paramsValue, "cost");
             if (Boolean.TRUE.equals(createMarketBuyOrderRequiresPrice)) {
@@ -2265,10 +2262,10 @@ public class Limitless extends LimitlessApi {
      * @returns {object} the transaction receipt
      */
     public CompletableFuture<Map<String, Object>> approve(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.approveCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.approveCore(parameters));
     }
 
-    private Object approveCore(Map<String, Object> parameters) {
+    private Map<String, Object> approveCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.privateKey) == null)) {
@@ -2385,7 +2382,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters) {
@@ -2418,7 +2415,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String outcome, Map<String, Object> parameters) {
@@ -2464,7 +2461,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -2728,7 +2725,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
@@ -2932,7 +2929,7 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} an array of event structures
      */
     public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchEventsCore(Map<String, Object> parameters) {
@@ -3070,10 +3067,10 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} raw limitless market objects
      */
     public CompletableFuture<List<Object>> fetchRawActiveMarkets(Map<String, Object> parameters, String categoryId) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawActiveMarketsCore(parameters, categoryId)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawActiveMarketsCore(parameters, categoryId));
     }
 
-    private Object fetchRawActiveMarketsCore(Map<String, Object> parameters, String categoryId) {
+    private List<Object> fetchRawActiveMarketsCore(Map<String, Object> parameters, String categoryId) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 1000L));
         Long pageSize = this.safeInteger(this.options, "marketsPageSize", 25L);
@@ -3123,10 +3120,10 @@ public class Limitless extends LimitlessApi {
      * @returns {object[]} raw limitless market objects, deduped by slug
      */
     public CompletableFuture<List<Object>> fetchRawMarketsByTags(List<String> tags, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsByTagsCore(tags, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsByTagsCore(tags, parameters));
     }
 
-    private Object fetchRawMarketsByTagsCore(List<String> tags, Map<String, Object> parameters) {
+    private List<Object> fetchRawMarketsByTagsCore(List<String> tags, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> categoriesResponse = (this.limitlessPublicGetCategories()).join();
         List<Object> categories = this.parseListResponse(categoriesResponse);

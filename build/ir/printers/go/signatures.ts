@@ -370,6 +370,8 @@ export class GoSignatureFacts {
 
     integerParam(name: string, p: IRParam, index: number): boolean {
         if (this.integers.has(p) || integerAnnotation(p.rawTypeName)) return true;
+        if ((name === 'customParseBidAsk' || name === 'customParseOrderBook') && p.type.kind === 'float'
+            && (p.name === 'priceKey' || p.name === 'amountKey')) return true;
         // The resolved declaration on a subclass has no body or JSDoc.
         const sites = this.calls.get(name);
         return p.name === 'type' && !!sites?.length && sites.every(site => site.calleeSig?.params[index] === p && site.args[index]?.kind === 'intLit');
@@ -418,6 +420,10 @@ export class GoSignatureFacts {
             // declaration shape, also available on the resolved callee.
             return params.length === 8 && params[5].type.kind === 'float' && params[6].type.kind === 'float'
                 && params[7].name === 'market';
+        }
+        if (name === 'customParseBidAsk') {
+            return params.length === 4 && params[1].type.kind === 'float' && params[2].type.kind === 'float'
+                && params[3].name === 'market';
         }
         const sites = this.calls.get(name);
         if (sites?.some(c => c.args.length > params.length)) return false;

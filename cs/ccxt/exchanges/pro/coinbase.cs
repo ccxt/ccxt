@@ -128,7 +128,7 @@ public partial class coinbase : ccxt.coinbase
         List<object> authIds = new List<object>();
         List<object> messageHashes = new List<object>();
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -176,7 +176,7 @@ public partial class coinbase : ccxt.coinbase
         List<object> watchMessageHashes = new List<object>();
         List<object> unWatchMessageHashes = new List<object>();
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -830,7 +830,7 @@ public partial class coinbase : ccxt.coinbase
             this.trades[symbol] = new ccxt.pro.ArrayCacheBySymbolById(tradesLimit);
         }
         ccxt.pro.ArrayCache tradesArray = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
-        for (int i = 0; i < (events).Count; i++)
+        for (int i = 0; i < ((events)?.Count ?? 0); i++)
         {
             IDictionary<string, object> currentEvent = this.safeDict(events, i);
             List<object> currentTrades = this.safeList(currentEvent, "trades");
@@ -839,7 +839,7 @@ public partial class coinbase : ccxt.coinbase
                 continue;
             }
             // coinbase sends trades newest-first, append them in reverse so the cache stays sorted by ascending timestamp
-            Int64 tradesLength = (currentTrades).Count;
+            Int64 tradesLength = ((currentTrades)?.Count ?? 0);
             for (int j = 0; j < ((int)tradesLength); j++)
             {
                 tradesArray.append(ccxt.BaseExchange.FromTrade(this.parseTrade(this.safeDict(currentTrades, ((tradesLength - j) - 1L), new Dictionary<string, object>() {}))));
@@ -891,7 +891,7 @@ public partial class coinbase : ccxt.coinbase
             Int64? limit = this.safeInteger(this.options, "ordersLimit", 1000);
             this.orders = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById(limit));
         }
-        for (int i = 0; i < (events).Count; i++)
+        for (int i = 0; i < ((events)?.Count ?? 0); i++)
         {
             IDictionary<string, object> eventVar = this.safeDict(events, i);
             List<object> responseOrders = this.safeList(eventVar, "orders");
@@ -899,7 +899,7 @@ public partial class coinbase : ccxt.coinbase
             {
                 continue;
             }
-            for (int j = 0; j < (responseOrders).Count; j++)
+            for (int j = 0; j < ((responseOrders)?.Count ?? 0); j++)
             {
                 IDictionary<string, object> responseOrder = ((IDictionary<string, object>)responseOrders[j]);
                 ccxt.Order parsed = this.parseWsOrder(responseOrder);
@@ -955,7 +955,7 @@ public partial class coinbase : ccxt.coinbase
 
     public virtual void handleOrderBookHelper(ccxt.pro.IOrderBook orderbook, IList<object> updates)
     {
-        for (int i = 0; i < (updates).Count; i++)
+        for (int i = 0; i < ((updates)?.Count ?? 0); i++)
         {
             IDictionary<string, object> trade = this.safeDict(updates, i);
             string sideId = this.safeString(trade, "side");
@@ -1015,7 +1015,7 @@ public partial class coinbase : ccxt.coinbase
             return;
         }
         string datetime = this.safeString(message, "timestamp");
-        for (int i = 0; i < (events).Count; i++)
+        for (int i = 0; i < ((events)?.Count ?? 0); i++)
         {
             IDictionary<string, object> eventVar = this.safeDict(events, i);
             List<object> updates = this.safeList(eventVar, "updates", new List<object>() {});
@@ -1096,7 +1096,7 @@ public partial class coinbase : ccxt.coinbase
             List<object> subMessageHashes = this.safeList(unSubObject, "subMessageHashes", new List<object>() {});
             if ((messageHashes != null))
             {
-                for (int i = 0; i < (messageHashes).Count; i++)
+                for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
                 {
                     string messageHash = ((string)messageHashes[i]);
                     string subHash = this.safeString(subMessageHashes, i);

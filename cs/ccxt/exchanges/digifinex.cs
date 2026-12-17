@@ -192,7 +192,7 @@ public partial class digifinex : Exchange
         List<object> swapData = this.safeList(swapMarkets, "data", new List<object>() {});
         List<object> response = this.arrayConcat(spotData, swapData);
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)response[i]);
             string id = this.safeString2(market, "symbol", "instrument_id");
@@ -314,7 +314,7 @@ public partial class digifinex : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         IList<object> rows = response;
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(rows, i);
             string code = this.safeCurrencyCode(this.safeString(balance, "currency"));
@@ -1264,7 +1264,7 @@ public partial class digifinex : Exchange
         List<object> ordersRequests = new List<object>();
         string symbol = null;
         string marginMode = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -1335,7 +1335,7 @@ public partial class digifinex : Exchange
         //     }
         //
         List<object> result = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             Dictionary<string, object> individualOrder = new Dictionary<string, object>() {};
@@ -1691,7 +1691,7 @@ public partial class digifinex : Exchange
             }
             string marketSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
             List<object> orders = new List<object>();
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> orderItem = new Dictionary<string, object>() { { "id", this.safeString(ids, i, "") }, { "symbol", marketSymbol } };
                 orders.Add(orderItem);
@@ -1737,7 +1737,7 @@ public partial class digifinex : Exchange
         List<object> symbols = new List<object>();
         Dictionary<string, object> symbolsById = new Dictionary<string, object>() {};
         string marketType = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             string id = this.safeString(orders[i], "id");
             if ((id == null))
@@ -3178,7 +3178,7 @@ public partial class digifinex : Exchange
         //     },
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = ((IDictionary<string, object>)info[i]);
             string currency = this.safeString(item, codeKey);
@@ -3412,7 +3412,7 @@ public partial class digifinex : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 1L))
             {
                 throw new BadRequest((this.id + " fetchPositions() symbols argument cannot contain more than 1 symbol"));
@@ -4079,7 +4079,7 @@ public partial class digifinex : Exchange
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
         IList<object> codesValue = this.marketCodes(codes);
         IList<object> rows = response;
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(rows, i, new Dictionary<string, object>() {});
             string code = this.safeCurrencyCode(this.safeString(entry, "currency"));

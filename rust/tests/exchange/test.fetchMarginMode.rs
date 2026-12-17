@@ -8,9 +8,11 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMarginMode(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchMarginMode".into());
-    let mut marginMode = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_mode", vec![symbol.clone()]).await;
-    testMarginMode(exchange.clone(), skippedProperties.clone(), method.clone(), marginMode.clone());
+pub async fn testFetchMarginMode(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchMarginMode";
+    let marginMode = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_mode", vec![Value::from(symbol)]).await;
+    testMarginMode(&exchange, skippedProperties, method, match &marginMode { Value::Dict(d) => Some(d), _ => None });
     return Value::Bool(true);
 }

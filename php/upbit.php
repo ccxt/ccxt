@@ -503,7 +503,7 @@ class upbit extends Exchange {
         );
     }
 
-    public function fetch_market(string $symbol, $params = array()): array {
+    public function fetch_market(string $symbol, $params = array()): ?array {
         // this method is for retrieving trading fees and limits per market
         // it requires private access and API keys properly set up
         if ($this->markets === null) {
@@ -513,7 +513,7 @@ class upbit extends Exchange {
         return $this->fetch_market_by_id($market['id'], $params);
     }
 
-    public function fetch_market_by_id(?string $id, $params = array()): array {
+    public function fetch_market_by_id(?string $id, $params = array()): ?array {
         // this method is for retrieving trading fees and limits per market
         // it requires private access and API keys properly set up
         $request = array(
@@ -642,7 +642,7 @@ class upbit extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'market');
         if ($id === null) {
             throw new ExchangeError($this->id . ' parseMarket() missing id');

@@ -8,16 +8,18 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMyLiquidations(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method = Value::Str("fetchMyLiquidations".into());
-    if ((exchange.has().key_read("fetchMyLiquidations") == Value::Null) || (exchange.has().key_read("fetchMyLiquidations") == Value::Bool(false))) {
+pub async fn testFetchMyLiquidations(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "fetchMyLiquidations";
+    if (matches!(&exchange.has().key_read("fetchMyLiquidations"), Value::Null) || (exchange.has().key_read("fetchMyLiquidations") == Value::Bool(false))) {
         return Value::Bool(true);
     }
-    let mut items = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_liquidations", vec![code.clone()]).await;
+    let items = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_liquidations", vec![Value::from(code)]).await;
     assert!(matches!(&items, Value::Arr(_)));
     for i in 0i64..(items.len() as i64) {
-        testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), items.read(&Value::Int(i)), code.clone());
+        { let __v0 = items.read(&Value::Int(i)); testLiquidation(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, code) };
     }
-    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), code.clone(), items.clone()]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(code), items]);
     return Value::Bool(true);
 }

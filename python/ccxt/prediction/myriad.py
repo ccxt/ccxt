@@ -7,6 +7,7 @@ from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.myriad import ImplicitAPI
 import asyncio
 import json
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByOutcomeById
 from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, PredictionTradingFee, Str, Strings, fetchEventsParams
 from ccxt.async_support.base.ws.client import Client
@@ -1156,7 +1157,7 @@ class myriad(PredictionExchange, ImplicitAPI):
         sRaw = self.safe_string(signature, 's', '')
         r = rRaw.rjust(64, '0')
         s = sRaw.rjust(64, '0')
-        v = sum(x for x in (27, signature['v']) if isinstance(x, (int, float)))
+        v = (27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0))
         sigHex = '0x' + r + s + self.int_to_base16(v)
         return sigHex.lower()
 
@@ -1255,7 +1256,7 @@ class myriad(PredictionExchange, ImplicitAPI):
             'expiration': self.safe_string(rawOrder, 'expiration', '0'),
         }
 
-    def get_order_response_from_params(self, id: Str, params: dict = {}) -> dict:
+    def get_order_response_from_params(self, id: Str, params: dict = {}) -> Optional[dict]:
         """
         @ignore
         extracts an optional pre-fetched order response from params for static tests and higher-level callers that already resolved the original order

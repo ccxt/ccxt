@@ -615,7 +615,7 @@ class deepcoin extends Exchange {
         return $this->parse_markets($dataResponse);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         // spot markets
         //

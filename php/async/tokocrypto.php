@@ -880,7 +880,7 @@ class tokocrypto extends Exchange {
         return $this->parse_markets($list);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $baseId = $this->safe_string($market, 'baseAsset');
         $quoteId = $this->safe_string($market, 'quoteAsset');
         $id = $this->safe_string($market, 'symbol');

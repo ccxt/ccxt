@@ -8,24 +8,24 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testOHLCV(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value, mut now: Value) {
-    let mut format = vec![Value::Int(1638230400000i64), exchange.parse_number(Value::Str("0.123".into()), &[]), exchange.parse_number(Value::Str("0.125".into()), &[]), exchange.parse_number(Value::Str("0.121".into()), &[]), exchange.parse_number(Value::Str("0.122".into()), &[]), exchange.parse_number(Value::Str("123.456".into()), &[])];
-    let mut emptyNotAllowedFor = vec![Value::Int(0i64), Value::Int(1i64), Value::Int(2i64), Value::Int(3i64), Value::Int(4i64), Value::Int(5i64)];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Array(format.clone()), Value::Array(emptyNotAllowedFor.clone())]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone(), Value::Int(0i64)]);
-    let mut logText = crate::tests_support::shared::log_template(&exchange, method.clone(), entry.clone());
-    assert!(((entry.len() as i64) >= 6i64));
-    if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("roundTimestamp"))) {
-        crate::tests_support::shared::assert_round_minute_timestamp(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Int(0i64)]);
+pub fn testOHLCV(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::List>, symbol: Option<&str>, now: i64) {
+    let format = std::sync::Arc::new(vec![Value::Int(1638230400000i64), exchange.parse_number("0.123", &[]), exchange.parse_number("0.125", &[]), exchange.parse_number("0.121", &[]), exchange.parse_number("0.122", &[]), exchange.parse_number("123.456", &[])]);
+    let emptyNotAllowedFor = std::sync::Arc::new(vec![Value::Int(0i64), Value::Int(1i64), Value::Int(2i64), Value::Int(3i64), Value::Int(4i64), Value::Int(5i64)]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Arr(format), Value::Arr(emptyNotAllowedFor)]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(now), Value::Int(0i64)]);
+    let logText = crate::tests_support::shared::log_template(exchange, Value::from(method), entry.map_or(Value::Null, Value::from));
+    assert!(((entry.map_or(0, |a| a.len()) as i64) >= 6i64));
+    if !(skippedProperties.is_some_and(|d| d.contains_key("roundTimestamp"))) {
+        crate::tests_support::shared::assert_round_minute_timestamp(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(0i64)]);
     }
-    let mut high = exchange.safe_string(&entry, Value::Int(2i64), &[]);
-    let mut low = exchange.safe_string(&entry, Value::Int(3i64), &[]);
-    if skippedProperties.as_map().is_some_and(|d| d.contains_key("compareOHLCV")) {
+    let high = exchange.safe_string_opt(entry.map(|a| a.as_slice()).unwrap_or(&[]), 2i64, &[]);
+    let low = exchange.safe_string_opt(entry.map(|a| a.as_slice()).unwrap_or(&[]), 3i64, &[]);
+    if skippedProperties.is_some_and(|d| d.contains_key("compareOHLCV")) {
         return;
     }
-    crate::tests_support::shared::assert_less_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("1".into()), high.clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("1".into()), low.clone()]);
-    crate::tests_support::shared::assert_less_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("4".into()), high.clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("4".into()), low.clone()]);
-    assert!(((symbol == Value::Null) || matches!(&symbol, Value::Str(_))));
+    crate::tests_support::shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&high)]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&low)]);
+    crate::tests_support::shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(high)]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(low)]);
+    assert!((symbol.is_none() || symbol.is_some()));
 }

@@ -68,7 +68,7 @@ public partial class bitstamp : Exchange
         //         }
         //
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(response, i);
             string baseId = this.safeString(market, "base_currency");
@@ -200,7 +200,7 @@ public partial class bitstamp : Exchange
         // fetchCurrencies invocations in the multi threaded runtimes
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         IReadOnlyList<object> arr = rawCurrencies;
-        for (int i = 0; i < (arr).Count; i++)
+        for (int i = 0; i < ((arr)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(arr, i, new Dictionary<string, object>() {});
             string baseId = this.safeString(market, "base_currency");
@@ -514,7 +514,7 @@ public partial class bitstamp : Exchange
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if ((this.safeString(marketResolved, "id") == null))
+        if ((this.safeString(marketResolved, "symbol") == null))
         {
             marketResolved = this.getMarketFromTrade(((IDictionary<string, object>)trade));
         }
@@ -768,7 +768,7 @@ public partial class bitstamp : Exchange
         IList<object> finalResponse = response;
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", finalResponse }, { "timestamp", null }, { "datetime", null } };
         IList<object> responseEntries = response;
-        for (int i = 0; i < (responseEntries).Count; i++)
+        for (int i = 0; i < ((responseEntries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> currencyBalance = this.safeDict(responseEntries, i);
             string currencyId = this.safeString(currencyBalance, "currency");
@@ -868,7 +868,7 @@ public partial class bitstamp : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", fees } };
         IList<object> feesList = fees;
-        for (int i = 0; i < (feesList).Count; i++)
+        for (int i = 0; i < ((feesList)?.Count ?? 0); i++)
         {
             IDictionary<string, object> feeRow = this.safeDict(feesList, i, new Dictionary<string, object>() {});
             Dictionary<string, object> fee = this.parseTradingFee(feeRow);
@@ -1783,7 +1783,7 @@ public partial class bitstamp : Exchange
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if ((this.safeString(market, "id") == null))
+            if ((this.safeString(market, "symbol") == null))
             {
                 market = this.getMarketFromTrade(item);
             }
@@ -2193,7 +2193,7 @@ public partial class bitstamp : Exchange
             if ((errorDict != null))
             {
                 List<object> messages = this.parseErrorMessages(errorDict, new Dictionary<string, object>() {});
-                for (int i = 0; i < (messages).Count; i++)
+                for (int i = 0; i < ((messages)?.Count ?? 0); i++)
                 {
                     errors.Add(messages[i]);
                 }

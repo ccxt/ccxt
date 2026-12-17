@@ -178,7 +178,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             await self.watch(url, messageHash, None, messageHash)
         return url
 
-    async def ibkr_keep_alive_session(self, client: Client) -> None:
+    async def ibkr_keep_alive_session(self, client: Client):
         """
         keeps the brokerage session alive with POST /tickle and refreshes the market data streams, which expire after 15 minutes
         @ignore
@@ -217,7 +217,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
         self.delay(tickleInterval, self.ibkr_keep_alive_session, client)
         return None
 
-    async def ibkr_subscribe(self, client: Client, subscribeHash: str, request: str, subscription: dict = {}) -> None:
+    async def ibkr_subscribe(self, client: Client, subscribeHash: str, request: str, subscription: dict = {}):
         """
         sends a raw subscription message once per subscribe hash, IBKR does not acknowledge subscriptions
         @ignore
@@ -259,7 +259,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             await client.send(request)
         return True
 
-    async def ibkr_unsubscribe_market_data(self, client: Client, marketId: Str) -> None:
+    async def ibkr_unsubscribe_market_data(self, client: Client, marketId: Str):
         """
         sends umd for a conid when no ticker, bidask or ohlcv subscription of the market is left
         @ignore
@@ -682,7 +682,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             return '15y'  # the documented maximum period
         return self.number_to_string(years) + 'y'
 
-    async def ibkr_cancel_history(self, client: Client, serverId: str) -> None:
+    async def ibkr_cancel_history(self, client: Client, serverId: str):
         """
         cancels a historical data request with umh
         @ignore
@@ -719,7 +719,7 @@ class interactivebrokers(ccxt.async_support.interactivebrokers):
             stored = self.ohlcvs[symbol][timeframe]
             duration = self.parse_timeframe(timeframe) * 1000
             candleTimestamp = self.parse_to_int(timestamp / duration) * duration
-            candles = self.to_array(stored)
+            candles = stored
             length = len(candles)
             if length > 0:
                 candle = self.safe_list(candles, length - 1)

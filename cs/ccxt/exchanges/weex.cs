@@ -376,7 +376,7 @@ public partial class weex : Exchange
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsLength == 1L))
@@ -470,7 +470,7 @@ public partial class weex : Exchange
             tickers.Add(response);
         }
         List<object> results = new List<object>();
-        for (int i = 0; i < (tickers).Count; i++)
+        for (int i = 0; i < ((tickers)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawTicker = this.safeDict(tickers, i, new Dictionary<string, object>() {});
             // book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
@@ -1150,7 +1150,7 @@ public partial class weex : Exchange
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
-            symbolsLength = (symbolsNormalized).Count;
+            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsLength == 1L))
@@ -1337,7 +1337,7 @@ public partial class weex : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         bool? sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         IList<object> balances = (((((response) is IList<object>))) ? ((IList<object>)response) : this.safeList(response, "balances", new List<object>() {}));
-        for (int i = 0; i < (balances).Count; i++)
+        for (int i = 0; i < ((balances)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(balances, i);
             string currencyId = this.safeString(entry, "asset");
@@ -2306,10 +2306,10 @@ public partial class weex : Exchange
                 throw new ArgumentsRequired((this.id + " fetchClosedOrders() requires a symbol argument for spot markets"));
             }
             List<ccxt.Order> spotOrders = await this.FetchOrders(symbol, since, null, paramsMarketType);
-            return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(spotOrders), "status", "closed"));
+            return this.filterOrdersByStatus(spotOrders, "closed");
         }
         List<ccxt.Order> contractOrders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, paramsMarketType);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(contractOrders), "status", "closed"));
+        return this.filterOrdersByStatus(contractOrders, "closed");
     }
 
     /**
@@ -2349,10 +2349,10 @@ public partial class weex : Exchange
                 throw new ArgumentsRequired((this.id + " fetchCanceledOrders() requires a symbol argument for spot markets"));
             }
             List<ccxt.Order> spotOrders = await this.FetchOrders(symbol, since, null, paramsMarketType);
-            return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(spotOrders), "status", "canceled"));
+            return this.filterOrdersByStatus(spotOrders, "canceled");
         }
         List<ccxt.Order> contractOrders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, paramsMarketType);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(contractOrders), "status", "canceled"));
+        return this.filterOrdersByStatus(contractOrders, "canceled");
     }
 
     /**

@@ -592,7 +592,7 @@ class dydx extends Exchange {
         return $this->safe_integer($response, 'epoch');
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         // {
         //     "clobPairId": "0",

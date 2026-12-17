@@ -9,8 +9,8 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testEthMethods() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut privateKey = Value::Str("0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b".into());
-    let mut publicKey = Value::Str("0x3096cD9827766E03f8b6DF58996399406DC270Af".into());
-    let mut generatedAddress = exchange.eth_get_address_from_private_key(privateKey.clone(), &[]);
-    assert!((Value::from(generatedAddress.clone()).as_str().map(|s| Value::from(s.to_lowercase())).unwrap_or(Value::Null) == publicKey.as_str().map(|s| Value::from(s.to_lowercase())).unwrap_or(Value::Null)));
+    let privateKey = "0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b";
+    let publicKey = "0x3096cD9827766E03f8b6DF58996399406DC270Af";
+    let generatedAddress = exchange.eth_get_address_from_private_key(&Value::from(privateKey), &[]);
+    assert!((generatedAddress.to_lowercase().as_str() == publicKey.to_lowercase().as_str()));
 }

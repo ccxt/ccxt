@@ -8,28 +8,30 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchPosition(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("watchPosition".into());
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
-    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
+pub async fn testWatchPosition(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchPosition";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    while (now < ends) {
         let mut response = Value::Null;
-        let mut success = Value::Bool(true);
+        let mut success = true;
         let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_position", vec![symbol.clone()]).await;
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_position", vec![Value::from(symbol)]).await;
         })).await;
         if let Err(__panic) = __result {
             let e = ccxt::error::CaughtError::from_panic(__panic);
-            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", Value::from(e.clone()));
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                panic!("{}", e);
             }
-            now = Value::Int(exchange.milliseconds());
-            success = Value::Bool(false);
+            now = exchange.milliseconds();
+            success = false;
         }
-        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
+        if (success && !matches!(&response, Value::Null)) {
             assert!(matches!(&response, Value::Dict(_)));
-            now = Value::Int(exchange.milliseconds());
-            testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone(), symbol.clone(), now.clone());
+            now = exchange.milliseconds();
+            testPosition(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None }, symbol, now);
         }
     }
     return Value::Bool(true);

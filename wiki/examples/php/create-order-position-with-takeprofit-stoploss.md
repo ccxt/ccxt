@@ -17,13 +17,10 @@ use React\Async;
 use React\Promise;
 
 
-var_dump('CCXT Version:', $ccxt->version);
-
-
 // ------------------------------------------------------------------------------
 function example() {
-    // at this moment, only OKX support embedded stop-loss & take-profit orders in unified manner. other exchanges are being added actively and will be available soon.
     return Async\async(function () {
+        // at this moment, only OKX support embedded stop-loss & take-profit orders in unified manner. other exchanges are being added actively and will be available soon.
         $exchange = new \ccxt\async\okx(array(
             'apiKey' => 'YOUR_API_KEY',
             'secret' => 'YOUR_API_SECRET',
@@ -33,9 +30,9 @@ function example() {
         $side = 'buy'; // 'buy' | 'sell'
         $order_type = 'limit'; // 'market' | 'limit'
         $amount = 1; // how many contracts (see `market(symbol).contractSize` to find out coin portion per one contract)
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $market = $exchange->market($symbol);
-        $ticker = \React\Async\await($exchange->fetch_ticker($symbol));
+        $ticker = Async\await($exchange->fetch_ticker($symbol));
         $last_price = $ticker['last'];
         $ask_price = $ticker['ask'];
         $bid_price = $ticker['bid'];
@@ -53,10 +50,12 @@ function example() {
         $params = array(
             'stopLoss' => array(
                 'triggerPrice' => $stop_loss_trigger_price,
+                // set a 'price' to act as limit order, otherwise remove it for a market order
                 'price' => $stop_loss_trigger_price * 0.98,
             ),
             'takeProfit' => array(
                 'triggerPrice' => $take_profit_trigger_price,
+                // set a 'price' to act as limit order, otherwise remove it for a market order
                 'price' => $take_profit_trigger_price * 0.98,
             ),
         );
@@ -66,21 +65,23 @@ function example() {
         var_dump('Going to open a position', 'for', $amount, 'contracts worth', $position_amount, $market['base'], '~', $position_value, $market['settle'], 'using', $side, $order_type, 'order (', ($order_type === 'limit' ? $exchange->price_to_precision($symbol, $price) : ''), '), using the following params:');
         var_dump($params);
         var_dump('-----------------------------------------------------------------------');
+        // exchange.verbose = True  // uncomment for debugging purposes if necessary
         try {
-            $created_order = \React\Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
+            $created_order = Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
             var_dump('Created an order', $created_order);
             // Fetch all your open orders for this symbol
             // - use 'fetchOpenOrders' or 'fetchOrders' and filter with 'open' status
             // - note, that some exchanges might return one order object with embedded stoploss/takeprofit fields, while other exchanges might have separate stoploss/takeprofit order objects
-            $all_open_orders = \React\Async\await($exchange->fetch_open_orders($symbol));
+            $all_open_orders = Async\await($exchange->fetch_open_orders($symbol));
             var_dump('Fetched all your orders for this symbol', $all_open_orders);
-        } catch(Exception $e) {
+        } catch (Exception $e) {
             var_dump(((string) $e));
         }
     }) ();
 }
 
+var_dump('CCXT Version:', \ccxt\Exchange::VERSION);
 
-\React\Async\await(example());
+Async\await(example());
 
 ```

@@ -67,7 +67,7 @@ public partial class bitvavo : Exchange
         List<object> result = new List<object>();
         IDictionary<string, object> defaultFees = ((IDictionary<string, object>)(this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null));
         IDictionary<string, object> feesByCategory = ((IDictionary<string, object>)(this.fees != null && this.fees.ContainsKey("byCategory") ? this.fees["byCategory"] : null));
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(markets, i);
             string id = this.safeString(market, "market");
@@ -482,7 +482,7 @@ public partial class bitvavo : Exchange
         double? maker = this.safeNumber(feesValue, "maker");
         double? taker = this.safeNumber(feesValue, "taker");
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (this.symbols).Count; i++)
+        for (int i = 0; i < ((this.symbols)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(this.symbols, i, "");
             result[symbol] = new Dictionary<string, object>() { { "info", fees }, { "symbol", symbol }, { "maker", maker }, { "taker", taker }, { "percentage", true }, { "tierBased", true } };
@@ -658,7 +658,7 @@ public partial class bitvavo : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response }, { "timestamp", null }, { "datetime", null } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i);
             string currencyId = this.safeString(balance, "symbol");

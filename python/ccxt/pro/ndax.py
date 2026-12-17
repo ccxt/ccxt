@@ -264,6 +264,7 @@ class ndax(ccxt.async_support.ndax):
         #     ]
         #
         updates = self.last_update_by_market(payload, 8)
+        keys = list(self.timeframes.keys())
         for i in range(0, len(payload)):
             ohlcv = self.safe_list(payload, i)
             marketId = self.safe_string(ohlcv, 8)
@@ -271,8 +272,6 @@ class ndax(ccxt.async_support.ndax):
             symbol = self.safe_string(market, 'symbol', '')
             lastIndex = self.safe_integer(updates, marketId)
             symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
-            timeframes = self.extend({}, self.timeframes)
-            keys = list(timeframes.keys())
             for j in range(0, len(keys)):
                 timeframe = keys[j]
                 interval = self.safe_string(self.timeframes, timeframe, timeframe)
@@ -295,7 +294,7 @@ class ndax(ccxt.async_support.ndax):
                     self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
                 current = self.safe_dict(self.ohlcvs, symbol, {})
                 stored = current[timeframe]
-                candles = self.to_array(stored)
+                candles = stored
                 length = len(candles)
                 previous = self.safe_list(candles, length - 1, parsed)
                 previousTimestamp = self.safe_integer(previous, 0)
