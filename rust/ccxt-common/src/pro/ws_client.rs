@@ -328,18 +328,6 @@ impl ClientState {
         rx
     }
 
-    #[cfg(test)]
-    fn push_incoming(&self, v: Value) {
-        self.with(|c| {
-            if self.is_mock() {
-                c.mock_incoming.push_back(v);
-                bump(c);
-            } else if let Some(tx) = &c.pending_in_tx {
-                let _ = tx.send(Message::Text(serde_json::Value::from(&v).to_string()));
-            }
-        });
-    }
-
     /// Non-blockingly pop and decode one inbound message from the socket channel.
     /// Returns `None` in mock mode or when the channel is currently empty/disconnected.
     pub fn try_recv_message(&self) -> Option<Value> {
@@ -611,14 +599,6 @@ impl ClientState {
             self.with(|c| !c.mock_incoming.is_empty())
         } else {
             self.inbound_rx.try_lock().is_ok_and(|rx| !rx.is_empty())
-        }
-    }
-    #[cfg(test)]
-    fn inbound_len(&self) -> usize {
-        if self.mock.load(Ordering::Acquire) {
-            self.with(|c| c.mock_incoming.len())
-        } else {
-            self.inbound_rx.try_lock().map(|rx| rx.len()).unwrap_or(0)
         }
     }
     /// Pop the oldest un-consumed mock inbound frame (static-WS harness: replay the
@@ -2077,6 +2057,7 @@ mod tests {
     struct TestWsCore {
         exchange: crate::exchange::Exchange,
         seen: Vec<Value>,
+        gate: Option<(Arc<Notify>, Arc<Notify>)>,
     }
     impl std::ops::Deref for TestWsCore {
         type Target = crate::exchange::Exchange;
@@ -2099,6 +2080,7 @@ mod tests {
             Box::pin(async move {
                 match method {
                     "handle_message" => {
+                        if let Some((e, r)) = self.gate.take() { e.notify_one(); r.notified().await; }
                         let client = args.get(0).cloned().unwrap_or(Value::Null);
                         let message = args.get(1).cloned().unwrap_or(Value::Null);
                         let last = message.at("last").to_owned();
@@ -2132,190 +2114,74 @@ mod tests {
         drop_client(&url);
     }
 
+    fn queued_len(c: &ClientState) -> usize { c.inbound_rx.try_lock().map(|rx| rx.len()).unwrap_or(0) }
+    fn ticker_msg(id: impl std::fmt::Display) -> String { format!(r#"{{"channel":"ticker","last":"{id}"}}"#) }
+    async fn watch_ticker(c: &mut TestWsCore, u: &str) -> Value { crate::exchange::ExchangeRuntime::watch(c, u, "ticker", Value::Null, "ticker", Value::Null).await }
+    async fn wait_until(mut f: impl FnMut() -> bool) {
+        tokio::time::timeout(std::time::Duration::from_secs(5), async { while !f() { tokio::time::sleep(std::time::Duration::from_millis(1)).await; } }).await.unwrap();
+    }
+    async fn connect_loopback() -> (String, Arc<ClientState>, tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>) {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", l.local_addr().unwrap());
+        let (c, s) = tokio::join!(ensure_client(&url, None, true), async {
+            let (t, _) = l.accept().await.unwrap(); let _ = t.set_nodelay(true);
+            tokio_tungstenite::accept_async(t).await.unwrap()
+        });
+        (url, c.unwrap(), s)
+    }
+
     #[tokio::test]
     async fn watch_drive_loop_drains_inbound_backlog() {
-        use crate::exchange::ExchangeRuntime;
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("ws://{}", listener.local_addr().unwrap());
-        let (client, mut server) = tokio::join!(ensure_client(&url, None, true), async {
-            let (stream, _) = listener.accept().await.unwrap();
-            tokio_tungstenite::accept_async(stream).await.unwrap()
-        });
-        let client = client.expect("connect");
-        for id in 1..=50 {
-            let msg = format!(r#"{{"channel":"ticker","last":"{id}"}}"#);
-            server.send(WsMessage::Text(msg)).await.unwrap();
-        }
-        // Wait for the reader, not just the sender, to finish the burst.
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while client.inbound_len() < 50 {
-                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
-            }
-        }).await.expect("all 50 frames queued");
-
+        let (url, client, mut server) = connect_loopback().await;
+        for id in 1..=50 { server.send(WsMessage::Text(ticker_msg(id))).await.unwrap(); }
+        wait_until(|| queued_len(&client) >= 50).await;
         let mut core = TestWsCore::default();
-        let result = ExchangeRuntime::watch(&mut core, url.as_str(), "ticker", Value::Null, "ticker", Value::Null).await;
-        assert_eq!(result, Value::from("50"));
+        assert_eq!(watch_ticker(&mut core, &url).await, Value::from("50")); assert_eq!(queued_len(&client), 0);
         assert_eq!(core.seen, (1..=50).map(|id| Value::from(id.to_string())).collect::<Vec<_>>());
-        assert_eq!(client.inbound_len(), 0);
         drop_client(&url);
     }
 
     #[tokio::test]
     async fn watch_drive_loop_idle_to_burst_caps_at_1024_frames() {
-        use crate::exchange::ExchangeRuntime;
-        struct IdleBurstCapCore {
-            exchange: crate::exchange::Exchange,
-            seen: Vec<Value>,
-            frame1_entered: Arc<Notify>,
-            burst_queued: Arc<Notify>,
-        }
-        impl std::ops::Deref for IdleBurstCapCore {
-            type Target = crate::exchange::Exchange;
-            fn deref(&self) -> &Self::Target { &self.exchange }
-        }
-        impl std::ops::DerefMut for IdleBurstCapCore {
-            fn deref_mut(&mut self) -> &mut Self::Target { &mut self.exchange }
-        }
-        impl crate::exchange::DerivedExchange for IdleBurstCapCore {}
-        impl crate::exchange_generated::ExchangeBase for IdleBurstCapCore {
-            fn call_dynamic<'a>(
-                &'a mut self,
-                method: &'a str,
-                args: &'a [Value],
-            ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>> {
-                Box::pin(async move {
-                    match method {
-                        "handle_message" => {
-                            let client = args.get(0).cloned().unwrap_or(Value::Null);
-                            let message = args.get(1).cloned().unwrap_or(Value::Null);
-                            if self.seen.is_empty() {
-                                self.frame1_entered.notify_one();
-                                self.burst_queued.notified().await;
-                            }
-                            let last = message.at("last").to_owned();
-                            self.seen.push(last.clone());
-                            ClientHandle::from_value(&client).resolve(last, "ticker");
-                            Value::Null
-                        }
-                        _ => self.call_dynamic_base(method, args).await,
-                    }
-                })
-            }
-        }
-
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("ws://{}", listener.local_addr().unwrap());
-        let (client, mut server) = tokio::join!(ensure_client(&url, None, true), async {
-            let (stream, _) = listener.accept().await.unwrap();
-            let _ = stream.set_nodelay(true);
-            tokio_tungstenite::accept_async(stream).await.unwrap()
+        let (url, client, mut server) = connect_loopback().await;
+        let (f1, bq, done) = (Arc::new(Notify::new()), Arc::new(Notify::new()), Arc::new(Notify::new()));
+        let (f1_s, bq_s, done_s, cs) = (f1.clone(), bq.clone(), done.clone(), client.clone());
+        let srv = tokio::spawn(async move {
+            wait_until(|| cs.has_pending_futures() && cs.inbound_rx.try_lock().is_err()).await;
+            server.send(WsMessage::Text(ticker_msg(1))).await.unwrap(); f1_s.notified().await;
+            for id in 2..=1030 { server.send(WsMessage::Text(ticker_msg(id))).await.unwrap(); }
+            wait_until(|| queued_len(&cs) >= 1029).await;
+            bq_s.notify_one(); done_s.notified().await; drop(server);
         });
-        let client = client.expect("connect");
-        let frame1_entered = Arc::new(Notify::new());
-        let burst_queued = Arc::new(Notify::new());
-        let server_done = Arc::new(Notify::new());
-        let f1_s = frame1_entered.clone();
-        let bq_s = burst_queued.clone();
-        let sd_s = server_done.clone();
-        let client_s = client.clone();
-        let server_task = tokio::spawn(async move {
-            // Wait until the idle watch() is parked inside `next_message().await`
-            // (which holds `inbound_rx` while awaiting `rx.recv().await`).
-            tokio::time::timeout(std::time::Duration::from_secs(5), async {
-                while !client_s.has_pending_futures() || client_s.inbound_rx.try_lock().is_ok() {
-                    tokio::time::sleep(std::time::Duration::from_millis(1)).await;
-                }
-            }).await.expect("watch parked on idle next_message");
-            // Send frame 1 to wake the idle watch, then queue 1,029 more frames
-            // while frame 1 is paused inside handle_message (1,030 total).
-            server.send(WsMessage::Text(r#"{"channel":"ticker","last":"1"}"#.to_string())).await.unwrap();
-            f1_s.notified().await;
-            for id in 2..=1030 {
-                let msg = format!(r#"{{"channel":"ticker","last":"{id}"}}"#);
-                server.send(WsMessage::Text(msg)).await.unwrap();
-            }
-            tokio::time::timeout(std::time::Duration::from_secs(5), async {
-                while client_s.inbound_len() < 1029 {
-                    tokio::time::sleep(std::time::Duration::from_millis(1)).await;
-                }
-            }).await.expect("all 1029 burst frames queued");
-            bq_s.notify_one();
-            sd_s.notified().await;
-            drop(server);
-        });
-
-        let mut core = IdleBurstCapCore {
-            exchange: crate::exchange::Exchange::default(),
-            seen: Vec::new(),
-            frame1_entered,
-            burst_queued,
-        };
-        let result = ExchangeRuntime::watch(&mut core, url.as_str(), "ticker", Value::Null, "ticker", Value::Null).await;
-        assert_eq!(result, Value::from("1024"));
-        assert_eq!(core.seen.len(), 1024, "idle-to-burst wake must cap total frames at 1024, not 1025");
-        assert_eq!(client.inbound_len(), 6);
-
-        let result2 = ExchangeRuntime::watch(&mut core, url.as_str(), "ticker", Value::Null, "ticker", Value::Null).await;
-        assert_eq!(result2, Value::from("1030"));
-        assert_eq!(core.seen.len(), 1030);
-        assert_eq!(client.inbound_len(), 0);
-
-        server_done.notify_one();
-        let _ = server_task.await;
-        drop_client(&url);
+        let mut core = TestWsCore { gate: Some((f1, bq)), ..Default::default() };
+        assert_eq!(watch_ticker(&mut core, &url).await, Value::from("1024")); assert_eq!((core.seen.len(), queued_len(&client)), (1024, 6));
+        assert_eq!(watch_ticker(&mut core, &url).await, Value::from("1030")); assert_eq!((core.seen.len(), queued_len(&client)), (1030, 0));
+        done.notify_one(); let _ = srv.await; drop_client(&url);
     }
 
     #[tokio::test]
     async fn drop_client_unblocks_waiting_next_message() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("ws://{}", listener.local_addr().unwrap());
-        let (client, _server) = tokio::join!(ensure_client(&url, None, true), async {
-            let (stream, _) = listener.accept().await.unwrap();
-            tokio_tungstenite::accept_async(stream).await.unwrap()
-        });
-        let client = client.expect("connect");
-        let url_drop = url.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-            drop_client(&url_drop);
-        });
-        let got = tokio::time::timeout(std::time::Duration::from_secs(2), client.next_message())
-            .await
-            .expect("next_message should wake on drop_client");
-        assert_eq!(got, None);
+        let (url, client, _server) = connect_loopback().await;
+        let u = url.clone(); tokio::spawn(async move { tokio::time::sleep(std::time::Duration::from_millis(20)).await; drop_client(&u); });
+        assert_eq!(tokio::time::timeout(std::time::Duration::from_secs(2), client.next_message()).await.unwrap(), None);
     }
 
     #[tokio::test]
     async fn watch_drive_loop_mock_mode_does_not_drain_preloaded_sequence() {
-        use crate::exchange::ExchangeRuntime;
-        let url = "ws://mock-preloaded-sequence.test";
-        mock_setup(url);
-        for id in ["1", "2", "3"] {
-            mock_inject(url, parse_text(&format!(r#"{{"channel":"ticker","last":"{id}"}}"#)));
-        }
+        let url = "ws://mock-preloaded-sequence.test"; mock_setup(url);
+        for id in 1..=3 { mock_inject(url, parse_text(&ticker_msg(id))); }
         let mut core = TestWsCore::default();
-        for expected in ["1", "2", "3"] {
-            let result = ExchangeRuntime::watch(&mut core, url, "ticker", Value::Null, "ticker", Value::Null).await;
-            assert_eq!(result, Value::from(expected));
-        }
-        assert!(!mock_has_queued_messages(url));
-        drop_client(url);
+        for id in ["1", "2", "3"] { assert_eq!(watch_ticker(&mut core, url).await, Value::from(id)); }
+        assert!(!mock_has_queued_messages(url)); drop_client(url);
     }
 
     #[test]
     fn try_recv_message_drains_queued_frames_after_close() {
-        let url = "ws://closed-backlog.test";
-        let client = ensure_slot(url);
-        for id in 1..=3 {
-            client.push_incoming(Value::Int(id));
-        }
+        let url = "ws://closed-backlog.test"; let c = ensure_slot(url);
+        c.with(|s| for id in 1..=3 { let _ = s.pending_in_tx.as_ref().unwrap().send(WsMessage::Text(id.to_string())); });
         drop_client(url);
-        assert_eq!(client.try_recv_message(), Some(Value::Int(1)));
-        assert_eq!(client.try_recv_message(), Some(Value::Int(2)));
-        assert_eq!(client.try_recv_message(), Some(Value::Int(3)));
-        assert_eq!(client.try_recv_message(), None);
-        assert!(!client.has_queued_messages());
+        assert_eq!([0; 4].map(|_| c.try_recv_message()), [Some(Value::Int(1)), Some(Value::Int(2)), Some(Value::Int(3)), None]);
+        assert!(!c.has_queued_messages());
     }
 
     // ── single-flight (client.future / client.reusableFuture) ───────────────
@@ -2527,24 +2393,17 @@ mod tests {
     fn client_handle_snapshots_invalidate_on_mutation() {
         let url = "ws://snapshot-cache.test";
         mock_setup(url);
-        let client = get_client(url).expect("mock client");
-        let h1 = vec!["a".to_string()];
-
-        let cv = client.client_value();
-        let ch1 = ClientHandle::from_value(&cv);
-        assert!(!ch1.subscriptions.contains_key("sub1"));
-        client.subscribe_once("sub1", Value::Bool(true));
-        let ch2 = ClientHandle::from_value(&cv);
-        assert!(ch2.subscriptions.contains_key("sub1"));
-        client.note_futures(&h1);
-        let mut ch3 = ClientHandle::from_value(&cv);
-        assert!(!matches!(ch3.futures.at("a"), Value::Null));
+        let c = get_client(url).unwrap();
+        let cv = c.client_value();
+        let snap = || { let h = ClientHandle::from_value(&cv); (h.subscriptions.contains_key("sub1"), !matches!(h.futures.at("a"), Value::Null)) };
+        assert_eq!(snap(), (false, false));
+        c.subscribe_once("sub1", Value::Bool(true));
+        assert_eq!(snap(), (true, false));
+        c.note_futures(&["a".into()]);
+        assert_eq!(snap(), (true, true));
         value_subs_remove(url, "sub1");
-        ch3.remove_future("a");
-        let ch4 = ClientHandle::from_value(&cv);
-        assert!(!ch4.subscriptions.contains_key("sub1"));
-        assert!(matches!(ch4.futures.at("a"), Value::Null));
-
+        ClientHandle::from_value(&cv).remove_future("a");
+        assert_eq!(snap(), (false, false));
         drop_client(url);
     }
 }

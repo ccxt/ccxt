@@ -2,9 +2,6 @@ package io.github.ccxt.ws;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
-
 import io.github.ccxt.errors.NetworkError;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
@@ -12,676 +9,309 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
-import io.netty.handler.codec.http.DefaultHttpHeaders;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpObjectAggregator;
-import io.netty.handler.codec.http.HttpServerCodec;
-import io.netty.handler.codec.http.websocketx.CloseWebSocketFrame;
-import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
-import io.netty.handler.codec.http.websocketx.WebSocketClientHandshaker;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
-import io.netty.handler.codec.http.websocketx.WebSocketFrameDecoder;
-import io.netty.handler.codec.http.websocketx.WebSocketFrameEncoder;
-import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
-import io.netty.handler.codec.http.websocketx.WebSocketVersion;
-
+import io.netty.handler.codec.http.*;
+import io.netty.handler.codec.http.websocketx.*;
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.*;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.*;
 
 @Timeout(10)
 class WsClientBacklogDrainTest {
 
     @Test
-    void consumerSeesEntireBufferedBacklogInOrder() throws Exception {
-        assertEquals(50, drainBacklog(50), "consumer must see the last buffered update");
-    }
-
-    @Test
-    void consumerWakesAtBatchLimitBeforeRemainingFrames() throws Exception {
+    void drainsBufferedBacklogInOrderAndStopsAtBatchLimit() throws Exception {
+        drainBacklog(50, 50);
         // Frame 0 plus 1023 queued frames fills the 1024-frame cap before settling.
-        assertEquals(1023, drainBacklog(1200), "consumer must wake at the first batch boundary");
+        drainBacklog(1200, 1023);
     }
 
     @Test
     void failedSettlementDoesNotStrandTheNextBatch() throws Exception {
         CountDownLatch handled = new CountDownLatch(1);
-        WsClient client = new WsClient("wss://example.invalid/ws", null, (c, message) -> {
-            if (message == null) {
-                handled.countDown();
-            } else if ("first".equals(message)) {
-                c.resolve(message, "broken");
-            }
-        }, null, null, null, false, 0, false, true);
+        WsClient client = wsClient((c, msg) -> {
+            if (msg == null) handled.countDown();
+            else if ("first".equals(msg)) c.resolve(msg, "broken");
+        });
         try {
             client.futures.put("broken", new Future() {
-                @Override public void resolve(Object value) {
-                    client.onMessage(null);
-                    throw new IllegalStateException();
-                }
+                @Override public void resolve(Object v) { client.onMessage(null); throw new IllegalStateException(); }
             });
             client.onMessage("first");
-            assertTrue(handled.await(5, TimeUnit.SECONDS), "queued null frame was not delivered");
-        } finally {
-            client.close();
-        }
+            await(handled);
+        } finally { client.close(); }
     }
 
     @Test
     void nettyWireBurstDrainsOffEventLoopAndCoalescesWakeups() throws Exception {
-        EventLoopGroup boss = new NioEventLoopGroup(1);
-        EventLoopGroup worker = new NioEventLoopGroup(1);
-        Channel listenCh = null;
-        Channel serverCh = null;
-        WsClient client = null;
-        try {
-            CompletableFuture<Channel> accepted = new CompletableFuture<>();
-            ServerBootstrap b = new ServerBootstrap();
-            b.group(boss, worker)
-                    .channel(NioServerSocketChannel.class)
-                    .childOption(ChannelOption.TCP_NODELAY, true)
-                    .childHandler(new ChannelInitializer<SocketChannel>() {
-                        @Override
-                        protected void initChannel(SocketChannel ch) {
-                            ChannelPipeline p = ch.pipeline();
-                            p.addLast(new HttpServerCodec());
-                            p.addLast(new HttpObjectAggregator(65536));
-                            p.addLast(new WebSocketServerProtocolHandler("/ws", null, true));
-                            p.addLast(new SimpleChannelInboundHandler<WebSocketFrame>() {
-                                @Override
-                                public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
-                                    if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
-                                        accepted.complete(ctx.channel());
-                                    }
-                                    super.userEventTriggered(ctx, evt);
-                                }
-                                @Override
-                                protected void channelRead0(ChannelHandlerContext ctx, WebSocketFrame frame) {}
-                            });
-                        }
-                    });
-            listenCh = b.bind(new InetSocketAddress("127.0.0.1", 0)).sync().channel();
-            int port = ((InetSocketAddress) listenCh.localAddress()).getPort();
-            AtomicInteger latest = new AtomicInteger(0);
-            client = new WsClient("ws://127.0.0.1:" + port + "/ws", null, (c, message) -> {
-                if (!(message instanceof Map<?, ?> m)) return;
-                int seq = ((Number) m.get("seq")).intValue();
-                long deadline = System.nanoTime() + 50_000L;
-                while (System.nanoTime() < deadline) {}
-                latest.set(seq);
-                c.resolve(latest, "book");
-            }, c -> null, (c, r) -> {}, (c, e) -> {}, false, 0L, false, true);
-            client.connect(0).get(5, TimeUnit.SECONDS);
-            serverCh = accepted.get(5, TimeUnit.SECONDS);
-            final int burst = 200;
-            Future firstFut = client.future("book");
-            Channel sc = serverCh;
-            for (int i = 1; i <= burst; i++) {
-                sc.write(new TextWebSocketFrame("{\"seq\":" + i + "}"));
-            }
-            sc.flush();
-            firstFut.getFuture().get(5, TimeUnit.SECONDS);
-            int wakeups = 1;
-            while (latest.get() < burst) {
-                Future f = client.future("book");
-                if (latest.get() >= burst) break;
-                f.getFuture().get(5, TimeUnit.SECONDS);
-                wakeups++;
-            }
-            assertEquals(burst, latest.get());
-            assertTrue(wakeups < 20, "expected Netty wire burst to coalesce wakeups, got " + wakeups);
-        } finally {
-            if (client != null) client.close();
-            if (serverCh != null) serverCh.close().syncUninterruptibly();
-            if (listenCh != null) listenCh.close().syncUninterruptibly();
-            worker.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();
-            boss.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();
-        }
-    }
-
-    private static int drainBacklog(int count) throws InterruptedException {
-        CountDownLatch started = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        CountDownLatch consumerWoke = new CountDownLatch(1);
-        CountDownLatch handled = new CountDownLatch(count);
-        List<Integer> order = new ArrayList<>();
         AtomicInteger latest = new AtomicInteger();
-        AtomicInteger observed = new AtomicInteger();
-        WsClient client = new WsClient("wss://example.invalid/ws", null, (c, message) -> {
-            int id = (Integer) message;
-            order.add(id);
-            try {
-                if (id == 0) {
-                    started.countDown();
-                    release.await();
-                    return;
-                }
-                latest.set(id);
-                c.resolve(latest, "book");
-                // Give a prematurely woken consumer a chance to observe the partial batch.
-                if (id == 2) consumerWoke.await(50, TimeUnit.MILLISECONDS);
-                handled.countDown();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(e);
-            }
-        }, null, null, null, false, 0, false, true);
-
-        try {
-            client.onMessage(0);
-            assertTrue(started.await(5, TimeUnit.SECONDS), "frame 0 must block the executor");
-            for (int i = 1; i <= count; i++) client.onMessage(i);
-            client.future("book").getFuture().thenAccept(book -> {
-                observed.set(latest.get());
-                consumerWoke.countDown();
-            });
-            release.countDown();
-            assertTrue(consumerWoke.await(5, TimeUnit.SECONDS), "consumer did not wake");
-            assertTrue(handled.await(5, TimeUnit.SECONDS), "backlog did not drain");
-            assertEquals(IntStream.rangeClosed(0, count).boxed().toList(), order);
-            return observed.get();
-        } finally {
-            release.countDown();
-            client.close();
-        }
-    }
-
-    private static class StubHandshaker extends WebSocketClientHandshaker {
-        private final boolean complete;
-
-        StubHandshaker(boolean complete) {
-            super(URI.create("ws://example.invalid/"), WebSocketVersion.V13, null,
-                    new DefaultHttpHeaders(), 65536);
-            this.complete = complete;
-        }
-
-        @Override public boolean isHandshakeComplete() { return complete; }
-        @Override protected FullHttpRequest newHandshakeRequest() { return null; }
-        @Override protected void verify(FullHttpResponse response) {}
-        @Override protected WebSocketFrameDecoder newWebsocketDecoder() { return null; }
-        @Override protected WebSocketFrameEncoder newWebSocketEncoder() { return null; }
-    }
-
-    @Test
-    void preCloseFramesDispatchAndSettleBeforeCloseFrame() throws Exception {
-        CountDownLatch blockerStarted = new CountDownLatch(1);
-        CountDownLatch releaseBlocker = new CountDownLatch(1);
-        CountDownLatch onCloseCalled = new CountDownLatch(1);
-        List<String> events = Collections.synchronizedList(new ArrayList<>());
-        WsClient client = new WsClient("wss://example.invalid/ws", null, (c, msg) -> {
-            if ("blocker".equals(msg)) {
-                blockerStarted.countDown();
-                try {
-                    releaseBlocker.await();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                return;
-            }
-            if (msg instanceof Map<?, ?> m) {
-                int seq = ((Number) m.get("seq")).intValue();
-                events.add("msg:" + seq);
-                c.resolve("val-" + seq, "data");
-            }
-        }, c -> null, (c, reason) -> {
-            c.reject(reason);
-            events.add("close");
-            onCloseCalled.countDown();
-        }, (c, err) -> {}, false, 0L, false, true);
-        EmbeddedChannel ch = null;
-        try {
-            client.onMessage("blocker");
-            assertTrue(blockerStarted.await(5, TimeUnit.SECONDS), "blocker frame did not start");
-            ch = new EmbeddedChannel(new WsClient.WsClientHandler(new StubHandshaker(true), client));
-            Future dataFut = client.future("data");
-            dataFut.getFuture().thenAccept(v -> events.add("settled:" + v));
-            Future otherFut = client.future("other");
-
-            ch.writeInbound(new TextWebSocketFrame("{\"seq\":1}"));
-            ch.writeInbound(new TextWebSocketFrame("{\"seq\":2}"));
-            ch.writeInbound(new CloseWebSocketFrame(1000, "bye"));
-
-            assertEquals(1, onCloseCalled.getCount(),
-                    "CloseWebSocketFrame must not run onClose before queued data frames drain");
-            releaseBlocker.countDown();
-
-            assertTrue(onCloseCalled.await(5, TimeUnit.SECONDS), "onClose did not run after drain");
-            assertEquals("val-2", dataFut.getFuture().get(5, TimeUnit.SECONDS),
-                    "pre-close data future must resolve with latest pre-close frame");
-            ExecutionException ee = assertThrows(ExecutionException.class,
-                    () -> otherFut.getFuture().get(5, TimeUnit.SECONDS));
-            assertInstanceOf(NetworkError.class, ee.getCause());
-            assertTrue(ee.getCause().getMessage().contains("1000"),
-                    "expected close code in NetworkError, got: " + ee.getCause().getMessage());
-            assertEquals(List.of("msg:1", "msg:2", "settled:val-2", "close"), events);
-        } finally {
-            releaseBlocker.countDown();
-            if (ch != null) ch.finishAndReleaseAll();
-            client.close();
+        try (Loopback lb = Loopback.open((c, msg) -> {
+            if (!(msg instanceof Map<?, ?> m)) return;
+            for (long end = System.nanoTime() + 50_000L; System.nanoTime() < end; ) {}
+            latest.set(((Number) m.get("seq")).intValue());
+            c.resolve(latest, "book");
+        }, (c, r) -> {})) {
+            Future f = lb.client.future("book");
+            sendSeqs(lb.server, 1, 200);
+            lb.server.flush();
+            int wakeups = 0;
+            do {
+                await(f);
+                wakeups++;
+                if (latest.get() >= 200) break;
+                f = lb.client.future("book");
+            } while (latest.get() < 200);
+            assertEquals(200, latest.get());
+            assertTrue(wakeups < 20, "expected Netty wire burst to coalesce wakeups, got " + wakeups);
         }
     }
 
     @Test
-    void preCloseFramesDispatchAndSettleBeforeChannelInactive() throws Exception {
-        CountDownLatch blockerStarted = new CountDownLatch(1);
-        CountDownLatch releaseBlocker = new CountDownLatch(1);
-        CountDownLatch onCloseCalled = new CountDownLatch(1);
-        List<String> events = Collections.synchronizedList(new ArrayList<>());
-        WsClient client = new WsClient("wss://example.invalid/ws", null, (c, msg) -> {
-            if ("blocker".equals(msg)) {
-                blockerStarted.countDown();
-                try {
-                    releaseBlocker.await();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                return;
-            }
-            if (msg instanceof Map<?, ?> m) {
-                int seq = ((Number) m.get("seq")).intValue();
-                events.add("msg:" + seq);
-                c.resolve("val-" + seq, "data");
-            }
-        }, c -> null, (c, reason) -> {
-            c.reject(reason);
-            events.add("close");
-            onCloseCalled.countDown();
-        }, (c, err) -> {}, false, 0L, false, true);
-        EmbeddedChannel ch = null;
-        try {
-            client.onMessage("blocker");
-            assertTrue(blockerStarted.await(5, TimeUnit.SECONDS), "blocker frame did not start");
-            ch = new EmbeddedChannel(new WsClient.WsClientHandler(new StubHandshaker(true), client));
-            Future dataFut = client.future("data");
-            dataFut.getFuture().thenAccept(v -> events.add("settled:" + v));
-            Future otherFut = client.future("other");
-
-            ch.writeInbound(new TextWebSocketFrame("{\"seq\":1}"));
-            ch.writeInbound(new TextWebSocketFrame("{\"seq\":2}"));
-            ch.close().syncUninterruptibly();
-
-            assertEquals(1, onCloseCalled.getCount(),
-                    "channelInactive must not run onClose before queued data frames drain");
-            releaseBlocker.countDown();
-
-            assertTrue(onCloseCalled.await(5, TimeUnit.SECONDS), "onClose did not run after drain");
-            assertEquals("val-2", dataFut.getFuture().get(5, TimeUnit.SECONDS));
-            ExecutionException ee = assertThrows(ExecutionException.class,
-                    () -> otherFut.getFuture().get(5, TimeUnit.SECONDS));
-            assertInstanceOf(NetworkError.class, ee.getCause());
-            assertEquals(List.of("msg:1", "msg:2", "settled:val-2", "close"), events);
-        } finally {
-            releaseBlocker.countDown();
-            if (ch != null) ch.finishAndReleaseAll();
-            client.close();
-        }
-    }
-
-    @Test
-    void preErrorFramesDispatchAndSettleBeforeExceptionCaught() throws Exception {
-        CountDownLatch blockerStarted = new CountDownLatch(1);
-        CountDownLatch releaseBlocker = new CountDownLatch(1);
-        CountDownLatch onErrorCalled = new CountDownLatch(1);
-        CountDownLatch onCloseCalled = new CountDownLatch(1);
-        List<String> events = Collections.synchronizedList(new ArrayList<>());
-        WsClient client = new WsClient("wss://example.invalid/ws", null, (c, msg) -> {
-            if ("blocker".equals(msg)) {
-                blockerStarted.countDown();
-                try {
-                    releaseBlocker.await();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                return;
-            }
-            if (msg instanceof Map<?, ?> m) {
-                int seq = ((Number) m.get("seq")).intValue();
-                events.add("msg:" + seq);
-                c.resolve("val-" + seq, "data");
-            }
-        }, c -> null, (c, reason) -> {
-            events.add("close");
-            onCloseCalled.countDown();
-        }, (c, err) -> {
-            events.add("error");
-            onErrorCalled.countDown();
-        }, false, 0L, false, true);
-        EmbeddedChannel ch = null;
-        try {
-            client.onMessage("blocker");
-            assertTrue(blockerStarted.await(5, TimeUnit.SECONDS), "blocker frame did not start");
-            ch = new EmbeddedChannel(new WsClient.WsClientHandler(new StubHandshaker(true), client));
-            Future dataFut = client.future("data");
-            dataFut.getFuture().thenAccept(v -> events.add("settled:" + v));
-            Future otherFut = client.future("other");
-
-            ch.writeInbound(new TextWebSocketFrame("{\"seq\":1}"));
-            ch.writeInbound(new TextWebSocketFrame("{\"seq\":2}"));
-            ch.pipeline().fireExceptionCaught(new IOException("peer reset"));
-
-            assertEquals(1, onErrorCalled.getCount(),
-                    "post-handshake exceptionCaught must not run onError before queued data frames drain");
-            releaseBlocker.countDown();
-
-            assertTrue(onErrorCalled.await(5, TimeUnit.SECONDS), "onError did not run after drain");
-            assertTrue(onCloseCalled.await(5, TimeUnit.SECONDS), "onClose did not run after ctx.close()");
-            assertEquals("val-2", dataFut.getFuture().get(5, TimeUnit.SECONDS));
-            ExecutionException ee = assertThrows(ExecutionException.class,
-                    () -> otherFut.getFuture().get(5, TimeUnit.SECONDS));
-            assertInstanceOf(NetworkError.class, ee.getCause());
-            assertEquals(List.of("msg:1", "msg:2", "settled:val-2", "error", "close"), events);
-        } finally {
-            releaseBlocker.countDown();
-            if (ch != null) ch.finishAndReleaseAll();
-            client.close();
-        }
+    void preTerminalFramesDispatchAndSettleBeforeTerminal() throws Exception {
+        assertPreTerminal(ch -> ch.writeInbound(new CloseWebSocketFrame(1000, "bye")),
+                true, false, "1000", List.of("msg:1", "msg:2", "settled:val-2", "close"));
+        assertPreTerminal(ch -> ch.close().syncUninterruptibly(),
+                true, false, null, List.of("msg:1", "msg:2", "settled:val-2", "close"));
+        assertPreTerminal(ch -> ch.pipeline().fireExceptionCaught(new IOException("peer reset")),
+                false, true, null, List.of("msg:1", "msg:2", "settled:val-2", "error", "close"));
     }
 
     @Test
     void nettyLoopbackPreCloseFramesSettleBeforeCloseTeardown() throws Exception {
-        EventLoopGroup boss = new NioEventLoopGroup(1);
-        EventLoopGroup worker = new NioEventLoopGroup(1);
-        Channel listenCh = null;
-        Channel serverCh = null;
-        WsClient client = null;
-        CountDownLatch blockerStarted = new CountDownLatch(1);
-        CountDownLatch releaseBlocker = new CountDownLatch(1);
-        CountDownLatch onCloseCalled = new CountDownLatch(1);
+        CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1), closed = new CountDownLatch(1);
         List<String> events = Collections.synchronizedList(new ArrayList<>());
-        try {
-            CompletableFuture<Channel> accepted = new CompletableFuture<>();
-            ServerBootstrap b = new ServerBootstrap();
-            b.group(boss, worker)
-                    .channel(NioServerSocketChannel.class)
-                    .childOption(ChannelOption.TCP_NODELAY, true)
-                    .childHandler(new ChannelInitializer<SocketChannel>() {
-                        @Override
-                        protected void initChannel(SocketChannel ch) {
-                            ChannelPipeline p = ch.pipeline();
-                            p.addLast(new HttpServerCodec());
-                            p.addLast(new HttpObjectAggregator(65536));
-                            p.addLast(new WebSocketServerProtocolHandler("/ws", null, true));
-                            p.addLast(new SimpleChannelInboundHandler<WebSocketFrame>() {
-                                @Override
-                                public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
-                                    if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
-                                        accepted.complete(ctx.channel());
-                                    }
-                                    super.userEventTriggered(ctx, evt);
-                                }
-                                @Override
-                                protected void channelRead0(ChannelHandlerContext ctx, WebSocketFrame frame) {}
-                            });
-                        }
-                    });
-            listenCh = b.bind(new InetSocketAddress("127.0.0.1", 0)).sync().channel();
-            int port = ((InetSocketAddress) listenCh.localAddress()).getPort();
-            client = new WsClient("ws://127.0.0.1:" + port + "/ws", null, (c, message) -> {
-                if (!(message instanceof Map<?, ?> m)) return;
-                int seq = ((Number) m.get("seq")).intValue();
-                if (seq == 0) {
-                    blockerStarted.countDown();
-                    try {
-                        releaseBlocker.await();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                    return;
+        try (Loopback lb = Loopback.open((c, msg) -> {
+            if (!(msg instanceof Map<?, ?> m)) return;
+            int seq = ((Number) m.get("seq")).intValue();
+            if (seq == 0) { blockOn(started, release); return; }
+            events.add("msg:" + seq);
+            c.resolve("val-" + seq, "data");
+        }, (c, r) -> { c.reject(r); events.add("close"); closed.countDown(); })) {
+            try {
+                lb.server.writeAndFlush(seqFrame(0)).sync();
+                await(started);
+                Future data = lb.client.future("data"), other = lb.client.future("other");
+                data.getFuture().thenAccept(v -> events.add("settled:" + v));
+                sendSeqs(lb.server, 1, 5);
+                lb.server.writeAndFlush(new CloseWebSocketFrame(1000, "bye")).addListener(ChannelFutureListener.CLOSE).sync();
+                lb.server.closeFuture().sync();
+                assertFalse(closed.await(150, TimeUnit.MILLISECONDS), "close must wait for queued data");
+                release.countDown();
+                await(closed);
+                assertEquals("val-5", await(data));
+                assertInstanceOf(NetworkError.class, awaitErr(other));
+                synchronized (events) {
+                    assertTrue(events.size() >= 7, "got " + events);
+                    assertEquals(List.of("msg:1", "msg:2", "msg:3", "msg:4", "msg:5", "settled:val-5", "close"), events.subList(0, 7));
                 }
-                events.add("msg:" + seq);
-                c.resolve("val-" + seq, "data");
-            }, c -> null, (c, reason) -> {
-                c.reject(reason);
-                events.add("close");
-                onCloseCalled.countDown();
-            }, (c, err) -> {}, false, 0L, false, true);
-            client.connect(0).get(5, TimeUnit.SECONDS);
-            serverCh = accepted.get(5, TimeUnit.SECONDS);
-
-            serverCh.writeAndFlush(new TextWebSocketFrame("{\"seq\":0}")).sync();
-            assertTrue(blockerStarted.await(5, TimeUnit.SECONDS), "frame 0 did not block executor");
-
-            Future dataFut = client.future("data");
-            dataFut.getFuture().thenAccept(v -> events.add("settled:" + v));
-            Future otherFut = client.future("other");
-
-            for (int i = 1; i <= 5; i++) {
-                serverCh.write(new TextWebSocketFrame("{\"seq\":" + i + "}"));
-            }
-            serverCh.writeAndFlush(new CloseWebSocketFrame(1000, "server-bye"))
-                    .addListener(ChannelFutureListener.CLOSE)
-                    .sync();
-            serverCh.closeFuture().sync();
-
-            assertFalse(onCloseCalled.await(150, TimeUnit.MILLISECONDS),
-                    "Netty close/inactive must wait for queued pre-close data frames to drain");
-            releaseBlocker.countDown();
-
-            assertTrue(onCloseCalled.await(5, TimeUnit.SECONDS), "onClose did not fire after drain");
-            assertEquals("val-5", dataFut.getFuture().get(5, TimeUnit.SECONDS),
-                    "pre-close future must resolve with final pre-close frame");
-            ExecutionException ee = assertThrows(ExecutionException.class,
-                    () -> otherFut.getFuture().get(5, TimeUnit.SECONDS));
-            assertInstanceOf(NetworkError.class, ee.getCause());
-            List<String> snap;
-            synchronized (events) {
-                snap = new ArrayList<>(events);
-            }
-            assertTrue(snap.size() >= 7, "expected 5 messages, settlement, and close; got " + snap);
-            assertEquals(List.of("msg:1", "msg:2", "msg:3", "msg:4", "msg:5", "settled:val-5", "close"),
-                    snap.subList(0, 7));
-        } finally {
-            releaseBlocker.countDown();
-            if (client != null) client.close();
-            if (serverCh != null) serverCh.close().syncUninterruptibly();
-            if (listenCh != null) listenCh.close().syncUninterruptibly();
-            worker.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();
-            boss.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();
+            } finally { release.countDown(); }
         }
     }
 
     @Test
     void terminalCallbacksRunImmediatelyWhenExecutorShutDownOrPreHandshake() throws Exception {
-        AtomicInteger closeCalls = new AtomicInteger(0);
-        AtomicInteger errorCalls = new AtomicInteger(0);
-        WsClient shutDownClient = new WsClient("wss://example.invalid/ws", null,
-                (c, msg) -> {}, c -> null,
-                (c, reason) -> closeCalls.incrementAndGet(),
-                (c, err) -> errorCalls.incrementAndGet(),
-                false, 0L, false, true);
-        shutDownClient.close();
-        assertTrue(shutDownClient.isMessageExecutorShutdown());
-
-        EmbeddedChannel ch1 = new EmbeddedChannel(
-                new WsClient.WsClientHandler(new StubHandshaker(true), shutDownClient));
+        AtomicInteger closes = new AtomicInteger(), errors = new AtomicInteger(), preErrors = new AtomicInteger();
+        WsClient down = wsClient("wss://example.invalid/ws", (c, m) -> {}, (c, r) -> closes.incrementAndGet(), (c, e) -> errors.incrementAndGet());
+        down.close();
+        assertTrue(down.isMessageExecutorShutdown());
+        EmbeddedChannel ch1 = embedded(down, true);
         try {
             ch1.writeInbound(new CloseWebSocketFrame(1000, "after-shutdown"));
-            assertEquals(1, closeCalls.get(),
-                    "CloseWebSocketFrame must invoke onClose immediately when executor is shut down");
+            assertEquals(1, closes.get());
             ch1.pipeline().fireExceptionCaught(new IOException("after-shutdown-err"));
-            assertEquals(1, errorCalls.get(),
-                    "exceptionCaught must invoke onError immediately when executor is shut down");
-            assertTrue(closeCalls.get() >= 2,
-                    "channelInactive must invoke onClose immediately when executor is shut down");
-        } finally {
-            ch1.finishAndReleaseAll();
-        }
-
-        CountDownLatch blockerStarted = new CountDownLatch(1);
-        CountDownLatch releaseBlocker = new CountDownLatch(1);
-        AtomicInteger preHandshakeErrors = new AtomicInteger(0);
-        WsClient preHandshakeClient = new WsClient("wss://example.invalid/ws", null, (c, msg) -> {
-            blockerStarted.countDown();
-            try {
-                releaseBlocker.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }, c -> null, (c, reason) -> {}, (c, err) -> preHandshakeErrors.incrementAndGet(),
-                false, 0L, false, true);
+            assertEquals(1, errors.get());
+            assertTrue(closes.get() >= 2);
+        } finally { ch1.finishAndReleaseAll(); }
+        CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+        WsClient pre = wsClient("wss://example.invalid/ws", (c, m) -> blockOn(started, release), (c, r) -> {}, (c, e) -> preErrors.incrementAndGet());
         EmbeddedChannel ch2 = null;
         try {
-            preHandshakeClient.onMessage("block");
-            assertTrue(blockerStarted.await(5, TimeUnit.SECONDS));
-            ch2 = new EmbeddedChannel(
-                    new WsClient.WsClientHandler(new StubHandshaker(false), preHandshakeClient));
+            pre.onMessage("block");
+            await(started);
+            ch2 = embedded(pre, false);
             ch2.pipeline().fireExceptionCaught(new IOException("pre-handshake-fail"));
-            assertEquals(1, preHandshakeErrors.get(),
-                    "pre-handshake exceptionCaught must invoke onError immediately");
+            assertEquals(1, preErrors.get());
         } finally {
-            releaseBlocker.countDown();
+            release.countDown();
             if (ch2 != null) ch2.finishAndReleaseAll();
-            preHandshakeClient.close();
+            pre.close();
         }
     }
 
     @Test
-    void latestWinsDeferredResolveReturnsFinalFreshObjectInBatch() throws Exception {
-        CountDownLatch blockerStarted = new CountDownLatch(1);
-        CountDownLatch releaseBlocker = new CountDownLatch(1);
-        CountDownLatch allHandled = new CountDownLatch(50);
-        WsClient client = new WsClient("wss://example.invalid/ws", null, (c, msg) -> {
-            int id = (Integer) msg;
-            if (id == 0) {
-                blockerStarted.countDown();
-                try {
-                    releaseBlocker.await();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                return;
+    void latestWinsFifoAndWriteOnceRejectInSameBatch() throws Exception {
+        WsClient client = wsClient((c, m) -> {});
+        RuntimeException err = new RuntimeException("late-err");
+        try {
+            List<String> order = Collections.synchronizedList(new ArrayList<>());
+            CountDownLatch done = new CountDownLatch(4);
+            List<Future> futs = new ArrayList<>();
+            for (String h : List.of("A", "B", "C", "D")) {
+                Future f = client.future(h);
+                f.getFuture().thenAccept(v -> { order.add(h + ":" + v); done.countDown(); });
+                futs.add(f);
             }
-            // Fresh immutable object per frame (like watchTicker).
-            c.resolve(Map.of("seq", id), "ticker");
-            allHandled.countDown();
-        }, null, null, null, false, 0L, false, true);
+            client.runFrame(() -> {
+                for (String[] kv : new String[][] {{"A","a1"},{"B","b1"},{"A","a2"},{"C","c1"},{"B","b2"},{"A","a3"},{"D","d1"},{"D",null}})
+                    client.resolve(kv[1], kv[0]);
+                for (Future f : futs) assertFalse(f.isDone());
+            });
+            await(done);
+            assertEquals(List.of("A:a3", "B:b2", "C:c1", "D:null"), order);
+
+            Future f1 = client.future("h1");
+            client.runFrame(() -> { client.resolve("v1", "h1"); client.reject(err, "h1"); });
+            assertEquals("v1", await(f1));
+            assertSame(err, client.rejections.get("h1"));
+            assertSame(err, awaitErr(client.future("h1")));
+
+            Future f2 = client.future("h2");
+            client.runFrame(() -> { client.resolve("v1", "h2"); client.reject(err, "h2"); client.resolve("v2", "h2"); });
+            assertEquals("v1", await(f2));
+            assertFalse(client.rejections.containsKey("h2"));
+
+            Future f3 = client.future("h3");
+            client.runFrame(() -> { client.reject(err, "h3"); client.resolve("v1", "h3"); });
+            assertSame(err, awaitErr(f3));
+
+            Future f4 = client.future("h4"), other = client.future("other");
+            client.runFrame(() -> { client.resolve("v4", "h4"); client.reject(err); });
+            assertEquals("v4", await(f4));
+            assertSame(err, awaitErr(other));
+        } finally { client.close(); }
+    }
+
+    private static void drainBacklog(int count, int expected) throws Exception {
+        CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1),
+                woke = new CountDownLatch(1), handled = new CountDownLatch(count);
+        List<Integer> order = new ArrayList<>();
+        AtomicInteger latest = new AtomicInteger(), observed = new AtomicInteger();
+        AtomicReference<Object> settled = new AtomicReference<>();
+        WsClient client = wsClient((c, msg) -> {
+            int id = (Integer) msg;
+            order.add(id);
+            if (id == 0) { blockOn(started, release); return; }
+            latest.set(id);
+            c.resolve(Map.of("seq", id), "book");
+            // Give a prematurely woken consumer a chance to observe the partial batch.
+            if (id == 2) try { woke.await(50, TimeUnit.MILLISECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            handled.countDown();
+        });
         try {
             client.onMessage(0);
-            assertTrue(blockerStarted.await(5, TimeUnit.SECONDS));
-            for (int i = 1; i <= 50; i++) {
-                client.onMessage(i);
-            }
-            Future tickerFut = client.future("ticker");
-            releaseBlocker.countDown();
-            assertTrue(allHandled.await(5, TimeUnit.SECONDS));
-            assertEquals(Map.of("seq", 50), tickerFut.getFuture().get(5, TimeUnit.SECONDS),
-                    "fresh-object watch must wake with the final frame in the batch, not frame 1");
+            await(started);
+            for (int i = 1; i <= count; i++) client.onMessage(i);
+            client.future("book").getFuture().thenAccept(v -> { observed.set(latest.get()); settled.set(v); woke.countDown(); });
+            release.countDown();
+            await(woke);
+            await(handled);
+            assertEquals(IntStream.rangeClosed(0, count).boxed().toList(), order);
+            assertEquals(expected, observed.get());
+            assertEquals(Map.of("seq", expected), settled.get());
+        } finally { release.countDown(); client.close(); }
+    }
 
-            // Distinct hashes settle in FIFO order with each hash's latest payload (including null).
-            List<String> order = Collections.synchronizedList(new ArrayList<>());
-            CountDownLatch orderDone = new CountDownLatch(4);
-            Future fA = client.future("A");
-            Future fB = client.future("B");
-            Future fC = client.future("C");
-            Future fD = client.future("D");
-            fA.getFuture().thenAccept(v -> {
-                order.add("A:" + v);
-                orderDone.countDown();
-            });
-            fB.getFuture().thenAccept(v -> {
-                order.add("B:" + v);
-                orderDone.countDown();
-            });
-            fC.getFuture().thenAccept(v -> {
-                order.add("C:" + v);
-                orderDone.countDown();
-            });
-            fD.getFuture().thenAccept(v -> {
-                order.add("D:" + v);
-                orderDone.countDown();
-            });
-            client.runFrame(() -> {
-                client.resolve("a1", "A");
-                client.resolve("b1", "B");
-                client.resolve("a2", "A");
-                client.resolve("c1", "C");
-                client.resolve("b2", "B");
-                client.resolve("a3", "A");
-                client.resolve("d1", "D");
-                client.resolve(null, "D");
-                assertFalse(fA.isDone());
-                assertFalse(fB.isDone());
-                assertFalse(fC.isDone());
-                assertFalse(fD.isDone());
-            });
-            // The ticker's active drainer may finish these callbacks after runFrame returns.
-            assertTrue(orderDone.await(5, TimeUnit.SECONDS), "timed out waiting for all four settlements");
-            assertEquals(List.of("A:a3", "B:b2", "C:c1", "D:null"), order,
-                    "distinct hashes must settle in FIFO order with each hash's latest payload");
+    private static void assertPreTerminal(Consumer<EmbeddedChannel> trigger, boolean rejectOnClose,
+            boolean expectError, String closeCode, List<String> expected) throws Exception {
+        CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1),
+                closed = new CountDownLatch(1), errored = new CountDownLatch(1);
+        List<String> events = Collections.synchronizedList(new ArrayList<>());
+        WsClient client = wsClient("wss://example.invalid/ws", (c, msg) -> {
+            if ("blocker".equals(msg)) { blockOn(started, release); return; }
+            if (msg instanceof Map<?, ?> m) {
+                int seq = ((Number) m.get("seq")).intValue();
+                events.add("msg:" + seq);
+                c.resolve("val-" + seq, "data");
+            }
+        }, (c, r) -> { if (rejectOnClose) c.reject(r); events.add("close"); closed.countDown(); },
+           (c, e) -> { events.add("error"); errored.countDown(); });
+        EmbeddedChannel ch = null;
+        try {
+            client.onMessage("blocker");
+            await(started);
+            ch = embedded(client, true);
+            Future data = client.future("data"), other = client.future("other");
+            data.getFuture().thenAccept(v -> events.add("settled:" + v));
+            ch.writeInbound(seqFrame(1), seqFrame(2));
+            trigger.accept(ch);
+            assertEquals(1, (expectError ? errored : closed).getCount(), "terminal ran before queued data drained");
+            release.countDown();
+            if (expectError) await(errored);
+            await(closed);
+            assertEquals("val-2", await(data));
+            Throwable cause = assertInstanceOf(NetworkError.class, awaitErr(other));
+            if (closeCode != null) assertTrue(cause.getMessage().contains(closeCode), cause.getMessage());
+            assertEquals(expected, events);
         } finally {
-            releaseBlocker.countDown();
+            release.countDown();
+            if (ch != null) ch.finishAndReleaseAll();
             client.close();
         }
     }
 
-    @Test
-    void writeOnceRejectPreservationInSameBatch() throws Exception {
-        WsClient client = new WsClient("wss://example.invalid/ws", null,
-                (c, msg) -> {}, null, null, null, false, 0L, false, true);
-        try {
-            // 1) resolve then reject on same hash: resolve stays intact, reject routes to rejections.
-            Future f1 = client.future("h1");
-            RuntimeException err = new RuntimeException("late-err");
-            client.runFrame(() -> {
-                client.resolve("v1", "h1");
-                client.reject(err, "h1");
-            });
-            assertEquals("v1", f1.getFuture().get(5, TimeUnit.SECONDS),
-                    "later reject in same batch must not clobber deferred resolve");
-            assertSame(err, client.rejections.get("h1"),
-                    "later reject after deferred resolve must route to rejections");
-            Future f1Next = client.future("h1");
-            ExecutionException ee1 = assertThrows(ExecutionException.class,
-                    () -> f1Next.getFuture().get(5, TimeUnit.SECONDS));
-            assertSame(err, ee1.getCause());
+    private static WsClient wsClient(BiConsumer<WsClient, Object> onMsg) {
+        return wsClient("wss://example.invalid/ws", onMsg, null, null);
+    }
+    private static WsClient wsClient(String url, BiConsumer<WsClient, Object> onMsg,
+            BiConsumer<WsClient, Object> onClose, BiConsumer<WsClient, Object> onErr) {
+        return new WsClient(url, null, onMsg, c -> null, onClose, onErr, false, 0L, false, true);
+    }
+    private static EmbeddedChannel embedded(WsClient c, boolean complete) {
+        return new EmbeddedChannel(new WsClient.WsClientHandler(new WebSocketClientHandshaker(
+                URI.create("ws://example.invalid/"), WebSocketVersion.V13, null, new DefaultHttpHeaders(), 65536) {
+            @Override public boolean isHandshakeComplete() { return complete; }
+            @Override protected FullHttpRequest newHandshakeRequest() { return null; }
+            @Override protected void verify(FullHttpResponse r) {}
+            @Override protected WebSocketFrameDecoder newWebsocketDecoder() { return null; }
+            @Override protected WebSocketFrameEncoder newWebSocketEncoder() { return null; }
+        }, c));
+    }
+    private static TextWebSocketFrame seqFrame(int i) { return new TextWebSocketFrame("{\"seq\":" + i + "}"); }
+    private static void sendSeqs(Channel ch, int from, int to) { for (int i = from; i <= to; i++) ch.write(seqFrame(i)); }
+    private static void await(CountDownLatch l) throws Exception { assertTrue(l.await(5, TimeUnit.SECONDS)); }
+    private static Object await(Future f) throws Exception { return f.getFuture().get(5, TimeUnit.SECONDS); }
+    private static Throwable awaitErr(Future f) { return assertThrows(ExecutionException.class, () -> await(f)).getCause(); }
+    private static void blockOn(CountDownLatch started, CountDownLatch release) {
+        started.countDown();
+        try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
 
-            // 2) resolve -> reject -> resolve: pre-error deferred resolve stays frozen at v1,
-            //    and the trailing resolve still clears the retained rejection.
-            Future f2 = client.future("h2");
-            client.runFrame(() -> {
-                client.resolve("v1", "h2");
-                client.reject(err, "h2");
-                client.resolve("v2", "h2");
-            });
-            assertEquals("v1", f2.getFuture().get(5, TimeUnit.SECONDS));
-            assertFalse(client.rejections.containsKey("h2"),
-                    "resolve after retained rejection must clear stale rejection");
-
-            // 3) reject then resolve on same hash: resolve must not clobber deferred reject.
-            Future f3 = client.future("h3");
-            client.runFrame(() -> {
-                client.reject(err, "h3");
-                client.resolve("v1", "h3");
-            });
-            ExecutionException ee3 = assertThrows(ExecutionException.class,
-                    () -> f3.getFuture().get(5, TimeUnit.SECONDS),
-                    "later resolve in same batch must not clobber deferred reject");
-            assertSame(err, ee3.getCause());
-
-            // 4) resolve(h4) then reject-all(null): h4 still resolves while other pending futures reject.
-            Future f4 = client.future("h4");
-            Future other = client.future("other");
-            client.runFrame(() -> {
-                client.resolve("v4", "h4");
-                client.reject(err);
-            });
-            assertEquals("v4", f4.getFuture().get(5, TimeUnit.SECONDS));
-            ExecutionException eeOther = assertThrows(ExecutionException.class,
-                    () -> other.getFuture().get(5, TimeUnit.SECONDS));
-            assertSame(err, eeOther.getCause());
-        } finally {
-            client.close();
+    private record Loopback(EventLoopGroup group, Channel listen, Channel server, WsClient client) implements AutoCloseable {
+        static Loopback open(BiConsumer<WsClient, Object> onMsg, BiConsumer<WsClient, Object> onClose) throws Exception {
+            EventLoopGroup g = new NioEventLoopGroup(1);
+            CompletableFuture<Channel> accepted = new CompletableFuture<>();
+            Channel listen = null;
+            WsClient c = null;
+            try {
+                listen = new ServerBootstrap().group(g).channel(NioServerSocketChannel.class)
+                        .childOption(ChannelOption.TCP_NODELAY, true)
+                        .childHandler(new ChannelInitializer<SocketChannel>() {
+                            @Override protected void initChannel(SocketChannel ch) {
+                                ch.pipeline().addLast(new HttpServerCodec(), new HttpObjectAggregator(65536),
+                                        new WebSocketServerProtocolHandler("/ws", null, true),
+                                        new SimpleChannelInboundHandler<WebSocketFrame>() {
+                                            @Override public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+                                                if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) accepted.complete(ctx.channel());
+                                                super.userEventTriggered(ctx, evt);
+                                            }
+                                            @Override protected void channelRead0(ChannelHandlerContext ctx, WebSocketFrame f) {}
+                                        });
+                            }
+                        }).bind(new InetSocketAddress("127.0.0.1", 0)).sync().channel();
+                c = wsClient("ws://127.0.0.1:" + ((InetSocketAddress) listen.localAddress()).getPort() + "/ws", onMsg, onClose, (cl, e) -> {});
+                c.connect(0).get(5, TimeUnit.SECONDS);
+                return new Loopback(g, listen, accepted.get(5, TimeUnit.SECONDS), c);
+            } catch (Exception e) { new Loopback(g, listen, accepted.getNow(null), c).close(); throw e; }
+        }
+        @Override public void close() {
+            if (client != null) client.close();
+            if (server != null) server.close().syncUninterruptibly();
+            if (listen != null) listen.close().syncUninterruptibly();
+            group.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();
         }
     }
 }

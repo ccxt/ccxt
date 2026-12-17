@@ -1,10 +1,10 @@
 package ccxt
 
 import (
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,598 +14,284 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-func TestWSClientDrainsInboundBurstBeforeSettling(t *testing.T) {
-	settledSeq, observedLatest := runWSInboundBurst(t, 51)
-	if observedLatest != 50 {
-		t.Fatalf("consumer observed seq %d, want 50 after draining the buffered burst", observedLatest)
-	}
-	if settledSeq != 50 {
-		t.Fatalf("book future settled with seq %d, want 50 (latest-wins in batch)", settledSeq)
-	}
-}
-
 const firstFrameAfterBatch = 1024
 
-func TestWSClientDrainBatchCapDoesNotStarveConsumer(t *testing.T) {
-	settledSeq, observedLatest := runWSInboundBurst(t, 1200)
-	if observedLatest >= firstFrameAfterBatch {
-		t.Fatalf("consumer observed seq %d, want settlement before frame %d", observedLatest, firstFrameAfterBatch)
-	}
-	if settledSeq < 1 || settledSeq > observedLatest {
-		t.Fatalf("book future settled with seq %d, want in [1, %d]", settledSeq, observedLatest)
+type wsM = map[string]any
+
+func waitChan[T any](t *testing.T, ch <-chan T, what string) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for %s", what)
+		var zero T
+		return zero
 	}
 }
 
-func runWSInboundBurst(t *testing.T, count int) (int64, int64) {
+func checkEq(t *testing.T, got, want any, what string) {
 	t.Helper()
-	serverSentAll := make(chan error, 1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var upgrader websocket.Upgrader
-		conn, err := upgrader.Upgrade(w, r, nil)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("%s: got %#v, want %#v", what, got, want)
+	}
+}
+
+func awaitVal(t *testing.T, f *Future) any {
+	t.Helper()
+	r := waitChan(t, f.Await(), "future")
+	checkEq(t, r.Err, nil, "future err")
+	return r.Value
+}
+
+func inBatch(t *testing.T, c *Client, fn func()) {
+	t.Helper()
+	checkEq(t, c.beginDispatchBatch(), true, "beginDispatchBatch")
+	fn()
+	c.finishDispatchBatch()
+}
+
+func startWSLoopback(t *testing.T, serve func(*websocket.Conn) error) (*WSClient, *websocket.Conn, <-chan error, <-chan struct{}) {
+	t.Helper()
+	done, closed := make(chan error, 1), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
 		if err != nil {
-			serverSentAll <- err
+			done <- err
 			return
 		}
 		defer conn.Close()
-		for i := 0; i < count; i++ {
-			messageType := websocket.TextMessage
-			if i%2 == 1 {
-				messageType = websocket.BinaryMessage
-			}
-			if err := conn.WriteMessage(messageType, []byte(fmt.Sprintf(`{"seq":%d}`, i))); err != nil {
-				serverSentAll <- err
-				return
+		done <- serve(conn)
+	}))
+	t.Cleanup(srv.Close)
+	url := "ws" + strings.TrimPrefix(srv.URL, "http")
+	conn, _, err := websocket.DefaultDialer.Dial(url, nil)
+	checkEq(t, err, nil, "dial")
+	client := NewWSClient(url, nil, func(ClientInterface, any) {}, func(ClientInterface, any) { close(closed) }, nil, "")
+	client.AdoptConnection(conn)
+	t.Cleanup(func() { client.Close() })
+	return client, conn, done, closed
+}
+
+func TestWSClientInboundBurstDrain(t *testing.T) {
+	settled, observed := runWSInboundBurst(t, 51)
+	checkEq(t, observed, int64(50), "observed latest")
+	checkEq(t, settled, wsM{"seq": int64(50), "tag": "frame-50"}, "settled fresh object")
+	settledCap, observedCap := runWSInboundBurst(t, 1200)
+	s, ok := settledCap["seq"].(int64)
+	if observedCap >= firstFrameAfterBatch || !ok || s < 1 || s > observedCap {
+		t.Fatalf("settled=%#v observed=%d, want 1 <= settled <= observed < %d", settledCap, observedCap, firstFrameAfterBatch)
+	}
+}
+
+func runWSInboundBurst(t *testing.T, count int) (wsM, int64) {
+	t.Helper()
+	types := [2]int{websocket.TextMessage, websocket.BinaryMessage}
+	client, conn, sentAll, closed := startWSLoopback(t, func(c *websocket.Conn) error {
+		for i := range count {
+			if err := c.WriteMessage(types[i%2], fmt.Appendf(nil, `{"seq":%d}`, i)); err != nil {
+				return err
 			}
 		}
-		serverSentAll <- nil
-	}))
-	defer server.Close()
-
-	url := "ws" + strings.TrimPrefix(server.URL, "http")
-	conn, _, err := websocket.DefaultDialer.Dial(url, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := NewWSClient(url, nil, nil, nil, nil, "")
-	client.AdoptConnection(conn)
-	defer client.Close()
-
-	frame0Entered := make(chan struct{})
-	releaseFrame0 := make(chan struct{})
-	consumerWoke := make(chan struct{})
-	closed := make(chan struct{})
+		return nil
+	})
+	entered, release, woke := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	canceled := t.Context().Done()
-	seen := make([]int64, 0, count)
+	seen, framesAtErr := make([]int64, 0, count), -1
 	var latest atomic.Int64
 	client.OnMessageCallback = func(_ any, message any) {
-		seq := message.(map[string]any)["seq"].(int64)
+		seq := message.(wsM)["seq"].(int64)
 		seen = append(seen, seq)
 		if seq == 0 {
-			close(frame0Entered)
+			close(entered)
 			select {
-			case <-releaseFrame0:
+			case <-release:
 			case <-canceled:
 			}
 			return
 		}
 		if seq == firstFrameAfterBatch {
-			// Give the waiter the first batch boundary before advancing latest.
 			select {
-			case <-consumerWoke:
+			case <-woke:
 			case <-time.After(time.Second):
 			}
 		}
 		latest.Store(seq)
-		client.Resolve(seq, "book")
+		client.Resolve(wsM{"seq": seq, "tag": fmt.Sprintf("frame-%d", seq)}, "book")
 		if seq == 2 {
-			// An eager settlement lets the consumer run inside this handler.
 			select {
-			case <-consumerWoke:
+			case <-woke:
 			case <-time.After(50 * time.Millisecond):
 			}
 		}
 	}
-	framesAtError := -1
-	client.OnErrorCallback = func(ClientInterface, any) { framesAtError = len(seen) }
-	client.OnCloseCallback = func(ClientInterface, any) { close(closed) }
-
+	client.OnErrorCallback = func(ClientInterface, any) { framesAtErr = len(seen) }
 	book := client.Future("book")
 	var result AsyncResult[any]
-	var observedLatest int64
+	var observed int64
 	go func() {
 		select {
 		case result = <-book:
-			observedLatest = latest.Load()
-			close(consumerWoke)
+			observed = latest.Load()
+			close(woke)
 		case <-canceled:
 		}
 	}()
 	go client.handleMessages(conn)
-
-	wait := func(ch <-chan struct{}, event string) {
-		t.Helper()
-		select {
-		case <-ch:
-		case <-time.After(5 * time.Second):
-			t.Fatalf("timed out waiting for %s", event)
-		}
-	}
-	wait(frame0Entered, "frame 0")
-	select {
-	case err := <-serverSentAll:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out writing burst")
-	}
+	waitChan(t, entered, "frame 0")
+	checkEq(t, waitChan(t, sentAll, "burst write"), nil, "server write")
 	time.Sleep(30 * time.Millisecond)
-	close(releaseFrame0)
-	wait(consumerWoke, "book future")
-	wait(closed, "connection close")
-	if result.Err != nil {
-		t.Fatalf("book future failed with %v", result.Err)
-	}
-	settledSeq, ok := result.Value.(int64)
-	if !ok {
-		t.Fatalf("book future settled with %T (%v), want int64", result.Value, result.Value)
-	}
-	if len(seen) != count || framesAtError != count {
-		t.Fatalf("dispatched %d frames, %d before read error, want %d", len(seen), framesAtError, count)
-	}
+	close(release)
+	waitChan(t, woke, "book future")
+	waitChan(t, closed, "close")
+	checkEq(t, result.Err, nil, "book future err")
+	checkEq(t, [2]int{len(seen), framesAtErr}, [2]int{count, count}, "dispatched/pre-error count")
 	for i, seq := range seen {
-		if seq != int64(i) {
-			t.Fatalf("frame %d: got seq %d", i, seq)
-		}
+		checkEq(t, seq, int64(i), "frame order")
 	}
-	return settledSeq, observedLatest
+	return result.Value.(wsM), observed
 }
 
-func TestWSClientBatchLatestWinsFreshObjectResolve(t *testing.T) {
-	t.Run("DirectBatch", func(t *testing.T) {
-		client := NewClient("", nil, nil, nil, nil)
-		tickerFut := client.NewFuture("ticker")
-
-		// Cover many distinct hashes in one batch as well as repeated updates.
-		const numHashes = 12
-		hashFuts := make([]*Future, numHashes)
-		for i := 0; i < numHashes; i++ {
-			hashFuts[i] = client.NewFuture(fmt.Sprintf("h%d", i))
-		}
-		race01 := FutureRace([]*Future{hashFuts[0], hashFuts[1]})
-		race10 := FutureRace([]*Future{hashFuts[1], hashFuts[0]})
-
-		if !client.beginDispatchBatch() {
-			t.Fatal("expected to begin dispatch batch")
-		}
+func TestWSClientBatchLatestWinsAndReject(t *testing.T) {
+	c := NewClient("", nil, nil, nil, nil)
+	ticker, futs := c.NewFuture("ticker"), make([]*Future, 12)
+	for i := range futs {
+		futs[i] = c.NewFuture(fmt.Sprintf("h%d", i))
+	}
+	races := []*Future{FutureRace([]*Future{futs[0], futs[1]}), FutureRace([]*Future{futs[1], futs[0]})}
+	inBatch(t, c, func() {
 		for seq := 1; seq <= 5; seq++ {
-			client.Resolve(map[string]any{"seq": seq, "tag": fmt.Sprintf("v%d", seq)}, "ticker")
+			c.Resolve(wsM{"seq": seq, "tag": fmt.Sprintf("v%d", seq)}, "ticker")
 		}
-		for i := 0; i < numHashes; i++ {
+		for i := range futs {
 			h := fmt.Sprintf("h%d", i)
-			client.Resolve(map[string]any{"hash": h, "ver": 1}, h)
+			c.Resolve(wsM{"hash": h, "ver": 1}, h)
 		}
-		// Update earlier and later hashes after all 12 are queued.
-		client.Resolve(map[string]any{"hash": "h5", "ver": 2}, "h5")
-		client.Resolve(map[string]any{"hash": "h11", "ver": 2}, "h11")
-		client.Resolve(map[string]any{"hash": "h0", "ver": 2}, "h0")
-		client.Resolve(map[string]any{"hash": "h0", "ver": 3}, "h0")
-		client.finishDispatchBatch()
-
-		res := <-tickerFut.Await()
-		if res.Err != nil {
-			t.Fatalf("ticker future failed: %v", res.Err)
-		}
-		m, ok := res.Value.(map[string]any)
-		if !ok || m["seq"] != 5 || m["tag"] != "v5" {
-			t.Fatalf("ticker future settled with %#v, want final fresh object seq=5/v5", res.Value)
-		}
-
-		for i := 0; i < numHashes; i++ {
-			r := <-hashFuts[i].Await()
-			if r.Err != nil {
-				t.Fatalf("h%d failed: %v", i, r.Err)
-			}
-			wantVer := 1
-			switch i {
-			case 0:
-				wantVer = 3
-			case 5, 11:
-				wantVer = 2
-			}
-			gotMap, ok := r.Value.(map[string]any)
-			if !ok || gotMap["ver"] != wantVer {
-				t.Fatalf("h%d settled with %#v, want ver=%d", i, r.Value, wantVer)
-			}
-		}
-
-		// FIFO settlement order across distinct hashes: h0 was first-resolved before h1,
-		// so h0 must settle first even though h0 was updated after h1.
-		for idx, race := range []*Future{race01, race10} {
-			r := <-race.Await()
-			gotMap, ok := r.Value.(map[string]any)
-			if !ok || gotMap["hash"] != "h0" || gotMap["ver"] != 3 {
-				t.Fatalf("race %d settled with %#v, want h0 ver=3 first (FIFO order)", idx, r.Value)
-			}
+		for _, u := range [][2]any{{"h5", 2}, {"h11", 2}, {"h0", 2}, {"h0", 3}} {
+			c.Resolve(wsM{"hash": u[0], "ver": u[1]}, u[0])
 		}
 	})
-
-	t.Run("LoopbackFreshObjects", func(t *testing.T) {
-		const count = 20
-		serverSentAll := make(chan error, 1)
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var upgrader websocket.Upgrader
-			conn, err := upgrader.Upgrade(w, r, nil)
-			if err != nil {
-				serverSentAll <- err
-				return
-			}
-			defer conn.Close()
-			for i := 0; i < count; i++ {
-				if err := conn.WriteMessage(websocket.TextMessage, []byte(fmt.Sprintf(`{"seq":%d}`, i))); err != nil {
-					serverSentAll <- err
-					return
-				}
-			}
-			serverSentAll <- nil
-		}))
-		defer server.Close()
-
-		url := "ws" + strings.TrimPrefix(server.URL, "http")
-		conn, _, err := websocket.DefaultDialer.Dial(url, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		client := NewWSClient(url, nil, nil, nil, nil, "")
-		client.AdoptConnection(conn)
-		defer client.Close()
-
-		frame0Entered := make(chan struct{})
-		releaseFrame0 := make(chan struct{})
-		closed := make(chan struct{})
-		canceled := t.Context().Done()
-		client.OnMessageCallback = func(_ any, message any) {
-			seq := message.(map[string]any)["seq"].(int64)
-			if seq == 0 {
-				close(frame0Entered)
-				select {
-				case <-releaseFrame0:
-				case <-canceled:
-				}
-				return
-			}
-			freshTicker := map[string]any{"seq": seq, "tag": fmt.Sprintf("frame-%d", seq)}
-			client.Resolve(freshTicker, "ticker")
-		}
-		client.OnErrorCallback = func(ClientInterface, any) {}
-		client.OnCloseCallback = func(ClientInterface, any) { close(closed) }
-
-		tickerCh := client.Future("ticker")
-		go client.handleMessages(conn)
-
-		select {
-		case <-frame0Entered:
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out waiting for frame 0")
-		}
-		select {
-		case err := <-serverSentAll:
-			if err != nil {
-				t.Fatal(err)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out writing burst")
-		}
-		time.Sleep(30 * time.Millisecond)
-		close(releaseFrame0)
-
-		var res AsyncResult[any]
-		select {
-		case res = <-tickerCh:
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out waiting for ticker future")
-		}
-		select {
-		case <-closed:
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out waiting for connection close")
-		}
-		if res.Err != nil {
-			t.Fatalf("ticker future failed: %v", res.Err)
-		}
-		m, ok := res.Value.(map[string]any)
-		if !ok || m["seq"] != int64(count-1) || m["tag"] != fmt.Sprintf("frame-%d", count-1) {
-			t.Fatalf("ticker future settled with %#v, want final fresh object seq=%d", res.Value, count-1)
-		}
+	checkEq(t, awaitVal(t, ticker), wsM{"seq": 5, "tag": "v5"}, "ticker")
+	want := map[int]int{0: 3, 5: 2, 11: 2}
+	for i, f := range futs {
+		checkEq(t, awaitVal(t, f), wsM{"hash": fmt.Sprintf("h%d", i), "ver": max(1, want[i])}, "hash ver")
+	}
+	for _, r := range races {
+		checkEq(t, awaitVal(t, r), wsM{"hash": "h0", "ver": 3}, "FIFO race")
+	}
+	e1, e2, e3 := NetworkError("later"), NetworkError("first"), NetworkError("disconnect")
+	f1, f2, f3, f4 := c.NewFuture("a"), c.NewFuture("b"), c.NewFuture("c"), c.NewFuture("d")
+	inBatch(t, c, func() {
+		c.Resolve(wsM{"seq": 1}, "a")
+		c.Resolve(wsM{"seq": 2}, "a")
+		c.Reject(e1, "a")
+		c.Reject(e2, "b")
+		c.Resolve(wsM{"seq": 99}, "b")
+		c.Resolve("ok", "c")
+		c.Reject(e3)
 	})
-}
-
-func TestClientBatchWriteOnceRejectPreservation(t *testing.T) {
-	t.Run("ResolveThenRejectSameBatch", func(t *testing.T) {
-		client := NewClient("", nil, nil, nil, nil)
-		f := client.NewFuture("h")
-		laterErr := NetworkError("later error")
-
-		if !client.beginDispatchBatch() {
-			t.Fatal("expected to begin dispatch batch")
-		}
-		client.Resolve(map[string]any{"seq": 1}, "h")
-		client.Resolve(map[string]any{"seq": 2}, "h")
-		client.Reject(laterErr, "h")
-		client.finishDispatchBatch()
-
-		res := <-f.Await()
-		if res.Err != nil {
-			t.Fatalf("later Reject clobbered deferred Resolve: err=%v", res.Err)
-		}
-		m, ok := res.Value.(map[string]any)
-		if !ok || m["seq"] != 2 {
-			t.Fatalf("future settled with %#v, want seq=2", res.Value)
-		}
-		rejections := client.GetRejections()
-		if rejections["h"] != laterErr {
-			t.Fatalf("retained rejection = %v, want %v", rejections["h"], laterErr)
-		}
-		next := client.NewFuture("h")
-		nextRes := <-next.Await()
-		if nextRes.Err != laterErr {
-			t.Fatalf("next future error = %v, want %v", nextRes.Err, laterErr)
-		}
+	checkEq(t, awaitVal(t, f1), wsM{"seq": 2}, "resolve-then-reject")
+	checkEq(t, c.GetRejections()["a"], e1, "retained rejection")
+	checkEq(t, waitChan(t, c.NewFuture("a").Await(), "next err").Err, e1, "next err")
+	checkEq(t, waitChan(t, f2.Await(), "f2 err").Err, e2, "reject-then-resolve")
+	checkEq(t, awaitVal(t, f3), "ok", "resolve-then-broadcast")
+	checkEq(t, waitChan(t, f4.Await(), "f4 err").Err, e3, "broadcast reject")
+	c.OnMessageCallback = func(_ any, msg any) { c.Resolve(msg, "r") }
+	fr := c.NewFuture("r")
+	inBatch(t, c, func() {
+		c.DispatchMessage(c, "v1")
+		c.OnMessage("v2")
+		checkEq(t, len(fr.Await()), 0, "settled early")
 	})
-
-	t.Run("RejectThenResolveSameBatch", func(t *testing.T) {
-		client := NewClient("", nil, nil, nil, nil)
-		f := client.NewFuture("h")
-		firstErr := NetworkError("first error")
-
-		if !client.beginDispatchBatch() {
-			t.Fatal("expected to begin dispatch batch")
-		}
-		client.Reject(firstErr, "h")
-		client.Resolve(map[string]any{"seq": 99}, "h")
-		client.finishDispatchBatch()
-
-		res := <-f.Await()
-		if res.Err != firstErr {
-			t.Fatalf("later Resolve overwrote deferred Reject: got value=%v err=%v, want err=%v", res.Value, res.Err, firstErr)
-		}
-	})
-
-	t.Run("ResolveThenBroadcastRejectSameBatch", func(t *testing.T) {
-		client := NewClient("", nil, nil, nil, nil)
-		fResolved := client.NewFuture("resolved")
-		fPending := client.NewFuture("pending")
-		discErr := NetworkError("disconnect")
-
-		if !client.beginDispatchBatch() {
-			t.Fatal("expected to begin dispatch batch")
-		}
-		client.Resolve("ok", "resolved")
-		client.Reject(discErr)
-		client.finishDispatchBatch()
-
-		r1 := <-fResolved.Await()
-		if r1.Err != nil || r1.Value != "ok" {
-			t.Fatalf("resolved future got value=%v err=%v, want ok", r1.Value, r1.Err)
-		}
-		r2 := <-fPending.Await()
-		if r2.Err != discErr {
-			t.Fatalf("pending future got err=%v, want %v", r2.Err, discErr)
-		}
-	})
+	checkEq(t, awaitVal(t, fr), "v2", "reentrant")
+	fr2 := c.NewFuture("r")
+	c.OnMessage("v3")
+	checkEq(t, awaitVal(t, fr2), "v3", "standalone")
 }
 
 func TestClientOnMessageDecoding(t *testing.T) {
-	assertPayloads := func(t *testing.T, deliver func(input any, isBinary bool) any) {
-		t.Helper()
-		// Integers fitting in int64 stay exact int64 via ParseJson without regex quoting.
-		if got := deliver(`{"id":123456789012345,"ok":true}`, false).(map[string]any); got["id"] != int64(123456789012345) || got["ok"] != true {
-			t.Fatalf("15-digit int: got %#v", got)
-		}
-		if got := deliver(`{"id":9007199254740993123,"ok":true}`, false).(map[string]any); got["id"] != int64(9007199254740993123) {
-			t.Fatalf("19-digit int: got %#v", got)
-		}
-		// Integers overflowing int64 fall back verbatim to string.
-		if got := deliver(`{"a":9223372036854775808,"b":12345678901234567890}`, false).(map[string]any); got["a"] != "9223372036854775808" || got["b"] != "12345678901234567890" {
-			t.Fatalf("overflow int64: got %#v", got)
-		}
-		// Already-quoted 15+ digit string stays a string.
-		if got := deliver(`{"id":"123456789012345","ok":true}`, false).(map[string]any); got["id"] != "123456789012345" {
-			t.Fatalf("already-quoted int: got %#v", got)
-		}
-		// Multiple integers across comma and closing-brace delimiters all parse as int64.
-		multi := deliver(`{"a":123456789012345,"b":9876543210987654,"c":12345678901234,"d":111111111111111}`, false).(map[string]any)
-		if multi["a"] != int64(123456789012345) || multi["b"] != int64(9876543210987654) || multi["c"] != int64(12345678901234) || multi["d"] != int64(111111111111111) {
-			t.Fatalf("multi/boundary: got %#v", multi)
-		}
-		// Normal JSON normalizes to int64/float64.
-		normal := deliver(`{"e":"depthUpdate","E":1234567890,"p":95000.5,"seq":42}`, false).(map[string]any)
-		if normal["E"] != int64(1234567890) || normal["p"] != 95000.5 || normal["seq"] != int64(42) {
-			t.Fatalf("normal JSON: got %#v", normal)
-		}
-		// Binary JSON frame follows the same ParseJson rules.
-		bin := deliver([]byte(`{"id":123456789012345,"n":7}`), true).(map[string]any)
-		if bin["id"] != int64(123456789012345) || bin["n"] != int64(7) {
-			t.Fatalf("binary JSON large int: got %#v", bin)
-		}
-		// Plain non-JSON text passes through as string.
-		if got := deliver("pong", false); got != "pong" {
-			t.Fatalf("plain text: got %#v, want pong", got)
+	cases := []struct{ in, want any }{
+		{`{"id":123456789012345,"ok":true}`, wsM{"id": int64(123456789012345), "ok": true}},
+		{`{"id":9007199254740993123,"ok":true}`, wsM{"id": int64(9007199254740993123), "ok": true}},
+		{`{"a":9223372036854775808,"b":12345678901234567890}`, wsM{"a": "9223372036854775808", "b": "12345678901234567890"}},
+		{`{"id":"123456789012345","ok":true}`, wsM{"id": "123456789012345", "ok": true}},
+		{`{"a":123456789012345,"b":9876543210987654,"c":12345678901234,"d":111111111111111}`, wsM{"a": int64(123456789012345), "b": int64(9876543210987654), "c": int64(12345678901234), "d": int64(111111111111111)}},
+		{`{"e":"depthUpdate","E":1234567890,"p":95000.5,"seq":42}`, wsM{"e": "depthUpdate", "E": int64(1234567890), "p": 95000.5, "seq": int64(42)}},
+		{[]byte(`{"id":123456789012345,"n":7}`), wsM{"id": int64(123456789012345), "n": int64(7)}},
+		{"pong", "pong"},
+	}
+	run := func(t *testing.T, deliver func(any) any) {
+		for _, tc := range cases {
+			checkEq(t, deliver(tc.in), tc.want, fmt.Sprintf("%v", tc.in))
 		}
 	}
-
 	t.Run("DirectOnMessage", func(t *testing.T) {
-		var received any
-		client := NewClient("", func(_ any, msg any) { received = msg }, nil, nil, nil)
-		assertPayloads(t, func(input any, _ bool) any {
-			received = nil
-			client.OnMessage(input)
-			return received
-		})
-		// Non-JSON binary frame with DecompressBinary=false stays raw []byte.
-		client.DecompressBinary = false
-		raw := []byte{0x01, 0x02, 0x03}
-		client.OnMessage(raw)
-		if got, ok := received.([]byte); !ok || !bytes.Equal(got, raw) {
-			t.Fatalf("raw binary: got %T (%v), want %v", received, received, raw)
-		}
+		var got any
+		c := NewClient("", func(_ any, msg any) { got = msg }, nil, nil, nil)
+		deliver := func(in any) any { got = nil; c.OnMessage(in); return got }
+		run(t, deliver)
+		c.DecompressBinary = false
+		checkEq(t, deliver([]byte{1, 2, 3}), []byte{1, 2, 3}, "raw binary")
 	})
-
 	t.Run("LoopbackWire", func(t *testing.T) {
-		type wireMsg struct {
-			msgType int
-			data    []byte
-		}
-		sendCh := make(chan wireMsg, 1)
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var upgrader websocket.Upgrader
-			conn, err := upgrader.Upgrade(w, r, nil)
-			if err != nil {
-				return
-			}
-			defer conn.Close()
+		sendCh, recvCh := make(chan any, 1), make(chan any, 1)
+		c, conn, _, closed := startWSLoopback(t, func(ws *websocket.Conn) error {
 			for m := range sendCh {
-				if err := conn.WriteMessage(m.msgType, m.data); err != nil {
-					return
+				typ, data := websocket.TextMessage, []byte(nil)
+				if b, ok := m.([]byte); ok {
+					typ, data = websocket.BinaryMessage, b
+				} else {
+					data = []byte(m.(string))
+				}
+				if err := ws.WriteMessage(typ, data); err != nil {
+					return err
 				}
 			}
-		}))
-		defer server.Close()
-
-		url := "ws" + strings.TrimPrefix(server.URL, "http")
-		conn, _, err := websocket.DefaultDialer.Dial(url, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		client := NewWSClient(url, nil, nil, nil, nil, "")
-		client.AdoptConnection(conn)
-		defer client.Close()
-
-		receivedCh := make(chan any, 1)
-		closed := make(chan struct{})
-		client.OnMessageCallback = func(_ any, msg any) { receivedCh <- msg }
-		client.OnErrorCallback = func(ClientInterface, any) {}
-		client.OnCloseCallback = func(ClientInterface, any) { close(closed) }
-		go client.handleMessages(conn)
-
-		assertPayloads(t, func(input any, isBinary bool) any {
-			var data []byte
-			msgType := websocket.TextMessage
-			if isBinary {
-				msgType = websocket.BinaryMessage
-				data = input.([]byte)
-			} else {
-				data = []byte(input.(string))
-			}
-			sendCh <- wireMsg{msgType: msgType, data: data}
-			select {
-			case got := <-receivedCh:
-				return got
-			case <-time.After(5 * time.Second):
-				t.Fatal("timed out waiting for wire frame")
-				return nil
-			}
+			return nil
 		})
-		// With DecompressBinary=false, a valid UTF-8 binary frame stays []byte while a text frame stays string.
-		client.DecompressBinary = false
-		rawUTF8 := []byte("raw-utf8")
-		sendCh <- wireMsg{msgType: websocket.BinaryMessage, data: rawUTF8}
-		select {
-		case got := <-receivedCh:
-			if b, ok := got.([]byte); !ok || !bytes.Equal(b, rawUTF8) {
-				t.Fatalf("loopback raw binary: got %T (%v), want %v", got, got, rawUTF8)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out waiting for raw binary frame")
-		}
-		sendCh <- wireMsg{msgType: websocket.TextMessage, data: []byte("pong")}
-		select {
-		case got := <-receivedCh:
-			if got != "pong" {
-				t.Fatalf("loopback text with DecompressBinary=false: got %#v, want pong", got)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out waiting for text frame")
-		}
+		c.OnMessageCallback = func(_ any, msg any) { recvCh <- msg }
+		go c.handleMessages(conn)
+		deliver := func(in any) any { sendCh <- in; return waitChan(t, recvCh, "wire frame") }
+		run(t, deliver)
+		c.DecompressBinary = false
+		checkEq(t, deliver([]byte("raw-utf8")), []byte("raw-utf8"), "loopback raw binary")
+		checkEq(t, deliver("pong"), "pong", "loopback text")
 		close(sendCh)
-		select {
-		case <-closed:
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out waiting for loopback close")
-		}
+		waitChan(t, closed, "close")
 	})
-}
-
-func TestClientDispatchMessageReentrancyInBatch(t *testing.T) {
-	var client *Client
-	client = NewClient("", func(_ any, msg any) {
-		client.Resolve(msg, "h")
-	}, nil, nil, nil)
-	f := client.NewFuture("h")
-	if !client.beginDispatchBatch() {
-		t.Fatal("expected to begin outer dispatch batch")
-	}
-	client.DispatchMessage(client, "v1")
-	client.OnMessage("v2")
-	select {
-	case res := <-f.Await():
-		t.Fatalf("future settled before outer batch finished: %#v", res)
-	default:
-	}
-	client.finishDispatchBatch()
-	res := <-f.Await()
-	if res.Err != nil || res.Value != "v2" {
-		t.Fatalf("future settled with value=%v err=%v, want v2", res.Value, res.Err)
-	}
-
-	f2 := client.NewFuture("h")
-	client.OnMessage("v3")
-	res2 := <-f2.Await()
-	if res2.Err != nil || res2.Value != "v3" {
-		t.Fatalf("standalone OnMessage settled with value=%v err=%v, want v3", res2.Value, res2.Err)
-	}
 }
 
 func TestClientConcurrentStoreOperationsRaceFree(t *testing.T) {
-	client := NewClient("wss://example.invalid", nil, nil, nil, nil)
+	c := NewClient("wss://example.invalid", nil, nil, nil, nil)
 	var wg sync.WaitGroup
-	for g := 0; g < 8; g++ {
-		wg.Add(1)
-		go func(id int) {
-			defer wg.Done()
-			for i := 0; i < 400; i++ {
-				hash := fmt.Sprintf("h:%d", i%16)
-				switch id % 4 {
+	for g := range 8 {
+		wg.Go(func() {
+			for i := range 400 {
+				h := fmt.Sprintf("h:%d", i%16)
+				switch g % 4 {
 				case 0:
-					client.NewFuture(hash)
+					c.NewFuture(h)
 				case 1:
-					began := client.beginDispatchBatch()
-					client.Resolve(i, hash)
-					client.Resolve(i+1, hash)
+					began := c.beginDispatchBatch()
+					c.Resolve(i, h)
+					c.Resolve(i+1, h)
 					if began {
-						client.finishDispatchBatch()
+						c.finishDispatchBatch()
 					}
 				case 2:
 					if i%5 == 0 {
-						client.Reject(NetworkError("err"), hash)
+						c.Reject(NetworkError("err"), h)
 					}
-					_ = client.GetRejections()
-					client.SetLastPong(int64(i))
-					_ = client.GetLastPong()
+					_, _ = c.GetRejections(), c.GetLastPong()
+					c.SetLastPong(int64(i))
 				default:
-					futs := client.GetFutures()
-					_ = len(futs)
-					for range futs {
+					for range c.GetFutures() {
 						break
 					}
-					_ = client.FutureHas(hash)
-					_ = client.FutureGet(hash)
-					_ = client.FutureTyped(hash)
-					_ = client.FutureKeys()
-					_ = client.PendingFutureCount()
+					_, _, _, _, _ = c.FutureHas(h), c.FutureGet(h), c.FutureTyped(h), c.FutureKeys(), c.PendingFutureCount()
 				}
 			}
-		}(g)
+		})
 	}
 	wg.Wait()
 }
