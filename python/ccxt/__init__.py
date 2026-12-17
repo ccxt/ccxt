@@ -154,6 +154,7 @@ from ccxt.hyperliquid import hyperliquid                              # noqa: F4
 from ccxt.independentreserve import independentreserve                # noqa: F401
 from ccxt.indodax import indodax                                      # noqa: F401
 from ccxt.interactivebrokers import interactivebrokers                # noqa: F401
+from ccxt.kalshi import kalshi                                        # noqa: F401
 from ccxt.kraken import kraken                                        # noqa: F401
 from ccxt.krakenfutures import krakenfutures                          # noqa: F401
 from ccxt.kucoin import kucoin                                        # noqa: F401
@@ -261,6 +262,7 @@ exchanges = [
     'independentreserve',
     'indodax',
     'interactivebrokers',
+    'kalshi',
     'kraken',
     'krakenfutures',
     'kucoin',
