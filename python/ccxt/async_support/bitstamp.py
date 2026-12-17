@@ -1794,7 +1794,7 @@ class bitstamp(Exchange, ImplicitAPI):
                     marketResolved = self.safe_market(rawMarketId, marketResolved, '_')
         # if the market is still not defined
         # try to deduce it from used keys
-        if self.safe_string(marketResolved, 'id') is None:
+        if self.safe_string(marketResolved, 'symbol') is None:
             marketResolved = self.get_market_from_trade(trade)
         feeCostString = self.safe_string(trade, 'fee')
         feeCurrency = self.safe_string(marketResolved, 'quote')
@@ -2925,7 +2925,7 @@ class bitstamp(Exchange, ImplicitAPI):
                     market = self.safe_market(marketId, market)
             # if the market is still not defined
             # try to deduce it from used keys
-            if self.safe_string(market, 'id') is None:
+            if self.safe_string(market, 'symbol') is None:
                 market = self.get_market_from_trade(item)
             direction = 'in' if (self.safe_string(parsedTrade, 'side') == 'buy') else 'out'
             return self.safe_ledger_entry({
