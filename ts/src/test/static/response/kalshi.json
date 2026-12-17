@@ -1,0 +1,553 @@
+{
+    "exchange": "kalshi",
+    "skipKeys": [],
+    "methods": {
+        "fetchMarkets": [
+            {
+                "description": "crypto swaps only, including a bundled underlying",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "markets": [
+                        {
+                            "ticker": "KXBTCPERP",
+                            "asset_class": "Crypto",
+                            "underlying_ticker": "BRTI",
+                            "contract_size": "0.000100",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "1.00",
+                            "fractional_trading_enabled": false,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXKSHIBPERP",
+                            "asset_class": "Crypto",
+                            "underlying_ticker": "SHIBUSD_RTI",
+                            "contract_size": "1000.000000",
+                            "underlying_multiplier": "1000.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        },
+                        {
+                            "ticker": "KXBTCPERP",
+                            "asset_class": "Crypto",
+                            "underlying_ticker": "BRTI",
+                            "contract_size": "0.000100",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "1.00",
+                            "fractional_trading_enabled": false,
+                            "status": "active",
+                            "market_version": 1,
+                            "expiration_ts": "2027-01-01T00:00:00Z"
+                        },
+                        {
+                            "asset_class": "EventContracts",
+                            "ticker": "EVENT"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "KXBTCPERP",
+                        "lowercaseId": null,
+                        "symbol": "BTC/USD:USD",
+                        "base": "BTC",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "BTC",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": "linear",
+                        "taker": 0.0012,
+                        "maker": 0.0002,
+                        "contractSize": 0.0001,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 1,
+                            "price": 1
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 1,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "ticker": "KXBTCPERP",
+                            "asset_class": "Crypto",
+                            "underlying_ticker": "BRTI",
+                            "contract_size": "0.000100",
+                            "underlying_multiplier": "1.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "1.00",
+                            "fractional_trading_enabled": false,
+                            "status": "active",
+                            "market_version": 1
+                        }
+                    },
+                    {
+                        "id": "KXKSHIBPERP",
+                        "lowercaseId": null,
+                        "symbol": "SHIB/USD:USD",
+                        "base": "SHIB",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "SHIB",
+                        "quoteId": "USD",
+                        "settleId": "USD",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": "linear",
+                        "taker": 0.0012,
+                        "maker": 0.0002,
+                        "contractSize": 1000000,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.01,
+                            "price": 1e-10
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 0.01,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "ticker": "KXKSHIBPERP",
+                            "asset_class": "Crypto",
+                            "underlying_ticker": "SHIBUSD_RTI",
+                            "contract_size": "1000.000000",
+                            "underlying_multiplier": "1000.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        }
+                    }
+                ]
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "USD per BTC and 24h volume in BTC",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "market": {
+                        "ticker": "KXBTCPERP",
+                        "price": "4.5050",
+                        "bid": "4.5006",
+                        "ask": "4.5007",
+                        "bid_size_fp": "1.00",
+                        "ask_size_fp": "10.53",
+                        "volume_24h": "300.00",
+                        "volume_24h_notional_value_dollars": "1350.000000"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "bid": 45006,
+                    "ask": 45007,
+                    "bidVolume": 1,
+                    "askVolume": 10.53,
+                    "last": 45050,
+                    "baseVolume": 0.03,
+                    "quoteVolume": 1350,
+                    "info": {
+                        "ticker": "KXBTCPERP",
+                        "price": "4.5050",
+                        "bid": "4.5006",
+                        "ask": "4.5007",
+                        "bid_size_fp": "1.00",
+                        "ask_size_fp": "10.53",
+                        "volume_24h": "300.00",
+                        "volume_24h_notional_value_dollars": "1350.000000"
+                    },
+                    "high": null,
+                    "low": null,
+                    "open": null,
+                    "close": 45050,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "vwap": 45000,
+                    "previousClose": null,
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "filter non-crypto markets and unrequested symbols",
+                "method": "fetchTickers",
+                "input": [
+                    [
+                        "BTC/USD:USD"
+                    ]
+                ],
+                "httpResponse": {
+                    "markets": [
+                        {
+                            "ticker": "KXBTCPERP",
+                            "price": "4.5050",
+                            "bid": "4.5006",
+                            "ask": "4.5007",
+                            "bid_size_fp": "1.00",
+                            "ask_size_fp": "10.53",
+                            "volume_24h": "300.00",
+                            "volume_24h_notional_value_dollars": "1350.000000"
+                        },
+                        {
+                            "ticker": "KXAAPLPERP"
+                        },
+                        {
+                            "ticker": "KXKSHIBPERP",
+                            "asset_class": "Crypto",
+                            "underlying_ticker": "SHIBUSD_RTI",
+                            "contract_size": "1000.000000",
+                            "underlying_multiplier": "1000.000000",
+                            "tick_size": "0.0001",
+                            "minimum_quantity": "0.01",
+                            "fractional_trading_enabled": true,
+                            "status": "active",
+                            "market_version": 1
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "BTC/USD:USD": {
+                        "symbol": "BTC/USD:USD",
+                        "timestamp": null,
+                        "datetime": null,
+                        "bid": 45006,
+                        "ask": 45007,
+                        "bidVolume": 1,
+                        "askVolume": 10.53,
+                        "last": 45050,
+                        "baseVolume": 0.03,
+                        "quoteVolume": 1350,
+                        "info": {
+                            "ticker": "KXBTCPERP",
+                            "price": "4.5050",
+                            "bid": "4.5006",
+                            "ask": "4.5007",
+                            "bid_size_fp": "1.00",
+                            "ask_size_fp": "10.53",
+                            "volume_24h": "300.00",
+                            "volume_24h_notional_value_dollars": "1350.000000"
+                        },
+                        "high": null,
+                        "low": null,
+                        "open": null,
+                        "close": 45050,
+                        "change": null,
+                        "percentage": null,
+                        "average": null,
+                        "vwap": 45000,
+                        "previousClose": null,
+                        "indexPrice": null,
+                        "markPrice": null
+                    }
+                }
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "sort both sides and retain contract counts",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USD:USD",
+                    2
+                ],
+                "httpResponse": {
+                    "orderbook": {
+                        "asks": [
+                            [
+                                "4.5008",
+                                "111.10"
+                            ],
+                            [
+                                "4.5007",
+                                "7.53"
+                            ]
+                        ],
+                        "bids": [
+                            [
+                                "4.4903",
+                                "111.36"
+                            ],
+                            [
+                                "4.4904",
+                                "78.35"
+                            ]
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USD:USD",
+                    "bids": [
+                        [
+                            44904,
+                            78.35
+                        ],
+                        [
+                            44903,
+                            111.36
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            45007,
+                            7.53
+                        ],
+                        [
+                            45008,
+                            111.1
+                        ]
+                    ],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null
+                }
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "convert since to seconds and compute USD notional",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USD:USD",
+                    1797469200123,
+                    2
+                ],
+                "httpResponse": {
+                    "trades": [
+                        {
+                            "ticker": "KXBTCPERP",
+                            "trade_id": "trade-1",
+                            "price": "4.4904",
+                            "count": "2.00",
+                            "created_time": "2026-12-17T01:07:23.374833Z",
+                            "taker_side": "ask"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "trade-1",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "symbol": "BTC/USD:USD",
+                        "timestamp": 1797469643374,
+                        "datetime": "2026-12-17T01:07:23.374Z",
+                        "side": "sell",
+                        "price": 44904,
+                        "amount": 2,
+                        "info": {
+                            "ticker": "KXBTCPERP",
+                            "trade_id": "trade-1",
+                            "price": "4.4904",
+                            "count": "2.00",
+                            "created_time": "2026-12-17T01:07:23.374833Z",
+                            "taker_side": "ask"
+                        },
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "cost": 8.9808
+                    }
+                ]
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "provisional funding and the next settlement time",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "market_ticker": "KXBTCPERP",
+                    "computed_time": "2026-12-17T01:07:20.773404Z",
+                    "funding_rate": 0.0058866740643153,
+                    "mark_price": "4.5016",
+                    "next_funding_time": "2026-12-17T05:00:00Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "market_ticker": "KXBTCPERP",
+                        "computed_time": "2026-12-17T01:07:20.773404Z",
+                        "funding_rate": 0.0058866740643153,
+                        "mark_price": "4.5016",
+                        "next_funding_time": "2026-12-17T05:00:00Z"
+                    },
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": 1797469640773,
+                    "datetime": "2026-12-17T01:07:20.773Z",
+                    "markPrice": 45016,
+                    "fundingRate": 0.0058866740643153,
+                    "fundingTimestamp": 1797483600000,
+                    "fundingDatetime": "2026-12-17T05:00:00.000Z",
+                    "indexPrice": null,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "8h"
+                }
+            },
+            {
+                "description": "no estimate yet",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "httpResponse": {
+                    "next_funding_time": "0001-01-01T00:00:00Z"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "next_funding_time": "0001-01-01T00:00:00Z"
+                    },
+                    "symbol": "BTC/USD:USD",
+                    "timestamp": null,
+                    "datetime": null,
+                    "markPrice": null,
+                    "fundingRate": null,
+                    "fundingTimestamp": null,
+                    "fundingDatetime": null,
+                    "indexPrice": null,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": null,
+                    "previousFundingDatetime": null,
+                    "interval": "8h"
+                }
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "sort finalized funding periods",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USD:USD",
+                    1797382800000,
+                    2
+                ],
+                "httpResponse": {
+                    "funding_rates": [
+                        {
+                            "market_ticker": "KXBTCPERP",
+                            "funding_time": "2026-12-16T21:00:00Z",
+                            "funding_rate": 0.0055738849929878
+                        },
+                        {
+                            "market_ticker": "KXBTCPERP",
+                            "funding_time": "2026-12-16T13:00:00Z",
+                            "funding_rate": 0.006053122295321
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "market_ticker": "KXBTCPERP",
+                            "funding_time": "2026-12-16T13:00:00Z",
+                            "funding_rate": 0.006053122295321
+                        },
+                        "symbol": "BTC/USD:USD",
+                        "fundingRate": 0.006053122295321,
+                        "timestamp": 1797426000000,
+                        "datetime": "2026-12-16T13:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "market_ticker": "KXBTCPERP",
+                            "funding_time": "2026-12-16T21:00:00Z",
+                            "funding_rate": 0.0055738849929878
+                        },
+                        "symbol": "BTC/USD:USD",
+                        "fundingRate": 0.0055738849929878,
+                        "timestamp": 1797454800000,
+                        "datetime": "2026-12-16T21:00:00.000Z"
+                    }
+                ]
+            }
+        ]
+    }
+}
