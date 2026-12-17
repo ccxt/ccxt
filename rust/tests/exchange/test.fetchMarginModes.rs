@@ -8,22 +8,18 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMarginModes(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchMarginModes".into());
-    let marginModes: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_modes", vec![Value::from(vec![symbol.clone()])]).await;
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), marginModes.clone(), symbol.clone()]);
-    let marginModeKeys: Value = Value::Array(marginModes.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marginModes.clone(), symbol.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (marginModeKeys.len() as i64) } {
-        let marginMode: Value = exchange.safe_value(&marginModes, marginModeKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &[]);
-        crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marginMode.clone(), symbol.clone()]);
-        testMarginMode(exchange.clone(), skippedProperties.clone(), method.clone(), marginMode);
-    }
+pub async fn testFetchMarginModes(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchMarginModes";
+    let marginModes = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_modes", vec![Value::Array(vec![Value::from(symbol)])]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[Value::from(method), marginModes.clone(), Value::from(symbol)]);
+    let marginModeKeys = std::sync::Arc::new(marginModes.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), marginModes.clone(), Value::from(symbol)]);
+    for i in 0i64..(marginModeKeys.len() as i64) {
+        let marginMode = exchange.safe_value(&marginModes, marginModeKeys.get(i as usize).unwrap_or(&ccxt::value::NULL), &[]);
+        crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), marginMode.clone(), Value::from(symbol)]);
+        testMarginMode(&exchange, skippedProperties, method, match &marginMode { Value::Dict(d) => Some(d), _ => None });
     }
     return Value::Bool(true);
-
-    Value::Null
 }

@@ -8,19 +8,9 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testAccount(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("code".to_string(), Value::Str("BTC".into()));
-            m.insert("type".to_string(), Value::Str("spot".into()));
-            m.insert("id".to_string(), Value::Str("12345".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("code".into()), Value::Str("id".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method, entry.clone(), entry.as_map().and_then(|__m| __m.get("code")).cloned().unwrap_or(Value::Null).clone()]);
+pub fn testAccount(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("code".to_string(), Value::Str("BTC".into())), ("type".to_string(), Value::Str("spot".into())), ("id".to_string(), Value::Str("12345".into()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("code".into()), Value::Str("id".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("code")]);
 }

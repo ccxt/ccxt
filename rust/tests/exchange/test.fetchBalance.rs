@@ -8,11 +8,10 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchBalance(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchBalance".into());
-    let response: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_balance", vec![]).await;
-    testBalance(exchange.clone(), skippedProperties, method, response);
+pub async fn testFetchBalance(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchBalance";
+    let response = crate::live_dispatch::dispatch(&mut exchange, "fetch_balance", vec![]).await;
+    testBalance(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None });
     return Value::Bool(true);
-
-    Value::Null
 }

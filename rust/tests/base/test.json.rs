@@ -8,21 +8,11 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testJson() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("regirock".into()));
-        m
-    }));
-    // Test: object
-    let obj: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("k".to_string(), Value::Str("v".into()));
-        m
-    });
-    let objJson: Option<String> = exchange.json(obj).as_str().map(str::to_owned);
-    assert!((objJson.as_deref() == Some("{\"k\":\"v\"}")));
-    // Test: list
-    let list: Value = Value::from(vec![Value::Int(1), Value::Int(2)]);
-    let listJson: Option<String> = exchange.json(list).as_str().map(str::to_owned);
-    assert!((listJson.as_deref() == Some("[1,2]")));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
+    let obj = std::sync::Arc::new(indexmap::IndexMap::from([("k".to_string(), Value::Str("v".into()))]));
+    let objJson = exchange.json(&obj);
+    assert!((objJson.as_str() == Some("{\"k\":\"v\"}")));
+    let list = std::sync::Arc::new(vec![Value::Int(1i64), Value::Int(2i64)]);
+    let listJson = exchange.json(&list);
+    assert!((listJson.as_str() == Some("[1,2]")));
 }

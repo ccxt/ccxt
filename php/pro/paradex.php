@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\RequestTimeout;
+use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -88,7 +88,7 @@ class paradex extends \ccxt\async\paradex {
     }
 
     public function get_ws_url(): string {
-        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $url = $this->urls['api']['ws'];
         if (!$this->safe_bool($this->options, 'sbe', true)) {
             return $url;
         } else {
@@ -109,7 +109,7 @@ class paradex extends \ccxt\async\paradex {
     }
 
     public function request_id(): int {
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
     }
@@ -118,7 +118,7 @@ class paradex extends \ccxt\async\paradex {
         /**
          * @ignore
          * builds a json-rpc subscribe request, its id is kept in the subscription passed to watch, so an error reply reaches only the watchers of that request
-         * @param {string} $channel the $channel to subscribe to
+         * @param {string} $channel the channel to subscribe to
          * @return {array} the subscribe request
          */
         return array(
@@ -135,7 +135,7 @@ class paradex extends \ccxt\async\paradex {
         /**
          * @ignore
          * builds a json-rpc unsubscribe request
-         * @param {string} $channel the $channel to unsubscribe from
+         * @param {string} $channel the channel to unsubscribe from
          * @return {array} the unsubscribe request
          */
         return array(
@@ -155,16 +155,16 @@ class paradex extends \ccxt\async\paradex {
     private function do_send_request(string $url, array $request, ?string $subscribeHash = null) {
         /**
          * @ignore
-         * sends a json-rpc $request and waits for its reply, the reply or an error with its id settles it
-         * @param {string} $url the websocket $url
-         * @param {array} $request the json-rpc $request
-         * @param {string} [$subscribeHash] the $subscription the $request opens, the $request id when null
+         * sends a json-rpc request and waits for its reply, the reply or an error with its id settles it
+         * @param {string} $url the websocket url
+         * @param {array} $request the json-rpc request
+         * @param {string} [$subscribeHash] the subscription the request opens, the request id when undefined
          * @return {array} the reply
          */
         $requestHash = 'request:' . $this->safe_string($request, 'id', '');
         $subscription = array(
             'id' => $request['id'],
-            'messageHashes' => array( $requestHash ),
+            'messageHashes' => array($requestHash),
         );
         $hash = ($subscribeHash === null) ? $requestHash : $subscribeHash;
         return Async\await($this->watch($url, $requestHash, $request, $hash, $subscription));
@@ -177,11 +177,11 @@ class paradex extends \ccxt\async\paradex {
     private function do_subscribe_channels(string $url, array $messageHashes, array $channels, $params = array()) {
         /**
          * @ignore
-         * subscribes to the $channels not subscribed yet on the connection, one $request per $channel as the server takes one $channel per $request, and waits for an update on any of the message hashes
-         * @param {string} $url the websocket $url
+         * subscribes to the channels not subscribed yet on the connection, one request per channel as the server takes one channel per request, and waits for an update on any of the message hashes
+         * @param {string} $url the websocket url
          * @param {string[]} $messageHashes the message hashes to wait on
-         * @param {string[]} $channels the $channels to subscribe to
-         * @param {array} [$params] extra parameters merged into each subscribe $request
+         * @param {string[]} $channels the channels to subscribe to
+         * @param {array} [$params] extra parameters merged into each subscribe request
          * @return {array} the first update
          */
         // messageHashes[i] is the hash the updates of channels[i] resolve. The channels still to subscribe are
@@ -206,22 +206,23 @@ class paradex extends \ccxt\async\paradex {
             return Async\await($this->watch_multiple($url, $messageHashes, null, $channels));
         }
         $index = $missing[0];
-        $request = $this->subscribe_request($channels[$index]);
+        $lastChannel = $this->safe_string($channels, $index, '');
+        $request = $this->subscribe_request($lastChannel);
         // a failed subscribe rejects the watchers of its own channel only
         $subscription = array(
             'id' => $request['id'],
-            'messageHashes' => array( $messageHashes[$index] ),
+            'messageHashes' => array($this->safe_string($messageHashes, $index, '')),
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), array( $channels[$index] ), $subscription));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), array($lastChannel), $subscription));
     }
 
     public function first_unsubscribed_channel(string $url, array $channels): string {
         /**
          * @ignore
-         * the first of the $channels the $client is not subscribed to
-         * @param {string} $url the websocket $url
-         * @param {string[]} $channels the $channels to look up
-         * @return {string} the channel, an empty string when the $client is subscribed to all of them
+         * the first of the channels the client is not subscribed to
+         * @param {string} $url the websocket url
+         * @param {string[]} $channels the channels to look up
+         * @return {string} the channel, an empty string when the client is subscribed to all of them
          */
         $client = $this->client($url);
         for ($i = 0; $i < count($channels); $i++) {
@@ -250,18 +251,18 @@ class paradex extends \ccxt\async\paradex {
     private function do_send_unsubscribe(string $url, string $unsubHash, array $request, array $subscription, $params = array()) {
         /**
          * @ignore
-         * sends an unsubscribe or modify $request and waits for its reply, which forgets the subscriptions it ends and rejects their watchers
-         * @param {string} $url the websocket $url
+         * sends an unsubscribe or modify request and waits for its reply, which forgets the subscriptions it ends and rejects their watchers
+         * @param {string} $url the websocket url
          * @param {string} $unsubHash the message hash the reply resolves
-         * @param {array} $request the json-rpc $request
-         * @param {array} $subscription what the reply cleans up => subscribeHashes, subMessageHashes, prefix, topic and symbols
-         * @param {array} [$params] extra parameters merged into the $request
+         * @param {array} $request the json-rpc request
+         * @param {array} $subscription what the reply cleans up: subscribeHashes, subMessageHashes, prefix, topic and symbols
+         * @param {array} [$params] extra parameters merged into the request
          * @return {boolean} true once the reply is in
          */
         // an error reply rejects the unwatch only, the watchers keep their subscription
         $unsubscription = $this->extend($subscription, array(
             'id' => $request['id'],
-            'messageHashes' => array( $unsubHash ),
+            'messageHashes' => array($unsubHash),
         ));
         // a lost acknowledgement is timed out, so that neither the unwatch nor a watch waiting on it can hang
         $client = $this->client($url);
@@ -277,14 +278,14 @@ class paradex extends \ccxt\async\paradex {
     private function do_unsubscribe_channels(string $url, string $topic, array $channels, array $subMessageHashes, array $symbols, $params = array()) {
         /**
          * @ignore
-         * unsubscribes from a list of $channels, one request per $channel as the server takes one $channel per request, each sent once the previous one is acknowledged, a refused $channel does not stop the others
-         * @param {string} $url the websocket $url
+         * unsubscribes from a list of channels, one request per channel as the server takes one channel per request, each sent once the previous one is acknowledged, a refused channel does not stop the others
+         * @param {string} $url the websocket url
          * @param {string} $topic the cache the replies clear, see cleanCache
-         * @param {string[]} $channels the $channels to unsubscribe from
-         * @param {string[]} $subMessageHashes the message hash the watchers of each $channel wait on
-         * @param {string[]} $symbols the unified symbol of each $channel, empty for an all-markets $channel
+         * @param {string[]} $channels the channels to unsubscribe from
+         * @param {string[]} $subMessageHashes the message hash the watchers of each channel wait on
+         * @param {string[]} $symbols the unified symbol of each channel, empty for an all-markets channel
          * @param {array} [$params] extra parameters merged into each unsubscribe request
-         * @return {boolean} true once every $channel is unsubscribed
+         * @return {boolean} true once every channel is unsubscribed
          */
         for ($i = 0; $i < count($channels); $i++) {
             $channel = $channels[$i];
@@ -306,15 +307,15 @@ class paradex extends \ccxt\async\paradex {
     private function do_unsubscribe_channels_from(string $url, string $topic, array $channels, array $subMessageHashes, array $symbols, int $start, $params = array()) {
         /**
          * @ignore
-         * unsubscribes from the $channels from an index on, after one was $refused, their errors are dropped as the first one is thrown
-         * @param {string} $url the websocket $url
+         * unsubscribes from the channels from an index on, after one was refused, their errors are dropped as the first one is thrown
+         * @param {string} $url the websocket url
          * @param {string} $topic the cache the replies clear, see cleanCache
-         * @param {string[]} $channels the $channels to unsubscribe from
-         * @param {string[]} $subMessageHashes the message hash the watchers of each $channel wait on
-         * @param {string[]} $symbols the unified symbol of each $channel, empty for an all-markets $channel
-         * @param {int} $start the index of the first $channel to unsubscribe from
+         * @param {string[]} $channels the channels to unsubscribe from
+         * @param {string[]} $subMessageHashes the message hash the watchers of each channel wait on
+         * @param {string[]} $symbols the unified symbol of each channel, empty for an all-markets channel
+         * @param {int} $start the index of the first channel to unsubscribe from
          * @param {array} [$params] extra parameters merged into each unsubscribe request
-         * @return {int} the number of $channels $refused
+         * @return {int} the number of channels refused
          */
         $refused = 0;
         for ($i = 0; $i < count($channels); $i++) {
@@ -337,18 +338,18 @@ class paradex extends \ccxt\async\paradex {
     private function do_unsubscribe_channel_at(string $url, string $topic, string $channel, array $subMessageHashes, array $symbols, int $index, $params = array()) {
         /**
          * @ignore
-         * unsubscribes from one $channel of a list, the reply forgets its $subscription and rejects its watchers, the liquidations of a market with its trades
-         * @param {string} $url the websocket $url
+         * unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
+         * @param {string} $url the websocket url
          * @param {string} $topic the cache the reply clears, see cleanCache
-         * @param {string} $channel the $channel to unsubscribe from
-         * @param {string[]} $subMessageHashes the message hash the watchers of each $channel wait on
-         * @param {string[]} $symbols the unified $symbol of each $channel, empty for an all-markets $channel
-         * @param {int} $index the $index of the $channel to unsubscribe from
-         * @param {array} [$params] extra parameters merged into the unsubscribe $request
+         * @param {string} $channel the channel to unsubscribe from
+         * @param {string[]} $subMessageHashes the message hash the watchers of each channel wait on
+         * @param {string[]} $symbols the unified symbol of each channel, empty for an all-markets channel
+         * @param {int} $index the index of the channel to unsubscribe from
+         * @param {array} [$params] extra parameters merged into the unsubscribe request
          * @return {boolean} true once unsubscribed
          */
         $symbol = $this->safe_string($symbols, $index);
-        $hashes = array( $subMessageHashes[$index] );
+        $hashes = array($this->safe_string($subMessageHashes, $index, ''));
         $channelSymbols = array();
         if ($symbol !== null) {
             $channelSymbols[] = $symbol;
@@ -359,7 +360,7 @@ class paradex extends \ccxt\async\paradex {
         }
         $subscription = array(
             'topic' => $topic,
-            'subscribeHashes' => array( $channel ),
+            'subscribeHashes' => array($channel),
             'subMessageHashes' => $hashes,
             'symbols' => $channelSymbols,
         );
@@ -375,15 +376,16 @@ class paradex extends \ccxt\async\paradex {
         /**
          * @ignore
          * waits for the unsubscribes in flight of any of these subscriptions, a watch made meanwhile would find the subscription still there, send nothing, and be rejected by the reply
-         * @param {string} $url the websocket $url
+         * @param {string} $url the websocket url
          * @param {string[]} $subscribeHashes the subscriptions the watch relies on
-         * @return {null}
+         * @return {undefined}
          */
         if (!(is_array($this->clients) && array_key_exists($url ?? '', $this->clients))) {
             return null;
         }
         $client = $this->client($url);
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $unsubHash = $keys[$i];
             if (mb_strpos($unsubHash, 'unsubscribe:') !== 0) {
@@ -393,7 +395,7 @@ class paradex extends \ccxt\async\paradex {
             $pendingHashes = $this->safe_list($unsubscription, 'subscribeHashes', array());
             $pending = false;
             for ($j = 0; $j < count($pendingHashes); $j++) {
-                if ($this->in_array($pendingHashes[$j], $subscribeHashes)) {
+                if (in_array($pendingHashes[$j], $subscribeHashes, true)) {
                     $pending = true;
                 }
             }
@@ -409,7 +411,11 @@ class paradex extends \ccxt\async\paradex {
         return null;
     }
 
-    public function expire_pending_unsubscribe(Client $client, string $unsubHash, ?string $requestId) {
+    public function expire_pending_unsubscribe(Client $client, string $unsubHash, ?string $requestId): PromiseInterface {
+        return Async\async(self::do_expire_pending_unsubscribe(...))($client, $unsubHash, $requestId);
+    }
+
+    private function do_expire_pending_unsubscribe(Client $client, string $unsubHash, ?string $requestId) {
         $unsubscription = $this->safe_dict($client->subscriptions, $unsubHash, array());
         $pendingId = $this->safe_string($unsubscription, 'id');
         if ($requestId === $pendingId) {
@@ -420,7 +426,7 @@ class paradex extends \ccxt\async\paradex {
         }
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -429,9 +435,9 @@ class paradex extends \ccxt\async\paradex {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture('authenticated');
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_dict($client->subscriptions, $messageHash);
         if ($authenticated === null) {
-            $token = Async\await($this->authenticateRest());
+            $token = Async\await($this->authenticate_rest());
             $requestId = $this->request_id();
             $request = array(
                 'jsonrpc' => '2.0',
@@ -449,7 +455,7 @@ class paradex extends \ccxt\async\paradex {
         return Async\await($future);
     }
 
-    public function handle_authentication_message(Client $client, array $message) {
+    public function handle_authentication_message(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -458,13 +464,13 @@ class paradex extends \ccxt\async\paradex {
         //     }
         //
         // the future stays resolved, so later private watches on this connection skip the auth request
-        $future = $this->safe_value($client->futures, 'authenticated');
-        if ($future !== null) {
+        if (is_array($client->futures) && array_key_exists('authenticated', $client->futures)) {
+            $future = $client->futures['authenticated'];
             $future->resolve(true);
         }
     }
 
-    public function handle_request_reply(Client $client, array $message) {
+    public function handle_request_reply(Client $client, array $message): void {
         //
         // auth
         //
@@ -502,7 +508,7 @@ class paradex extends \ccxt\async\paradex {
         }
     }
 
-    public function handle_unsubscribe_reply(Client $client, string $requestId) {
+    public function handle_unsubscribe_reply(Client $client, string $requestId): void {
         //
         // the reply to an unsubscribe, a modify_subscription with remove is acknowledged the same way
         //
@@ -518,7 +524,8 @@ class paradex extends \ccxt\async\paradex {
         //         "result": { "channel": "markets_summary", "remove": [ "ETH-USD-PERP" ] }
         //     }
         //
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $unsubHash = $keys[$i];
             if (mb_strpos($unsubHash, 'unsubscribe:') !== 0) {
@@ -531,7 +538,7 @@ class paradex extends \ccxt\async\paradex {
         }
     }
 
-    public function clean_unsubscribed(Client $client, string $unsubHash, array $subscription) {
+    public function clean_unsubscribed(Client $client, string $unsubHash, array $subscription): void {
         $subscribeHashes = $this->safe_list($subscription, 'subscribeHashes', array());
         for ($j = 0; $j < count($subscribeHashes); $j++) {
             $subscribeHash = $this->safe_string($subscribeHashes, $j, '');
@@ -559,15 +566,15 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-$market-symbol/trades-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -579,11 +586,11 @@ class paradex extends \ccxt\async\paradex {
             $messageHash = 'trades.' . $marketId;
         }
         $url = $this->get_ws_url();
-        Async\await($this->wait_for_pending_unsubscribe($url, array( $messageHash )));
+        Async\await($this->wait_for_pending_unsubscribe($url, array($messageHash)));
         $request = $this->subscribe_request($messageHash);
         $subscription = array(
             'id' => $request['id'],
-            'messageHashes' => array( $messageHash ),
+            'messageHashes' => array($messageHash),
         );
         $trades = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $messageHash, $subscription));
         $limitResolved = $limit;
@@ -599,15 +606,15 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-$market-symbol/trades-$market-symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch $trades for
+         * @param {string[]} $symbols unified symbols of the markets to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -643,19 +650,19 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unsubscribes from the trades $channel of a market
+         * unsubscribes from the trades channel of a market
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
          *
-         * @param {string} $symbol unified $symbol of the market, the all-markets $channel when null
+         * @param {string} $symbol unified symbol of the market, the all-markets channel when undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true once unsubscribed
          */
         if ($symbol !== null) {
-            return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+            return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
         }
         $channel = 'trades.ALL';
-        return Async\await($this->unsubscribe_channels($this->get_ws_url(), 'trades', array( $channel ), array( $channel ), array(), $params));
+        return Async\await($this->unsubscribe_channels($this->get_ws_url(), 'trades', array($channel), array($channel), array(), $params));
     }
 
     public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -664,11 +671,11 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * unsubscribes from the trades $channels of a list of markets, the liquidations of those markets end with them
+         * unsubscribes from the trades channels of a list of markets, the liquidations of those markets end with them
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-$market-symbol/trades-$market-symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
          *
-         * @param {string[]} $symbols unified $symbols of the markets
+         * @param {string[]} $symbols unified symbols of the markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true once unsubscribed
          */
@@ -694,15 +701,15 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_liquidations(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watch the public $liquidations of a trading pair, from the liquidation trades of the trades $channel
+         * watch the public liquidations of a trading pair, from the liquidation trades of the trades channel
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-$market-symbol/trades-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
          *
-         * @param {string} $symbol unified CCXT $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $liquidations for
+         * @param {string} $symbol unified CCXT market symbol
+         * @param {int} [$since] the earliest time in ms to fetch liquidations for
          * @param {int} [$limit] the maximum number of liquidation structures to retrieve
          * @param {array} [$params] exchange specific parameters
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -712,12 +719,17 @@ class paradex extends \ccxt\async\paradex {
         $channel = 'trades.' . $marketId;
         $messageHash = 'liquidations:' . $market['symbol'];
         $url = $this->get_ws_url();
-        $liquidations = Async\await($this->subscribe_channels($url, array( $messageHash ), array( $channel ), $params));
+        $cache = Async\await($this->subscribe_channels($url, array($messageHash), array($channel), $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limitResolved = $liquidations->getLimit($market['symbol'], $limit);
+            $limitResolved = $cache->getLimit($market['symbol'], $limit);
         }
-        return $this->filter_by_since_limit($liquidations, $since, $limitResolved, 'timestamp', true);
+        $filtered = $this->filter_by_since_limit($cache, $since, $limitResolved, 'timestamp', true);
+        $result = array();
+        for ($i = 0; $i < count($filtered); $i++) {
+            $result[] = $this->safe_dict($filtered, $i, array());
+        }
+        return $result;
     }
 
     public function parse_ws_liquidation(array $liquidation, ?array $market = null): array {
@@ -774,13 +786,12 @@ class paradex extends \ccxt\async\paradex {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $parsedTrade = $this->parse_trade($data);
-        $symbol = $this->safe_string($parsedTrade, 'symbol');
+        $symbol = $this->safe_string($parsedTrade, 'symbol', '');
         $messageHash = $this->safe_string($params, 'channel');
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
-            $stored = new ArrayCache($this->safe_integer($this->options, 'tradesLimit', 1000));
-            $this->trades[$symbol] = $stored;
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+            $this->trades[$symbol] = new ArrayCache($this->safe_integer($this->options, 'tradesLimit', 1000));
         }
+        $stored = $this->trades[$symbol];
         $stored->append($parsedTrade);
         $client->resolve($stored, $messageHash);
         if ($this->safe_string($data, 'trade_type') === 'LIQUIDATION') {
@@ -788,12 +799,11 @@ class paradex extends \ccxt\async\paradex {
             // is typed as a single cache in some languages and initialized as a map in others
             $liquidation = $this->parse_ws_liquidation($data);
             $caches = $this->safe_dict($this->options, 'liquidationsBySymbol', array());
-            $liquidations = $this->safe_value($caches, $symbol);
-            if ($liquidations === null) {
-                $liquidations = new ArrayCache($this->safe_integer($this->options, 'liquidationsLimit', 1000));
-                $caches[$symbol] = $liquidations;
+            if (!(is_array($caches) && array_key_exists($symbol ?? '', $caches))) {
+                $caches[$symbol] = new ArrayCache($this->safe_integer($this->options, 'liquidationsLimit', 1000));
                 $this->options['liquidationsBySymbol'] = $caches;
             }
+            $liquidations = $caches[$symbol];
             $liquidations->append($liquidation);
             if ($symbol !== null) {
                 $client->resolve($liquidations, 'liquidations:' . $symbol);
@@ -816,15 +826,15 @@ class paradex extends \ccxt\async\paradex {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-$symbol-feed-type-15-refresh-rate-price-tick/order-book-market-$symbol-feed-type-15-refresh-rate-price-tick
+         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] above 15 the full-depth deltas feed is used and the whole book is returned, otherwise the 15-level snapshots
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->deltas] true for the full-depth deltas feed, default false (the 15-level snapshots)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {boolean} [$params.deltas] true for the full-depth deltas feed, default false (the 15-level snapshots)
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -835,13 +845,13 @@ class paradex extends \ccxt\async\paradex {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-$market-symbol-feed-type-15-refresh-rate-price-tick/order-book-$market-symbol-feed-type-15-refresh-rate-price-tick
+         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
          *
-         * @param {string[]} $symbols unified array of $symbols
-         * @param {int} [$limit] above 15 the full-depth $deltas feed is used and the whole book is returned, otherwise the 15-level snapshots
+         * @param {string[]} $symbols unified array of symbols
+         * @param {int} [$limit] above 15 the full-depth deltas feed is used and the whole book is returned, otherwise the 15-level snapshots
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->deltas] true for the full-depth $deltas feed, default false (the 15-level snapshots)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {boolean} [$params.deltas] true for the full-depth deltas feed, default false (the 15-level snapshots)
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -901,14 +911,14 @@ class paradex extends \ccxt\async\paradex {
         /**
          * unsubscribes from the order book feed of a market
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-$symbol-feed-type-15-refresh-rate-price-tick/order-book-market-$symbol-feed-type-15-refresh-rate-price-tick
+         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
          *
-         * @param {string} $symbol unified $symbol of the market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->deltas] the feed to unsubscribe from when the market is not watched on this connection, true for the full-depth deltas, default false
+         * @param {boolean} [$params.deltas] the feed to unsubscribe from when the market is not watched on this connection, true for the full-depth deltas, default false
          * @return {boolean} true once unsubscribed
          */
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
     public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -919,11 +929,11 @@ class paradex extends \ccxt\async\paradex {
         /**
          * unsubscribes from the order book feeds of a list of markets
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-$market-symbol-feed-type-15-refresh-rate-price-tick/order-book-$market-symbol-feed-type-15-refresh-rate-price-tick
+         * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
          *
-         * @param {string[]} $symbols unified $symbols of the markets
+         * @param {string[]} $symbols unified symbols of the markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->deltas] the feed to unsubscribe from when a $market is not watched on this connection, true for the full-depth deltas, default false
+         * @param {boolean} [$params.deltas] the feed to unsubscribe from when a market is not watched on this connection, true for the full-depth deltas, default false
          * @return {boolean} true once unsubscribed
          */
         if ($this->markets === null) {
@@ -954,7 +964,7 @@ class paradex extends \ccxt\async\paradex {
         return Async\await($this->unsubscribe_channels($url, 'orderbook', $channels, $subMessageHashes, $symbolsNormalized, $paramsDeltas));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // a snapshot, the 15-level feed sends one every 100ms, the deltas feed sends a full-depth one on
         // subscribe and on a resync
@@ -1018,7 +1028,7 @@ class paradex extends \ccxt\async\paradex {
         $bids = array();
         $asks = array();
         // a level of the deletes is removed whatever size it carries, an SBE delta removes one by a size of 0
-        $levelKeys = array( 'inserts', 'updates', 'deletes' );
+        $levelKeys = array('inserts', 'updates', 'deletes');
         for ($k = 0; $k < count($levelKeys); $k++) {
             $isDelete = ($levelKeys[$k] === 'deletes');
             $levels = $this->safe_list($data, $levelKeys[$k], array());
@@ -1027,19 +1037,19 @@ class paradex extends \ccxt\async\paradex {
                 $price = $this->safe_string($level, 'price');
                 $size = ($isDelete) ? '0' : $this->safe_string($level, 'size');
                 if ($this->safe_string($level, 'side') === 'BUY') {
-                    $bids[] = array( $price, $size );
+                    $bids[] = array($price, $size);
                 } else {
-                    $asks[] = array( $price, $size );
+                    $asks[] = array($price, $size);
                 }
             }
         }
         if ($this->safe_string($data, 'update_type') === 'd') {
             $deltasChannel = $this->get_order_book_channel($this->safe_string($data, 'market', ''), true);
-            $stored = $this->safe_value($this->orderbooks, $symbol);
             // a delta applies only to the book of the deltas feed
-            if (($stored === null) || !(is_array($client->subscriptions) && array_key_exists($deltasChannel ?? '', $client->subscriptions))) {
+            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) || !(is_array($client->subscriptions) && array_key_exists($deltasChannel ?? '', $client->subscriptions))) {
                 return;
             }
+            $stored = $this->orderbooks[$symbol];
             $storedNonce = $this->safe_integer($stored, 'nonce');
             // no book to apply it to: before the first snapshot, and between a resync and its snapshot
             if (($storedNonce === null) || ($nonce === null) || ($nonce <= $storedNonce)) {
@@ -1076,7 +1086,7 @@ class paradex extends \ccxt\async\paradex {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_book_side_deltas(mixed $bookside, array $deltas) {
+    public function handle_book_side_deltas(mixed $bookside, array $deltas): void {
         // a size of 0 removes the price level
         for ($i = 0; $i < count($deltas); $i++) {
             $bidAsk = $this->parse_order_book_bid_ask($deltas[$i], 0, 1);
@@ -1091,9 +1101,9 @@ class paradex extends \ccxt\async\paradex {
     private function do_resubscribe_order_book(Client $client, string $channel, string $messageHash) {
         /**
          * @ignore
-         * subscribes to an order book deltas feed again, the server sends a fresh full-depth snapshot on $subscribe
-         * @param {array} $client the websocket $client
-         * @param {string} $channel the deltas $channel
+         * subscribes to an order book deltas feed again, the server sends a fresh full-depth snapshot on subscribe
+         * @param {array} $client the websocket client
+         * @param {string} $channel the deltas channel
          * @param {string} $messageHash the message hash the book watchers wait on
          * @return {boolean} true once both requests are sent
          */
@@ -1109,7 +1119,7 @@ class paradex extends \ccxt\async\paradex {
         );
         $client->subscriptions[$channel] = array(
             'id' => $subscribe['id'],
-            'messageHashes' => array( $messageHash ),
+            'messageHashes' => array($messageHash),
         );
         Async\await($client->send($unsubscribe));
         Async\await($client->send($subscribe));
@@ -1122,20 +1132,20 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-$market-symbol/markets-summary-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $messageHash = 'markets_summary.' . $market['symbol'];
-        return Async\await($this->subscribe_markets_summary(array( $market['symbol'] ), array( $messageHash ), $params));
+        return Async\await($this->subscribe_markets_summary(array($market['symbol']), array($messageHash), $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -1148,35 +1158,33 @@ class paradex extends \ccxt\async\paradex {
          *
          * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the tickers for, all markets when null, which is thousands of updates a second
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the tickers for, all markets when undefined, which is thousands of updates a second
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
+        $tickerSymbols = ($symbolsNormalized === null) ? array() : $symbolsNormalized;
+        $symbolsLength = count($tickerSymbols);
         $channel = 'markets_summary';
         $messageHashes = array();
-        $newTicker = null;
         if ($symbolsLength > 0) {
             for ($i = 0; $i < $symbolsLength; $i++) {
-                $messageHashes[] = $channel . '.' . ($symbolsNormalized)[$i];
+                $messageHashes[] = $channel . '.' . $tickerSymbols[$i];
             }
-            $newTicker = Async\await($this->subscribe_markets_summary($symbolsNormalized, $messageHashes, $params));
+            return $this->get_watched_tickers(Async\await($this->subscribe_markets_summary($tickerSymbols, $messageHashes, $params)), $symbolsNormalized);
         } else {
             // every listed market, options included
             $url = $this->get_ws_url();
             $scopedHash = $channel . ':scoped';
-            Async\await($this->wait_for_pending_unsubscribe($url, array( $channel, $scopedHash )));
+            Async\await($this->wait_for_pending_unsubscribe($url, array($channel, $scopedHash)));
             $client = $this->client($url);
             if (is_array($client->subscriptions) && array_key_exists($scopedHash ?? '', $client->subscriptions)) {
                 // a scoped subscription keeps its filter through a plain subscribe, it is unsubscribed first
-                $subscribeHashes = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+                $subscriptionsByHash = $client->subscriptions;
+                $subscribeHashes = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
                 for ($i = 0; $i < count($subscribeHashes); $i++) {
                     $subscribeHash = $this->safe_string($subscribeHashes, $i, '');
                     if (($subscribeHash === $scopedHash) || (mb_strpos($subscribeHash, $channel . '.') === 0)) {
@@ -1189,10 +1197,13 @@ class paradex extends \ccxt\async\paradex {
             $request = $this->subscribe_request($channel);
             $subscription = array(
                 'id' => $request['id'],
-                'messageHashes' => array( $channel ),
+                'messageHashes' => array($channel),
             );
-            $newTicker = Async\await($this->watch($url, $channel, $this->deep_extend($request, $params), $channel, $subscription));
+            return $this->get_watched_tickers(Async\await($this->watch($url, $channel, $this->deep_extend($request, $params), $channel, $subscription)), $symbolsNormalized);
         }
+    }
+
+    public function get_watched_tickers(array $newTicker, ?array $symbolsNormalized): array {
         if ($this->newUpdates) {
             $result = array();
             $newTickerSymbol = $this->safe_string($newTicker, 'symbol');
@@ -1212,13 +1223,13 @@ class paradex extends \ccxt\async\paradex {
         /**
          * stops watching the market summary of a market
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string} $symbol unified $symbol of the market
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true once unsubscribed
          */
-        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
     }
 
     public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -1227,11 +1238,11 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * stops watching the $market summaries of a list of markets, they are removed from the scoped $subscription in place, the last ones $unsubscribe it
+         * stops watching the market summaries of a list of markets, they are removed from the scoped subscription in place, the last ones unsubscribe it
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-$market-symbol/markets-summary-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets, the whole $channel when null
+         * @param {string[]} [$symbols] unified symbols of the markets, the whole channel when undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true once unsubscribed
          */
@@ -1239,10 +1250,8 @@ class paradex extends \ccxt\async\paradex {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
+        $tickerSymbols = ($symbolsNormalized === null) ? array() : $symbolsNormalized;
+        $symbolsLength = count($tickerSymbols);
         $channel = 'markets_summary';
         $scopedHash = $channel . ':scoped';
         $url = $this->get_ws_url();
@@ -1252,7 +1261,7 @@ class paradex extends \ccxt\async\paradex {
         $subscribeHashes = array();
         $subMessageHashes = array();
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $symbol = ($symbolsNormalized)[$i];
+            $symbol = $tickerSymbols[$i];
             $market = $this->market($symbol);
             $marketId = $this->safe_string($market, 'id', '');
             $marketIds[] = $marketId;
@@ -1260,7 +1269,6 @@ class paradex extends \ccxt\async\paradex {
             $subscribeHashes[] = $channel . '.' . $marketId;
             $subMessageHashes[] = $channel . '.' . $symbol;
         }
-        $tickerSymbols = ($symbolsNormalized === null) ? array() : $symbolsNormalized;
         if (($symbolsLength > 0) && (is_array($client->subscriptions) && array_key_exists($channel ?? '', $client->subscriptions))) {
             // the all-markets subscription has no market filter to remove these from, their watchers are ended here
             for ($i = 0; $i < count($subMessageHashes); $i++) {
@@ -1268,15 +1276,19 @@ class paradex extends \ccxt\async\paradex {
                 $unsubscribeHash = 'unsubscribe:' . $subHash;
                 $this->clean_unsubscription($client, $subHash, $unsubscribeHash);
             }
-            $this->clean_cache(array( 'topic' => 'ticker', 'symbols' => $tickerSymbols ));
+            $this->clean_cache(array(
+                'topic' => 'ticker',
+                'symbols' => $tickerSymbols,
+            ));
             return true;
         }
         // the markets left in the scoped subscription once these are removed
         $othersRemain = false;
-        $keys = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $keys = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $this->safe_string($keys, $i, '');
-            if ((mb_strpos($key, $channel . '.') === 0) && !$this->in_array($key, $subscribeHashes)) {
+            if ((mb_strpos($key, $channel . '.') === 0) && !in_array($key, $subscribeHashes, true)) {
                 $othersRemain = true;
             }
         }
@@ -1284,8 +1296,8 @@ class paradex extends \ccxt\async\paradex {
             // a scoped subscription without markets stays open with an empty filter, it is unsubscribed instead
             $channelSubscription = array(
                 'topic' => 'ticker',
-                'subscribeHashes' => array( $channel, $scopedHash ),
-                'subMessageHashes' => array( $channel ),
+                'subscribeHashes' => array($channel, $scopedHash),
+                'subMessageHashes' => array($channel),
                 'prefix' => true,
                 'symbols' => $tickerSymbols,
             );
@@ -1318,18 +1330,18 @@ class paradex extends \ccxt\async\paradex {
     private function do_subscribe_markets_summary(array $symbols, array $messageHashes, $params = array()) {
         /**
          * @ignore
-         * watches the $market summaries of a list of markets over one scoped $subscription, the markets not in it yet are added in place
+         * watches the market summaries of a list of markets over one scoped subscription, the markets not in it yet are added in place
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-$market-symbol/markets-summary-$market-symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string[]} $symbols unified $symbols of the markets
+         * @param {string[]} $symbols unified symbols of the markets
          * @param {string[]} $messageHashes the message hashes to wait on
-         * @param {array} [$params] extra parameters merged into the $request
-         * @return {array} the first ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~ updated
+         * @param {array} [$params] extra parameters merged into the request
+         * @return {array} the first {@link https://docs.ccxt.com/?id=ticker-structure ticker structure} updated
          */
         $url = $this->get_ws_url();
         $channel = 'markets_summary';
-        $pendingHashes = array( $channel, $channel . ':scoped' );
+        $pendingHashes = array($channel, $channel . ':scoped');
         for ($i = 0; $i < count($symbols); $i++) {
             $market = $this->market($symbols[$i]);
             $pendingId = $this->safe_string($market, 'id', '');
@@ -1339,7 +1351,7 @@ class paradex extends \ccxt\async\paradex {
         $client = $this->client($url);
         if (is_array($client->subscriptions) && array_key_exists($channel ?? '', $client->subscriptions)) {
             // the all-markets subscription carries these markets already
-            return Async\await($this->watch_multiple($url, $messageHashes, null, array( $channel )));
+            return Async\await($this->watch_multiple($url, $messageHashes, null, array($channel)));
         }
         // one subscription with a market filter: a subscription per market is a request per market, and
         // the all-markets one is thousands of frames a second, mostly options, decoded to be dropped
@@ -1374,8 +1386,13 @@ class paradex extends \ccxt\async\paradex {
                 ),
             );
         } else {
-            $subscribeParams = array( 'channel' => $channel, 'markets' => $missing );
-            $request = $this->extend($this->subscribe_request($channel), array( 'params' => $subscribeParams ));
+            $subscribeParams = array(
+                'channel' => $channel,
+                'markets' => $missing,
+            );
+            $request = $this->extend($this->subscribe_request($channel), array(
+                'params' => $subscribeParams,
+            ));
             $subscribeHashes[] = $scopedHash;
         }
         // a failed request is forgotten with every market it carried, the next watch sends them again, and
@@ -1395,11 +1412,11 @@ class paradex extends \ccxt\async\paradex {
         /**
          * watches a mark price for a specific market
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         return Async\await($this->watch_ticker($symbol, $params));
     }
@@ -1414,9 +1431,9 @@ class paradex extends \ccxt\async\paradex {
          *
          * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the tickers for
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the tickers for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         return Async\await($this->watch_tickers($symbols, $params));
     }
@@ -1427,13 +1444,13 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/bbo-$market-symbol/bbo-$market-symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/bbo-market-symbol/bbo-market-symbol
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the best bid and ask for, all markets when null
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the best bid and ask for, all markets when undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1447,7 +1464,7 @@ class paradex extends \ccxt\async\paradex {
         $channels = array();
         $messageHashes = array();
         if (($symbolsNormalized !== null) && ($symbolsLength > 0)) {
-            for ($i = 0; $i < $symbolsLength; $i++) {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $market = $this->market($symbolsNormalized[$i]);
                 $marketId = $this->safe_string($market, 'id', '');
                 $channels[] = 'bbo.' . $marketId;
@@ -1473,11 +1490,11 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * unsubscribes from the best bid & ask $channels of a list of markets
+         * unsubscribes from the best bid & ask channels of a list of markets
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/bbo-$market-symbol/bbo-$market-symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/bbo-market-symbol/bbo-market-symbol
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets, the all-markets channel when null
+         * @param {string[]} [$symbols] unified symbols of the markets, the all-markets channel when undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true once unsubscribed
          */
@@ -1493,7 +1510,7 @@ class paradex extends \ccxt\async\paradex {
         $subMessageHashes = array();
         $bidAskSymbols = array();
         if (($symbolsNormalized !== null) && ($symbolsLength > 0)) {
-            for ($i = 0; $i < $symbolsLength; $i++) {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $market = $this->market($symbolsNormalized[$i]);
                 $marketId = $this->safe_string($market, 'id', '');
                 $channels[] = 'bbo.' . $marketId;
@@ -1507,7 +1524,7 @@ class paradex extends \ccxt\async\paradex {
         return Async\await($this->unsubscribe_channels($this->get_ws_url(), 'bidsasks', $channels, $subMessageHashes, $bidAskSymbols, $params));
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1529,8 +1546,8 @@ class paradex extends \ccxt\async\paradex {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $bidAsk = $this->parse_ws_bid_ask($data);
-        $symbol = $this->safe_string($bidAsk, 'symbol');
-        $this->bidsasks[$symbol] = $bidAsk;
+        $symbol = $bidAsk['symbol'];
+        $this->bidsasks[($symbol)] = $bidAsk;
         if ($symbol !== null) {
             $client->resolve($bidAsk, 'bidask:' . $symbol);
         }
@@ -1560,15 +1577,15 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/orders-$market-symbol/orders-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/orders-market-symbol/orders-market-symbol
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1577,7 +1594,7 @@ class paradex extends \ccxt\async\paradex {
         $messageHash = 'orders';
         $channel = 'orders.ALL';
         $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
-        if ($symbol !== null) {
+        if ($symbolResolved !== null) {
             $market = $this->market($symbol);
             $marketId = $this->safe_string($market, 'id', '');
             $channel = 'orders.' . $marketId;
@@ -1587,7 +1604,7 @@ class paradex extends \ccxt\async\paradex {
         $request = $this->subscribe_request($channel);
         $subscription = array(
             'id' => $request['id'],
-            'messageHashes' => array( $messageHash ),
+            'messageHashes' => array($messageHash),
         );
         $orders = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $channel, $subscription));
         $limitResolved = $limit;
@@ -1597,7 +1614,7 @@ class paradex extends \ccxt\async\paradex {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1628,7 +1645,7 @@ class paradex extends \ccxt\async\paradex {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $parsed = $this->parse_order($data);
-        $symbol = $this->safe_string($parsed, 'symbol');
+        $symbol = $parsed['symbol'];
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
@@ -1648,15 +1665,15 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/fills-$market-symbol/fills-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/fills-market-symbol/fills-market-symbol
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} [$symbol] unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1665,7 +1682,7 @@ class paradex extends \ccxt\async\paradex {
         $messageHash = 'myTrades';
         $channel = 'fills.ALL';
         $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
-        if ($symbol !== null) {
+        if ($symbolResolved !== null) {
             $market = $this->market($symbol);
             $marketId = $this->safe_string($market, 'id', '');
             $channel = 'fills.' . $marketId;
@@ -1675,7 +1692,7 @@ class paradex extends \ccxt\async\paradex {
         $request = $this->subscribe_request($channel);
         $subscription = array(
             'id' => $request['id'],
-            'messageHashes' => array( $messageHash ),
+            'messageHashes' => array($messageHash),
         );
         $trades = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $channel, $subscription));
         $limitResolved = $limit;
@@ -1685,7 +1702,7 @@ class paradex extends \ccxt\async\paradex {
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1713,7 +1730,7 @@ class paradex extends \ccxt\async\paradex {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $trade = $this->parse_trade($data);
-        $symbol = $this->safe_string($trade, 'symbol');
+        $symbol = $trade['symbol'];
         if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $this->myTrades = new ArrayCacheBySymbolById($limit);
@@ -1737,11 +1754,11 @@ class paradex extends \ccxt\async\paradex {
          *
          * @see https://docs.paradex.trade/ws/web-socket-channels/positions/positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of positions to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1758,11 +1775,9 @@ class paradex extends \ccxt\async\paradex {
         }
         if ($symbolsLength === 0) {
             $messageHashes[] = $channel;
-        } else {
-            if ($symbolsNormalized !== null) {
-                for ($i = 0; $i < $symbolsLength; $i++) {
-                    $messageHashes[] = $channel . ':' . $symbolsNormalized[$i];
-                }
+        } elseif ($symbolsNormalized !== null) {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $messageHashes[] = $channel . ':' . $symbolsNormalized[$i];
             }
         }
         $request = $this->subscribe_request($channel);
@@ -1770,14 +1785,14 @@ class paradex extends \ccxt\async\paradex {
             'id' => $request['id'],
             'messageHashes' => $messageHashes,
         );
-        $newPositions = Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), array( $channel ), $subscription));
+        $newPositions = Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), array($channel), $subscription));
         if ($this->newUpdates) {
             return $newPositions;
         }
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1842,13 +1857,13 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_balance($params = array()) {
         /**
-         * watch the margin balance of the account in its settlement asset => total is the account
+         * watch the margin balance of the account in its settlement asset: total is the account
          * value, free the free collateral and used the initial margin requirement
          *
          * @see https://docs.paradex.trade/ws/web-socket-channels/account/account
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1860,12 +1875,12 @@ class paradex extends \ccxt\async\paradex {
         $request = $this->subscribe_request($channel);
         $subscription = array(
             'id' => $request['id'],
-            'messageHashes' => array( $messageHash ),
+            'messageHashes' => array($messageHash),
         );
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $channel, $subscription));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1901,12 +1916,12 @@ class paradex extends \ccxt\async\paradex {
         if ($this->balance === null) {
             $this->balance = array();
         }
-        $reserved = array( 'free', 'used', 'total' );
+        $reserved = array('free', 'used', 'total');
         $balanceCopy = $this->extend(array(), $balance);
-        $keys = is_array($balanceCopy) ? array_keys($balanceCopy) : array();
+        $keys = (is_array($balanceCopy) ? array_keys($balanceCopy) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($this->in_array($key, $reserved)) {
+            if (in_array($key, $reserved, true)) {
                 continue;
             }
             $this->balance[$key] = $balance[$key];
@@ -1982,13 +1997,13 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_watch_funding_rate(string $symbol, $params = array()) {
         /**
-         * watch the current funding rate for a $symbol
+         * watch the current funding rate for a symbol
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/funding-data-$market-symbol/funding-data-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/funding-data-market-symbol/funding-data-market-symbol
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2000,7 +2015,7 @@ class paradex extends \ccxt\async\paradex {
         $url = $this->get_ws_url();
         // its own hash: funding_data.<symbol> is the hash of watchFundingRates on the all-markets channel
         $messageHash = 'fundingRate:' . $market['symbol'];
-        return Async\await($this->subscribe_channels($url, array( $messageHash ), array( $channel ), $params));
+        return Async\await($this->subscribe_channels($url, array($messageHash), array($channel), $params));
     }
 
     public function un_watch_funding_rate(string $symbol, $params = array()): PromiseInterface {
@@ -2009,11 +2024,11 @@ class paradex extends \ccxt\async\paradex {
 
     private function do_un_watch_funding_rate(string $symbol, $params = array()) {
         /**
-         * unsubscribes from the funding data $channel of a $market
+         * unsubscribes from the funding data channel of a market
          *
-         * @see https://docs.paradex.trade/ws/web-socket-channels/funding-data-$market-symbol/funding-data-$market-$symbol
+         * @see https://docs.paradex.trade/ws/web-socket-channels/funding-data-market-symbol/funding-data-market-symbol
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true once unsubscribed
          */
@@ -2024,7 +2039,7 @@ class paradex extends \ccxt\async\paradex {
         $marketId = $this->safe_string($market, 'id', '');
         $channel = 'funding_data.' . $marketId;
         $messageHash = 'fundingRate:' . $market['symbol'];
-        return Async\await($this->unsubscribe_channels($this->get_ws_url(), 'fundingRate', array( $channel ), array( $messageHash ), array( $market['symbol'] ), $params));
+        return Async\await($this->unsubscribe_channels($this->get_ws_url(), 'fundingRate', array($channel), array($messageHash), array($market['symbol']), $params));
     }
 
     public function watch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
@@ -2037,9 +2052,9 @@ class paradex extends \ccxt\async\paradex {
          *
          * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
          *
-         * @param {string[]} [$symbols] a list of unified market $symbols
+         * @param {string[]} [$symbols] a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2077,7 +2092,7 @@ class paradex extends \ccxt\async\paradex {
         return $this->filter_by_array($this->fundingRates, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_funding_rate(Client $client, array $message) {
+    public function handle_funding_rate(Client $client, array $message): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -2100,12 +2115,16 @@ class paradex extends \ccxt\async\paradex {
         $data = $this->safe_dict($params, 'data', array());
         $fundingRate = $this->parse_funding_rate_ws($data);
         $symbol = $this->safe_string($fundingRate, 'symbol');
-        $this->fundingRates[$symbol] = $fundingRate;
+        if ($symbol !== null) {
+            $this->fundingRates[($symbol)] = $fundingRate;
+        }
         // watchFundingRates waits on the bare channel without symbols and on funding_data.<symbol> with them,
         // watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
         $client->resolve($fundingRate, 'funding_data');
-        $client->resolve($fundingRate, 'funding_data.' . $symbol);
-        $client->resolve($fundingRate, 'fundingRate:' . $symbol);
+        if ($symbol !== null) {
+            $client->resolve($fundingRate, 'funding_data.' . $symbol);
+            $client->resolve($fundingRate, 'fundingRate:' . $symbol);
+        }
     }
 
     public function parse_funding_rate_ws(array $contract, ?array $market = null): array {
@@ -2161,7 +2180,7 @@ class paradex extends \ccxt\async\paradex {
         // Returns an empty map (no params) for frames that carry nothing to route: heartbeats, binary acks,
         // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
-        $frameHex = bin2hex($message);
+        $frameHex = ((string) bin2hex($message));
         $frameLength = $this->parse_to_int(strlen($frameHex) / 2);
         if ($frameLength < 8) {
             return array();
@@ -2169,47 +2188,48 @@ class paradex extends \ccxt\async\paradex {
         $blockLength = $this->parse_to_int($this->sbe_read_uint($frameHex, 0, 2));
         $templateId = $this->parse_to_int($this->sbe_read_uint($frameHex, 2, 2));
         $schemaId = $this->parse_to_int($this->sbe_read_uint($frameHex, 4, 2));
-        if (($schemaId !== 1) || ($frameLength < $this->sum($blockLength, 8))) {
+        $minimumFrameLength = $blockLength + 8;
+        if ((!in_array($schemaId, array(1, 1.0), true)) || ($frameLength < $minimumFrameLength)) {
             return array();
         }
         $channel = null;
         $data = null;
-        if ($templateId === 1) {
+        if (in_array($templateId, array(1, 1.0), true)) {
             $data = $this->parse_sbe_trade($frameHex, $blockLength, $frameLength);
             if ($data !== null) {
                 $channel = 'trades.' . $this->safe_string($data, 'market', '');
             }
-        } elseif ($templateId === 2) {
+        } elseif (in_array($templateId, array(2, 2.0), true)) {
             $data = $this->parse_sbe_bbo($frameHex, $blockLength, $frameLength);
             if ($data !== null) {
                 $channel = 'bbo.' . $this->safe_string($data, 'market', '');
             }
-        } elseif ($templateId === 3) {
+        } elseif (in_array($templateId, array(3, 3.0), true)) {
             // the snapshot and deltas feeds send the same frame, handleOrderBook tells them apart by package type
             $data = $this->parse_sbe_order_book($frameHex, $blockLength, $frameLength);
             if ($data !== null) {
                 $channel = 'order_book.' . $this->safe_string($data, 'market', '');
             }
-        } elseif ($templateId === 4) {
+        } elseif (in_array($templateId, array(4, 4.0), true)) {
             $data = $this->parse_sbe_market_summary($client, $frameHex, $blockLength, $frameLength);
             $channel = 'markets_summary';
-        } elseif ($templateId === 5) {
+        } elseif (in_array($templateId, array(5, 5.0), true)) {
             $data = $this->parse_sbe_funding_data($frameHex, $blockLength, $frameLength);
             $channel = 'funding_data';
-        } elseif ($templateId === 20) {
+        } elseif (in_array($templateId, array(20, 20.0), true)) {
             $data = $this->parse_sbe_order($frameHex, $blockLength, $frameLength);
             if ($data !== null) {
                 $channel = 'orders.' . $this->safe_string($data, 'market', '');
             }
-        } elseif ($templateId === 21) {
+        } elseif (in_array($templateId, array(21, 21.0), true)) {
             $data = $this->parse_sbe_fill($frameHex, $blockLength, $frameLength);
             if ($data !== null) {
                 $channel = 'fills.' . $this->safe_string($data, 'market', '');
             }
-        } elseif ($templateId === 22) {
+        } elseif (in_array($templateId, array(22, 22.0), true)) {
             $data = $this->parse_sbe_position($frameHex, $blockLength, $frameLength);
             $channel = 'positions';
-        } elseif ($templateId === 23) {
+        } elseif (in_array($templateId, array(23, 23.0), true)) {
             $data = $this->parse_sbe_account($frameHex, $blockLength, $frameLength);
             $channel = 'account';
         }
@@ -2239,7 +2259,7 @@ class paradex extends \ccxt\async\paradex {
             $next = $position + 2;
             $high = mb_strpos($digits, mb_substr($frameHex, $position, $middle - $position));
             $low = mb_strpos($digits, mb_substr($frameHex, $middle, $next - $middle));
-            $result = $this->parse_to_int($this->sum($result, $high * $factor * 16, $low * $factor));
+            $result = $this->parse_to_int(($result + ($high * $factor * 16) + ($low * $factor)));
             $factor = $this->parse_to_int($factor * 256);
             $position = $this->parse_to_int($next);
         }
@@ -2250,11 +2270,11 @@ class paradex extends \ccxt\async\paradex {
     public function sbe_read_int64(string $frameHex, float $offset): ?string {
         // a signed int64 as a decimal string, undefined for INT64_MIN which the schema uses as null
         $low = $this->parse_to_int($this->sbe_read_uint($frameHex, $offset, 4));
-        $high = $this->parse_to_int($this->sbe_read_uint($frameHex, $this->sum($offset, 4), 4));
-        if (($high === 2147483648) && ($low === 0)) {
+        $high = $this->parse_to_int($this->sbe_read_uint($frameHex, ($offset + 4), 4));
+        if ((in_array($high, array(2147483648, 2147483648.0), true)) && (in_array($low, array(0, 0.0), true))) {
             return null;
         }
-        if ($high === 0) {
+        if (in_array($high, array(0, 0.0), true)) {
             return $this->number_to_string($low);
         }
         $result = Precise::string_add(Precise::string_mul($this->number_to_string($high), '4294967296'), $this->number_to_string($low));
@@ -2292,7 +2312,7 @@ class paradex extends \ccxt\async\paradex {
         $first = $this->parse_to_int($offset);
         $size = $this->parse_to_int($length);
         $start = $first * 2;
-        $end = $this->sum($start, $size * 2);
+        $end = ($start + ($size * 2));
         return $this->binary_to_string($this->base16_to_binary(mb_substr($frameHex, $start, $end - $start)));
     }
 
@@ -2327,7 +2347,7 @@ class paradex extends \ccxt\async\paradex {
                 return $result;
             }
             $length = $this->parse_to_int($this->sbe_read_uint($frameHex, $position, 1));
-            $next = $this->parse_to_int($this->sum($position, 1, $length));
+            $next = $this->parse_to_int(($position + 1 + $length));
             if ($next > $end) {
                 return array();
             }
@@ -2348,13 +2368,23 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 50) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 2, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 2, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 1) {
             return null;
         }
-        $sides = array( '1' => 'BUY', '2' => 'SELL' );
-        $tradeTypes = array( '1' => 'FILL', '2' => 'LIQUIDATION', '3' => 'UNWIND_TRANSFER', '4' => 'SETTLE_MARKET', '5' => 'RPI', '6' => 'BLOCK_TRADE' );
+        $sides = array(
+            '1' => 'BUY',
+            '2' => 'SELL',
+        );
+        $tradeTypes = array(
+            '1' => 'FILL',
+            '2' => 'LIQUIDATION',
+            '3' => 'UNWIND_TRANSFER',
+            '4' => 'SETTLE_MARKET',
+            '5' => 'RPI',
+            '6' => 'BLOCK_TRADE',
+        );
         return array(
             // the full trade id, absent only on frames that predate it, the int64 tradeId cannot hold it
             'id' => $this->safe_string($strings, 1),
@@ -2378,7 +2408,7 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 48) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 1, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 1, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 1) {
             return null;
@@ -2407,13 +2437,13 @@ class paradex extends \ccxt\async\paradex {
             return null;
         }
         $pkgType = $this->parse_to_int($this->sbe_read_uint($frameHex, 24, 1));
-        if (($pkgType !== 0) && ($pkgType !== 1)) {
+        if ((!in_array($pkgType, array(0, 0.0), true)) && (!in_array($pkgType, array(1, 1.0), true))) {
             return null;
         }
         $levels = array();
-        $sides = array( 'BUY', 'SELL' );
+        $sides = array('BUY', 'SELL');
         $frameEnd = $this->parse_to_int($frameLength);
-        $position = $this->parse_to_int($this->sum($blockLength, 8));
+        $position = $this->parse_to_int(($blockLength + 8));
         for ($i = 0; $i < count($sides); $i++) {
             if ($position + 4 > $frameEnd) {
                 return null;
@@ -2421,7 +2451,7 @@ class paradex extends \ccxt\async\paradex {
             $entryLength = $this->parse_to_int($this->sbe_read_uint($frameHex, $position, 2));
             $numInGroup = $this->parse_to_int($this->sbe_read_uint($frameHex, $position + 2, 2));
             $position = $position + 4;
-            $groupEnd = $this->parse_to_int($this->sum($position, $numInGroup * $entryLength));
+            $groupEnd = $this->parse_to_int(($position + ($numInGroup * $entryLength)));
             if (($entryLength < 16) || ($groupEnd > $frameEnd)) {
                 return null;
             }
@@ -2431,7 +2461,7 @@ class paradex extends \ccxt\async\paradex {
                     'price' => $this->sbe_read_decimal($frameHex, $position),
                     'size' => $this->sbe_read_decimal($frameHex, $position + 8),
                 );
-                $position = $this->parse_to_int($this->sum($position, $entryLength));
+                $position = $this->parse_to_int(($position + $entryLength));
             }
         }
         $strings = $this->sbe_read_var_strings($frameHex, $position, 1, $frameLength);
@@ -2439,12 +2469,13 @@ class paradex extends \ccxt\async\paradex {
         if ($stringsLength < 1) {
             return null;
         }
-        $isSnapshot = ($pkgType === 0);
+        $isSnapshot = (in_array($pkgType, array(0, 0.0), true));
+        $updateType = ($isSnapshot) ? 's' : 'd';
         $result = array(
             'seq_no' => $this->sbe_read_int64($frameHex, 16),
             'market' => $this->safe_string($strings, 0),
             'last_updated_at' => $this->sbe_read_timestamp($frameHex, 8),
-            'update_type' => ($isSnapshot) ? 's' : 'd',
+            'update_type' => $updateType,
             'inserts' => array(),
             // a delta does not tell an insert from an update, a removal is a size of 0 among them
             'updates' => array(),
@@ -2471,7 +2502,7 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 96) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 1, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 1, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 1) {
             return null;
@@ -2480,7 +2511,7 @@ class paradex extends \ccxt\async\paradex {
         // decimals are decoded, like one still in flight after its market left the scoped filter
         $marketId = $this->safe_string($strings, 0, '');
         $subscribeHash = 'markets_summary.' . $marketId;
-        if (!(is_array($client->subscriptions) && array_key_exists('markets_summary' ?? '', $client->subscriptions)) && !(is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions))) {
+        if (!(is_array($client->subscriptions) && array_key_exists('markets_summary', $client->subscriptions)) && !(is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions))) {
             return null;
         }
         // appended in 1:3: null outside the pre-expiry settlement window and for undated markets
@@ -2516,7 +2547,7 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 58) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 1, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 1, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 1) {
             return null;
@@ -2545,17 +2576,51 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 126) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 4, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 4, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 4) {
             return null;
         }
-        $statuses = array( '1' => 'NEW', '2' => 'UNTRIGGERED', '3' => 'OPEN', '4' => 'CLOSED' );
-        $sides = array( '1' => 'BUY', '2' => 'SELL' );
-        $orderTypes = array( '1' => 'LIMIT', '2' => 'MARKET', '3' => 'STOP_LIMIT', '4' => 'STOP_MARKET', '5' => 'TAKE_PROFIT_LIMIT', '6' => 'TAKE_PROFIT_MARKET', '7' => 'STOP_LOSS_LIMIT', '8' => 'STOP_LOSS_MARKET' );
-        $timeInForces = array( '1' => 'GTC', '2' => 'IOC', '3' => 'POST_ONLY', '4' => 'RPI' );
-        $stpModes = array( '0' => 'NONE', '1' => 'EXPIRE_MAKER', '2' => 'EXPIRE_TAKER', '3' => 'EXPIRE_BOTH' );
-        $flags = $this->sbe_read_flags($frameHex, 133, array( 'REDUCE_ONLY', 'STOP_CONDITION_BELOW_TRIGGER', 'STOP_CONDITION_ABOVE_TRIGGER', 'INTERACTIVE', 'TARGET_STRATEGY_VWAP', 'MMP' ));
+        $statuses = array(
+            '1' => 'NEW',
+            '2' => 'UNTRIGGERED',
+            '3' => 'OPEN',
+            '4' => 'CLOSED',
+        );
+        $sides = array(
+            '1' => 'BUY',
+            '2' => 'SELL',
+        );
+        $orderTypes = array(
+            '1' => 'LIMIT',
+            '2' => 'MARKET',
+            '3' => 'STOP_LIMIT',
+            '4' => 'STOP_MARKET',
+            '5' => 'TAKE_PROFIT_LIMIT',
+            '6' => 'TAKE_PROFIT_MARKET',
+            '7' => 'STOP_LOSS_LIMIT',
+            '8' => 'STOP_LOSS_MARKET',
+        );
+        $timeInForces = array(
+            '1' => 'GTC',
+            '2' => 'IOC',
+            '3' => 'POST_ONLY',
+            '4' => 'RPI',
+        );
+        $stpModes = array(
+            '0' => 'NONE',
+            '1' => 'EXPIRE_MAKER',
+            '2' => 'EXPIRE_TAKER',
+            '3' => 'EXPIRE_BOTH',
+        );
+        $flags = $this->sbe_read_flags($frameHex, 133, array(
+            'REDUCE_ONLY',
+            'STOP_CONDITION_BELOW_TRIGGER',
+            'STOP_CONDITION_ABOVE_TRIGGER',
+            'INTERACTIVE',
+            'TARGET_STRATEGY_VWAP',
+            'MMP',
+        ));
         $order = array(
             'account' => $this->sbe_read_address($frameHex, 84),
             'avg_fill_price' => $this->sbe_read_decimal($frameHex, 60),
@@ -2594,7 +2659,7 @@ class paradex extends \ccxt\async\paradex {
         for ($i = 0; $i < count($names); $i++) {
             $bit = $this->parse_to_int(fmod($bits, 2));
             $name = $this->safe_string($names, $i, '');
-            if (($bit === 1) && ($name !== '')) {
+            if ((in_array($bit, array(1, 1.0), true)) && ($name !== '')) {
                 $flags[] = $name;
             }
             $bits = $this->parse_to_int($bits / 2);
@@ -2615,14 +2680,27 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 107) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 6, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 6, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 5) {
             return null;
         }
-        $fillTypes = array( '1' => 'FILL', '2' => 'LIQUIDATION', '3' => 'UNWIND_TRANSFER', '4' => 'SETTLE_MARKET', '5' => 'RPI', '6' => 'BLOCK_TRADE' );
-        $sides = array( '1' => 'BUY', '2' => 'SELL' );
-        $liquidities = array( '1' => 'MAKER', '2' => 'TAKER' );
+        $fillTypes = array(
+            '1' => 'FILL',
+            '2' => 'LIQUIDATION',
+            '3' => 'UNWIND_TRANSFER',
+            '4' => 'SETTLE_MARKET',
+            '5' => 'RPI',
+            '6' => 'BLOCK_TRADE',
+        );
+        $sides = array(
+            '1' => 'BUY',
+            '2' => 'SELL',
+        );
+        $liquidities = array(
+            '1' => 'MAKER',
+            '2' => 'TAKER',
+        );
         $fill = array(
             'account' => $this->sbe_read_address($frameHex, 67),
             'client_id' => $this->safe_string($strings, 2),
@@ -2643,7 +2721,16 @@ class paradex extends \ccxt\async\paradex {
         );
         if ($blockSize >= 116) {
             // lowercase, as the JSON feed spells fill flags
-            $fill['flags'] = $this->sbe_read_flags($frameHex, 115, array( 'interactive', 'rpi', 'fastfill', '', '', '', '', 'unknown' ));
+            $fill['flags'] = $this->sbe_read_flags($frameHex, 115, array(
+                'interactive',
+                'rpi',
+                'fastfill',
+                '',
+                '',
+                '',
+                '',
+                'unknown',
+            ));
             $fill['orderbook_seq_no'] = $this->sbe_read_int64($frameHex, 116);
         }
         return $fill;
@@ -2663,13 +2750,19 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 154) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 2, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 2, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 1) {
             return null;
         }
-        $sides = array( '1' => 'LONG', '2' => 'SHORT' );
-        $statuses = array( '1' => 'OPEN', '2' => 'CLOSED' );
+        $sides = array(
+            '1' => 'LONG',
+            '2' => 'SHORT',
+        );
+        $statuses = array(
+            '1' => 'OPEN',
+            '2' => 'CLOSED',
+        );
         $side = $this->sbe_read_enum($frameHex, 24, $sides);
         $account = $this->sbe_read_address($frameHex, 89);
         // the frame carries the size unsigned, the JSON channel signs it negative for a short
@@ -2714,12 +2807,15 @@ class paradex extends \ccxt\async\paradex {
         if ($blockSize < 113) {
             return null;
         }
-        $strings = $this->sbe_read_var_strings($frameHex, $this->sum($blockLength, 8), 1, $frameLength);
+        $strings = $this->sbe_read_var_strings($frameHex, ($blockLength + 8), 1, $frameLength);
         $stringsLength = count($strings);
         if ($stringsLength < 1) {
             return null;
         }
-        $statuses = array( '1' => 'ACTIVE', '2' => 'LIQUIDATION' );
+        $statuses = array(
+            '1' => 'ACTIVE',
+            '2' => 'LIQUIDATION',
+        );
         $account = array(
             'account' => $this->sbe_read_address($frameHex, 80),
             'account_value' => $this->sbe_read_decimal($frameHex, 56),
@@ -2775,7 +2871,8 @@ class paradex extends \ccxt\async\paradex {
             $requestId = $this->safe_string($message, 'id');
             $handled = false;
             if ($requestId !== null) {
-                $subscribeHashes = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+                $subscriptionsByHash = $client->subscriptions;
+                $subscribeHashes = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
                 for ($i = 0; $i < count($subscribeHashes); $i++) {
                     $subscribeHash = $subscribeHashes[$i];
                     $subscription = $this->safe_dict($client->subscriptions, $subscribeHash);
@@ -2783,7 +2880,7 @@ class paradex extends \ccxt\async\paradex {
                         $handled = true;
                         unset($client->subscriptions[$subscribeHash]);
                         // watchMultiple subscribes per message hash, so the subscribe hash is what its watcher waits on
-                        $messageHashes = $this->safe_list($subscription, 'messageHashes', array( $subscribeHash ));
+                        $messageHashes = $this->safe_list($subscription, 'messageHashes', array($subscribeHash));
                         for ($j = 0; $j < count($messageHashes); $j++) {
                             $client->reject($e, $messageHashes[$j]);
                         }
@@ -2793,7 +2890,7 @@ class paradex extends \ccxt\async\paradex {
             if (!$handled) {
                 // not a reply to a known request, every watcher on the connection gets the error,
                 // and the next private watch authenticates again instead of waiting on a rejected future
-                if (is_array($client->subscriptions) && array_key_exists('authenticated' ?? '', $client->subscriptions)) {
+                if (is_array($client->subscriptions) && array_key_exists('authenticated', $client->subscriptions)) {
                     unset($client->subscriptions['authenticated']);
                 }
                 $client->reject($e);
@@ -2802,14 +2899,14 @@ class paradex extends \ccxt\async\paradex {
         return false;
     }
 
-    public function handle_binary_message(Client $client, mixed $message) {
+    public function handle_binary_message(Client $client, mixed $message): void {
         $parsedMessage = $this->parse_sbe_message($client, $message);
-        if (is_array($parsedMessage) && array_key_exists('params' ?? '', $parsedMessage)) {
+        if (is_array($parsedMessage) && array_key_exists('params', $parsedMessage)) {
             $this->handle_stream_message($client, $parsedMessage);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         // error replies are JSON text frames only, the binary frames never carry one
         if ($this->handle_error_message($client, $message) !== true) {
             return;
@@ -2817,7 +2914,7 @@ class paradex extends \ccxt\async\paradex {
         $this->handle_stream_message($client, $message);
     }
 
-    public function handle_stream_message(Client $client, array $message) {
+    public function handle_stream_message(Client $client, array $message): void {
         //
         // auth response
         //
@@ -2854,7 +2951,7 @@ class paradex extends \ccxt\async\paradex {
         $data = $this->safe_dict($message, 'params');
         if ($data !== null) {
             $channel = $this->safe_string($data, 'channel');
-            $parts = explode('.', $channel);
+            $parts = explode('.', ($channel));
             $name = $this->safe_string($parts, 0);
             $methods = array(
                 'trades' => array($this, 'handle_trade'),
@@ -2867,8 +2964,8 @@ class paradex extends \ccxt\async\paradex {
                 'positions' => array($this, 'handle_positions'),
                 'account' => array($this, 'handle_balance'),
             );
-            $method = $this->safe_value($methods, $name);
-            if ($method !== null) {
+            if (($name !== null) && (is_array($methods) && array_key_exists($name ?? '', $methods))) {
+                $method = $methods[$name];
                 $method($client, $message);
             }
         }

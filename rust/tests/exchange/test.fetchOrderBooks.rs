@@ -8,24 +8,19 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchOrderBooks(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchOrderBooks".into());
-    let mut symbols: Value = exchange.symbols();
-    assert!((symbols != Value::Null));
-    let symbol: Option<String> = symbols.as_array().and_then(|__arr| __arr.get(0)).and_then(Value::as_str).map(str::to_owned);
-    let orderBooks: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::from(vec![symbol.map(Value::from).unwrap_or(Value::Null)])]).await;
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), orderBooks.clone()]);
-    let orderBookKeys: Value = Value::Array(orderBooks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    assert!(Value::Int(orderBookKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (orderBookKeys.len() as i64) } {
-        let symbolInner: Value = orderBookKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&orderBooks, &symbolInner, &[]), symbolInner.clone());
-    }
+pub async fn testFetchOrderBooks(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchOrderBooks";
+    let symbols = exchange.symbols();
+    assert!(!matches!(&symbols, Value::Null));
+    let symbol = symbols.read(&Value::Int(0i64));
+    let orderBooks = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::Array(vec![symbol])]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[Value::from(method), orderBooks.clone()]);
+    let orderBookKeys = std::sync::Arc::new(orderBooks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    assert!(((orderBookKeys.len() as i64) > 0i64));
+    for i in 0i64..(orderBookKeys.len() as i64) {
+        let symbolInner = orderBookKeys.get(i as usize).and_then(Value::as_str);
+        { let __v0 = exchange.safe_value(&orderBooks, symbolInner, &[]); testOrderBook(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbolInner) };
     }
     return Value::Bool(true);
-
-    Value::Null
 }

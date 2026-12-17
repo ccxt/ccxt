@@ -13,9 +13,9 @@ class blofin extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'blofin',
             'name' => 'BloFin',
-            'countries' => array( 'MH' ), // Marshall Islands
+            'countries' => array('MH'),
             'version' => 'v1',
-            'rateLimit' => 200, // 1500 requests per 5 minutes per IP is the binding budget => 200ms per request (500/min allows 120ms, but 1500/5min does not)
+            'rateLimit' => 200,
             'pro' => true,
             'has' => array(
                 'CORS' => null,
@@ -170,128 +170,336 @@ class blofin extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'market/instruments' => array( 'cost' => 1 ),
-                        'market/instruments-history' => array( 'cost' => 1 ),
-                        'market/tickers' => array( 'cost' => 1 ),
-                        'market/books' => array( 'cost' => 1 ),
-                        'market/trades' => array( 'cost' => 1 ),
-                        'market/mark-price' => array( 'cost' => 1 ),
-                        'market/funding-rate' => array( 'cost' => 1 ),
-                        'market/funding-rate-history' => array( 'cost' => 1 ),
-                        'market/candles' => array( 'cost' => 1 ),
-                        'market/index-candles' => array( 'cost' => 1 ),
-                        'market/mark-price-candles' => array( 'cost' => 1 ),
-                        'market/position-tiers' => array( 'cost' => 1 ),
+                        'market/instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'market/instruments-history' => array(
+                            'cost' => 1,
+                        ),
+                        'market/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'market/books' => array(
+                            'cost' => 1,
+                        ),
+                        'market/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'market/mark-price' => array(
+                            'cost' => 1,
+                        ),
+                        'market/funding-rate' => array(
+                            'cost' => 1,
+                        ),
+                        'market/funding-rate-history' => array(
+                            'cost' => 1,
+                        ),
+                        'market/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'market/index-candles' => array(
+                            'cost' => 1,
+                        ),
+                        'market/mark-price-candles' => array(
+                            'cost' => 1,
+                        ),
+                        'market/position-tiers' => array(
+                            'cost' => 1,
+                        ),
                         // spot
-                        'spot/market/instruments' => array( 'cost' => 1 ),
-                        'spot/market/tickers' => array( 'cost' => 1 ),
-                        'spot/market/books' => array( 'cost' => 1 ),
-                        'spot/market/trades' => array( 'cost' => 1 ),
-                        'spot/market/candles' => array( 'cost' => 1 ),
+                        'spot/market/instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/market/tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/market/books' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/market/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'spot/market/candles' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
                         // account
-                        'asset/balances' => array( 'cost' => 1 ),
-                        'asset/bills' => array( 'cost' => 1 ),
-                        'asset/withdrawal-history' => array( 'cost' => 1 ),
-                        'asset/deposit-history' => array( 'cost' => 1 ),
-                        'asset/deposit-address' => array( 'cost' => 1 ),
-                        'account/config' => array( 'cost' => 1 ),
-                        'asset/currencies' => array( 'cost' => 1 ),
+                        'asset/balances' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/bills' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/withdrawal-history' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/deposit-history' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/deposit-address' => array(
+                            'cost' => 1,
+                        ),
+                        'account/config' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/currencies' => array(
+                            'cost' => 1,
+                        ),
                         // trading
-                        'account/balance' => array( 'cost' => 1 ),
-                        'account/positions' => array( 'cost' => 1 ),
-                        'account/positions-history' => array( 'cost' => 1 ),
-                        'account/funding-fees' => array( 'cost' => 1 ),
-                        'account/margin-mode' => array( 'cost' => 1 ),
-                        'account/position-mode' => array( 'cost' => 1 ),
-                        'account/leverage-info' => array( 'cost' => 1 ),
-                        'account/batch-leverage-info' => array( 'cost' => 1 ),
-                        'trade/orders-pending' => array( 'cost' => 1.67 ),
-                        'trade/order-detail' => array( 'cost' => 1.67 ),
-                        'trade/orders-tpsl-pending' => array( 'cost' => 1.67 ),
-                        'trade/order-tpsl-detail' => array( 'cost' => 1.67 ),
-                        'trade/orders-algo-pending' => array( 'cost' => 1.67 ),
-                        'trade/orders-history' => array( 'cost' => 1.67 ),
-                        'trade/orders-tpsl-history' => array( 'cost' => 1.67 ),
-                        'trade/orders-algo-history' => array( 'cost' => 1.67 ), // todo new
-                        'trade/fills-history' => array( 'cost' => 1.67 ),
-                        'trade/order/price-range' => array( 'cost' => 1.67 ),
+                        'account/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'account/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'account/positions-history' => array(
+                            'cost' => 1,
+                        ),
+                        'account/funding-fees' => array(
+                            'cost' => 1,
+                        ),
+                        'account/margin-mode' => array(
+                            'cost' => 1,
+                        ),
+                        'account/position-mode' => array(
+                            'cost' => 1,
+                        ),
+                        'account/leverage-info' => array(
+                            'cost' => 1,
+                        ),
+                        'account/batch-leverage-info' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders-pending' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/order-detail' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/orders-tpsl-pending' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/order-tpsl-detail' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/orders-algo-pending' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/orders-history' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/orders-tpsl-history' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/orders-algo-history' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/fills-history' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/order/price-range' => array(
+                            'cost' => 1.67,
+                        ),
                         // affiliate
-                        'affiliate/basic' => array( 'cost' => 1 ),
-                        'affiliate/referral-code' => array( 'cost' => 1 ),
-                        'affiliate/invitees' => array( 'cost' => 1 ),
-                        'affiliate/sub-invitees' => array( 'cost' => 1 ),
-                        'affiliate/sub-affiliates' => array( 'cost' => 1 ),
-                        'affiliate/invitees/daily/info' => array( 'cost' => 1 ),
+                        'affiliate/basic' => array(
+                            'cost' => 1,
+                        ),
+                        'affiliate/referral-code' => array(
+                            'cost' => 1,
+                        ),
+                        'affiliate/invitees' => array(
+                            'cost' => 1,
+                        ),
+                        'affiliate/sub-invitees' => array(
+                            'cost' => 1,
+                        ),
+                        'affiliate/sub-affiliates' => array(
+                            'cost' => 1,
+                        ),
+                        'affiliate/invitees/daily/info' => array(
+                            'cost' => 1,
+                        ),
                         // copy trading
-                        'copytrading/instruments' => array( 'cost' => 1 ),
-                        'copytrading/config' => array( 'cost' => 1 ),
-                        'copytrading/account/balance' => array( 'cost' => 1 ),
-                        'copytrading/account/positions-by-order' => array( 'cost' => 1 ),
-                        'copytrading/account/positions-details-by-order' => array( 'cost' => 1 ),
-                        'copytrading/account/positions-by-contract' => array( 'cost' => 1 ),
-                        'copytrading/account/position-mode' => array( 'cost' => 1 ),
-                        'copytrading/account/leverage-info' => array( 'cost' => 1 ),
-                        'copytrading/trade/orders-pending' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/pending-tpsl-by-contract' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/position-history-by-order' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/orders-history' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/pending-tpsl-by-order' => array( 'cost' => 1.67 ),
+                        'copytrading/instruments' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/config' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/account/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/account/positions-by-order' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/account/positions-details-by-order' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/account/positions-by-contract' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/account/position-mode' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/account/leverage-info' => array(
+                            'cost' => 1,
+                        ),
+                        'copytrading/trade/orders-pending' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/pending-tpsl-by-contract' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/position-history-by-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/orders-history' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/pending-tpsl-by-order' => array(
+                            'cost' => 1.67,
+                        ),
                         // user
-                        'user/query-apikey' => array( 'cost' => 1 ),
+                        'user/query-apikey' => array(
+                            'cost' => 1,
+                        ),
                         // tax
-                        'spot/trade/fills-history' => array( 'cost' => 1 ),
+                        'spot/trade/fills-history' => array(
+                            'cost' => 1,
+                        ),
                         // spot
-                        'spot/trade/orders-pending' => array( 'cost' => 1.67 ),
-                        'spot/trade/order-detail' => array( 'cost' => 1.67 ),
-                        'spot/trade/orders-algo-pending' => array( 'cost' => 1.67 ),
-                        'spot/trade/orders-history' => array( 'cost' => 1.67 ),
-                        'spot/trade/orders-algo-history' => array( 'cost' => 1.67 ),
-                        'spot/trade/order/price-range' => array( 'cost' => 1.67 ),
+                        'spot/trade/orders-pending' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/order-detail' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/orders-algo-pending' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/orders-history' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/orders-algo-history' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/order/price-range' => array(
+                            'cost' => 1.67,
+                        ),
                     ),
                     'post' => array(
                         // account
-                        'asset/transfer' => array( 'cost' => 1 ),
-                        'asset/demo-apply-money' => array( 'cost' => 1 ),
-                        'asset/withdrawal-apply' => array( 'cost' => 1 ),
+                        'asset/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/demo-apply-money' => array(
+                            'cost' => 1,
+                        ),
+                        'asset/withdrawal-apply' => array(
+                            'cost' => 1,
+                        ),
                         // trading
-                        'account/set-margin-mode' => array( 'cost' => 1.67 ),
-                        'account/set-position-mode' => array( 'cost' => 1.67 ),
-                        'account/set-leverage' => array( 'cost' => 1.67 ),
-                        'trade/order' => array( 'cost' => 1.67 ),
-                        'trade/batch-orders' => array( 'cost' => 1.67 ),
-                        'trade/order-tpsl' => array( 'cost' => 1.67 ),
-                        'trade/order-algo' => array( 'cost' => 1.67 ),
-                        'trade/cancel-order' => array( 'cost' => 1.67 ),
-                        'trade/cancel-batch-orders' => array( 'cost' => 1.67 ),
-                        'trade/cancel-tpsl' => array( 'cost' => 1.67 ),
-                        'trade/cancel-algo' => array( 'cost' => 1.67 ),
-                        'trade/amend-order' => array( 'cost' => 1.67 ),
-                        'trade/amend-batch-orders' => array( 'cost' => 1.67 ),
-                        'trade/amend-tpsl' => array( 'cost' => 1.67 ),
-                        'trade/amend-algo' => array( 'cost' => 1.67 ),
-                        'trade/close-position' => array( 'cost' => 1.67 ),
+                        'account/set-margin-mode' => array(
+                            'cost' => 1.67,
+                        ),
+                        'account/set-position-mode' => array(
+                            'cost' => 1.67,
+                        ),
+                        'account/set-leverage' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/batch-orders' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/order-tpsl' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/order-algo' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/cancel-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/cancel-batch-orders' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/cancel-tpsl' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/cancel-algo' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/amend-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/amend-batch-orders' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/amend-tpsl' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/amend-algo' => array(
+                            'cost' => 1.67,
+                        ),
+                        'trade/close-position' => array(
+                            'cost' => 1.67,
+                        ),
                         // spot
-                        'spot/trade/order' => array( 'cost' => 1.67 ),
-                        'spot/trade/batch-orders' => array( 'cost' => 1.67 ),
-                        'spot/trade/order-algo' => array( 'cost' => 1.67 ),
-                        'spot/trade/cancel-order' => array( 'cost' => 1.67 ),
-                        'spot/trade/cancel-batch-orders' => array( 'cost' => 1.67 ),
-                        'spot/trade/cancel-algo' => array( 'cost' => 1.67 ),
+                        'spot/trade/order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/batch-orders' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/order-algo' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/cancel-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/cancel-batch-orders' => array(
+                            'cost' => 1.67,
+                        ),
+                        'spot/trade/cancel-algo' => array(
+                            'cost' => 1.67,
+                        ),
                         // copy trading
-                        'copytrading/account/set-position-mode' => array( 'cost' => 1.67 ),
-                        'copytrading/account/set-leverage' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/place-order' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/cancel-order' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/place-tpsl-by-contract' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/cancel-tpsl-by-contract' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/place-tpsl-by-order' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/cancel-tpsl-by-order' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/close-position-by-order' => array( 'cost' => 1.67 ),
-                        'copytrading/trade/close-position-by-contract' => array( 'cost' => 1.67 ),
+                        'copytrading/account/set-position-mode' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/account/set-leverage' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/place-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/cancel-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/place-tpsl-by-contract' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/cancel-tpsl-by-contract' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/place-tpsl-by-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/cancel-tpsl-by-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/close-position-by-order' => array(
+                            'cost' => 1.67,
+                        ),
+                        'copytrading/trade/close-position-by-contract' => array(
+                            'cost' => 1.67,
+                        ),
                     ),
                 ),
             ),
@@ -381,7 +589,7 @@ class blofin extends Exchange {
                     'extends' => 'default',
                     'createOrder' => array(
                         'marginMode' => true,
-                        'triggerPrice' => false, // todo
+                        'triggerPrice' => false,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
                         'stopLossPrice' => true,
@@ -408,96 +616,96 @@ class blofin extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '400' => '\\ccxt\\BadRequest', // Body can not be empty
-                    '401' => '\\ccxt\\AuthenticationError',  // Invalid signature
-                    '500' => '\\ccxt\\ExchangeError',  // Internal Server Error
-                    '404' => '\\ccxt\\BadRequest',  // not found
-                    '405' => '\\ccxt\\BadRequest',  // Method Not Allowed
-                    '406' => '\\ccxt\\BadRequest',  // Not Acceptable
-                    '429' => '\\ccxt\\RateLimitExceeded',  // Too Many Requests
-                    '152001' => '\\ccxt\\BadRequest',  // Parameter {} cannot be empty - verified live 2026-09-14 (withdrawal-apply without addrType)
-                    '152002' => '\\ccxt\\BadRequest',  // Parameter {} error - verified live 2026-09-14 (short-form chain id in withdrawal-apply; NOTE the live message omits the field name)
-                    '152003' => '\\ccxt\\BadRequest',  // Either parameter {} or {} is required
-                    '152004' => '\\ccxt\\BadRequest',  // JSON syntax error
-                    '152005' => '\\ccxt\\BadRequest',  // Parameter error: wrong or empty
-                    '152006' => '\\ccxt\\InvalidOrder',  // Batch orders can be placed for up to 20 at once
-                    '152007' => '\\ccxt\\InvalidOrder',  // Batch orders can only be placed with the same instId and marginMode
-                    '152008' => '\\ccxt\\InvalidOrder',  // Only the same field is allowed for bulk cancellation of orders, orderId is preferred
-                    '152009' => '\\ccxt\\InvalidOrder',  // {} must be a combination of numbers, letters, or underscores, and the maximum length of characters is 32
-                    '150003' => '\\ccxt\\InvalidOrder',  // clientId already exist
-                    '150004' => '\\ccxt\\InvalidOrder',  // Insufficient balance. please adjust the amount and try again
-                    '542' => '\\ccxt\\InvalidOrder',  // Exceeded the maximum order size limit
-                    '102002' => '\\ccxt\\InvalidOrder',  // Duplicate customized order ID
-                    '102005' => '\\ccxt\\InvalidOrder',  // Position had been closed
-                    '102014' => '\\ccxt\\InvalidOrder',  // Limit order exceeds maximum order size limit
-                    '102015' => '\\ccxt\\InvalidOrder',  // Market order exceeds maximum order size limit
-                    '102022' => '\\ccxt\\InvalidOrder',  // Failed to place order. You don’t have any positions of this contract. Turn off Reduce-only to continue.
-                    '102037' => '\\ccxt\\InvalidOrder',  // TP trigger price should be higher than the latest trading price
-                    '102038' => '\\ccxt\\InvalidOrder',  // SL trigger price should be lower than the latest trading price
-                    '102039' => '\\ccxt\\InvalidOrder',  // TP trigger price should be lower than the latest trading price
-                    '102040' => '\\ccxt\\InvalidOrder',  // SL trigger price should be higher than the latest trading price
-                    '102047' => '\\ccxt\\InvalidOrder',  // Stop loss trigger price should be higher than the order price
-                    '102048' => '\\ccxt\\InvalidOrder',  // stop loss trigger price must be higher than the best bid price
-                    '102049' => '\\ccxt\\InvalidOrder',  // Take profit trigger price should be lower than the order price
-                    '102050' => '\\ccxt\\InvalidOrder',  // stop loss trigger price must be lower than the best ask price
-                    '102051' => '\\ccxt\\InvalidOrder',  // stop loss trigger price should be lower than the order price
-                    '102052' => '\\ccxt\\InvalidOrder',  // take profit trigger price should be higher than the order price
-                    '102053' => '\\ccxt\\InvalidOrder',  // take profit trigger price should be lower than the best bid price
-                    '102054' => '\\ccxt\\InvalidOrder',  // take profit trigger price should be higher than the best ask price
-                    '102055' => '\\ccxt\\InvalidOrder',  // stop loss trigger price should be lower than the best ask price
-                    '102064' => '\\ccxt\\BadRequest',  // Buy price is not within the price limit (Minimum: 310.40; Maximum:1,629.40)
-                    '102065' => '\\ccxt\\BadRequest',  // Sell price is not within the price limit
-                    '102068' => '\\ccxt\\BadRequest',  // Cancel failed as the order has been filled, triggered, canceled or does not exist
-                    '103013' => '\\ccxt\\ExchangeError',  // Internal error; unable to process your request. Please try again.
-                    '102067' => '\\ccxt\\OrderNotFound',  // Order modification failed as the order has been filled, triggered, canceled or does not exist.
-                    '102089' => '\\ccxt\\BadRequest',  // Position mode mismatch
-                    '102148' => '\\ccxt\\DuplicateOrderId',  // Duplicate requestId, request ignored.
-                    '103003' => '\\ccxt\\InsufficientFunds',  // Order failed. Insufficient USDT margin in account
-                    '110006' => '\\ccxt\\InvalidOrder',  // You have pending cross orders. Please cancel them before adjusting your leverage.
-                    '110019' => '\\ccxt\\InvalidOrder',  // Setting failed. Cancel any open orders, and close positions first.
-                    '148082' => '\\ccxt\\BadRequest',  // Callback percentage range 0.1% - 100%
-                    '148083' => '\\ccxt\\BadRequest',  // Callback constant range
-                    '152011' => '\\ccxt\\PermissionDenied',  // Transaction API Key does not support brokerId
-                    '152012' => '\\ccxt\\BadRequest',  // BrokerId is required
-                    '152013' => '\\ccxt\\PermissionDenied',  // Unmatched brokerId, please check your API key's bound broker
-                    '152014' => '\\ccxt\\BadRequest',  // Instrument ID does not exist
-                    '152015' => '\\ccxt\\BadRequest',  // Number of instId values exceeds the maximum limit of 20
-                    '152020' => '\\ccxt\\InvalidAddress',  // Address binding not found.
-                    '152022' => '\\ccxt\\BadRequest',  // Current network is not available.
-                    '152023' => '\\ccxt\\PermissionDenied',  // This address is still within the 24-hour withdrawal lock period.
-                    '152024' => '\\ccxt\\PermissionDenied',  // Your account now can only withdraw to whitelist addresses.
-                    '152025' => '\\ccxt\\PermissionDenied',  // Deposits not supported yet, contact customer support for details.
-                    '152026' => '\\ccxt\\BadRequest',  // Amount precision error.
-                    '152027' => '\\ccxt\\BadRequest',  // The withdrawal must exceed the minimum limit.
-                    '152028' => '\\ccxt\\InsufficientFunds',  // Insufficient balance.
-                    '152029' => '\\ccxt\\PermissionDenied',  // The maximum daily withdrawal amount has been reached.
-                    '152030' => '\\ccxt\\DuplicateOrderId',  // Duplicated clientId.
-                    '152031' => '\\ccxt\\InvalidAddress',  // This address is not marked as verification-free. - verified live 2026-09-14 (account-policy rejection, address must carry the verification-free flag for api withdrawals)
-                    '152032' => '\\ccxt\\PermissionDenied',  // Quick withdrawal daily limit exceeded. Please complete 2FA verification.
-                    '152401' => '\\ccxt\\AuthenticationError',  // Access key does not exist
-                    '152402' => '\\ccxt\\AuthenticationError',  // Access key has expired
-                    '152404' => '\\ccxt\\PermissionDenied',  // This operation is not supported, Please check the requestPath or API key permissions. - verified live 2026-09-14 (api key without the withdrawal permission)
-                    '152405' => '\\ccxt\\InvalidNonce',  // Timestamp in header or signature has expired, need to be within 60s
-                    '152406' => '\\ccxt\\PermissionDenied',  // Your IP is not included in your API key's IP whitelist
-                    '152407' => '\\ccxt\\InvalidNonce',  // Repeated nonce, Reusing within 60 seconds is not allowed.
-                    '152408' => '\\ccxt\\AuthenticationError',  // Passphrase error
-                    '152409' => '\\ccxt\\AuthenticationError',  // Signature verification failed
-                    '152410' => '\\ccxt\\InvalidNonce',  // The value of ACCESS-TIMESTAMP needs to be a millisecond timestamp
-                    '152420' => '\\ccxt\\DuplicateOrderId',  // Duplicate order in batch request
-                    '152421' => '\\ccxt\\DuplicateOrderId',  // requestId already exists, please try again later
-                    '152422' => '\\ccxt\\BadRequest',  // Exactly one of callbackRatio and callbackSpread must be provided
-                    '152423' => '\\ccxt\\InvalidOrder',  // New size cannot be less than filled size
-                    '152428' => '\\ccxt\\BadRequest',  // Invalid trigger price type
-                    '152429' => '\\ccxt\\BadRequest',  // Request expired, ttl exceeded
-                    'Order failed. Insufficient USDT margin in account' => '\\ccxt\\InsufficientFunds',  // Insufficient USDT margin in account
+                    '400' => '\\ccxt\\BadRequest',
+                    '401' => '\\ccxt\\AuthenticationError',
+                    '500' => '\\ccxt\\ExchangeError',
+                    '404' => '\\ccxt\\BadRequest',
+                    '405' => '\\ccxt\\BadRequest',
+                    '406' => '\\ccxt\\BadRequest',
+                    '429' => '\\ccxt\\RateLimitExceeded',
+                    '152001' => '\\ccxt\\BadRequest',
+                    '152002' => '\\ccxt\\BadRequest',
+                    '152003' => '\\ccxt\\BadRequest',
+                    '152004' => '\\ccxt\\BadRequest',
+                    '152005' => '\\ccxt\\BadRequest',
+                    '152006' => '\\ccxt\\InvalidOrder',
+                    '152007' => '\\ccxt\\InvalidOrder',
+                    '152008' => '\\ccxt\\InvalidOrder',
+                    '152009' => '\\ccxt\\InvalidOrder',
+                    '150003' => '\\ccxt\\InvalidOrder',
+                    '150004' => '\\ccxt\\InvalidOrder',
+                    '542' => '\\ccxt\\InvalidOrder',
+                    '102002' => '\\ccxt\\InvalidOrder',
+                    '102005' => '\\ccxt\\InvalidOrder',
+                    '102014' => '\\ccxt\\InvalidOrder',
+                    '102015' => '\\ccxt\\InvalidOrder',
+                    '102022' => '\\ccxt\\InvalidOrder',
+                    '102037' => '\\ccxt\\InvalidOrder',
+                    '102038' => '\\ccxt\\InvalidOrder',
+                    '102039' => '\\ccxt\\InvalidOrder',
+                    '102040' => '\\ccxt\\InvalidOrder',
+                    '102047' => '\\ccxt\\InvalidOrder',
+                    '102048' => '\\ccxt\\InvalidOrder',
+                    '102049' => '\\ccxt\\InvalidOrder',
+                    '102050' => '\\ccxt\\InvalidOrder',
+                    '102051' => '\\ccxt\\InvalidOrder',
+                    '102052' => '\\ccxt\\InvalidOrder',
+                    '102053' => '\\ccxt\\InvalidOrder',
+                    '102054' => '\\ccxt\\InvalidOrder',
+                    '102055' => '\\ccxt\\InvalidOrder',
+                    '102064' => '\\ccxt\\BadRequest',
+                    '102065' => '\\ccxt\\BadRequest',
+                    '102068' => '\\ccxt\\BadRequest',
+                    '103013' => '\\ccxt\\ExchangeError',
+                    '102067' => '\\ccxt\\OrderNotFound',
+                    '102089' => '\\ccxt\\BadRequest',
+                    '102148' => '\\ccxt\\DuplicateOrderId',
+                    '103003' => '\\ccxt\\InsufficientFunds',
+                    '110006' => '\\ccxt\\InvalidOrder',
+                    '110019' => '\\ccxt\\InvalidOrder',
+                    '148082' => '\\ccxt\\BadRequest',
+                    '148083' => '\\ccxt\\BadRequest',
+                    '152011' => '\\ccxt\\PermissionDenied',
+                    '152012' => '\\ccxt\\BadRequest',
+                    '152013' => '\\ccxt\\PermissionDenied',
+                    '152014' => '\\ccxt\\BadRequest',
+                    '152015' => '\\ccxt\\BadRequest',
+                    '152020' => '\\ccxt\\InvalidAddress',
+                    '152022' => '\\ccxt\\BadRequest',
+                    '152023' => '\\ccxt\\PermissionDenied',
+                    '152024' => '\\ccxt\\PermissionDenied',
+                    '152025' => '\\ccxt\\PermissionDenied',
+                    '152026' => '\\ccxt\\BadRequest',
+                    '152027' => '\\ccxt\\BadRequest',
+                    '152028' => '\\ccxt\\InsufficientFunds',
+                    '152029' => '\\ccxt\\PermissionDenied',
+                    '152030' => '\\ccxt\\DuplicateOrderId',
+                    '152031' => '\\ccxt\\InvalidAddress',
+                    '152032' => '\\ccxt\\PermissionDenied',
+                    '152401' => '\\ccxt\\AuthenticationError',
+                    '152402' => '\\ccxt\\AuthenticationError',
+                    '152404' => '\\ccxt\\PermissionDenied',
+                    '152405' => '\\ccxt\\InvalidNonce',
+                    '152406' => '\\ccxt\\PermissionDenied',
+                    '152407' => '\\ccxt\\InvalidNonce',
+                    '152408' => '\\ccxt\\AuthenticationError',
+                    '152409' => '\\ccxt\\AuthenticationError',
+                    '152410' => '\\ccxt\\InvalidNonce',
+                    '152420' => '\\ccxt\\DuplicateOrderId',
+                    '152421' => '\\ccxt\\DuplicateOrderId',
+                    '152422' => '\\ccxt\\BadRequest',
+                    '152423' => '\\ccxt\\InvalidOrder',
+                    '152428' => '\\ccxt\\BadRequest',
+                    '152429' => '\\ccxt\\BadRequest',
+                    'Order failed. Insufficient USDT margin in account' => '\\ccxt\\InsufficientFunds',
                 ),
                 'broad' => array(
-                    'Internal Server Error' => '\\ccxt\\ExchangeNotAvailable', // {"code":500,"data":{},"detailMsg":"","error_code":"500","error_message":"Internal Server Error","msg":"Internal Server Error"}
-                    'server error' => '\\ccxt\\ExchangeNotAvailable', // {"code":500,"data":{},"detailMsg":"","error_code":"500","error_message":"server error 1236805249","msg":"server error 1236805249"}
+                    'Internal Server Error' => '\\ccxt\\ExchangeNotAvailable',
+                    'server error' => '\\ccxt\\ExchangeNotAvailable',
                 ),
             ),
             'httpExceptions' => array(
-                '429' => '\\ccxt\\ExchangeNotAvailable', // https://github.com/ccxt/ccxt/issues/9612
+                '429' => '\\ccxt\\ExchangeNotAvailable',
             ),
             'precisionMode' => TICK_SIZE,
             'options' => array(
@@ -594,13 +802,13 @@ class blofin extends Exchange {
                     'method' => 'privatePostTradeCancelBatchOrders',
                 ),
                 'fetchClosedOrders' => array(
-                    'method' => 'privateGetTradeOrdersHistory', // privateGetTradeOrdersTpslHistory
+                    'method' => 'privateGetTradeOrdersHistory',
                 ),
                 'withdraw' => array(
                     // a funding password credential is required by the exchange for the
                     // withdraw call (not to be confused with the api password credential)
                     'password' => null,
-                    'pwd' => null, // password or pwd both work
+                    'pwd' => null,
                 ),
                 'exchangeType' => array(
                     'spot' => 'SPOT',
@@ -614,19 +822,19 @@ class blofin extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves $data on all markets for blofin
+         * retrieves data on all markets for blofin
          *
          * @see https://blofin.com/docs#get-instruments
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicGetMarketInstruments($params);
         $data = $this->safe_list($response, 'data', array());
         return $this->parse_markets($data);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'instId');
         $type = $this->safe_string_lower($market, 'instType');
         $spot = ($type === 'spot');
@@ -644,7 +852,7 @@ class blofin extends Exchange {
             return null;
         }
         $symbol = $base . '/' . $quote;
-        if ($swap) {
+        if ($swap && ($settle !== null)) {
             $symbol = $base . '/' . $quote . ':' . $settle;
         }
         $tickSize = $this->safe_string($market, 'tickSize');
@@ -664,6 +872,10 @@ class blofin extends Exchange {
         if ($contract) {
             $costLimits['max'] = null;
         }
+        $margin = $spot && Precise::string_gt($maxLeverage, '1');
+        $linear = $contract ? ($contractType === 'linear') : null;
+        $inverse = $contract ? ($contractType === 'inverse') : null;
+        $contractSize = $contract ? $this->safe_number($market, 'contractValue') : null;
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -676,16 +888,16 @@ class blofin extends Exchange {
             'type' => $type,
             'spot' => $spot,
             'option' => $option,
-            'margin' => ($spot && Precise::string_gt($maxLeverage, '1')),
+            'margin' => $margin,
             'swap' => $swap,
             'future' => $future,
             'active' => $isActive,
             'taker' => $taker,
             'maker' => $maker,
             'contract' => $contract,
-            'linear' => $contract ? ($contractType === 'linear') : null,
-            'inverse' => $contract ? ($contractType === 'inverse') : null,
-            'contractSize' => $contract ? $this->safe_number($market, 'contractValue') : null,
+            'linear' => $linear,
+            'inverse' => $inverse,
+            'contractSize' => $contractSize,
             'expiry' => null,
             'expiryDatetime' => null,
             'strike' => null,
@@ -716,14 +928,14 @@ class blofin extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other $data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://blofin.com/docs#get-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -788,7 +1000,7 @@ class blofin extends Exchange {
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'last');
         $open = $this->safe_string($ticker, 'open24h');
-        $spot = $this->safe_bool($marketResolved, 'spot', false);
+        $spot = $marketResolved['spot'];
         $linear = $this->safe_bool($marketResolved, 'linear', false);
         $quoteVolume = ($spot) ? $this->safe_string($ticker, 'volCurrency24h') : null;
         // vol24h is in contracts for swaps, volCurrency24h is in base currency
@@ -823,13 +1035,13 @@ class blofin extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://blofin.com/docs#get-tickers
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -846,14 +1058,14 @@ class blofin extends Exchange {
 
     public function fetch_mark_price(string $symbol, $params = array()): array {
         /**
-         * fetches mark price for the $market
+         * fetches mark price for the market
          *
          * @see https://docs.blofin.com/index.html#get-mark-price
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -870,13 +1082,13 @@ class blofin extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://blofin.com/docs#get-$tickers
+         * @see https://blofin.com/docs#get-tickers
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1001,15 +1213,15 @@ class blofin extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://blofin.com/docs#get-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1020,14 +1232,14 @@ class blofin extends Exchange {
         $request = array(
             'instId' => $market['id'],
         );
-        $response = null;
         if ($limit !== null) {
             $request['limit'] = $limit; // default 100
         }
         list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsNoPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades');
-        if ($method === 'publicGetMarketTrades') {
-            $response = $this->publicGetMarketTrades($this->extend($request, $paramsMethod));
+        if ($method !== 'publicGetMarketTrades') {
+            return $this->parse_trades(array(), $market, $since, $limit);
         }
+        $response = $this->publicGetMarketTrades($this->extend($request, $paramsMethod));
         $data = $this->safe_list($response, 'data', array());
         return $this->parse_trades($data, $market, $since, $limit);
     }
@@ -1058,17 +1270,17 @@ class blofin extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://blofin.com/docs#get-candlesticks
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1076,7 +1288,7 @@ class blofin extends Exchange {
         }
         $market = $this->market($symbol);
         $paginate = false;
-        $query = null;
+        $query = array();
         list($paginate, $query) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
             return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $query, 100);
@@ -1090,7 +1302,7 @@ class blofin extends Exchange {
         if ($since !== null) {
             $durationInMilliseconds = $this->parse_timeframe($timeframe) * 1000;
             $request['before'] = max($since - 1, 0);
-            $request['after'] = $this->sum($since, $durationInMilliseconds * $limitResolved);
+            $request['after'] = ($since + ($durationInMilliseconds * $limitResolved));
         }
         $until = $this->safe_integer($query, 'until');
         if ($until !== null) {
@@ -1104,17 +1316,17 @@ class blofin extends Exchange {
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical funding $rate prices
+         * fetches historical funding rate prices
          *
-         * @see https://blofin.com/docs#get-funding-$rate-history
+         * @see https://blofin.com/docs#get-funding-rate-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding $rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding $rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-$rate-history-structure funding $rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {int} [$params->until] $timestamp in ms of the latest funding $rate to fetch
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rate-history-structure funding $rate structures~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -1123,7 +1335,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $paginate = false;
-        $query = null;
+        $query = array();
         list($paginate, $query) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $query, 100);
@@ -1158,7 +1370,7 @@ class blofin extends Exchange {
             );
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($sorted, $market['symbol'], $since, $limit);
     }
 
     public function parse_funding_rate(?array $contract, ?array $market = null): array {
@@ -1211,15 +1423,15 @@ class blofin extends Exchange {
          *
          * @see https://blofin.com/docs#get-funding-rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new ExchangeError($this->id . ' fetchFundingRate() is only valid for swap markets');
         }
         $request = array(
@@ -1284,14 +1496,15 @@ class blofin extends Exchange {
         //     }
         // }
         //
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $data = $this->safe_dict($response, 'data', array());
         $timestamp = $this->safe_integer($data, 'ts');
         $details = $this->safe_list($data, 'details', array());
         for ($i = 0; $i < count($details); $i++) {
             $balance = $this->safe_dict($details, $i);
-            $currencyId = $this->safe_string($balance, 'currency');
-            $code = $this->safe_currency_code($currencyId);
+            $code = $this->safe_currency_code($this->safe_string($balance, 'currency'));
             $account = $this->account();
             // it may be incorrect to use total, free and used for swap accounts
             $eq = $this->safe_string($balance, 'equity');
@@ -1326,12 +1539,13 @@ class blofin extends Exchange {
         //      ]
         //  }
         //
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $data = $this->safe_list($response, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $balance = $this->safe_dict($data, $i);
-            $currencyId = $this->safe_string($balance, 'currency');
-            $code = $this->safe_currency_code($currencyId);
+            $code = $this->safe_currency_code($this->safe_string($balance, 'currency'));
             $account = $this->account();
             // it may be incorrect to use total, free and used for swap accounts
             $account['total'] = $this->safe_string($balance, 'balance');
@@ -1362,22 +1576,21 @@ class blofin extends Exchange {
          * @see https://blofin.com/docs#get-futures-account-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountType] the type of account to fetch the balance for, either 'funding' or 'futures'  or 'copy_trading' or 'earn'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {string} [$params.accountType] the type of account to fetch the balance for, either 'funding' or 'futures'  or 'copy_trading' or 'earn'
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         list($accountType, $paramsAccountType) = $this->handle_option_string_and_params_2($params, 'fetchBalance', 'accountType', 'type');
-        $request = array(
-        );
+        $request = array();
         if ($accountType !== null && $accountType !== 'swap') {
             $parsedAccountType = $this->safe_string($this->options['accountsByType'], $accountType, $accountType);
             $request['accountType'] = $parsedAccountType;
-            $response = $this->privateGetAssetBalances($this->extend($request, $paramsAccountType));
-        } else {
-            $response = $this->privateGetAccountBalance($this->extend($request, $paramsAccountType));
+            $assets = $this->privateGetAssetBalances($this->extend($request, $paramsAccountType));
+            return $this->parse_balance_by_type($assets);
         }
+        $response = $this->privateGetAccountBalance($this->extend($request, $paramsAccountType));
         return $this->parse_balance_by_type($response);
     }
 
@@ -1397,10 +1610,10 @@ class blofin extends Exchange {
             'brokerId' => $this->safe_string($this->options, 'brokerId', 'ec6dd3a7dd982d0b'),
         );
         $marginMode = null;
-        $query = null;
+        $query = array();
         list($marginMode, $query) = $this->handle_margin_mode_and_params('createOrder', $params, 'cross');
         $request['marginMode'] = $marginMode;
-        $triggerPriceAny = $this->safe_string_n($query, array( 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $triggerPriceAny = $this->safe_string_n($query, array('triggerPrice', 'stopLossPrice', 'takeProfitPrice'));
         $triggerPriceSlTp = $this->safe_string_2($query, 'stopLossPrice', 'takeProfitPrice');
         $timeInForce = $this->safe_string($query, 'timeInForce', 'GTC');
         $isHedged = $this->safe_bool($query, 'hedged', false);
@@ -1408,7 +1621,7 @@ class blofin extends Exchange {
             $request['positionSide'] = ($side === 'buy') ? 'long' : 'short';
         }
         $isMarketOrder = $type === 'market';
-        $query = $this->omit($query, array( 'timeInForce' ));
+        $query = $this->omit($query, array('timeInForce'));
         $ioc = ($timeInForce === 'IOC') || ($type === 'ioc');
         $marketIOC = ($isMarketOrder && $ioc);
         if ($isMarketOrder || $marketIOC) {
@@ -1427,7 +1640,7 @@ class blofin extends Exchange {
         }
         $stopLoss = $this->safe_dict($query, 'stopLoss');
         $takeProfit = $this->safe_dict($query, 'takeProfit');
-        $query = $this->omit($query, array( 'stopLoss', 'takeProfit', 'hedged' ));
+        $query = $this->omit($query, array('stopLoss', 'takeProfit', 'hedged'));
         $hasStopLoss = $stopLoss !== null;
         $hasTakeProfit = $takeProfit !== null;
         if ($hasStopLoss || $hasTakeProfit) {
@@ -1452,7 +1665,7 @@ class blofin extends Exchange {
             if ($triggerPriceSlTp !== null) {
                 $request['reduceOnly'] = true;
             }
-            $query = $this->omit($query, array( 'stopLossPrice', 'takeProfitPrice', 'triggerPrice' ));
+            $query = $this->omit($query, array('stopLossPrice', 'takeProfitPrice', 'triggerPrice'));
         }
         return $this->extend($request, $query);
     }
@@ -1505,7 +1718,7 @@ class blofin extends Exchange {
         //     "instType": "SWAP", // only in WS
         // }
         //
-        $id = $this->safe_string_n($order, array( 'tpslId', 'orderId', 'algoId' ));
+        $id = $this->safe_string_n($order, array('tpslId', 'orderId', 'algoId'));
         $timestamp = $this->safe_integer($order, 'createTime');
         $lastUpdateTimestamp = $this->safe_integer($order, 'updateTime');
         $lastTradeTimestamp = $this->safe_integer($order, 'fillTime');
@@ -1529,7 +1742,7 @@ class blofin extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market);
         $symbol = $this->safe_symbol($marketId, $marketResolved, '-');
         $filled = $this->safe_string($order, 'filledSize');
-        $price = $this->safe_string_n($order, array( 'px', 'price', 'orderPrice' ));
+        $price = $this->safe_string_n($order, array('px', 'price', 'orderPrice'));
         if ($price === '-1') {
             $price = null; // trigger orders send orderPrice -1 for market execution
         }
@@ -1537,8 +1750,7 @@ class blofin extends Exchange {
         $status = $this->parse_order_status($this->safe_string($order, 'state'));
         $feeCostString = $this->safe_string($order, 'fee');
         $amount = $this->safe_string($order, 'size');
-        $contractSize = $this->safe_string($marketResolved, 'contractSize');
-        $baseAmount = Precise::string_mul($contractSize, $filled);
+        $baseAmount = Precise::string_mul($this->safe_string($marketResolved, 'contractSize'), $filled);
         $cost = null;
         if ($average !== null) {
             $cost = Precise::string_mul($average, $baseAmount);
@@ -1547,8 +1759,7 @@ class blofin extends Exchange {
         $fee = null;
         if ($feeCostString !== null) {
             $feeCostSigned = Precise::string_abs($feeCostString);
-            $feeCurrencyId = $this->safe_string($order, 'feeCcy');
-            $feeCurrencyCode = $this->safe_currency_code($feeCurrencyId);
+            $feeCurrencyCode = $this->safe_currency_code($this->safe_string($order, 'feeCcy'));
             if ($feeCurrencyCode === null) {
                 $feeCurrencyCode = $this->safe_string($marketResolved, 'settle');
             }
@@ -1597,34 +1808,34 @@ class blofin extends Exchange {
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://blofin.com/docs#place-$order
-         * @see https://blofin.com/docs#place-tpsl-$order
+         * @see https://blofin.com/docs#place-order
+         * @see https://blofin.com/docs#place-tpsl-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' or 'post_only' or 'ioc' or 'fok'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->triggerPrice] the trigger $price for a trigger $order
-         * @param {bool} [$params->reduceOnly] a mark to reduce the position size for margin, swap and future orders
-         * @param {bool} [$params->postOnly] true to place a post only $order
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', default is 'cross'
-         * @param {float} [$params->stopLossPrice] stop loss trigger $price (will use privatePostTradeOrderTpsl)
-         * @param {float} [$params->takeProfitPrice] take profit trigger $price (will use privatePostTradeOrderTpsl)
-         * @param {string} [$params->positionSide] *stopLossPrice/takeProfitPrice orders only* 'long' or 'short' or 'net' default is 'net'
-         * @param {boolean} [$params->hedged] if true, the positionSide will be set to long/short instead of net, default is false
-         * @param {string} [$params->clientOrderId] a unique id for the $order
-         * @param {array} [$params->takeProfit] *takeProfit object in $params* containing the triggerPrice at which the attached take profit $order will be triggered
-         * @param {float} [$params->takeProfit.triggerPrice] take profit trigger $price
-         * @param {float} [$params->takeProfit.price] take profit $order $price (if not provided the $order will be a $market $order)
-         * @param {array} [$params->stopLoss] *stopLoss object in $params* containing the triggerPrice at which the attached stop loss $order will be triggered
-         * @param {float} [$params->stopLoss.triggerPrice] stop loss trigger $price
-         * @param {float} [$params->stopLoss.price] stop loss $order $price (if not provided the $order will be a $market $order)
-         * @param {float} [$params->tpsl] whether to force to send the $order to the combined TPSL oco $order endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.triggerPrice] the trigger price for a trigger order
+         * @param {bool} [$params.reduceOnly] a mark to reduce the position size for margin, swap and future orders
+         * @param {bool} [$params.postOnly] true to place a post only order
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', default is 'cross'
+         * @param {float} [$params.stopLossPrice] stop loss trigger price (will use privatePostTradeOrderTpsl)
+         * @param {float} [$params.takeProfitPrice] take profit trigger price (will use privatePostTradeOrderTpsl)
+         * @param {string} [$params.positionSide] *stopLossPrice/takeProfitPrice orders only* 'long' or 'short' or 'net' default is 'net'
+         * @param {boolean} [$params.hedged] if true, the positionSide will be set to long/short instead of net, default is false
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @param {array} [$params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
+         * @param {float} [$params.takeProfit.triggerPrice] take profit trigger price
+         * @param {float} [$params.takeProfit.price] take profit order price (if not provided the order will be a market order)
+         * @param {array} [$params.stopLoss] *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
+         * @param {float} [$params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {float} [$params.stopLoss.price] stop loss order price (if not provided the order will be a market order)
+         * @param {float} [$params.tpsl] whether to force to send the order to the combined TPSL oco order endpoint
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1642,18 +1853,17 @@ class blofin extends Exchange {
         }
         if ($isCombinedSlTp) {
             $tpslRequest = $this->create_tpsl_order_request($symbol, $type, $side, $amount, $price, $paramsTpsl);
-            $response = $this->privatePostTradeOrderTpsl($tpslRequest);
-        } elseif ($isTriggerOrder || $isSlOrTp) {
-            $triggerRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsTpsl);
-            $response = $this->privatePostTradeOrderAlgo($triggerRequest);
-        } else {
-            $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsTpsl);
-            $response = $this->privatePostTradeOrder($request);
+            $tpslResponse = $this->privatePostTradeOrderTpsl($tpslRequest);
+            $tpslData = $this->safe_dict($tpslResponse, 'data', array());
+            return $this->parse_order($this->extend(array(), $tpslData), $market);
         }
-        if ($isCombinedSlTp || $isSlOrTp || $isTriggerOrder) {
-            $dataDict = $this->safe_dict($response, 'data', array());
-            return $this->parse_order($this->extend(array(), $dataDict), $market);
+        $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsTpsl);
+        if ($isTriggerOrder || $isSlOrTp) {
+            $algoResponse = $this->privatePostTradeOrderAlgo($request);
+            $algoData = $this->safe_dict($algoResponse, 'data', array());
+            return $this->parse_order($this->extend(array(), $algoData), $market);
         }
+        $response = $this->privatePostTradeOrder($request);
         $data = $this->safe_list($response, 'data', array());
         $first = $this->safe_dict($data, 0);
         $order = $this->parse_order($this->extend(array(), $first), $market);
@@ -1674,7 +1884,7 @@ class blofin extends Exchange {
             'side' => $side,
             'positionSide' => $positionSide,
             'brokerId' => $this->safe_string($this->options, 'brokerId', 'ec6dd3a7dd982d0b'),
-            'reduceOnly' => $this->safe_bool($params, 'reduceOnly', true), // this is TP &  SL protective order, so it should be reduceOnly by default
+            'reduceOnly' => $this->safe_bool($params, 'reduceOnly', true),
         );
         if ($amount !== null) {
             $request['size'] = $this->amount_to_precision($symbol, $amount);
@@ -1711,7 +1921,7 @@ class blofin extends Exchange {
         }
         $request['marginMode'] = $marginMode;
         // the limit prices are consumed only when the order type is not market
-        $consumedKeys = array( 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'hedged' );
+        $consumedKeys = array('stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'hedged');
         if (($stopLossPrice !== null) && ($type !== 'market')) {
             $consumedKeys[] = 'stopLossLimitPrice';
         }
@@ -1723,17 +1933,17 @@ class blofin extends Exchange {
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * cancels an open $order
+         * cancels an open order
          *
-         * @see https://blofin.com/docs#cancel-$order
-         * @see https://blofin.com/docs#cancel-tpsl-$order
+         * @see https://blofin.com/docs#cancel-order
+         * @see https://blofin.com/docs#cancel-tpsl-order
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] True if cancelling a trigger/conditional
-         * @param {boolean} [$params->tpsl] True if cancelling a tpsl $order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {boolean} [$params.trigger] True if cancelling a trigger/conditional
+         * @param {boolean} [$params.tpsl] True if cancelling a tpsl order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -1750,18 +1960,16 @@ class blofin extends Exchange {
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['clientOrderId'] = $clientOrderId;
-        } else {
-            if ((!$isTrigger) && (!$isTpsl)) {
-                $request['orderId'] = $this->number_to_string($id);
-            } elseif ($isTpsl) {
-                $request['tpslId'] = $this->number_to_string($id);
-            } elseif ($isTrigger) {
-                $request['algoId'] = $this->number_to_string($id);
-            }
+        } elseif ((!$isTrigger) && (!$isTpsl)) {
+            $request['orderId'] = $this->number_to_string($id);
+        } elseif ($isTpsl) {
+            $request['tpslId'] = $this->number_to_string($id);
+        } elseif ($isTrigger) {
+            $request['algoId'] = $this->number_to_string($id);
         }
-        $query = $this->omit($params, array( 'orderId', 'clientOrderId', 'stop', 'trigger', 'tpsl' ));
+        $query = $this->omit($params, array('orderId', 'clientOrderId', 'stop', 'trigger', 'tpsl'));
         if ($isTpsl) {
-            $tpslResponse = $this->cancel_orders(array( $id ), $symbol, $params);
+            $tpslResponse = $this->cancel_orders(array($id), $symbol, $params);
             $first = $this->safe_dict($tpslResponse, 0);
             return $first;
         } elseif ($isTrigger) {
@@ -1777,13 +1985,13 @@ class blofin extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * create a list of trade $orders
+         * create a list of trade orders
          *
-         * @see https://blofin.com/docs#place-multiple-$orders
+         * @see https://blofin.com/docs#place-multiple-orders
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1814,22 +2022,22 @@ class blofin extends Exchange {
          * @see https://docs.blofin.com/index.html#amend-algo-order
          * @see https://docs.blofin.com/index.html#amend-tp%2Fsl-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id, used instead of the $id argument
-         * @param {boolean} [$params->trigger] True if editing a trigger order
-         * @param {boolean} [$params->tpsl] True if editing a tpsl order
-         * @param {float} [$params->triggerPrice] the new trigger $price of a trigger order
-         * @param {float} [$params->stopLossPrice] the new stop loss trigger $price of a tpsl order
-         * @param {float} [$params->takeProfitPrice] the new take profit trigger $price of a tpsl order
-         * @param {float} [$params->stopLossLimitPrice] the new stop loss order $price of a tpsl order, when the $type is not $market
-         * @param {float} [$params->takeProfitLimitPrice] the new take profit order $price of a tpsl order, when the $type is not $market
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] client order id, used instead of the id argument
+         * @param {boolean} [$params.trigger] True if editing a trigger order
+         * @param {boolean} [$params.tpsl] True if editing a tpsl order
+         * @param {float} [$params.triggerPrice] the new trigger price of a trigger order
+         * @param {float} [$params.stopLossPrice] the new stop loss trigger price of a tpsl order
+         * @param {float} [$params.takeProfitPrice] the new take profit trigger price of a tpsl order
+         * @param {float} [$params.stopLossLimitPrice] the new stop loss order price of a tpsl order, when the type is not market
+         * @param {float} [$params.takeProfitLimitPrice] the new take profit order price of a tpsl order, when the type is not market
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1853,7 +2061,17 @@ class blofin extends Exchange {
         if ($amount !== null) {
             $request['newSize'] = $this->amount_to_precision($symbol, $amount);
         }
-        $query = $this->omit($params, array( 'clientOrderId', 'trigger', 'tpsl', 'TPSL', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLossLimitPrice', 'takeProfitLimitPrice' ));
+        $query = $this->omit($params, array(
+            'clientOrderId',
+            'trigger',
+            'tpsl',
+            'TPSL',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLossLimitPrice',
+            'takeProfitLimitPrice',
+        ));
         //
         //     {
         //         "code": "0",
@@ -1919,12 +2137,12 @@ class blofin extends Exchange {
          * @see https://docs.blofin.com/index.html#get-order-detail
          * @see https://docs.blofin.com/index.html#get-tpsl-order-detail
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client order $id, used instead of the $id argument
-         * @param {boolean} [$params->tpsl] True if fetching a tpsl order
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.clientOrderId] client order id, used instead of the id argument
+         * @param {boolean} [$params.tpsl] True if fetching a tpsl order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -1933,8 +2151,17 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $response = $this->request_order_detail($id, $market['id'], $params);
+        $data = $this->safe_dict($response, 'data');
+        if ($data === null) {
+            throw new OrderNotFound($this->id . ' fetchOrder() could not find order ' . $id);
+        }
+        return $this->parse_order($data, $market);
+    }
+
+    public function request_order_detail(string $id, ?string $marketId, $params = array()): array {
         $request = array(
-            'instId' => $market['id'],
+            'instId' => $marketId,
         );
         $isTpsl = $this->safe_bool_2($params, 'tpsl', 'TPSL', false);
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
@@ -1945,17 +2172,11 @@ class blofin extends Exchange {
         } else {
             $request['orderId'] = $id;
         }
-        $query = $this->omit($params, array( 'clientOrderId', 'tpsl', 'TPSL' ));
+        $query = $this->omit($params, array('clientOrderId', 'tpsl', 'TPSL'));
         if ($isTpsl) {
-            $response = $this->privateGetTradeOrderTpslDetail($this->extend($request, $query));
-        } else {
-            $response = $this->privateGetTradeOrderDetail($this->extend($request, $query));
+            return $this->privateGetTradeOrderTpslDetail($this->extend($request, $query));
         }
-        $data = $this->safe_dict($response, 'data');
-        if ($data === null) {
-            throw new OrderNotFound($this->id . ' fetchOrder() could not find order ' . $id);
-        }
-        return $this->parse_order($data, $market);
+        return $this->privateGetTradeOrderDetail($this->extend($request, $query));
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1966,13 +2187,13 @@ class blofin extends Exchange {
          * @see https://blofin.com/docs#get-active-tpsl-orders
          * @see https://docs.blofin.com/index.html#get-active-algo-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] True if fetching trigger or conditional orders
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] True if fetching trigger or conditional orders
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1981,8 +2202,7 @@ class blofin extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $paramsPaginate);
         }
-        $request = array(
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -1991,20 +2211,20 @@ class blofin extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // default 100, max 100
         }
-        $isTrigger = $this->safe_bool_n($paramsPaginate, array( 'stop', 'trigger' ), false);
+        $isTrigger = $this->safe_bool_n($paramsPaginate, array('stop', 'trigger'), false);
         $isTpSl = $this->safe_bool_2($paramsPaginate, 'tpsl', 'TPSL', false);
         list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsPaginate, 'fetchOpenOrders', 'method', 'privateGetTradeOrdersPending');
-        $query = $this->omit($paramsMethod, array( 'method', 'stop', 'trigger', 'tpsl', 'TPSL' ));
+        $query = $this->omit($paramsMethod, array('method', 'stop', 'trigger', 'tpsl', 'TPSL'));
         if (($isTpSl) || ($method === 'privateGetTradeOrdersTpslPending')) {
-            $response = $this->privateGetTradeOrdersTpslPending($this->extend($request, $query));
+            $tpslResponse = $this->privateGetTradeOrdersTpslPending($this->extend($request, $query));
+            return $this->parse_orders($this->safe_list($tpslResponse, 'data', array()), $market, $since, $limit);
         } elseif (($isTrigger) || ($method === 'privateGetTradeOrdersAlgoPending')) {
             $request['orderType'] = 'trigger';
-            $response = $this->privateGetTradeOrdersAlgoPending($this->extend($request, $query));
-        } else {
-            $response = $this->privateGetTradeOrdersPending($this->extend($request, $query));
+            $algoResponse = $this->privateGetTradeOrdersAlgoPending($this->extend($request, $query));
+            return $this->parse_orders($this->safe_list($algoResponse, 'data', array()), $market, $since, $limit);
         }
-        $data = $this->safe_list($response, 'data', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        $response = $this->privateGetTradeOrdersPending($this->extend($request, $query));
+        return $this->parse_orders($this->safe_list($response, 'data', array()), $market, $since, $limit);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2013,15 +2233,15 @@ class blofin extends Exchange {
          *
          * @see https://blofin.com/docs#get-trade-history
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] Timestamp in ms of the latest time to retrieve trades for
-         * @param {string} [$params->type] 'swap' or 'spot' (defaults to 'swap'), required to fetch spot trade history
-         * @param {string} [$params->instId] *spot markets only* the $market id of the spot $market to fetch the trade history for (e.g. 'BTC-USDT')
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] Timestamp in ms of the latest time to retrieve trades for
+         * @param {string} [$params.type] 'swap' or 'spot' (defaults to 'swap'), required to fetch spot trade history
+         * @param {string} [$params.instId] *spot markets only* the market id of the spot market to fetch the trade history for (e.g. 'BTC-USDT')
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2030,8 +2250,7 @@ class blofin extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate);
         }
-        $request = array(
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -2069,10 +2288,10 @@ class blofin extends Exchange {
             //         ]
             //     }
             //
-            $response = $this->privateGetSpotTradeFillsHistory($this->extend($requestUntil, $paramsMarketType));
-        } else {
-            $response = $this->privateGetTradeFillsHistory($this->extend($requestUntil, $paramsMarketType));
+            $spotResponse = $this->privateGetSpotTradeFillsHistory($this->extend($requestUntil, $paramsMarketType));
+            return $this->parse_trades($this->safe_list($spotResponse, 'data', array()), $market, $since, $limit);
         }
+        $response = $this->privateGetTradeFillsHistory($this->extend($requestUntil, $paramsMarketType));
         $data = $this->safe_list($response, 'data', array());
         return $this->parse_trades($data, $market, $since, $limit);
     }
@@ -2083,13 +2302,13 @@ class blofin extends Exchange {
          *
          * @see https://blofin.com/docs#get-deposite-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2098,8 +2317,7 @@ class blofin extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchDeposits', $code, $since, $limit, $paramsPaginate);
         }
-        $request = array(
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2123,13 +2341,13 @@ class blofin extends Exchange {
          *
          * @see https://blofin.com/docs#get-withdraw-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2138,8 +2356,7 @@ class blofin extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchWithdrawals', $code, $since, $limit, $paramsPaginate);
         }
-        $request = array(
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2193,7 +2410,7 @@ class blofin extends Exchange {
         if ($chainId === null) {
             return null;
         }
-        if (mb_strpos($chainId, '(') > -1) {
+        if (mb_strpos($chainId, '(') !== false) {
             // php-safe suffix extraction: split instead of index arithmetic,
             // because a stored strpos result and a two-argument slice do not
             // survive the php conversion (false-vs-int compare; length arg)
@@ -2205,7 +2422,7 @@ class blofin extends Exchange {
             if ($suffixCode !== null) {
                 return $suffixCode;
             }
-            $prefixes = $this->safe_dict($this->options, 'networkPrefixes', array());
+            $prefixes = $this->options['networkPrefixes'];
             if (($suffix !== null) && (is_array($prefixes) && array_key_exists($suffix ?? '', $prefixes))) {
                 return $suffix;
             }
@@ -2263,13 +2480,12 @@ class blofin extends Exchange {
         // one row per currency + chain pair, group them per currency
         $data = $this->safe_list($response, 'data', array());
         $dataByCurrencyId = $this->group_by($data, 'currency');
-        $keys = is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array();
+        $keys = (is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array());
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $chains = $dataByCurrencyId[$key];
-            $firstChain = $this->safe_dict($chains, 0, array());
-            $currencyId = $this->safe_string($firstChain, 'currency');
+            $currencyId = $this->safe_string($this->safe_dict($chains, 0, array()), 'currency');
             $code = $this->safe_currency_code($currencyId);
             $networks = array();
             $chainsLength = count($chains);
@@ -2328,15 +2544,15 @@ class blofin extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://docs.blofin.com/index.html#get-deposit-address
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] unified network $code, required unless the $currency has a single network or a default in options['defaultNetworks']
-         * @param {string} [$params->chain] the exchange-specific $chain id, takes precedence over $params->network
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=address-structure address structure~
+         * @param {string} [$params.network] unified network code, required unless the currency has a single network or a default in options['defaultNetworks']
+         * @param {string} [$params.chain] the exchange-specific chain id, takes precedence over params.network
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=address-structure address structure}
          */
         $this->load_markets();
         $currency = $this->currency($code);
@@ -2345,12 +2561,12 @@ class blofin extends Exchange {
         );
         // same reads as handleNetworkCodeAndParams, kept as typed locals
         $networkCode = $this->safe_string_2($params, 'networkCode', 'network');
-        $query = $this->omit($params, array( 'networkCode', 'network' ));
+        $query = $this->omit($params, array('networkCode', 'network'));
         $chain = $this->safe_string($query, 'chain');
         if ($chain === null) {
             if ($networkCode === null) {
                 $networks = $this->safe_dict($currency, 'networks', array());
-                $networkKeys = is_array($networks) ? array_keys($networks) : array();
+                $networkKeys = (is_array($networks) ? array_keys($networks) : array());
                 $networkKeysLength = count($networkKeys);
                 if ($networkKeysLength === 1) {
                     $networkCode = $this->safe_string($networkKeys, 0);
@@ -2383,7 +2599,8 @@ class blofin extends Exchange {
         $first = $this->safe_dict($data, 0, array());
         $numAddresses = count($data);
         if ($numAddresses === 0) {
-            throw new InvalidAddress($this->id . ' fetchDepositAddress() returned no address for ' . $code . ' on ' . $this->safe_string($request, 'chain', $chain));
+            $chainId = ($chain !== null) ? $chain : $this->safe_string($request, 'chain', '');
+            throw new InvalidAddress($this->id . ' fetchDepositAddress() returned no address for ' . $code . ' on ' . $chainId);
         }
         return $this->parse_deposit_address($first, $currency);
     }
@@ -2412,22 +2629,22 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#get-currencies
          *
-         * @param {string[]} [$codes] list of unified $currency $codes
+         * @param {string[]} [$codes] list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/#/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/#/?id=fee-structure fee structures}
          */
         $this->load_markets();
         $response = $this->privateGetAssetCurrencies($params);
         $data = $this->safe_list($response, 'data', array());
         $dataByCurrencyId = $this->group_by($data, 'currency');
         $codesValue = $this->market_codes($codes);
-        $keys = is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array();
+        $keys = (is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array());
         $depositWithdrawFees = array();
         for ($i = 0; $i < count($keys); $i++) {
             $currencyId = $keys[$i];
             $currency = $this->safe_currency($currencyId);
             $code = $this->safe_string($currency, 'code');
-            if (($codesValue === null) || ($this->in_array($code, $codesValue))) {
+            if (($codesValue === null) || (in_array($code, $codesValue, true))) {
                 $chains = $dataByCurrencyId[$currencyId];
                 $chainsLength = count($chains);
                 $networkFees = array();
@@ -2453,7 +2670,7 @@ class blofin extends Exchange {
                 if ($chainsLength === 1) {
                     // a single network means the currency-level fee is unambiguous
                     $networks = $this->safe_dict($feeResult, 'networks', array());
-                    $networkKeys = is_array($networks) ? array_keys($networks) : array();
+                    $networkKeys = (is_array($networks) ? array_keys($networks) : array());
                     $onlyNetwork = $this->safe_string($networkKeys, 0);
                     if ($onlyNetwork !== null) {
                         $networkResolved = $this->safe_dict($networks, $onlyNetwork, array());
@@ -2472,10 +2689,10 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#get-deposit-history
          *
-         * @param {string} $id deposit $id
-         * @param {string} [$code] unified $currency $code
+         * @param {string} $id deposit id
+         * @param {string} [$code] unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?$id=transaction-structure transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structure}
          */
         $this->load_markets();
         $request = array(
@@ -2503,15 +2720,15 @@ class blofin extends Exchange {
 
     public function fetch_withdrawal(string $id, ?string $code = null, $params = array()): array {
         /**
-         * fetch $data on a $currency withdrawal via the withdrawal $id
+         * fetch data on a currency withdrawal via the withdrawal id
          *
          * @see https://docs.blofin.com/index.html#get-withdraw-history
          *
-         * @param {string} $id withdrawal $id
-         * @param {string} [$code] unified $currency $code
+         * @param {string} $id withdrawal id
+         * @param {string} [$code] unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientId] look up by the client-supplied $id instead, with $id set to null or ''
-         * @return {array} a ~@link https://docs.ccxt.com/#/?$id=transaction-structure transaction structure~
+         * @param {string} [$params.clientId] look up by the client-supplied id instead, with id set to undefined or ''
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structure}
          */
         $clientId = $this->safe_string($params, 'clientId');
         // an undefined or empty id looks the withdrawal up by params['clientId']
@@ -2562,17 +2779,17 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#withdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw, the withdrawal fee is not included and must be reserved on top
-         * @param {string} $address the $address to withdraw to, or a UID / email / phone number for an internal transfer
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw, the withdrawal fee is not included and must be reserved on top
+         * @param {string} $address the address to withdraw to, or a UID / email / phone number for an internal transfer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} [$params->network] the unified network $code for on-$chain withdrawals, mapped to the exchange's $chain name
-         * @param {string} [$params->dest] 'onchain' (default) or 'internal' for an internal transfer
-         * @param {string} [$params->addrType] $address type, 1 => wallet $address, 2 => UID, 3 => email, 4 => mobile phone
-         * @param {string} [$params->areaCode] area $code for the phone number, required when $address is a phone number
-         * @param {string} [$params->clientId] a client-supplied id of up to 32 case-sensitive alphanumerics
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} [$params.network] the unified network code for on-chain withdrawals, mapped to the exchange's chain name
+         * @param {string} [$params.dest] 'onchain' (default) or 'internal' for an internal transfer
+         * @param {string} [$params.addrType] address type, 1: wallet address, 2: UID, 3: email, 4: mobile phone
+         * @param {string} [$params.areaCode] area code for the phone number, required when address is a phone number
+         * @param {string} [$params.clientId] a client-supplied id of up to 32 case-sensitive alphanumerics
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=transaction-structure transaction structure}
          */
         // LIVE API vs DOCS quirks, verified against the venue 2026-09-14:
         // - addrType is documented optional but the live venue rejects
@@ -2585,7 +2802,7 @@ class blofin extends Exchange {
         // - 152002 responses omit the offending field name even though the
         //   error table documents the message as "Parameter {} error"
         $tagValue = null;
-        $query = null;
+        $query = array();
         list($tagValue, $query) = $this->handle_param_string($params, 'tag');
         $this->load_markets();
         $currency = $this->currency($code);
@@ -2647,14 +2864,14 @@ class blofin extends Exchange {
          *
          * @see https://blofin.com/docs#get-funds-transfer-history
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated'
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated'
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2663,8 +2880,7 @@ class blofin extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchLedger', $code, $since, $limit, $paramsPaginate);
         }
-        $request = array(
-        );
+        $request = array();
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
@@ -2801,19 +3017,19 @@ class blofin extends Exchange {
 
     public function parse_ledger_entry_type(?string $type): ?string {
         $types = array(
-            '1' => 'transfer', // transfer
-            '2' => 'trade', // trade
-            '3' => 'trade', // delivery
-            '4' => 'rebate', // auto token conversion
-            '5' => 'trade', // liquidation
-            '6' => 'transfer', // margin transfer
-            '7' => 'trade', // interest deduction
-            '8' => 'fee', // funding rate
-            '9' => 'trade', // adl
-            '10' => 'trade', // clawback
-            '11' => 'trade', // system token conversion
+            '1' => 'transfer',
+            '2' => 'trade',
+            '3' => 'trade',
+            '4' => 'rebate',
+            '5' => 'trade',
+            '6' => 'transfer',
+            '7' => 'trade',
+            '8' => 'fee',
+            '9' => 'trade',
+            '10' => 'trade',
+            '11' => 'trade',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2843,13 +3059,15 @@ class blofin extends Exchange {
     public function parse_ids(mixed $ids): ?array {
         /**
          * @ignore
-         * @param {string[]|string} $ids order $ids
-         * @return {string[]} list of order $ids
+         * @method
+         * @name blofin#parseIds
+         * @param {string[]|string} ids order ids
+         * @returns {string[]} list of order ids
          */
-        if (gettype($ids) === 'string') {
+        if (is_string($ids)) {
             return explode(',', $ids);
         } else {
-            return $this->safe_string_list(array( $ids ), array( 0 ));
+            return $this->safe_string_list(array($ids), array(0));
         }
     }
 
@@ -2859,11 +3077,11 @@ class blofin extends Exchange {
          *
          * @see https://blofin.com/docs#cancel-multiple-orders
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] whether the order is a stop/trigger order
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] whether the order is a stop/trigger order
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         // TODO : the original endpoint signature differs, according to that you can skip individual symbol and assign ids in batch. At this moment, `params` is not being used too.
         if ($symbol === null) {
@@ -2875,9 +3093,11 @@ class blofin extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         $method = $this->handle_option('cancelOrders', 'method', 'privatePostTradeCancelBatchOrders');
-        $clientOrderIds = $this->parse_ids($this->safe_value($params, 'clientOrderId'));
-        $tpslIds = $this->parse_ids($this->safe_value($params, 'tpslId'));
-        $trigger = $this->safe_bool_n($params, array( 'stop', 'trigger', 'tpsl' ));
+        $clientOrderId = $this->safe_string($params, 'clientOrderId');
+        $tpslId = $this->safe_string($params, 'tpslId');
+        $clientOrderIds = ($clientOrderId === null) ? $this->safe_list($params, 'clientOrderId') : $this->parse_ids($clientOrderId);
+        $tpslIds = ($tpslId === null) ? $this->safe_list($params, 'tpslId') : $this->parse_ids($tpslId);
+        $trigger = $this->safe_bool_n($params, array('stop', 'trigger', 'tpsl'));
         if ($trigger === true) {
             $method = 'privatePostTradeCancelTpsl';
         }
@@ -2911,27 +3131,27 @@ class blofin extends Exchange {
                 );
             }
         }
+        // Do not extend request with params, otherwise the array will be turned into an object.
         if ($method === 'privatePostTradeCancelTpsl') {
-            $response = $this->privatePostTradeCancelTpsl($request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        } else {
-            $response = $this->privatePostTradeCancelBatchOrders($request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
+            $tpslResponse = $this->privatePostTradeCancelTpsl($request);
+            return $this->parse_orders($this->safe_list($tpslResponse, 'data', array()), $market, null, null, $params);
         }
-        $ordersData = $this->safe_list($response, 'data', array());
-        return $this->parse_orders($ordersData, $market, null, null, $params);
+        $response = $this->privatePostTradeCancelBatchOrders($request);
+        return $this->parse_orders($this->safe_list($response, 'data', array()), $market, null, null, $params);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://blofin.com/docs#funds-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from (funding, swap, copy_trading, earn)
          * @param {string} $toAccount account to transfer to (funding, swap, copy_trading, earn)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2967,14 +3187,14 @@ class blofin extends Exchange {
 
     public function fetch_position(string $symbol, $params = array()): array {
         /**
-         * fetch $data on a single open contract trade $position
+         * fetch data on a single open contract trade position
          *
          * @see https://blofin.com/docs#get-positions
          *
-         * @param {string} $symbol unified $market $symbol of the $market the $position is held in, default is null
+         * @param {string} $symbol unified market symbol of the market the position is held in, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->instType] MARGIN, SWAP, FUTURES, OPTION
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
+         * @param {string} [$params.instType] MARGIN, SWAP, FUTURES, OPTION
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2995,14 +3215,14 @@ class blofin extends Exchange {
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
         /**
-         * fetch $data on a single open contract trade position
+         * fetch data on a single open contract trade position
          *
          * @see https://blofin.com/docs#get-positions
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->instType] MARGIN, SWAP, FUTURES, OPTION
-         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.instType] MARGIN, SWAP, FUTURES, OPTION
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3016,18 +3236,18 @@ class blofin extends Exchange {
 
     public function fetch_positions_history(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical $positions
+         * fetches historical positions
          *
-         * @see https://docs.blofin.com/index.html#get-$positions-history
+         * @see https://docs.blofin.com/index.html#get-positions-history
          *
-         * @param {string[]} [$symbols] unified contract $symbols
-         * @param {int} [$since] timestamp in ms of the earliest position to fetch, default=3 months ago, max range for $params["until"] - $since is 3 months
+         * @param {string[]} [$symbols] unified contract symbols
+         * @param {int} [$since] timestamp in ms of the earliest position to fetch, default=3 months ago, max range for params["until"] - since is 3 months
          * @param {int} [$limit] the maximum amount of records to fetch, default=20, max=100
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest position to fetch, max range for $params["until"] - $since is 3 months
-         * @param {string} [$params->productType] USDT-FUTURES (default), COIN-FUTURES, USDC-FUTURES, SUSDT-FUTURES, SCOIN-FUTURES, or SUSDC-FUTURES
-         * @param {boolean} [$params->uta] set to true for the unified trading account (uta), defaults to false
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @param {int} [$params.until] timestamp in ms of the latest position to fetch, max range for params["until"] - since is 3 months
+         * @param {string} [$params.productType] USDT-FUTURES (default), COIN-FUTURES, USDC-FUTURES, SUSDT-FUTURES, SCOIN-FUTURES, or SUSDC-FUTURES
+         * @param {boolean} [$params.uta] set to true for the unified trading account (uta), defaults to false
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3154,7 +3374,7 @@ class blofin extends Exchange {
         $contractSizeString = $this->number_to_string($contractSize);
         $markPriceString = $this->safe_string($position, 'markPrice');
         $notionalString = $this->safe_string($position, 'notionalUsd');
-        if ($this->safe_bool($marketResolved, 'inverse', false)) {
+        if ($marketResolved['inverse']) {
             $notionalString = Precise::string_div(Precise::string_mul($contractsAbs, $contractSizeString), $markPriceString);
         } elseif ($notionalString === null) {
             $notionalString = Precise::string_mul(Precise::string_mul($contractsAbs, $contractSizeString), $markPriceString);
@@ -3243,14 +3463,14 @@ class blofin extends Exchange {
 
     public function fetch_market_leverage_tiers(string $symbol, $params = array()): array {
         /**
-         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single $market
+         * retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
          *
          * @see https://docs.blofin.com/index.html#get-position-tiers
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', default is 'cross'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', default is 'cross'
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3288,7 +3508,7 @@ class blofin extends Exchange {
             $tier = $this->safe_dict($info, $i);
             $marketId = $this->safe_string($tier, 'symbol');
             $tiers[] = array(
-                'tier' => $this->sum($i, 1),
+                'tier' => ($i + 1),
                 'symbol' => $this->safe_symbol($marketId, $market),
                 'currency' => $this->safe_string($market, 'quote'),
                 'minNotional' => $this->safe_number($tier, 'minSize'),
@@ -3307,10 +3527,10 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#get-multiple-leverage
          *
-         * @param {string[]} $symbols a list of unified market $symbols, required on blofin
+         * @param {string[]} $symbols a list of unified market symbols, required on blofin
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated'
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=leverage-structure leverage structures~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated'
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=leverage-structure leverage structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3318,12 +3538,7 @@ class blofin extends Exchange {
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' fetchLeverages() requires a symbols argument');
         }
-        $marginMode = null;
-        $query = null;
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLeverages', $params);
-        if ($marginMode === null) {
-            $marginMode = $this->safe_string($query, 'marginMode', 'cross'); // cross as default marginMode
-        }
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLeverages', $params, 'cross');
         if (($marginMode !== 'cross') && ($marginMode !== 'isolated')) {
             throw new BadRequest($this->id . ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated');
         }
@@ -3353,24 +3568,19 @@ class blofin extends Exchange {
 
     public function fetch_leverage(string $symbol, $params = array()): array {
         /**
-         * fetch the set leverage for a $market
+         * fetch the set leverage for a market
          *
          * @see https://docs.blofin.com/index.html#get-leverage
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         * @param {string} [$params.marginMode] 'cross' or 'isolated'
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $marginMode = null;
-        $query = null;
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLeverage', $params);
-        if ($marginMode === null) {
-            $marginMode = $this->safe_string($query, 'marginMode', 'cross'); // cross as default marginMode
-        }
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLeverage', $params, 'cross');
         if (($marginMode !== 'cross') && ($marginMode !== 'isolated')) {
             throw new BadRequest($this->id . ' fetchLeverage() requires a marginMode parameter that must be either cross or isolated');
         }
@@ -3407,18 +3617,18 @@ class blofin extends Exchange {
         );
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): array {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://blofin.com/docs#set-$leverage
+         * @see https://blofin.com/docs#set-leverage
          *
-         * @param {int} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {int} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] 'cross' or 'isolated'
-         * @param {string} [$params->positionSide] 'long' or 'short' - required for hedged mode in isolated margin
-         * @return {array} $response from the exchange
+         * @param {string} [$params.marginMode] 'cross' or 'isolated'
+         * @param {string} [$params.positionSide] 'long' or 'short' - required for hedged mode in isolated margin
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -3447,21 +3657,21 @@ class blofin extends Exchange {
 
     public function close_position(string $symbol, ?string $side = null, $params = array()): array {
         /**
-         * closes open positions for a $market
+         * closes open positions for a market
          *
          * @see https://blofin.com/docs#close-positions
          *
-         * @param {string} $symbol Unified CCXT $market $symbol
-         * @param {string} [$side] 'buy' or 'sell', leave as null in net mode
+         * @param {string} $symbol Unified CCXT market symbol
+         * @param {string} [$side] 'buy' or 'sell', leave as undefined in net mode
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique identifier for the order
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', default is 'cross;
-         * @param {string} [$params->code] *required in the case of closing cross MARGIN position for Single-currency margin* margin currency
+         * @param {string} [$params.clientOrderId] a unique identifier for the order
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', default is 'cross;
+         * @param {string} [$params.code] *required in the case of closing cross MARGIN position for Single-currency margin* margin currency
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {boolean} [$params->autoCxl] whether any pending orders for closing out needs to be automatically canceled when close position via a $market order. false or true, the default is false
-         * @param {string} [$params->tag] order tag a combination of case-sensitive alphanumerics, all numbers, or all letters of up to 16 characters
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {boolean} [$params.autoCxl] whether any pending orders for closing out needs to be automatically canceled when close position via a market order. false or true, the default is false
+         * @param {string} [$params.tag] order tag a combination of case-sensitive alphanumerics, all numbers, or all letters of up to 16 characters
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3488,13 +3698,13 @@ class blofin extends Exchange {
          * @see https://blofin.com/docs#get-order-history
          * @see https://blofin.com/docs#get-tpsl-order-history
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of  orde structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] True if fetching trigger or conditional orders
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] True if fetching trigger or conditional orders
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3503,8 +3713,7 @@ class blofin extends Exchange {
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsPaginate);
         }
-        $request = array(
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -3516,16 +3725,15 @@ class blofin extends Exchange {
         if ($since !== null) {
             $request['begin'] = $since;
         }
-        $isTrigger = $this->safe_bool_n($paramsPaginate, array( 'stop', 'trigger', 'tpsl', 'TPSL' ), false);
+        $isTrigger = $this->safe_bool_n($paramsPaginate, array('stop', 'trigger', 'tpsl', 'TPSL'), false);
         list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsPaginate, 'fetchClosedOrders', 'method', 'privateGetTradeOrdersHistory');
-        $query = $this->omit($paramsMethod, array( 'method', 'stop', 'trigger', 'tpsl', 'TPSL' ));
+        $query = $this->omit($paramsMethod, array('method', 'stop', 'trigger', 'tpsl', 'TPSL'));
         if (($isTrigger) || ($method === 'privateGetTradeOrdersTpslHistory')) {
-            $response = $this->privateGetTradeOrdersTpslHistory($this->extend($request, $query));
-        } else {
-            $response = $this->privateGetTradeOrdersHistory($this->extend($request, $query));
+            $tpslResponse = $this->privateGetTradeOrdersTpslHistory($this->extend($request, $query));
+            return $this->parse_orders($this->safe_list($tpslResponse, 'data', array()), $market, $since, $limit);
         }
-        $data = $this->safe_list($response, 'data', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        $response = $this->privateGetTradeOrdersHistory($this->extend($request, $query));
+        return $this->parse_orders($this->safe_list($response, 'data', array()), $market, $since, $limit);
     }
 
     public function fetch_margin_mode(string $symbol, $params = array()): array {
@@ -3534,9 +3742,9 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#get-margin-mode
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the margin mode for
+         * @param {string} $symbol unified symbol of the market to fetch the margin mode for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3564,18 +3772,18 @@ class blofin extends Exchange {
         );
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): array {
         /**
          * set margin mode to 'cross' or 'isolated'
          *
          * @see https://docs.blofin.com/index.html#set-margin-mode
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} [$symbol] unified $market $symbol (not used in blofin setMarginMode)
+         * @param {string} [$symbol] unified market symbol (not used in blofin setMarginMode)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
-        $this->check_required_argument('setMarginMode', $marginMode, 'marginMode', array( 'cross', 'isolated' ));
+        $this->check_required_argument('setMarginMode', $marginMode, 'marginMode', array('cross', 'isolated'));
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -3606,7 +3814,7 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#get-position-mode
          *
-         * @param {string} [$symbol] unified $symbol of the market to fetch the position mode for (not used in blofin fetchPositionMode)
+         * @param {string} [$symbol] unified symbol of the market to fetch the position mode for (not used in blofin fetchPositionMode)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an object detailing whether the market is in hedged or one-way mode
          */
@@ -3630,17 +3838,18 @@ class blofin extends Exchange {
 
     public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
-         * set $hedged to true or false for a market
+         * set hedged to true or false for a market
          *
          * @see https://docs.blofin.com/index.html#set-position-mode
          *
-         * @param {bool} $hedged set to true to use $hedged mode, false for one-way mode
+         * @param {bool} $hedged set to true to use hedged mode, false for one-way mode
          * @param {string} [$symbol] not used by setPositionMode ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
+        $positionMode = $hedged ? 'long_short_mode' : 'net_mode';
         $request = array(
-            'positionMode' => $hedged ? 'long_short_mode' : 'net_mode',
+            'positionMode' => $positionMode,
         );
         //
         //     {
@@ -3656,13 +3865,13 @@ class blofin extends Exchange {
 
     public function fetch_positions_adl_rank(?array $symbols = null, $params = array()): array {
         /**
-         * fetches the auto deleveraging rank and risk percentage for a list of $symbols
+         * fetches the auto deleveraging rank and risk percentage for a list of symbols
          *
          * @see https://docs.blofin.com/index.html#get-positions
          *
-         * @param {string[]} [$symbols] a list of unified market $symbols
+         * @param {string[]} [$symbols] a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures~
+         * @return {array[]} an array of {@link https://docs.ccxt.com/?id=auto-de-leverage-structure auto de leverage structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3781,7 +3990,7 @@ class blofin extends Exchange {
         $apiName = $api[0];
         $request = '/api/' . $this->version . '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -3793,7 +4002,7 @@ class blofin extends Exchange {
             }
         } elseif ($apiName === 'private') {
             $this->check_required_credentials();
-            $timestamp = (string) $this->milliseconds();
+            $timestamp = ((string) $this->milliseconds());
             $signedHeaders = array(
                 'ACCESS-KEY' => $this->apiKey,
                 'ACCESS-PASSPHRASE' => $this->password,
@@ -3819,8 +4028,18 @@ class blofin extends Exchange {
             $signature = base64_encode($this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256'));
             $signedHeaders['ACCESS-SIGN'] = $signature;
             $bodyResolved = $signedBody;
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $signedHeaders );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodyResolved,
+                'headers' => $signedHeaders,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 }

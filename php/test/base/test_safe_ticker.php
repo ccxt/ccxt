@@ -13,7 +13,6 @@ function precise_equal_str($exchange, $result, $key, $expected) {
     return Precise::string_eq($exchange->safe_string($result, $key), $expected);
 }
 
-
 function test_safe_ticker() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',

@@ -8,40 +8,38 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("watchLiquidationsForSymbols".into());
-    // we have to skip some exchanges here due to the frequency of trading
-    let skippedExchanges: Value = Value::from(vec![]);
-    if exchange.in_array(exchange.id(), skippedExchanges) {
-        let m1: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), "() test skipped").into()));
+pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchLiquidationsForSymbols";
+    let skippedExchanges = ccxt::value::List::default();
+    if { let __n = &exchange.id(); ccxt::exchange_stubs::ContainerArg::any_item(&(&skippedExchanges), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) } {
+        let m1 = format!("{}{}{}{}", exchange.id(), " ", method, "() test skipped");
         println!("{}", m1);
         return Value::Bool(false);
     }
-    if (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) == Value::Null) || (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() == Some(false)) {
-        let m2: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " does not support ").into()), method).into()), "() method").into()));
+    if (matches!(&exchange.has().read(&Value::from(method)), Value::Null) || (exchange.has().read(&Value::from(method)) == Value::Bool(false))) {
+        let m2 = format!("{}{}{}{}", exchange.id(), " does not support ", method, "() method");
         println!("{}", m2);
         return Value::Bool(false);
     }
-    let mut response: Value = Value::Null;
-    let mut now: i64 = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    let ends: i64 = (now + 10000);
-    while now < ends {
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::from(vec![symbol.clone()])]).await;
+    let mut response = Value::Null;
+    let mut now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    let ends = (now + 10000i64);
+    while (now < ends) {
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::Array(vec![Value::from(symbol)])]).await;
             now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-            let mut isArray: Value = Value::Bool(matches!(&response, Value::Arr(_)));
-            assert!(isArray.as_bool() == Some(true));
-            let m3: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), "() returned ").into()), Value::Int(response.len() as i64)).into()), " liquidations").into()));
+            let isArray = matches!(&response, Value::Arr(_));
+            assert!(isArray);
+            let m3 = format!("{}{}{}{}{}{}", exchange.id(), " ", method, "() returned ", (response.len() as i64), " liquidations");
             println!("{}", m3);
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (response.len() as i64) } {
-                testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone());
+            for i in 0i64..(response.len() as i64) {
+                { let __v0 = response.read(&Value::Int(i)); testLiquidation(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol) };
             }
-            }
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
             if !(e.is_instance_of("NetworkError")) {
                 panic!("{}", e);
             }
@@ -49,6 +47,4 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
         }
     }
     return response;
-
-    Value::Null
 }

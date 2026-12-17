@@ -8,20 +8,15 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTradingFees(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let method: Value = Value::Str("fetchTradingFees".into());
-    let fees: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fees", vec![]).await;
-    let symbols: Value = Value::Array(fees.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), symbols.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbols.len() as i64) } {
-        let symbol: Value = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        testTradingFee(exchange.clone(), skippedProperties.clone(), method.clone(), symbol.clone(), exchange.safe_value(&fees, &symbol, &[]));
-    }
+pub async fn testFetchTradingFees(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchTradingFees";
+    let fees = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fees", vec![]).await;
+    let symbols = std::sync::Arc::new(fees.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&symbols)]);
+    for i in 0i64..(symbols.len() as i64) {
+        let symbol = symbols.get(i as usize).and_then(Value::as_str);
+        { let __v0 = exchange.safe_value(&fees, symbol, &[]); testTradingFee(&exchange, skippedProperties, method, symbol, match &__v0 { Value::Dict(d) => Some(d), _ => None }) };
     }
     return Value::Bool(true);
-
-    Value::Null
 }

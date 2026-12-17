@@ -8,33 +8,31 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchBalance(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let method: Value = Value::Str("watchBalance".into());
-    let mut now: i64 = exchange.milliseconds();
-    let ends: i64 = (now + 15000);
-    while now < ends {
-        let mut response: Value = Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        });
-        let mut success: bool = true;
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+pub async fn testWatchBalance(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "watchBalance";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    while (now < ends) {
+        let mut response = Value::Map(indexmap::IndexMap::new());
+        let mut success = true;
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_balance", vec![]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
                 panic!("{}", e);
             }
             now = exchange.milliseconds();
-            // continue;
             success = false;
         }
-        if !success {
+        if !(success) {
             continue;
         }
-        testBalance(exchange.clone(), skippedProperties.clone(), method.clone(), response);
+        testBalance(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None });
         now = exchange.milliseconds();
     }
-
     Value::Null
 }

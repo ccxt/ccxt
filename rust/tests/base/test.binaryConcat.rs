@@ -8,23 +8,16 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testBinaryConcat() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // Test 1: Concat two binaries
-    let binary1: ccxt::value::Bytes = exchange.string_to_binary(Value::Str("hello".into()), &[]);
-    let binary2: ccxt::value::Bytes = exchange.string_to_binary(Value::Str(" world".into()), &[]);
-    let result1: ccxt::value::Bytes = exchange.binary_concat(&binary1, &[Value::from(&binary2)]);
-    assert!((Value::from(exchange.binary_to_string(&result1, &[])).as_str() == Some("hello world")));
-    // Test 2: Concat three binaries
-    let binary3: ccxt::value::Bytes = exchange.string_to_binary(Value::Str("foo".into()), &[]);
-    let binary4: ccxt::value::Bytes = exchange.string_to_binary(Value::Str("bar".into()), &[]);
-    let binary5: ccxt::value::Bytes = exchange.string_to_binary(Value::Str("baz".into()), &[]);
-    let result2: ccxt::value::Bytes = exchange.binary_concat(&binary3, &[Value::from(&binary4), Value::from(&binary5)]);
-    assert!((Value::from(exchange.binary_to_string(&result2, &[])).as_str() == Some("foobarbaz")));
-    // Test 3: Concat with hex bytes
-    let result3: ccxt::value::Bytes = exchange.binary_concat(exchange.base16_to_binary(Value::Str("68656c6c6f".into()), &[]), &[Value::from(exchange.string_to_binary(Value::Str(" world".into()), &[]))]);
-    assert!((Value::from(exchange.binary_to_string(&result3, &[])).as_str() == Some("hello world")));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let binary1 = exchange.string_to_binary(Value::Str("hello".into()), &[]);
+    let binary2 = exchange.string_to_binary(Value::Str(" world".into()), &[]);
+    let result1 = exchange.binary_concat(binary1, &[Value::from(binary2)]);
+    assert!((exchange.binary_to_string(result1, &[]).as_str() == "hello world"));
+    let binary3 = exchange.string_to_binary(Value::Str("foo".into()), &[]);
+    let binary4 = exchange.string_to_binary(Value::Str("bar".into()), &[]);
+    let binary5 = exchange.string_to_binary(Value::Str("baz".into()), &[]);
+    let result2 = exchange.binary_concat(binary3, &[Value::from(binary4), Value::from(binary5)]);
+    assert!((exchange.binary_to_string(result2, &[]).as_str() == "foobarbaz"));
+    let result3 = exchange.binary_concat(Value::from(exchange.base16_to_binary(Value::Str("68656c6c6f".into()), &[])), &[Value::from(exchange.string_to_binary(Value::Str(" world".into()), &[]))]);
+    assert!((exchange.binary_to_string(result3, &[]).as_str() == "hello world"));
 }

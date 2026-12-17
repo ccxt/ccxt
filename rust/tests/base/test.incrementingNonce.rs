@@ -8,18 +8,12 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIncrementingNonce() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // seed lastNonce above the current clock so two successive calls land in the same
-    // tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
-    let seed: Value = Value::Int(9999999999999);
-    std::sync::Arc::make_mut(&mut exchange.options).insert("lastNonce".to_string(), seed.clone());
-    let first: i64 = exchange.incrementing_nonce();
-    let mut second: i64 = exchange.incrementing_nonce();
-    assert!((first as f64) > seed.as_f64().unwrap_or(f64::NAN));
-    assert!((second == ((first + 1))));
-    assert!(second > first);
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let seed = 9999999999999i64;
+    { let __v = Value::Int(seed); std::sync::Arc::make_mut(&mut exchange.options).insert("lastNonce".to_string(), __v); };
+    let first = exchange.incrementing_nonce();
+    let second = exchange.incrementing_nonce();
+    assert!((first > seed));
+    assert!((&Value::Int(second) == &Value::Int((first + 1i64))));
+    assert!((second > first));
 }

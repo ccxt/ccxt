@@ -8,18 +8,14 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMarketLeverageTiers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchMarketLeverageTiers".into());
-    let tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_market_leverage_tiers", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiers.clone(), symbol]);
-    {
-                let mut j: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (tiers.len() as i64) } {
-        testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiers.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null));
-    }
+pub async fn testFetchMarketLeverageTiers(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchMarketLeverageTiers";
+    let tiers = crate::live_dispatch::dispatch(&mut exchange, "fetch_market_leverage_tiers", vec![Value::from(symbol)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), tiers.clone(), Value::from(symbol)]);
+    for j in 0i64..(tiers.len() as i64) {
+        { let __v0 = tiers.read(&Value::Int(j)); testLeverageTier(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }) };
     }
     return Value::Bool(true);
-
-    Value::Null
 }

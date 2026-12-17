@@ -8,20 +8,16 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMyTrades(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchMyTrades".into());
-    let trades: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_trades", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), trades.clone(), symbol.clone()]);
-    let now: Value = Value::Int(exchange.milliseconds());
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (trades.len() as i64) } {
-        testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trades.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone(), Value::Bool(false));
+pub async fn testFetchMyTrades(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchMyTrades";
+    let trades = crate::live_dispatch::dispatch(&mut exchange, "fetch_my_trades", vec![Value::from(symbol)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), trades.clone(), Value::from(symbol)]);
+    let now = exchange.milliseconds();
+    for i in 0i64..(trades.len() as i64) {
+        { let __v0 = trades.read(&Value::Int(i)); testTrade(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol, now, false) };
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol, trades]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), trades]);
     return Value::Bool(true);
-
-    Value::Null
 }

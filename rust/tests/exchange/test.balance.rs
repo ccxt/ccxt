@@ -8,74 +8,40 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testBalance(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("free".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("used".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("total".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format]);
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
-    //
-    let totalDict: Value = exchange.safe_dict(&entry, Value::Str("total".into()), &[Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    })]);
-    let freeDict: Value = exchange.safe_dict(&entry, Value::Str("free".into()), &[Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    })]);
-    let usedDict: Value = exchange.safe_dict(&entry, Value::Str("used".into()), &[Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    })]);
-    let codesTotal: Value = Value::Array(totalDict.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    let codesFree: Value = Value::Array(freeDict.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    let codesUsed: Value = Value::Array(usedDict.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesTotal.clone(), Value::Str("total".into())]);
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesFree.clone(), Value::Str("free".into())]);
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method, codesUsed.clone(), Value::Str("used".into())]);
-    let mut allCodes: Value = exchange.array_concat(codesTotal.clone(), codesFree.clone());
-    allCodes = exchange.array_concat(allCodes, codesUsed.clone());
-    let codesLength: i64 = codesTotal.len() as i64;
-    let freeLength: i64 = codesFree.len() as i64;
-    let usedLength: i64 = codesUsed.len() as i64;
-    assert!((codesLength == freeLength) || (codesLength == usedLength));
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (allCodes.len() as i64) } {
-        let code: Value = allCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-        assert!((matches!((&totalDict, &code), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
-        assert!((matches!((&freeDict, &code), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
-        assert!((matches!((&usedDict, &code), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
-        let total: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null), &code, &[]);
-        let free: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), &code, &[]);
-        let used: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null), code, &[]);
-        assert!((total.is_some()));
-        assert!((free.is_some()));
-        assert!((used.is_some()));
-        assert!(ccxt::precise::Precise::stringGe(&total, &Value::Str("0".into())).as_bool() == Some(true));
-        assert!(ccxt::precise::Precise::stringGe(&free, &Value::Str("0".into())).as_bool() == Some(true));
-        assert!(ccxt::precise::Precise::stringGe(&used, &Value::Str("0".into())).as_bool() == Some(true));
-        let sumFreeUsed: Option<String> = ccxt::precise::Precise::stringAdd(&free, &used).as_str().map(str::to_owned);
-        assert!(ccxt::precise::Precise::stringEq(&total, &sumFreeUsed).as_bool() == Some(true));
-    }
+pub fn testBalance(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("free".to_string(), Value::Map(indexmap::IndexMap::new())), ("used".to_string(), Value::Map(indexmap::IndexMap::new())), ("total".to_string(), Value::Map(indexmap::IndexMap::new())), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format)]);
+    let logText = crate::tests_support::shared::log_template(exchange, Value::from(method), Value::from(entry));
+    let totalDict = if let Value::Dict(__d) = exchange.safe_dict(entry, Value::Str("total".into()), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+    let freeDict = if let Value::Dict(__d) = exchange.safe_dict(entry, Value::Str("free".into()), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+    let usedDict = if let Value::Dict(__d) = exchange.safe_dict(entry, Value::Str("used".into()), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+    let codesTotal = std::sync::Arc::new(Some(totalDict.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let codesFree = std::sync::Arc::new(Some(freeDict.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let codesUsed = std::sync::Arc::new(Some(usedDict.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    crate::tests_support::shared::assert_non_emtpy_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&codesTotal), Value::Str("total".into())]);
+    crate::tests_support::shared::assert_non_emtpy_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&codesFree), Value::Str("free".into())]);
+    crate::tests_support::shared::assert_non_emtpy_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&codesUsed), Value::Str("used".into())]);
+    let mut allCodes = exchange.array_concat(Value::from(&codesTotal), Value::from(&codesFree));
+    allCodes = exchange.array_concat(allCodes, Value::from(&codesUsed));
+    let codesLength = (codesTotal.len() as i64);
+    let freeLength = (codesFree.len() as i64);
+    let usedLength = (codesUsed.len() as i64);
+    assert!(((codesLength == freeLength) || (codesLength == usedLength)));
+    for i in 0i64..(allCodes.len() as i64) {
+        let code = allCodes.read(&Value::Int(i));
+        assert!(totalDict.contains_key(&code.to_string()));
+        assert!(freeDict.contains_key(&code.to_string()));
+        assert!(usedDict.contains_key(&code.to_string()));
+        let total = exchange.safe_string_opt(entry.and_then(|d| d.get("total")).unwrap_or(&ccxt::value::NULL), &code, &[]);
+        let free = exchange.safe_string_opt(entry.and_then(|d| d.get("free")).unwrap_or(&ccxt::value::NULL), &code, &[]);
+        let used = exchange.safe_string_opt(entry.and_then(|d| d.get("used")).unwrap_or(&ccxt::value::NULL), &code, &[]);
+        assert!(total.is_some());
+        assert!(free.is_some());
+        assert!(used.is_some());
+        assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&total, "0")));
+        assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&free, "0")));
+        assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&used, "0")));
+        let sumFreeUsed = ccxt::precise::Precise::stringAdd(&free, &used);
+        assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringEq(&total, &sumFreeUsed)));
     }
 }

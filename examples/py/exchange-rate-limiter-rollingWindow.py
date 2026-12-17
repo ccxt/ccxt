@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 async def example():
@@ -19,8 +21,6 @@ async def example():
     })
     trades = await myex.fetch_ohlcv('BTC/USDT')
     print(trades)
-
     await myex.close()
-
 
 asyncio.run(example())

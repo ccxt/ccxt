@@ -7,176 +7,85 @@ use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
-fn preciseEqualStr(mut exchange: ccxt::exchange::Exchange, mut result: Value, mut key: Value, mut expected: Value) -> Value {
-    return ccxt::precise::Precise::stringEq(&exchange.safe_string(result, key, &[]), &expected);
-
-    Value::Null
+fn preciseEqualStr(exchange: &ccxt::exchange::Exchange, result: &Value, key: Option<&str>, expected: Option<&str>) -> Value {
+    return ccxt::precise::Precise::stringEq(&Value::from(exchange.safe_string_opt(result, key, &[])), &Value::from(expected));
 }
 pub fn testSafeTicker() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // CASE 1 - by open
-    let ticker1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("change".to_string(), Value::Int(1));
-        m
-    });
-    let result1: Value = Value::Dict(exchange.safe_ticker(ticker1, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("average".into()), Value::Str("5.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result1.clone(), Value::Str("close".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result1, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 2 - by open
-    let ticker2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("percentage".to_string(), Value::Int(20));
-        m
-    });
-    let result2: Value = Value::Dict(exchange.safe_ticker(ticker2, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("change".into()), Value::Str("1.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("average".into()), Value::Str("5.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result2.clone(), Value::Str("close".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result2, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 3 - by close
-    let ticker3: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("change".to_string(), Value::Int(1));
-        m
-    });
-    let result3: Value = Value::Dict(exchange.safe_ticker(ticker3, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("open".into()), Value::Str("5.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result3.clone(), Value::Str("average".into()), Value::Str("5.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result3, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 4 - by close
-    let ticker4: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("percentage".to_string(), Value::Int(20));
-        m
-    });
-    let result4: Value = Value::Dict(exchange.safe_ticker(ticker4, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("open".into()), Value::Str("5.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("change".into()), Value::Str("1.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result4.clone(), Value::Str("average".into()), Value::Str("5.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result4, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 5 - by average
-    let ticker5: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("average".to_string(), Value::Float(5.5));
-            m.insert("percentage".to_string(), Value::Int(20));
-        m
-    });
-    let result5: Value = Value::Dict(exchange.safe_ticker(ticker5, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("open".into()), Value::Str("5.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("change".into()), Value::Str("1.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result5.clone(), Value::Str("close".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result5, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 6
-    let ticker6: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("average".to_string(), Value::Float(5.5));
-            m.insert("change".to_string(), Value::Int(1));
-        m
-    });
-    let result6: Value = Value::Dict(exchange.safe_ticker(ticker6, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("open".into()), Value::Str("5.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result6.clone(), Value::Str("close".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result6, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 7 - by open and close
-    let ticker7: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("close".to_string(), Value::Int(6));
-        m
-    });
-    let result7: Value = Value::Dict(exchange.safe_ticker(ticker7, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("change".into()), Value::Str("1.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result7.clone(), Value::Str("average".into()), Value::Str("5.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result7, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 8 - full ticker
-    let ticker8: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("last".to_string(), Value::Int(6));
-            m.insert("high".to_string(), Value::Float(6.5));
-            m.insert("low".to_string(), Value::Float(4.5));
-            m.insert("average".to_string(), Value::Float(5.5));
-            m.insert("bid".to_string(), Value::Float(5.9));
-            m.insert("bidVolume".to_string(), Value::Int(100));
-            m.insert("ask".to_string(), Value::Float(6.1));
-            m.insert("askVolume".to_string(), Value::Int(200));
-            m.insert("change".to_string(), Value::Int(1));
-            m.insert("percentage".to_string(), Value::Int(20));
-            m.insert("vwap".to_string(), Value::Float(5.75));
-            m.insert("baseVolume".to_string(), Value::Int(1000));
-            m.insert("quoteVolume".to_string(), Value::Int(5750));
-            m.insert("previousClose".to_string(), Value::Float(4.9));
-            m.insert("indexPrice".to_string(), Value::Float(5.8));
-            m.insert("markPrice".to_string(), Value::Float(5.9));
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    let result8: Value = Value::Dict(exchange.safe_ticker(ticker8, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("open".into()), Value::Str("5.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("high".into()), Value::Str("6.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("low".into()), Value::Str("4.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("close".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("change".into()), Value::Str("1.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("percentage".into()), Value::Str("20.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("average".into()), Value::Str("5.5".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("bid".into()), Value::Str("5.9".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("bidVolume".into()), Value::Str("100.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("ask".into()), Value::Str("6.1".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("askVolume".into()), Value::Str("200.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("vwap".into()), Value::Str("5.75".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("baseVolume".into()), Value::Str("1000.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("quoteVolume".into()), Value::Str("5750.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("previousClose".into()), Value::Str("4.9".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("indexPrice".into()), Value::Str("5.8".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result8.clone(), Value::Str("markPrice".into()), Value::Str("5.9".into())).as_bool() == Some(true));
-    assert!((result8.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null) != Value::Null));
-    // CASE 9 - flat day, a legitimate zero change must be preserved, see https://github.com/ccxt/ccxt/issues/25971
-    let ticker9: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(6));
-            m.insert("close".to_string(), Value::Int(6));
-            m.insert("last".to_string(), Value::Int(6));
-            m.insert("change".to_string(), Value::Int(0));
-            m.insert("percentage".to_string(), Value::Int(0));
-        m
-    });
-    let result9: Value = Value::Dict(exchange.safe_ticker(ticker9, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("change".into()), Value::Str("0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("percentage".into()), Value::Str("0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result9.clone(), Value::Str("open".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result9, Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // CASE 10 - by open and average, the pair that derives close from average
-    let ticker10: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("open".to_string(), Value::Int(5));
-            m.insert("average".to_string(), Value::Float(5.5));
-        m
-    });
-    let result10: Value = Value::Dict(exchange.safe_ticker(ticker10, None));
-    assert!(preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("close".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    assert!(preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("last".into()), Value::Str("6.0".into())).as_bool() == Some(true));
-    // the supplied average must survive untouched, and this path deliberately
-    // leaves change and percentage underived - pin that boundary
-    assert!(preciseEqualStr(exchange.clone_self(), result10.clone(), Value::Str("average".into()), Value::Str("5.5".into())).as_bool() == Some(true));
-    assert!((result10.as_map().and_then(|__m| __m.get("change")).cloned().unwrap_or(Value::Null) == Value::Null));
-    assert!((result10.as_map().and_then(|__m| __m.get("percentage")).cloned().unwrap_or(Value::Null) == Value::Null));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let ticker1 = std::sync::Arc::new(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("change".to_string(), Value::Int(1i64))]));
+    let result1 = exchange.safe_ticker(Value::Dict(ticker1), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result1), Some("percentage"), Some("20.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result1), Some("average"), Some("5.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result1), Some("close"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result1), Some("last"), Some("6.0"))));
+    let ticker2 = std::sync::Arc::new(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("percentage".to_string(), Value::Int(20i64))]));
+    let result2 = exchange.safe_ticker(Value::Dict(ticker2), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result2), Some("change"), Some("1.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result2), Some("average"), Some("5.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result2), Some("close"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result2), Some("last"), Some("6.0"))));
+    let ticker3 = std::sync::Arc::new(indexmap::IndexMap::from([("close".to_string(), Value::Int(6i64)), ("change".to_string(), Value::Int(1i64))]));
+    let result3 = exchange.safe_ticker(Value::Dict(ticker3), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result3), Some("open"), Some("5.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result3), Some("percentage"), Some("20.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result3), Some("average"), Some("5.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result3), Some("last"), Some("6.0"))));
+    let ticker4 = std::sync::Arc::new(indexmap::IndexMap::from([("close".to_string(), Value::Int(6i64)), ("percentage".to_string(), Value::Int(20i64))]));
+    let result4 = exchange.safe_ticker(Value::Dict(ticker4), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result4), Some("open"), Some("5.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result4), Some("change"), Some("1.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result4), Some("average"), Some("5.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result4), Some("last"), Some("6.0"))));
+    let ticker5 = std::sync::Arc::new(indexmap::IndexMap::from([("average".to_string(), Value::Float(5.5f64)), ("percentage".to_string(), Value::Int(20i64))]));
+    let result5 = exchange.safe_ticker(Value::Dict(ticker5), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result5), Some("open"), Some("5.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result5), Some("change"), Some("1.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result5), Some("close"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result5), Some("last"), Some("6.0"))));
+    let ticker6 = std::sync::Arc::new(indexmap::IndexMap::from([("average".to_string(), Value::Float(5.5f64)), ("change".to_string(), Value::Int(1i64))]));
+    let result6 = exchange.safe_ticker(Value::Dict(ticker6), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result6), Some("open"), Some("5.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result6), Some("percentage"), Some("20.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result6), Some("close"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result6), Some("last"), Some("6.0"))));
+    let ticker7 = std::sync::Arc::new(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("close".to_string(), Value::Int(6i64))]));
+    let result7 = exchange.safe_ticker(Value::Dict(ticker7), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result7), Some("change"), Some("1.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result7), Some("percentage"), Some("20.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result7), Some("average"), Some("5.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result7), Some("last"), Some("6.0"))));
+    let ticker8 = std::sync::Arc::new(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("close".to_string(), Value::Int(6i64)), ("last".to_string(), Value::Int(6i64)), ("high".to_string(), Value::Float(6.5f64)), ("low".to_string(), Value::Float(4.5f64)), ("average".to_string(), Value::Float(5.5f64)), ("bid".to_string(), Value::Float(5.9f64)), ("bidVolume".to_string(), Value::Int(100i64)), ("ask".to_string(), Value::Float(6.1f64)), ("askVolume".to_string(), Value::Int(200i64)), ("change".to_string(), Value::Int(1i64)), ("percentage".to_string(), Value::Int(20i64)), ("vwap".to_string(), Value::Float(5.75f64)), ("baseVolume".to_string(), Value::Int(1000i64)), ("quoteVolume".to_string(), Value::Int(5750i64)), ("previousClose".to_string(), Value::Float(4.9f64)), ("indexPrice".to_string(), Value::Float(5.8f64)), ("markPrice".to_string(), Value::Float(5.9f64)), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
+    let result8 = exchange.safe_ticker(Value::Dict(ticker8), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("open"), Some("5.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("high"), Some("6.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("low"), Some("4.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("close"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("last"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("change"), Some("1.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("percentage"), Some("20.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("average"), Some("5.5"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("bid"), Some("5.9"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("bidVolume"), Some("100.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("ask"), Some("6.1"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("askVolume"), Some("200.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("vwap"), Some("5.75"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("baseVolume"), Some("1000.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("quoteVolume"), Some("5750.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("previousClose"), Some("4.9"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("indexPrice"), Some("5.8"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result8), Some("markPrice"), Some("5.9"))));
+    assert!(!matches!(result8.get("info").unwrap_or(&ccxt::value::NULL), Value::Null));
+    let ticker9 = std::sync::Arc::new(indexmap::IndexMap::from([("open".to_string(), Value::Int(6i64)), ("close".to_string(), Value::Int(6i64)), ("last".to_string(), Value::Int(6i64)), ("change".to_string(), Value::Int(0i64)), ("percentage".to_string(), Value::Int(0i64))]));
+    let result9 = exchange.safe_ticker(Value::Dict(ticker9), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result9), Some("change"), Some("0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result9), Some("percentage"), Some("0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result9), Some("open"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::Dict(result9), Some("last"), Some("6.0"))));
+    let ticker10 = std::sync::Arc::new(indexmap::IndexMap::from([("open".to_string(), Value::Int(5i64)), ("average".to_string(), Value::Float(5.5f64))]));
+    let result10 = exchange.safe_ticker(Value::Dict(ticker10), None);
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result10), Some("close"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result10), Some("last"), Some("6.0"))));
+    assert!(crate::test_helpers::Truthy::truthy(&preciseEqualStr(&*exchange, &Value::from(&result10), Some("average"), Some("5.5"))));
+    assert!(matches!(result10.get("change").unwrap_or(&ccxt::value::NULL), Value::Null));
+    assert!(matches!(result10.get("percentage").unwrap_or(&ccxt::value::NULL), Value::Null));
 }

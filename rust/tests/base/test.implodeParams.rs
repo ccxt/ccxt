@@ -8,20 +8,10 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testImplodeParams() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let path: String = "v2/watchlists/{timeframe_id}/{symbol_id}".to_string();
-    let params: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("timeframe_id".to_string(), Value::Str("1m".into()));
-            m.insert("symbol_id".to_string(), Value::Str("BTC/USDT".into()));
-            m.insert("extra_param".to_string(), Value::Str("should_be_ignored".into()));
-        m
-    });
-    let expected: String = "v2/watchlists/1m/BTC/USDT".to_string();
-    let result: String = exchange.implode_params(Value::from(path), params);
-    assert!((result == expected));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let path = "v2/watchlists/{timeframe_id}/{symbol_id}";
+    let params = std::sync::Arc::new(indexmap::IndexMap::from([("timeframe_id".to_string(), Value::Str("1m".into())), ("symbol_id".to_string(), Value::Str("BTC/USDT".into())), ("extra_param".to_string(), Value::Str("should_be_ignored".into()))]));
+    let expected = "v2/watchlists/1m/BTC/USDT";
+    let result = exchange.implode_params(Value::from(path), &Value::Dict(params));
+    assert!((result.as_str() == expected));
 }

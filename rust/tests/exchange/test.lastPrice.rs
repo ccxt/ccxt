@@ -8,24 +8,11 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testLastPrice(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()));
-            m.insert("price".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("side".to_string(), Value::Str("buy".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("side".into()), Value::Str("price".into())]); // binance sometimes provides empty prices for old pairs
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    //
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("price".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("side".into()), Value::from(vec![Value::Str("buy".into()), Value::Str("sell".into()), Value::Null]).clone()]);
+pub fn testLastPrice(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>, symbol: Option<&str>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into())), ("price".to_string(), exchange.parse_number("1.234", &[])), ("side".to_string(), Value::Str("buy".into()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("side".into()), Value::Str("price".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("price".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("side".into()), Value::Array(vec![Value::Str("buy".into()), Value::Str("sell".into()), Value::Null])]);
 }

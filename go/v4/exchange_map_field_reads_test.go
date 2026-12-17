@@ -20,7 +20,7 @@ func TestPredictionCacheNilAndMissingKeyReads(t *testing.T) {
 	if !getEventPanics(ex, "missing") {
 		t.Fatalf("missing key: GetEvent must throw")
 	}
-	if got, ok := ex.GetEvent("e1").(map[string]any); !ok || got["id"] != "e1" {
+	if got := ex.GetEvent("e1"); got == nil || got["id"] != "e1" {
 		t.Fatalf("present key: GetEvent = %v", got)
 	}
 	missingOutcome := "o1"

@@ -8,59 +8,23 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testFilterBy() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let sampleArray: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Null);
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("b".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-        m.insert("bar".to_string(), Value::Str("b".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("c".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("d".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("b".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("c".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("c".into()));
-    m
-})]);
-    let currentValue: Value = Value::Arr(exchange.filter_by(sampleArray, Value::Str("foo".into()), Value::Str("a".into()), &[]));
-    let storedValue: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Str("a".into()));
-        m.insert("bar".to_string(), Value::Str("b".into()));
-    m
-})]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testFilterBy".into()), currentValue, storedValue]);
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let sampleArray = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Null)])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("b".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into())), ("bar".to_string(), Value::Str("b".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("c".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("d".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("b".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("c".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("c".into()))]))]);
+    let currentValue = exchange.filter_by(Value::Arr(sampleArray), Value::Str("foo".into()), Value::Str("a".into()), &[]);
+    let storedValue = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into()))])), Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Str("a".into())), ("bar".to_string(), Value::Str("b".into()))]))]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testFilterBy".into()), Value::Arr(currentValue), Value::Arr(storedValue)]);
+    let symbols = std::sync::Arc::new(vec![Value::Str("A".into()), Value::Str("B".into()), Value::Str("C".into()), Value::Str("D".into()), Value::Str("E".into()), Value::Str("F".into()), Value::Str("G".into()), Value::Str("H".into()), Value::Str("I".into()), Value::Str("J".into()), Value::Str("K".into()), Value::Str("L".into()), Value::Str("M".into()), Value::Str("N".into()), Value::Str("O".into()), Value::Str("P".into())]);
+    let mut rows = ccxt::value::List::default();
+    let mut expected = ccxt::value::List::default();
+    let first = std::sync::Arc::new(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("P".into()))]));
+    let second = std::sync::Arc::new(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("A".into()))]));
+    for i in 0i64..32i64 {
+        { let item = Value::from(&first); std::sync::Arc::make_mut(&mut rows).push(item); };
+        { let item = Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("Q".into()))])); std::sync::Arc::make_mut(&mut rows).push(item); };
+        { let item = Value::from(&second); std::sync::Arc::make_mut(&mut rows).push(item); };
+        { let item = Value::from(&first); std::sync::Arc::make_mut(&mut expected).push(item); };
+        { let item = Value::from(&second); std::sync::Arc::make_mut(&mut expected).push(item); };
+    }
+    let selected = exchange.filter_by_array(Value::Arr(rows), Value::Str("symbol".into()), Value::Arr(symbols), &[Value::Bool(false)]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testFilterByArray".into()), selected, Value::Arr(expected)]);
 }

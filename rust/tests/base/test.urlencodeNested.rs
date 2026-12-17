@@ -8,28 +8,12 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUrlencodeNested() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // todo: add nulls
-    // todo: add key sort (for different langs)
-    let dict2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("b".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("c".to_string(), Value::Int(2));
-        m.insert("target".to_string(), Value::Str("+&".into()));
-    m
-}));
-            m.insert("d".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
-        m
-    });
-    let expected2a: String = "b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2".to_string();
-    let expected2c: String = "b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2".to_string();
-    let expected2b: String = "d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26".to_string();
-    let expected2d: String = "d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2".to_string();
-    let result2: String = exchange.urlencode_nested(dict2, &[]);
-    assert!((result2 == expected2a) || (result2 == expected2b) || (result2 == expected2c) || (result2 == expected2d));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let dict2 = std::sync::Arc::new(indexmap::IndexMap::from([("b".to_string(), Value::Map(indexmap::IndexMap::from([("c".to_string(), Value::Int(2i64)), ("target".to_string(), Value::Str("+&".into()))]))), ("d".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)]))]));
+    let expected2a = "b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2";
+    let expected2c = "b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2";
+    let expected2b = "d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26";
+    let expected2d = "d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2";
+    let result2 = exchange.urlencode_nested(&dict2, &[]);
+    assert!(((((result2.as_str() == expected2a) || (result2.as_str() == expected2b)) || (result2.as_str() == expected2c)) || (result2.as_str() == expected2d)));
 }

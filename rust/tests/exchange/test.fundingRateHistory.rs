@@ -8,22 +8,11 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testFundingRateHistory(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
-            m.insert("timestamp".to_string(), Value::Int(1638230400000));
-            m.insert("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into()));
-            m.insert("fundingRate".to_string(), exchange.parse_number(Value::Str("0.0006".into()), &[]));
-        m
-    });
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fundingRate".into()), Value::Str("-100".into())]);
-    crate::tests_support::shared::assert_less(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("fundingRate".into()), Value::Str("100".into())]);
+pub fn testFundingRateHistory(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>, symbol: Option<&str>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("BTC/USDT:USDT".into())), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into())), ("fundingRate".to_string(), exchange.parse_number("0.0006", &[]))]));
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format)]);
+    crate::tests_support::shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    crate::tests_support::shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fundingRate".into()), Value::Str("-100".into())]);
+    crate::tests_support::shared::assert_less(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fundingRate".into()), Value::Str("100".into())]);
 }

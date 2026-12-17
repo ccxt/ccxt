@@ -8,59 +8,52 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchTradesForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbols: Value) -> Value {
-    let method: Value = Value::Str("watchTradesForSymbols".into());
-    let logText: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), " [symbols: ").into()), exchange.json(symbols.clone())).into()), "] ");
-    let mut now: Value = Value::Int(exchange.milliseconds());
-    let ends: Value = (match (&(now), &(Value::Int(30000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-    let symbolsLength: i64 = symbols.len() as i64;
-    let mut returnedSymbols: Vec<Value> = Vec::new();
-    let mut allReceived: bool = false;
-    while (now.as_f64().unwrap_or(f64::NAN) < ends.as_f64().unwrap_or(f64::NAN)) && !allReceived {
-        let mut response: Value = Value::Null;
-        let mut success: bool = true;
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_trades_for_symbols", vec![symbols.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
+pub async fn testWatchTradesForSymbols(mut exchange: Value, skippedProperties: Value, symbols: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbols = match &symbols { Value::Arr(a) => Some(a), _ => None };
+    let method = "watchTradesForSymbols";
+    let logText = format!("{}{}{}{}{}{}", exchange.id(), " ", method, " [symbols: ", symbols.map_or_else(|| Value::Str("null".into()), json_stringify), "] ");
+    let mut now = exchange.milliseconds();
+    let ends = (now + 30000i64);
+    let symbolsLength = (symbols.map_or(0, |a| a.len()) as i64);
+    let mut returnedSymbols = ccxt::value::List::default();
+    let mut allReceived = false;
+    while ((now < ends) && !(allReceived)) {
+        let mut response = Value::Null;
+        let mut success = true;
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_trades_for_symbols", vec![symbols.map_or(Value::Null, Value::from)]).await;
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
                 panic!("{}", e);
             }
             success = false;
         }
-        now = Value::Int(exchange.milliseconds());
-        if success && (response != Value::Null) {
-            assert!((matches!(&response, Value::Arr(_))));
-            {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-                let trade: Value = exchange.safe_dict(&response, i.clone(), &[Value::Map({
-                    let m = indexmap::IndexMap::new();
-                    m
-                })]);
-                let symbol: Value = trade.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-                assert!((symbol != Value::Null));
-                testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trade.clone(), symbol.clone(), now.clone(), Value::Bool(true));
-                crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), trade, Value::Str("symbol".into()), symbols.clone()]);
-                if !exchange.in_array(symbol.clone(), Value::from(returnedSymbols.clone())) {
-                    returnedSymbols.push(symbol);
+        now = exchange.milliseconds();
+        if (success && !matches!(&response, Value::Null)) {
+            assert!(matches!(&response, Value::Arr(_)));
+            for i in 0i64..(response.len() as i64) {
+                let trade = if let Value::Dict(__d) = exchange.safe_dict(&response, Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+                let symbol = trade.get("symbol").unwrap_or(&ccxt::value::NULL);
+                assert!(!matches!(symbol, Value::Null));
+                testTrade(&exchange, skippedProperties, method, Some(&trade), symbol.as_str(), now, true);
+                crate::tests_support::shared::assert_in_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&trade), Value::Str("symbol".into()), symbols.map_or(Value::Null, Value::from)]);
+                if !({ let __n = symbol; ccxt::exchange_stubs::ContainerArg::any_item(&(&returnedSymbols), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) {
+                    { let item = (*symbol).clone(); std::sync::Arc::make_mut(&mut returnedSymbols).push(item); };
                 }
             }
-            }
-            let returnedLength: i64 = returnedSymbols.len() as i64;
+            let returnedLength = (returnedSymbols.len() as i64);
             if (returnedLength == symbolsLength) {
                 allReceived = true;
             }
         }
     }
-    let mut receivedLength: i64 = returnedSymbols.len() as i64;
-    assert!(receivedLength > 0);
-    if !allReceived {
-        // an illiquid symbol may not trade inside the window, that is the market and not a bug
-        println!("{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", logText, "warning: only received part of symbols before the deadline: ").into()), exchange.json(Value::from(returnedSymbols))).into()));
+    let receivedLength = (returnedSymbols.len() as i64);
+    assert!((receivedLength > 0i64));
+    if !(allReceived) {
+        println!("{}", format!("{}{}{}", logText, "warning: only received part of symbols before the deadline: ", json_stringify(&returnedSymbols)));
     }
     return Value::Bool(true);
-
-    Value::Null
 }

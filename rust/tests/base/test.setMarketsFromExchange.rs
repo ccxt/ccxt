@@ -8,13 +8,7 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub async fn testSetMarketsFromExchange() -> Value {
-    let mut emptyExchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sample0".into()));
-        m
-    }));
-    // @SKIP (rust): Exchange-as-value not supported
-    emptyExchange.describe(); // avoid unused var
-
+    let mut emptyExchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sample0".into()))])));
+    emptyExchange.describe();
     Value::Null
 }

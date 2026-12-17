@@ -8,17 +8,8 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testMarginMode(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
-            m.insert("marginMode".to_string(), Value::Str("cross".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("symbol".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method, entry, format, emptyAllowedFor]);
+pub fn testMarginMode(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("BTC/USDT:USDT".into())), ("marginMode".to_string(), Value::Str("cross".into()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("symbol".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
 }

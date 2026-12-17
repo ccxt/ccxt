@@ -8,33 +8,22 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchPositions(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchPositions".into());
-    let now: Value = Value::Int(exchange.milliseconds());
-    // without symbol
-    let positions: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), positions.clone(), symbol.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (positions.len() as i64) } {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positions.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), Value::Null, now.clone());
+pub async fn testFetchPositions(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchPositions";
+    let now = exchange.milliseconds();
+    let positions = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), positions.clone(), Value::from(symbol)]);
+    for i in 0i64..(positions.len() as i64) {
+        { let __v0 = positions.read(&Value::Int(i)); testPosition(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, None, now) };
     }
-    }
-    // testSharedMethods.assertTimestampOrder (exchange, method, undefined, positions); // currently order of positions does not make sense
-    // with symbol
-    let positionsForSymbol: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::from(vec![symbol.clone()])]).await;
-    assert!((matches!(&positionsForSymbol, Value::Arr(_))));
-    let mut positionsForSymbolLength: i64 = positionsForSymbol.len() as i64;
-    assert!(positionsForSymbolLength <= 4);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (positionsForSymbol.len() as i64) } {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbol.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
-    }
+    let positionsForSymbol = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::Array(vec![Value::from(symbol)])]).await;
+    assert!(matches!(&positionsForSymbol, Value::Arr(_)));
+    let positionsForSymbolLength = (positionsForSymbol.len() as i64);
+    assert!((positionsForSymbolLength <= 4i64));
+    for i in 0i64..(positionsForSymbol.len() as i64) {
+        { let __v1 = positionsForSymbol.read(&Value::Int(i)); testPosition(&exchange, skippedProperties, method, match &__v1 { Value::Dict(d) => Some(d), _ => None }, symbol, now) };
     }
     return Value::Bool(true);
-
-    Value::Null
 }

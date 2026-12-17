@@ -8,6 +8,6 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testStatus(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut now: Value) {
-    assert!((true));
+pub fn testStatus(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>, now: i64) {
+    assert!(true);
 }

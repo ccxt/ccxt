@@ -8,19 +8,15 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTransfers(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let method: Value = Value::Str("fetchTransfers".into());
-    let transfers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_transfers", vec![code.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), transfers.clone(), code.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (transfers.len() as i64) } {
-        testTransfer(exchange.clone(), skippedProperties.clone(), method.clone(), transfers.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), code.clone());
+pub async fn testFetchTransfers(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "fetchTransfers";
+    let transfers = crate::live_dispatch::dispatch(&mut exchange, "fetch_transfers", vec![Value::from(code)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), transfers.clone(), Value::from(code)]);
+    for i in 0i64..(transfers.len() as i64) {
+        { let __v0 = transfers.read(&Value::Int(i)); testTransfer(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, code) };
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), code, transfers]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(code), transfers]);
     return Value::Bool(true);
-
-    Value::Null
 }

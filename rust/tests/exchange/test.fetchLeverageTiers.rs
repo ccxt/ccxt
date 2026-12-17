@@ -8,33 +8,20 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchLeverageTiers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchLeverageTiers".into());
-    let tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::from(vec![symbol.clone()])]).await;
-    // const format = {
-    //     'RAY/USDT': [
-    //       {},
-    //     ],
-    // }
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), tiers.clone(), symbol.clone()]);
-    let tierKeys: Value = Value::Array(tiers.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tierKeys.clone(), symbol.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (tierKeys.len() as i64) } {
-        let tiersForSymbol: Value = exchange.safe_list(&tiers, tierKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &[Value::from(vec![])]);
-        crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiersForSymbol.clone(), symbol.clone()]);
-        {
-                        let mut j: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (tiersForSymbol.len() as i64) } {
-            testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiersForSymbol.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null));
+pub async fn testFetchLeverageTiers(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchLeverageTiers";
+    let tiers = crate::live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::Array(vec![Value::from(symbol)])]).await;
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[Value::from(method), tiers.clone(), Value::from(symbol)]);
+    let tierKeys = std::sync::Arc::new(tiers.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&tierKeys), Value::from(symbol)]);
+    for i in 0i64..(tierKeys.len() as i64) {
+        let tiersForSymbol = if let Value::Arr(__a) = exchange.safe_list(&tiers, Value::from(tierKeys.get(i as usize).and_then(Value::as_str)), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+        crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&tiersForSymbol), Value::from(symbol)]);
+        for j in 0i64..(tiersForSymbol.len() as i64) {
+            testLeverageTier(&exchange, skippedProperties, method, match tiersForSymbol.get(j as usize).unwrap_or(&ccxt::value::NULL) { Value::Dict(d) => Some(d), _ => None });
         }
-        }
-    }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

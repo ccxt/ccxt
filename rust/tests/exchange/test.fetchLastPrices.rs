@@ -8,36 +8,28 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchLastPrices(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchLastprices".into());
-    // log ('fetching all tickers at once...')
-    let mut response: Value = Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    });
-    let mut checkedSymbol: Value = Value::Null;
-    let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+pub async fn testFetchLastPrices(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchLastprices";
+    let mut response = Value::Map(indexmap::IndexMap::new());
+    let mut checkedSymbol = None;
+    let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         response = crate::live_dispatch::dispatch(&mut exchange, "fetch_last_prices", vec![]).await;
-     #[allow(unreachable_code)] { Value::Null }})).await;
-if _try_result.is_err() {
-        response = crate::live_dispatch::dispatch(&mut exchange, "fetch_last_prices", vec![Value::from(vec![symbol.clone()])]).await;
+    })).await;
+    if let Err(__panic) = __result {
+        let e = ccxt::error::CaughtError::from_panic(__panic);
+        response = crate::live_dispatch::dispatch(&mut exchange, "fetch_last_prices", vec![Value::Array(vec![Value::from(symbol)])]).await;
         checkedSymbol = symbol;
     }
-    crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), response.clone(), checkedSymbol.clone()]);
-    let mut values: Value = Value::Array(if let Some(__m) = response.as_map() { __m.values().cloned().collect() } else { Vec::new() });
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
-    let mut atLeastOnePassed: Value = Value::Bool(false);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (values.len() as i64) } {
-        // todo: symbol check here
-        testLastPrice(exchange.clone(), skippedProperties.clone(), method.clone(), values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), checkedSymbol.clone());
-        atLeastOnePassed = Value::Bool(atLeastOnePassed.as_bool() == Some(true) || (exchange.safe_number(values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), Value::Str("price".into()), &[]).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)));
+    crate::tests_support::shared::assert_dictionary_response(&exchange, &[Value::from(method), response.clone(), Value::from(checkedSymbol)]);
+    let values = std::sync::Arc::new(if let Value::Dict(__m) = response { std::sync::Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&values), Value::from(checkedSymbol)]);
+    let mut atLeastOnePassed = false;
+    for i in 0i64..(values.len() as i64) {
+        testLastPrice(&exchange, skippedProperties, method, match values.get(i as usize).unwrap_or(&ccxt::value::NULL) { Value::Dict(d) => Some(d), _ => None }, checkedSymbol);
+        atLeastOnePassed = (atLeastOnePassed || (exchange.safe_number(values.get(i as usize).unwrap_or(&ccxt::value::NULL), Value::Str("price".into()), &[]).as_f64().unwrap_or(f64::NAN) > (0i64 as f64)));
     }
-    }
-    assert!(atLeastOnePassed.as_bool() == Some(true));
+    assert!(atLeastOnePassed);
     return Value::Bool(true);
-
-    Value::Null
 }

@@ -4,17 +4,12 @@
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
 use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
 use crate::exchange_generated::ExchangeBase;
 use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
 use crate::exchange::CallDynamicChecked;
 use crate::pro::*;
-
+use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};
+use crate::pro::order_book::BookSlot;
 
 pub struct Bybitid {
     pub parent: crate::pro::bybit::Bybit,
@@ -28,7 +23,6 @@ impl Bybitid {
         s
     }
 
-    /// Construct from the typed [`crate::Config`] builder; `Config::none()` for defaults.
     pub fn with_config(config: crate::Config) -> Self {
         Self::new(config)
     }
@@ -36,16 +30,12 @@ impl Bybitid {
     pub fn init(&mut self) {
         let described = Bybitid::describe(self);
         self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
         let user_config = [std::mem::take(&mut self.userConfig)];
         <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
     #[inline]
     pub fn bind(&mut self) {}
 }
@@ -61,8 +51,6 @@ impl crate::exchange_generated::ExchangeBase for Bybitid {
     {
         Box::pin(async move {
             match method {
-
-                // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -71,119 +59,29 @@ impl crate::exchange_generated::ExchangeBase for Bybitid {
 
 impl std::ops::Deref for Bybitid {
     type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { std::ops::Deref::deref(&self.parent) }
+    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
 }
 
 impl std::ops::DerefMut for Bybitid {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { std::ops::DerefMut::deref_mut(&mut self.parent) }
+    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Bybitid {
+    pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[&crate::Value]) {
+        let __n = match __name.strict() { Some(s) => s, None => return };
+        match __n {
+            _ => self.parent.dispatch_ws_handler(__name, args),
+        }
+    }
+
     pub fn describe(&self) -> crate::value::Dict {
         // eslint-disable-next-line new-cap
-        let mut restInstance = crate::exchanges::bybitid::Bybitid::new(None);
-        let restDescribe: crate::value::Dict = restInstance.describe();
-        let parentWsDescribe: crate::value::Dict = self.parent.describe_data();
-        let extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&parentWsDescribe]);
-        return self.deep_extend_t(extended, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("bybitid".into()));
-        m.insert("name".to_string(), Value::Str("Bybit Indonesia".into()));
-        m.insert("countries".to_string(), Value::from(vec![Value::Str("ID".into())]));
-        m.insert("hostname".to_string(), Value::Str("bybit.id".into()));
-        m.insert("certified".to_string(), Value::Bool(false));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Str("wss://stream.{hostname}/v5/public/spot".into()));
-        m.insert("inverse".to_string(), Value::Str("wss://stream.{hostname}/v5/public/inverse".into()));
-        m.insert("option".to_string(), Value::Str("wss://stream.{hostname}/v5/public/option".into()));
-        m.insert("linear".to_string(), Value::Str("wss://stream.{hostname}/v5/public/linear".into()));
-    m
-}));
-        m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("unified".to_string(), Value::Str("wss://stream.{hostname}/v5/private".into()));
-        m.insert("nonUnified".to_string(), Value::Str("wss://stream.{hostname}/spot/private/v3".into()));
-    m
-}));
-        m.insert("contract".to_string(), Value::Str("wss://stream.{hostname}/v5/private".into()));
-        m.insert("usdc".to_string(), Value::Str("wss://stream.{hostname}/trade/option/usdc/private/v1".into()));
-        m.insert("trade".to_string(), Value::Str("wss://stream.{hostname}/v5/trade".into()));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("test".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/spot".into()));
-        m.insert("inverse".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/inverse".into()));
-        m.insert("linear".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/linear".into()));
-        m.insert("option".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/option".into()));
-    m
-}));
-        m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("unified".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/private".into()));
-        m.insert("nonUnified".to_string(), Value::Str("wss://stream-testnet.{hostname}/spot/private/v3".into()));
-    m
-}));
-        m.insert("contract".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/private".into()));
-        m.insert("usdc".to_string(), Value::Str("wss://stream-testnet.{hostname}/trade/option/usdc/private/v1".into()));
-        m.insert("trade".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/trade".into()));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("demotrading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Str("wss://stream.{hostname}/v5/public/spot".into()));
-        m.insert("inverse".to_string(), Value::Str("wss://stream.{hostname}/v5/public/inverse".into()));
-        m.insert("option".to_string(), Value::Str("wss://stream.{hostname}/v5/public/option".into()));
-        m.insert("linear".to_string(), Value::Str("wss://stream.{hostname}/v5/public/linear".into()));
-    m
-}));
-        m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("unified".to_string(), Value::Str("wss://stream-demo.{hostname}/v5/private".into()));
-        m.insert("nonUnified".to_string(), Value::Str("wss://stream-demo.{hostname}/spot/private/v3".into()));
-    m
-}));
-        m.insert("contract".to_string(), Value::Str("wss://stream-demo.{hostname}/v5/private".into()));
-        m.insert("usdc".to_string(), Value::Str("wss://stream-demo.{hostname}/trade/option/usdc/private/v1".into()));
-        m.insert("trade".to_string(), Value::Str("wss://stream-demo.{hostname}/v5/trade".into()));
-    m
-}));
-    m
-}));
-    m
-}));
-    m
-}));
-    m
-})]);
+        let mut restInstance: crate::exchanges::bybitid::Bybitid = crate::exchanges::bybitid::Bybitid::new(None);
+        let mut restDescribe: crate::value::Dict = restInstance.describe();
+        let mut parentWsDescribe: crate::value::Dict = self.parent.describe_data();
+        let mut extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&(parentWsDescribe)]);
+        return self.deep_extend_t(extended, &[&({ let mut __m = indexmap::IndexMap::with_capacity(6); __m.insert("id".to_string(), Value::from("bybitid")); __m.insert("name".to_string(), Value::from("Bybit Indonesia")); __m.insert("countries".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("ID")]))); __m.insert("hostname".to_string(), Value::from("bybit.id")); __m.insert("certified".to_string(), Value::from(false)); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("public".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("spot".to_string(), Value::from("wss://stream.{hostname}/v5/public/spot")); __m.insert("inverse".to_string(), Value::from("wss://stream.{hostname}/v5/public/inverse")); __m.insert("option".to_string(), Value::from("wss://stream.{hostname}/v5/public/option")); __m.insert("linear".to_string(), Value::from("wss://stream.{hostname}/v5/public/linear")); std::sync::Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("spot".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("unified".to_string(), Value::from("wss://stream.{hostname}/v5/private")); __m.insert("nonUnified".to_string(), Value::from("wss://stream.{hostname}/spot/private/v3")); std::sync::Arc::new(__m) })); __m.insert("contract".to_string(), Value::from("wss://stream.{hostname}/v5/private")); __m.insert("usdc".to_string(), Value::from("wss://stream.{hostname}/trade/option/usdc/private/v1")); __m.insert("trade".to_string(), Value::from("wss://stream.{hostname}/v5/trade")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); __m.insert("test".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("public".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("spot".to_string(), Value::from("wss://stream-testnet.{hostname}/v5/public/spot")); __m.insert("inverse".to_string(), Value::from("wss://stream-testnet.{hostname}/v5/public/inverse")); __m.insert("linear".to_string(), Value::from("wss://stream-testnet.{hostname}/v5/public/linear")); __m.insert("option".to_string(), Value::from("wss://stream-testnet.{hostname}/v5/public/option")); std::sync::Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("spot".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("unified".to_string(), Value::from("wss://stream-testnet.{hostname}/v5/private")); __m.insert("nonUnified".to_string(), Value::from("wss://stream-testnet.{hostname}/spot/private/v3")); std::sync::Arc::new(__m) })); __m.insert("contract".to_string(), Value::from("wss://stream-testnet.{hostname}/v5/private")); __m.insert("usdc".to_string(), Value::from("wss://stream-testnet.{hostname}/trade/option/usdc/private/v1")); __m.insert("trade".to_string(), Value::from("wss://stream-testnet.{hostname}/v5/trade")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); __m.insert("demotrading".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("public".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("spot".to_string(), Value::from("wss://stream.{hostname}/v5/public/spot")); __m.insert("inverse".to_string(), Value::from("wss://stream.{hostname}/v5/public/inverse")); __m.insert("option".to_string(), Value::from("wss://stream.{hostname}/v5/public/option")); __m.insert("linear".to_string(), Value::from("wss://stream.{hostname}/v5/public/linear")); std::sync::Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("spot".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("unified".to_string(), Value::from("wss://stream-demo.{hostname}/v5/private")); __m.insert("nonUnified".to_string(), Value::from("wss://stream-demo.{hostname}/spot/private/v3")); std::sync::Arc::new(__m) })); __m.insert("contract".to_string(), Value::from("wss://stream-demo.{hostname}/v5/private")); __m.insert("usdc".to_string(), Value::from("wss://stream-demo.{hostname}/trade/option/usdc/private/v1")); __m.insert("trade".to_string(), Value::from("wss://stream-demo.{hostname}/v5/trade")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    }
+
 }
-}
+

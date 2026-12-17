@@ -4,17 +4,12 @@
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
 use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
 use crate::exchange_generated::ExchangeBase;
 use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
 use crate::exchange::CallDynamicChecked;
 use crate::pro::*;
-
+use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};
+use crate::pro::order_book::BookSlot;
 
 pub struct Binanceus {
     pub parent: crate::pro::binance::Binance,
@@ -28,7 +23,6 @@ impl Binanceus {
         s
     }
 
-    /// Construct from the typed [`crate::Config`] builder; `Config::none()` for defaults.
     pub fn with_config(config: crate::Config) -> Self {
         Self::new(config)
     }
@@ -36,16 +30,12 @@ impl Binanceus {
     pub fn init(&mut self) {
         let described = Binanceus::describe(self);
         self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
         let user_config = [std::mem::take(&mut self.userConfig)];
         <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
     #[inline]
     pub fn bind(&mut self) {}
 }
@@ -61,8 +51,6 @@ impl crate::exchange_generated::ExchangeBase for Binanceus {
     {
         Box::pin(async move {
             match method {
-
-                // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -71,84 +59,29 @@ impl crate::exchange_generated::ExchangeBase for Binanceus {
 
 impl std::ops::Deref for Binanceus {
     type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { std::ops::Deref::deref(&self.parent) }
+    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
 }
 
 impl std::ops::DerefMut for Binanceus {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { std::ops::DerefMut::deref_mut(&mut self.parent) }
+    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Binanceus {
+    pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[&crate::Value]) {
+        let __n = match __name.strict() { Some(s) => s, None => return };
+        match __n {
+            _ => self.parent.dispatch_ws_handler(__name, args),
+        }
+    }
+
     pub fn describe(&self) -> crate::value::Dict {
         // eslint-disable-next-line new-cap
-        let mut restInstance = crate::exchanges::binanceus::Binanceus::new(None);
-        let restDescribe: crate::value::Dict = restInstance.describe();
-        let parentWsDescribe: crate::value::Dict = self.parent.describe_data();
-        let extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&parentWsDescribe]);
-        return self.deep_extend_t(extended, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("binanceus".into()));
-        m.insert("name".to_string(), Value::Str("Binance US".into()));
-        m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
-        m.insert("certified".to_string(), Value::Bool(false));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/65177307-217b7c80-da5f-11e9-876e-0b748ba0a358.jpg".into()));
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Str("wss://stream.binance.us:9443/ws".into()));
-    m
-}));
-        m.insert("web".to_string(), Value::Str("https://www.binance.us".into()));
-        m.insert("sapi".to_string(), Value::Str("https://api.binance.us/sapi/v1".into()));
-        m.insert("wapi".to_string(), Value::Str("https://api.binance.us/wapi/v3".into()));
-        m.insert("public".to_string(), Value::Str("https://api.binance.us/api/v3".into()));
-        m.insert("private".to_string(), Value::Str("https://api.binance.us/api/v3".into()));
-        m.insert("v3".to_string(), Value::Str("https://api.binance.us/api/v3".into()));
-        m.insert("v1".to_string(), Value::Str("https://api.binance.us/api/v1".into()));
-    m
-}));
-        m.insert("www".to_string(), Value::Str("https://www.binance.us".into()));
-        m.insert("referral".to_string(), Value::Str("https://www.binance.us/?ref=35005074".into()));
-        m.insert("doc".to_string(), Value::Str("https://github.com/binance-us/binance-official-api-docs".into()));
-        m.insert("fees".to_string(), Value::Str("https://www.binance.us/en/fee/schedule".into()));
-    m
-}));
-        m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("createOrderWithTakeProfitAndStopLossWs".to_string(), Value::Bool(false));
-        m.insert("createReduceOnlyOrderWs".to_string(), Value::Bool(false));
-        m.insert("createStopLossOrderWs".to_string(), Value::Bool(false));
-        m.insert("createTakeProfitOrderWs".to_string(), Value::Bool(false));
-        m.insert("fetchPositionForSymbolWs".to_string(), Value::Bool(false));
-        m.insert("fetchPositionsForSymbolWs".to_string(), Value::Bool(false));
-        m.insert("fetchPositionsWs".to_string(), Value::Bool(false));
-        m.insert("fetchPositionWs".to_string(), Value::Bool(false));
-        m.insert("unWatchPositions".to_string(), Value::Bool(false));
-        m.insert("watchLiquidations".to_string(), Value::Bool(false));
-        m.insert("watchLiquidationsForSymbols".to_string(), Value::Bool(false));
-        m.insert("watchMarkPrice".to_string(), Value::Bool(false));
-        m.insert("watchMarkPrices".to_string(), Value::Bool(false));
-        m.insert("watchMyLiquidations".to_string(), Value::Bool(false));
-        m.insert("watchMyLiquidationsForSymbols".to_string(), Value::Bool(false));
-        m.insert("watchPosition".to_string(), Value::Bool(false));
-        m.insert("watchPositions".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("quoteOrderQty".to_string(), Value::Bool(false));
-        m.insert("defaultType".to_string(), Value::Str("spot".into()));
-        m.insert("fetchMarkets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("types".to_string(), Value::from(vec![Value::Str("spot".into())]));
-    m
-}));
-    m
-}));
-    m
-})]);
+        let mut restInstance: crate::exchanges::binanceus::Binanceus = crate::exchanges::binanceus::Binanceus::new(None);
+        let mut restDescribe: crate::value::Dict = restInstance.describe();
+        let mut parentWsDescribe: crate::value::Dict = self.parent.describe_data();
+        let mut extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&(parentWsDescribe)]);
+        return self.deep_extend_t(extended, &[&({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("id".to_string(), Value::from("binanceus")); __m.insert("name".to_string(), Value::from("Binance US")); __m.insert("countries".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("US")]))); __m.insert("certified".to_string(), Value::from(false)); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(6); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/1294454/65177307-217b7c80-da5f-11e9-876e-0b748ba0a358.jpg")); __m.insert("api".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(8); __m.insert("ws".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("spot".to_string(), Value::from("wss://stream.binance.us:9443/ws")); std::sync::Arc::new(__m) })); __m.insert("web".to_string(), Value::from("https://www.binance.us")); __m.insert("sapi".to_string(), Value::from("https://api.binance.us/sapi/v1")); __m.insert("wapi".to_string(), Value::from("https://api.binance.us/wapi/v3")); __m.insert("public".to_string(), Value::from("https://api.binance.us/api/v3")); __m.insert("private".to_string(), Value::from("https://api.binance.us/api/v3")); __m.insert("v3".to_string(), Value::from("https://api.binance.us/api/v3")); __m.insert("v1".to_string(), Value::from("https://api.binance.us/api/v1")); std::sync::Arc::new(__m) })); __m.insert("www".to_string(), Value::from("https://www.binance.us")); __m.insert("referral".to_string(), Value::from("https://www.binance.us/?ref=35005074")); __m.insert("doc".to_string(), Value::from("https://github.com/binance-us/binance-official-api-docs")); __m.insert("fees".to_string(), Value::from("https://www.binance.us/en/fee/schedule")); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(17); __m.insert("createOrderWithTakeProfitAndStopLossWs".to_string(), Value::from(false)); __m.insert("createReduceOnlyOrderWs".to_string(), Value::from(false)); __m.insert("createStopLossOrderWs".to_string(), Value::from(false)); __m.insert("createTakeProfitOrderWs".to_string(), Value::from(false)); __m.insert("fetchPositionForSymbolWs".to_string(), Value::from(false)); __m.insert("fetchPositionsForSymbolWs".to_string(), Value::from(false)); __m.insert("fetchPositionsWs".to_string(), Value::from(false)); __m.insert("fetchPositionWs".to_string(), Value::from(false)); __m.insert("unWatchPositions".to_string(), Value::from(false)); __m.insert("watchLiquidations".to_string(), Value::from(false)); __m.insert("watchLiquidationsForSymbols".to_string(), Value::from(false)); __m.insert("watchMarkPrice".to_string(), Value::from(false)); __m.insert("watchMarkPrices".to_string(), Value::from(false)); __m.insert("watchMyLiquidations".to_string(), Value::from(false)); __m.insert("watchMyLiquidationsForSymbols".to_string(), Value::from(false)); __m.insert("watchPosition".to_string(), Value::from(false)); __m.insert("watchPositions".to_string(), Value::from(false)); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("quoteOrderQty".to_string(), Value::from(false)); __m.insert("defaultType".to_string(), Value::from("spot")); __m.insert("fetchMarkets".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("spot")]))); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    }
+
 }
-}
+

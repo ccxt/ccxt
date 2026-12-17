@@ -2,7 +2,7 @@
 
 # -----------------------------------------------------------------------------
 
-__version__ = '4.5.96'
+__version__ = '4.5.98'
 
 # -----------------------------------------------------------------------------
 
@@ -962,8 +962,8 @@ class BaseExchange(SyncExchange):
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}):
         raise NotSupported(self.id + ' watchOHLCV() is not supported yet')
 
-    async def fetch_web_endpoint(self, method: str, endpointMethod: object, returnAsJson: bool, startRegex: Str = None, endRegex: Str = None):
-        options = self.safe_value(self.options, method, {})
+    async def fetch_web_endpoint(self, method: str, endpointMethod: str, returnAsJson: bool, startRegex: Str = None, endRegex: Str = None):
+        options = self.safe_dict(self.options, method, {})
         muteOnFailure = self.safe_bool(options, 'webApiMuteFailure', True)
         try:
             # if it was not explicitly disabled, then don't fetch
@@ -1014,7 +1014,7 @@ class BaseExchange(SyncExchange):
                 raise BadResponse(self.id + ' ' + method + '() failed to fetch correct data from website. Probably webpage markup has been changed, breaking the page custom parser.')
         return None
 
-    async def load_trading_limits(self, symbols: Strings = None, reload=False, params: dict = {}):
+    async def load_trading_limits(self, symbols: Strings = None, reload: bool = False, params: dict = {}):
         if self.has['fetchTradingLimits'] is not None and self.has['fetchTradingLimits'] is not False:
             if reload or not ('limitsLoaded' in self.options):
                 response = await self.fetch_trading_limits(symbols)
@@ -1043,7 +1043,13 @@ class BaseExchange(SyncExchange):
         for i in range(0, retriesMaxRetriesOnFailure + 1):
             fetchData = None
             if fetchDataCacheEnabled:
-                fetchData = {'request': None, 'response': {'body': None}, 'error': None}
+                fetchData = {
+                    'request': None,
+                    'response': {
+                        'body': None,
+                    },
+                    'error': None,
+                }
             try:
                 self.set_last_rest_request_timestamp()
                 request = self.sign(path, api, method, paramsMaxRetriesOnFailureDelay)
@@ -1052,7 +1058,9 @@ class BaseExchange(SyncExchange):
                 self.set_last_request(request)
                 response = await self.fetch(request['url'], request['method'], request['headers'], request['body'])
                 if fetchData is not None:
-                    responseData = {'body': response}
+                    responseData = {
+                        'body': response,
+                    }
                     fetchData['response'] = responseData
                     self.add_fetch_cache(fetchData)
                 return response
@@ -1076,14 +1084,13 @@ class BaseExchange(SyncExchange):
     async def request(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}, config: dict = {}):
         return await self.fetch2(path, api, method, params, config)
 
-    async def load_accounts(self, reload=False, params: dict = {}):
+    async def load_accounts(self, reload: bool = False, params: dict = {}):
         if reload:
             self.accounts = await self.fetch_accounts(params)
+        elif self.accounts is not None:
+            return self.accounts
         else:
-            if self.accounts is not None:
-                return self.accounts
-            else:
-                self.accounts = await self.fetch_accounts(params)
+            self.accounts = await self.fetch_accounts(params)
         self.accountsById = self.index_by(self.accounts, 'id')
         return self.accounts
 
@@ -1316,7 +1323,7 @@ class BaseExchange(SyncExchange):
     async def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}):
         if self.has['fetchLeverageTiers'] is not None and self.has['fetchLeverageTiers'] is not False:
             market = self.market(symbol)
-            if not self.safe_bool(market, 'contract', False):
+            if not market['contract']:
                 raise BadSymbol(self.id + ' fetchMarketLeverageTiers() supports contract markets only')
             tiers = await self.fetch_leverage_tiers([symbol])
             marketTiers = self.safe_list(tiers, symbol)
@@ -1344,7 +1351,7 @@ class BaseExchange(SyncExchange):
             await self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            if not self.safe_bool(market, 'contract', False):
+            if not market['contract']:
                 raise BadSymbol(self.id + ' fetchFundingRate() supports contract markets only')
             rates = await self.fetch_funding_rates([symbolResolved], params)
             rate = self.safe_dict(rates, symbolResolved)
@@ -1360,7 +1367,7 @@ class BaseExchange(SyncExchange):
             await self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            if not self.safe_bool(market, 'contract', False):
+            if not market['contract']:
                 raise BadSymbol(self.id + ' fetchFundingInterval() supports contract markets only')
             rates = await self.fetch_funding_intervals([symbolResolved], params)
             rate = self.safe_dict(rates, symbolResolved)
@@ -1397,7 +1404,7 @@ class BaseExchange(SyncExchange):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
- @returns {} A list of candles ordered as timestamp, open, high, low, close, None
+        :returns: {} A list of candles ordered as timestamp, open, high, low, close, None
         """
         if self.has['fetchIndexOHLCV'] is not None and self.has['fetchIndexOHLCV'] is not False:
             request = {
@@ -1427,7 +1434,7 @@ class BaseExchange(SyncExchange):
 
     async def fetch_transactions(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         """
- @deprecated
+        @deprecated
         *DEPRECATED* use fetchDepositsWithdrawals instead
         :param str code: unified currency code for the currency of the deposit/withdrawals, default is None
         :param int [since]: timestamp in ms of the earliest deposit/withdrawal, default is None
@@ -1440,7 +1447,7 @@ class BaseExchange(SyncExchange):
         else:
             raise NotSupported(self.id + ' fetchTransactions () is not supported yet')
 
-    async def fetch_paginated_call_dynamic(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}, maxEntriesPerRequest: Int = None, removeRepeated=True):
+    async def fetch_paginated_call_dynamic(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}, maxEntriesPerRequest: Int = None, removeRepeated: bool = True):
         maxCallsPaginationCalls, paramsPaginationCalls = self.handle_option_integer_and_params(params, method, 'paginationCalls', 10)
         maxRetriesOption, paramsMaxRetries = self.handle_option_integer_and_params(paramsPaginationCalls, method, 'maxRetries', 3)
         removeRepeatedOption, paramsRemoveRepeated = self.handle_option_bool_and_params(paramsMaxRetries, method, 'removeRepeated', removeRepeated)
@@ -1465,7 +1472,7 @@ class BaseExchange(SyncExchange):
                     response = await getattr(self, method)(symbol, None, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
                     responseLength = len(response)
                     if self.verbose:
-                        backwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
+                        backwardMessage = 'Dynamic pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
                             backwardMessage += ' timestamp ' + self.number_to_string(paginationTimestamp)
                         self.log(backwardMessage)
@@ -1473,7 +1480,7 @@ class BaseExchange(SyncExchange):
                         shouldBreak = True
                         break
                     errors = 0
-                    result = self.array_concat(result, response)
+                    result = (result + response)
                     firstElement = self.safe_dict(response, 0)
                     paginationTimestamp = self.safe_integer_2(firstElement, 'timestamp', 0)
                     if paginationTimestamp is None:
@@ -1487,7 +1494,7 @@ class BaseExchange(SyncExchange):
                     forwardResponse = await getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
                     responseLength = len(forwardResponse)
                     if self.verbose:
-                        forwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
+                        forwardMessage = 'Dynamic pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
                             forwardMessage += ' timestamp ' + self.number_to_string(paginationTimestamp)
                         self.log(forwardMessage)
@@ -1495,7 +1502,7 @@ class BaseExchange(SyncExchange):
                         shouldBreak = True
                         break
                     errors = 0
-                    result = self.array_concat(result, forwardResponse)
+                    result = (result + forwardResponse)
                     last = self.safe_dict(forwardResponse, responseLength - 1)
                     lastTimestamp = self.safe_integer(last, 'timestamp', 0)
                     if lastTimestamp is None:
@@ -1523,7 +1530,7 @@ class BaseExchange(SyncExchange):
         maxRetries = 3
         maxRetriesOption, paramsMaxRetries = self.handle_option_integer_and_params(params, method, 'maxRetries', maxRetries)
         errors = 0
-        while(errors <= maxRetriesOption):
+        while errors <= maxRetriesOption:
             try:
                 if (timeframe is not None and timeframe != '') and method != 'fetchFundingRateHistory':
                     return await getattr(self, method)(symbol, timeframe, since, limit, paramsMaxRetries)
@@ -1552,40 +1559,44 @@ class BaseExchange(SyncExchange):
         maxEntriesPerRequestValue = self.require_value(maxEntriesPerRequestOption, 'fetchPaginatedCallDeterministic() maxEntriesPerRequest is required')
         step = time * self.parse_to_int(maxEntriesPerRequestValue)
         until = self.safe_integer_2(paramsOmitted, 'until', 'till')  # do not omit it here
-        currentSince = current - (maxCallsLimit * step) - 1
+        firstSince = current - (maxCallsLimit * step) - 1
         if since is not None:
             if until is not None:
                 # the recent-window floor below would jump past a fully-historical [ since, until ]
                 # range and return an empty result - requiredCalls is validated against maxCalls
                 # further down, so anchoring at since directly is safe here,
                 # see https://github.com/ccxt/ccxt/issues/26252
-                currentSince = since
+                firstSince = since
             else:
-                currentSince = max(currentSince, since)
+                firstSince = max(firstSince, since)
         else:
-            currentSince = max(currentSince, 1241440531000)  # avoid timestamps older than 2009
+            firstSince = max(firstSince, 1241440531000)  # avoid timestamps older than 2009
         if until is not None:
             if since is None:
                 raise ArgumentsRequired(self.id + ' fetchPaginatedCallDeterministic() requires a since argument when until is set')
-            requiredCalls = self.parse_to_int(int(math.ceil((until - since)) / step))
+            requiredCalls = self.parse_to_int(int(math.ceil((until - since) / step)))
             if requiredCalls > maxCallsLimit:
                 raise BadRequest(self.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + str(maxCallsLimit) + ' required calls is ' + str(requiredCalls))
+        # Measure each page from the same clock reading, overlapping adjacent pages by one millisecond.
+        windowSize = current - firstSince
         for i in range(0, maxCallsLimit):
+            pageOffset = (i * (step - 1)) - windowSize
+            currentSince = pageOffset + current
             if (until is not None) and (currentSince >= until):
                 break
             if currentSince >= current:
                 break
             tasks.append(self.safe_deterministic_call(method, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted))
-            # this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
-            currentSince = self.sum(currentSince, step) - 1
         results = await asyncio.gather(*tasks)
         result = []
         for i in range(0, len(results)):
-            result = self.array_concat(result, results[i])
+            result = (result + (results[i] or []))
         uniqueResults = self.remove_repeated_elements_from_array(result)
         key = 0 if (method == 'fetchOHLCV') else 'timestamp'
         return self.filter_by_since_limit(uniqueResults, since, limit, key)
 
+    # the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
+    # undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
     async def fetch_paginated_call_cursor(self, method: str, symbol: Str | Strings = None, since: Int = None, limit: Int = None, params: dict = {}, cursorReceived: Str = None, cursorSent: Str = None, cursorIncrement: Int = None, maxEntriesPerRequest: Int = None):
         maxCalls = 10
         maxCallsPaginationCalls, paramsPaginationCalls = self.handle_option_integer_and_params(params, method, 'paginationCalls', maxCalls)
@@ -1602,7 +1613,7 @@ class BaseExchange(SyncExchange):
             try:
                 if cursorValue is not None:
                     if cursorIncrement is not None:
-                        cursorValue = self.sum(self.parse_to_int(cursorValue), cursorIncrement)
+                        cursorValue = (self.parse_to_int(cursorValue) + cursorIncrement)
                     paramsOmitted[cursorSent] = cursorValue
                 response = None
                 if method == 'fetchAccounts':
@@ -1624,12 +1635,12 @@ class BaseExchange(SyncExchange):
                 responseLength = len(response)
                 if self.verbose:
                     cursorString = self.safe_string(paramsOmitted, cursorSent, '')
-                    cursorMessage = 'Cursor pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength) + ' cursor ' + cursorString
+                    cursorMessage = 'Cursor pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength) + ' cursor ' + cursorString
                     self.log(cursorMessage)
                 if responseLength == 0:
                     shouldBreak = True
                     break
-                result = self.array_concat(result, response)
+                result = (result + response)
                 last = self.safe_dict(response, responseLength - 1)
                 # cursorValue = this.safeValue (last['info'], cursorReceived);
                 cursorValue = None  # search for the cursor
@@ -1677,19 +1688,20 @@ class BaseExchange(SyncExchange):
                 errors = 0
                 responseLength = len(response)
                 if self.verbose:
-                    incrementalMessage = 'Incremental pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
+                    incrementalMessage = 'Incremental pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength)
                     self.log(incrementalMessage)
                 if responseLength == 0:
                     shouldBreak = True
                     break
-                result = self.array_concat(result, response)
+                result = (result + response)
             except Exception as e:
                 errors += 1
                 if errors > maxRetriesOption:
                     raise e
             if shouldBreak:
                 break  # go turns a break inside try into a panic that only ends the iteration
-        return self.filter_by_since_limit(self.sort_cursor_paginated_result(result), since, limit, 0 if (method == 'fetchOHLCV') else 'timestamp')
+        key = 0 if (method == 'fetchOHLCV') else 'timestamp'
+        return self.filter_by_since_limit(self.sort_cursor_paginated_result(result), since, limit, key)
 
     async def load_markets_and_sign_in(self):
         await asyncio.gather(*[self.load_markets(), self.sign_in()])
@@ -1748,7 +1760,7 @@ class BaseExchange(SyncExchange):
 
     async def fetch_orders_by_status_ws(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1793,7 +1805,7 @@ class Exchange(BaseExchange):
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.has['fetchPositionsHistory'] is not None and self.has['fetchPositionsHistory'] is not False:
-            return await self.fetchPositionsHistory([symbol], since, limit, params)
+            return await self.fetch_positions_history([symbol], since, limit, params)
         else:
             raise NotSupported(self.id + ' fetchPositionHistory () is not supported yet')
 
@@ -1813,19 +1825,19 @@ class Exchange(BaseExchange):
 
     async def fetch_positions_for_symbol(self, symbol: str, params: dict = {}):
         """
-        fetches all open positions for specific symbol, unlike fetchPositions(which is designed to work with multiple symbols) so self method might be preffered for one-market position, because of less rate-limit consumption and speed
+        fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
         :param str symbol: unified market symbol
         :param dict params: extra parameters specific to the endpoint
-        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions(long & short) for "two-way"(a.k.a. hedge) mode
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
         """
         raise NotSupported(self.id + ' fetchPositionsForSymbol() is not supported yet')
 
     async def fetch_positions_for_symbol_ws(self, symbol: str, params: dict = {}):
         """
-        fetches all open positions for specific symbol, unlike fetchPositions(which is designed to work with multiple symbols) so self method might be preffered for one-market position, because of less rate-limit consumption and speed
+        fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
         :param str symbol: unified market symbol
         :param dict params: extra parameters specific to the endpoint
-        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions(long & short) for "two-way"(a.k.a. hedge) mode
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
         """
         raise NotSupported(self.id + ' fetchPositionsForSymbol() is not supported yet')
 
@@ -1846,7 +1858,7 @@ class Exchange(BaseExchange):
             await self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            tickers = await self.fetchMarkPrices([symbolResolved], params)
+            tickers = await self.fetch_mark_prices([symbolResolved], params)
             ticker = self.safe_dict(tickers, symbolResolved)
             if ticker is None:
                 raise NullResponse(self.id + ' fetchMarkPrices() could not find a ticker for ' + symbolResolved)
@@ -1898,16 +1910,16 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' cancelOrdersWs() is not supported yet')
 
     async def create_limit_buy_order_ws(self, symbol: str, amount: float, price: float, params: dict = {}):
-        return await self.createOrderWs(symbol, 'limit', 'buy', amount, price, params)
+        return await self.create_order_ws(symbol, 'limit', 'buy', amount, price, params)
 
     async def create_limit_order_ws(self, symbol: str, side: OrderSide, amount: float, price: float, params: dict = {}):
-        return await self.createOrderWs(symbol, 'limit', side, amount, price, params)
+        return await self.create_order_ws(symbol, 'limit', side, amount, price, params)
 
     async def create_limit_sell_order_ws(self, symbol: str, amount: float, price: float, params: dict = {}):
-        return await self.createOrderWs(symbol, 'limit', 'sell', amount, price, params)
+        return await self.create_order_ws(symbol, 'limit', 'sell', amount, price, params)
 
     async def create_market_buy_order_ws(self, symbol: str, amount: float, params: dict = {}):
-        return await self.createOrderWs(symbol, 'market', 'buy', amount, None, params)
+        return await self.create_order_ws(symbol, 'market', 'buy', amount, None, params)
 
     async def create_market_order_with_cost_ws(self, symbol: str, side: OrderSide, cost: float, params: dict = {}):
         """
@@ -1919,18 +1931,18 @@ class Exchange(BaseExchange):
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if (self.has['createMarketOrderWithCostWs'] is not None and self.has['createMarketOrderWithCostWs'] is not False) or ((self.has['createMarketBuyOrderWithCostWs'] is not None and self.has['createMarketBuyOrderWithCostWs'] is not False) and (self.has['createMarketSellOrderWithCostWs'] is not None and self.has['createMarketSellOrderWithCostWs'] is not False)):
-            return await self.createOrderWs(symbol, 'market', side, cost, 1, params)
+            return await self.create_order_ws(symbol, 'market', side, cost, 1, params)
         raise NotSupported(self.id + ' createMarketOrderWithCostWs() is not supported yet')
 
     async def create_market_order_ws(self, symbol: str, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
-        return await self.createOrderWs(symbol, 'market', side, amount, price, params)
+        return await self.create_order_ws(symbol, 'market', side, amount, price, params)
 
     async def create_market_sell_order_ws(self, symbol: str, amount: float, params: dict = {}):
-        return await self.createOrderWs(symbol, 'market', 'sell', amount, None, params)
+        return await self.create_order_ws(symbol, 'market', 'sell', amount, None, params)
 
     async def create_order_with_take_profit_and_stop_loss_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfit: Num = None, stopLoss: Num = None, params: dict = {}):
         """
-        create an order with a stop loss or take profit attached(type 3)
+        create an order with a stop loss or take profit attached (type 3)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -1951,7 +1963,7 @@ class Exchange(BaseExchange):
         """
         paramsValue = self.set_take_profit_and_stop_loss_params(symbol, type, side, amount, price, takeProfit, stopLoss, params)
         if self.has['createOrderWithTakeProfitAndStopLossWs'] is not None and self.has['createOrderWithTakeProfitAndStopLossWs'] is not False:
-            return await self.createOrderWs(symbol, type, side, amount, price, paramsValue)
+            return await self.create_order_ws(symbol, type, side, amount, price, paramsValue)
         raise NotSupported(self.id + ' createOrderWithTakeProfitAndStopLossWs() is not supported yet')
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
@@ -1969,24 +1981,30 @@ class Exchange(BaseExchange):
     async def create_post_only_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createPostOnlyOrderWs'] is None or self.has['createPostOnlyOrderWs'] is False:
             raise NotSupported(self.id + ' createPostOnlyOrderWs() is not supported yet')
-        query = self.extend(params, {'postOnly': True})
-        return await self.createOrderWs(symbol, type, side, amount, price, query)
+        query = self.extend(params, {
+            'postOnly': True,
+        })
+        return await self.create_order_ws(symbol, type, side, amount, price, query)
 
     async def create_reduce_only_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createReduceOnlyOrderWs'] is None or self.has['createReduceOnlyOrderWs'] is False:
             raise NotSupported(self.id + ' createReduceOnlyOrderWs() is not supported yet')
-        query = self.extend(params, {'reduceOnly': True})
-        return await self.createOrderWs(symbol, type, side, amount, price, query)
+        query = self.extend(params, {
+            'reduceOnly': True,
+        })
+        return await self.create_order_ws(symbol, type, side, amount, price, query)
 
     async def create_stop_limit_order_ws(self, symbol: str, side: OrderSide, amount: float, price: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopLimitOrderWs'] is None or self.has['createStopLimitOrderWs'] is False:
             raise NotSupported(self.id + ' createStopLimitOrderWs() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
-        return await self.createOrderWs(symbol, 'limit', side, amount, price, query)
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
+        return await self.create_order_ws(symbol, 'limit', side, amount, price, query)
 
     async def create_stop_loss_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, stopLossPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop loss order(type 2)
+        create a trigger stop loss order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -1998,28 +2016,34 @@ class Exchange(BaseExchange):
         """
         if stopLossPrice is None:
             raise ArgumentsRequired(self.id + ' createStopLossOrderWs() requires a stopLossPrice argument')
-        paramsExtended = self.extend(params, {'stopLossPrice': stopLossPrice})
+        paramsExtended = self.extend(params, {
+            'stopLossPrice': stopLossPrice,
+        })
         if self.has['createStopLossOrderWs'] is not None and self.has['createStopLossOrderWs'] is not False:
-            return await self.createOrderWs(symbol, type, side, amount, price, paramsExtended)
+            return await self.create_order_ws(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createStopLossOrderWs() is not supported yet')
 
     async def create_stop_market_order_ws(self, symbol: str, side: OrderSide, amount: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopMarketOrderWs'] is None or self.has['createStopMarketOrderWs'] is False:
             raise NotSupported(self.id + ' createStopMarketOrderWs() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
-        return await self.createOrderWs(symbol, 'market', side, amount, None, query)
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
+        return await self.create_order_ws(symbol, 'market', side, amount, None, query)
 
     async def create_stop_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
         if self.has['createStopOrderWs'] is None or self.has['createStopOrderWs'] is False:
             raise NotSupported(self.id + ' createStopOrderWs() is not supported yet')
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createStopOrderWs() requires a stopPrice argument')
-        query = self.extend(params, {'stopPrice': triggerPrice})
-        return await self.createOrderWs(symbol, type, side, amount, price, query)
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
+        return await self.create_order_ws(symbol, type, side, amount, price, query)
 
     async def create_take_profit_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfitPrice: Num = None, params: dict = {}):
         """
-        create a trigger take profit order(type 2)
+        create a trigger take profit order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -2031,9 +2055,11 @@ class Exchange(BaseExchange):
         """
         if takeProfitPrice is None:
             raise ArgumentsRequired(self.id + ' createTakeProfitOrderWs() requires a takeProfitPrice argument')
-        paramsExtended = self.extend(params, {'takeProfitPrice': takeProfitPrice})
+        paramsExtended = self.extend(params, {
+            'takeProfitPrice': takeProfitPrice,
+        })
         if self.has['createTakeProfitOrderWs'] is not None and self.has['createTakeProfitOrderWs'] is not False:
-            return await self.createOrderWs(symbol, type, side, amount, price, paramsExtended)
+            return await self.create_order_ws(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTakeProfitOrderWs() is not supported yet')
 
     async def create_trailing_amount_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingAmount: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
@@ -2055,7 +2081,7 @@ class Exchange(BaseExchange):
         if trailingTriggerPrice is not None:
             params['trailingTriggerPrice'] = trailingTriggerPrice
         if self.has['createTrailingAmountOrderWs'] is not None and self.has['createTrailingAmountOrderWs'] is not False:
-            return await self.createOrderWs(symbol, type, side, amount, price, params)
+            return await self.create_order_ws(symbol, type, side, amount, price, params)
         raise NotSupported(self.id + ' createTrailingAmountOrderWs() is not supported yet')
 
     async def create_trailing_percent_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingPercent: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
@@ -2077,12 +2103,12 @@ class Exchange(BaseExchange):
         if trailingTriggerPrice is not None:
             params['trailingTriggerPrice'] = trailingTriggerPrice
         if self.has['createTrailingPercentOrderWs'] is not None and self.has['createTrailingPercentOrderWs'] is not False:
-            return await self.createOrderWs(symbol, type, side, amount, price, params)
+            return await self.create_order_ws(symbol, type, side, amount, price, params)
         raise NotSupported(self.id + ' createTrailingPercentOrderWs() is not supported yet')
 
     async def create_trigger_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop order(type 1)
+        create a trigger stop order (type 1)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -2094,20 +2120,22 @@ class Exchange(BaseExchange):
         """
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createTriggerOrderWs() requires a triggerPrice argument')
-        paramsExtended = self.extend(params, {'triggerPrice': triggerPrice})
+        paramsExtended = self.extend(params, {
+            'triggerPrice': triggerPrice,
+        })
         if self.has['createTriggerOrderWs'] is not None and self.has['createTriggerOrderWs'] is not False:
-            return await self.createOrderWs(symbol, type, side, amount, price, paramsExtended)
+            return await self.create_order_ws(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTriggerOrderWs() is not supported yet')
 
     async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
         if amount is None:
             raise ArgumentsRequired(self.id + ' editOrderWs() requires an amount argument')
-        await self.cancelOrderWs(id, symbol)
-        return await self.createOrderWs(symbol, type, side, amount, price, params)
+        await self.cancel_order_ws(id, symbol)
+        return await self.create_order_ws(symbol, type, side, amount, price, params)
 
     async def fetch_closed_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         if self.has['fetchOrdersWs'] is not None and self.has['fetchOrdersWs'] is not False:
-            orders = await self.fetchOrdersWs(symbol, since, limit, params)
+            orders = await self.fetch_orders_ws(symbol, since, limit, params)
             return self.filter_by(orders, 'status', 'closed')
         raise NotSupported(self.id + ' fetchClosedOrdersWs() is not supported yet')
 
@@ -2116,7 +2144,7 @@ class Exchange(BaseExchange):
 
     async def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         if self.has['fetchOrdersWs'] is not None and self.has['fetchOrdersWs'] is not False:
-            orders = await self.fetchOrdersWs(symbol, since, limit, params)
+            orders = await self.fetch_orders_ws(symbol, since, limit, params)
             return self.filter_by(orders, 'status', 'open')
         raise NotSupported(self.id + ' fetchOpenOrdersWs() is not supported yet')
 
@@ -2140,7 +2168,7 @@ class Exchange(BaseExchange):
             await self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            tickers = await self.fetchTickersWs([symbolResolved], params)
+            tickers = await self.fetch_tickers_ws([symbolResolved], params)
             ticker = self.safe_dict(tickers, symbolResolved)
             if ticker is None:
                 raise NullResponse(self.id + ' fetchTickerWs() could not find a ticker for ' + symbolResolved)
@@ -2194,13 +2222,13 @@ class Exchange(BaseExchange):
         })
 
     async def edit_limit_buy_order(self, id: str, symbol: str, amount: float, price: Num = None, params: dict = {}):
-        return await self.editLimitOrder(id, symbol, 'buy', amount, price, params)
+        return await self.edit_limit_order(id, symbol, 'buy', amount, price, params)
 
     async def edit_limit_sell_order(self, id: str, symbol: str, amount: float, price: Num = None, params: dict = {}):
-        return await self.editLimitOrder(id, symbol, 'sell', amount, price, params)
+        return await self.edit_limit_order(id, symbol, 'sell', amount, price, params)
 
     async def edit_limit_order(self, id: str, symbol: str, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
-        return await self.editOrder(id, symbol, 'limit', side, amount, price, params)
+        return await self.edit_order(id, symbol, 'limit', side, amount, price, params)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
         if amount is None:
@@ -2209,8 +2237,10 @@ class Exchange(BaseExchange):
         return await self.create_order(symbol, type, side, amount, price, params)
 
     async def edit_order_with_client_order_id(self, clientOrderId: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
-        extendedParams = self.extend(params, {'clientOrderId': clientOrderId})
-        return await self.editOrder('', symbol, type, side, amount, price, extendedParams)
+        extendedParams = self.extend(params, {
+            'clientOrderId': clientOrderId,
+        })
+        return await self.edit_order('', symbol, type, side, amount, price, extendedParams)
 
     async def fetch_position(self, symbol: str, params: dict = {}):
         raise NotSupported(self.id + ' fetchPosition() is not supported yet')
@@ -2258,17 +2288,19 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        extendedParams = self.extend(params, {'clientOrderId': clientOrderId})
-        return await self.fetchOrder('', symbol, extendedParams)
+        extendedParams = self.extend(params, {
+            'clientOrderId': clientOrderId,
+        })
+        return await self.fetch_order('', symbol, extendedParams)
 
     async def fetch_order_status(self, id: str, symbol: Str = None, params: dict = {}):
         # TODO: TypeScript: change method signature by replacing
         # Promise<string> with Promise<Order['status']>.
-        order = await self.fetchOrder(id, symbol, params)
+        order = await self.fetch_order(id, symbol, params)
         return self.safe_string(order, 'status')
 
     async def fetch_unified_order(self, order: Order, params: dict = {}):
-        return await self.fetchOrder(self.safe_string(order, 'id', ''), self.safe_string(order, 'symbol'), params)
+        return await self.fetch_order(self.safe_string(order, 'id', ''), self.safe_string(order, 'symbol'), params)
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         raise NotSupported(self.id + ' createOrder() is not supported yet')
@@ -2356,7 +2388,7 @@ class Exchange(BaseExchange):
 
     async def create_trigger_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop order(type 1)
+        create a trigger stop order (type 1)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -2368,14 +2400,16 @@ class Exchange(BaseExchange):
         """
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createTriggerOrder() requires a triggerPrice argument')
-        paramsExtended = self.extend(params, {'triggerPrice': triggerPrice})
+        paramsExtended = self.extend(params, {
+            'triggerPrice': triggerPrice,
+        })
         if self.has['createTriggerOrder'] is not None and self.has['createTriggerOrder'] is not False:
             return await self.create_order(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTriggerOrder() is not supported yet')
 
     async def create_stop_loss_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, stopLossPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop loss order(type 2)
+        create a trigger stop loss order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -2387,14 +2421,16 @@ class Exchange(BaseExchange):
         """
         if stopLossPrice is None:
             raise ArgumentsRequired(self.id + ' createStopLossOrder() requires a stopLossPrice argument')
-        paramsExtended = self.extend(params, {'stopLossPrice': stopLossPrice})
+        paramsExtended = self.extend(params, {
+            'stopLossPrice': stopLossPrice,
+        })
         if self.has['createStopLossOrder'] is not None and self.has['createStopLossOrder'] is not False:
             return await self.create_order(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createStopLossOrder() is not supported yet')
 
     async def create_take_profit_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfitPrice: Num = None, params: dict = {}):
         """
-        create a trigger take profit order(type 2)
+        create a trigger take profit order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -2406,14 +2442,16 @@ class Exchange(BaseExchange):
         """
         if takeProfitPrice is None:
             raise ArgumentsRequired(self.id + ' createTakeProfitOrder() requires a takeProfitPrice argument')
-        paramsExtended = self.extend(params, {'takeProfitPrice': takeProfitPrice})
+        paramsExtended = self.extend(params, {
+            'takeProfitPrice': takeProfitPrice,
+        })
         if self.has['createTakeProfitOrder'] is not None and self.has['createTakeProfitOrder'] is not False:
             return await self.create_order(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTakeProfitOrder() is not supported yet')
 
     async def create_order_with_take_profit_and_stop_loss(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfit: Num = None, stopLoss: Num = None, params: dict = {}):
         """
-        create an order with a stop loss or take profit attached(type 3)
+        create an order with a stop loss or take profit attached (type 3)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -2451,7 +2489,9 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        extendedParams = self.extend(params, {'clientOrderId': clientOrderId})
+        extendedParams = self.extend(params, {
+            'clientOrderId': clientOrderId,
+        })
         return await self.cancel_order('', symbol, extendedParams)
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}):
@@ -2465,7 +2505,9 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        extendedParams = self.extend(params, {'clientOrderIds': clientOrderIds})
+        extendedParams = self.extend(params, {
+            'clientOrderIds': clientOrderIds,
+        })
         return await self.cancel_orders([], symbol, extendedParams)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}):
@@ -2527,13 +2569,17 @@ class Exchange(BaseExchange):
     async def create_post_only_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createPostOnlyOrder'] is None or self.has['createPostOnlyOrder'] is False:
             raise NotSupported(self.id + ' createPostOnlyOrder() is not supported yet')
-        query = self.extend(params, {'postOnly': True})
+        query = self.extend(params, {
+            'postOnly': True,
+        })
         return await self.create_order(symbol, type, side, amount, price, query)
 
     async def create_reduce_only_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createReduceOnlyOrder'] is None or self.has['createReduceOnlyOrder'] is False:
             raise NotSupported(self.id + ' createReduceOnlyOrder() is not supported yet')
-        query = self.extend(params, {'reduceOnly': True})
+        query = self.extend(params, {
+            'reduceOnly': True,
+        })
         return await self.create_order(symbol, type, side, amount, price, query)
 
     async def create_stop_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
@@ -2541,19 +2587,25 @@ class Exchange(BaseExchange):
             raise NotSupported(self.id + ' createStopOrder() is not supported yet')
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' create_stop_order() requires a stopPrice argument')
-        query = self.extend(params, {'stopPrice': triggerPrice})
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
         return await self.create_order(symbol, type, side, amount, price, query)
 
     async def create_stop_limit_order(self, symbol: str, side: OrderSide, amount: float, price: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopLimitOrder'] is None or self.has['createStopLimitOrder'] is False:
             raise NotSupported(self.id + ' createStopLimitOrder() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
         return await self.create_order(symbol, 'limit', side, amount, price, query)
 
     async def create_stop_market_order(self, symbol: str, side: OrderSide, amount: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopMarketOrder'] is None or self.has['createStopMarketOrder'] is False:
             raise NotSupported(self.id + ' createStopMarketOrder() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
         return await self.create_order(symbol, 'market', side, amount, None, query)
 
     async def fetch_trading_fee(self, symbol: str, params: dict = {}):

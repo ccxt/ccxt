@@ -20,8 +20,8 @@ function test_watch_position($exchange, $skipped_properties, $symbol) {
             $response = null;
             $success = true;
             try {
-                $response = \React\Async\await($exchange->watch_position($symbol));
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_position($symbol));
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
                 }

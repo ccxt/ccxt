@@ -8,79 +8,24 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testRemoveRepeatedElementsFromArray() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // CASE 1: by id
-    let array1: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("a".into()));
-        m.insert("timestamp".to_string(), Value::Int(1));
-        m.insert("uniq".to_string(), Value::Str("x1".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("b".into()));
-        m.insert("timestamp".to_string(), Value::Int(2));
-        m.insert("uniq".to_string(), Value::Str("x2".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("a".into()));
-        m.insert("timestamp".to_string(), Value::Int(3));
-        m.insert("uniq".to_string(), Value::Str("x3".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("c".into()));
-        m.insert("timestamp".to_string(), Value::Int(1));
-        m.insert("uniq".to_string(), Value::Str("x4".into()));
-    m
-})]);
-    let res1: Value = exchange.remove_repeated_elements_from_array(array1, &[Value::Bool(false)]);
-    let res1Length: i64 = res1.len() as i64;
-    assert!((res1Length == 3));
-    assert!((res1.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x1")));
-    assert!((res1.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x2")));
-    assert!((res1.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x4")));
-    // CASE 2: by timestamp
-    let array2: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Null);
-        m.insert("timestamp".to_string(), Value::Int(1));
-        m.insert("uniq".to_string(), Value::Str("x1".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Null);
-        m.insert("timestamp".to_string(), Value::Int(2));
-        m.insert("uniq".to_string(), Value::Str("x2".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Null);
-        m.insert("timestamp".to_string(), Value::Int(1));
-        m.insert("uniq".to_string(), Value::Str("x3".into()));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Null);
-        m.insert("timestamp".to_string(), Value::Int(3));
-        m.insert("uniq".to_string(), Value::Str("x4".into()));
-    m
-})]);
-    let res2: Value = exchange.remove_repeated_elements_from_array(array2, &[Value::Bool(true)]);
-    let res2Length: i64 = res2.len() as i64;
-    assert!((res2Length == 3));
-    assert!((res2.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x1")));
-    assert!((res2.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x2")));
-    assert!((res2.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("uniq")).cloned().unwrap_or(Value::Null).as_str() == Some("x4")));
-    // CASE 3: by timestamp index (used in ohlcv)
-    let array3: Value = Value::from(vec![Value::from(vec![Value::Int(555), Value::Int(1), Value::Int(1), Value::Str("x1".into())]), Value::from(vec![Value::Int(666), Value::Int(1), Value::Int(1), Value::Str("x2".into())]), Value::from(vec![Value::Int(555), Value::Int(1), Value::Int(1), Value::Str("x3".into())])]);
-    let res3: Value = exchange.remove_repeated_elements_from_array(array3, &[Value::Bool(true)]);
-    assert!((Value::Int(res3.len() as i64).as_f64() == Some(2.0)));
-    assert!((res3.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null).as_str() == Some("x1")));
-    assert!((res3.as_array().and_then(|__arr| __arr.get(1)).cloned().unwrap_or(Value::Null).as_array().and_then(|__arr| __arr.get(3)).cloned().unwrap_or(Value::Null).as_str() == Some("x2")));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let array1 = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("b".into())), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("c".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
+    let res1 = exchange.remove_repeated_elements_from_array(Value::Arr(array1), &[Value::Bool(false)]);
+    let res1Length = (res1.len() as i64);
+    assert!((res1Length == 3i64));
+    assert!((res1.read(&Value::Int(0i64)).key_read("uniq") == Value::Str("x1".into())));
+    assert!((res1.read(&Value::Int(1i64)).key_read("uniq") == Value::Str("x2".into())));
+    assert!((res1.read(&Value::Int(2i64)).key_read("uniq") == Value::Str("x4".into())));
+    let array2 = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
+    let res2 = exchange.remove_repeated_elements_from_array(Value::Arr(array2), &[Value::Bool(true)]);
+    let res2Length = (res2.len() as i64);
+    assert!((res2Length == 3i64));
+    assert!((res2.read(&Value::Int(0i64)).key_read("uniq") == Value::Str("x1".into())));
+    assert!((res2.read(&Value::Int(1i64)).key_read("uniq") == Value::Str("x2".into())));
+    assert!((res2.read(&Value::Int(2i64)).key_read("uniq") == Value::Str("x4".into())));
+    let array3 = std::sync::Arc::new(vec![Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x1".into())]), Value::Array(vec![Value::Int(666i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x2".into())]), Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x3".into())])]);
+    let res3 = exchange.remove_repeated_elements_from_array(Value::Arr(array3), &[Value::Bool(true)]);
+    assert!(((res3.len() as i64) == 2i64));
+    assert!((res3.read(&Value::Int(0i64)).read(&Value::Int(3i64)) == Value::Str("x1".into())));
+    assert!((res3.read(&Value::Int(1i64)).read(&Value::Int(3i64)) == Value::Str("x2".into())));
 }

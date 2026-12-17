@@ -8,13 +8,9 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testEthMethods() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let privateKey: String = "0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b".to_string();
-    let publicKey: String = "0x3096cD9827766E03f8b6DF58996399406DC270Af".to_string();
-    let generatedAddress: String = exchange.eth_get_address_from_private_key(Value::from(privateKey), &[]);
-    assert!(((generatedAddress.to_lowercase()) == (publicKey.to_lowercase())));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let privateKey = "0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b";
+    let publicKey = "0x3096cD9827766E03f8b6DF58996399406DC270Af";
+    let generatedAddress = exchange.eth_get_address_from_private_key(&Value::from(privateKey), &[]);
+    assert!((generatedAddress.to_lowercase().as_str() == publicKey.to_lowercase().as_str()));
 }

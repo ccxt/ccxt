@@ -17,6 +17,7 @@ import (
 	"io"
 	"log"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -66,7 +67,8 @@ type Client struct {
 
 	// Futures is the published snapshot of the pending futures: the store owner builds
 	// a whole map and swaps it in, so a reader never sees a map being mutated
-	Futures map[string]*Future
+	Futures   map[string]*Future
+	futuresMu sync.RWMutex // guards the swap of the Futures snapshot, not its contents
 
 	// every piece of shared client state below is owned by exactly one goroutine and
 	// reached only through its request channel: futures/rejections/pong by the store,
@@ -82,7 +84,7 @@ type Client struct {
 
 	ReadLoopClosed chan struct{}
 
-	Error error // last error, nil if connection considered healthy
+	Error SafeBox[error] // last error, nil if connection considered healthy; set by the read loop, read by callers
 
 	Connected             any   // *Future             		// signal channel for connection established
 	Disconnected          any   // *Future             	// future for disconnection
@@ -142,13 +144,18 @@ func (this *Client) NewFuture(messageHash string) *Future {
 
 // Reject rejects specific future or all
 func (this *Client) Reject(err any, messageHash ...any) {
-	if len(messageHash) == 0 {
+	// An absent SafeString hash is the same as omitting the optional hash.
+	var key any
+	if len(messageHash) > 0 {
+		key = derefScalar(messageHash[0])
+	}
+	if key == nil || key == "" {
 		for _, future := range this.storeCall(storeSettleAll, "", func(f *Future) { rejectFuture(f, err) }).value.([]any) {
 			rejectFuture(future, err)
 		}
 		return
 	}
-	hash, ok := subsKey(messageHash[0])
+	hash, ok := key.(string)
 	if !ok {
 		panic(fmt.Sprintf("messageHash must be a string, got %T: %v", messageHash[0], messageHash[0]))
 	}
@@ -327,10 +334,11 @@ func (this *Client) OnError(err any) {
 	if errStr, ok := err.(string); ok {
 		err = NetworkError(errStr)
 	}
-	this.Error = err.(error)
-	this.Reset(this.Error)
+	failure := err.(error)
+	this.Error.Set(failure)
+	this.Reset(failure)
 	if this.OnErrorCallback != nil {
-		this.OnErrorCallback(this, this.Error)
+		this.OnErrorCallback(this, failure)
 	}
 }
 
@@ -338,7 +346,7 @@ func (this *Client) OnClose(event any) {
 	if this.Verbose {
 		this.Log(time.Now(), "onClose", event)
 	}
-	if this.Error == nil {
+	if this.Error.Get() == nil {
 		// todo: exception types for server-side disconnects
 		// this.Reset(NetworkError("connection closed by remote server, closing code " + event.code)) // TODO: what type is event?
 		eventStr := fmt.Sprintf("%v", event)
@@ -519,11 +527,11 @@ func (this *Client) IsJsonEncodedObject(str string) bool {
 }
 
 func (this *Client) GetError() error {
-	return this.Error
+	return this.Error.Get()
 }
 
 func (this *Client) SetError(err error) {
-	this.Error = err
+	this.Error.Set(err)
 }
 
 func (this *Client) GetUrl() string {
@@ -649,6 +657,87 @@ func (this *Client) SubscriptionGet(key any) any {
 	return this.subsTable().call(subsGet, keyStr, nil).value
 }
 
+// SubscriptionGroup shares a mutable channel table, not a plain map owned by one watcher.
+func SubscriptionGroup(client ClientInterface, key string) *sync.Map {
+	value, _ := client.SubscriptionLoadOrStore(key, new(sync.Map))
+	group, ok := value.(*sync.Map)
+	if !ok {
+		panic(fmt.Sprintf("subscription group %q already holds %T", key, value))
+	}
+	return group
+}
+
+// SubscriptionString reads a subscription key as a *string without copying the table.
+func SubscriptionString(client ClientInterface, key any, defaultValue ...any) *string {
+	if client != nil {
+		if value := client.SubscriptionSafe(key); value != nil {
+			switch v := value.(type) {
+			case string:
+				return &v
+			case int:
+				s := strconv.Itoa(v)
+				return &s
+			case int8:
+				s := strconv.FormatInt(int64(v), 10)
+				return &s
+			case int16:
+				s := strconv.FormatInt(int64(v), 10)
+				return &s
+			case int32:
+				s := strconv.FormatInt(int64(v), 10)
+				return &s
+			case int64:
+				s := strconv.FormatInt(v, 10)
+				return &s
+			case uint:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint8:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint16:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint32:
+				s := strconv.FormatUint(uint64(v), 10)
+				return &s
+			case uint64:
+				s := strconv.FormatUint(v, 10)
+				return &s
+			case float32:
+				s := strconv.FormatFloat(float64(v), 'f', -1, 32)
+				return &s
+			case float64:
+				s := strconv.FormatFloat(v, 'f', -1, 64)
+				return &s
+			case json.Number:
+				s := string(v)
+				return &s
+			}
+		}
+	}
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		v := fmt.Sprint(defVal)
+		return &v
+	}
+	return nil
+}
+
+// SubscriptionBool reads a subscription key as a *bool without copying the table.
+func SubscriptionBool(client ClientInterface, key any, defaultValue ...any) *bool {
+	if client != nil {
+		if v, ok := client.SubscriptionSafe(key).(bool); ok {
+			return &v
+		}
+	}
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		if d, ok := defVal.(bool); ok {
+			return &d
+		}
+	}
+	return nil
+}
+
 // SubscriptionDict reads a subscription that holds a dictionary, nil otherwise.
 func (this *Client) SubscriptionDict(key any) map[string]any {
 	if asMap, ok := this.SubscriptionGet(key).(map[string]any); ok {
@@ -747,7 +836,8 @@ func (this *Client) GetKeepAlive() int64 {
 // GetFutures is the published snapshot of the pending futures; the map is never
 // mutated after publication, so generated ws code can read it without a lock.
 func (this *Client) GetFutures() map[string]*Future {
-	this.storeTable()
+	this.futuresMu.RLock()
+	defer this.futuresMu.RUnlock()
 	return this.Futures
 }
 
@@ -886,7 +976,9 @@ func (this *clientStore) publish(futures map[string]*Future) {
 	for hash, future := range futures {
 		snapshot[hash] = future
 	}
+	this.client.futuresMu.Lock()
 	this.client.Futures = snapshot
+	this.client.futuresMu.Unlock()
 }
 
 // own is the only function that reads or writes the futures, rejections or pong

@@ -7,50 +7,30 @@ use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
-fn helperStrToBinary(mut exchange: ccxt::exchange::Exchange, mut str_val: Value) -> Value {
-    return Value::from(exchange.base64_to_binary(Value::from(exchange.string_to_base64(str_val, &[])), &[]));
-
-    Value::Null
+fn helperStrToBinary(exchange: &ccxt::exchange::Exchange, str: Option<&str>) -> Value {
+    return Value::from(exchange.base64_to_binary(exchange.string_to_base64(str, &[]), &[]));
 }
 pub fn testBinaryToBase64() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // In JavaScript, we use Uint8Array or Buffer for binary data
-    // The encode() method converts string to bytes
-    // @SKIP_START_GO
-    // Test 1: Simple binary from string
-    let binary1: Value = helperStrToBinary(exchange.clone_self(), Value::Str("hello".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary1, &[])).as_str() == Some("aGVsbG8=")));
-    // Test 2: Binary with space in original
-    let binary2: Value = helperStrToBinary(exchange.clone_self(), Value::Str("hello world".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary2, &[])).as_str() == Some("aGVsbG8gd29ybGQ=")));
-    // Test 3: Short binary
-    let binary3: Value = helperStrToBinary(exchange.clone_self(), Value::Str("test".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary3, &[])).as_str() == Some("dGVzdA==")));
-    // Test 4: Empty binary
-    let binary4: Value = helperStrToBinary(exchange.clone_self(), Value::Str("".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary4, &[])).as_str() == Some("")));
-    // Test 5: Single byte
-    let binary5: Value = helperStrToBinary(exchange.clone_self(), Value::Str("a".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary5, &[])).as_str() == Some("YQ==")));
-    // Test 6: Two bytes
-    let binary6: Value = helperStrToBinary(exchange.clone_self(), Value::Str("ab".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary6, &[])).as_str() == Some("YWI=")));
-    // Test 7: Three bytes (no padding)
-    let binary7: Value = helperStrToBinary(exchange.clone_self(), Value::Str("abc".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary7, &[])).as_str() == Some("YWJj")));
-    // Test 8: JSON-like binary
-    let binary8: Value = helperStrToBinary(exchange.clone_self(), Value::Str("{\"key\":\"value\"}".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary8, &[])).as_str() == Some("eyJrZXkiOiJ2YWx1ZSJ9")));
-    // Test 9: Numbers as binary
-    let binary9: Value = helperStrToBinary(exchange.clone_self(), Value::Str("123456".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary9, &[])).as_str() == Some("MTIzNDU2")));
-    // Test 10: Special characters
-    let binary10: Value = helperStrToBinary(exchange.clone_self(), Value::Str("hello+world/test".into()));
-    assert!((Value::from(exchange.binary_to_base64(binary10, &[])).as_str() == Some("aGVsbG8rd29ybGQvdGVzdA==")));
-    // @SKIP_END_GO
-    assert!((exchange.safe_string(Value::Null, Value::Str("key".into()), &[]) == Value::Null));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let binary1 = helperStrToBinary(&*exchange, Some("hello"));
+    assert!((exchange.binary_to_base64(binary1, &[]).as_str() == "aGVsbG8="));
+    let binary2 = helperStrToBinary(&*exchange, Some("hello world"));
+    assert!((exchange.binary_to_base64(binary2, &[]).as_str() == "aGVsbG8gd29ybGQ="));
+    let binary3 = helperStrToBinary(&*exchange, Some("test"));
+    assert!((exchange.binary_to_base64(binary3, &[]).as_str() == "dGVzdA=="));
+    let binary4 = helperStrToBinary(&*exchange, Some(""));
+    assert!((exchange.binary_to_base64(binary4, &[]).as_str() == ""));
+    let binary5 = helperStrToBinary(&*exchange, Some("a"));
+    assert!((exchange.binary_to_base64(binary5, &[]).as_str() == "YQ=="));
+    let binary6 = helperStrToBinary(&*exchange, Some("ab"));
+    assert!((exchange.binary_to_base64(binary6, &[]).as_str() == "YWI="));
+    let binary7 = helperStrToBinary(&*exchange, Some("abc"));
+    assert!((exchange.binary_to_base64(binary7, &[]).as_str() == "YWJj"));
+    let binary8 = helperStrToBinary(&*exchange, Some("{\"key\":\"value\"}"));
+    assert!((exchange.binary_to_base64(binary8, &[]).as_str() == "eyJrZXkiOiJ2YWx1ZSJ9"));
+    let binary9 = helperStrToBinary(&*exchange, Some("123456"));
+    assert!((exchange.binary_to_base64(binary9, &[]).as_str() == "MTIzNDU2"));
+    let binary10 = helperStrToBinary(&*exchange, Some("hello+world/test"));
+    assert!((exchange.binary_to_base64(binary10, &[]).as_str() == "aGVsbG8rd29ybGQvdGVzdA=="));
+    assert!(exchange.safe_string_opt(&ccxt::value::NULL, "key", &[]).is_none());
 }

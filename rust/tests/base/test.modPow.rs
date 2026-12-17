@@ -8,28 +8,19 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testModPow() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // intToBase16 emits uppercase hex in some target languages, assign before toLowerCase (php transpiler)
-    // small values
-    let small: Value = exchange.mod_pow(exchange.convert_to_big_int(Value::Str("4".into())), exchange.convert_to_big_int(Value::Str("13".into())), exchange.convert_to_big_int(Value::Str("497".into())));
-    let smallHexRaw: String = exchange.int_to_base16(small, &[]);
-    let smallHex: String = smallHexRaw.to_lowercase();
-    assert!((smallHex == "1bd"));
-    // results above 2^64 must survive intToBase16 (the interactivebrokers diffie-hellman challenge is 2048-bit)
-    // 2 ^ 100 mod (2 ^ 127 - 1) = 2 ^ 100
-    let modulus: Value = exchange.convert_to_big_int(Value::Str("0x7fffffffffffffffffffffffffffffff".into()));
-    let big: Value = exchange.mod_pow(exchange.convert_to_big_int(Value::Str("2".into())), exchange.convert_to_big_int(Value::Str("100".into())), modulus.clone());
-    let bigHexRaw: String = exchange.int_to_base16(big, &[]);
-    let bigHex: String = bigHexRaw.to_lowercase();
-    assert!((bigHex == "10000000000000000000000000"));
-    // 0xffffffffffffffffffff ^ 3 mod (2 ^ 127 - 1)
-    let base: Value = exchange.convert_to_big_int(Value::Str("0xffffffffffffffffffff".into()));
-    let cubed: Value = exchange.mod_pow(base, exchange.convert_to_big_int(Value::Str("3".into())), modulus);
-    let cubedHexRaw: String = exchange.int_to_base16(cubed, &[]);
-    let cubedHex: String = cubedHexRaw.to_lowercase();
-    assert!((cubedHex == "200000002fffffffffff9ffffffff"));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let small = exchange.mod_pow(exchange.convert_to_big_int(Value::Str("4".into())), exchange.convert_to_big_int(Value::Str("13".into())), exchange.convert_to_big_int(Value::Str("497".into())));
+    let smallHexRaw = exchange.int_to_base16(small, &[]);
+    let smallHex = smallHexRaw.to_lowercase();
+    assert!((smallHex.as_str() == "1bd"));
+    let modulus = exchange.convert_to_big_int(Value::Str("0x7fffffffffffffffffffffffffffffff".into()));
+    let big = exchange.mod_pow(exchange.convert_to_big_int(Value::Str("2".into())), exchange.convert_to_big_int(Value::Str("100".into())), modulus.clone());
+    let bigHexRaw = exchange.int_to_base16(big, &[]);
+    let bigHex = bigHexRaw.to_lowercase();
+    assert!((bigHex.as_str() == "10000000000000000000000000"));
+    let base = exchange.convert_to_big_int(Value::Str("0xffffffffffffffffffff".into()));
+    let cubed = exchange.mod_pow(base, exchange.convert_to_big_int(Value::Str("3".into())), modulus);
+    let cubedHexRaw = exchange.int_to_base16(cubed, &[]);
+    let cubedHex = cubedHexRaw.to_lowercase();
+    assert!((cubedHex.as_str() == "200000002fffffffffff9ffffffff"));
 }

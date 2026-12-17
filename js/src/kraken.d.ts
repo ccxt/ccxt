@@ -7,7 +7,7 @@ import type { IndexType, Int, OrderSide, OrderType, OHLCV, Trade, Order, Balance
  */
 export default class kraken extends Exchange {
     describe(): Dict;
-    feeToPrecision(symbol: Str, fee: any): string;
+    feeToPrecision(symbol: Str, fee: string | number): string;
     /**
      * @method
      * @name kraken#fetchMarkets
@@ -48,7 +48,7 @@ export default class kraken extends Exchange {
      */
     fetchTradingFee(symbol: string, params?: Dict): Promise<TradingFeeInterface>;
     parseTradingFee(fee: Dict, market: MarketInterface): TradingFeeInterface;
-    parseOrderBookBidAsk(bidask: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): (number | undefined)[];
+    parseOrderBookBidAsk(bidask: List, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Num[];
     /**
      * @method
      * @name kraken#fetchOrderBook
@@ -81,7 +81,7 @@ export default class kraken extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name kraken#fetchOHLCV
@@ -287,6 +287,7 @@ export default class kraken extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    requestOrderCancellation(request: Dict): Promise<Dict>;
     /**
      * @method
      * @name kraken#cancelOrders
@@ -445,7 +446,7 @@ export default class kraken extends Exchange {
      */
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
     parsePosition(position: Dict, market?: Market): Position;
-    parseAccountType(account: string): Str;
+    parseAccountType(account: string): string;
     /**
      * @method
      * @name kraken#transferOut
@@ -473,5 +474,5 @@ export default class kraken extends Exchange {
     parseTransfer(transfer: Dict, currency?: Currency): TransferEntry;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
     nonce(): int;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

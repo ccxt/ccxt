@@ -8,197 +8,52 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testClone() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let obj1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(1));
-        m.insert("test2".to_string(), Value::Int(1));
-    m
-})]));
-            m.insert("d".to_string(), Value::Null);
-            m.insert("e".to_string(), Value::Str("not_undefined".into()));
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(1));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(1));
-        m.insert("test2".to_string(), Value::Int(2));
-    m
-})]));
-        m.insert("d".to_string(), Value::Null);
-        m.insert("e".to_string(), Value::Str("not_undefined".into()));
-        m.insert("other1".to_string(), Value::Str("x".into()));
-    m
-}));
-            m.insert("other1".to_string(), Value::Str("x".into()));
-        m
-    });
-    let obj2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(2));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-            m.insert("d".to_string(), Value::Str("not_undefined".into()));
-            m.insert("e".to_string(), Value::Null);
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(2));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-        m.insert("d".to_string(), Value::Str("not_undefined".into()));
-        m.insert("e".to_string(), Value::Null);
-        m.insert("other2".to_string(), Value::Str("y".into()));
-    m
-}));
-            m.insert("other2".to_string(), Value::Str("y".into()));
-        m
-    });
-    // deepExtend
-    let deepExtended: Value = exchange.deep_extend(obj1, &[obj2]);
-    let compareTo: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(2));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-            m.insert("d".to_string(), Value::Str("not_undefined".into()));
-            m.insert("e".to_string(), Value::Null);
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(2));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-        m.insert("d".to_string(), Value::Str("not_undefined".into()));
-        m.insert("e".to_string(), Value::Null);
-        m.insert("other1".to_string(), Value::Str("x".into()));
-        m.insert("other2".to_string(), Value::Str("y".into()));
-    m
-}));
-            m.insert("other1".to_string(), Value::Str("x".into()));
-            m.insert("other2".to_string(), Value::Str("y".into()));
-        m
-    });
-    // todo: results are different across langs.
-    // to avoid delay to this PR, I comment out this now, but will return to this after this PR merged
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testDeepExtend".into()), deepExtended, compareTo]);
-    // -------------------------------------------------------------------------
-    // test immutability / no cross-mutation between clone and original
-    // -------------------------------------------------------------------------
-    // --- test A: shallow-object clone – mutating the clone must not affect original ---
-    let mut simpleOrig: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("x".to_string(), Value::Int(1));
-            m.insert("y".to_string(), Value::Str("hello".into()));
-            m.insert("z".to_string(), Value::Null);
-        m
-    });
-    let mut simpleClone: Value = exchange.clone(simpleOrig.clone());
-    assert!((simpleClone.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)));
-    assert!((simpleClone.as_map().and_then(|__m| __m.get("y")).cloned().unwrap_or(Value::Null).as_str() == Some("hello")));
-    assert!((simpleClone.as_map().and_then(|__m| __m.get("z")).cloned().unwrap_or(Value::Null) == Value::Null));
-    if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert("x".to_string(), Value::Int(999)); }
-    if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert("y".to_string(), Value::Str("mutated".into())); }
-    assert!((simpleOrig.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)));
-    assert!((simpleOrig.as_map().and_then(|__m| __m.get("y")).cloned().unwrap_or(Value::Null).as_str() == Some("hello")));
-    // mutating the original must not affect an already-taken clone
-    if let Value::Dict(__d) = &mut simpleOrig { std::sync::Arc::make_mut(__d).insert("x".into(), Value::Int(42)); }
-    assert!((simpleClone.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(999.0)));
-    // -------------------------------------------------------------------------
-    // --- test B: nested object – verify clone is a shallow copy (top-level keys independent) ---
-    let mut nestedOrig: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("top".to_string(), Value::Str("original".into()));
-            m.insert("arr".to_string(), Value::from(vec![Value::Int(10), Value::Int(20), Value::Int(30)]));
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("inner".to_string(), Value::Str("original".into()));
-    m
-}));
-        m
-    });
-    let mut nestedClone: Value = exchange.clone(nestedOrig.clone());
-    // top-level scalar: independent
-    if let Value::Dict(__d) = &mut nestedClone { std::sync::Arc::make_mut(__d).insert("top".to_string(), Value::Str("cloned".into())); }
-    assert!((nestedOrig.as_map().and_then(|__m| __m.get("top")).cloned().unwrap_or(Value::Null).as_str() == Some("original")));
-    assert!((nestedClone.as_map().and_then(|__m| __m.get("top")).cloned().unwrap_or(Value::Null).as_str() == Some("cloned")));
-    if let Value::Dict(__d) = &mut nestedOrig { std::sync::Arc::make_mut(__d).insert("top".into(), Value::Str("changed_orig".into())); }
-    assert!((nestedClone.as_map().and_then(|__m| __m.get("top")).cloned().unwrap_or(Value::Null).as_str() == Some("cloned")));
-    // -------------------------------------------------------------------------
-    // --- test C: cloning an empty object ---
-    let mut emptyClone: Value = exchange.clone(Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }));
-    assert!((Value::Int(Value::Array(emptyClone.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64).as_f64() == Some(0.0)));
-    if let Value::Dict(__d) = &mut emptyClone { std::sync::Arc::make_mut(__d).insert("newKey".to_string(), Value::Str("injected".into())); }
-    // confirm the operation didn't throw and the value was set
-    assert!((emptyClone.as_map().and_then(|__m| __m.get("newKey")).cloned().unwrap_or(Value::Null).as_str() == Some("injected")));
-    // -------------------------------------------------------------------------
-    // --- test D: cloning an object with undefined values preserves those keys ---
-    let withUndef: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("present".to_string(), Value::Str("yes".into()));
-            m.insert("absent".to_string(), Value::Null);
-        m
-    });
-    let mut undefClone: Value = exchange.clone(withUndef.clone());
-    assert!((matches!(&undefClone, Value::Dict(__d) if __d.contains_key("present"))));
-    assert!((undefClone.as_map().and_then(|__m| __m.get("present")).cloned().unwrap_or(Value::Null).as_str() == Some("yes")));
-    assert!((matches!(&undefClone, Value::Dict(__d) if __d.contains_key("absent"))));
-    assert!((undefClone.as_map().and_then(|__m| __m.get("absent")).cloned().unwrap_or(Value::Null) == Value::Null));
-    // mutate clone – original untouched
-    if let Value::Dict(__d) = &mut undefClone { std::sync::Arc::make_mut(__d).insert("present".to_string(), Value::Str("no".into())); }
-    assert!((withUndef.as_map().and_then(|__m| __m.get("present")).cloned().unwrap_or(Value::Null).as_str() == Some("yes")));
-    // -------------------------------------------------------------------------
-    // --- test E: multi-step: clone → mutate clone → re-clone original → compare ---
-    let masterOrig: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::Int(2));
-            m.insert("c".to_string(), Value::Int(3));
-        m
-    });
-    let mut clone1: Value = exchange.clone(masterOrig.clone());
-    if let Value::Dict(__d) = &mut clone1 { std::sync::Arc::make_mut(__d).insert("a".to_string(), Value::Int(100)); }
-    if let Value::Dict(__d) = &mut clone1 { std::sync::Arc::make_mut(__d).insert("d".to_string(), Value::Int(999)); }; // add extra key
-    // original still pristine
-    assert!((masterOrig.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)));
-    assert!(!(matches!(&masterOrig, Value::Dict(__d) if __d.contains_key("d"))));
-    // second independent clone from the still-pristine original
-    let mut clone2: Value = exchange.clone(masterOrig.clone());
-    assert!((clone2.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)));
-    assert!(!(matches!(&clone2, Value::Dict(__d) if __d.contains_key("d"))));
-    // mutate clone2 differently
-    if let Value::Dict(__d) = &mut clone2 { std::sync::Arc::make_mut(__d).insert("b".to_string(), Value::Int(200)); }
-    assert!((clone1.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)));
-    assert!((masterOrig.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let obj1 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)])), ("c".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("test1".to_string(), Value::Int(1i64)), ("test2".to_string(), Value::Int(1i64))]))])), ("d".to_string(), Value::Null), ("e".to_string(), Value::Str("not_undefined".into())), ("sub".to_string(), Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)])), ("c".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("test1".to_string(), Value::Int(1i64)), ("test2".to_string(), Value::Int(2i64))]))])), ("d".to_string(), Value::Null), ("e".to_string(), Value::Str("not_undefined".into())), ("other1".to_string(), Value::Str("x".into()))]))), ("other1".to_string(), Value::Str("x".into()))]));
+    let obj2 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("sub".to_string(), Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("other2".to_string(), Value::Str("y".into()))]))), ("other2".to_string(), Value::Str("y".into()))]));
+    let deepExtended = exchange.deep_extend(obj1, &[Value::Dict(obj2)]);
+    let compareTo = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("sub".to_string(), Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("other1".to_string(), Value::Str("x".into())), ("other2".to_string(), Value::Str("y".into()))]))), ("other1".to_string(), Value::Str("x".into())), ("other2".to_string(), Value::Str("y".into()))]));
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testDeepExtend".into()), deepExtended, Value::Dict(compareTo)]);
+    let mut simpleOrig = std::sync::Arc::new(indexmap::IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Str("hello".into())), ("z".to_string(), Value::Null)]));
+    let mut simpleClone = exchange.clone(Value::from(&simpleOrig));
+    assert!((simpleClone.key_read("x") == Value::Int(1i64)));
+    assert!((simpleClone.key_read("y") == Value::Str("hello".into())));
+    assert!(matches!(&simpleClone.key_read("z"), Value::Null));
+    { let __k = "x".to_string(); let __v = Value::Int(999i64); if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    { let __k = "y".to_string(); let __v = Value::Str("mutated".into()); if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    assert!(((&simpleOrig).key_read("x") == Value::Int(1i64)));
+    assert!(((&simpleOrig).key_read("y") == Value::Str("hello".into())));
+    { let __k = "x".to_string(); let __v = Value::Int(42i64); std::sync::Arc::make_mut(&mut simpleOrig).insert(__k, __v); };
+    assert!((simpleClone.key_read("x") == Value::Int(999i64)));
+    let mut nestedOrig = std::sync::Arc::new(indexmap::IndexMap::from([("top".to_string(), Value::Str("original".into())), ("arr".to_string(), Value::Array(vec![Value::Int(10i64), Value::Int(20i64), Value::Int(30i64)])), ("sub".to_string(), Value::Map(indexmap::IndexMap::from([("inner".to_string(), Value::Str("original".into()))])))]));
+    let mut nestedClone = exchange.clone(Value::from(&nestedOrig));
+    { let __k = "top".to_string(); let __v = Value::Str("cloned".into()); if let Value::Dict(__d) = &mut nestedClone { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    assert!(((&nestedOrig).key_read("top") == Value::Str("original".into())));
+    assert!((nestedClone.key_read("top") == Value::Str("cloned".into())));
+    { let __k = "top".to_string(); let __v = Value::Str("changed_orig".into()); std::sync::Arc::make_mut(&mut nestedOrig).insert(__k, __v); };
+    assert!((nestedClone.key_read("top") == Value::Str("cloned".into())));
+    let mut emptyClone = exchange.clone(Value::Map(indexmap::IndexMap::new()));
+    assert!(((Value::Arr(std::sync::Arc::new(emptyClone.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())).len() as i64) == 0i64));
+    { let __k = "newKey".to_string(); let __v = Value::Str("injected".into()); if let Value::Dict(__d) = &mut emptyClone { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    assert!((emptyClone.key_read("newKey") == Value::Str("injected".into())));
+    let withUndef = std::sync::Arc::new(indexmap::IndexMap::from([("present".to_string(), Value::Str("yes".into())), ("absent".to_string(), Value::Null)]));
+    let mut undefClone = exchange.clone(Value::from(&withUndef));
+    assert!(undefClone.as_map().is_some_and(|d| d.contains_key("present")));
+    assert!((undefClone.key_read("present") == Value::Str("yes".into())));
+    assert!(undefClone.as_map().is_some_and(|d| d.contains_key("absent")));
+    assert!(matches!(&undefClone.key_read("absent"), Value::Null));
+    { let __k = "present".to_string(); let __v = Value::Str("no".into()); if let Value::Dict(__d) = &mut undefClone { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    assert!(((&withUndef).key_read("present") == Value::Str("yes".into())));
+    let masterOrig = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(2i64)), ("c".to_string(), Value::Int(3i64))]));
+    let mut clone1 = exchange.clone(Value::from(&masterOrig));
+    { let __k = "a".to_string(); let __v = Value::Int(100i64); if let Value::Dict(__d) = &mut clone1 { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    { let __k = "d".to_string(); let __v = Value::Int(999i64); if let Value::Dict(__d) = &mut clone1 { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    assert!(((&masterOrig).key_read("a") == Value::Int(1i64)));
+    assert!(!(masterOrig.contains_key("d")));
+    let mut clone2 = exchange.clone(Value::from(&masterOrig));
+    assert!((clone2.key_read("a") == Value::Int(1i64)));
+    assert!(!(clone2.as_map().is_some_and(|d| d.contains_key("d"))));
+    { let __k = "b".to_string(); let __v = Value::Int(200i64); if let Value::Dict(__d) = &mut clone2 { std::sync::Arc::make_mut(__d).insert(__k, __v); } };
+    assert!((clone1.key_read("b") == Value::Int(2i64)));
+    assert!(((&masterOrig).key_read("b") == Value::Int(2i64)));
 }

@@ -8,44 +8,9 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testOmit() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }), Value::Str("foo".into()), &[]).clone(), Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }).clone()]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("foo".to_string(), Value::Int(2));
-        m
-    }), Value::Str("foo".into()), &[]).clone(), Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }).clone()]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("foo".to_string(), Value::Int(2));
-            m.insert("bar".to_string(), Value::Int(3));
-        m
-    }), Value::Str("foo".into()), &[]).clone(), Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bar".to_string(), Value::Int(3));
-        m
-    }).clone()]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("foo".to_string(), Value::Int(2));
-            m.insert("bar".to_string(), Value::Int(3));
-        m
-    }), Value::from(vec![Value::Str("foo".into())]), &[]).clone(), Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("bar".to_string(), Value::Int(3));
-        m
-    }).clone()]);
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map(indexmap::IndexMap::new()), Value::Str("foo".into()), &[]), Value::Map(indexmap::IndexMap::new())]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Int(2i64))])), Value::Str("foo".into()), &[]), Value::Map(indexmap::IndexMap::new())]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Int(2i64)), ("bar".to_string(), Value::Int(3i64))])), Value::Str("foo".into()), &[]), Value::Map(indexmap::IndexMap::from([("bar".to_string(), Value::Int(3i64))]))]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testOmit".into()), exchange.omit(Value::Map(indexmap::IndexMap::from([("foo".to_string(), Value::Int(2i64)), ("bar".to_string(), Value::Int(3i64))])), &["foo"], &[]), Value::Map(indexmap::IndexMap::from([("bar".to_string(), Value::Int(3i64))]))]);
 }

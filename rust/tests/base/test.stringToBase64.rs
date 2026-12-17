@@ -8,11 +8,6 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testStringToBase64() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // todo: add single & double quotes in transpilable manner
-    assert!((Value::from(exchange.string_to_base64(Value::Str("hello world 123!@#$%^&*()\"-+)S".into()), &[])).as_str() == Some("aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT")));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!((exchange.string_to_base64("hello world 123!@#$%^&*()\"-+)S", &[]).as_str() == "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT"));
 }

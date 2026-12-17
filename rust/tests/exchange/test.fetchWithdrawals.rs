@@ -8,20 +8,16 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchWithdrawals(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let method: Value = Value::Str("fetchWithdrawals".into());
-    let transactions: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_withdrawals", vec![code.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), transactions.clone(), code.clone()]);
-    let now: Value = Value::Int(exchange.milliseconds());
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (transactions.len() as i64) } {
-        testDepositWithdrawal(exchange.clone(), skippedProperties.clone(), method.clone(), transactions.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), code.clone(), now.clone());
+pub async fn testFetchWithdrawals(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "fetchWithdrawals";
+    let transactions = crate::live_dispatch::dispatch(&mut exchange, "fetch_withdrawals", vec![Value::from(code)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), transactions.clone(), Value::from(code)]);
+    let now = exchange.milliseconds();
+    for i in 0i64..(transactions.len() as i64) {
+        { let __v0 = transactions.read(&Value::Int(i)); testDepositWithdrawal(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, code, now) };
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), code, transactions]);
+    crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(code), transactions]);
     return Value::Bool(true);
-
-    Value::Null
 }

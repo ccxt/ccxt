@@ -615,7 +615,7 @@ fn cased_or_default(found: Option<String>, upper: bool, optional_args: &[Value])
     match found {
         Some(s) => Some(if upper { s.to_uppercase() } else { s.to_lowercase() }),
         None => match arg_default(optional_args) {
-            Value::Str(d) => Some(d.to_string()),
+            Value::Str(d) => Some(d.into_owned()),
             _ => None,
         },
     }
@@ -740,6 +740,10 @@ pub fn enqueue_spawn(name: &str, args: Vec<Value>) {
     });
 }
 
+pub fn enqueue_spawn_refs(name: &str, args: &[&Value]) {
+    enqueue_spawn(name, args.iter().map(|&v| v.clone()).collect());
+}
+
 /// Queue a coroutine to run no earlier than `ms` from now — the scheduling half
 /// of `delay`. Used for the venues' periodic self-rescheduling loops
 /// (`keepAliveListenKey`, token refresh, …), which must fire on their own
@@ -817,7 +821,7 @@ impl Exchange {
     #[inline]
     pub fn safe_string_k_opt(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[&dyn crate::value::ScalarArg]) -> Option<String> {
         match self.safe_value_k(obj, key, &[]) {
-            Value::Str(s) => Some(s.to_string()),
+            Value::Str(s) => Some(s.into_owned()),
             Value::Int(n) => Some(n.to_string()),
             Value::Float(f) => Some(f.to_string()),
             _ => lent_str_default(optional_args),
@@ -828,7 +832,7 @@ impl Exchange {
     #[inline]
     pub fn safe_string_opt(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, optional_args: &[&dyn crate::value::ScalarArg]) -> Option<String> {
         match self.safe_value(obj, scalar_key(&key), &[]) {
-            Value::Str(s) => Some(s.to_string()),
+            Value::Str(s) => Some(s.into_owned()),
             Value::Int(n) => Some(n.to_string()),
             Value::Float(f) => Some(f.to_string()),
             _ => lent_str_default(optional_args),
@@ -903,7 +907,7 @@ impl Exchange {
 
     /// `safe_bool_n` without the box: `Some` only for an actual boolean, else `None`.
     #[inline]
-    pub fn safe_bool_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, _optional_args: &[Value]) -> Option<bool> {
+    pub fn safe_bool_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, _optional_args: &[Value]) -> Option<bool> {
         match self.safe_value_n(obj, keys, &[]) {
             Value::Bool(b) => Some(b),
             _ => None,
@@ -922,16 +926,14 @@ impl Exchange {
     /// `safe_string_n` without the box: first key whose `safe_string` is non-null, then the
     /// default; `None` where the boxed helper yields `Value::Null`.
     #[inline]
-    pub fn safe_string_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                if let Some(s) = self.safe_string_opt(&obj, k, &[]) {
-                    return Some(s);
-                }
+    pub fn safe_string_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Option<String> {
+        for k in keys.lookup_keys() {
+            if let Some(s) = self.safe_string_opt(&obj, k, &[]) {
+                return Some(s);
             }
         }
         match arg_default(optional_args) {
-            Value::Str(d) => Some(d.to_string()),
+            Value::Str(d) => Some(d.into_owned()),
             _ => None,
         }
     }
@@ -1003,7 +1005,11 @@ impl Exchange {
         // "missing" — same as null/undefined. Without this, exchanges
         // that signal end-of-pagination with `cursor: ""` loop forever
         // because an empty string never compares equal to `Value::Null`.
-        let v = obj.read(&Value::Str(key_str(&scalar_key(&key)).into()));
+        // A string key is already its own text: read it without formatting it again.
+        let v = match key.scalar() {
+            ScalarRef::Str(s) => obj.read(&Value::Str(s.to_owned().into())),
+            _ => obj.read(&Value::Str(key_str(&scalar_key(&key)).into())),
+        };
         let missing = matches!(&v, Value::Null) || matches!(&v, Value::Str(s) if s.is_empty());
         if missing {
             arg_default(optional_args)
@@ -1025,13 +1031,11 @@ impl Exchange {
         }
     }
 
-    pub fn safe_value_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_value(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_value_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_value(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1064,13 +1068,11 @@ impl Exchange {
         }
     }
 
-    pub fn safe_string_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_string(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_string_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_string(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1113,31 +1115,27 @@ impl Exchange {
         cased_or_default(self.safe_string_k_opt(obj, key, &[]), true, optional_args)
     }
 
-    pub fn safe_string_lower_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_string(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    if let Value::Str(s) = v {
-                        return Value::Str(s.to_lowercase().into());
-                    }
-                    return v;
+    pub fn safe_string_lower_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_string(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                if let Value::Str(s) = v {
+                    return Value::Str(s.to_lowercase().into());
                 }
+                return v;
             }
         }
         arg_default(optional_args)
     }
 
-    pub fn safe_string_upper_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_string(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    if let Value::Str(s) = v {
-                        return Value::Str(s.to_uppercase().into());
-                    }
-                    return v;
+    pub fn safe_string_upper_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_string(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                if let Value::Str(s) = v {
+                    return Value::Str(s.to_uppercase().into());
                 }
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1235,13 +1233,13 @@ impl Exchange {
 
     /// `safe_string_lower_n` without the box: see `cased_or_default`.
     #[inline]
-    pub fn safe_string_lower_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
+    pub fn safe_string_lower_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Option<String> {
         cased_or_default(self.safe_string_n_opt(obj, keys, &[]), false, optional_args)
     }
 
     /// `safe_string_upper_n` without the box: see `cased_or_default`.
     #[inline]
-    pub fn safe_string_upper_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
+    pub fn safe_string_upper_n_opt(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Option<String> {
         cased_or_default(self.safe_string_n_opt(obj, keys, &[]), true, optional_args)
     }
 
@@ -1882,13 +1880,11 @@ impl Exchange {
         }
     }
 
-    pub fn safe_integer_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_integer(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_integer_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_integer(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1973,16 +1969,14 @@ impl Exchange {
     pub fn safe_integer_product_n(
         &self,
         obj: impl crate::value::KeyRead,
-        keys: Value,
+        keys: impl crate::value::LookupKeys,
         factor: Value,
         optional_args: &[Value],
     ) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_integer_product(&obj, k, factor.clone(), &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+        for k in keys.lookup_keys() {
+            let v = self.safe_integer_product(&obj, k, factor.clone(), &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -1998,7 +1992,7 @@ impl Exchange {
         self.safe_integer_product2(obj, k1, k2, Value::Int(1000), optional_args)
     }
 
-    pub fn safe_timestamp_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_timestamp_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
         self.safe_integer_product_n(obj, keys, Value::Int(1000), optional_args)
     }
 
@@ -2049,17 +2043,64 @@ impl Exchange {
 
     // ── extend / deep_extend / omit ─────────────────────────────────────────
 
+    // Borrow scalar metadata directly when resolution requires no disambiguation.
+    pub(crate) fn cached_single_symbol(&self, id: Option<&str>) -> Option<Value> {
+        let [market] = self.markets_by_id.as_ref()?.get(id?)?.as_array()?.as_slice() else { return None };
+        let symbol = market.as_map()?.get("symbol")?;
+        symbol.as_str().filter(|s| !s.is_empty()).map(|_| symbol.clone())
+    }
+
+    pub(crate) fn cached_currency_code(&self, id: Option<&str>) -> Option<String> {
+        let currency = self.currencies_by_id.as_ref()?.get(id?)?;
+        currency.as_map()?.get("code")?.as_str().filter(|s| !s.is_empty()).map(str::to_owned)
+    }
+
+    // Only build a set for large string filters. Mixed values need in_array's comparison rules.
+    pub(crate) fn filter_string_rows(&self, rows: &[Value], key: &Value, values: &Value) -> Option<crate::value::List> {
+        let key = key.as_str()?;
+        let values = values.as_array()?;
+        if rows.len() < 64 || values.len() < 16 || values.len() > rows.len() * 4 {
+            return None;
+        }
+        let wanted = values.iter().map(Value::as_str).collect::<Option<std::collections::HashSet<_>>>()?;
+        let mut matches = Vec::with_capacity(rows.len().min(wanted.len()));
+        for row in rows {
+            let field = row.as_map()?.get(key)?.as_str()?;
+            if wanted.contains(field) {
+                matches.push(row.clone());
+            }
+        }
+        Some(Arc::new(matches))
+    }
+
+    pub(crate) fn extend_parsed(&self, parsed: impl crate::value::ExtendHead, params: &Value) -> crate::value::Dict {
+        if params.as_map().is_some_and(|m| m.is_empty()) {
+            return Self::detach_subscription(parsed.into_dict_head());
+        }
+        self.extend_t(parsed, &[params])
+    }
+
     pub fn extend(&self, a: impl crate::value::ExtendHead, optional_args: impl crate::value::MergeOperands) -> Value {
-        let mut out = a.into_head();
+        let mut out = a.into_dict_head();
         optional_args.for_each_map(|m| {
-            for (k, v) in m.iter() {
-                out.insert(k.clone(), v.clone());
+            if !m.is_empty() {
+                let target = Arc::make_mut(&mut out);
+                for (k, v) in m.iter() {
+                    target.insert(k.clone(), v.clone());
+                }
             }
         });
-        // The result is a fresh map, not the live ws entry an operand was read from: its back-reference tags stay behind.
-        out.shift_remove("__ws_sub_ref");
-        out.shift_remove("__ws_subs_url");
-        Value::Map(out)
+        Value::Dict(Self::detach_subscription(out))
+    }
+
+    fn detach_subscription(mut out: crate::value::Dict) -> crate::value::Dict {
+        // Even an empty merge must detach WebSocket subscription references.
+        for tag in ["__ws_sub_ref", "__ws_subs_url"] {
+            if out.contains_key(tag) {
+                Arc::make_mut(&mut out).shift_remove(tag);
+            }
+        }
+        out
     }
 
     pub fn deep_extend(&self, a: impl Into<Value>, optional_args: impl crate::value::MergeOperands) -> Value {
@@ -2187,7 +2228,13 @@ impl Exchange {
         if matches!(values, Value::Null) || num == Some(0.0) || values.as_str() == Some("") {
             return rows;
         }
-        Arc::new(rows.iter().filter(|row| values.any_item(&mut |x| crate::value::KeyRead::read(*row, key).needle_eq(x))).cloned().collect())
+        if let Some(matches) = self.filter_string_rows(&rows, key, values) {
+            return matches;
+        }
+        Arc::new(rows.iter().filter(|row| {
+            let field = crate::value::KeyRead::read(*row, key);
+            values.any_item(&mut |x| field.needle_eq(x))
+        }).cloned().collect())
     }
 
     pub fn array_slice(&self, v: impl crate::value::Rows, start: Value, optional_args: &[Value]) -> crate::value::List {
@@ -2598,9 +2645,9 @@ impl Exchange {
 
     /// `sum(...)` — variadic numeric sum. Pure variadic (0 fixed
     /// args) so single-arg `sum(x)` (e.g. from test.sum) also works.
-    pub fn sum(&self, optional_args: &[Value]) -> Value {
+    pub fn sum(&self, optional_args: &[&Value]) -> Value {
         let mut acc: Option<Value> = None;
-        for x in optional_args {
+        for &x in optional_args {
             acc = Some(match (acc, x) {
                 (None, v) => v.clone(),
                 (Some(Value::Int(a)), Value::Int(b)) => Value::Int(a + b),
@@ -2867,13 +2914,11 @@ impl Exchange {
             self.yyyymmdd(ts, optional_args)
         }
     }
-    pub fn safe_float_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
-        if let Value::Arr(ks) = keys {
-            for k in ks.iter().cloned() {
-                let v = self.safe_float(&obj, k, &[]);
-                if !matches!(v, Value::Null) {
-                    return v;
-                }
+    pub fn safe_float_n(&self, obj: impl crate::value::KeyRead, keys: impl crate::value::LookupKeys, optional_args: &[Value]) -> Value {
+        for k in keys.lookup_keys() {
+            let v = self.safe_float(&obj, k, &[]);
+            if !matches!(v, Value::Null) {
+                return v;
             }
         }
         arg_default(optional_args)
@@ -3096,53 +3141,28 @@ impl Exchange {
             std::env::temp_dir().to_string_lossy().trim_end_matches('/')
         ).into())
     }
-    pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => String::new().into(),
-        };
-        let n = match ts {
+    fn format_utc_millis(ts: Value, format: &str) -> Value {
+        let millis = match ts {
             Value::Int(n) => n,
-            _ => 0,
+            Value::Float(f) if f.is_finite() => f as i64,
+            _ => return Value::Null,
         };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%y{i}%m{i}%d", i = infix)).to_string().into()),
-            None => Value::Null,
-        }
+        chrono::DateTime::<Utc>::from_timestamp_millis(millis)
+            .map(|t| Value::Str(t.format(format).to_string().into()))
+            .unwrap_or(Value::Null)
+    }
+    pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or("");
+        Self::format_utc_millis(ts, &format!("%y{infix}%m{infix}%d"))
     }
     pub fn yyyymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
-        // TS default infix for yyyymmdd is '-'.
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => "-".to_string().into(),
-        };
-        let n = match ts {
-            Value::Int(n) => n,
-            _ => 0,
-        };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%Y{i}%m{i}%d", i = infix)).to_string().into()),
-            None => Value::Null,
-        }
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or("-");
+        Self::format_utc_millis(ts, &format!("%Y{infix}%m{infix}%d"))
     }
     /// `ymdhms(timestamp, infix=' ')` — UTC `YYYY-MM-DD<infix>HH:MM:SS`.
     pub fn ymdhms(&self, ts: Value, optional_args: &[Value]) -> Value {
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => " ".to_string().into(),
-        };
-        let n = match ts {
-            Value::Int(n) => n,
-            Value::Float(f) => f as i64,
-            _ => 0,
-        };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%Y-%m-%d{infix}%H:%M:%S")).to_string().into()),
-            None => Value::Null,
-        }
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or(" ");
+        Self::format_utc_millis(ts, &format!("%Y-%m-%d{infix}%H:%M:%S"))
     }
 
     /// `rawencode(params, [doSeq])` — URL-encode without sorting.
@@ -3162,11 +3182,11 @@ impl Exchange {
     }
 
     /// `intToBase16(n)` — int → lowercase hex string.
-    pub fn int_to_base16(&self, n: Value, _optional_args: &[Value]) -> String {
-        let v = match n {
-            Value::Int(n) => n as u64,
-            Value::Float(f) => f as u64,
-            Value::Str(s) => match s.parse::<u64>() {
+    pub fn int_to_base16(&self, n: impl crate::value::ScalarArg, _optional_args: &[Value]) -> String {
+        let v = match n.scalar() {
+            ScalarRef::Num(Value::Int(n)) => n as u64,
+            ScalarRef::Num(Value::Float(f)) => f as u64,
+            ScalarRef::Str(s) => match s.parse::<u64>() {
                 Ok(parsed) => parsed,
                 Err(_) => {
                     // decimal string of a big integer, e.g. the result of mod_pow
@@ -3361,9 +3381,9 @@ impl Exchange {
     pub fn decimal_to_precision(
         &self,
         n: impl crate::value::ScalarArg,
-        rounding: Value,
-        precision: Value,
-        optional_args: &[Value],
+        rounding: impl crate::value::ScalarArg,
+        precision: impl crate::value::ScalarArg,
+        optional_args: &[&Value],
     ) -> Value {
         let n_s = match n.scalar() {
             ScalarRef::Null => "null".to_string(),
@@ -3371,22 +3391,22 @@ impl Exchange {
             ScalarRef::Str(s) => s.to_string(),
             ScalarRef::Other(v) => v.to_string(),
         };
-        let prec_f: f64 = match &precision {
-            Value::Int(i) => *i as f64,
-            Value::Float(f) => *f,
-            Value::Str(s) => s.parse().unwrap_or(f64::NAN),
+        let prec_f: f64 = match precision.scalar() {
+            ScalarRef::Num(Value::Int(i)) => i as f64,
+            ScalarRef::Num(Value::Float(f)) => f,
+            ScalarRef::Str(s) => s.parse().unwrap_or(f64::NAN),
             _ => return Value::Str(n_s.into()),
         };
-        let counting: i64 = match optional_args.get(0) {
+        let counting: i64 = match optional_args.get(0).copied() {
             Some(Value::Int(c)) => *c,
             _ => crate::runtime::DECIMAL_PLACES,
         };
-        let padding: i64 = match optional_args.get(1) {
+        let padding: i64 = match optional_args.get(1).copied() {
             Some(Value::Int(p)) => *p,
             _ => crate::runtime::NO_PADDING,
         };
-        let rounding_mode: i64 = match &rounding {
-            Value::Int(r) => *r,
+        let rounding_mode: i64 = match rounding.scalar() {
+            ScalarRef::Num(Value::Int(r)) => r,
             _ => crate::runtime::TRUNCATE,
         };
         Value::Str(decimal_to_precision_impl(
@@ -3481,42 +3501,42 @@ impl Exchange {
     // `self.proxy_url_callback(args)` → `self.proxy_url_callback_fn(args)`
     // so the field `proxy_url_callback: Value` can coexist with this
     // method-form for the call sites.
-    pub fn proxy_fn(&self, _url: Value, _method: Value, _headers: Value, _body: Value) -> Value {
+    pub fn proxy_fn(&self, _url: &Value, _method: &Value, _headers: &Value, _body: &Value) -> Value {
         self.proxy.clone()
     }
     pub fn proxy_url_callback_fn(
         &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
+        _url: &Value,
+        _method: &Value,
+        _headers: &Value,
+        _body: &Value,
     ) -> Value {
         self.proxy_url_callback.clone()
     }
     pub fn http_proxy_callback_fn(
         &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
+        _url: &Value,
+        _method: &Value,
+        _headers: &Value,
+        _body: &Value,
     ) -> Value {
         self.http_proxy_callback.clone()
     }
     pub fn https_proxy_callback_fn(
         &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
+        _url: &Value,
+        _method: &Value,
+        _headers: &Value,
+        _body: &Value,
     ) -> Value {
         self.https_proxy_callback.clone()
     }
     pub fn socks_proxy_callback_fn(
         &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
+        _url: &Value,
+        _method: &Value,
+        _headers: &Value,
+        _body: &Value,
     ) -> Value {
         self.socks_proxy_callback.clone()
     }
@@ -3686,9 +3706,331 @@ mod built_list_sort_parity_tests {
     }
 }
 
+fn exchange_id_text(ex: &Exchange) -> std::borrow::Cow<'_, str> {
+    if let Value::Bool(b) = &ex.id {
+        std::borrow::Cow::Owned(b.to_string())
+    } else {
+        ex.id.as_text().unwrap_or(std::borrow::Cow::Borrowed(""))
+    }
+}
+
+fn value_to_text(v: &Value) -> std::borrow::Cow<'_, str> {
+    if let Value::Bool(b) = v {
+        std::borrow::Cow::Owned(b.to_string())
+    } else {
+        v.as_text().unwrap_or(std::borrow::Cow::Borrowed(""))
+    }
+}
+
+fn split_delimiter_pair(id: &str, delim: &str) -> Option<(Option<String>, Option<String>)> {
+    if delim.is_empty() {
+        let mut chars = id.chars();
+        match (chars.next(), chars.next(), chars.next()) {
+            (Some(c0), Some(c1), None) => Some((Some(c0.to_string()), Some(c1.to_string()))),
+            _ => None,
+        }
+    } else {
+        let mut it = id.split(delim);
+        match (it.next(), it.next(), it.next()) {
+            (Some(p0), Some(p1), None) => Some((
+                (!p0.is_empty()).then(|| p0.to_owned()),
+                (!p1.is_empty()).then(|| p1.to_owned()),
+            )),
+            _ => None,
+        }
+    }
+}
+
+fn resolve_cached_market<'a>(
+    ex: &impl crate::exchange_generated::ExchangeBase,
+    id: &str,
+    market: Option<&crate::types::Market>,
+    market_type: &Value,
+    records: &'a [crate::types::Market],
+) -> Option<&'a crate::types::Market> {
+    if let [single] = records {
+        return Some(single);
+    }
+    if matches!(market_type, Value::Null) && market.is_none() {
+        panic!(
+            "{}",
+            crate::exchange_errors::arguments_required(format!(
+                "{} safeMarket() requires a fourth argument for {} to disambiguate between different markets with the same market id",
+                exchange_id_text(ex),
+                id
+            ))
+        );
+    }
+    let resolved: std::borrow::Cow<'_, str> = if matches!(market_type, Value::Null) {
+        std::borrow::Cow::Owned(ex.safe_string_k_opt(market, "type", &[]).unwrap_or_default())
+    } else {
+        value_to_text(market_type)
+    };
+    for current in records {
+        let matched = match resolved.as_ref() {
+            "spot" => current.spot,
+            "swap" => current.swap,
+            "future" => current.future,
+            "option" => current.option,
+            "contract" => current.contract,
+            other => ex.safe_bool_k_opt(&current.raw, other, &[]).unwrap_or(false),
+        };
+        if matched {
+            return Some(current);
+        }
+    }
+    None
+}
+
+pub(crate) fn resolve_safe_currency_code(
+    ex: &impl crate::exchange_generated::ExchangeBase,
+    currency_id: Option<&str>,
+    currency: Option<&crate::types::Currency>,
+) -> Option<String> {
+    let Some(id) = currency_id else {
+        let c = currency?;
+        if let Some(code) = c.code.as_deref() {
+            return (!code.is_empty()).then(|| code.to_owned());
+        }
+        return ex.safe_string_k_opt(Some(c), "code", &[]);
+    };
+    if let Some(code) = ex.cached_currency_code(Some(id)) {
+        return Some(code);
+    }
+    if ex.currencies_by_id.is_some() {
+        if let Some([cached]) = ex.currencies_by_id_typed().records_by_id(id) {
+            return cached.code.as_deref().filter(|s| !s.is_empty()).map(str::to_owned);
+        }
+    }
+    let code = ex.common_currency_code(Value::from(id.to_uppercase()));
+    match &code {
+        Value::Bool(b) => Some(b.to_string()),
+        _ => code.as_text().filter(|s| !s.is_empty()).map(std::borrow::Cow::into_owned),
+    }
+}
+
+pub(crate) fn resolve_safe_currency(
+    ex: &impl crate::exchange_generated::ExchangeBase,
+    currency_id: Option<&str>,
+    optional_args: &[Value],
+) -> crate::types::Currency {
+    let currency = crate::runtime::get_arg(optional_args, 0, Value::Null);
+    if currency_id.is_none() && !matches!(currency, Value::Null) {
+        return crate::types::Currency::from_value(currency);
+    }
+    if let Some(id) = currency_id {
+        if ex.currencies_by_id.is_some() {
+            if let Some([cached]) = ex.currencies_by_id_typed().records_by_id(id) {
+                return cached.clone();
+            }
+        }
+    }
+    let code = match currency_id {
+        Some(id) => ex.common_currency_code(Value::from(id.to_uppercase())).as_text().map(std::borrow::Cow::into_owned),
+        None => None,
+    };
+    let mut m = indexmap::IndexMap::with_capacity(3);
+    m.insert("id".to_string(), Value::from(currency_id));
+    m.insert("code".to_string(), Value::from(code));
+    m.insert("precision".to_string(), Value::Null);
+    crate::types::Currency::from_value(Value::Dict(ex.safe_currency_structure(Value::Map(m))))
+}
+
+pub(crate) fn resolve_safe_market(
+    ex: &impl crate::exchange_generated::ExchangeBase,
+    market_id: Option<&str>,
+    market: Option<&crate::types::Market>,
+    optional_args: &[Value],
+) -> crate::types::Market {
+    let delimiter = crate::value::arg_ref(optional_args, 0);
+    let market_type = crate::value::arg_ref(optional_args, 1);
+    if let Some(id) = market_id {
+        let mut in_by_id = false;
+        if ex.markets_by_id.is_some() {
+            let typed = ex.markets_by_id_typed();
+            if let Some(records) = typed.records_by_id(id) {
+                in_by_id = true;
+                if let Some(found) = resolve_cached_market(ex, id, market, market_type, records) {
+                    return found.clone();
+                }
+            }
+        }
+        if !in_by_id && !matches!(delimiter, Value::Null) && delimiter.as_str() != Some("") {
+            let delim = value_to_text(delimiter);
+            let mut init = indexmap::IndexMap::with_capacity(2);
+            init.insert("symbol".to_string(), Value::from(id));
+            init.insert("marketId".to_string(), Value::from(id));
+            let mut result = ex.safe_market_structure(&[Value::Map(init)]);
+            if let Some((base_id, quote_id)) = split_delimiter_pair(id, delim.as_ref()) {
+                let base = ex.safe_currency_code(base_id.as_deref(), None);
+                let quote = ex.safe_currency_code(quote_id.as_deref(), None);
+                let map = Arc::make_mut(&mut result);
+                map.insert("baseId".to_string(), Value::from(base_id));
+                map.insert("quoteId".to_string(), Value::from(quote_id));
+                if let Some(b) = &base {
+                    map.insert("base".to_string(), Value::from(b.as_str()));
+                }
+                if let Some(q) = &quote {
+                    map.insert("quote".to_string(), Value::from(q.as_str()));
+                }
+                if let (Some(b), Some(q)) = (&base, &quote) {
+                    map.insert("symbol".to_string(), Value::from(format!("{b}/{q}")));
+                }
+            }
+            return crate::types::Market::from_value(Value::Dict(result));
+        }
+    }
+    if let Some(m) = market {
+        return m.clone();
+    }
+    let mut init = indexmap::IndexMap::with_capacity(2);
+    init.insert("symbol".to_string(), Value::from(market_id));
+    init.insert("marketId".to_string(), Value::from(market_id));
+    crate::types::Market::from_value(Value::Dict(ex.safe_market_structure(&[Value::Map(init)])))
+}
+
+pub(crate) fn resolve_safe_symbol(
+    ex: &impl crate::exchange_generated::ExchangeBase,
+    market_id: Option<&str>,
+    market: Option<&crate::types::Market>,
+    optional_args: &[Value],
+) -> Value {
+    if let Some(symbol) = ex.cached_single_symbol(market_id) {
+        return symbol;
+    }
+    let delimiter = crate::value::arg_ref(optional_args, 0);
+    let market_type = crate::value::arg_ref(optional_args, 1);
+    if let Some(id) = market_id {
+        let mut in_by_id = false;
+        if ex.markets_by_id.is_some() {
+            let typed = ex.markets_by_id_typed();
+            if let Some(records) = typed.records_by_id(id) {
+                in_by_id = true;
+                if let Some(found) = resolve_cached_market(ex, id, market, market_type, records) {
+                    return if found.symbol.is_empty() { Value::Null } else { Value::from(found.symbol.as_str()) };
+                }
+            }
+        }
+        if !in_by_id && !matches!(delimiter, Value::Null) && delimiter.as_str() != Some("") {
+            let delim = value_to_text(delimiter);
+            if let Some((base_id, quote_id)) = split_delimiter_pair(id, delim.as_ref()) {
+                let base = ex.safe_currency_code(base_id.as_deref(), None);
+                let quote = ex.safe_currency_code(quote_id.as_deref(), None);
+                if let (Some(b), Some(q)) = (base, quote) {
+                    return Value::from(format!("{b}/{q}"));
+                }
+            }
+            return if id.is_empty() { Value::Null } else { Value::from(id) };
+        }
+    }
+    if let Some(m) = market {
+        return if m.symbol.is_empty() { Value::Null } else { Value::from(m.symbol.as_str()) };
+    }
+    match market_id {
+        Some(id) if !id.is_empty() => Value::from(id),
+        _ => Value::Null,
+    }
+}
+
+#[cfg(test)]
+mod batch_lookup_tests {
+    use super::*;
+    use crate::exchange::BaseCore;
+    use crate::exchange_generated::ExchangeBase;
+    use serde_json::json;
+
+    #[test]
+    fn cached_names_preserve_disambiguation_and_currency_aliases() {
+        let mut ex = BaseCore::new(Exchange::default());
+        let Value::Dict(markets) = Value::from(json!({
+            "AB": [{"symbol":"A/B"}],
+            "XY": [{"symbol":"X/Y","spot":true},{"symbol":"X/Y:Y","swap":true}]
+        })) else { unreachable!() };
+        ex.markets_by_id = Some(markets);
+        let Value::Dict(currencies) = Value::from(json!({"XBT":{"code":"BTC"}})) else { unreachable!() };
+        ex.currencies_by_id = Some(currencies);
+        assert_eq!(ex.safe_currency_code(Some("XBT"), None).as_deref(), Some("BTC"));
+        assert_eq!(ex.safe_symbol(Some("AB"), None, &[]).as_str(), Some("A/B"));
+        assert_eq!(ex.safe_symbol(Some("XY"), None, &[Value::Null, Value::from("swap")]).as_str(), Some("X/Y:Y"));
+        assert_eq!(ex.safe_symbol(Some("A:B"), None, &[Value::from(":")]).as_str(), Some("A/B"));
+
+        let borrowed_market = crate::types::Market::from_value(Value::from(json!({"symbol":"BTC/USDT","type":"spot"})));
+        assert_eq!(ex.safe_symbol(None, Some(&borrowed_market), &[]).as_str(), Some("BTC/USDT"));
+        let empty_sym_market = crate::types::Market::default();
+        assert_eq!(ex.safe_symbol(None, Some(&empty_sym_market), &[]), Value::Null);
+        assert_eq!(ex.safe_symbol(None, None, &[]), Value::Null);
+
+        let typed_currency = ex.safe_currency(Some("XBT"), &[]);
+        assert_eq!(typed_currency.code.as_deref(), Some("BTC"));
+        assert_eq!(ex.safe_currency_code(None, Some(&typed_currency)).as_deref(), Some("BTC"));
+
+        let swap_market = ex.safe_market(Some("XY"), None, &[Value::Null, Value::from("swap")]);
+        assert_eq!(swap_market.symbol, "X/Y:Y");
+        assert!(swap_market.swap);
+        let delim_market = ex.safe_market(Some("XBT:USDT"), None, &[Value::from(":")]);
+        assert_eq!(delim_market.symbol, "BTC/USDT");
+        assert_eq!(delim_market.base, "BTC");
+        assert_eq!(delim_market.quote, "USDT");
+    }
+
+    #[test]
+    fn full_limit_is_copy_on_write_and_shorter_limits_still_slice() {
+        let ex = BaseCore::new(Exchange::default());
+        let Value::Arr(rows) = Value::from(json!([{"timestamp":1},{"timestamp":2}])) else { unreachable!() };
+        let mut result = ex.filter_by_limit(rows.clone(), &[Value::Int(2)]);
+        assert!(Arc::ptr_eq(&rows, &result));
+        Arc::make_mut(&mut result).clear();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(ex.filter_by_limit(rows.clone(), &[Value::Int(1)])[0], rows[1]);
+    }
+
+    #[test]
+    fn large_filters_keep_order_duplicates_and_numeric_matches() {
+        let ex = BaseCore::new(Exchange::default());
+        let values = Value::Array((0..64).map(|i| Value::from(i.to_string())).collect());
+        let rows = Value::Array((0..128).map(|i| Value::from(json!({"k":(i%80).to_string()}))).collect());
+        let key = Value::from("k");
+        let typed = ex.filter_by_array_list(&rows, key.clone(), values.clone());
+        let filtered = ex.filter_by_array(rows, key.clone(), values.clone(), &[Value::Bool(false)]);
+        let matched = filtered.as_array().unwrap();
+        assert_eq!(matched.len(), 112);
+        assert_eq!(typed.as_ref(), matched);
+        assert_eq!(matched[64].at("k").as_str(), Some("0"));
+        let mixed = Value::Array(vec![Value::from(json!({"k":1})); 128]);
+        let filtered = ex.filter_by_array(mixed, key, values, &[Value::Bool(false)]);
+        assert!(filtered.as_array().unwrap().is_empty());
+    }
+}
+
 #[cfg(test)]
 mod extend_copy_tests {
     use super::*;
+
+    #[test]
+    fn empty_merge_reuses_storage_but_nonempty_merge_is_isolated() {
+        let ex = Exchange::default();
+        let original = Value::from(serde_json::json!({"id": 7}));
+        let Value::Dict(ref map) = original else { panic!() };
+        let empty = Value::Map(indexmap::IndexMap::new());
+        let mut copy = ex.extend_t(original.clone(), &[&empty]);
+        assert!(Arc::ptr_eq(map, &copy));
+        Arc::make_mut(&mut copy).clear();
+        let extra = Value::from(serde_json::json!({"id": 8, "__ws_subs_url": "hidden"}));
+        let merged = ex.extend_t(&original, &[&extra]);
+        assert_eq!(merged["id"], Value::Int(8));
+        assert_eq!(merged.len(), 1);
+        assert_eq!(map["id"], Value::Int(7));
+    }
+
+    #[test]
+    fn static_keys_match_dynamic_keys_and_defaults() {
+        let ex = Exchange::default();
+        let row = Value::from(serde_json::json!({"a": null, "b": "invalid", "c": 42}));
+        let keys = Value::from(serde_json::json!(["a", "b", "c"]));
+        assert_eq!(ex.safe_integer_n(&row, ["a", "b", "c"], &[]), ex.safe_integer_n(&row, keys.clone(), &[]));
+        assert_eq!(ex.safe_string_n_opt(&row, ["a", "b", "c"], &[]), ex.safe_string_n_opt(&row, keys, &[]));
+        assert_eq!(ex.safe_value_n(&row, ["missing"], &[Value::Int(7)]), Value::Int(7));
+    }
 
     // A copy of a ws subscription entry lists the entry's own keys only.
     #[test]
@@ -3700,6 +4042,9 @@ mod extend_copy_tests {
         let tagged = Value::Dict(Arc::new(m));
         let copy = ex.extend_t(Value::Map(indexmap::IndexMap::new()), &[&tagged]);
         assert_eq!(copy.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
+        let empty = Value::Map(Default::default());
+        let parsed = ex.extend_parsed(tagged.clone(), &empty);
+        assert_eq!(parsed, copy);
         let head = ex.extend_t(&tagged, &[Value::Null]);
         assert_eq!(head.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
     }
@@ -3827,6 +4172,28 @@ mod cased_reader_opt_twin_tests {
 
     fn long(v: Value) -> Option<String> {
         v.as_str().map(str::to_owned)
+    }
+
+    #[test]
+    fn string_readers_reuse_the_owned_lookup_buffer() {
+        #[derive(Clone)]
+        struct Reader<'a>(&'a std::cell::Cell<usize>);
+        impl crate::value::KeyRead for Reader<'_> {
+            fn key_read(&self, _: &str) -> Value {
+                let text = String::from("BTC/USDT");
+                self.0.set(text.as_ptr() as usize);
+                Value::from(text)
+            }
+
+            fn read(&self, _: &Value) -> Value { self.key_read("symbol") }
+        }
+
+        let ex = Exchange::default();
+        let buffer = std::cell::Cell::new(0);
+        let literal = ex.safe_string_k_opt(Reader(&buffer), "symbol", &[]).unwrap();
+        assert_eq!(literal.as_ptr() as usize, buffer.get());
+        let dynamic = ex.safe_string_opt(Reader(&buffer), key("symbol"), &[]).unwrap();
+        assert_eq!(dynamic.as_ptr() as usize, buffer.get());
     }
 
     #[test]

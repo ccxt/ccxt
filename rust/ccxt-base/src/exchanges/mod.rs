@@ -277,6 +277,10 @@ pub mod indodax_api;
 pub mod interactivebrokers;
 #[cfg(feature = "interactivebrokers")]
 pub mod interactivebrokers_api;
+#[cfg(feature = "kalshi")]
+pub mod kalshi;
+#[cfg(feature = "kalshi")]
+pub mod kalshi_api;
 #[cfg(feature = "kraken")]
 pub mod kraken;
 #[cfg(feature = "kraken")]
@@ -560,6 +564,8 @@ pub use independentreserve::Independentreserve;
 pub use indodax::Indodax;
 #[cfg(feature = "interactivebrokers")]
 pub use interactivebrokers::Interactivebrokers;
+#[cfg(feature = "kalshi")]
+pub use kalshi::Kalshi;
 #[cfg(feature = "kraken")]
 pub use kraken::Kraken;
 #[cfg(feature = "krakenfutures")]
@@ -774,6 +780,8 @@ pub async fn with_exchange<V: crate::exchange::ExchangeVisitor>(id: &str, config
         "indodax" => Some(visitor.visit(indodax::Indodax::new(config)).await),
         #[cfg(feature = "interactivebrokers")]
         "interactivebrokers" => Some(visitor.visit(interactivebrokers::Interactivebrokers::new(config)).await),
+        #[cfg(feature = "kalshi")]
+        "kalshi" => Some(visitor.visit(kalshi::Kalshi::new(config)).await),
         #[cfg(feature = "kraken")]
         "kraken" => Some(visitor.visit(kraken::Kraken::new(config)).await),
         #[cfg(feature = "krakenfutures")]

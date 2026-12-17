@@ -6,26 +6,23 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.polymarket import ImplicitAPI
 import asyncio
-from ccxt.base.types import Balances, Bool, Currencies, Currency, FundingHistory, Int, Leverage, MarginMode, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFees, Transaction, FundingRateHistory
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currencies, Currency, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, Leverage, MarginMode, MarginModification, Market, MarketInterface, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import OperationFailed
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import OperationFailed
+from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import RequestTimeout
-from ccxt.base.decimal_to_precision import ROUND
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import SIGNIFICANT_DIGITS
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.decimal_to_precision import ROUND, SIGNIFICANT_DIGITS, TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -131,63 +128,153 @@ class polymarket(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'info/ping': {'cost': 1},
-                        'info/time': {'cost': 1},
-                        'info/exchange': {'cost': 2},
-                        'info/assets': {'cost': 2},
-                        'info/instruments': {'cost': 2},
-                        'info/tickers': {'cost': 2},
-                        'info/statistics': {'cost': 2},
-                        'info/klines': {'cost': 5},
-                        'info/mark-history': {'cost': 5},
-                        'info/bbo': {'cost': 2},
-                        'info/book': {'cost': 5},
-                        'info/index': {'cost': 2},
-                        'info/trades': {'cost': 10},
-                        'info/portfolio': {'cost': 5},
-                        'info/position-fills': {'cost': 10},
-                        'info/funding': {'cost': 10},
-                        'info/fees': {'cost': 2},
-                        'info/limit-tiers': {'cost': 2},
-                        'info/invite': {'cost': 1},
+                        'info/ping': {
+                            'cost': 1,
+                        },
+                        'info/time': {
+                            'cost': 1,
+                        },
+                        'info/exchange': {
+                            'cost': 2,
+                        },
+                        'info/assets': {
+                            'cost': 2,
+                        },
+                        'info/instruments': {
+                            'cost': 2,
+                        },
+                        'info/tickers': {
+                            'cost': 2,
+                        },
+                        'info/statistics': {
+                            'cost': 2,
+                        },
+                        'info/klines': {
+                            'cost': 5,
+                        },
+                        'info/mark-history': {
+                            'cost': 5,
+                        },
+                        'info/bbo': {
+                            'cost': 2,
+                        },
+                        'info/book': {
+                            'cost': 5,
+                        },
+                        'info/index': {
+                            'cost': 2,
+                        },
+                        'info/trades': {
+                            'cost': 10,
+                        },
+                        'info/portfolio': {
+                            'cost': 5,
+                        },
+                        'info/position-fills': {
+                            'cost': 10,
+                        },
+                        'info/funding': {
+                            'cost': 10,
+                        },
+                        'info/fees': {
+                            'cost': 2,
+                        },
+                        'info/limit-tiers': {
+                            'cost': 2,
+                        },
+                        'info/invite': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'account/credentials': {'cost': 2},
-                        'account/orders': {'cost': 10},
-                        'account/open-orders': {'cost': 20},
-                        'account/balances': {'cost': 2},
-                        'account/portfolio': {'cost': 2},
-                        'account/fills': {'cost': 10},
-                        'account/equity': {'cost': 10},
-                        'account/pnl': {'cost': 10},
-                        'account/funding': {'cost': 10},
-                        'account/deposits': {'cost': 10},
-                        'account/withdrawals': {'cost': 10},
-                        'account/config': {'cost': 2},
-                        'account/limits': {'cost': 1},
-                        'account/auto-cancel': {'cost': 1},
+                        'account/credentials': {
+                            'cost': 2,
+                        },
+                        'account/orders': {
+                            'cost': 10,
+                        },
+                        'account/open-orders': {
+                            'cost': 20,
+                        },
+                        'account/balances': {
+                            'cost': 2,
+                        },
+                        'account/portfolio': {
+                            'cost': 2,
+                        },
+                        'account/fills': {
+                            'cost': 10,
+                        },
+                        'account/equity': {
+                            'cost': 10,
+                        },
+                        'account/pnl': {
+                            'cost': 10,
+                        },
+                        'account/funding': {
+                            'cost': 10,
+                        },
+                        'account/deposits': {
+                            'cost': 10,
+                        },
+                        'account/withdrawals': {
+                            'cost': 10,
+                        },
+                        'account/config': {
+                            'cost': 2,
+                        },
+                        'account/limits': {
+                            'cost': 1,
+                        },
+                        'account/auto-cancel': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'trade': {
                     'post': {
-                        'trade/orders': {'cost': 1},
-                        'account/proxy': {'cost': 1},
-                        'account/withdraw': {'cost': 1},
+                        'trade/orders': {
+                            'cost': 1,
+                        },
+                        'account/proxy': {
+                            'cost': 1,
+                        },
+                        'account/withdraw': {
+                            'cost': 1,
+                        },
                     },
                     'patch': {
-                        'trade/orders': {'cost': 1},
-                        'trade/orders-coid': {'cost': 1},
-                        'trade/leverage': {'cost': 1},
-                        'trade/margin': {'cost': 1},
-                        'trade/auto-cancel': {'cost': 1},
+                        'trade/orders': {
+                            'cost': 1,
+                        },
+                        'trade/orders-coid': {
+                            'cost': 1,
+                        },
+                        'trade/leverage': {
+                            'cost': 1,
+                        },
+                        'trade/margin': {
+                            'cost': 1,
+                        },
+                        'trade/auto-cancel': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'trade/orders': {'cost': 1},
-                        'trade/orders-coid': {'cost': 1},
-                        'trade/orders/all': {'cost': 1},
-                        'account/proxy': {'cost': 1},
+                        'trade/orders': {
+                            'cost': 1,
+                        },
+                        'trade/orders-coid': {
+                            'cost': 1,
+                        },
+                        'trade/orders/all': {
+                            'cost': 1,
+                        },
+                        'account/proxy': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -398,8 +485,9 @@ class polymarket(Exchange, ImplicitAPI):
         #     }
         #
         cancelOnly = self.safe_bool(response, 'cancel_only', False)
+        status = 'maintenance' if (cancelOnly) else 'ok'
         return {
-            'status': 'maintenance' if (cancelOnly) else 'ok',
+            'status': status,
             'updated': None,
             'eta': None,
             'url': None,
@@ -415,10 +503,7 @@ class polymarket(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an associative dictionary of currencies
         """
-        promises = [
-            self.publicGetInfoInstruments(params),
-            self.publicGetInfoAssets(params),
-        ]
+        promises = [self.publicGetInfoInstruments(params), self.publicGetInfoAssets(params)]
         responses = await asyncio.gather(*promises)
         instruments = self.safe_list(responses, 0, [])
         assets = self.safe_list(responses, 1, [])
@@ -429,7 +514,7 @@ class polymarket(Exchange, ImplicitAPI):
             if baseId is None:
                 continue
             code = self.safe_currency_code(baseId)
-            if not (code in result):
+            if not ((code) in result):
                 # the venue tags each underlying with a category - only the
                 # crypto ones are unified as crypto, equities, commodities and
                 # indices map onto the other currency type
@@ -526,11 +611,13 @@ class polymarket(Exchange, ImplicitAPI):
         baseId = self.safe_string(market, 'base_asset')
         # prices are denominated using USD while pUSD is the 1:1 collateral and settlement token
         settleId = self.safe_string(market, 'quote_asset')
-        parts = venueSymbol.split('-')
+        parts = (venueSymbol).split('-')
         quoteId = self.safe_string(parts, 1, 'USD')
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         settle = self.safe_currency_code(settleId)
+        if (base is None) or (quote is None) or (settle is None):
+            return None
         crossAllowed = not (self.safe_bool(market, 'isolated_only', False))
         return self.safe_market_structure({
             'id': numericId,
@@ -778,7 +865,7 @@ class polymarket(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.polymarket.com/perps/market-data
 
@@ -954,7 +1041,7 @@ class polymarket(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         # rows carry the timestamp, open, high, low, close, base volume and the trade count
         #
@@ -1102,7 +1189,7 @@ class polymarket(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     async def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -1142,7 +1229,7 @@ class polymarket(Exchange, ImplicitAPI):
         result = self.parse_open_interests(response)
         return self.index_by(self.filter_by_array(result, 'symbol', symbolsNormalized, False), 'symbol')
 
-    def parse_open_interest(self, interest: dict, market: Market = None):
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "instrument_id": 1,
@@ -1216,9 +1303,9 @@ class polymarket(Exchange, ImplicitAPI):
             }
         return result
 
-    def create_order_request(self, market: Market, type: OrderType, side: OrderSide, amount: Str, price: object = None, params: dict = {}) -> dict:
+    def create_order_request(self, market: MarketInterface, type: OrderType, side: OrderSide, amount: Str, price: Str = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         builds one order for the createOrders operation, returning the compact signable row next to the structured body entry
         :param dict market: the market the order targets
         :param str type: 'market' or 'limit'
@@ -1228,9 +1315,16 @@ class polymarket(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a dict with the signable row and the body entry
         """
-        triggerPrice = self.safe_string_n(params, ['triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount'])
-        attached = self.safe_value_n(params, ['stopLoss', 'takeProfit'])
-        if (triggerPrice is not None) or (attached is not None):
+        triggerPrice = self.safe_string_n(params, [
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingPercent',
+            'trailingAmount',
+        ])
+        attached = self.safe_dict_2(params, 'stopLoss', 'takeProfit')
+        if (triggerPrice is not None) or (attached is not None) or (self.safe_string_2(params, 'stopLoss', 'takeProfit') is not None):
             raise NotSupported(self.id + ' createOrder() does not support trigger or attached stop orders yet')
         symbol = self.safe_symbol(None, market)
         isMarketOrder = (type == 'market')
@@ -1350,8 +1444,7 @@ class polymarket(Exchange, ImplicitAPI):
         ordersEntries = []
         for i in range(0, len(orders)):
             rawOrder = orders[i]
-            symbol = self.safe_string(rawOrder, 'symbol')
-            market = self.market(symbol)
+            market = self.market(self.safe_string(rawOrder, 'symbol'))
             type = self.safe_string_lower(rawOrder, 'type')
             side = self.safe_string_lower(rawOrder, 'side')
             amount = self.safe_string(rawOrder, 'amount')
@@ -1377,7 +1470,7 @@ class polymarket(Exchange, ImplicitAPI):
         results = []
         for i in range(0, len(response)):
             ack = self.safe_dict(response, i, {})
-            marketInner = ordersMarkets[i]
+            marketInner = self.safe_dict(ordersMarkets, i)
             echo = self.safe_dict(ordersEntries, i, {})
             status = self.safe_string(ack, 'status')
             merged = self.extend(echo, {
@@ -1430,15 +1523,12 @@ class polymarket(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(params, ['clientOrderIds', 'clientOrderId'])
         signable = None
         bodyOp = None
-        response = None
         if clientOrderIds is not None:
             signable = ['cancelOrdersCOID', clientOrderIds]
             bodyOp = {
                 'type': 'cancelOrdersCOID',
                 'args': clientOrderIds,
             }
-            signed = await self.sign_perps_op(signable, bodyOp, paramsOmitted)
-            response = await self.tradeDeleteTradeOrdersCoid(signed)
         else:
             numericIds = []
             for i in range(0, len(ids)):
@@ -1448,8 +1538,8 @@ class polymarket(Exchange, ImplicitAPI):
                 'type': 'cancelOrders',
                 'args': numericIds,
             }
-            signed = await self.sign_perps_op(signable, bodyOp, paramsOmitted)
-            response = await self.tradeDeleteTradeOrders(signed)
+        signed = await self.sign_perps_op(signable, bodyOp, paramsOmitted)
+        response = await self.tradeDeleteTradeOrdersCoid(signed) if (clientOrderIds is not None) else await self.tradeDeleteTradeOrders(signed)
         #
         #     [
         #         { "status": "ok", "oid": 1234567890, "ts": 1788546565789 }
@@ -1499,9 +1589,13 @@ class polymarket(Exchange, ImplicitAPI):
         #
         #     { "status": "ok" }
         #
-        return [self.safe_order({'info': response})]
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
-    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> object:
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
         """
         arms or clears a dead man's switch that cancels every open order once the deadline passes
 
@@ -1514,8 +1608,11 @@ class polymarket(Exchange, ImplicitAPI):
         await self.load_markets()
         deadline = 0
         if (timeout is not None) and (timeout > 0):
-            deadline = self.sum(self.milliseconds(), timeout)
-        signable = ['autoCancel', [deadline]]
+            deadline = (self.milliseconds() + timeout)
+        signable = [
+            'autoCancel',
+            [deadline],
+        ]
         bodyOp = {
             'type': 'autoCancel',
             'args': {
@@ -1546,13 +1643,18 @@ class polymarket(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        precisionSymbol = self.safe_string(market, 'symbol', '')
+        precisionSymbol = market['symbol']
         if (amount is None) or (price is None):
             raise ArgumentsRequired(self.id + ' editOrder() requires both the amount and the price arguments')
         orderId = self.parse_to_int(id)
         priceString = self.price_to_precision(precisionSymbol, price)
         quantity = self.amount_to_precision(precisionSymbol, amount)
-        signable = ['modifyOrders', [[orderId, priceString, quantity]]]
+        signable = [
+            'modifyOrders',
+            [
+                [orderId, priceString, quantity],
+            ],
+        ]
         bodyOp = {
             'type': 'modifyOrders',
             'args': [
@@ -1768,7 +1870,9 @@ class polymarket(Exchange, ImplicitAPI):
         positions = []
         for i in range(0, len(rows)):
             # the wrapper timestamp flows into the parser through the merged input
-            extended = self.extend(rows[i], {'timestamp': timestamp})
+            extended = self.extend(rows[i], {
+                'timestamp': timestamp,
+            })
             positions.append(self.parse_position(extended))
         return self.filter_by_array_positions(positions, 'symbol', symbolsNormalized)
 
@@ -1885,7 +1989,7 @@ class polymarket(Exchange, ImplicitAPI):
         :param int [limit]: not sent to the venue, applied client-side
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest order
-        :param str [params.clientOrderId]: fetch the order with self client order id only
+        :param str [params.clientOrderId]: fetch the order with this client order id only
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
         """
         await self.load_markets()
@@ -2231,13 +2335,34 @@ class polymarket(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'Withdraw': [
-                {'name': 'account', 'type': 'address'},
-                {'name': 'token', 'type': 'address'},
-                {'name': 'amount', 'type': 'uint256'},
-                {'name': 'fee', 'type': 'uint256'},
-                {'name': 'to', 'type': 'address'},
-                {'name': 'salt', 'type': 'uint64'},
-                {'name': 'ts', 'type': 'uint64'},
+                {
+                    'name': 'account',
+                    'type': 'address',
+                },
+                {
+                    'name': 'token',
+                    'type': 'address',
+                },
+                {
+                    'name': 'amount',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'fee',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'to',
+                    'type': 'address',
+                },
+                {
+                    'name': 'salt',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'ts',
+                    'type': 'uint64',
+                },
             ],
         }
         message = {
@@ -2301,7 +2426,7 @@ class polymarket(Exchange, ImplicitAPI):
         for i in range(0, len(response)):
             row = self.safe_dict(response, i, {})
             rowId = self.safe_string(row, 'instrument_id')
-            if rowId == self.safe_string(market, 'id'):
+            if rowId == market['id']:
                 return self.parse_leverage(row, market)
         raise BadSymbol(self.id + ' fetchLeverage() could not find the configuration for ' + symbol)
 
@@ -2338,7 +2463,7 @@ class polymarket(Exchange, ImplicitAPI):
             'marginMode': self.safe_string(leverage, 'marginMode'),
         }
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> object:
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market, optionally switching the margin mode at the same time
 
@@ -2360,7 +2485,10 @@ class polymarket(Exchange, ImplicitAPI):
         isCross = (marginMode != 'isolated')
         instrumentId = self.parse_to_int(market['id'])
         leverageInt = self.parse_to_int(leverage)
-        signable = ['updateLeverage', [instrumentId, leverageInt, isCross]]
+        signable = [
+            'updateLeverage',
+            [instrumentId, leverageInt, isCross],
+        ]
         bodyOp = {
             'type': 'updateLeverage',
             'args': {
@@ -2376,7 +2504,7 @@ class polymarket(Exchange, ImplicitAPI):
         #
         return response
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> object:
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the margin mode of a market, the venue updates the mode and the leverage together
 
@@ -2402,7 +2530,7 @@ class polymarket(Exchange, ImplicitAPI):
 
     async def modify_margin_helper(self, symbol: str, amount: float, type: str, params: dict = {}) -> MarginModification:
         """
- @ignore
+        @ignore
         adds margin to an isolated position or removes some, the amount is a signed decimal in the collateral asset
         :param str symbol: unified market symbol
         :param float amount: the amount of margin to move
@@ -2419,7 +2547,10 @@ class polymarket(Exchange, ImplicitAPI):
         amountString = self.decimal_to_precision(self.number_to_string(amount), TRUNCATE, self.parse_number(precision), TICK_SIZE)
         if type == 'reduce':
             amountString = '-' + amountString
-        signable = ['updateMargin', [instrumentId, amountString]]
+        signable = [
+            'updateMargin',
+            [instrumentId, amountString],
+        ]
         bodyOp = {
             'type': 'updateMargin',
             'args': {
@@ -2471,17 +2602,17 @@ class polymarket(Exchange, ImplicitAPI):
         """
         return await self.modify_margin_helper(symbol, amount, 'reduce', params)
 
-    def hash_message(self, message: object) -> str:
+    def hash_message(self, message: str | bytes) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> str:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         sVal = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         return '0x' + r.rjust(64, '0') + sVal.rjust(64, '0') + v
 
-    def sign_message(self, message: object, privateKey: str) -> str:
+    def sign_message(self, message: str | bytes, privateKey: str) -> str:
         return self.sign_hash(self.hash_message(message), privateKey)
 
     async def create_proxy_credentials(self, params: dict = {}) -> dict:
@@ -2504,7 +2635,7 @@ class polymarket(Exchange, ImplicitAPI):
         owner = self.eth_get_address_from_private_key(self.privateKey)
         ts = self.milliseconds()
         lifetime = self.safe_integer(self.options, 'proxyExpiry', 604800000)
-        expiry = self.sum(ts, lifetime)
+        expiry = (ts + lifetime)
         salt = self.rand_number(9)
         chainId = self.safe_integer(self.options, 'chainId', 137)
         domain = {
@@ -2514,10 +2645,22 @@ class polymarket(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'CreateProxy': [
-                {'name': 'addr', 'type': 'address'},
-                {'name': 'exp', 'type': 'uint64'},
-                {'name': 'salt', 'type': 'uint64'},
-                {'name': 'ts', 'type': 'uint64'},
+                {
+                    'name': 'addr',
+                    'type': 'address',
+                },
+                {
+                    'name': 'exp',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'salt',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'ts',
+                    'type': 'uint64',
+                },
             ],
         }
         message = {
@@ -2556,7 +2699,7 @@ class polymarket(Exchange, ImplicitAPI):
 
     async def load_proxy_credentials(self, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         returns the cached trading session credentials, provisioning fresh ones when none are cached or the cached session is close to its expiry
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the session credentials, holding the proxy address, the proxy private key, the secret and the expiry timestamp
@@ -2574,7 +2717,7 @@ class polymarket(Exchange, ImplicitAPI):
 
     async def sign_perps_op(self, signable: list, bodyOp: dict, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         signs a trading operation with the session proxy key - the compact signable array is msgpack-encoded and keccak-hashed, the hash is signed inside an EIP-712 Op struct and the structured operation travels next to the signature
         :param any[] signable: the compact positional operation array, None entries already removed
         :param dict bodyOp: the structured operation object transmitted to the venue
@@ -2593,9 +2736,18 @@ class polymarket(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'Op': [
-                {'name': 'data', 'type': 'bytes32'},
-                {'name': 'salt', 'type': 'uint64'},
-                {'name': 'ts', 'type': 'uint64'},
+                {
+                    'name': 'data',
+                    'type': 'bytes32',
+                },
+                {
+                    'name': 'salt',
+                    'type': 'uint64',
+                },
+                {
+                    'name': 'ts',
+                    'type': 'uint64',
+                },
             ],
         }
         message = {
@@ -2619,7 +2771,7 @@ class polymarket(Exchange, ImplicitAPI):
             envelope['exp'] = exp
         return envelope
 
-    def price_to_precision(self, symbol: Str, price: object) -> Str:
+    def price_to_precision(self, symbol: Str, price: Num | Str) -> Str:
         priceString = self.number_to_string(price)
         if priceString is None:
             return None
@@ -2635,7 +2787,7 @@ class polymarket(Exchange, ImplicitAPI):
             raise InvalidOrder(self.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + minPrecision)
         return result
 
-    def amount_to_precision(self, symbol: Str, amount: object) -> Str:
+    def amount_to_precision(self, symbol: Str, amount: Num | Str) -> Str:
         amountString = self.number_to_string(amount)
         if amountString is None:
             return None
@@ -2649,7 +2801,7 @@ class polymarket(Exchange, ImplicitAPI):
             raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision)
         return result
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config={}):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> Num:
         if path == 'account/orders':
             if self.safe_string(params, 'order_id') is not None:
                 return 1
@@ -2661,7 +2813,7 @@ class polymarket(Exchange, ImplicitAPI):
         if (path == 'trade/orders') or (path == 'trade/orders-coid'):
             op = self.safe_dict(params, 'op', {})
             args = self.safe_list(op, 'args', [])
-            return self.sum(1, self.parse_to_int(len(args) / 20))
+            return (1 + self.parse_to_int(len(args) / 20))
         if path == 'info/book':
             depth = self.safe_integer(params, 'depth', 100)
             if depth <= 10:
@@ -2671,7 +2823,7 @@ class polymarket(Exchange, ImplicitAPI):
             elif depth <= 500:
                 return 10
             return 20
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_number(config, 'cost', 1)
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiType = api[0]
@@ -2699,9 +2851,14 @@ class polymarket(Exchange, ImplicitAPI):
                 credentials = self.safe_dict(self.options, 'proxyCredentials', {})
                 headersResolved['POLYMARKET-PROXY'] = self.safe_string(credentials, 'proxy')
                 headersResolved['POLYMARKET-SECRET'] = self.safe_string(credentials, 'secret')
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

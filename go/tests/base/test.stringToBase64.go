@@ -8,9 +8,6 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestStringToBase64() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	// todo: add single & double quotes in transpilable manner
-	Assert((exchange.StringToBase64("hello world 123!@#$%^&*()\"-+)S") == "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT"))
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	Assert(exchange.StringToBase64("hello world 123!@#$%^&*()\"-+)S") == "aGVsbG8gd29ybGQgMTIzIUAjJCVeJiooKSItKylT")
 }

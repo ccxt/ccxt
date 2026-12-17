@@ -4,7 +4,7 @@
 
 # ----------------------------------------------------------------------------
 
-__version__ = '4.5.96'
+__version__ = '4.5.98'
 
 # ----------------------------------------------------------------------------
 
@@ -94,6 +94,7 @@ from ccxt.pro.deribit import deribit                                      # noqa
 from ccxt.pro.derive import derive                                        # noqa: F401
 from ccxt.pro.dydx import dydx                                            # noqa: F401
 from ccxt.pro.extended import extended                                    # noqa: F401
+from ccxt.pro.foxbit import foxbit                                        # noqa: F401
 from ccxt.pro.gate import gate                                            # noqa: F401
 from ccxt.pro.gateeu import gateeu                                        # noqa: F401
 from ccxt.pro.gemini import gemini                                        # noqa: F401
@@ -173,6 +174,7 @@ exchanges = [
     'derive',
     'dydx',
     'extended',
+    'foxbit',
     'gate',
     'gateeu',
     'gemini',

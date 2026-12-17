@@ -8,22 +8,10 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUrlencode() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // todo: add nulls
-    // todo: add sort
-    let dict1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("c".to_string(), Value::Str("+&".into()));
-        m
-    });
-    // as key-order not preserved, expect mixed order
-    let expected1: String = "a=1&c=%2B%26".to_string();
-    let expected2: String = "c=%2B%26&a=1".to_string();
-    let encoded: String = exchange.urlencode(dict1, &[]);
-    assert!((encoded == expected1) || (encoded == expected2));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let dict1 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("c".to_string(), Value::Str("+&".into()))]));
+    let expected1 = "a=1&c=%2B%26";
+    let expected2 = "c=%2B%26&a=1";
+    let encoded = exchange.urlencode(&dict1, &[]);
+    assert!(((encoded.as_str() == expected1) || (encoded.as_str() == expected2)));
 }

@@ -12,73 +12,21 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Binanceus extends io.github.ccxt.exchanges.Binanceus
-{
-   public Binanceus () {
-       super();
-   }
+public class Binanceus extends io.github.ccxt.exchanges.Binanceus {
+    public Binanceus() {
+        super();
+    }
 
-   public Binanceus (Object options) {
-       super(options);
-   }
+    public Binanceus(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
+    public Map<String, Object> describe() {
         // eslint-disable-next-line new-cap
-        var restInstance = new io.github.ccxt.exchanges.Binanceus();
-        Map<String, Object> restDescribe = restInstance.describe();
+        io.github.ccxt.exchanges.Binanceus restInstance = new io.github.ccxt.exchanges.Binanceus();
+        Map<String, Object> restDescribe = (restInstance).describe();
         Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
-        Map<String,Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
-        return this.deepExtend(extended, new HashMap<String, Object>() {{
-            put( "id", "binanceus" );
-            put( "name", "Binance US" );
-            put( "countries", new ArrayList<Object>(Arrays.asList("US")) );
-            put( "certified", false );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "logo", "https://user-images.githubusercontent.com/1294454/65177307-217b7c80-da5f-11e9-876e-0b748ba0a358.jpg" );
-                put( "api", new HashMap<String, Object>() {{
-                    put( "ws", new HashMap<String, Object>() {{
-                        put( "spot", "wss://stream.binance.us:9443/ws" );
-                    }} );
-                    put( "web", "https://www.binance.us" );
-                    put( "sapi", "https://api.binance.us/sapi/v1" );
-                    put( "wapi", "https://api.binance.us/wapi/v3" );
-                    put( "public", "https://api.binance.us/api/v3" );
-                    put( "private", "https://api.binance.us/api/v3" );
-                    put( "v3", "https://api.binance.us/api/v3" );
-                    put( "v1", "https://api.binance.us/api/v1" );
-                }} );
-                put( "www", "https://www.binance.us" );
-                put( "referral", "https://www.binance.us/?ref=35005074" );
-                put( "doc", "https://github.com/binance-us/binance-official-api-docs" );
-                put( "fees", "https://www.binance.us/en/fee/schedule" );
-            }} );
-            put( "has", new HashMap<String, Object>() {{
-                put( "createOrderWithTakeProfitAndStopLossWs", false );
-                put( "createReduceOnlyOrderWs", false );
-                put( "createStopLossOrderWs", false );
-                put( "createTakeProfitOrderWs", false );
-                put( "fetchPositionForSymbolWs", false );
-                put( "fetchPositionsForSymbolWs", false );
-                put( "fetchPositionsWs", false );
-                put( "fetchPositionWs", false );
-                put( "unWatchPositions", false );
-                put( "watchLiquidations", false );
-                put( "watchLiquidationsForSymbols", false );
-                put( "watchMarkPrice", false );
-                put( "watchMarkPrices", false );
-                put( "watchMyLiquidations", false );
-                put( "watchMyLiquidationsForSymbols", false );
-                put( "watchPosition", false );
-                put( "watchPositions", false );
-            }} );
-            put( "options", new HashMap<String, Object>() {{
-                put( "quoteOrderQty", false );
-                put( "defaultType", "spot" );
-                put( "fetchMarkets", new HashMap<String, Object>() {{
-                    put( "types", new ArrayList<Object>(Arrays.asList("spot")) );
-                }} );
-            }} );
-        }});
+        Map<String, Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
+        return this.deepExtend(extended, new HashMap<String, Object>() {{ put("id", "binanceus"); put("name", "Binance US"); put("countries", new ArrayList<String>(Arrays.asList("US"))); put("certified", false); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/65177307-217b7c80-da5f-11e9-876e-0b748ba0a358.jpg"); put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("spot", "wss://stream.binance.us:9443/ws"); }}); put("web", "https://www.binance.us"); put("sapi", "https://api.binance.us/sapi/v1"); put("wapi", "https://api.binance.us/wapi/v3"); put("public", "https://api.binance.us/api/v3"); put("private", "https://api.binance.us/api/v3"); put("v3", "https://api.binance.us/api/v3"); put("v1", "https://api.binance.us/api/v1"); }}); put("www", "https://www.binance.us"); put("referral", "https://www.binance.us/?ref=35005074"); put("doc", "https://github.com/binance-us/binance-official-api-docs"); put("fees", "https://www.binance.us/en/fee/schedule"); }}); put("has", new HashMap<String, Object>() {{ put("createOrderWithTakeProfitAndStopLossWs", false); put("createReduceOnlyOrderWs", false); put("createStopLossOrderWs", false); put("createTakeProfitOrderWs", false); put("fetchPositionForSymbolWs", false); put("fetchPositionsForSymbolWs", false); put("fetchPositionsWs", false); put("fetchPositionWs", false); put("unWatchPositions", false); put("watchLiquidations", false); put("watchLiquidationsForSymbols", false); put("watchMarkPrice", false); put("watchMarkPrices", false); put("watchMyLiquidations", false); put("watchMyLiquidationsForSymbols", false); put("watchPosition", false); put("watchPositions", false); }}); put("options", new HashMap<String, Object>() {{ put("quoteOrderQty", false); put("defaultType", "spot"); put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("spot"))); }}); }}); }});
     }
 }

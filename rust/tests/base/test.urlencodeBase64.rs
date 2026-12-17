@@ -8,38 +8,19 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUrlencodeBase64() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // Test 1: Simple string
-    assert!((exchange.urlencode_base64(Value::Str("hello".into()), &[]).as_str() == Some("aGVsbG8")));
-    // Test 2: String with space
-    assert!((exchange.urlencode_base64(Value::Str("hello world".into()), &[]).as_str() == Some("aGVsbG8gd29ybGQ")));
-    // Test 3: Short string
-    assert!((exchange.urlencode_base64(Value::Str("test".into()), &[]).as_str() == Some("dGVzdA")));
-    // Test 4: Empty string
-    assert!((exchange.urlencode_base64(Value::Str("".into()), &[]).as_str() == Some("")));
-    // Test 5: Single character
-    assert!((exchange.urlencode_base64(Value::Str("a".into()), &[]).as_str() == Some("YQ")));
-    // Test 6: Two characters
-    assert!((exchange.urlencode_base64(Value::Str("ab".into()), &[]).as_str() == Some("YWI")));
-    // Test 7: Three characters (no padding needed)
-    assert!((exchange.urlencode_base64(Value::Str("abc".into()), &[]).as_str() == Some("YWJj")));
-    // Test 8: Four characters
-    assert!((exchange.urlencode_base64(Value::Str("abcd".into()), &[]).as_str() == Some("YWJjZA")));
-    // Test 9: JSON-like string
-    assert!((exchange.urlencode_base64(Value::Str("{\"user\":\"test\"}".into()), &[]).as_str() == Some("eyJ1c2VyIjoidGVzdCJ9")));
-    // Test 10: String with special characters (urlsafe base64)
-    assert!((exchange.urlencode_base64(Value::Str("subjects?_d".into()), &[]).as_str() == Some("c3ViamVjdHM_X2Q")));
-    // Test 11: Longer string
-    assert!((exchange.urlencode_base64(Value::Str("The quick brown fox".into()), &[]).as_str() == Some("VGhlIHF1aWNrIGJyb3duIGZveA")));
-    // Test 12: Numbers as string
-    assert!((exchange.urlencode_base64(Value::Str("123456789".into()), &[]).as_str() == Some("MTIzNDU2Nzg5")));
-    //
-    // add binary tests
-    //
-    let binaryData: ccxt::value::Bytes = exchange.base16_to_binary(Value::Str("191919191919".into()), &[]);
-    assert!((exchange.urlencode_base64(&binaryData, &[]).as_str() == Some("GRkZGRkZ")));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!((exchange.urlencode_base64("hello", &[]) == Value::Str("aGVsbG8".into())));
+    assert!((exchange.urlencode_base64("hello world", &[]) == Value::Str("aGVsbG8gd29ybGQ".into())));
+    assert!((exchange.urlencode_base64("test", &[]) == Value::Str("dGVzdA".into())));
+    assert!((exchange.urlencode_base64("", &[]) == Value::Str("".into())));
+    assert!((exchange.urlencode_base64("a", &[]) == Value::Str("YQ".into())));
+    assert!((exchange.urlencode_base64("ab", &[]) == Value::Str("YWI".into())));
+    assert!((exchange.urlencode_base64("abc", &[]) == Value::Str("YWJj".into())));
+    assert!((exchange.urlencode_base64("abcd", &[]) == Value::Str("YWJjZA".into())));
+    assert!((exchange.urlencode_base64("{\"user\":\"test\"}", &[]) == Value::Str("eyJ1c2VyIjoidGVzdCJ9".into())));
+    assert!((exchange.urlencode_base64("subjects?_d", &[]) == Value::Str("c3ViamVjdHM_X2Q".into())));
+    assert!((exchange.urlencode_base64("The quick brown fox", &[]) == Value::Str("VGhlIHF1aWNrIGJyb3duIGZveA".into())));
+    assert!((exchange.urlencode_base64("123456789", &[]) == Value::Str("MTIzNDU2Nzg5".into())));
+    let binaryData = exchange.base16_to_binary(Value::Str("191919191919".into()), &[]);
+    assert!((exchange.urlencode_base64(binaryData, &[]) == Value::Str("GRkZGRkZ".into())));
 }

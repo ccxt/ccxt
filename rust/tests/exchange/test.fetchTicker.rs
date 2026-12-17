@@ -8,11 +8,11 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTicker(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchTicker".into());
-    let ticker: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ticker", vec![symbol.clone()]).await;
-    testTicker(exchange.clone(), skippedProperties, method, ticker, symbol);
+pub async fn testFetchTicker(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchTicker";
+    let ticker = crate::live_dispatch::dispatch(&mut exchange, "fetch_ticker", vec![Value::from(symbol)]).await;
+    testTicker(&exchange, skippedProperties, method, match &ticker { Value::Dict(d) => Some(d), _ => None }, symbol);
     return Value::Bool(true);
-
-    Value::Null
 }

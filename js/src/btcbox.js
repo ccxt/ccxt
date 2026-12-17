@@ -799,7 +799,7 @@ export default class btcbox extends Exchange {
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
@@ -810,7 +810,7 @@ export default class btcbox extends Exchange {
             }
         }
         else if (apiName === 'webApi') {
-            url = this.safeString(this.urls, 'www', '') + '/' + path;
+            url = this.urls['www'] + '/' + path;
         }
         else {
             this.checkRequiredCredentials();
@@ -848,15 +848,22 @@ export default class btcbox extends Exchange {
         throw new ExchangeError(feedback); // unknown message
     }
     async request(path, api = ['public'], method = 'GET', params = {}, config = {}) {
-        let response = await this.fetch2(path, api, method, params, config);
-        if (typeof response === 'string') {
-            // sometimes the exchange returns whitespace prepended to json
-            const strippedResponse = this.strip(response);
-            if (!this.isJsonEncodedObject(strippedResponse)) {
-                throw new ExchangeError(this.id + ' ' + strippedResponse);
-            }
-            response = JSON.parse(strippedResponse);
+        const response = await this.fetch2(path, api, method, params, config);
+        const text = this.getResponseText(response);
+        if (text === undefined) {
+            return response;
         }
-        return response;
+        return JSON.parse(text);
+    }
+    getResponseText(response) {
+        if (typeof response !== 'string') {
+            return undefined;
+        }
+        // sometimes the exchange returns whitespace prepended to json
+        const strippedResponse = this.strip(response);
+        if (!this.isJsonEncodedObject(strippedResponse)) {
+            throw new ExchangeError(this.id + ' ' + strippedResponse);
+        }
+        return strippedResponse;
     }
 }

@@ -15,20 +15,24 @@ function test_clone() {
     ));
     $obj1 = array(
         'a' => 1,
-        'b' => [1, 2, 3],
-        'c' => [array(
-    'test1' => 1,
-    'test2' => 1,
-)],
+        'b' => array(1, 2, 3),
+        'c' => array(
+            array(
+                'test1' => 1,
+                'test2' => 1,
+            ),
+        ),
         'd' => null,
         'e' => 'not_undefined',
         'sub' => array(
             'a' => 1,
-            'b' => [1, 2],
-            'c' => [array(
-    'test1' => 1,
-    'test2' => 2,
-)],
+            'b' => array(1, 2),
+            'c' => array(
+                array(
+                    'test1' => 1,
+                    'test2' => 2,
+                ),
+            ),
             'd' => null,
             'e' => 'not_undefined',
             'other1' => 'x',
@@ -37,20 +41,24 @@ function test_clone() {
     );
     $obj2 = array(
         'a' => 2,
-        'b' => [3, 4],
-        'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+        'b' => array(3, 4),
+        'c' => array(
+            array(
+                'test1' => 2,
+                'test3' => 3,
+            ),
+        ),
         'd' => 'not_undefined',
         'e' => null,
         'sub' => array(
             'a' => 2,
-            'b' => [3, 4],
-            'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+            'b' => array(3, 4),
+            'c' => array(
+                array(
+                    'test1' => 2,
+                    'test3' => 3,
+                ),
+            ),
             'd' => 'not_undefined',
             'e' => null,
             'other2' => 'y',
@@ -61,20 +69,24 @@ function test_clone() {
     $deep_extended = $exchange->deep_extend($obj1, $obj2);
     $compare_to = array(
         'a' => 2,
-        'b' => [3, 4],
-        'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+        'b' => array(3, 4),
+        'c' => array(
+            array(
+                'test1' => 2,
+                'test3' => 3,
+            ),
+        ),
         'd' => 'not_undefined',
         'e' => null,
         'sub' => array(
             'a' => 2,
-            'b' => [3, 4],
-            'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+            'b' => array(3, 4),
+            'c' => array(
+                array(
+                    'test1' => 2,
+                    'test3' => 3,
+                ),
+            ),
             'd' => 'not_undefined',
             'e' => null,
             'other1' => 'x',
@@ -101,7 +113,7 @@ function test_clone() {
     assert($simple_clone['z'] === null, 'clone A: z');
     $simple_clone['x'] = 999;
     $simple_clone['y'] = 'mutated';
-    assert($simple_orig['x'] === 1, 'clone A: mutating clone must not change original x');
+    assert(in_array($simple_orig['x'], array(1, 1.0), true), 'clone A: mutating clone must not change original x');
     assert($simple_orig['y'] === 'hello', 'clone A: mutating clone must not change original y');
     // mutating the original must not affect an already-taken clone
     $simple_orig['x'] = 42;
@@ -110,7 +122,7 @@ function test_clone() {
     // --- test B: nested object – verify clone is a shallow copy (top-level keys independent) ---
     $nested_orig = array(
         'top' => 'original',
-        'arr' => [10, 20, 30],
+        'arr' => array(10, 20, 30),
         'sub' => array(
             'inner' => 'original',
         ),
@@ -125,7 +137,7 @@ function test_clone() {
     // -------------------------------------------------------------------------
     // --- test C: cloning an empty object ---
     $empty_clone = $exchange->clone(array());
-    assert(count(is_array($empty_clone) ? array_keys($empty_clone) : array()) === 0, 'clone C: cloning empty object gives empty object');
+    assert((is_array($empty_clone) ? count($empty_clone) : 0) === 0, 'clone C: cloning empty object gives empty object');
     $empty_clone['newKey'] = 'injected';
     // confirm the operation didn't throw and the value was set
     assert($empty_clone['newKey'] === 'injected', 'clone C: can add key to clone of empty object');
@@ -136,9 +148,9 @@ function test_clone() {
         'absent' => null,
     );
     $undef_clone = $exchange->clone($with_undef);
-    assert(is_array($undef_clone) && array_key_exists('present', $undef_clone), 'clone D: present key must exist in clone');
+    assert((is_array($undef_clone) && array_key_exists('present', $undef_clone)), 'clone D: present key must exist in clone');
     assert($undef_clone['present'] === 'yes', 'clone D: present value preserved');
-    assert(is_array($undef_clone) && array_key_exists('absent', $undef_clone), 'clone D: undefined key must still exist in clone');
+    assert((is_array($undef_clone) && array_key_exists('absent', $undef_clone)), 'clone D: undefined key must still exist in clone');
     assert($undef_clone['absent'] === null, 'clone D: undefined value preserved');
     // mutate clone – original untouched
     $undef_clone['present'] = 'no';
@@ -154,7 +166,7 @@ function test_clone() {
     $clone1['a'] = 100;
     $clone1['d'] = 999; // add extra key
     // original still pristine
-    assert($master_orig['a'] === 1, 'clone E: original a untouched after clone1 mutation');
+    assert(in_array($master_orig['a'], array(1, 1.0), true), 'clone E: original a untouched after clone1 mutation');
     assert(!(is_array($master_orig) && array_key_exists('d', $master_orig)), 'clone E: extra key must not appear in original');
     // second independent clone from the still-pristine original
     $clone2 = $exchange->clone($master_orig);
@@ -163,5 +175,5 @@ function test_clone() {
     // mutate clone2 differently
     $clone2['b'] = 200;
     assert($clone1['b'] === 2, 'clone E: clone1.b unaffected by clone2 mutation');
-    assert($master_orig['b'] === 2, 'clone E: original.b unaffected by clone2 mutation');
+    assert(in_array($master_orig['b'], array(2, 2.0), true), 'clone E: original.b unaffected by clone2 mutation');
 }

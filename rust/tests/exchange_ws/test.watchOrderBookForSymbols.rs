@@ -8,40 +8,37 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchOrderBookForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbols: Value) -> Value {
-    let method: Value = Value::Str("watchOrderBookForSymbols".into());
-    // as in `watchOrderBook`, a pending subscription can not be cancelled, so the
-    // loop has to be bounded by the deadline alone. waiting for every requested
-    // symbol to be seen would hang forever whenever one of them stays idle.
-    let maxIdleTime: i64 = 5000;
-    let mut currentTime: i64 = exchange.milliseconds();
-    let deadline: i64 = (currentTime + 15000);
-    let mut idle: bool = false;
-    while (currentTime < deadline) && !idle {
-        let mut response: Value = Value::Null;
-        let mut succeeded: bool = true;
-        let startTime: i64 = exchange.milliseconds();
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book_for_symbols", vec![symbols.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
-            // interim workaround for InvalidNonce raised by the c# runtime
-            if !crate::tests_support::shared::is_temporary_failure(e.clone()) && !(e.is_instance_of("InvalidNonce")) {
+pub async fn testWatchOrderBookForSymbols(mut exchange: Value, skippedProperties: Value, symbols: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbols = match &symbols { Value::Arr(a) => Some(a), _ => None };
+    let method = "watchOrderBookForSymbols";
+    let maxIdleTime = 5000i64;
+    let mut currentTime = exchange.milliseconds();
+    let deadline = (currentTime + 15000i64);
+    let mut idle = false;
+    while ((currentTime < deadline) && !(idle)) {
+        let mut response = Value::Null;
+        let mut succeeded = true;
+        let startTime = exchange.milliseconds();
+        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book_for_symbols", vec![symbols.map_or(Value::Null, Value::from)]).await;
+        })).await;
+        if let Err(__panic) = __result {
+            let e = ccxt::error::CaughtError::from_panic(__panic);
+            if (!((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) && !(e.is_instance_of("InvalidNonce"))) {
                 panic!("{}", e);
             }
             succeeded = false;
         }
         currentTime = exchange.milliseconds();
-        if succeeded && (response != Value::Null) {
-            testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone(), Value::Null);
-            crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response, Value::Str("symbol".into()), symbols.clone()]);
-            let elapsed: i64 = (currentTime - startTime);
-            if elapsed > maxIdleTime {
+        if (succeeded && !matches!(&response, Value::Null)) {
+            testOrderBook(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None }, None);
+            crate::tests_support::shared::assert_in_array(&exchange, &[Value::from(skippedProperties), Value::from(method), response, Value::Str("symbol".into()), symbols.map_or(Value::Null, Value::from)]);
+            let elapsed = (currentTime - startTime);
+            if (elapsed > maxIdleTime) {
                 idle = true;
             }
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

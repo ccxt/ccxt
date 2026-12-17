@@ -8,41 +8,15 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testLedgerEntry(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value, mut now: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("id".to_string(), Value::Str("x1234".into()));
-            m.insert("currency".to_string(), Value::Str("BTC".into()));
-            m.insert("account".to_string(), Value::Str("spot".into()));
-            m.insert("referenceId".to_string(), Value::Str("foo".into()));
-            m.insert("referenceAccount".to_string(), Value::Str("bar".into()));
-            m.insert("status".to_string(), Value::Str("ok".into()));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("22".into()), &[]));
-            m.insert("before".to_string(), exchange.parse_number(Value::Str("111".into()), &[]));
-            m.insert("after".to_string(), exchange.parse_number(Value::Str("133".into()), &[]));
-            m.insert("fee".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("direction".to_string(), Value::Str("in".into()));
-            m.insert("timestamp".to_string(), Value::Int(1638230400000));
-            m.insert("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into()));
-            m.insert("type".to_string(), Value::Str("deposit".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("referenceId".into()), Value::Str("referenceAccount".into()), Value::Str("id".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("currency")).cloned().unwrap_or(Value::Null).clone(), requestedCode.clone()]);
-    //
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("direction".into()), Value::from(vec![Value::Str("in".into()), Value::Str("out".into())])]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()), Value::from(vec![Value::Str("trade".into()), Value::Str("transaction".into()), Value::Str("margin".into()), Value::Str("cashback".into()), Value::Str("referral".into()), Value::Str("transfer".into()), Value::Str("fee".into())])]);
-    // testSharedMethods.assertInArray (exchange, skippedProperties, method, entry, 'account', ['spot', 'swap', .. ]); // todo
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("before".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("after".into()), Value::Str("0".into())]);
+pub fn testLedgerEntry(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>, requestedCode: Option<&str>, now: i64) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("id".to_string(), Value::Str("x1234".into())), ("currency".to_string(), Value::Str("BTC".into())), ("account".to_string(), Value::Str("spot".into())), ("referenceId".to_string(), Value::Str("foo".into())), ("referenceAccount".to_string(), Value::Str("bar".into())), ("status".to_string(), Value::Str("ok".into())), ("amount".to_string(), exchange.parse_number("22", &[])), ("before".to_string(), exchange.parse_number("111", &[])), ("after".to_string(), exchange.parse_number("133", &[])), ("fee".to_string(), Value::Map(indexmap::IndexMap::new())), ("direction".to_string(), Value::Str("in".into())), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into())), ("type".to_string(), Value::Str("deposit".into()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("referenceId".into()), Value::Str("referenceAccount".into()), Value::Str("id".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Int(now)]);
+    crate::tests_support::shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("currency"), Value::from(requestedCode)]);
+    crate::tests_support::shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("direction".into()), Value::Array(vec![Value::Str("in".into()), Value::Str("out".into())])]);
+    crate::tests_support::shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("type".into()), Value::Array(vec![Value::Str("trade".into()), Value::Str("transaction".into()), Value::Str("margin".into()), Value::Str("cashback".into()), Value::Str("referral".into()), Value::Str("transfer".into()), Value::Str("fee".into())])]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("before".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("after".into()), Value::Str("0".into())]);
 }
