@@ -1,0 +1,82 @@
+{
+    "exchange": "kalshi",
+    "skipKeys": [],
+    "outputType": "json",
+    "methods": {
+        "fetchMarkets": [
+            {
+                "description": "crypto swaps only, including a bundled underlying",
+                "method": "fetchMarkets",
+                "input": [],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "USD per BTC and 24h volume in BTC",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP"
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "filter non-crypto markets and unrequested symbols",
+                "method": "fetchTickers",
+                "input": [
+                    [
+                        "BTC/USD:USD"
+                    ]
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "sort both sides and retain contract counts",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USD:USD",
+                    2
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP/orderbook?depth=2"
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "convert since to seconds and compute USD notional",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USD:USD",
+                    1797469200123,
+                    2
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/trades?ticker=KXBTCPERP&min_ts=1797469200&limit=2"
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "provisional funding and the next settlement time",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXBTCPERP"
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "sort finalized funding periods",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USD:USD",
+                    1797382800000,
+                    2
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXBTCPERP&start_ts=1797382800"
+            }
+        ]
+    }
+}
