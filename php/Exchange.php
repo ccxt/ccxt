@@ -429,6 +429,7 @@ class BaseExchange {
         'independentreserve',
         'indodax',
         'interactivebrokers',
+        'kalshi',
         'kraken',
         'krakenfutures',
         'kucoin',
