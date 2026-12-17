@@ -804,6 +804,95 @@
                 }
             },
             {
+                "description": "Swap depth limit retains best prices and order counts",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1
+                ],
+                "url": "wss://futures.bydfi.com/edge",
+                "httpResponse": {
+                    "success": true,
+                    "code": 0,
+                    "data": {
+                        "version": 50,
+                        "bids": [
+                            [
+                                49000,
+                                27,
+                                2
+                            ],
+                            [
+                                48000,
+                                12,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                50000,
+                                50,
+                                3
+                            ],
+                            [
+                                51000,
+                                19,
+                                1
+                            ]
+                        ],
+                        "timestamp": 1699999999800
+                    }
+                },
+                "messages": [
+                    {
+                        "channel": "push.depth",
+                        "symbol": "BTC_USDT",
+                        "ts": 1700000000000,
+                        "data": {
+                            "begin": 51,
+                            "end": 52,
+                            "bids": [],
+                            "asks": [
+                                [
+                                    50000,
+                                    31,
+                                    2
+                                ]
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "sub.depth",
+                        "param": {
+                            "symbol": "BTC_USDT"
+                        }
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "nonce": 52,
+                        "bids": [
+                            [
+                                49000,
+                                27,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                50000,
+                                31,
+                                2
+                            ]
+                        ],
+                        "timestamp": 1700000000000,
+                        "datetime": "2023-11-14T22:13:20.000Z"
+                    }
+                ]
+            },
+            {
                 "description": "JSON push.depth.step",
                 "input": [
                     "BTC/USDT:USDT",

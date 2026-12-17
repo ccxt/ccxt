@@ -982,7 +982,7 @@ export default class bydfi extends bydfiRest {
      * @see https://www.bydfi.com/api-docs/futures/websocket-api/incremental-order-book-maintenance-mechanism // swap
      * @see https://www.bydfi.com/api-docs/spot-v3/websocket-market-streams/partial-book-depth-streams // spot
      * @param {string} symbol unified market symbol
-     * @param {int} [limit] reserved for the unified API, the exchange determines the snapshot depth
+     * @param {int} [limit] maximum number of levels returned per side, independent of the exchange snapshot depth
      * @param {object} [params] extra parameters specific to the BYDFi API
      * @param {string} [params.frequency] spot order book update interval, defaults to 100ms
      * @param {string} [params.step] step size for complete swap depth snapshots
@@ -1052,8 +1052,8 @@ export default class bydfi extends bydfiRest {
             return orderbook;
         }
         // copy the levels into plain lists, an existing order book side keeps its own depth
-        const sourceBids: List = this.safeList (orderbook, 'bids', []);
-        const sourceAsks: List = this.safeList (orderbook, 'asks', []);
+        const sourceBids: List = orderbook['bids'];
+        const sourceAsks: List = orderbook['asks'];
         const bids: List = [];
         const asks: List = [];
         for (let i = 0; i < sourceBids.length; i++) {
