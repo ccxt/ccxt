@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bitteam::Bitteam;
 use crate::exchange::ExchangeRuntime;
 
@@ -88,7 +89,7 @@ impl Bitteam {
     }
 
     /// Auto-generated wrapper for the `publicGetTradeApiCmcSummary` implicit endpoint.
-    pub async fn public_get_trade_api_cmc_summary(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_trade_api_cmc_summary(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_trade_api_cmc_summary", optional_args).await
     }
 
@@ -98,7 +99,7 @@ impl Bitteam {
     }
 
     /// Auto-generated wrapper for the `publicGetTradeApiCmcTradesPair` implicit endpoint.
-    pub async fn public_get_trade_api_cmc_trades_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_trade_api_cmc_trades_pair(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_trade_api_cmc_trades_pair", optional_args).await
     }
 

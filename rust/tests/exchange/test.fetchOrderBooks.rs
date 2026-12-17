@@ -2,8 +2,20 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
@@ -14,9 +26,9 @@ pub async fn testFetchOrderBooks(mut exchange: Value, skippedProperties: Value) 
     let symbols = exchange.symbols();
     assert!(!matches!(&symbols, Value::Null));
     let symbol = symbols.read(&Value::Int(0i64));
-    let orderBooks = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::Array(vec![symbol])]).await;
-    crate::tests_support::shared::assert_dictionary_response(&exchange, &[Value::from(method), orderBooks.clone()]);
-    let orderBookKeys = std::sync::Arc::new(orderBooks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let orderBooks = live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::Array(vec![symbol])]).await;
+    shared::assert_dictionary_response(&exchange, &[Value::from(method), orderBooks.clone()]);
+    let orderBookKeys = Arc::new(orderBooks.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
     assert!(((orderBookKeys.len() as i64) > 0i64));
     for i in 0i64..(orderBookKeys.len() as i64) {
         let symbolInner = orderBookKeys.get(i as usize).and_then(Value::as_str);

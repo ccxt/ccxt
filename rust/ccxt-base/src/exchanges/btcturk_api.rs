@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::btcturk::Btcturk;
 use crate::exchange::ExchangeRuntime;
 
@@ -78,7 +79,7 @@ impl Btcturk {
     }
 
     /// Auto-generated wrapper for the `privateGetCryptoDepositDeclarations` implicit endpoint.
-    pub async fn private_get_crypto_deposit_declarations(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_crypto_deposit_declarations(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_crypto_deposit_declarations", optional_args).await
     }
 
@@ -113,7 +114,7 @@ impl Btcturk {
     }
 
     /// Auto-generated wrapper for the `graphGetOhlcs` implicit endpoint.
-    pub async fn graph_get_ohlcs(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn graph_get_ohlcs(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("graph_get_ohlcs", optional_args).await
     }
 

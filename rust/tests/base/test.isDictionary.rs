@@ -2,19 +2,32 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIsDictionary() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    assert!(matches!(&Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))])), Value::Dict(_)));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!(matches!(&Value::Map(IndexMap::from([("a".to_string(), Value::Int(1i64))])), Value::Dict(_)));
     assert!(!(matches!(&Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]), Value::Dict(_))));
-    assert!(!(matches!(&ccxt::value::NULL, Value::Dict(_))));
-    assert!(!(matches!(&ccxt::value::NULL, Value::Dict(_))));
+    assert!(!(matches!(&NULL, Value::Dict(_))));
+    assert!(!(matches!(&NULL, Value::Dict(_))));
     assert!(!(matches!(&Value::Str("str".into()), Value::Dict(_))));
     assert!(!(matches!(&Value::Int(5i64), Value::Dict(_))));
     assert!(!(matches!(&Value::Bool(true), Value::Dict(_))));
-    assert!(matches!(&Value::Map(indexmap::IndexMap::new()), Value::Dict(_)));
+    assert!(matches!(&Value::Map(IndexMap::new()), Value::Dict(_)));
 }

@@ -2,28 +2,41 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, clippy::all)]
-use crate::Value;
-use crate::runtime::*;
+use std::borrow::Cow;
+use std::future::Future;
+use std::ops::{Deref, DerefMut};
+use std::panic::AssertUnwindSafe;
+use std::pin::Pin;
+use std::sync::{Arc, LazyLock};
+use futures::FutureExt;
+use indexmap::IndexMap;
+use crate::{Config, ExchangeError, Params, Result};
+use crate::error::CaughtError;
+use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};
 use crate::exchange_generated::ExchangeBase;
-use crate::exchange::ExchangeRuntime;
-use crate::exchange::CallDynamicChecked;
+use crate::exchange_stubs::enqueue_spawn_refs;
+use crate::pro::cache::{Cache, CacheKey};
+use crate::pro::order_book::{Book, Side};
+use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
+use crate::runtime::*;
+use crate::types::*;
+use crate::value::*;
 use crate::pro::*;
-use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};
-use crate::pro::order_book::BookSlot;
+use crate::types::OrderBook;
 
 pub struct Coinbaseinternational {
     pub parent: crate::exchanges::coinbaseinternational::Coinbaseinternational,
 }
 
 impl Coinbaseinternational {
-    pub fn new(config: impl Into<crate::Config>) -> Self {
-        let config: crate::Config = config.into();
+    pub fn new(config: impl Into<Config>) -> Self {
+        let config: Config = config.into();
         let mut s = Self { parent: crate::exchanges::coinbaseinternational::Coinbaseinternational::new(config) };
         s.init();
         s
     }
 
-    pub fn with_config(config: crate::Config) -> Self {
+    pub fn with_config(config: Config) -> Self {
         Self::new(config)
     }
 
@@ -31,7 +44,7 @@ impl Coinbaseinternational {
         let described = Coinbaseinternational::describe(self);
         self.initialize_properties(described);
         let user_config = [std::mem::take(&mut self.userConfig)];
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        <Self as ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
@@ -41,202 +54,202 @@ impl Coinbaseinternational {
 }
 
 impl crate::exchange::DerivedExchange for Coinbaseinternational {
-    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }
-    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }
+    fn derived_parent(&self) -> Option<&impl ExchangeBase> { Some(&self.parent) }
+    fn derived_parent_mut(&mut self) -> Option<&mut impl ExchangeBase> { Some(&mut self.parent) }
 }
 
-impl crate::exchange_generated::ExchangeBase for Coinbaseinternational {
-    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])
-        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
+impl ExchangeBase for Coinbaseinternational {
+    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+        -> Pin<Box<dyn Future<Output = Value> + Send + 'a>>
     {
         match method {
-            "subscribe" => return Box::pin(async move { self.subscribe(crate::value::arg_list_borrow(args, 0), crate::value::arg_list_borrow(args, 1), crate::value::arg_ref(args, 2).as_bool().unwrap_or(false), crate::value::arg_dict_borrow(args, 3)).await }),
-            "un_subscribe" => return Box::pin(async move { Value::from(self.un_subscribe(crate::value::arg_list_borrow(args, 0), crate::value::arg_ref(args, 1).as_bool().unwrap_or(false), crate::value::arg_dict_borrow(args, 2)).await) }),
-            "watch_balance" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_balance(crate::Params::from_arg(args, 0)).await) }),
-            "watch_my_trades" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "un_watch_my_trades" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), crate::Params::from_arg(args, 1)).await) }),
-            "watch_orders" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "watch_orders_for_symbols" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_orders_for_symbols(args.get(0).and_then(crate::Value::to_opt_str_vec).unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "un_watch_orders" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), crate::Params::from_arg(args, 1)).await) }),
-            "watch_positions" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_positions(args.get(0).and_then(crate::Value::to_opt_str_vec), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "un_watch_positions" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_positions(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "watch_funding_rate" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_funding_rate(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "watch_funding_rates" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_funding_rates(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_funding_rate" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_funding_rate(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_funding_rates" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_funding_rates(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "watch_ticker" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_ticker" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "watch_tickers" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_tickers(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_tickers" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_tickers(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "watch_mark_price" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_mark_price(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "watch_mark_prices" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_mark_prices(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_mark_price" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_mark_price(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_mark_prices" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_mark_prices(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "watch_bids_asks" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_bids_asks(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_bids_asks" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_bids_asks(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "watch_ohlcv" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 4)).await) }),
-            "watch_ohlcv_for_symbols" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_ohlcv_for_symbols((crate::value::arg_ref(args, 0)).as_array().into_iter().flatten().map(crate::Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "un_watch_ohlcv" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), crate::Params::from_arg(args, 2)).await) }),
-            "un_watch_ohlcv_for_symbols" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols((crate::value::arg_ref(args, 0)).as_array().into_iter().flatten().map(crate::Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), crate::Params::from_arg(args, 1)).await) }),
-            "watch_trades" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "watch_trades_for_symbols" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_trades_for_symbols(args.get(0).and_then(crate::Value::to_opt_str_vec).unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "un_watch_trades" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_trades_for_symbols" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_trades_for_symbols(args.get(0).and_then(crate::Value::to_opt_str_vec).unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "watch_order_book" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 2)).await) }),
-            "watch_order_book_for_symbols" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.watch_order_book_for_symbols(args.get(0).and_then(crate::Value::to_opt_str_vec).unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 2)).await) }),
-            "un_watch_order_book" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "un_watch_order_book_for_symbols" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.un_watch_order_book_for_symbols(args.get(0).and_then(crate::Value::to_opt_str_vec).unwrap_or_default(), crate::Params::from_arg(args, 1)).await) }),
-            "resubscribe_order_book" => return Box::pin(async move { { let __da0 = crate::value::arg_ref(args, 0).as_text(); self.resubscribe_order_book(__da0.as_deref().unwrap_or("")).await; crate::Value::Null } }),
-            "handle_heartbeat" => return Box::pin(async move { { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_heartbeat(&__da0, crate::value::arg_dict_borrow(args, 1)).await; crate::Value::Null } }),
-            "authenticate" => return Box::pin(async move { Value::Dict(self.authenticate(crate::value::arg_dict_borrow(args, 0)).await) }),
-            "request_ws" => return Box::pin(async move { { let __da0 = crate::value::arg_ref(args, 0).as_text(); self.request_ws(__da0.as_deref().unwrap_or(""), crate::value::arg_dict_borrow(args, 1), crate::value::arg_ref(args, 2).as_bool().unwrap_or(false)).await } }),
-            "create_order_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.create_order_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_f64).unwrap_or(0.0), args.get(4).and_then(crate::Value::as_f64), crate::Params::from_arg(args, 5)).await) }),
-            "edit_order_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.edit_order_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_f64), crate::Params::from_arg(args, 6)).await) }),
-            "cancel_order_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.cancel_order_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), crate::Params::from_arg(args, 2)).await) }),
-            "cancel_all_orders_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.cancel_all_orders_ws(args.get(0).and_then(crate::Value::as_text).as_deref(), crate::Params::from_arg(args, 1)).await) }),
-            "fetch_order_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_order_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), crate::Params::from_arg(args, 2)).await) }),
-            "fetch_open_orders_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_open_orders_ws(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "fetch_orders_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_orders_ws(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "fetch_balance_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_balance_ws(crate::Params::from_arg(args, 0)).await) }),
-            "fetch_my_trades_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_my_trades_ws(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), crate::Params::from_arg(args, 3)).await) }),
-            "fetch_positions_ws" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_positions_ws(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "set_heartbeat" => return Box::pin(async move { self.set_heartbeat(crate::value::arg_ref(args, 0).as_i64(), crate::value::arg_dict_borrow(args, 1)).await }),
-            "disable_heartbeat" => return Box::pin(async move { self.disable_heartbeat(crate::value::arg_dict_borrow(args, 0)).await }),
-            "set_cancel_on_disconnect" => return Box::pin(async move { self.set_cancel_on_disconnect(crate::value::arg_ref(args, 0).as_bool(), crate::value::arg_dict_borrow(args, 1)).await }),
-            "get_cancel_on_disconnect" => return Box::pin(async move { self.get_cancel_on_disconnect(crate::value::arg_dict_borrow(args, 0)).await }),
-            "unsubscribe_all_ws" => return Box::pin(async move { self.unsubscribe_all_ws(crate::value::arg_ref(args, 0).as_bool().unwrap_or(false), crate::value::arg_dict_borrow(args, 1)).await }),
-            "logout_ws" => return Box::pin(async move { { self.logout_ws(crate::value::arg_dict_borrow(args, 0)).await; crate::Value::Null } }),
+            "subscribe" => return Box::pin(async move { self.subscribe(arg_list_borrow(args, 0), arg_list_borrow(args, 1), arg_ref(args, 2).as_bool().unwrap_or(false), arg_dict_borrow(args, 3)).await }),
+            "un_subscribe" => return Box::pin(async move { Value::from(self.un_subscribe(arg_list_borrow(args, 0), arg_ref(args, 1).as_bool().unwrap_or(false), arg_dict_borrow(args, 2)).await) }),
+            "watch_balance" => return Box::pin(async move { IntoRaw::into_raw(self.watch_balance(Params::from_arg(args, 0)).await) }),
+            "watch_my_trades" => return Box::pin(async move { IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_my_trades" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_my_trades(args.get(0).and_then(Value::as_text).as_deref(), Params::from_arg(args, 1)).await) }),
+            "watch_orders" => return Box::pin(async move { IntoRaw::into_raw(self.watch_orders(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "watch_orders_for_symbols" => return Box::pin(async move { IntoRaw::into_raw(self.watch_orders_for_symbols(args.get(0).and_then(Value::to_opt_str_vec).unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_orders" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_orders(args.get(0).and_then(Value::as_text).as_deref(), Params::from_arg(args, 1)).await) }),
+            "watch_positions" => return Box::pin(async move { IntoRaw::into_raw(self.watch_positions(args.get(0).and_then(Value::to_opt_str_vec), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_positions" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_positions(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "watch_funding_rate" => return Box::pin(async move { IntoRaw::into_raw(self.watch_funding_rate(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "watch_funding_rates" => return Box::pin(async move { IntoRaw::into_raw(self.watch_funding_rates(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "un_watch_funding_rate" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_funding_rate(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "un_watch_funding_rates" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_funding_rates(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "watch_ticker" => return Box::pin(async move { IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "un_watch_ticker" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_ticker(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "watch_tickers" => return Box::pin(async move { IntoRaw::into_raw(self.watch_tickers(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "un_watch_tickers" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_tickers(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "watch_mark_price" => return Box::pin(async move { IntoRaw::into_raw(self.watch_mark_price(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "watch_mark_prices" => return Box::pin(async move { IntoRaw::into_raw(self.watch_mark_prices(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "un_watch_mark_price" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_mark_price(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "un_watch_mark_prices" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_mark_prices(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "watch_bids_asks" => return Box::pin(async move { IntoRaw::into_raw(self.watch_bids_asks(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "un_watch_bids_asks" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_bids_asks(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "watch_ohlcv" => return Box::pin(async move { IntoRaw::into_raw(self.watch_ohlcv(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), args.get(2).and_then(Value::as_i64), args.get(3).and_then(Value::as_i64), Params::from_arg(args, 4)).await) }),
+            "watch_ohlcv_for_symbols" => return Box::pin(async move { IntoRaw::into_raw(self.watch_ohlcv_for_symbols((arg_ref(args, 0)).as_array().into_iter().flatten().map(Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_ohlcv" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_ohlcv(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "un_watch_ohlcv_for_symbols" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols((arg_ref(args, 0)).as_array().into_iter().flatten().map(Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), Params::from_arg(args, 1)).await) }),
+            "watch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "watch_trades_for_symbols" => return Box::pin(async move { IntoRaw::into_raw(self.watch_trades_for_symbols(args.get(0).and_then(Value::to_opt_str_vec).unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "un_watch_trades_for_symbols" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_trades_for_symbols(args.get(0).and_then(Value::to_opt_str_vec).unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "watch_order_book" => return Box::pin(async move { IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), Params::from_arg(args, 2)).await) }),
+            "watch_order_book_for_symbols" => return Box::pin(async move { IntoRaw::into_raw(self.watch_order_book_for_symbols(args.get(0).and_then(Value::to_opt_str_vec).unwrap_or_default(), args.get(1).and_then(Value::as_i64), Params::from_arg(args, 2)).await) }),
+            "un_watch_order_book" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_order_book(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "un_watch_order_book_for_symbols" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_order_book_for_symbols(args.get(0).and_then(Value::to_opt_str_vec).unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "resubscribe_order_book" => return Box::pin(async move { { let __da0 = arg_ref(args, 0).as_text(); self.resubscribe_order_book(__da0.as_deref().unwrap_or("")).await; Value::Null } }),
+            "handle_heartbeat" => return Box::pin(async move { { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_heartbeat(&__da0, arg_dict_borrow(args, 1)).await; Value::Null } }),
+            "authenticate" => return Box::pin(async move { Value::Dict(self.authenticate(arg_dict_borrow(args, 0)).await) }),
+            "request_ws" => return Box::pin(async move { { let __da0 = arg_ref(args, 0).as_text(); self.request_ws(__da0.as_deref().unwrap_or(""), arg_dict_borrow(args, 1), arg_ref(args, 2).as_bool().unwrap_or(false)).await } }),
+            "create_order_ws" => return Box::pin(async move { IntoRaw::into_raw(self.create_order_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_f64).unwrap_or(0.0), args.get(4).and_then(Value::as_f64), Params::from_arg(args, 5)).await) }),
+            "edit_order_ws" => return Box::pin(async move { IntoRaw::into_raw(self.edit_order_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(Value::as_f64), args.get(5).and_then(Value::as_f64), Params::from_arg(args, 6)).await) }),
+            "cancel_order_ws" => return Box::pin(async move { IntoRaw::into_raw(self.cancel_order_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "cancel_all_orders_ws" => return Box::pin(async move { IntoRaw::into_raw(self.cancel_all_orders_ws(args.get(0).and_then(Value::as_text).as_deref(), Params::from_arg(args, 1)).await) }),
+            "fetch_order_ws" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_order_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "fetch_open_orders_ws" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_open_orders_ws(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_orders_ws" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_orders_ws(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_balance_ws" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_balance_ws(Params::from_arg(args, 0)).await) }),
+            "fetch_my_trades_ws" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_my_trades_ws(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_positions_ws" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_positions_ws(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "set_heartbeat" => return Box::pin(async move { self.set_heartbeat(arg_ref(args, 0).as_i64(), arg_dict_borrow(args, 1)).await }),
+            "disable_heartbeat" => return Box::pin(async move { self.disable_heartbeat(arg_dict_borrow(args, 0)).await }),
+            "set_cancel_on_disconnect" => return Box::pin(async move { self.set_cancel_on_disconnect(arg_ref(args, 0).as_bool(), arg_dict_borrow(args, 1)).await }),
+            "get_cancel_on_disconnect" => return Box::pin(async move { self.get_cancel_on_disconnect(arg_dict_borrow(args, 0)).await }),
+            "unsubscribe_all_ws" => return Box::pin(async move { self.unsubscribe_all_ws(arg_ref(args, 0).as_bool().unwrap_or(false), arg_dict_borrow(args, 1)).await }),
+            "logout_ws" => return Box::pin(async move { { self.logout_ws(arg_dict_borrow(args, 0)).await; Value::Null } }),
             _ => {}
         }
         Box::pin(async move {
             match method {
                 "request_id" => Value::from(self.request_id()),
-                "get_ws_url" => Value::from(self.get_ws_url(crate::value::arg_ref(args, 0).as_bool().unwrap_or(false))),
-                "ping" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.ping(&__da0) },
-                "handle_balance" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_balance(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_my_trades" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_my_trades(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_orders" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_orders(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_positions" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_positions(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_ticker" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_ticker(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_bid_ask" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_bid_ask(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "parse_ws_bid_ask" => { let __da1 = (if matches!(crate::value::arg_ref(args, 1), Value::Null) { None } else { Some(crate::types::Market::from_value(crate::value::arg_val(args, 1))) }); Value::Dict(self.parse_ws_bid_ask(crate::value::arg_dict_borrow(args, 0), __da1.as_ref())) },
-                "handle_ohlcv" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_ohlcv(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "parse_ws_ohlcv" => { let __da1 = (if matches!(crate::value::arg_ref(args, 1), Value::Null) { None } else { Some(crate::types::Market::from_value(crate::value::arg_val(args, 1))) }); Value::Arr(self.parse_ws_ohlcv(crate::value::arg_dict_borrow(args, 0), __da1.as_ref())) },
-                "handle_trades" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_trades(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_order_book" => { self.handle_order_book(crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)), crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(crate::value::arg_val(args, 0)), crate::value::arg_ref(args, 1)); crate::Value::Null },
-                "handle_deltas" => { self.handle_deltas(crate::pro::order_book::Side::of(crate::value::arg_val(args, 0)), crate::value::arg_list_borrow(args, 1)); crate::Value::Null },
-                "handle_error_message" => (if let Some(__b) = self.handle_error_message(crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)), crate::value::arg_dict_borrow(args, 1)) { Value::Bool(__b) } else { Value::Null }),
-                "handle_message" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_message(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                "handle_authentication_message" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref(args, 0)); self.handle_authentication_message(&__da0, crate::value::arg_dict_borrow(args, 1)); crate::Value::Null },
-                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
+                "get_ws_url" => Value::from(self.get_ws_url(arg_ref(args, 0).as_bool().unwrap_or(false))),
+                "ping" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.ping(&__da0) },
+                "handle_balance" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_balance(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_my_trades" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_my_trades(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_orders" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_orders(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_positions" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_positions(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_ticker" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_ticker(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_bid_ask" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_bid_ask(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "parse_ws_bid_ask" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_ws_bid_ask(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "handle_ohlcv" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_ohlcv(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "parse_ws_ohlcv" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Arr(self.parse_ws_ohlcv(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "handle_trades" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_trades(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_order_book" => { self.handle_order_book(ClientHandle::from_value(arg_ref(args, 0)), arg_dict_borrow(args, 1)); Value::Null },
+                "handle_delta" => { self.handle_delta(&mut Side::of(arg_val(args, 0)), arg_ref(args, 1)); Value::Null },
+                "handle_deltas" => { self.handle_deltas(Side::of(arg_val(args, 0)), arg_list_borrow(args, 1)); Value::Null },
+                "handle_error_message" => (if let Some(__b) = self.handle_error_message(ClientHandle::from_value(arg_ref(args, 0)), arg_dict_borrow(args, 1)) { Value::Bool(__b) } else { Value::Null }),
+                "handle_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_message(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_authentication_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_authentication_message(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
     }
-    fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, delta: &Value) {
+    fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         Coinbaseinternational::handle_delta(self, bookside, delta);
     }
 }
 
-impl std::ops::Deref for Coinbaseinternational {
-    type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
+impl Deref for Coinbaseinternational {
+    type Target = Exchange;
+    fn deref(&self) -> &Self::Target { Deref::deref(&self.parent) }
 }
 
-impl std::ops::DerefMut for Coinbaseinternational {
-    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
+impl DerefMut for Coinbaseinternational {
+    fn deref_mut(&mut self) -> &mut Self::Target { DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Coinbaseinternational {
-    pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[&crate::Value]) {
+    pub fn dispatch_ws_handler(&mut self, __name: &impl CacheKey, args: &[&Value]) {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
             "request_id" => { self.request_id(); },
-            "get_ws_url" => { self.get_ws_url(crate::value::arg_ref_ref(args, 0).as_bool().unwrap_or(false)); },
-            "ping" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.ping(&__da0); },
-            "subscribe" => crate::exchange_stubs::enqueue_spawn_refs("subscribe", args),
-            "un_subscribe" => crate::exchange_stubs::enqueue_spawn_refs("un_subscribe", args),
-            "watch_balance" => crate::exchange_stubs::enqueue_spawn_refs("watch_balance", args),
-            "handle_balance" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_balance(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "watch_my_trades" => crate::exchange_stubs::enqueue_spawn_refs("watch_my_trades", args),
-            "un_watch_my_trades" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_my_trades", args),
-            "handle_my_trades" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_my_trades(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "watch_orders" => crate::exchange_stubs::enqueue_spawn_refs("watch_orders", args),
-            "watch_orders_for_symbols" => crate::exchange_stubs::enqueue_spawn_refs("watch_orders_for_symbols", args),
-            "un_watch_orders" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_orders", args),
-            "handle_orders" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_orders(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "watch_positions" => crate::exchange_stubs::enqueue_spawn_refs("watch_positions", args),
-            "un_watch_positions" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_positions", args),
-            "handle_positions" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_positions(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "watch_funding_rate" => crate::exchange_stubs::enqueue_spawn_refs("watch_funding_rate", args),
-            "watch_funding_rates" => crate::exchange_stubs::enqueue_spawn_refs("watch_funding_rates", args),
-            "un_watch_funding_rate" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_funding_rate", args),
-            "un_watch_funding_rates" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_funding_rates", args),
-            "watch_ticker" => crate::exchange_stubs::enqueue_spawn_refs("watch_ticker", args),
-            "un_watch_ticker" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_ticker", args),
-            "watch_tickers" => crate::exchange_stubs::enqueue_spawn_refs("watch_tickers", args),
-            "un_watch_tickers" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_tickers", args),
-            "watch_mark_price" => crate::exchange_stubs::enqueue_spawn_refs("watch_mark_price", args),
-            "watch_mark_prices" => crate::exchange_stubs::enqueue_spawn_refs("watch_mark_prices", args),
-            "un_watch_mark_price" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_mark_price", args),
-            "un_watch_mark_prices" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_mark_prices", args),
-            "watch_bids_asks" => crate::exchange_stubs::enqueue_spawn_refs("watch_bids_asks", args),
-            "un_watch_bids_asks" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_bids_asks", args),
-            "handle_ticker" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_ticker(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "handle_bid_ask" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_bid_ask(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "parse_ws_bid_ask" => { let __da1 = (if matches!(crate::value::arg_ref_ref(args, 1), Value::Null) { None } else { Some(crate::types::Market::from_value(crate::value::arg_val_ref(args, 1))) }); self.parse_ws_bid_ask(crate::value::arg_dict_borrow_ref(args, 0), __da1.as_ref()); },
-            "watch_ohlcv" => crate::exchange_stubs::enqueue_spawn_refs("watch_ohlcv", args),
-            "watch_ohlcv_for_symbols" => crate::exchange_stubs::enqueue_spawn_refs("watch_ohlcv_for_symbols", args),
-            "un_watch_ohlcv" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_ohlcv", args),
-            "un_watch_ohlcv_for_symbols" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_ohlcv_for_symbols", args),
-            "handle_ohlcv" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_ohlcv(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "parse_ws_ohlcv" => { let __da1 = (if matches!(crate::value::arg_ref_ref(args, 1), Value::Null) { None } else { Some(crate::types::Market::from_value(crate::value::arg_val_ref(args, 1))) }); self.parse_ws_ohlcv(crate::value::arg_dict_borrow_ref(args, 0), __da1.as_ref()); },
-            "watch_trades" => crate::exchange_stubs::enqueue_spawn_refs("watch_trades", args),
-            "watch_trades_for_symbols" => crate::exchange_stubs::enqueue_spawn_refs("watch_trades_for_symbols", args),
-            "un_watch_trades" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_trades", args),
-            "un_watch_trades_for_symbols" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_trades_for_symbols", args),
-            "handle_trades" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_trades(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "watch_order_book" => crate::exchange_stubs::enqueue_spawn_refs("watch_order_book", args),
-            "watch_order_book_for_symbols" => crate::exchange_stubs::enqueue_spawn_refs("watch_order_book_for_symbols", args),
-            "un_watch_order_book" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_order_book", args),
-            "un_watch_order_book_for_symbols" => crate::exchange_stubs::enqueue_spawn_refs("un_watch_order_book_for_symbols", args),
-            "handle_order_book" => { self.handle_order_book(crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)), crate::value::arg_dict_borrow_ref(args, 1)); },
-            "resubscribe_order_book" => crate::exchange_stubs::enqueue_spawn_refs("resubscribe_order_book", args),
-            "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(crate::value::arg_val_ref(args, 0)), crate::value::arg_ref_ref(args, 1)); },
-            "handle_deltas" => { self.handle_deltas(crate::pro::order_book::Side::of(crate::value::arg_val_ref(args, 0)), crate::value::arg_list_borrow_ref(args, 1)); },
-            "handle_error_message" => { self.handle_error_message(crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)), crate::value::arg_dict_borrow_ref(args, 1)); },
-            "handle_heartbeat" => crate::exchange_stubs::enqueue_spawn_refs("handle_heartbeat", args),
-            "handle_message" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_message(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "handle_authentication_message" => { let __da0 = crate::pro::ws_client::ClientHandle::from_value(crate::value::arg_ref_ref(args, 0)); self.handle_authentication_message(&__da0, crate::value::arg_dict_borrow_ref(args, 1)); },
-            "authenticate" => crate::exchange_stubs::enqueue_spawn_refs("authenticate", args),
-            "request_ws" => crate::exchange_stubs::enqueue_spawn_refs("request_ws", args),
-            "create_order_ws" => crate::exchange_stubs::enqueue_spawn_refs("create_order_ws", args),
-            "edit_order_ws" => crate::exchange_stubs::enqueue_spawn_refs("edit_order_ws", args),
-            "cancel_order_ws" => crate::exchange_stubs::enqueue_spawn_refs("cancel_order_ws", args),
-            "cancel_all_orders_ws" => crate::exchange_stubs::enqueue_spawn_refs("cancel_all_orders_ws", args),
-            "fetch_order_ws" => crate::exchange_stubs::enqueue_spawn_refs("fetch_order_ws", args),
-            "fetch_open_orders_ws" => crate::exchange_stubs::enqueue_spawn_refs("fetch_open_orders_ws", args),
-            "fetch_orders_ws" => crate::exchange_stubs::enqueue_spawn_refs("fetch_orders_ws", args),
-            "fetch_balance_ws" => crate::exchange_stubs::enqueue_spawn_refs("fetch_balance_ws", args),
-            "fetch_my_trades_ws" => crate::exchange_stubs::enqueue_spawn_refs("fetch_my_trades_ws", args),
-            "fetch_positions_ws" => crate::exchange_stubs::enqueue_spawn_refs("fetch_positions_ws", args),
-            "set_heartbeat" => crate::exchange_stubs::enqueue_spawn_refs("set_heartbeat", args),
-            "disable_heartbeat" => crate::exchange_stubs::enqueue_spawn_refs("disable_heartbeat", args),
-            "set_cancel_on_disconnect" => crate::exchange_stubs::enqueue_spawn_refs("set_cancel_on_disconnect", args),
-            "get_cancel_on_disconnect" => crate::exchange_stubs::enqueue_spawn_refs("get_cancel_on_disconnect", args),
-            "unsubscribe_all_ws" => crate::exchange_stubs::enqueue_spawn_refs("unsubscribe_all_ws", args),
-            "logout_ws" => crate::exchange_stubs::enqueue_spawn_refs("logout_ws", args),
+            "get_ws_url" => { self.get_ws_url(arg_ref_ref(args, 0).as_bool().unwrap_or(false)); },
+            "ping" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.ping(&__da0); },
+            "subscribe" => enqueue_spawn_refs("subscribe", args),
+            "un_subscribe" => enqueue_spawn_refs("un_subscribe", args),
+            "watch_balance" => enqueue_spawn_refs("watch_balance", args),
+            "handle_balance" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_balance(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_my_trades" => enqueue_spawn_refs("watch_my_trades", args),
+            "un_watch_my_trades" => enqueue_spawn_refs("un_watch_my_trades", args),
+            "handle_my_trades" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_my_trades(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_orders" => enqueue_spawn_refs("watch_orders", args),
+            "watch_orders_for_symbols" => enqueue_spawn_refs("watch_orders_for_symbols", args),
+            "un_watch_orders" => enqueue_spawn_refs("un_watch_orders", args),
+            "handle_orders" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_orders(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_positions" => enqueue_spawn_refs("watch_positions", args),
+            "un_watch_positions" => enqueue_spawn_refs("un_watch_positions", args),
+            "handle_positions" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_positions(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_funding_rate" => enqueue_spawn_refs("watch_funding_rate", args),
+            "watch_funding_rates" => enqueue_spawn_refs("watch_funding_rates", args),
+            "un_watch_funding_rate" => enqueue_spawn_refs("un_watch_funding_rate", args),
+            "un_watch_funding_rates" => enqueue_spawn_refs("un_watch_funding_rates", args),
+            "watch_ticker" => enqueue_spawn_refs("watch_ticker", args),
+            "un_watch_ticker" => enqueue_spawn_refs("un_watch_ticker", args),
+            "watch_tickers" => enqueue_spawn_refs("watch_tickers", args),
+            "un_watch_tickers" => enqueue_spawn_refs("un_watch_tickers", args),
+            "watch_mark_price" => enqueue_spawn_refs("watch_mark_price", args),
+            "watch_mark_prices" => enqueue_spawn_refs("watch_mark_prices", args),
+            "un_watch_mark_price" => enqueue_spawn_refs("un_watch_mark_price", args),
+            "un_watch_mark_prices" => enqueue_spawn_refs("un_watch_mark_prices", args),
+            "watch_bids_asks" => enqueue_spawn_refs("watch_bids_asks", args),
+            "un_watch_bids_asks" => enqueue_spawn_refs("un_watch_bids_asks", args),
+            "handle_ticker" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_ticker(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_bid_ask" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_bid_ask(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "parse_ws_bid_ask" => { let __da1 = (if matches!(arg_ref_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val_ref(args, 1))) }); self.parse_ws_bid_ask(arg_dict_borrow_ref(args, 0), __da1.as_ref()); },
+            "watch_ohlcv" => enqueue_spawn_refs("watch_ohlcv", args),
+            "watch_ohlcv_for_symbols" => enqueue_spawn_refs("watch_ohlcv_for_symbols", args),
+            "un_watch_ohlcv" => enqueue_spawn_refs("un_watch_ohlcv", args),
+            "un_watch_ohlcv_for_symbols" => enqueue_spawn_refs("un_watch_ohlcv_for_symbols", args),
+            "handle_ohlcv" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_ohlcv(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "parse_ws_ohlcv" => { let __da1 = (if matches!(arg_ref_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val_ref(args, 1))) }); self.parse_ws_ohlcv(arg_dict_borrow_ref(args, 0), __da1.as_ref()); },
+            "watch_trades" => enqueue_spawn_refs("watch_trades", args),
+            "watch_trades_for_symbols" => enqueue_spawn_refs("watch_trades_for_symbols", args),
+            "un_watch_trades" => enqueue_spawn_refs("un_watch_trades", args),
+            "un_watch_trades_for_symbols" => enqueue_spawn_refs("un_watch_trades_for_symbols", args),
+            "handle_trades" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_trades(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_order_book" => enqueue_spawn_refs("watch_order_book", args),
+            "watch_order_book_for_symbols" => enqueue_spawn_refs("watch_order_book_for_symbols", args),
+            "un_watch_order_book" => enqueue_spawn_refs("un_watch_order_book", args),
+            "un_watch_order_book_for_symbols" => enqueue_spawn_refs("un_watch_order_book_for_symbols", args),
+            "handle_order_book" => { self.handle_order_book(ClientHandle::from_value(arg_ref_ref(args, 0)), arg_dict_borrow_ref(args, 1)); },
+            "resubscribe_order_book" => enqueue_spawn_refs("resubscribe_order_book", args),
+            "handle_delta" => { self.handle_delta(&mut Side::of(arg_val_ref(args, 0)), arg_ref_ref(args, 1)); },
+            "handle_deltas" => { self.handle_deltas(Side::of(arg_val_ref(args, 0)), arg_list_borrow_ref(args, 1)); },
+            "handle_error_message" => { self.handle_error_message(ClientHandle::from_value(arg_ref_ref(args, 0)), arg_dict_borrow_ref(args, 1)); },
+            "handle_heartbeat" => enqueue_spawn_refs("handle_heartbeat", args),
+            "handle_message" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_message(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_authentication_message" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_authentication_message(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "authenticate" => enqueue_spawn_refs("authenticate", args),
+            "request_ws" => enqueue_spawn_refs("request_ws", args),
+            "create_order_ws" => enqueue_spawn_refs("create_order_ws", args),
+            "edit_order_ws" => enqueue_spawn_refs("edit_order_ws", args),
+            "cancel_order_ws" => enqueue_spawn_refs("cancel_order_ws", args),
+            "cancel_all_orders_ws" => enqueue_spawn_refs("cancel_all_orders_ws", args),
+            "fetch_order_ws" => enqueue_spawn_refs("fetch_order_ws", args),
+            "fetch_open_orders_ws" => enqueue_spawn_refs("fetch_open_orders_ws", args),
+            "fetch_orders_ws" => enqueue_spawn_refs("fetch_orders_ws", args),
+            "fetch_balance_ws" => enqueue_spawn_refs("fetch_balance_ws", args),
+            "fetch_my_trades_ws" => enqueue_spawn_refs("fetch_my_trades_ws", args),
+            "fetch_positions_ws" => enqueue_spawn_refs("fetch_positions_ws", args),
+            "set_heartbeat" => enqueue_spawn_refs("set_heartbeat", args),
+            "disable_heartbeat" => enqueue_spawn_refs("disable_heartbeat", args),
+            "set_cancel_on_disconnect" => enqueue_spawn_refs("set_cancel_on_disconnect", args),
+            "get_cancel_on_disconnect" => enqueue_spawn_refs("get_cancel_on_disconnect", args),
+            "unsubscribe_all_ws" => enqueue_spawn_refs("unsubscribe_all_ws", args),
+            "logout_ws" => enqueue_spawn_refs("logout_ws", args),
             _ => {}
         }
     }
 
-    pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("has".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(45); __m.insert("ws".to_string(), Value::from(true)); __m.insert("watchTrades".to_string(), Value::from(true)); __m.insert("watchTradesForSymbols".to_string(), Value::from(true)); __m.insert("watchOrderBook".to_string(), Value::from(true)); __m.insert("watchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("watchTicker".to_string(), Value::from(true)); __m.insert("watchBidsAsks".to_string(), Value::from(true)); __m.insert("watchBalance".to_string(), Value::from(true)); __m.insert("watchFundingRate".to_string(), Value::from(true)); __m.insert("watchFundingRates".to_string(), Value::from(true)); __m.insert("watchMyTrades".to_string(), Value::from(true)); __m.insert("watchOHLCV".to_string(), Value::from(true)); __m.insert("watchOHLCVForSymbols".to_string(), Value::from(true)); __m.insert("watchOrders".to_string(), Value::from(true)); __m.insert("watchOrdersForSymbols".to_string(), Value::from(true)); __m.insert("watchPositions".to_string(), Value::from(true)); __m.insert("watchTickers".to_string(), Value::from(true)); __m.insert("watchMarkPrice".to_string(), Value::from(true)); __m.insert("watchMarkPrices".to_string(), Value::from(true)); __m.insert("unWatchMarkPrice".to_string(), Value::from(true)); __m.insert("unWatchMarkPrices".to_string(), Value::from(true)); __m.insert("unWatchTrades".to_string(), Value::from(true)); __m.insert("unWatchTradesForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOHLCV".to_string(), Value::from(true)); __m.insert("unWatchOHLCVForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOrderBook".to_string(), Value::from(true)); __m.insert("unWatchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("unWatchPositions".to_string(), Value::from(true)); __m.insert("unWatchTickers".to_string(), Value::from(true)); __m.insert("unWatchBidsAsks".to_string(), Value::from(true)); __m.insert("unWatchFundingRate".to_string(), Value::from(true)); __m.insert("unWatchFundingRates".to_string(), Value::from(true)); __m.insert("unWatchMyTrades".to_string(), Value::from(true)); __m.insert("unWatchTicker".to_string(), Value::from(true)); __m.insert("createOrderWs".to_string(), Value::from(true)); __m.insert("editOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrdersWs".to_string(), Value::from(false)); __m.insert("cancelAllOrdersWs".to_string(), Value::from(true)); __m.insert("fetchOrderWs".to_string(), Value::from(true)); __m.insert("fetchOpenOrdersWs".to_string(), Value::from(true)); __m.insert("fetchOrdersWs".to_string(), Value::from(true)); __m.insert("fetchBalanceWs".to_string(), Value::from(true)); __m.insert("fetchMyTradesWs".to_string(), Value::from(true)); __m.insert("fetchPositionsWs".to_string(), Value::from(true)); std::sync::Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("ws".to_string(), Value::from("wss://streams.drb.coinbase.com/ws/api/v2")); __m.insert("wsPrivate".to_string(), Value::from("wss://drb.coinbase.com/ws/api/v2")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); __m.insert("streaming".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("keepAlive".to_string(), Value::from(15000i64)); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(6); __m.insert("wsAuthRefreshRatio".to_string(), Value::from(0.8f64)); __m.insert("ws".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("timeframes".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(8); __m.insert("1m".to_string(), Value::from("1")); __m.insert("5m".to_string(), Value::from("5")); __m.insert("15m".to_string(), Value::from("15")); __m.insert("30m".to_string(), Value::from("30")); __m.insert("1h".to_string(), Value::from("60")); __m.insert("2h".to_string(), Value::from("120")); __m.insert("6h".to_string(), Value::from("360")); __m.insert("1d".to_string(), Value::from("1D")); std::sync::Arc::new(__m) })); __m.insert("watchTradesForSymbols".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("interval".to_string(), Value::from("100ms")); std::sync::Arc::new(__m) })); __m.insert("watchOrderBookForSymbols".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("interval".to_string(), Value::from("100ms")); __m.insert("useDepthEndpoint".to_string(), Value::from(false)); __m.insert("depth".to_string(), Value::from("20")); __m.insert("group".to_string(), Value::from("none")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); __m.insert("currencies".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("BTC"), Value::from("ETH"), Value::from("SOL"), Value::from("USDC"), Value::from("USDT")]))); __m.insert("tradesLimit".to_string(), Value::from(1000i64)); __m.insert("ordersLimit".to_string(), Value::from(1000i64)); __m.insert("myTradesLimit".to_string(), Value::from(1000i64)); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    pub fn describe(&self) -> Dict {
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(4); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(45); __m.insert("ws".to_string(), Value::from(true)); __m.insert("watchTrades".to_string(), Value::from(true)); __m.insert("watchTradesForSymbols".to_string(), Value::from(true)); __m.insert("watchOrderBook".to_string(), Value::from(true)); __m.insert("watchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("watchTicker".to_string(), Value::from(true)); __m.insert("watchBidsAsks".to_string(), Value::from(true)); __m.insert("watchBalance".to_string(), Value::from(true)); __m.insert("watchFundingRate".to_string(), Value::from(true)); __m.insert("watchFundingRates".to_string(), Value::from(true)); __m.insert("watchMyTrades".to_string(), Value::from(true)); __m.insert("watchOHLCV".to_string(), Value::from(true)); __m.insert("watchOHLCVForSymbols".to_string(), Value::from(true)); __m.insert("watchOrders".to_string(), Value::from(true)); __m.insert("watchOrdersForSymbols".to_string(), Value::from(true)); __m.insert("watchPositions".to_string(), Value::from(true)); __m.insert("watchTickers".to_string(), Value::from(true)); __m.insert("watchMarkPrice".to_string(), Value::from(true)); __m.insert("watchMarkPrices".to_string(), Value::from(true)); __m.insert("unWatchMarkPrice".to_string(), Value::from(true)); __m.insert("unWatchMarkPrices".to_string(), Value::from(true)); __m.insert("unWatchTrades".to_string(), Value::from(true)); __m.insert("unWatchTradesForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOHLCV".to_string(), Value::from(true)); __m.insert("unWatchOHLCVForSymbols".to_string(), Value::from(true)); __m.insert("unWatchOrderBook".to_string(), Value::from(true)); __m.insert("unWatchOrderBookForSymbols".to_string(), Value::from(true)); __m.insert("unWatchPositions".to_string(), Value::from(true)); __m.insert("unWatchTickers".to_string(), Value::from(true)); __m.insert("unWatchBidsAsks".to_string(), Value::from(true)); __m.insert("unWatchFundingRate".to_string(), Value::from(true)); __m.insert("unWatchFundingRates".to_string(), Value::from(true)); __m.insert("unWatchMyTrades".to_string(), Value::from(true)); __m.insert("unWatchTicker".to_string(), Value::from(true)); __m.insert("createOrderWs".to_string(), Value::from(true)); __m.insert("editOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrdersWs".to_string(), Value::from(false)); __m.insert("cancelAllOrdersWs".to_string(), Value::from(true)); __m.insert("fetchOrderWs".to_string(), Value::from(true)); __m.insert("fetchOpenOrdersWs".to_string(), Value::from(true)); __m.insert("fetchOrdersWs".to_string(), Value::from(true)); __m.insert("fetchBalanceWs".to_string(), Value::from(true)); __m.insert("fetchMyTradesWs".to_string(), Value::from(true)); __m.insert("fetchPositionsWs".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::from("wss://streams.drb.coinbase.com/ws/api/v2")); __m.insert("wsPrivate".to_string(), Value::from("wss://drb.coinbase.com/ws/api/v2")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("streaming".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("keepAlive".to_string(), Value::from(15000i64)); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("wsAuthRefreshRatio".to_string(), Value::from(0.8f64)); __m.insert("ws".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("timeframes".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("1m".to_string(), Value::from("1")); __m.insert("5m".to_string(), Value::from("5")); __m.insert("15m".to_string(), Value::from("15")); __m.insert("30m".to_string(), Value::from("30")); __m.insert("1h".to_string(), Value::from("60")); __m.insert("2h".to_string(), Value::from("120")); __m.insert("6h".to_string(), Value::from("360")); __m.insert("1d".to_string(), Value::from("1D")); Arc::new(__m) })); __m.insert("watchTradesForSymbols".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("interval".to_string(), Value::from("100ms")); Arc::new(__m) })); __m.insert("watchOrderBookForSymbols".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("interval".to_string(), Value::from("100ms")); __m.insert("useDepthEndpoint".to_string(), Value::from(false)); __m.insert("depth".to_string(), Value::from("20")); __m.insert("group".to_string(), Value::from("none")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("currencies".to_string(), Value::Arr(Arc::new(vec![Value::from("BTC"), Value::from("ETH"), Value::from("SOL"), Value::from("USDC"), Value::from("USDT")]))); __m.insert("tradesLimit".to_string(), Value::from(1000i64)); __m.insert("ordersLimit".to_string(), Value::from(1000i64)); __m.insert("myTradesLimit".to_string(), Value::from(1000i64)); Arc::new(__m) })); Arc::new(__m) })]);
     }
 
     pub fn request_id(&mut self) -> i64 {
         let requestId: i64 = ((self.safe_integer_k(&(self.options), "requestId", &[]).as_i64().unwrap_or(0i64)) + (1i64));
-        { let __key = ("requestId").to_string(); let __item = Value::from(requestId); std::sync::Arc::make_mut(&mut self.options).insert(__key, __item); }
+        { let __key = ("requestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
         return requestId;
     }
 
@@ -245,46 +258,46 @@ impl Coinbaseinternational {
             return ("wss://www.deribit.com/ws/api/v2").to_string();
         }
         if isPrivate {
-            return { let __v = &(crate::value::KeyRead::key_read(&(self.urls.get("api").unwrap_or(&crate::value::NULL)), "wsPrivate")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+            return { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "wsPrivate")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         } else {
-            return { let __v = &(crate::value::KeyRead::key_read(&(self.urls.get("api").unwrap_or(&crate::value::NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+            return { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         }
         String::new()
     }
 
-    pub fn ping(&mut self, client: &crate::pro::ws_client::ClientHandle) -> Value {
+    pub fn ping(&mut self, client: &ClientHandle) -> Value {
         let refreshAt: Option<i64> = self.safe_integer_k(&(self.options), "wsAuthRefreshAt", &[]).as_i64();
         let isPrivateClient: bool = (((((client).url()).as_deref()) == Some((self.get_ws_url(true)).as_str())));
         if ((((isPrivateClient) && ((refreshAt).is_some()))) && (matches!((Some(self.milliseconds()), refreshAt), (Some(__a), Some(__b)) if __a >= __b))) {
             // re-authenticate in-band before the session expires, also while no watch call is pending
             // retry in 60s if this attempt fails; a successful reply reschedules via handleAuthenticationMessage
-            { let __key = ("wsAuthRefreshAt").to_string(); let __item = Value::from(((self.milliseconds()) + (60000i64))); std::sync::Arc::make_mut(&mut self.options).insert(__key, __item); }
+            { let __key = ("wsAuthRefreshAt").to_string(); let __item = Value::from(((self.milliseconds()) + (60000i64))); Arc::make_mut(&mut self.options).insert(__key, __item); }
             let requestId: i64 = self.request_id();
-            { let __key = ("wsAuthRequestId").to_string(); let __item = Value::from(requestId); std::sync::Arc::make_mut(&mut self.options).insert(__key, __item); }
-            let mut params: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("client_credentials")); __m.insert("client_id".to_string(), Value::from((self.apiKey).as_deref())); __m.insert("client_secret".to_string(), Value::from((self.secret).as_deref())); std::sync::Arc::new(__m) };
+            { let __key = ("wsAuthRequestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
+            let mut params: Dict = { let mut __m = IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("client_credentials")); __m.insert("client_id".to_string(), Value::from((self.apiKey).as_deref())); __m.insert("client_secret".to_string(), Value::from((self.secret).as_deref())); Arc::new(__m) };
             if ((self.parent.is_native_deribit_credentials()) == (false)) {
-                params = { let mut __m = indexmap::IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("coinbase_cdp")); __m.insert("token".to_string(), Value::from({ let __arg_1: i64 = self.seconds(); let __arg_2: bool = self.parent.is_eddsa_secret(); self.parent.create_auth_token(Some(__arg_1), None, None, __arg_2) })); std::sync::Arc::new(__m) };
+                params = { let mut __m = IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("coinbase_cdp")); __m.insert("token".to_string(), Value::from({ let __arg_1: i64 = self.seconds(); let __arg_2: bool = self.parent.is_eddsa_secret(); self.parent.create_auth_token(Some(__arg_1), None, None, __arg_2) })); Arc::new(__m) };
             }
-            return Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("method".to_string(), Value::from("public/auth")); __m.insert("params".to_string(), Value::Dict(params)); std::sync::Arc::new(__m) });
+            return Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("method".to_string(), Value::from("public/auth")); __m.insert("params".to_string(), Value::Dict(params)); Arc::new(__m) });
         }
         // the gateway closes a socket after ~30s without client messages; protocol-level pings do not count
-        return Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(self.request_id())); __m.insert("method".to_string(), Value::from("public/test")); __m.insert("params".to_string(), Value::Dict(crate::value::Dict::default())); std::sync::Arc::new(__m) });
+        return Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(self.request_id())); __m.insert("method".to_string(), Value::from("public/test")); __m.insert("params".to_string(), Value::Dict(Dict::default())); Arc::new(__m) });
     }
 
-    pub async fn subscribe(&mut self, channels: &crate::value::List, messageHashes: &crate::value::List, mut isPrivate: bool, params: &crate::value::Dict) -> Value {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("subscribe", params);
+    pub async fn subscribe(&mut self, channels: &List, messageHashes: &List, mut isPrivate: bool, params: &Dict) -> Value {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("subscribe", params);
         let mut url: String = self.get_ws_url(false);
         let mut method: String = ("public/subscribe").to_string();
         if isPrivate {
             url = self.get_ws_url(true);
             method = ("private/subscribe").to_string();
-            let _ = { let __ca0: crate::value::Dict = crate::value::Dict::default(); self.authenticate(&(__ca0)).await };
+            let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
         }
         if false {
-            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " websocket is not supported")));
+            panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " websocket is not supported")));
         }
-        let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("channels".to_string(), Value::from(channels)); std::sync::Arc::new(__m) })); __m.insert("id".to_string(), Value::from(self.request_id())); __m };
-        let mut extendedRequest: crate::value::Dict = self.deep_extend_t(request, &[&(paramsResolved)]);
+        let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("channels".to_string(), Value::from(channels)); Arc::new(__m) })); __m.insert("id".to_string(), Value::from(self.request_id())); __m };
+        let mut extendedRequest: Dict = self.deep_extend_t(request, &[&(paramsResolved)]);
         let channelsLength: i64 = ((channels).len() as i64);
         if ((channelsLength) == (1i64)) {
             return { let __ba1 = Some(self.safe_string_opt(messageHashes, &(0i64), &[]).unwrap_or_default()); let __ba3 = Some(self.safe_string_opt(channels, &(0i64), &[]).unwrap_or_default()); self.watch(Some((url).as_str()), __ba1.as_deref(), &(extendedRequest), __ba3.as_deref(), &(extendedRequest)).await };
@@ -292,14 +305,14 @@ impl Coinbaseinternational {
         return self.watch_multiple(Some((url).as_str()), messageHashes, &(extendedRequest), channels, &(extendedRequest)).await;
     }
 
-    pub async fn un_subscribe(&mut self, channels: &crate::value::List, mut isPrivate: bool, params: &crate::value::Dict) -> bool {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unSubscribe", params);
+    pub async fn un_subscribe(&mut self, channels: &List, mut isPrivate: bool, params: &Dict) -> bool {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("unSubscribe", params);
         let mut url: String = self.get_ws_url(false);
         let mut method: String = ("public/unsubscribe").to_string();
         if isPrivate {
             url = self.get_ws_url(true);
             method = ("private/unsubscribe").to_string();
-            let _ = { let __ca0: crate::value::Dict = crate::value::Dict::default(); self.authenticate(&(__ca0)).await };
+            let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
         }
         let mut unWatchMessageHashes: Vec<Value> = Vec::new();
         let channelsLength: i64 = ((channels).len() as i64);
@@ -312,8 +325,8 @@ impl Coinbaseinternational {
                 unWatchMessageHashes.push(Value::from(format!("{}{}", "unsubscribe:", self.safe_string_opt(channels, &(i), &[]).unwrap_or_default())));
             }
         }
-        let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("channels".to_string(), Value::from(channels)); std::sync::Arc::new(__m) })); __m.insert("id".to_string(), Value::from(self.request_id())); __m };
-        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+        let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("channels".to_string(), Value::from(channels)); Arc::new(__m) })); __m.insert("id".to_string(), Value::from(self.request_id())); __m };
+        let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
         let _ = self.watch_multiple(Some((url).as_str()), (unWatchMessageHashes).as_slice(), self.deep_extend_t(request, &[&(paramsResolved)]), (unWatchMessageHashes).as_slice(), Value::Null).await;
         {
             let mut i: i64 = 0i64;
@@ -329,79 +342,79 @@ impl Coinbaseinternational {
         return true;
     }
 
-    pub async fn watch_balance(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Balances> {
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchBalance", &(params));
+    pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchBalance", &(params));
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchBalance"), Value::from("currency"), &[Value::from("any")]);
-            let mut currency: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsCurrency: crate::value::Dict = __d1_2;
+            let mut currency: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsCurrency: Dict = __d1_2;
             let mut channel: String = format!("{}{}", "user.portfolio.", (currency).as_deref().unwrap_or(""));
-            return { let __ca0: crate::value::List = std::sync::Arc::new(vec![Value::from(channel)]); let __ca1: crate::value::List = std::sync::Arc::new(vec![Value::from("balance")]); self.subscribe(&(__ca0), &(__ca1), true, &(paramsCurrency)).await };
+            return { let __ca0: List = Arc::new(vec![Value::from(channel)]); let __ca1: List = Arc::new(vec![Value::from("balance")]); self.subscribe(&(__ca0), &(__ca1), true, &(paramsCurrency)).await };
         }).await?))
     }
 
-    pub fn handle_balance(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
-        let mut data: crate::value::Dict = self.safe_dict_k_t(&(params), "data");
-        let mut parsed: crate::value::Dict = { let __ca0: Value = Value::from(&(data)); let __ca1: crate::value::List = std::sync::Arc::new(vec![Value::from(&(data))]); self.parent.parse_balance_list(&(__ca0), &(__ca1)) };
+    pub fn handle_balance(&mut self, client: &ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
+        let mut data: Dict = self.safe_dict_k_t(&(params), "data");
+        let mut parsed: Dict = { let __ca0: Value = Value::from(&(data)); let __ca1: List = Arc::new(vec![Value::from(&(data))]); self.parent.parse_balance_list(&(__ca0), &(__ca1)) };
         self.balance = self.deep_extend_t(&(self.balance), &[&(parsed)]);
         { (client).resolve(&(self.balance), Some("balance")); };
     }
 
-    pub async fn watch_my_trades(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
+    pub async fn watch_my_trades(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchMyTrades", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchMyTrades", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchMyTrades"), Value::from("interval"), &[Value::from("raw")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let mut channel: String = format!("{}{}", "user.trades.any.any.", (interval).as_deref().unwrap_or(""));
             let mut symbolResolved: Option<String> = None;
             if (symbol).is_some() {
-                let mut market: crate::types::Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+                let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
                 symbolResolved = Some(((market).symbol).clone());
                 channel = format!("{}{}{}{}", "user.trades.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""));
             }
-            let mut trades: Option<crate::pro::cache::Cache> = Option::<crate::pro::cache::Cache>::from({ let __ca0: crate::value::List = std::sync::Arc::new(vec![Value::from((channel).as_str())]); let __ca1: crate::value::List = std::sync::Arc::new(vec![Value::from((channel).as_str())]); self.subscribe(&(__ca0), &(__ca1), true, &(paramsInterval)).await });
+            let mut trades: Option<Cache> = Option::<Cache>::from({ let __ca0: List = Arc::new(vec![Value::from((channel).as_str())]); let __ca1: List = Arc::new(vec![Value::from((channel).as_str())]); self.subscribe(&(__ca0), &(__ca1), true, &(paramsInterval)).await });
             return Value::Arr(self.filter_by_symbol_since_limit(&(trades), (symbolResolved).as_deref(), since, limit, &[Value::from(true)]));
         }).await?))
     }
 
-    pub async fn un_watch_my_trades(&mut self, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_my_trades(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchMyTrades", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchMyTrades", &(params));
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchMyTrades"), Value::from("interval"), &[Value::from("raw")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let mut channel: String = format!("{}{}", "user.trades.any.any.", (interval).as_deref().unwrap_or(""));
             if (symbol).is_some() {
                 if (self.markets).is_none() {
-                    let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                    let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
                 }
                 channel = format!("{}{}{}{}", "user.trades.", self.safe_string_k_opt(&(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""));
             }
-            return Value::from({ let __ca0: crate::value::List = std::sync::Arc::new(vec![Value::from(channel)]); self.un_subscribe(&(__ca0), true, &(paramsInterval)).await });
+            return Value::from({ let __ca0: List = Arc::new(vec![Value::from(channel)]); self.un_subscribe(&(__ca0), true, &(paramsInterval)).await });
         }).await?))
     }
 
-    pub fn handle_my_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
+    pub fn handle_my_trades(&mut self, client: &ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
-        let mut data: crate::value::List = self.safe_list_k_t(&(params), "data");
+        let mut data: List = self.safe_list_k_t(&(params), "data");
         if (self.myTrades).is_none() {
             let limit: i64 = self.safe_integer_k(&(self.options), "myTradesLimit", &[]).as_i64().unwrap_or(1000i64);
-            self.myTrades = Some(crate::pro::cache::ArrayCacheBySymbolById::new(limit));
+            self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
-        let mut trades: crate::value::List = self.parse_trades(Value::Arr(data), None::<&crate::types::Market>, &[]);
+        let mut trades: List = self.parse_trades(Value::Arr(data), None::<&Market>, &[]);
         let tradesLength: i64 = ((trades).len() as i64);
         {
             let mut i: i64 = 0i64;
@@ -409,33 +422,33 @@ impl Coinbaseinternational {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                { (self.myTrades).append(({ let __i = i; if __i >= 0 { (trades).get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } }).clone()); };
+                { (self.myTrades).append(({ let __i = i; if __i >= 0 { (trades).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone()); };
             }
         }
         { (client).resolve((if let Some(__x) = (self.myTrades).as_ref() { Value::from(__x) } else { Value::Null }), (channel).as_deref()); };
     }
 
-    pub async fn watch_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
+    pub async fn watch_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchOrders", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrders", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchOrders"), Value::from("interval"), &[Value::from("raw")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let mut channel: String = format!("{}{}", "user.orders.any.any.", (interval).as_deref().unwrap_or(""));
             let mut symbolResolved: Option<String> = None;
             if (symbol).is_some() {
-                let mut market: crate::types::Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+                let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
                 symbolResolved = Some(((market).symbol).clone());
                 channel = format!("{}{}{}{}", "user.orders.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""));
             }
-            let mut orders: Option<crate::pro::cache::Cache> = Option::<crate::pro::cache::Cache>::from({ let __ca0: crate::value::List = std::sync::Arc::new(vec![Value::from((channel).as_str())]); let __ca1: crate::value::List = std::sync::Arc::new(vec![Value::from((channel).as_str())]); self.subscribe(&(__ca0), &(__ca1), true, &(paramsInterval)).await });
+            let mut orders: Option<Cache> = Option::<Cache>::from({ let __ca0: List = Arc::new(vec![Value::from((channel).as_str())]); let __ca1: List = Arc::new(vec![Value::from((channel).as_str())]); self.subscribe(&(__ca0), &(__ca1), true, &(paramsInterval)).await });
             let mut limitResolved: Option<i64> = limit;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
                 limitResolved = (orders).get_limit((symbolResolved).as_deref(), limit);
@@ -444,21 +457,21 @@ impl Coinbaseinternational {
         }).await?))
     }
 
-    pub async fn watch_orders_for_symbols(&mut self, symbols: Vec<String>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
-        let mut symbols: crate::value::List = std::sync::Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
+    pub async fn watch_orders_for_symbols(&mut self, symbols: Vec<String>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchOrdersForSymbols", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrdersForSymbols", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = Value::Arr(symbols); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut symbolsResolved: Option<List> = { let __br0 = Value::Arr(symbols); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchOrders"), Value::from("interval"), &[Value::from("raw")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
+            let mut channels: List = List::default();
             let symbolsLength: i64 = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
             {
                 let mut i: i64 = 0i64;
@@ -466,52 +479,52 @@ impl Coinbaseinternational {
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "user.orders.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "user.orders.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
                 }
             }
-            let mut orders: Option<crate::pro::cache::Cache> = Option::<crate::pro::cache::Cache>::from(self.subscribe(&(channels), &(channels), true, &(paramsInterval)).await);
+            let mut orders: Option<Cache> = Option::<Cache>::from(self.subscribe(&(channels), &(channels), true, &(paramsInterval)).await);
             let mut limitResolved: Option<i64> = limit;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
                 limitResolved = (orders).get_limit(None::<&str>, limit);
             }
-            let mut ordersForSymbols: crate::value::List = self.filter_by_array_list(&(orders), Value::from("symbol"), (if let Some(__a) = symbolsResolved { Value::Arr(__a) } else { Value::Null }));
+            let mut ordersForSymbols: List = self.filter_by_array_list(&(orders), Value::from("symbol"), (if let Some(__a) = symbolsResolved { Value::Arr(__a) } else { Value::Null }));
             return Value::Arr(self.filter_by_since_limit(ordersForSymbols, since, limitResolved, &[Value::from("timestamp"), Value::from(true)]));
         }).await?))
     }
 
-    pub async fn un_watch_orders(&mut self, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchOrders", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOrders", &(params));
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchOrders"), Value::from("interval"), &[Value::from("raw")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let mut channel: String = format!("{}{}", "user.orders.any.any.", (interval).as_deref().unwrap_or(""));
             if (symbol).is_some() {
                 if (self.markets).is_none() {
-                    let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                    let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
                 }
                 channel = format!("{}{}{}{}", "user.orders.", self.safe_string_k_opt(&(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""));
             }
-            return Value::from({ let __ca0: crate::value::List = std::sync::Arc::new(vec![Value::from(channel)]); self.un_subscribe(&(__ca0), true, &(paramsInterval)).await });
+            return Value::from({ let __ca0: List = Arc::new(vec![Value::from(channel)]); self.un_subscribe(&(__ca0), true, &(paramsInterval)).await });
         }).await?))
     }
 
-    pub fn handle_orders(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
+    pub fn handle_orders(&mut self, client: &ClientHandle, message: &Dict) {
         if (self.orders).is_none() {
             let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
-            self.orders = Some(crate::pro::cache::ArrayCacheBySymbolById::new(limit));
+            self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
-        let mut dataList: Option<crate::value::List> = self.safe_list_k_o(&(params), "data");
-        let mut orders: crate::value::List = crate::value::List::default();
+        let mut dataList: Option<List> = self.safe_list_k_o(&(params), "data");
+        let mut orders: List = List::default();
         if (dataList).is_some() {
-            orders = self.parse_orders((if let Some(__a) = dataList { Value::Arr(__a) } else { Value::Null }), None::<&crate::types::Market>, &[]);
+            orders = self.parse_orders((if let Some(__a) = dataList { Value::Arr(__a) } else { Value::Null }), None::<&Market>, &[]);
         } else {
-            let mut data: crate::value::Dict = self.safe_dict_k_t(&(params), "data");
-            orders = std::sync::Arc::new(vec![Value::Dict((crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&(data)), None::<&crate::types::Market>)).unwrap_or_default())]);
+            let mut data: Dict = self.safe_dict_k_t(&(params), "data");
+            orders = Arc::new(vec![Value::Dict((crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&(data)), None::<&Market>)).unwrap_or_default())]);
         }
         let ordersLength: i64 = ((orders).len() as i64);
         {
@@ -520,27 +533,27 @@ impl Coinbaseinternational {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                { (self.orders).append(({ let __i = i; if __i >= 0 { (orders).get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } }).clone()); };
+                { (self.orders).append(({ let __i = i; if __i >= 0 { (orders).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone()); };
             }
         }
         { (client).resolve((if let Some(__x) = (self.orders).as_ref() { Value::from(__x) } else { Value::Null }), (channel).as_deref()); };
     }
 
-    pub async fn watch_positions(&mut self, symbols: Option<Vec<String>>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Position>> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+    pub async fn watch_positions(&mut self, symbols: Option<Vec<String>>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchPositions", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchPositions", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
+            let mut symbolsResolved: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchPositions"), Value::from("interval"), &[Value::from("raw")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
+            let mut channels: List = List::default();
             let mut symbolsLength: i64 = 0i64;
             if (symbolsResolved).is_some() {
                 symbolsLength = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
@@ -552,11 +565,11 @@ impl Coinbaseinternational {
                     let __step_4: i64 = 1i64;
                     let mut __first_5 = true;
                     while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                        std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "user.changes.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
+                        Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "user.changes.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
                     }
                 }
             } else {
-                std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "user.changes.any.any.", (interval).as_deref().unwrap_or(""))));
+                Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "user.changes.any.any.", (interval).as_deref().unwrap_or(""))));
             }
             let mut positions: Value = self.subscribe(&(channels), &(channels), true, &(paramsInterval)).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
@@ -567,19 +580,19 @@ impl Coinbaseinternational {
         }).await?))
     }
 
-    pub async fn un_watch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchPositions", &(params));
+    pub async fn un_watch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchPositions", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
+            let mut symbolsResolved: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchPositions"), Value::from("interval"), &[Value::from("raw")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
+            let mut channels: List = List::default();
             let mut symbolsLength: i64 = 0i64;
             if (symbolsResolved).is_some() {
                 symbolsLength = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
@@ -591,25 +604,25 @@ impl Coinbaseinternational {
                     let __step_4: i64 = 1i64;
                     let mut __first_5 = true;
                     while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                        std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "user.changes.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
+                        Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "user.changes.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
                     }
                 }
             } else {
-                std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "user.changes.any.any.", (interval).as_deref().unwrap_or(""))));
+                Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "user.changes.any.any.", (interval).as_deref().unwrap_or(""))));
             }
             return Value::from(self.un_subscribe(&(channels), true, &(paramsInterval)).await);
         }).await?))
     }
 
-    pub fn handle_positions(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
+    pub fn handle_positions(&mut self, client: &ClientHandle, message: &Dict) {
         if (self.positions).is_none() {
-            self.positions = Some(crate::pro::cache::ArrayCacheBySymbolBySide::new(Value::Null));
+            self.positions = Some(ArrayCacheBySymbolBySide::new(Value::Null));
         }
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
-        let mut data: crate::value::Dict = self.safe_dict_k_t(&(params), "data");
-        let mut rawPositions: crate::value::List = self.safe_list_k_t(&(data), "positions");
-        let mut positions: crate::value::List = self.parse_positions(Value::Arr(rawPositions), &[]);
+        let mut data: Dict = self.safe_dict_k_t(&(params), "data");
+        let mut rawPositions: List = self.safe_list_k_t(&(data), "positions");
+        let mut positions: List = self.parse_positions(Value::Arr(rawPositions), &[]);
         let positionsLength: i64 = ((positions).len() as i64);
         {
             let mut i: i64 = 0i64;
@@ -617,12 +630,12 @@ impl Coinbaseinternational {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                let position: &crate::value::Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (positions).get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } } { __d } else { crate::value::empty_dict() });
+                let position: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (positions).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
                 if (self.safe_string_k_opt(position, "side", &[])).is_none() {
                     // flat (direction: zero) position, the cache is keyed by side so reset both sides
-                    let mut shortPosition: crate::value::Dict = self.extend_t(position, &[&({ let mut __m = indexmap::IndexMap::new(); __m.insert("side".to_string(), Value::from("short")); std::sync::Arc::new(__m) })]);
+                    let mut shortPosition: Dict = self.extend_t(position, &[&({ let mut __m = IndexMap::new(); __m.insert("side".to_string(), Value::from("short")); Arc::new(__m) })]);
                     { (self.positions).append(shortPosition); };
-                    let mut longPosition: crate::value::Dict = self.extend_t(position, &[&({ let mut __m = indexmap::IndexMap::new(); __m.insert("side".to_string(), Value::from("long")); std::sync::Arc::new(__m) })]);
+                    let mut longPosition: Dict = self.extend_t(position, &[&({ let mut __m = IndexMap::new(); __m.insert("side".to_string(), Value::from("long")); Arc::new(__m) })]);
                     { (self.positions).append(longPosition); };
                     continue;
                 }
@@ -632,30 +645,30 @@ impl Coinbaseinternational {
         { (client).resolve((if let Some(__x) = (self.positions).as_ref() { Value::from(__x) } else { Value::Null }), (channel).as_deref()); };
     }
 
-    pub async fn watch_funding_rate(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::FundingRate> {
+    pub async fn watch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<FundingRate> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchFundingRate", &(params));
-            let mut ticker: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body(crate::types::IntoRaw::into_raw(self.watch_ticker((symbol).as_str(), crate::Params::from(Value::Dict(paramsResolved))).await)).unwrap_or_default();
-            return Value::Dict({ let __bd0 = self.extend_t(crate::value::Dict::default(), &[&(self.safe_dict_k_t(&(ticker), "info"))]); let __bm1 = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }; (crate::exchange::DerivedExchange::parse_funding_rate(&self.parent, Some(&__bd0), Some(&__bm1))).unwrap_or_default() });
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchFundingRate", &(params));
+            let mut ticker: Dict = <Dict as EndpointBody>::from_body(IntoRaw::into_raw(self.watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await)).unwrap_or_default();
+            return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(self.safe_dict_k_t(&(ticker), "info"))]); let __bm1 = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }; (crate::exchange::DerivedExchange::parse_funding_rate(&self.parent, Some(&__bd0), Some(&__bm1))).unwrap_or_default() });
         }).await?))
     }
 
-    pub async fn watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::FundingRates> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchFundingRates", &(params));
+    pub async fn watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<FundingRates> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchFundingRates", &(params));
             if (symbols).is_none() {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchFundingRates() requires an array of symbols")));
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchFundingRates() requires an array of symbols")));
             }
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut tickers: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body(crate::types::IntoRaw::into_raw(self.watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), crate::Params::from(Value::Dict(paramsResolved))).await)).unwrap_or_default();
-            let mut result: indexmap::IndexMap<String, Value> = indexmap::IndexMap::new();
-            let mut tickerSymbols: crate::value::List = { let __d = &(tickers); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } std::sync::Arc::new(__ks) };
+            let mut tickers: Dict = <Dict as EndpointBody>::from_body(IntoRaw::into_raw(self.watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), Params::from(Value::Dict(paramsResolved))).await)).unwrap_or_default();
+            let mut result: IndexMap<String, Value> = IndexMap::new();
+            let mut tickerSymbols: List = { let __d = &(tickers); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
             let tickerSymbolsLength: i64 = ((tickerSymbols).len() as i64);
             {
                 let mut i: i64 = 0i64;
@@ -663,74 +676,74 @@ impl Coinbaseinternational {
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let mut symbol: String = { let __v: &Value = { let __i = i; if __i >= 0 { (tickerSymbols).get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
-                    let ticker: &crate::value::Dict = (if let Value::Dict(__d) = (tickers).get((symbol).as_str()).unwrap_or(&crate::value::NULL) { __d } else { crate::value::empty_dict() });
-                    { let __key = (symbol).clone(); let __item = Value::Dict({ let __bd0 = self.extend_t(crate::value::Dict::default(), &[&(self.safe_dict_k_t(ticker, "info"))]); let __bm1 = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }; (crate::exchange::DerivedExchange::parse_funding_rate(&self.parent, Some(&__bd0), Some(&__bm1))).unwrap_or_default() }); result.insert(__key, __item); }
+                    let mut symbol: String = { let __v: &Value = { let __i = i; if __i >= 0 { (tickerSymbols).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                    let ticker: &Dict = (if let Value::Dict(__d) = (tickers).get((symbol).as_str()).unwrap_or(&NULL) { __d } else { empty_dict() });
+                    { let __key = (symbol).clone(); let __item = Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(self.safe_dict_k_t(ticker, "info"))]); let __bm1 = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }; (crate::exchange::DerivedExchange::parse_funding_rate(&self.parent, Some(&__bd0), Some(&__bm1))).unwrap_or_default() }); result.insert(__key, __item); }
                 }
             }
             return Value::Map(result);
         }).await?))
     }
 
-    pub async fn un_watch_funding_rate(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchFundingRate", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_ticker((symbol).as_str(), crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchFundingRate", &(params));
+            return IntoRaw::into_raw(self.un_watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn un_watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchFundingRates", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), crate::Params::from(Value::Dict(paramsResolved))).await);
+    pub async fn un_watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchFundingRates", &(params));
+            return IntoRaw::into_raw(self.un_watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Ticker> {
+    pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchTicker", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTicker", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut market: crate::types::Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchTicker"), Value::from("interval"), &[Value::from("100ms")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let isPrivate: bool = (((interval).as_deref()) == Some("raw"));
             let mut channel: String = format!("{}{}{}{}", "ticker.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""));
-            return { let __ca0: crate::value::List = std::sync::Arc::new(vec![Value::from((channel).as_str())]); let __ca1: crate::value::List = std::sync::Arc::new(vec![Value::from((channel).as_str())]); self.subscribe(&(__ca0), &(__ca1), isPrivate, &(paramsInterval)).await };
+            return { let __ca0: List = Arc::new(vec![Value::from((channel).as_str())]); let __ca1: List = Arc::new(vec![Value::from((channel).as_str())]); self.subscribe(&(__ca0), &(__ca1), isPrivate, &(paramsInterval)).await };
         }).await?))
     }
 
-    pub async fn un_watch_ticker(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchTicker", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_tickers({ let __src = &(std::sync::Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } Some(__out) }, crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTicker", &(params));
+            return IntoRaw::into_raw(self.un_watch_tickers({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } Some(__out) }, Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Tickers> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchTickers", &(params));
+    pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTickers", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut symbolsResolved: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchTickers"), Value::from("interval"), &[Value::from("100ms")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let isPrivate: bool = (((interval).as_deref()) == Some("raw"));
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut channels: List = List::default();
             let symbolsLength: i64 = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
             {
                 let mut i: i64 = 0i64;
@@ -738,13 +751,13 @@ impl Coinbaseinternational {
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    let mut market: crate::types::Market = { let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "ticker.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
+                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "ticker.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
                 }
             }
             let mut ticker: Value = self.subscribe(&(channels), &(channels), isPrivate, &(paramsInterval)).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                let mut result: indexmap::IndexMap<String, Value> = indexmap::IndexMap::new();
+                let mut result: IndexMap<String, Value> = IndexMap::new();
                 let mut tickerSymbol: Option<String> = self.safe_string_k_opt(&(ticker), "symbol", &[]);
                 if (tickerSymbol).is_some() {
                     { let __key = (tickerSymbol).unwrap_or_default(); let __item = ticker; result.insert(__key, __item); }
@@ -755,19 +768,19 @@ impl Coinbaseinternational {
         }).await?))
     }
 
-    pub async fn un_watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchTickers", &(params));
+    pub async fn un_watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTickers", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut symbolsResolved: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchTickers"), Value::from("interval"), &[Value::from("100ms")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
+            let mut channels: List = List::default();
             let symbolsLength: i64 = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
             {
                 let mut i: i64 = 0i64;
@@ -775,59 +788,59 @@ impl Coinbaseinternational {
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "ticker.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "ticker.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
                 }
             }
             return Value::from(self.un_subscribe(&(channels), (((interval).as_deref()) == Some("raw")), &(paramsInterval)).await);
         }).await?))
     }
 
-    pub async fn watch_mark_price(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Ticker> {
+    pub async fn watch_mark_price(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchMarkPrice", &(params));
-            return crate::types::IntoRaw::into_raw(self.watch_ticker((symbol).as_str(), crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchMarkPrice", &(params));
+            return IntoRaw::into_raw(self.watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Tickers> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchMarkPrices", &(params));
-            return crate::types::IntoRaw::into_raw(self.watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), crate::Params::from(Value::Dict(paramsResolved))).await);
+    pub async fn watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchMarkPrices", &(params));
+            return IntoRaw::into_raw(self.watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn un_watch_mark_price(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_mark_price(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchMarkPrice", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_ticker((symbol).as_str(), crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchMarkPrice", &(params));
+            return IntoRaw::into_raw(self.un_watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn un_watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchMarkPrices", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), crate::Params::from(Value::Dict(paramsResolved))).await);
+    pub async fn un_watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchMarkPrices", &(params));
+            return IntoRaw::into_raw(self.un_watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Tickers> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchBidsAsks", &(params));
+    pub async fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchBidsAsks", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut symbolsResolved: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut channels: List = List::default();
             let symbolsLength: i64 = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
             {
                 let mut i: i64 = 0i64;
@@ -835,13 +848,13 @@ impl Coinbaseinternational {
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let mut market: crate::types::Market = { let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "quote.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default())));
+                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "quote.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default())));
                 }
             }
             let mut ticker: Value = self.subscribe(&(channels), &(channels), false, &(paramsResolved)).await;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                let mut result: indexmap::IndexMap<String, Value> = indexmap::IndexMap::new();
+                let mut result: IndexMap<String, Value> = IndexMap::new();
                 let mut tickerSymbol: Option<String> = self.safe_string_k_opt(&(ticker), "symbol", &[]);
                 if (tickerSymbol).is_some() {
                     { let __key = (tickerSymbol).unwrap_or_default(); let __item = ticker; result.insert(__key, __item); }
@@ -852,16 +865,16 @@ impl Coinbaseinternational {
         }).await?))
     }
 
-    pub async fn un_watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchBidsAsks", &(params));
+    pub async fn un_watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchBidsAsks", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut symbolsResolved: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut channels: List = List::default();
             let symbolsLength: i64 = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
             {
                 let mut i: i64 = 0i64;
@@ -869,38 +882,38 @@ impl Coinbaseinternational {
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "quote.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default())));
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}", "quote.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default())));
                 }
             }
             return Value::from(self.un_subscribe(&(channels), false, &(paramsResolved)).await);
         }).await?))
     }
 
-    pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
-        let mut data: crate::value::Dict = self.safe_dict_k_t(&(params), "data");
-        let mut ticker: crate::value::Dict = (crate::exchange::DerivedExchange::parse_ticker(&self.parent, Some(&(data)), None::<&crate::types::Market>)).unwrap_or_default();
+    pub fn handle_ticker(&mut self, client: &ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
+        let mut data: Dict = self.safe_dict_k_t(&(params), "data");
+        let mut ticker: Dict = (crate::exchange::DerivedExchange::parse_ticker(&self.parent, Some(&(data)), None::<&Market>)).unwrap_or_default();
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
-        let mut symbol: Option<String> = ((ticker).get("symbol").unwrap_or(&crate::value::NULL)).as_text().map(std::borrow::Cow::into_owned);
-        { let __key = (symbol).unwrap_or_default(); let __item = Value::from(&(ticker)); std::sync::Arc::make_mut(&mut self.tickers).insert(__key, __item); }
+        let mut symbol: Option<String> = ((ticker).get("symbol").unwrap_or(&NULL)).as_text().map(Cow::into_owned);
+        { let __key = (symbol).unwrap_or_default(); let __item = Value::from(&(ticker)); Arc::make_mut(&mut self.tickers).insert(__key, __item); }
         { (client).resolve(ticker, (channel).as_deref()); };
     }
 
-    pub fn handle_bid_ask(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
-        let mut data: crate::value::Dict = self.safe_dict_k_t(&(params), "data");
-        let mut ticker: crate::value::Dict = self.parse_ws_bid_ask(&(data), None);
-        let mut symbol: Option<String> = ((ticker).get("symbol").unwrap_or(&crate::value::NULL)).as_text().map(std::borrow::Cow::into_owned);
+    pub fn handle_bid_ask(&mut self, client: &ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
+        let mut data: Dict = self.safe_dict_k_t(&(params), "data");
+        let mut ticker: Dict = self.parse_ws_bid_ask(&(data), None);
+        let mut symbol: Option<String> = ((ticker).get("symbol").unwrap_or(&NULL)).as_text().map(Cow::into_owned);
         {
             let __val_1 = Value::from(&(ticker));
             let __ks_2 = (symbol).unwrap_or_default();
             if let Value::Dict(__d) = &mut self.bidsasks {
-                if !crate::value::try_book_meta_write(&*__d, __ks_2.as_str(), &__val_1) {
-                    std::sync::Arc::make_mut(__d).insert(__ks_2, __val_1);
+                if !try_book_meta_write(&*__d, __ks_2.as_str(), &__val_1) {
+                    Arc::make_mut(__d).insert(__ks_2, __val_1);
                 }
             } else if let Value::Arr(__a) = &mut self.bidsasks {
                 if let Some(__i) = None::<i64> {
-                    let __v = std::sync::Arc::make_mut(__a);
+                    let __v = Arc::make_mut(__a);
                     if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __val_1; }
                 }
             }
@@ -909,91 +922,91 @@ impl Coinbaseinternational {
         { (client).resolve(ticker, (channel).as_deref()); };
     }
 
-    pub fn parse_ws_bid_ask(&self, ticker: &crate::value::Dict, market: Option<&crate::types::Market>) -> crate::value::Dict {
+    pub fn parse_ws_bid_ask(&self, ticker: &Dict, market: Option<&Market>) -> Dict {
         let mut marketId: Option<String> = self.safe_string_k_opt(ticker, "instrument_name", &[]);
-        let mut marketResolved: crate::types::Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
         let timestamp: Option<i64> = self.safe_integer_k(ticker, "timestamp", &[]).as_i64();
-        return self.safe_ticker(Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(8); __m.insert("info".to_string(), Value::from(ticker)); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("bid".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_bid_price", &[]))); __m.insert("bidVolume".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_bid_amount", &[]))); __m.insert("ask".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_ask_price", &[]))); __m.insert("askVolume".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_ask_amount", &[]))); std::sync::Arc::new(__m) }), Some(&(marketResolved)));
+        return self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("info".to_string(), Value::from(ticker)); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("bid".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_bid_price", &[]))); __m.insert("bidVolume".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_bid_amount", &[]))); __m.insert("ask".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_ask_price", &[]))); __m.insert("askVolume".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_ask_amount", &[]))); Arc::new(__m) }), Some(&(marketResolved)));
     }
 
-    pub async fn watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::OHLCV>> {
+    pub async fn watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<OHLCV>> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchOHLCV", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOHLCV", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut symbolResolved: String = self.symbol(Some((symbol).as_str()));
-            let mut ohlcvs: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body(crate::types::IntoRaw::into_raw(self.watch_ohlcv_for_symbols((Value::Arr(std::sync::Arc::new(vec![Value::Arr(std::sync::Arc::new(vec![Value::from((symbolResolved).as_str()), Value::from((timeframe).as_str())]))]))).as_array().into_iter().flatten().map(crate::Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), since, limit, crate::Params::from(Value::Dict(paramsResolved))).await)).unwrap_or_default();
-            let bySymbol: &crate::value::Dict = (if let Value::Dict(__d) = (ohlcvs).get((symbolResolved).as_str()).unwrap_or(&crate::value::NULL) { __d } else { crate::value::empty_dict() });
-            return ((bySymbol).get((timeframe).as_str()).unwrap_or(&crate::value::NULL)).clone();
+            let mut ohlcvs: Dict = <Dict as EndpointBody>::from_body(IntoRaw::into_raw(self.watch_ohlcv_for_symbols((Value::Arr(Arc::new(vec![Value::Arr(Arc::new(vec![Value::from((symbolResolved).as_str()), Value::from((timeframe).as_str())]))]))).as_array().into_iter().flatten().map(Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), since, limit, Params::from(Value::Dict(paramsResolved))).await)).unwrap_or_default();
+            let bySymbol: &Dict = (if let Value::Dict(__d) = (ohlcvs).get((symbolResolved).as_str()).unwrap_or(&NULL) { __d } else { empty_dict() });
+            return ((bySymbol).get((timeframe).as_str()).unwrap_or(&NULL)).clone();
         }).await?))
     }
 
-    pub async fn watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OHLCVsBySymbol> {
-        let mut symbolsAndTimeframes: crate::value::List = std::sync::Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
+    pub async fn watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OHLCVsBySymbol> {
+        let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchOHLCVForSymbols", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOHLCVForSymbols", &(params));
             let symbolsAndTimeframesLength: i64 = ((symbolsAndTimeframes).len() as i64);
-            if ((((symbolsAndTimeframesLength) == (0i64))) || (!(matches!((symbolsAndTimeframes).get(0usize).unwrap_or(&crate::value::NULL), Value::Arr(_))))) {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOHLCVForSymbols() requires an array of symbols and timeframes, like [['BTC/USDC', '1m']]")));
+            if ((((symbolsAndTimeframesLength) == (0i64))) || (!(matches!((symbolsAndTimeframes).get(0usize).unwrap_or(&NULL), Value::Arr(_))))) {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOHLCVForSymbols() requires an array of symbols and timeframes, like [['BTC/USDC', '1m']]")));
             }
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut channels: List = List::default();
             {
                 let mut i: i64 = 0i64;
                 let __end_1: i64 = symbolsAndTimeframesLength;
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let current: &crate::value::List = (if let Value::Arr(__a) = { let __i = i; if __i >= 0 { (symbolsAndTimeframes).get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } } { __a } else { crate::value::empty_list() });
+                    let current: &List = (if let Value::Arr(__a) = { let __i = i; if __i >= 0 { (symbolsAndTimeframes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __a } else { empty_list() });
                     let mut currentTimeframe: String = self.safe_string_opt(current, &(1i64), &[]).unwrap_or_default();
                     let mut resolution: String = { self.safe_string_opt(&(self.timeframes), &(currentTimeframe), &[&(currentTimeframe)]).unwrap_or_default() };
-                    let mut market: crate::types::Market = { let __ba0 = (self.safe_string_opt(current, &(0i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "chart.trades.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", resolution)));
+                    let mut market: Market = { let __ba0 = (self.safe_string_opt(current, &(0i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "chart.trades.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", resolution)));
                 }
             }
-            let __destr_4: crate::value::List = <crate::value::List as crate::value::EndpointBody>::from_body(self.subscribe(&(channels), &(channels), false, &(paramsResolved)).await).unwrap_or_default();
-            let mut symbol: String = { let __v: &Value = __destr_4.get(0usize).unwrap_or(&crate::value::NULL); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
-            let mut timeframe: String = { let __v: &Value = __destr_4.get(1usize).unwrap_or(&crate::value::NULL); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
-            let mut ohlcv: Option<crate::pro::cache::Cache> = Option::<crate::pro::cache::Cache>::from((__destr_4.get(2usize).unwrap_or(&crate::value::NULL)).clone());
+            let __destr_4: List = <List as EndpointBody>::from_body(self.subscribe(&(channels), &(channels), false, &(paramsResolved)).await).unwrap_or_default();
+            let mut symbol: String = { let __v: &Value = __destr_4.get(0usize).unwrap_or(&NULL); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+            let mut timeframe: String = { let __v: &Value = __destr_4.get(1usize).unwrap_or(&NULL); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+            let mut ohlcv: Option<Cache> = Option::<Cache>::from((__destr_4.get(2usize).unwrap_or(&NULL)).clone());
             let mut limitResolved: Option<i64> = limit;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
                 limitResolved = (ohlcv).get_limit(Some((symbol).as_str()), limit);
             }
-            let mut filtered: crate::value::List = self.filter_by_since_limit(&(ohlcv), since, limitResolved, &[Value::from(0i64), Value::from(true)]);
+            let mut filtered: List = self.filter_by_since_limit(&(ohlcv), since, limitResolved, &[Value::from(0i64), Value::from(true)]);
             return self.create_ohlcv_object(Value::from(symbol), Value::from(timeframe), Value::Arr(filtered));
         }).await?))
     }
 
-    pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchOHLCV", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols((Value::Arr(std::sync::Arc::new(vec![Value::Arr(std::sync::Arc::new(vec![Value::from(symbol), Value::from(timeframe)]))]))).as_array().into_iter().flatten().map(crate::Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOHLCV", &(params));
+            return IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols((Value::Arr(Arc::new(vec![Value::Arr(Arc::new(vec![Value::from(symbol), Value::from(timeframe)]))]))).as_array().into_iter().flatten().map(Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn un_watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbolsAndTimeframes: crate::value::List = std::sync::Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchOHLCVForSymbols", &(params));
+    pub async fn un_watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOHLCVForSymbols", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut channels: List = List::default();
             let symbolsAndTimeframesLength: i64 = ((symbolsAndTimeframes).len() as i64);
             {
                 let mut i: i64 = 0i64;
@@ -1001,72 +1014,72 @@ impl Coinbaseinternational {
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let current: &crate::value::List = (if let Value::Arr(__a) = { let __i = i; if __i >= 0 { (symbolsAndTimeframes).get(__i as usize).unwrap_or(&crate::value::NULL) } else { &crate::value::NULL } } { __a } else { crate::value::empty_list() });
+                    let current: &List = (if let Value::Arr(__a) = { let __i = i; if __i >= 0 { (symbolsAndTimeframes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __a } else { empty_list() });
                     let mut timeframe: String = self.safe_string_opt(current, &(1i64), &[]).unwrap_or_default();
                     let mut resolution: String = { self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() };
-                    let mut market: crate::types::Market = { let __ba0 = (self.safe_string_opt(current, &(0i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "chart.trades.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", resolution)));
+                    let mut market: Market = { let __ba0 = (self.safe_string_opt(current, &(0i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "chart.trades.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", resolution)));
                 }
             }
             return Value::from(self.un_subscribe(&(channels), false, &(paramsResolved)).await);
         }).await?))
     }
 
-    pub fn handle_ohlcv(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
+    pub fn handle_ohlcv(&mut self, client: &ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
         let mut messageHash: String = self.safe_string_k_opt(&(params), "channel", &[]).unwrap_or_default();
-        let mut parts: crate::value::List = { let __t: &str = (messageHash).as_str(); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } std::sync::Arc::new(__parts) };
+        let mut parts: List = { let __t: &str = (messageHash).as_str(); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
         let mut marketId: Option<String> = self.safe_string_opt(&(parts), &(2i64), &[]);
-        let mut market: crate::types::Market = self.safe_market((marketId).as_deref(), None::<&crate::types::Market>, &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         let mut resolution: Option<String> = self.safe_string_opt(&(parts), &(3i64), &[]);
-        let mut wsOptions: crate::value::Dict = (if let Value::Dict(__d) = self.options.get("ws").unwrap_or(&crate::value::NULL) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() });
-        let mut timeframes: crate::value::Dict = self.safe_dict_k_t(&(wsOptions), "timeframes");
+        let mut wsOptions: Dict = (if let Value::Dict(__d) = self.options.get("ws").unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+        let mut timeframes: Dict = self.safe_dict_k_t(&(wsOptions), "timeframes");
         let mut timeframe: Option<String> = self.find_timeframe(Value::from(resolution), &[Value::Dict(timeframes)]);
-        crate::pro::cache::CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
+        CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
         if !(self.ohlcvs.shelf_text(&(symbol)).has(&((timeframe)))) {
             let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
-            { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = crate::pro::cache::ArrayCacheByTimestamp::new(limit); crate::pro::cache::CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
+            { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
-        let mut stored: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf_text(&(symbol)).lookup(&(timeframe));
-        let mut data: crate::value::Dict = self.safe_dict_k_t(&(params), "data");
-        let mut parsed: crate::value::List = self.parse_ws_ohlcv(&(data), Some(&(market)));
+        let mut stored: Option<Cache> = self.ohlcvs.shelf_text(&(symbol)).lookup(&(timeframe));
+        let mut data: Dict = self.safe_dict_k_t(&(params), "data");
+        let mut parsed: List = self.parse_ws_ohlcv(&(data), Some(&(market)));
         { (stored).append(Value::Arr(parsed)); };
         let mut resolved: Vec<Value> = vec![Value::from(symbol), Value::from(timeframe), Value::from(stored)];
         { (client).resolve(resolved, Some((messageHash).as_str())); };
     }
 
-    pub fn parse_ws_ohlcv(&self, ohlcv: &crate::value::Dict, market: Option<&crate::types::Market>) -> crate::value::List {
-        return std::sync::Arc::new(vec![Value::from(self.safe_integer_k(ohlcv, "tick", &[]).as_i64()), Value::from(self.safe_number_k(ohlcv, "open", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "high", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "low", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "close", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "volume", &[]).as_f64())]);
+    pub fn parse_ws_ohlcv(&self, ohlcv: &Dict, market: Option<&Market>) -> List {
+        return Arc::new(vec![Value::from(self.safe_integer_k(ohlcv, "tick", &[]).as_i64()), Value::from(self.safe_number_k(ohlcv, "open", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "high", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "low", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "close", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "volume", &[]).as_f64())]);
     }
 
-    pub async fn watch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
+    pub async fn watch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchTrades", &(params));
-            return crate::types::IntoRaw::into_raw(self.watch_trades_for_symbols({ let __src = &(std::sync::Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, since, limit, crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTrades", &(params));
+            return IntoRaw::into_raw(self.watch_trades_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, since, limit, Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn watch_trades_for_symbols(&mut self, symbols: Vec<String>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
-        let mut symbols: crate::value::List = std::sync::Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
+    pub async fn watch_trades_for_symbols(&mut self, symbols: Vec<String>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
+        let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchTradesForSymbols", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTradesForSymbols", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = Value::Arr(symbols); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut symbolsResolved: Option<List> = { let __br0 = Value::Arr(symbols); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchTradesForSymbols"), Value::from("interval"), &[Value::from("100ms")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let isPrivate: bool = (((interval).as_deref()) == Some("raw"));
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut channels: List = List::default();
             let symbolsLength: i64 = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
             {
                 let mut i: i64 = 0i64;
@@ -1074,14 +1087,14 @@ impl Coinbaseinternational {
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    let mut market: crate::types::Market = { let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "trades.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
+                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "trades.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
                 }
             }
-            let mut trades: Option<crate::pro::cache::Cache> = Option::<crate::pro::cache::Cache>::from(self.subscribe(&(channels), &(channels), isPrivate, &(paramsInterval)).await);
+            let mut trades: Option<Cache> = Option::<Cache>::from(self.subscribe(&(channels), &(channels), isPrivate, &(paramsInterval)).await);
             let mut limitResolved: Option<i64> = limit;
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                let mut first: Option<crate::value::Dict> = self.safe_dict_or_o((if let Some(__x) = (trades).as_ref() { Value::from(__x) } else { Value::Null }), &(0i64), Value::Null);
+                let mut first: Option<Dict> = self.safe_dict_or_o((if let Some(__x) = (trades).as_ref() { Value::from(__x) } else { Value::Null }), &(0i64), Value::Null);
                 let mut tradeSymbol: Option<String> = self.safe_string_k_opt(&(first), "symbol", &[]);
                 limitResolved = (trades).get_limit((tradeSymbol).as_deref(), limit);
             }
@@ -1089,28 +1102,28 @@ impl Coinbaseinternational {
         }).await?))
     }
 
-    pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchTrades", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_trades_for_symbols({ let __src = &(std::sync::Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTrades", &(params));
+            return IntoRaw::into_raw(self.un_watch_trades_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn un_watch_trades_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbols: crate::value::List = std::sync::Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchTradesForSymbols", &(params));
+    pub async fn un_watch_trades_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTradesForSymbols", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = Value::Arr(symbols); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut symbolsResolved: Option<List> = { let __br0 = Value::Arr(symbols); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchTradesForSymbols"), Value::from("interval"), &[Value::from("100ms")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
+            let mut channels: List = List::default();
             let symbolsLength: i64 = (if let Some(__a) = (symbolsResolved).as_ref() { __a.len() as i64 } else { 0i64 });
             {
                 let mut i: i64 = 0i64;
@@ -1118,27 +1131,27 @@ impl Coinbaseinternational {
                 let __step_4: i64 = 1i64;
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "trades.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}{}", "trades.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbolsResolved), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), ".", (interval).as_deref().unwrap_or(""))));
                 }
             }
             return Value::from(self.un_subscribe(&(channels), (((interval).as_deref()) == Some("raw")), &(paramsInterval)).await);
         }).await?))
     }
 
-    pub fn handle_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
+    pub fn handle_trades(&mut self, client: &ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
         let mut channel: String = self.safe_string_k_opt(&(params), "channel", &[]).unwrap_or_default();
-        let mut data: crate::value::List = self.safe_list_k_t(&(params), "data");
-        let mut parts: crate::value::List = { let __t: &str = (channel).as_str(); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } std::sync::Arc::new(__parts) };
+        let mut data: List = self.safe_list_k_t(&(params), "data");
+        let mut parts: List = { let __t: &str = (channel).as_str(); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
         let mut marketId: Option<String> = self.safe_string_opt(&(parts), &(1i64), &[]);
-        let mut market: crate::types::Market = self.safe_market((marketId).as_deref(), None::<&crate::types::Market>, &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         if ((true) && (!(self.trades.has(&(symbol))))) {
             let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
-            let mut tradesArrayCache: crate::pro::cache::Cache = crate::pro::cache::ArrayCache::new(limit);
-            { let __key = &(symbol); let __cache = tradesArrayCache; crate::pro::cache::CacheStore::put(&mut self.trades, __key, __cache); }
+            let mut tradesArrayCache: Cache = ArrayCache::new(limit);
+            { let __key = &(symbol); let __cache = tradesArrayCache; CacheStore::put(&mut self.trades, __key, __cache); }
         }
-        let mut tradesArray: Option<crate::pro::cache::Cache> = self.trades.lookup(&((symbol)));
+        let mut tradesArray: Option<Cache> = self.trades.lookup(&((symbol)));
         let dataLength: i64 = ((data).len() as i64);
         {
             let mut i: i64 = 0i64;
@@ -1146,53 +1159,53 @@ impl Coinbaseinternational {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                let mut trade: crate::value::Dict = (crate::exchange::DerivedExchange::parse_trade(&self.parent, Value::Dict(self.safe_dict_or(&(data), &(i), Value::Null)), Some(&(market)))).unwrap_or_default();
+                let mut trade: Dict = (crate::exchange::DerivedExchange::parse_trade(&self.parent, Value::Dict(self.safe_dict_or(&(data), &(i), Value::Null)), Some(&(market)))).unwrap_or_default();
                 { (tradesArray).append(trade); };
             }
         }
-        { let __key = &((symbol)); let __cache = (tradesArray).clone(); crate::pro::cache::CacheStore::put(&mut self.trades, __key, __cache); }
+        { let __key = &((symbol)); let __cache = (tradesArray).clone(); CacheStore::put(&mut self.trades, __key, __cache); }
         { (client).resolve(Value::from(tradesArray), Some((channel).as_str())); };
     }
 
-    pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
+    pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchOrderBook", &(params));
-            return crate::types::IntoRaw::into_raw(self.watch_order_book_for_symbols({ let __src = &(std::sync::Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, limit, crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrderBook", &(params));
+            return IntoRaw::into_raw(self.watch_order_book_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, limit, Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
-        let mut symbols: crate::value::List = std::sync::Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
+    pub async fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
+        let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("watchOrderBookForSymbols", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrderBookForSymbols", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchOrderBookForSymbols"), Value::from("interval"), &[Value::from("100ms")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let isPrivate: bool = (((interval).as_deref()) == Some("raw"));
             let (__d0_3, __d1_4) = self.handle_option_bool_and_params(paramsInterval, Value::from("watchOrderBookForSymbols"), Value::from("useDepthEndpoint"), &[Value::from(false)]);
             let mut useDepthEndpoint: Option<bool> = __d0_3;
-            let mut paramsDepthEndpoint: crate::value::Dict = __d1_4;
-            let mut paramsChannel: crate::value::Dict = std::sync::Arc::clone(&(paramsDepthEndpoint));
+            let mut paramsDepthEndpoint: Dict = __d1_4;
+            let mut paramsChannel: Dict = Arc::clone(&(paramsDepthEndpoint));
             let mut descriptor: String = format!("{}{}", ".", (interval).as_deref().unwrap_or(""));
             if ((useDepthEndpoint) == Some(true)) {
                 let (__d0_5, __d1_6) = self.handle_option_string_and_params(paramsDepthEndpoint, Value::from("watchOrderBookForSymbols"), Value::from("depth"), &[Value::from("20")]);
-                let mut depth: Option<String> = (__d0_5).as_text().map(std::borrow::Cow::into_owned);
-                let mut paramsDepth: crate::value::Dict = __d1_6;
+                let mut depth: Option<String> = (__d0_5).as_text().map(Cow::into_owned);
+                let mut paramsDepth: Dict = __d1_6;
                 let (__d0_7, __d1_8) = self.handle_option_string_and_params(paramsDepth, Value::from("watchOrderBookForSymbols"), Value::from("group"), &[Value::from("none")]);
-                let mut groupKey: Option<String> = (__d0_7).as_text().map(std::borrow::Cow::into_owned);
-                let mut paramsGroup: crate::value::Dict = __d1_8;
+                let mut groupKey: Option<String> = (__d0_7).as_text().map(Cow::into_owned);
+                let mut paramsGroup: Dict = __d1_8;
                 paramsChannel = paramsGroup;
                 descriptor = format!("{}{}{}{}{}{}", ".", (groupKey).as_deref().unwrap_or(""), ".", (depth).as_deref().unwrap_or(""), ".", (interval).as_deref().unwrap_or(""));
             }
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut channels: List = List::default();
             let symbolsLength: i64 = ((symbols).len() as i64);
             {
                 let mut i: i64 = 0i64;
@@ -1200,51 +1213,51 @@ impl Coinbaseinternational {
                 let __step_10: i64 = 1i64;
                 let mut __first_11 = true;
                 while { if !__first_11 { i += __step_10; } __first_11 = false; i < __end_9 } {
-                    let mut market: crate::types::Market = { let __ba0 = self.safe_string_opt(&(symbols), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}", "book.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), descriptor)));
+                    let mut market: Market = { let __ba0 = self.safe_string_opt(&(symbols), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } };
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}", "book.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), descriptor)));
                 }
             }
-            let mut orderbook: Option<crate::pro::order_book::Book> = Option::<crate::pro::order_book::Book>::from(self.subscribe(&(channels), &(channels), isPrivate, &(paramsChannel)).await);
-            return crate::pro::order_book::BookSlot::limit(&mut orderbook);
+            let mut orderbook: Option<Book> = Option::<Book>::from(self.subscribe(&(channels), &(channels), isPrivate, &(paramsChannel)).await);
+            return BookSlot::limit(&mut orderbook);
         }).await?))
     }
 
-    pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
+    pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchOrderBook", &(params));
-            return crate::types::IntoRaw::into_raw(self.un_watch_order_book_for_symbols({ let __src = &(std::sync::Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, crate::Params::from(Value::Dict(paramsResolved))).await);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOrderBook", &(params));
+            return IntoRaw::into_raw(self.un_watch_order_book_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, Params::from(Value::Dict(paramsResolved))).await);
         }).await?))
     }
 
-    pub async fn un_watch_order_book_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
-        let mut symbols: crate::value::List = std::sync::Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unWatchOrderBookForSymbols", &(params));
+    pub async fn un_watch_order_book_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOrderBookForSymbols", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchOrderBookForSymbols"), Value::from("interval"), &[Value::from("100ms")]);
-            let mut interval: Option<String> = (__d0_1).as_text().map(std::borrow::Cow::into_owned);
-            let mut paramsInterval: crate::value::Dict = __d1_2;
+            let mut interval: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsInterval: Dict = __d1_2;
             let (__d0_3, __d1_4) = self.handle_option_bool_and_params(paramsInterval, Value::from("watchOrderBookForSymbols"), Value::from("useDepthEndpoint"), &[Value::from(false)]);
             let mut useDepthEndpoint: Option<bool> = __d0_3;
-            let mut paramsDepthEndpoint: crate::value::Dict = __d1_4;
-            let mut paramsChannel: crate::value::Dict = std::sync::Arc::clone(&(paramsDepthEndpoint));
+            let mut paramsDepthEndpoint: Dict = __d1_4;
+            let mut paramsChannel: Dict = Arc::clone(&(paramsDepthEndpoint));
             let mut descriptor: String = format!("{}{}", ".", (interval).as_deref().unwrap_or(""));
             if ((useDepthEndpoint) == Some(true)) {
                 let (__d0_5, __d1_6) = self.handle_option_string_and_params(paramsDepthEndpoint, Value::from("watchOrderBookForSymbols"), Value::from("depth"), &[Value::from("20")]);
-                let mut depth: Option<String> = (__d0_5).as_text().map(std::borrow::Cow::into_owned);
-                let mut paramsDepth: crate::value::Dict = __d1_6;
+                let mut depth: Option<String> = (__d0_5).as_text().map(Cow::into_owned);
+                let mut paramsDepth: Dict = __d1_6;
                 let (__d0_7, __d1_8) = self.handle_option_string_and_params(paramsDepth, Value::from("watchOrderBookForSymbols"), Value::from("group"), &[Value::from("none")]);
-                let mut groupKey: Option<String> = (__d0_7).as_text().map(std::borrow::Cow::into_owned);
-                let mut paramsGroup: crate::value::Dict = __d1_8;
+                let mut groupKey: Option<String> = (__d0_7).as_text().map(Cow::into_owned);
+                let mut paramsGroup: Dict = __d1_8;
                 paramsChannel = paramsGroup;
                 descriptor = format!("{}{}{}{}{}{}", ".", (groupKey).as_deref().unwrap_or(""), ".", (depth).as_deref().unwrap_or(""), ".", (interval).as_deref().unwrap_or(""));
             }
-            let mut channels: crate::value::List = crate::value::List::default();
+            let mut channels: List = List::default();
             let symbolsLength: i64 = ((symbols).len() as i64);
             {
                 let mut i: i64 = 0i64;
@@ -1252,36 +1265,36 @@ impl Coinbaseinternational {
                 let __step_10: i64 = 1i64;
                 let mut __first_11 = true;
                 while { if !__first_11 { i += __step_10; } __first_11 = false; i < __end_9 } {
-                    std::sync::Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}", "book.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbols), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), descriptor)));
+                    Arc::make_mut(&mut channels).push(Value::from(format!("{}{}{}", "book.", self.safe_string_k_opt(&({ let __ba0 = self.safe_string_opt(&(symbols), &(i), &[]).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "id", &[]).unwrap_or_default(), descriptor)));
                 }
             }
             return Value::from(self.un_subscribe(&(channels), (((interval).as_deref()) == Some("raw")), &(paramsChannel)).await);
         }).await?))
     }
 
-    pub fn handle_order_book(&mut self, mut client: crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
-        let mut data: crate::value::Dict = self.safe_dict_k_t(&(params), "data");
+    pub fn handle_order_book(&mut self, mut client: ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
+        let mut data: Dict = self.safe_dict_k_t(&(params), "data");
         let mut type_var: String = { let __d: &str = "snapshot"; self.safe_string_k_opt(&(data), "type", &[&__d]).unwrap_or_default() };
         let mut marketId: Option<String> = self.safe_string_k_opt(&(data), "instrument_name", &[]);
-        let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), None::<&crate::types::Market>, &[]).as_text().map(std::borrow::Cow::into_owned);
+        let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), None::<&Market>, &[]).as_text().map(Cow::into_owned);
         let timestamp: Option<i64> = self.safe_integer_k(&(data), "timestamp", &[]).as_i64();
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
         if (channel).is_none() {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " order book update has no channel")));
+            panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " order book update has no channel")));
         }
-        let mut channelParts: crate::value::List = { let __t: &str = ((channel)).as_deref().unwrap_or(""); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } std::sync::Arc::new(__parts) };
+        let mut channelParts: List = { let __t: &str = ((channel)).as_deref().unwrap_or(""); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
         let channelPartsLength: i64 = ((channelParts).len() as i64);
         let isGrouped: bool = ((channelPartsLength) == (5i64));
         if !(self.orderbooks.has(&(symbol))) {
             let limit: i64 = self.safe_integer_k(&(self.options), "watchOrderBookLimit", &[]).as_i64().unwrap_or(1000i64);
             if isGrouped {
-                { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(crate::value::Dict::default()), Value::from(limit)]); crate::pro::cache::CacheStore::put(&mut self.orderbooks, __key, __book); }
+                { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default()), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
             } else {
-                { let __key = &(symbol); let __book = self.counted_order_book(&[Value::Dict(crate::value::Dict::default()), Value::from(limit)]); crate::pro::cache::CacheStore::put(&mut self.orderbooks, __key, __book); }
+                { let __key = &(symbol); let __book = self.counted_order_book(&[Value::Dict(Dict::default()), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
             }
         }
-        let mut orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.lookup(&(symbol));
+        let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
         let nonce: Option<i64> = self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64();
         if ((((!(isGrouped)) && ((((type_var).as_str()) != ("snapshot"))))) && ((nonce).is_none())) {
             return;
@@ -1292,57 +1305,57 @@ impl Coinbaseinternational {
             let previousChangeId: Option<i64> = self.safe_integer_k(&(data), "prev_change_id", &[]).as_i64();
             if (((((((type_var).as_str()) != ("snapshot"))) && ((nonce).is_some()))) && (((previousChangeId) != (nonce)))) {
                 // drop the stale book and reject only this channels future
-                crate::pro::cache::CacheStore::forget(&mut self.orderbooks, &(symbol));
+                CacheStore::forget(&mut self.orderbooks, &(symbol));
                 if (client).has_subscription(((channel)).as_deref()) {
                     client.remove_subscription(((channel)).as_deref());
                 }
-                { (client).reject(crate::exchange_errors::exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " order book update has a nonce mismatch")), (channel).as_deref()); };
+                { (client).reject(exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " order book update has a nonce mismatch")), (channel).as_deref()); };
                 let _ = self.spawn(&[Value::from("resubscribe_order_book"), Value::from(channel)]);
                 return;
             }
-            { let __ca1: crate::value::List = self.safe_list_k_t(&(data), "asks"); self.handle_deltas(crate::pro::order_book::Side::of((orderbook).book_field("asks")), &(__ca1)) };
-            { let __ca1: crate::value::List = self.safe_list_k_t(&(data), "bids"); self.handle_deltas(crate::pro::order_book::Side::of((orderbook).book_field("bids")), &(__ca1)) };
+            { let __ca1: List = self.safe_list_k_t(&(data), "asks"); self.handle_deltas(Side::of((orderbook).book_field("asks")), &(__ca1)) };
+            { let __ca1: List = self.safe_list_k_t(&(data), "bids"); self.handle_deltas(Side::of((orderbook).book_field("bids")), &(__ca1)) };
         }
         orderbook.set_book_meta("symbol", Value::from((symbol).as_deref()));
         orderbook.set_book_meta("nonce", Value::from(self.safe_integer_k(&(data), "change_id", &[]).as_i64()));
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(&(timestamp)));
-        { let __key = &(symbol); let __book = (orderbook).clone(); crate::pro::cache::CacheStore::put(&mut self.orderbooks, __key, __book); }
+        { let __key = &(symbol); let __book = (orderbook).clone(); CacheStore::put(&mut self.orderbooks, __key, __book); }
         if (channel).is_some() {
             { (client).resolve(Value::from(orderbook), (channel).as_deref()); };
         }
     }
 
     pub async fn resubscribe_order_book(&mut self, channel: &str) {
-        let mut channelParts: crate::value::List = { let __t: &str = channel; let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } std::sync::Arc::new(__parts) };
+        let mut channelParts: List = { let __t: &str = channel; let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
         let channelPartsLength: i64 = ((channelParts).len() as i64);
         let isPrivate: bool = (((self.safe_string_opt(&(channelParts), &(((channelPartsLength) - (1i64))), &[])).as_deref()) == Some("raw"));
         let mut url: String = self.get_ws_url(isPrivate);
         if isPrivate {
-            let _ = { let __ca0: crate::value::Dict = crate::value::Dict::default(); self.authenticate(&(__ca0)).await };
+            let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
         }
         let mut requestMethod: String = ((if isPrivate { "private/unsubscribe" } else { "public/unsubscribe" })).to_string();
-        let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from(requestMethod)); __m.insert("params".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("channels".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from(channel)]))); std::sync::Arc::new(__m) })); __m.insert("id".to_string(), Value::from(self.request_id())); std::sync::Arc::new(__m) };
-        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+        let mut request: Dict = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from(requestMethod)); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("channels".to_string(), Value::Arr(Arc::new(vec![Value::from(channel)]))); Arc::new(__m) })); __m.insert("id".to_string(), Value::from(self.request_id())); Arc::new(__m) };
+        let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
         let _ = (client).send(&[Value::Dict(request)]);
         if (client).has_subscription(Some(channel)) {
             client.remove_subscription(Some(channel));
         }
-        let _ = { let __ca0: crate::value::List = std::sync::Arc::new(vec![Value::from(channel)]); let __ca1: crate::value::List = std::sync::Arc::new(vec![Value::from(channel)]); let __ca3: crate::value::Dict = crate::value::Dict::default(); self.subscribe(&(__ca0), &(__ca1), isPrivate, &(__ca3)).await };
+        let _ = { let __ca0: List = Arc::new(vec![Value::from(channel)]); let __ca1: List = Arc::new(vec![Value::from(channel)]); let __ca3: Dict = Dict::default(); self.subscribe(&(__ca0), &(__ca1), isPrivate, &(__ca3)).await };
     }
 
-    pub fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, delta: &Value) {
+    pub fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         let mut action: Option<String> = self.safe_string_opt(delta, &(0i64), &[]);
         let price: Option<f64> = self.safe_number(delta, Value::from(1i64), &[]).as_f64();
         let amount: Option<f64> = self.safe_number(delta, Value::from(2i64), &[]).as_f64();
         if (((((action).as_deref()) == Some("new"))) || ((((action).as_deref()) == Some("change")))) {
-            { (bookside).store_array(Value::Arr(std::sync::Arc::new(vec![Value::from(price), Value::from(amount), Value::from(1i64)]))); };
+            { (bookside).store_array(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount), Value::from(1i64)]))); };
         } else if (((action).as_deref()) == Some("delete")) {
-            { (bookside).store_array(Value::Arr(std::sync::Arc::new(vec![Value::from(price), Value::from(amount), Value::from(0i64)]))); };
+            { (bookside).store_array(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount), Value::from(0i64)]))); };
         }
     }
 
-    pub fn handle_deltas(&mut self, mut bookside: crate::pro::order_book::Side, deltas: &crate::value::List) {
+    pub fn handle_deltas(&mut self, mut bookside: Side, deltas: &List) {
         let deltasLength: i64 = ((deltas).len() as i64);
         {
             let mut i: i64 = 0i64;
@@ -1355,25 +1368,25 @@ impl Coinbaseinternational {
         }
     }
 
-    pub fn handle_error_message(&self, mut client: crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) -> Option<bool> {
-        let mut error: Option<crate::value::Dict> = self.safe_dict_k_o(message, "error");
+    pub fn handle_error_message(&self, mut client: ClientHandle, message: &Dict) -> Option<bool> {
+        let mut error: Option<Dict> = self.safe_dict_k_o(message, "error");
         if (error).is_none() {
             return Some(false);
         }
         let mut errorCode: Option<String> = self.safe_string_k_opt(&(error), "code", &[]);
         let mut errorMessage: Option<String> = self.safe_string_k_opt(&(error), "message", &[]);
         let mut feedback: String = format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = &(self.json(message)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } });
-        let __try_1: Result<Option<Option<bool>>, String> = ('__try_blk_2: {
-            if let Err(__e) = self.try_throw_exactly_matched_exception(crate::value::KeyRead::key_read(&(&(self.exceptions)), "exact"), &(errorCode), &(feedback)) { break '__try_blk_2 Err(__e); };
-            if let Err(__e) = self.try_throw_broadly_matched_exception(crate::value::KeyRead::key_read(&(&(self.exceptions)), "broad"), &(errorMessage), &(feedback)) { break '__try_blk_2 Err(__e); };
-            break '__try_blk_2 Err((crate::exchange_errors::exchange_error(feedback)).to_string());
+        let __try_1: std::result::Result<Option<Option<bool>>, String> = ('__try_blk_2: {
+            if let Err(__e) = self.try_throw_exactly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "exact"), &(errorCode), &(feedback)) { break '__try_blk_2 Err(__e); };
+            if let Err(__e) = self.try_throw_broadly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "broad"), &(errorMessage), &(feedback)) { break '__try_blk_2 Err(__e); };
+            break '__try_blk_2 Err((exchange_error(feedback)).to_string());
             #[allow(unreachable_code)]
             Ok(None)
         });
         if let Ok(Some(__ret)) = __try_1 {
             return __ret;
         } else if let Err(__try_err) = __try_1 {
-            let e = crate::error::CaughtError::from_panic(Box::new(__try_err));
+            let e = CaughtError::from_panic(Box::new(__try_err));
             let mut requestId: Option<String> = self.safe_string_k_opt(message, "id", &[]);
             let mut authRequestId: Option<String> = self.safe_string_k_opt(&(self.options), "wsAuthRequestId", &[]);
             let mut messageHash: Option<String> = (if ((requestId) == (authRequestId)) { Some(("authenticated").to_string()) } else { requestId });
@@ -1386,15 +1399,15 @@ impl Coinbaseinternational {
         return Some(true);
     }
 
-    pub async fn handle_heartbeat(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
-        let mut params: crate::value::Dict = self.safe_dict_k_t(message, "params");
+    pub async fn handle_heartbeat(&mut self, client: &ClientHandle, message: &Dict) {
+        let mut params: Dict = self.safe_dict_k_t(message, "params");
         let mut data: Option<String> = self.safe_string_k_opt(&(params), "data", &[]);
         if (((data).as_deref()) == Some("test_request")) {
-            let _ = (client).send(&[Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(self.request_id())); __m.insert("method".to_string(), Value::from("public/test")); __m.insert("params".to_string(), Value::Dict(crate::value::Dict::default())); std::sync::Arc::new(__m) })]);
+            let _ = (client).send(&[Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(self.request_id())); __m.insert("method".to_string(), Value::from("public/test")); __m.insert("params".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })]);
         }
     }
 
-    pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
+    pub fn handle_message(&mut self, client: &ClientHandle, message: &Dict) {
         if ((self.handle_error_message((client).clone(), message)) == Some(true)) {
             return;
         }
@@ -1403,10 +1416,10 @@ impl Coinbaseinternational {
             let _ = self.spawn(&[Value::from("handle_heartbeat"), (client).as_value(), Value::from(message)]);
             return;
         }
-        let mut params: Option<crate::value::Dict> = self.safe_dict_k_o(message, "params");
+        let mut params: Option<Dict> = self.safe_dict_k_o(message, "params");
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
         if (channel).is_some() {
-            let mut parts: crate::value::List = { let __t: &str = (channel).as_deref().unwrap_or(""); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } std::sync::Arc::new(__parts) };
+            let mut parts: List = { let __t: &str = (channel).as_deref().unwrap_or(""); let __s: &str = "."; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
             let mut topic: String = self.safe_string_opt(&(parts), &(0i64), &[]).unwrap_or_default();
             let mut userChannel: String = (if (((topic).as_str()) == ("user")) { self.safe_string_opt(&(parts), &(1i64), &[]).unwrap_or_default() } else { ("").to_string() });
             if (((((topic).as_str()) == ("ticker"))) || ((((topic).as_str()) == ("incremental_ticker")))) {
@@ -1428,13 +1441,13 @@ impl Coinbaseinternational {
             } else if (((userChannel).as_str()) == ("changes")) {
                 self.handle_positions(client, message);
             } else {
-                panic!("{}", crate::exchange_errors::not_supported(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " no handler found for websocket channel ", (channel).as_deref().unwrap_or(""))));
+                panic!("{}", not_supported(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " no handler found for websocket channel ", (channel).as_deref().unwrap_or(""))));
             }
             return;
         }
         let mut requestId: Option<String> = self.safe_string_k_opt(message, "id", &[]);
         if (requestId).is_some() {
-            let mut result: Option<crate::value::Dict> = self.safe_dict_k_o(message, "result");
+            let mut result: Option<Dict> = self.safe_dict_k_o(message, "result");
             if (self.safe_string_k_opt(&(result), "version", &[])).is_some() {
                 let _ = self.milliseconds();
             }
@@ -1445,15 +1458,15 @@ impl Coinbaseinternational {
             }
             if !((message).contains_key("result")) {
                 { (client).resolve(message, (requestId).as_deref()); };
-            } else if { let __v = &(self.is_empty_string((message).get("result").unwrap_or(&crate::value::NULL))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+            } else if { let __v = &(self.is_empty_string((message).get("result").unwrap_or(&NULL))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
                 { (client).resolve(Value::Null, (requestId).as_deref()); };
             } else {
-                { (client).resolve(((message).get("result").unwrap_or(&crate::value::NULL)).clone(), (requestId).as_deref()); };
+                { (client).resolve(((message).get("result").unwrap_or(&NULL)).clone(), (requestId).as_deref()); };
             }
         }
     }
 
-    pub fn handle_authentication_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
+    pub fn handle_authentication_message(&mut self, client: &ClientHandle, message: &Dict) {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1466,20 +1479,20 @@ impl Coinbaseinternational {
         //         }
         //     }
         //
-        let mut result: crate::value::Dict = self.safe_dict_k_t(message, "result");
+        let mut result: Dict = self.safe_dict_k_t(message, "result");
         let expiresIn: i64 = self.safe_integer_k(&(result), "expires_in", &[]).as_i64().unwrap_or(900i64);
         let ratio: Option<f64> = self.safe_number_k(&(self.options), "wsAuthRefreshRatio", &[]).as_f64();
         let refreshRatio: Option<f64> = (if (ratio).is_none() { Some(0.8f64) } else { ratio });
         let now: i64 = self.milliseconds();
-        { let __key = ("wsAuthRefreshAt").to_string(); let __item = Value::from((if let (Some(__n0), Some(__n1),) = (Some(now), self.parse_to_int(&(((((((expiresIn) * (1000i64))) as f64)) * ((refreshRatio).unwrap_or(0.0))))),) { Some(__n0 + __n1) } else { None })); std::sync::Arc::make_mut(&mut self.options).insert(__key, __item); }
+        { let __key = ("wsAuthRefreshAt").to_string(); let __item = Value::from((if let (Some(__n0), Some(__n1),) = (Some(now), self.parse_to_int(&(((((((expiresIn) * (1000i64))) as f64)) * ((refreshRatio).unwrap_or(0.0))))),) { Some(__n0 + __n1) } else { None })); Arc::make_mut(&mut self.options).insert(__key, __item); }
         let _ = &(now);
         { (client).resolve(result, Some("authenticated")); };
     }
 
-    pub async fn authenticate(&mut self, params: &crate::value::Dict) -> crate::value::Dict {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("authenticate", params);
+    pub async fn authenticate(&mut self, params: &Dict) -> Dict {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("authenticate", params);
         let mut url: String = self.get_ws_url(true);
-        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+        let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
         let mut messageHash: String = ("authenticated").to_string();
         let pending: bool = ((client).has_future(Some((messageHash).as_str())));
         let mut future: Value = (if pending { Value::from((client).get_future(Some((messageHash).as_str()))) } else { Value::Null });
@@ -1496,46 +1509,46 @@ impl Coinbaseinternational {
         if !(subscribed) {
             let _ = self.check_required_credentials(&[]);
             let requestId: i64 = self.request_id();
-            { let __key = ("wsAuthRequestId").to_string(); let __item = Value::from(requestId); std::sync::Arc::make_mut(&mut self.options).insert(__key, __item); }
-            let mut paramsAuth: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("client_credentials")); __m.insert("client_id".to_string(), Value::from((self.apiKey).as_deref())); __m.insert("client_secret".to_string(), Value::from((self.secret).as_deref())); std::sync::Arc::new(__m) };
+            { let __key = ("wsAuthRequestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
+            let mut paramsAuth: Dict = { let mut __m = IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("client_credentials")); __m.insert("client_id".to_string(), Value::from((self.apiKey).as_deref())); __m.insert("client_secret".to_string(), Value::from((self.secret).as_deref())); Arc::new(__m) };
             if ((self.parent.is_native_deribit_credentials()) == (false)) {
-                paramsAuth = { let mut __m = indexmap::IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("coinbase_cdp")); __m.insert("token".to_string(), Value::from({ let __arg_1: i64 = self.seconds(); let __arg_2: bool = self.parent.is_eddsa_secret(); self.parent.create_auth_token(Some(__arg_1), None, None, __arg_2) })); std::sync::Arc::new(__m) };
+                paramsAuth = { let mut __m = IndexMap::new(); __m.insert("grant_type".to_string(), Value::from("coinbase_cdp")); __m.insert("token".to_string(), Value::from({ let __arg_1: i64 = self.seconds(); let __arg_2: bool = self.parent.is_eddsa_secret(); self.parent.create_auth_token(Some(__arg_1), None, None, __arg_2) })); Arc::new(__m) };
             }
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("method".to_string(), Value::from("public/auth")); __m.insert("params".to_string(), Value::Dict(paramsAuth)); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("method".to_string(), Value::from("public/auth")); __m.insert("params".to_string(), Value::Dict(paramsAuth)); __m };
             future = Value::from((client).reusable_future((messageHash).as_str()));
             let _ = self.watch(Some((url).as_str()), Some((messageHash).as_str()), self.extend_t(Value::Map(request), &[&(paramsResolved)]), Some((messageHash).as_str()), Value::Null).await;
             client.add_subscription((messageHash).as_str(), (future).clone());
         }
-        return <crate::value::Dict as crate::value::EndpointBody>::from_body(crate::pro::ws_client::ws_await_flight(&(future)).await).unwrap_or_default();
+        return <Dict as EndpointBody>::from_body(ws_await_flight(&(future)).await).unwrap_or_default();
     }
 
-    pub async fn request_ws(&mut self, method: &str, params: &crate::value::Dict, mut isPrivate: bool) -> Value {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("requestWs", params);
+    pub async fn request_ws(&mut self, method: &str, params: &Dict, mut isPrivate: bool) -> Value {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("requestWs", params);
         let mut url: String = self.get_ws_url(true);
         if isPrivate {
-            let _ = { let __ca0: crate::value::Dict = crate::value::Dict::default(); self.authenticate(&(__ca0)).await };
+            let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
         }
         let requestId: i64 = self.request_id();
         let mut messageHash: String = (requestId).to_string();
-        let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Dict(paramsResolved)); __m };
+        let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Dict(paramsResolved)); __m };
         return self.watch(Some((url).as_str()), Some((messageHash).as_str()), request, Some((messageHash).as_str()), Value::Null).await;
     }
 
-    pub async fn create_order_ws(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
+    pub async fn create_order_ws(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut symbol: String = symbol.to_string();
         let mut type_var: String = type_var.to_string();
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("createOrderWs", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("createOrderWs", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut market: crate::types::Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("amount".to_string(), Value::from({ let __arg_1: Option<String> = self.parent.get_order_amount(&(market), Some(amount)); self.parse_number(&(__arg_1), &[]).as_f64() })); __m.insert("type".to_string(), Value::from((type_var).as_str())); __m };
-            let triggerPrice: Option<f64> = self.safe_number_n(&(paramsResolved), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop_price"), Value::from("trigger_price")])), &[]).as_f64();
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("amount".to_string(), Value::from({ let __arg_1: Option<String> = self.parent.get_order_amount(&(market), Some(amount)); self.parse_number(&(__arg_1), &[]).as_f64() })); __m.insert("type".to_string(), Value::from((type_var).as_str())); __m };
+            let triggerPrice: Option<f64> = self.safe_number_n(&(paramsResolved), Value::Arr(Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop_price"), Value::from("trigger_price")])), &[]).as_f64();
             if (triggerPrice).is_some() {
                 { let __key = ("type").to_string(); let __item = Value::from((if (((type_var).as_str()) == ("limit")) { "stop_limit" } else { "stop_market" })); request.insert(__key, __item); }
                 { let __key = ("trigger_price").to_string(); let __item = Value::from(triggerPrice); request.insert(__key, __item); }
@@ -1543,7 +1556,7 @@ impl Coinbaseinternational {
             }
             if (((type_var).as_str()) == ("limit")) {
                 if (price).is_none() {
-                    panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrderWs() requires a price argument for limit orders")));
+                    panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrderWs() requires a price argument for limit orders")));
                 }
                 { let __key = ("price").to_string(); let __item = Value::from(self.parse_number(&(self.price_to_precision(Some((symbol).as_str()), &(price))), &[]).as_f64()); request.insert(__key, __item); }
             }
@@ -1558,7 +1571,7 @@ impl Coinbaseinternational {
             }
             let mut timeInForce: Option<String> = self.safe_string2_opt(&(paramsResolved), Value::from("timeInForce"), Value::from("tif"), &[]);
             if (timeInForce).is_some() {
-                let mut timeInForces: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("GTC".to_string(), Value::from("good_til_cancelled")); __m.insert("IOC".to_string(), Value::from("immediate_or_cancel")); __m.insert("FOK".to_string(), Value::from("fill_or_kill")); __m.insert("GTD".to_string(), Value::from("good_til_day")); __m };
+                let mut timeInForces: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("GTC".to_string(), Value::from("good_til_cancelled")); __m.insert("IOC".to_string(), Value::from("immediate_or_cancel")); __m.insert("FOK".to_string(), Value::from("fill_or_kill")); __m.insert("GTD".to_string(), Value::from("good_til_day")); __m };
                 { let __key = ("time_in_force").to_string(); let __item = Value::from({ self.safe_string_opt(&(timeInForces), &(timeInForce), &[&(timeInForce)]) }); request.insert(__key, __item); }
             }
             let mut clientOrderId: Option<String> = self.safe_string2_opt(&(paramsResolved), Value::from("clientOrderId"), Value::from("client_order_id"), &[]);
@@ -1570,159 +1583,159 @@ impl Coinbaseinternational {
                     { let __key = ("label").to_string(); let __item = Value::from(format!("{}{}{}", (brokerId).as_deref().unwrap_or(""), "-", self.uuid22(&[]))); request.insert(__key, __item); }
                 }
             }
-            let mut paramsRequest: crate::value::Dict = self.omit_t(paramsResolved, &["clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"], &[]);
-            let mut result: Value = { let __ca0 = format!("{}{}", "private/", side); let __ca1: crate::value::Dict = self.extend_t(Value::Map(request), &[&(paramsRequest)]); self.request_ws(__ca0.as_str(), &(__ca1), true).await };
-            let mut order: crate::value::Dict = self.safe_dict_k_t(&(result), "order");
-            { let __key = ("trades").to_string(); let __item = Value::Arr(self.safe_list_k_t(&(result), "trades")); std::sync::Arc::make_mut(&mut order).insert(__key, __item); }
+            let mut paramsRequest: Dict = self.omit_t(paramsResolved, &["clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"], &[]);
+            let mut result: Value = { let __ca0 = format!("{}{}", "private/", side); let __ca1: Dict = self.extend_t(Value::Map(request), &[&(paramsRequest)]); self.request_ws(__ca0.as_str(), &(__ca1), true).await };
+            let mut order: Dict = self.safe_dict_k_t(&(result), "order");
+            { let __key = ("trades").to_string(); let __item = Value::Arr(self.safe_list_k_t(&(result), "trades")); Arc::make_mut(&mut order).insert(__key, __item); }
             return Value::Dict((crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&(order)), Some(&(market)))).unwrap_or_default());
         }).await?))
     }
 
-    pub async fn edit_order_ws(&mut self, id: &str, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
+    pub async fn edit_order_ws(&mut self, id: &str, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: String = symbol.to_string();
         let mut type_var: String = type_var.to_string();
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("editOrderWs", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("editOrderWs", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut market: crate::types::Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); __m };
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); __m };
             if (amount).is_some() {
                 { let __key = ("amount").to_string(); let __item = Value::from({ let __arg_1: Option<String> = self.parent.get_order_amount(&(market), amount); self.parse_number(&(__arg_1), &[]).as_f64() }); request.insert(__key, __item); }
             }
             if (price).is_some() {
                 { let __key = ("price").to_string(); let __item = Value::from(self.parse_number(&(self.price_to_precision(Some((symbol).as_str()), &(price))), &[]).as_f64()); request.insert(__key, __item); }
             }
-            let triggerPrice: Option<f64> = self.safe_number_n(&(paramsResolved), Value::Arr(std::sync::Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop_price")])), &[]).as_f64();
+            let triggerPrice: Option<f64> = self.safe_number_n(&(paramsResolved), Value::Arr(Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop_price")])), &[]).as_f64();
             if (triggerPrice).is_some() {
                 { let __key = ("trigger_price").to_string(); let __item = Value::from(triggerPrice); request.insert(__key, __item); }
             }
-            let mut paramsRequest: crate::value::Dict = self.omit_t(paramsResolved, &["triggerPrice", "stopPrice", "stop_price"], &[]);
-            let mut result: Value = { let __ca1: crate::value::Dict = self.extend_t(Value::Map(request), &[&(paramsRequest)]); self.request_ws("private/edit", &(__ca1), true).await };
-            let mut order: crate::value::Dict = self.safe_dict_k_t(&(result), "order");
-            { let __key = ("trades").to_string(); let __item = Value::Arr(self.safe_list_k_t(&(result), "trades")); std::sync::Arc::make_mut(&mut order).insert(__key, __item); }
+            let mut paramsRequest: Dict = self.omit_t(paramsResolved, &["triggerPrice", "stopPrice", "stop_price"], &[]);
+            let mut result: Value = { let __ca1: Dict = self.extend_t(Value::Map(request), &[&(paramsRequest)]); self.request_ws("private/edit", &(__ca1), true).await };
+            let mut order: Dict = self.safe_dict_k_t(&(result), "order");
+            { let __key = ("trades").to_string(); let __item = Value::Arr(self.safe_list_k_t(&(result), "trades")); Arc::make_mut(&mut order).insert(__key, __item); }
             return Value::Dict((crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&(order)), Some(&(market)))).unwrap_or_default());
         }).await?))
     }
 
-    pub async fn cancel_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
+    pub async fn cancel_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("cancelOrderWs", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("cancelOrderWs", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut market: Option<crate::types::Market> = None;
+            let mut market: Option<Market> = None;
             if (symbol).is_some() {
                 market = Some(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
             }
-            let mut result: Value = { let __ca1: crate::value::Dict = self.extend_t({ let mut __m = indexmap::IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); std::sync::Arc::new(__m) }, &[&(paramsResolved)]); self.request_ws("private/cancel", &(__ca1), true).await };
-            return Value::Dict({ let __bd0 = self.extend_t(crate::value::Dict::default(), &[&(result)]); (crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&__bd0), (market).as_ref())).unwrap_or_default() });
+            let mut result: Value = { let __ca1: Dict = self.extend_t({ let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); Arc::new(__m) }, &[&(paramsResolved)]); self.request_ws("private/cancel", &(__ca1), true).await };
+            return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(result)]); (crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&__bd0), (market).as_ref())).unwrap_or_default() });
         }).await?))
     }
 
-    pub async fn cancel_all_orders_ws(&mut self, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
+    pub async fn cancel_all_orders_ws(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("cancelAllOrdersWs", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("cancelAllOrdersWs", &(params));
             let mut method: String = ("private/cancel_all").to_string();
-            let mut paramsRequest: crate::value::Dict = std::sync::Arc::clone(&(paramsResolved));
+            let mut paramsRequest: Dict = Arc::clone(&(paramsResolved));
             if (symbol).is_some() {
                 if (self.markets).is_none() {
-                    let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                    let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
                 }
-                let mut market: crate::types::Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-                paramsRequest = self.extend_t({ let mut __m = indexmap::IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); std::sync::Arc::new(__m) }, &[&(paramsResolved)]);
+                let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+                paramsRequest = self.extend_t({ let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); Arc::new(__m) }, &[&(paramsResolved)]);
                 method = ("private/cancel_all_by_instrument").to_string();
             }
             let mut result: Value = self.request_ws((method).as_str(), &(paramsRequest), true).await;
-            return Value::Arr(std::sync::Arc::new(vec![Value::Dict(self.safe_order({ let mut __m = indexmap::IndexMap::new(); __m.insert("info".to_string(), result); std::sync::Arc::new(__m) }, None::<&crate::types::Market>))]));
+            return Value::Arr(Arc::new(vec![Value::Dict(self.safe_order({ let mut __m = IndexMap::new(); __m.insert("info".to_string(), result); Arc::new(__m) }, None::<&Market>))]));
         }).await?))
     }
 
-    pub async fn fetch_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
+    pub async fn fetch_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchOrderWs", &(params));
-            let mut market: Option<crate::types::Market> = None;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchOrderWs", &(params));
+            let mut market: Option<Market> = None;
             if (symbol).is_some() {
                 if (self.markets).is_none() {
-                    let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                    let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
                 }
                 market = Some(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
             }
-            let mut result: Value = { let __ca1: crate::value::Dict = self.extend_t({ let mut __m = indexmap::IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); std::sync::Arc::new(__m) }, &[&(paramsResolved)]); self.request_ws("private/get_order_state", &(__ca1), true).await };
-            return Value::Dict({ let __bd0 = self.extend_t(crate::value::Dict::default(), &[&(result)]); (crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&__bd0), (market).as_ref())).unwrap_or_default() });
+            let mut result: Value = { let __ca1: Dict = self.extend_t({ let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); Arc::new(__m) }, &[&(paramsResolved)]); self.request_ws("private/get_order_state", &(__ca1), true).await };
+            return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(result)]); (crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&__bd0), (market).as_ref())).unwrap_or_default() });
         }).await?))
     }
 
-    pub async fn fetch_open_orders_ws(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
+    pub async fn fetch_open_orders_ws(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchOpenOrdersWs", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchOpenOrdersWs", &(params));
             if (symbol).is_none() {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenOrdersWs() requires a symbol argument")));
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenOrdersWs() requires a symbol argument")));
             }
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut market: crate::types::Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m };
             if (limit).is_some() {
                 { let __key = ("count").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut result: crate::value::List = <crate::value::List as crate::value::EndpointBody>::from_body({ let __ca1: crate::value::Dict = self.extend_t(Value::Map(request), &[&(paramsResolved)]); self.request_ws("private/get_open_orders_by_instrument", &(__ca1), true).await }).unwrap_or_default();
+            let mut result: List = <List as EndpointBody>::from_body({ let __ca1: Dict = self.extend_t(Value::Map(request), &[&(paramsResolved)]); self.request_ws("private/get_open_orders_by_instrument", &(__ca1), true).await }).unwrap_or_default();
             return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(Value::Arr(result), Some(&(market)), &[&__br0, &__br1]) });
         }).await?))
     }
 
-    pub async fn fetch_orders_ws(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
+    pub async fn fetch_orders_ws(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchOrdersWs", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchOrdersWs", &(params));
             if (symbol).is_none() {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrdersWs() requires a symbol argument")));
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrdersWs() requires a symbol argument")));
             }
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut market: crate::types::Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m };
             if (limit).is_some() {
                 { let __key = ("count").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut result: Value = { let __ca1: crate::value::Dict = self.extend_t(Value::Map(request), &[&(paramsResolved)]); self.request_ws("private/get_order_history_by_instrument", &(__ca1), true).await };
+            let mut result: Value = { let __ca1: Dict = self.extend_t(Value::Map(request), &[&(paramsResolved)]); self.request_ws("private/get_order_history_by_instrument", &(__ca1), true).await };
             // Both a bare order list and an envelope with an orders list are supported.
-            let mut orders: Option<crate::value::List> = self.safe_list_k_o(&(result), "orders");
-            let mut rows: crate::value::List = <crate::value::List as crate::value::EndpointBody>::from_body((if (orders).is_none() { (result) } else { (if let Some(__a) = orders { Value::Arr(__a) } else { Value::Null }) })).unwrap_or_default();
+            let mut orders: Option<List> = self.safe_list_k_o(&(result), "orders");
+            let mut rows: List = <List as EndpointBody>::from_body((if (orders).is_none() { (result) } else { (if let Some(__a) = orders { Value::Arr(__a) } else { Value::Null }) })).unwrap_or_default();
             return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(Value::Arr(rows), Some(&(market)), &[&__br0, &__br1]) });
         }).await?))
     }
 
-    pub async fn fetch_balance_ws(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Balances> {
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchBalanceWs", &(params));
+    pub async fn fetch_balance_ws(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchBalanceWs", &(params));
             let mut result: Value = self.request_ws("private/get_account_summaries", &(paramsResolved), true).await;
-            let mut summaries: crate::value::List = self.safe_list_k_t(&(result), "summaries");
-            let mut balance: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("info".to_string(), result); std::sync::Arc::new(__m) };
+            let mut summaries: List = self.safe_list_k_t(&(result), "summaries");
+            let mut balance: Dict = { let mut __m = IndexMap::new(); __m.insert("info".to_string(), result); Arc::new(__m) };
             let summariesLength: i64 = ((summaries).len() as i64);
             {
                 let mut i: i64 = 0i64;
@@ -1730,88 +1743,88 @@ impl Coinbaseinternational {
                 let __step_2: i64 = 1i64;
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let mut summary: crate::value::Dict = self.safe_dict_or(&(summaries), &(i), Value::Null);
-                    balance = { let __arg_4: crate::value::Dict = { let __ca0: Value = Value::from(&(summary)); let __ca1: crate::value::List = std::sync::Arc::new(vec![Value::from(&(summary))]); self.parent.parse_balance_list(&(__ca0), &(__ca1)) }; self.deep_extend_t(&(balance), &[&(__arg_4)]) };
+                    let mut summary: Dict = self.safe_dict_or(&(summaries), &(i), Value::Null);
+                    balance = { let __arg_4: Dict = { let __ca0: Value = Value::from(&(summary)); let __ca1: List = Arc::new(vec![Value::from(&(summary))]); self.parent.parse_balance_list(&(__ca0), &(__ca1)) }; self.deep_extend_t(&(balance), &[&(__arg_4)]) };
                 }
             }
             return Value::Dict(self.safe_balance(balance));
         }).await?))
     }
 
-    pub async fn fetch_my_trades_ws(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
+    pub async fn fetch_my_trades_ws(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchMyTradesWs", &(params));
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchMyTradesWs", &(params));
             if (symbol).is_none() {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMyTradesWs() requires a symbol argument")));
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMyTradesWs() requires a symbol argument")));
             }
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut market: crate::types::Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("include_old".to_string(), Value::from(true)); __m };
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("include_old".to_string(), Value::from(true)); __m };
             if (limit).is_some() {
                 { let __key = ("count").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut result: Value = { let __ca1: crate::value::Dict = self.extend_t(Value::Map(request), &[&(paramsResolved)]); self.request_ws("private/get_user_trades_by_instrument", &(__ca1), true).await };
-            let mut trades: crate::value::List = self.safe_list_k_t(&(result), "trades");
+            let mut result: Value = { let __ca1: Dict = self.extend_t(Value::Map(request), &[&(paramsResolved)]); self.request_ws("private/get_user_trades_by_instrument", &(__ca1), true).await };
+            let mut trades: List = self.safe_list_k_t(&(result), "trades");
             return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_trades(Value::Arr(trades), Some(&(market)), &[&__br0, &__br1]) });
         }).await?))
     }
 
-    pub async fn fetch_positions_ws(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Position>> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("fetchPositionsWs", &(params));
+    pub async fn fetch_positions_ws(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchPositionsWs", &(params));
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut symbolsResolved: Option<crate::value::List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
-            let mut result: crate::value::List = <crate::value::List as crate::value::EndpointBody>::from_body(self.request_ws("private/get_positions", &(paramsResolved), true).await).unwrap_or_default();
-            let mut positions: crate::value::List = self.parse_positions(Value::Arr(result), &[]);
+            let mut symbolsResolved: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
+            let mut result: List = <List as EndpointBody>::from_body(self.request_ws("private/get_positions", &(paramsResolved), true).await).unwrap_or_default();
+            let mut positions: List = self.parse_positions(Value::Arr(result), &[]);
             return self.filter_by_array_positions(Value::Arr(positions), Value::from("symbol"), &[(if let Some(__a) = symbolsResolved { Value::Arr(__a) } else { Value::Null })]);
         }).await?))
     }
 
-    pub async fn set_heartbeat(&mut self, mut interval: Option<i64>, params: &crate::value::Dict) -> Value {
+    pub async fn set_heartbeat(&mut self, mut interval: Option<i64>, params: &Dict) -> Value {
         if interval.is_none() { interval = Some(30i64); }
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("setHeartbeat", params);
-        let mut request: crate::value::Dict = self.extend_t({ let mut __m = indexmap::IndexMap::new(); __m.insert("interval".to_string(), Value::from(interval)); std::sync::Arc::new(__m) }, &[&(paramsResolved)]);
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("setHeartbeat", params);
+        let mut request: Dict = self.extend_t({ let mut __m = IndexMap::new(); __m.insert("interval".to_string(), Value::from(interval)); Arc::new(__m) }, &[&(paramsResolved)]);
         return self.request_ws("public/set_heartbeat", &(request), false).await;
     }
 
-    pub async fn disable_heartbeat(&mut self, params: &crate::value::Dict) -> Value {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("disableHeartbeat", params);
+    pub async fn disable_heartbeat(&mut self, params: &Dict) -> Value {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("disableHeartbeat", params);
         return self.request_ws("public/disable_heartbeat", &(paramsResolved), false).await;
     }
 
-    pub async fn set_cancel_on_disconnect(&mut self, mut enabled: Option<bool>, params: &crate::value::Dict) -> Value {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("setCancelOnDisconnect", params);
+    pub async fn set_cancel_on_disconnect(&mut self, mut enabled: Option<bool>, params: &Dict) -> Value {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("setCancelOnDisconnect", params);
         let mut method: String = ((if ((enabled) == Some(true)) { "private/enable_cancel_on_disconnect" } else { "private/disable_cancel_on_disconnect" })).to_string();
         return self.request_ws((method).as_str(), &(paramsResolved), true).await;
     }
 
-    pub async fn get_cancel_on_disconnect(&mut self, params: &crate::value::Dict) -> Value {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("getCancelOnDisconnect", params);
+    pub async fn get_cancel_on_disconnect(&mut self, params: &Dict) -> Value {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("getCancelOnDisconnect", params);
         return self.request_ws("private/get_cancel_on_disconnect", &(paramsResolved), true).await;
     }
 
-    pub async fn unsubscribe_all_ws(&mut self, mut isPrivate: bool, params: &crate::value::Dict) -> Value {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("unsubscribeAllWs", params);
+    pub async fn unsubscribe_all_ws(&mut self, mut isPrivate: bool, params: &Dict) -> Value {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("unsubscribeAllWs", params);
         let mut method: String = ((if isPrivate { "private/unsubscribe_all" } else { "public/unsubscribe_all" })).to_string();
         return self.request_ws((method).as_str(), &(paramsResolved), isPrivate).await;
     }
 
-    pub async fn logout_ws(&mut self, params: &crate::value::Dict) {
-        let mut paramsResolved: crate::value::Dict = self.parent.handle_route_and_params("logoutWs", params);
-        let _ = { let __ca0: crate::value::Dict = crate::value::Dict::default(); self.authenticate(&(__ca0)).await };
+    pub async fn logout_ws(&mut self, params: &Dict) {
+        let mut paramsResolved: Dict = self.parent.handle_route_and_params("logoutWs", params);
+        let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
         let mut url: String = self.get_ws_url(true);
-        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&(self.client(Some((url).as_str()))));
-        let mut request: crate::value::Dict = { let mut __m = indexmap::IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(self.request_id())); __m.insert("method".to_string(), Value::from("private/logout")); __m.insert("params".to_string(), Value::Dict(paramsResolved)); std::sync::Arc::new(__m) };
+        let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+        let mut request: Dict = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("id".to_string(), Value::from(self.request_id())); __m.insert("method".to_string(), Value::from("private/logout")); __m.insert("params".to_string(), Value::Dict(paramsResolved)); Arc::new(__m) };
         let _ = (client).send(&[Value::Dict(request)]);
     }
 

@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::extended::Extended;
 use crate::exchange::ExchangeRuntime;
 
@@ -173,7 +174,7 @@ impl Extended {
     }
 
     /// Auto-generated wrapper for the `v1PrivateGetUserReferralsLinks` implicit endpoint.
-    pub async fn v1_private_get_user_referrals_links(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v1_private_get_user_referrals_links(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v1_private_get_user_referrals_links", optional_args).await
     }
 

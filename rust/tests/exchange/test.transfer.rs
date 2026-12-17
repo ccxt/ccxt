@@ -2,18 +2,30 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testTransfer(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>, requestedCode: Option<&str>) {
-    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("id".to_string(), Value::Str("1234".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into())), ("currency".to_string(), Value::Str("USDT".into())), ("amount".to_string(), exchange.parse_number("1.234", &[])), ("fromAccount".to_string(), Value::Str("spot".into())), ("toAccount".to_string(), Value::Str("swap".into())), ("status".to_string(), Value::Str("ok".into()))]));
-    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("fromAccount".into()), Value::Str("toAccount".into())]);
-    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Int(exchange.milliseconds())]);
-    crate::tests_support::shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("currency"), Value::from(requestedCode)]);
-    crate::tests_support::shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into())])]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::Str("0".into())]);
+pub fn testTransfer(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, requestedCode: Option<&str>) {
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("id".to_string(), Value::Str("1234".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into())), ("currency".to_string(), Value::Str("USDT".into())), ("amount".to_string(), exchange.parse_number("1.234", &[])), ("fromAccount".to_string(), Value::Str("spot".into())), ("toAccount".to_string(), Value::Str("swap".into())), ("status".to_string(), Value::Str("ok".into()))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("fromAccount".into()), Value::Str("toAccount".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Int(exchange.milliseconds())]);
+    shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("currency"), Value::from(requestedCode)]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("failed".into())])]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::Str("0".into())]);
 }

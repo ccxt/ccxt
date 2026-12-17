@@ -2,30 +2,42 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testOHLCV(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::List>, symbol: Option<&str>, now: i64) {
-    let format = std::sync::Arc::new(vec![Value::Int(1638230400000i64), exchange.parse_number("0.123", &[]), exchange.parse_number("0.125", &[]), exchange.parse_number("0.121", &[]), exchange.parse_number("0.122", &[]), exchange.parse_number("123.456", &[])]);
-    let emptyNotAllowedFor = std::sync::Arc::new(vec![Value::Int(0i64), Value::Int(1i64), Value::Int(2i64), Value::Int(3i64), Value::Int(4i64), Value::Int(5i64)]);
-    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Arr(format), Value::Arr(emptyNotAllowedFor)]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(now), Value::Int(0i64)]);
-    let logText = crate::tests_support::shared::log_template(exchange, Value::from(method), entry.map_or(Value::Null, Value::from));
+pub fn testOHLCV(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&List>, symbol: Option<&str>, now: i64) {
+    let format = Arc::new(vec![Value::Int(1638230400000i64), exchange.parse_number("0.123", &[]), exchange.parse_number("0.125", &[]), exchange.parse_number("0.121", &[]), exchange.parse_number("0.122", &[]), exchange.parse_number("123.456", &[])]);
+    let emptyNotAllowedFor = Arc::new(vec![Value::Int(0i64), Value::Int(1i64), Value::Int(2i64), Value::Int(3i64), Value::Int(4i64), Value::Int(5i64)]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Arr(format), Value::Arr(emptyNotAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(now), Value::Int(0i64)]);
+    let logText = shared::log_template(exchange, Value::from(method), entry.map_or(Value::Null, Value::from));
     assert!(((entry.map_or(0, |a| a.len()) as i64) >= 6i64));
     if !(skippedProperties.is_some_and(|d| d.contains_key("roundTimestamp"))) {
-        crate::tests_support::shared::assert_round_minute_timestamp(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(0i64)]);
+        shared::assert_round_minute_timestamp(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Int(0i64)]);
     }
     let high = exchange.safe_string_opt(entry.map(|a| a.as_slice()).unwrap_or(&[]), 2i64, &[]);
     let low = exchange.safe_string_opt(entry.map(|a| a.as_slice()).unwrap_or(&[]), 3i64, &[]);
     if skippedProperties.is_some_and(|d| d.contains_key("compareOHLCV")) {
         return;
     }
-    crate::tests_support::shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&high)]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&low)]);
-    crate::tests_support::shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(high)]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(low)]);
+    shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&high)]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("1".into()), Value::from(&low)]);
+    shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(high)]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), entry.map_or(Value::Null, Value::from), Value::Str("4".into()), Value::from(low)]);
     assert!((symbol.is_none() || symbol.is_some()));
 }

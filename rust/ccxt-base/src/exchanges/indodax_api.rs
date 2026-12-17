@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::indodax::Indodax;
 use crate::exchange::ExchangeRuntime;
 
@@ -18,7 +19,7 @@ impl Indodax {
     }
 
     /// Auto-generated wrapper for the `publicGetApiPairs` implicit endpoint.
-    pub async fn public_get_api_pairs(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_pairs(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_pairs", optional_args).await
     }
 
@@ -43,7 +44,7 @@ impl Indodax {
     }
 
     /// Auto-generated wrapper for the `publicGetApiTradesPair` implicit endpoint.
-    pub async fn public_get_api_trades_pair(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_api_trades_pair(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_api_trades_pair", optional_args).await
     }
 
@@ -53,7 +54,7 @@ impl Indodax {
     }
 
     /// Auto-generated wrapper for the `publicGetTradingviewHistoryV2` implicit endpoint.
-    pub async fn public_get_tradingview_history_v2(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_tradingview_history_v2(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_tradingview_history_v2", optional_args).await
     }
 
