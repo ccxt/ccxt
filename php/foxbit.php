@@ -1755,7 +1755,7 @@ class foxbit extends Exchange {
         return $this->parse_ledger($data, $currency, $since, $limit);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $baseAssets = $this->safe_dict($market, 'base');
         $baseId = $this->safe_string($baseAssets, 'symbol');

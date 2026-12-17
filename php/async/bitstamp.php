@@ -1756,7 +1756,7 @@ class bitstamp extends Exchange {
         return null;
     }
 
-    public function get_market_from_trade(array $trade): array {
+    public function get_market_from_trade(array $trade): ?array {
         $tradeOmitted = $this->extend(array(), $this->omit($trade, array(
             'fee',
             'price',

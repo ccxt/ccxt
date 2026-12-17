@@ -2020,6 +2020,10 @@ class hyperliquid extends \ccxt\async\hyperliquid {
     }
 
     public function expire_pending_unsubscribe(Client $client, string $subHash, string $unsubHash): PromiseInterface {
+        return Async\async(self::do_expire_pending_unsubscribe(...))($client, $subHash, $unsubHash);
+    }
+
+    private function do_expire_pending_unsubscribe(Client $client, string $subHash, string $unsubHash) {
         if (is_array($client->subscriptions) && array_key_exists($unsubHash ?? '', $client->subscriptions)) {
             $error = new RequestTimeout($this->id . ' unsubscribe ' . $subHash . ' was not acknowledged');
             $client->reject($error, $unsubHash);

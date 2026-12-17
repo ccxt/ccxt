@@ -469,7 +469,7 @@ class bit2me extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol', '');
         $parts = explode('/', $id);
         $baseId = $this->safe_string($parts, 0);

@@ -3019,11 +3019,11 @@ class htx extends \ccxt\async\htx {
         return $url;
     }
 
-    public function subscribe_public(?string $url, ?string $symbol, ?string $messageHash, ?array $method = null, $params = array()): PromiseInterface {
+    public function subscribe_public(?string $url, ?string $symbol, ?string $messageHash, mixed $method = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_public(...))($url, $symbol, $messageHash, $method, $params);
     }
 
-    private function do_subscribe_public(?string $url, ?string $symbol, ?string $messageHash, ?array $method = null, $params = array()) {
+    private function do_subscribe_public(?string $url, ?string $symbol, ?string $messageHash, mixed $method = null, $params = array()) {
         $requestId = $this->request_id();
         $request = array(
             'sub' => $messageHash,

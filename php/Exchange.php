@@ -7340,7 +7340,7 @@ class BaseExchange {
                 $prevCandle[$i_high] = $high;
                 $prevCandle[$i_low] = $low;
                 $prevCandle[$i_close] = $price;
-                $prevCandle[$i_volume] = array_sum(array_filter(array($this->safe_float($prevCandle, $i_volume), $trade['amount']), 'is_numeric'));
+                $prevCandle[$i_volume] = array_sum(array_filter(array($prevCandle[5], $trade['amount']), 'is_numeric'));
                 $prevCandle[$i_count] = (($this->safe_integer($prevCandle, $i_count) ?? 0) + 1);
                 $ohlcvs[$candle] = $prevCandle;
             }
@@ -10044,8 +10044,8 @@ class BaseExchange {
                 }
             }
         } elseif ($topic === 'bidsasks' && ($this->bidsasks !== null)) {
-            $bidsasksSnapshot = $this->extend(array(), $this->bidsasks);
-            $bidsaskSymbols = (is_array($bidsasksSnapshot) ? array_keys($bidsasksSnapshot) : array());
+            $bidsasks = $this->bidsasks;
+            $bidsaskSymbols = (is_array($bidsasks) ? array_keys($bidsasks) : array());
             for ($i = 0; $i < count($bidsaskSymbols); $i++) {
                 $bidsaskSymbol = $bidsaskSymbols[$i];
                 if (is_array($this->bidsasks) && array_key_exists($bidsaskSymbol ?? '', $this->bidsasks)) {

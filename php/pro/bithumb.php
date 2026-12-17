@@ -881,6 +881,10 @@ class bithumb extends \ccxt\async\bithumb {
     }
 
     public function authenticate($params = array()): PromiseInterface {
+        return Async\async(self::do_authenticate(...))($params);
+    }
+
+    private function do_authenticate($params = array()) {
         $this->check_required_credentials();
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
         $authenticated = $this->safe_string($wsOptions, 'token');

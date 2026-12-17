@@ -1037,7 +1037,7 @@ class hyperliquid extends Exchange {
         return $markets;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "maxLeverage": "50",

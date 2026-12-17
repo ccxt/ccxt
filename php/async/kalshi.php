@@ -320,7 +320,7 @@ class kalshi extends Exchange {
         return Precise::string_gt($size, '0') && Precise::string_gt($tick, '0');
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "ticker": "KXBTCPERP",

@@ -672,7 +672,7 @@ class upbit extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'market');
         if ($id === null) {
             throw new ExchangeError($this->id . ' parseMarket() missing id');

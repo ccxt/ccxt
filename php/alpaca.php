@@ -704,7 +704,7 @@ class alpaca extends Exchange {
         return $this->parse_markets($assets);
     }
 
-    public function parse_market(array $asset): array {
+    public function parse_market(array $asset): ?array {
         //
         //     {
         //         "id": "c150e086-1e75-44e6-9c2c-093bb1e93139",
