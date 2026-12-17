@@ -348,25 +348,16 @@ class delta(Exchange, ImplicitAPI):
                     'sandbox': True,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,
-                        # todo implement
-                        'triggerPriceType': {
-                            'last': True,
-                            'mark': True,
-                            'index': True,
-                        },
+                        'triggerPrice': False,
+                        'triggerPriceType': None,
                         'triggerDirection': False,
                         'stopLossPrice': False,
                         'takeProfitPrice': False,
-                        'attachedStopLossTakeProfit': {
-                            'triggerPriceType': None,
-                            'price': True,
-                        },
-                        # todo implementation
+                        'attachedStopLossTakeProfit': None,
                         'timeInForce': {
-                            'IOC': True,
-                            'FOK': True,
-                            'PO': True,
+                            'IOC': False,
+                            'FOK': False,
+                            'PO': False,
                             'GTD': False,
                         },
                         'hedged': False,
