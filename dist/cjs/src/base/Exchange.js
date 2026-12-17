@@ -6401,7 +6401,7 @@ class BaseExchange {
                 prevCandle[i_high] = high;
                 prevCandle[i_low] = low;
                 prevCandle[i_close] = price;
-                prevCandle[i_volume] = this.sum(this.safeFloat(prevCandle, i_volume), trade['amount']);
+                prevCandle[i_volume] = this.sum(prevCandle[5], trade['amount']);
                 prevCandle[i_count] = this.sum(this.safeInteger(prevCandle, i_count), 1);
                 ohlcvs[candle] = prevCandle;
             }
@@ -8951,8 +8951,8 @@ class BaseExchange {
                 }
             }
             else if (topic === 'bidsasks' && (this.bidsasks !== undefined)) {
-                const bidsasksSnapshot = this.extend({}, this.bidsasks);
-                const bidsaskSymbols = Object.keys(bidsasksSnapshot);
+                const bidsasks = this.bidsasks;
+                const bidsaskSymbols = Object.keys(bidsasks);
                 for (let i = 0; i < bidsaskSymbols.length; i++) {
                     const bidsaskSymbol = bidsaskSymbols[i];
                     if (bidsaskSymbol in this.bidsasks) {

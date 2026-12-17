@@ -813,8 +813,7 @@ class opinion extends opinion$1["default"] {
     async fetchOHLCV(outcome, timeframe = '1d', since = undefined, limit = undefined, params = {}) {
         const interval = this.safeString(this.timeframes, timeframe);
         if (interval === undefined) {
-            const timeframes = this.extend({}, this.timeframes);
-            const supportedKeys = Object.keys(timeframes);
+            const supportedKeys = Object.keys(this.timeframes);
             throw new errors.BadRequest(this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + supportedKeys.join(', '));
         }
         const outcomeObj = await this.loadOutcome(outcome);
@@ -1727,8 +1726,7 @@ class opinion extends opinion$1["default"] {
         if ((marketId === undefined) || (this.markets === undefined)) {
             return undefined;
         }
-        const markets = this.extend({}, this.markets);
-        const marketKeys = Object.keys(markets);
+        const marketKeys = Object.keys(this.markets);
         const marketKeysLength = marketKeys.length;
         for (let i = 0; i < marketKeysLength; i++) {
             const market = this.safeDict(this.markets, marketKeys[i]);
