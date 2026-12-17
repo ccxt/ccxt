@@ -3689,7 +3689,7 @@ class testMainClass {
     async testHyperliquid () {
         const exchange = this.initOfflineExchange ('hyperliquid');
         exchange.options['approvedBuilderFee'] = true;
-        const id = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6'.toLowerCase();
+        const id = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6'.toLowerCase ();
         let request: Dict = {};
         try {
             await exchange.createOrder ('SOL/USDC:USDC', 'limit', 'buy', 1, 100);
