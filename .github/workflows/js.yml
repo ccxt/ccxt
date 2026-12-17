@@ -72,6 +72,8 @@ jobs:
       run: npm ci --include=dev
     - name: Test base utility lint coverage
       run: node -r ./build/use-typescript6.cjs --test build/tests/test.eslint-base-functions.mjs
+    - name: Test market defaults and IR lowering
+      run: npm run test-market-optimizations
     - name: Debug files changes
       run: git diff --name-only HEAD^1 HEAD
     - name: Determine modified files
