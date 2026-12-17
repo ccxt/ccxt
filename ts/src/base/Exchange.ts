@@ -51,6 +51,7 @@ import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
 import { totp } from './functions/totp.js';
 import { decryptPrivateKey } from './functions/crypto-decrypt.js';
 import { abiEncode, TypedDataEncoder } from './functions/ethabi.js';
+import { dynamicImport } from './functions/dynamicImport.js';
 import init, * as zklink from '../static_dependencies/zklink/zklink-sdk-web.js';
 import * as Starknet from './functions/starknet.js';
 import { Long } from '../static_dependencies/dydx-v4-client/helpers.js';
@@ -165,10 +166,6 @@ const {
 // export {Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, Liquidation, FundingHistory} from './types.js'
 // import { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, OpenInterest, Liquidation, OrderRequest, FundingHistory, MarginMode, Tickers, Greeks, Str, Num, MarketInterface, CurrencyInterface, Account } from './types.js';
 export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, Bool, OrderType, OrderSide, Position, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, CrossBorrowRate, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, Conversion, DepositAddress, LongShortRatio, ADL } from './types.js';
-// ----------------------------------------------------------------------------
-//
-const dynamicImport = async (moduleName: string) => await import (/* webpackIgnore: true */ /* @vite-ignore */ moduleName); // both bundler hints needed so optional proxy-agent modules are not statically resolved, see https://github.com/ccxt/ccxt/issues/21555
-//
 // ----------------------------------------------------------------------------
 //
 type ProxyCallback = (url: Str, method: Str, headers: NullableDict, body: unknown) => Str;
@@ -838,7 +835,7 @@ export class BaseExchange {
     async loadHttpProxyAgent (): Promise<import('node:http').Agent> {
         // for `http://` protocol proxy-urls, we need to load `http` module only on first call
         if (this.httpAgent === undefined) {
-            const httpModule = await import (/* webpackIgnore: true */'node:http');
+            const httpModule: typeof import('node:http') = await dynamicImport ('node:http');
             this.httpAgent = new httpModule.Agent ();
         }
         return this.httpAgent;
@@ -965,7 +962,7 @@ export class BaseExchange {
                     // keep undici >= 7.29.1: 7.28.0-7.29.0 deferred every write on an idle kept-alive socket
                     // behind setTimeout(0) (~1.3ms/request, p50 1.74ms vs 0.43ms), fixed upstream in
                     // https://github.com/nodejs/undici/issues/5493 (PRs 5499 and 5707)
-                    const undiciModule = await import (/* webpackIgnore: true */ 'undici');
+                    const undiciModule = await dynamicImport ('undici');
                     this.undiciModule = undiciModule;
                     this.fetchImplementation = undiciModule.fetch;
                     // redirects are never followed - exchange rest apis do not redirect legitimately,
@@ -974,8 +971,8 @@ export class BaseExchange {
                     this.fetchDispatcher = new undiciModule.Agent (this.getDispatcherOptions (true));
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
-                    this.zlibModule = await import (/* webpackIgnore: true */ 'node:zlib');
-                    const httpModule = await import (/* webpackIgnore: true */ 'node:http');
+                    this.zlibModule = await dynamicImport ('node:zlib');
+                    const httpModule = await dynamicImport ('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
                     return;
@@ -2627,7 +2624,7 @@ export class BaseExchange {
         if (wasmExecPath === undefined || wasmExecPath === '') {
             throw new Error ('loadLighterLibrary() requires "wasmExecPath" that should point to `wasm_exec.js`. You can check the location of the file locally if you have GO installed or download it here https://github.com/ccxt/lighter-wasm.\nExample: exchanges.options["wasmExecPath"] = "/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js"');
         }
-        await import (filePathToFileUrlForWindows (wasmExecPath));
+        await dynamicImport (filePathToFileUrlForWindows (wasmExecPath));
         const go = new globalThis.Go ();
         // read wasm from disks
         const bytes = new Uint8Array (readFile (libraryPath, null) as Buffer); // it should point to lighter.wasm

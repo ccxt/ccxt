@@ -15,7 +15,48 @@
         "types": "./index.d.cts",
         "default": "./dist/ccxt.cjs"
       }
-    }
+    },
+    "./pro/*.js": {
+      "import": {
+        "types": "./js/src/pro/*.d.ts",
+        "default": "./js/src/pro/*.js"
+      }
+    },
+    "./pro/*": {
+      "import": {
+        "types": "./js/src/pro/*.d.ts",
+        "default": "./js/src/pro/*.js"
+      }
+    },
+    "./prediction/*.js": {
+      "import": {
+        "types": "./js/src/prediction/*.d.ts",
+        "default": "./js/src/prediction/*.js"
+      }
+    },
+    "./prediction/*": {
+      "import": {
+        "types": "./js/src/prediction/*.d.ts",
+        "default": "./js/src/prediction/*.js"
+      }
+    },
+    "./abstract/*": null,
+    "./static_dependencies/*": null,
+    "./test/*": null,
+    "./pro/test/*": null,
+    "./*.js": {
+      "import": {
+        "types": "./js/src/*.d.ts",
+        "default": "./js/src/*.js"
+      }
+    },
+    "./*": {
+      "import": {
+        "types": "./js/src/*.d.ts",
+        "default": "./js/src/*.js"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "engines": {
     "node": ">=18.0.0"
