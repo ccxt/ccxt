@@ -46,11 +46,11 @@ use Lighter\Signer;
 
 use Exception;
 
-$version = '4.5.97';
+$version = '4.5.98';
 
 class BaseExchange extends \ccxt\BaseExchange {
 
-    const VERSION = '4.5.97';
+    const VERSION = '4.5.98';
 
     public $browser;
     public $marketsLoading = null;
