@@ -16,6 +16,8 @@ test('market defaults preserve explicit overrides and keep nested maps independe
     const other = exchange.safeMarketStructure({ spot: false, contract: null });
     assert.ok(other);
     assert.equal(other.contract, null);
+    const invalidSpot = exchange.safeMarketStructure({ spot: 'true', contract: null });
+    assert.equal(invalidSpot?.contract, null);
     assert.notEqual(empty.limits!.amount, other.limits!.amount);
     assert.notEqual(empty.precision, other.precision);
     assert.notEqual(empty.marginModes, other.marginModes);

@@ -4756,8 +4756,8 @@ export class BaseExchange {
                 'isolated': undefined,
             };
         }
-        // The merged structure already contains these keys, so check their types directly.
-        if (result['spot'] === true) {
+        if (this.safeBool (result, 'spot', false)) {
+            // The merged structure already contains these keys, so check their types directly.
             if (typeof result['contract'] !== 'boolean') {
                 result['contract'] = false;
             }
