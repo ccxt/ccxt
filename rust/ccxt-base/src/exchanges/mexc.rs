@@ -3242,14 +3242,19 @@ impl Mexc {
 
     pub fn parse_funding_rate(&self, mut contract: Option<crate::value::Dict>, mut market: Option<crate::types::Market>) -> crate::value::Dict {
         //
+        // fetchFundingRate, fetchFundingRates
+        //
         //     {
         //         "symbol": "BTC_USDT",
-        //         "fundingRate": 0.000014,
-        //         "maxFundingRate": 0.003,
-        //         "minFundingRate": -0.003,
+        //         "fundingRate": 0.000074,
+        //         "maxFundingRate": 0.0018,
+        //         "minFundingRate": -0.0018,
         //         "collectCycle": 8,
-        //         "nextSettleTime": 1643241600000,
-        //         "timestamp": 1643240373359
+        //         "nextSettleTime": 1797465600000,
+        //         "timestamp": 1797446612372,
+        //         "idxPrice": 42962,
+        //         "fairPrice": 42946.2,
+        //         "fundingType": 0
         //     }
         //
         // watchFundingRate
@@ -3270,7 +3275,7 @@ impl Mexc {
         if (interval.clone()).is_some() {
             intervalString = Some(format!("{}{}", (interval.clone()).as_deref().unwrap_or(""), "h"));
         }
-        return { let mut __m = indexmap::IndexMap::with_capacity(18); __m.insert("info".to_string(), (if let Some(__d) = contract.clone() { Value::Dict(__d) } else { Value::Null })); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("markPrice".to_string(), Value::Null); __m.insert("indexPrice".to_string(), Value::Null); __m.insert("interestRate".to_string(), Value::Null); __m.insert("estimatedSettlePrice".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("fundingRate".to_string(), Value::from(nextFundingRate)); __m.insert("fundingTimestamp".to_string(), Value::from(nextFundingTimestamp)); __m.insert("fundingDatetime".to_string(), self.iso8601(&(nextFundingTimestamp))); __m.insert("nextFundingRate".to_string(), Value::Null); __m.insert("nextFundingTimestamp".to_string(), Value::Null); __m.insert("nextFundingDatetime".to_string(), Value::Null); __m.insert("previousFundingRate".to_string(), Value::Null); __m.insert("previousFundingTimestamp".to_string(), Value::Null); __m.insert("previousFundingDatetime".to_string(), Value::Null); __m.insert("interval".to_string(), Value::from(intervalString.clone())); std::sync::Arc::new(__m) };
+        return { let mut __m = indexmap::IndexMap::with_capacity(18); __m.insert("info".to_string(), (if let Some(__d) = contract.clone() { Value::Dict(__d) } else { Value::Null })); __m.insert("symbol".to_string(), Value::from(symbol.clone())); __m.insert("markPrice".to_string(), Value::from(self.safe_number_k(&(contract.clone()), "fairPrice", &[]).as_f64())); __m.insert("indexPrice".to_string(), Value::from(self.safe_number_k(&(contract.clone()), "idxPrice", &[]).as_f64())); __m.insert("interestRate".to_string(), Value::Null); __m.insert("estimatedSettlePrice".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("fundingRate".to_string(), Value::from(nextFundingRate)); __m.insert("fundingTimestamp".to_string(), Value::from(nextFundingTimestamp)); __m.insert("fundingDatetime".to_string(), self.iso8601(&(nextFundingTimestamp))); __m.insert("nextFundingRate".to_string(), Value::Null); __m.insert("nextFundingTimestamp".to_string(), Value::Null); __m.insert("nextFundingDatetime".to_string(), Value::Null); __m.insert("previousFundingRate".to_string(), Value::Null); __m.insert("previousFundingTimestamp".to_string(), Value::Null); __m.insert("previousFundingDatetime".to_string(), Value::Null); __m.insert("interval".to_string(), Value::from(intervalString.clone())); std::sync::Arc::new(__m) };
     }
 
     pub async fn fetch_funding_interval(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::FundingRate> {
@@ -3297,12 +3302,15 @@ impl Mexc {
             //         "code": 0,
             //         "data": {
             //             "symbol": "BTC_USDT",
-            //             "fundingRate": 0.000014,
-            //             "maxFundingRate": 0.003,
-            //             "minFundingRate": -0.003,
+            //             "fundingRate": 0.000074,
+            //             "maxFundingRate": 0.0018,
+            //             "minFundingRate": -0.0018,
             //             "collectCycle": 8,
-            //             "nextSettleTime": 1643241600000,
-            //             "timestamp": 1643240373359
+            //             "nextSettleTime": 1797465600000,
+            //             "timestamp": 1797446612372,
+            //             "idxPrice": 42962,
+            //             "fairPrice": 42946.2,
+            //             "fundingType": 0
             //         }
             //     }
             //
