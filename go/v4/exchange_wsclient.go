@@ -159,53 +159,18 @@ func (this *WSClient) handleOpen() {
 
 const wsMaxDrainBatch = 1024
 
-type wsInboundFrame struct {
-	messageType int
-	data        []byte
-}
-
-func (this *WSClient) dispatchInboundFrame(frame wsInboundFrame) {
-	switch frame.messageType {
-	case websocket.TextMessage:
-		this.onMessageBytes(frame.data, false, true)
-	case websocket.BinaryMessage:
-		this.onMessageBytes(frame.data, true, true)
-	}
-}
-
-func (this *WSClient) dispatchInboundBatch(frame wsInboundFrame, inbound <-chan wsInboundFrame) {
-	if !this.beginDispatchBatch() {
-		this.dispatchInboundBatchFrames(frame, inbound)
-		return
-	}
-	defer this.finishDispatchBatch()
-	this.dispatchInboundBatchFrames(frame, inbound)
-}
-
-func (this *WSClient) dispatchInboundBatchFrames(frame wsInboundFrame, inbound <-chan wsInboundFrame) {
-	this.dispatchInboundFrame(frame)
-	// Drain ready frames without blocking, capped so continuous traffic cannot starve waiters.
-	for drained := 1; drained < wsMaxDrainBatch; drained++ {
-		select {
-		case queued, ok := <-inbound:
-			if !ok {
-				return
-			}
-			this.dispatchInboundFrame(queued)
-		default:
-			return
-		}
-	}
-}
-
 // A single reader buffers frames while this loop dispatches them in wire order.
 func (this *WSClient) handleMessages(conn *websocket.Conn) {
+	inBatch := false
 	defer func() {
+		if inBatch {
+			this.finishDispatchBatch()
+		}
 		this.OnClose(nil)
 		this.ReleaseConnection(conn)
 	}()
 
-	inbound := make(chan wsInboundFrame, wsMaxDrainBatch)
+	inbound := make(chan any, wsMaxDrainBatch)
 	done := make(chan struct{})
 	defer close(done)
 	errCh := make(chan error, 1)
@@ -218,16 +183,44 @@ func (this *WSClient) handleMessages(conn *websocket.Conn) {
 				errCh <- err
 				return
 			}
+			// Send text frames as string and binary frames as []byte so OnMessage preserves frame type.
+			var msg any
+			switch messageType {
+			case websocket.TextMessage:
+				msg = string(data)
+			case websocket.BinaryMessage:
+				msg = data
+			default:
+				continue
+			}
 			select {
-			case inbound <- wsInboundFrame{messageType: messageType, data: data}:
+			case inbound <- msg:
 			case <-done:
 				return
 			}
 		}
 	}()
 
-	for frame := range inbound {
-		this.dispatchInboundBatch(frame, inbound)
+	for msg := range inbound {
+		inBatch = this.beginDispatchBatch()
+		this.OnMessage(msg)
+		// Drain ready frames without blocking, capped so continuous traffic cannot starve waiters.
+	drain:
+		for drained := 1; drained < wsMaxDrainBatch; drained++ {
+			select {
+			case queued, ok := <-inbound:
+				if !ok {
+					break drain
+				}
+				this.OnMessage(queued)
+			default:
+				break drain
+			}
+		}
+		if inBatch {
+			inBatch = false
+			this.finishDispatchBatch()
+		}
 	}
 	if err, ok := <-errCh; ok && err != nil {
 		this.OnError(NetworkError(err))

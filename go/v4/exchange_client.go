@@ -71,15 +71,13 @@ type Client struct {
 	// storeMu guards futures, futuresSnapshot, Futures, rejections, lastPong, and
 	// deferred batch settlements. It is never held across callbacks or Future
 	// channel operations.
-	storeMu              sync.Mutex
-	futures              map[string]*Future
-	futuresSnapshot      map[string]*Future
-	rejections           map[string]any
-	lastPong             *int64
-	dispatching          bool
-	deferred             []deferredSettlement
-	deferredResolveIndex map[string]int
-	deferredIndexed      bool
+	storeMu         sync.Mutex
+	futures         map[string]*Future
+	futuresSnapshot map[string]*Future
+	rejections      map[string]any
+	lastPong        *int64
+	dispatching     bool
+	deferred        []deferredSettlement
 
 	// connState, dials, and subscriptions manage the transport handle, once-only
 	// dial, and subscription table.
@@ -130,7 +128,7 @@ func (this *Client) Resolve(data any, subHash any) any {
 		delete(this.futures, hash)
 		this.futuresSnapshot = nil
 		if this.dispatching {
-			this.appendDeferredLocked(deferredSettlement{
+			this.deferred = append(this.deferred, deferredSettlement{
 				hash:   hash,
 				future: future,
 				value:  data,
@@ -143,8 +141,13 @@ func (this *Client) Resolve(data any, subHash any) any {
 		return data
 	}
 	if this.dispatching {
-		if idx, exists := this.findDeferredResolveLocked(hash); exists {
-			this.deferred[idx].value = data
+		for i := len(this.deferred) - 1; i >= 0; i-- {
+			if this.deferred[i].hash == hash {
+				if !this.deferred[i].isReject && this.deferred[i].custom == nil {
+					this.deferred[i].value = data
+				}
+				break
+			}
 		}
 	}
 	this.storeMu.Unlock()
@@ -201,7 +204,7 @@ func (this *Client) Reject(err any, messageHash ...any) {
 		if this.dispatching {
 			for hash, future := range this.futures {
 				delete(this.futures, hash)
-				this.appendDeferredLocked(deferredSettlement{
+				this.deferred = append(this.deferred, deferredSettlement{
 					hash:     hash,
 					future:   future,
 					isReject: true,
@@ -233,7 +236,7 @@ func (this *Client) Reject(err any, messageHash ...any) {
 		delete(this.futures, hash)
 		this.futuresSnapshot = nil
 		if this.dispatching {
-			this.appendDeferredLocked(deferredSettlement{
+			this.deferred = append(this.deferred, deferredSettlement{
 				hash:     hash,
 				future:   future,
 				isReject: true,
@@ -540,31 +543,9 @@ func gunzipData(data []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-var (
-	largeIntJSONRe          = regexp.MustCompile(`:(\d{15,}),`)
-	largeIntJSONReplacement = []byte(`:"$1",`)
-)
+var largeIntJSONRe = regexp.MustCompile(`:(\d{15,}),`)
 
-func hasLargeIntJSONBytes(b []byte) bool {
-	for i := 0; i < len(b); {
-		idx := bytes.IndexByte(b[i:], ':')
-		if idx < 0 {
-			return false
-		}
-		j := i + idx + 1
-		start := j
-		for j < len(b) && b[j] >= '0' && b[j] <= '9' {
-			j++
-		}
-		if j-start >= 15 && j < len(b) && b[j] == ',' {
-			return true
-		}
-		i = j
-	}
-	return false
-}
-
-func hasLargeIntJSONString(s string) bool {
+func hasLargeIntJSON(s string) bool {
 	for i := 0; i < len(s); {
 		idx := strings.IndexByte(s[i:], ':')
 		if idx < 0 {
@@ -583,117 +564,13 @@ func hasLargeIntJSONString(s string) bool {
 	return false
 }
 
-func quoteLargeJSONIntsBytes(b []byte) []byte {
-	if !hasLargeIntJSONBytes(b) {
-		return b
-	}
-	return largeIntJSONRe.ReplaceAll(b, largeIntJSONReplacement)
-}
-
-func quoteLargeJSONIntsString(s string) string {
-	if !hasLargeIntJSONString(s) {
-		return s
-	}
-	return largeIntJSONRe.ReplaceAllString(s, `:"$1",`)
-}
-
-func isJsonEncodedObjectBytes(b []byte) bool {
-	b = bytes.TrimSpace(b)
-	n := len(b)
-	if n < 2 {
-		return false
-	}
-	return (b[0] == '{' && b[n-1] == '}') || (b[0] == '[' && b[n-1] == ']')
-}
-
-func parseJSONBytes(b []byte) any {
-	var result any
-	decoder := json.NewDecoder(bytes.NewReader(b))
-	decoder.UseNumber()
-	if err := decoder.Decode(&result); err != nil {
-		return nil
-	}
-	return normalizeNumbers(result)
-}
-
-func parseJSONString(s string) any {
-	var result any
-	decoder := json.NewDecoder(strings.NewReader(s))
-	decoder.UseNumber()
-	if err := decoder.Decode(&result); err != nil {
-		return nil
-	}
-	return normalizeNumbers(result)
-}
-
 func IsJSON(b []byte) bool {
 	return json.Valid(b)
-}
-
-func (this *Client) dispatchDecoded(payload any, inBatch bool) {
-	if inBatch {
-		this.OnMessageCallback(this, payload)
-		return
-	}
-	this.DispatchMessage(this, payload)
-}
-
-// onMessageBytes decodes raw frame bytes without an extra []byte -> string copy
-// when the frame parses as JSON, and skips nested DispatchBatch when inBatch is true.
-func (this *Client) onMessageBytes(data []byte, isBinary bool, inBatch bool) {
-	rawBytes := data
-	messageIsBinary := false
-	if isBinary {
-		if this.Gunzip {
-			rawBytes, _ = gunzipData(data)
-		} else if this.Inflate {
-			// Would need to implement zlib inflation
-			rawBytes = data
-		} else if !this.DecompressBinary && !IsJSON(data) {
-			// some exchanges send a regular json message as a binary frame, so json
-			// is still read as text. text frames arrive here as strings, a utf-8 check
-			// would turn the binary payloads that happen to be valid utf-8 into text
-			messageIsBinary = true
-		}
-	}
-
-	if messageIsBinary && !this.DecompressBinary {
-		if this.Verbose {
-			this.Log(time.Now(), "onMessage [binary]", data)
-		}
-		this.dispatchDecoded(data, inBatch)
-		return
-	}
-
-	var parsedMessage any
-	if isJsonEncodedObjectBytes(rawBytes) {
-		// Replace large numbers with strings to prevent precision loss
-		rawBytes = quoteLargeJSONIntsBytes(rawBytes)
-		parsedMessage = parseJSONBytes(rawBytes)
-		if parsedMessage == nil && this.Verbose {
-			this.Log(time.Now(), "onMessage JSON.parse", "failed to parse message")
-		}
-	}
-
-	if parsedMessage != nil {
-		if this.Verbose {
-			this.Log(time.Now(), "onMessage", parsedMessage)
-		}
-		this.dispatchDecoded(parsedMessage, inBatch)
-		return
-	}
-
-	messageStr := string(rawBytes)
-	if this.Verbose {
-		this.Log(time.Now(), "onMessage", messageStr)
-	}
-	this.dispatchDecoded(messageStr, inBatch)
 }
 
 func (this *Client) OnMessage(messageEvent any) {
 	// if we use onmessage we get MessageEvent objects
 	// MessageEvent {isTrusted: true, data: "{"e":"depthUpdate","E":1581358737706,"s":"ETHBTC",…"0.06200000"]],"a":[["0.02261300","0.00000000"]]}", origin: "wss://stream.binance.com:9443", lastEventId: "", source: null, …}
-
 	var message any
 	if eventMap, ok := messageEvent.(map[string]any); ok {
 		if data, exists := eventMap["data"]; exists {
@@ -703,45 +580,52 @@ func (this *Client) OnMessage(messageEvent any) {
 		message = messageEvent
 	}
 
-	if data, ok := message.([]byte); ok {
-		this.onMessageBytes(data, true, false)
-		return
-	}
-
 	var messageStr string
-	if str, ok := message.(string); ok {
-		messageStr = str
-	} else {
+	switch data := message.(type) {
+	case string:
+		messageStr = data
+	case []byte:
+		if this.Gunzip {
+			gunzipOut, _ := gunzipData(data)
+			messageStr = string(gunzipOut)
+		} else if this.Inflate {
+			// Would need to implement zlib inflation
+			messageStr = string(data)
+		} else if !this.DecompressBinary && !IsJSON(data) {
+			// Some exchanges send regular JSON as a binary frame, so JSON stays text.
+			// Text frames arrive as strings so valid UTF-8 binary payloads stay []byte.
+			if this.Verbose {
+				this.Log(time.Now(), "onMessage [binary]", data)
+			}
+			this.DispatchMessage(this, data)
+			return
+		} else {
+			messageStr = string(data)
+		}
+	default:
 		messageStr = fmt.Sprintf("%v", message)
 	}
 
-	// Try to parse as JSON
 	var parsedMessage any
 	if this.IsJsonEncodedObject(messageStr) {
-		// Replace large numbers with strings to prevent precision loss
-		messageStr = quoteLargeJSONIntsString(messageStr)
-
-		parsedMessage = parseJSONString(messageStr)
+		// Replace large numbers with strings to prevent precision loss.
+		if hasLargeIntJSON(messageStr) {
+			messageStr = largeIntJSONRe.ReplaceAllString(messageStr, `:"$1",`)
+		}
+		parsedMessage = (*BaseExchange)(nil).ParseJson(messageStr)
 		if parsedMessage == nil && this.Verbose {
 			this.Log(time.Now(), "onMessage JSON.parse", "failed to parse message")
 		}
 	}
 
-	if this.Verbose {
-		if parsedMessage != nil {
-			this.Log(time.Now(), "onMessage", parsedMessage)
-		} else {
-			this.Log(time.Now(), "onMessage", messageStr)
-		}
-		// unlimited depth
-		// this.Log(time.Now(), "onMessage", util.inspect(message, false, null, true))
-		// this.Log(time.Now(), "onMessage", JSON.stringify(message, null, 4))
-	}
+	var payload any = messageStr
 	if parsedMessage != nil {
-		this.DispatchMessage(this, parsedMessage)
-	} else {
-		this.DispatchMessage(this, messageStr)
+		payload = parsedMessage
 	}
+	if this.Verbose {
+		this.Log(time.Now(), "onMessage", payload)
+	}
+	this.DispatchMessage(this, payload)
 }
 
 func (this *Client) IsJsonEncodedObject(str string) bool {
@@ -1098,10 +982,13 @@ func (this *Client) PendingFutureCount() int {
 
 // DispatchMessage runs the frame handler without waking waiters partway through it.
 func (this *Client) DispatchMessage(client any, message any) {
-	this.DispatchBatch(func() { this.OnMessageCallback(client, message) })
+	if !this.beginDispatchBatch() {
+		this.OnMessageCallback(client, message)
+		return
+	}
+	defer this.finishDispatchBatch()
+	this.OnMessageCallback(client, message)
 }
-
-const deferredResolveMapThreshold = 8
 
 type deferredSettlement struct {
 	hash     string
@@ -1109,50 +996,6 @@ type deferredSettlement struct {
 	isReject bool
 	value    any
 	custom   func(*Future)
-}
-
-func (this *Client) findDeferredResolveLocked(hash string) (int, bool) {
-	if this.deferredIndexed {
-		idx, ok := this.deferredResolveIndex[hash]
-		return idx, ok
-	}
-	for i := len(this.deferred) - 1; i >= 0; i-- {
-		item := &this.deferred[i]
-		if item.hash == hash {
-			if !item.isReject && item.custom == nil {
-				return i, true
-			}
-			return -1, false
-		}
-	}
-	return -1, false
-}
-
-func (this *Client) appendDeferredLocked(item deferredSettlement) {
-	idx := len(this.deferred)
-	this.deferred = append(this.deferred, item)
-	if this.deferredIndexed {
-		if !item.isReject && item.custom == nil {
-			this.deferredResolveIndex[item.hash] = idx
-		} else {
-			delete(this.deferredResolveIndex, item.hash)
-		}
-		return
-	}
-	if len(this.deferred) > deferredResolveMapThreshold {
-		if this.deferredResolveIndex == nil {
-			this.deferredResolveIndex = make(map[string]int, len(this.deferred)*2)
-		}
-		for i := range this.deferred {
-			entry := &this.deferred[i]
-			if !entry.isReject && entry.custom == nil {
-				this.deferredResolveIndex[entry.hash] = i
-			} else {
-				delete(this.deferredResolveIndex, entry.hash)
-			}
-		}
-		this.deferredIndexed = true
-	}
 }
 
 func (this *Client) beginDispatchBatch() bool {
@@ -1167,31 +1010,13 @@ func (this *Client) beginDispatchBatch() bool {
 }
 
 func (this *Client) finishDispatchBatch() {
-	var small [4]deferredSettlement
-	var queued []deferredSettlement
-
 	this.storeMu.Lock()
-	n := len(this.deferred)
-	if n > 0 {
-		if n <= len(small) {
-			copy(small[:n], this.deferred)
-			queued = small[:n]
-			clear(this.deferred)
-			this.deferred = this.deferred[:0]
-		} else {
-			queued = this.deferred
-			this.deferred = nil
-		}
-	}
-	if this.deferredIndexed {
-		clear(this.deferredResolveIndex)
-		this.deferredIndexed = false
-	}
+	queued := this.deferred
+	this.deferred = nil
 	this.dispatching = false
 	this.storeMu.Unlock()
 
-	for i := range queued {
-		item := queued[i]
+	for _, item := range queued {
 		if item.custom != nil {
 			item.custom(item.future)
 		} else if item.isReject {
@@ -1200,16 +1025,6 @@ func (this *Client) finishDispatchBatch() {
 			item.future.Resolve(item.value)
 		}
 	}
-}
-
-// DispatchBatch defers future settlements until the outermost dispatch returns.
-func (this *Client) DispatchBatch(fn func()) {
-	if !this.beginDispatchBatch() {
-		fn()
-		return
-	}
-	defer this.finishDispatchBatch()
-	fn()
 }
 
 type wsMessageHandler interface {
@@ -1241,7 +1056,7 @@ func (this *Client) storeCall(kind storeKind, hash string, value any) storeReply
 		this.futuresSnapshot = nil
 		if this.dispatching {
 			if settle, valid := value.(func(*Future)); valid && settle != nil {
-				this.appendDeferredLocked(deferredSettlement{
+				this.deferred = append(this.deferred, deferredSettlement{
 					hash:   hash,
 					future: future,
 					custom: settle,

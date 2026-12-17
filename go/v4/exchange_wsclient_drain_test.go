@@ -162,11 +162,11 @@ func runWSInboundBurst(t *testing.T, count int) (int64, int64) {
 }
 
 func TestWSClientBatchLatestWinsFreshObjectResolve(t *testing.T) {
-	t.Run("DirectDispatchBatch", func(t *testing.T) {
+	t.Run("DirectBatch", func(t *testing.T) {
 		client := NewClient("", nil, nil, nil, nil)
 		tickerFut := client.NewFuture("ticker")
 
-		// Also create >8 distinct hashes so both linear and indexed deferred-resolve paths are tested.
+		// Cover many distinct hashes in one batch as well as repeated updates.
 		const numHashes = 12
 		hashFuts := make([]*Future, numHashes)
 		for i := 0; i < numHashes; i++ {
@@ -175,20 +175,22 @@ func TestWSClientBatchLatestWinsFreshObjectResolve(t *testing.T) {
 		race01 := FutureRace([]*Future{hashFuts[0], hashFuts[1]})
 		race10 := FutureRace([]*Future{hashFuts[1], hashFuts[0]})
 
-		client.DispatchBatch(func() {
-			for seq := 1; seq <= 5; seq++ {
-				client.Resolve(map[string]any{"seq": seq, "tag": fmt.Sprintf("v%d", seq)}, "ticker")
-			}
-			for i := 0; i < numHashes; i++ {
-				h := fmt.Sprintf("h%d", i)
-				client.Resolve(map[string]any{"hash": h, "ver": 1}, h)
-			}
-			// Update earlier and later hashes after all 12 are queued.
-			client.Resolve(map[string]any{"hash": "h5", "ver": 2}, "h5")
-			client.Resolve(map[string]any{"hash": "h11", "ver": 2}, "h11")
-			client.Resolve(map[string]any{"hash": "h0", "ver": 2}, "h0")
-			client.Resolve(map[string]any{"hash": "h0", "ver": 3}, "h0")
-		})
+		if !client.beginDispatchBatch() {
+			t.Fatal("expected to begin dispatch batch")
+		}
+		for seq := 1; seq <= 5; seq++ {
+			client.Resolve(map[string]any{"seq": seq, "tag": fmt.Sprintf("v%d", seq)}, "ticker")
+		}
+		for i := 0; i < numHashes; i++ {
+			h := fmt.Sprintf("h%d", i)
+			client.Resolve(map[string]any{"hash": h, "ver": 1}, h)
+		}
+		// Update earlier and later hashes after all 12 are queued.
+		client.Resolve(map[string]any{"hash": "h5", "ver": 2}, "h5")
+		client.Resolve(map[string]any{"hash": "h11", "ver": 2}, "h11")
+		client.Resolve(map[string]any{"hash": "h0", "ver": 2}, "h0")
+		client.Resolve(map[string]any{"hash": "h0", "ver": 3}, "h0")
+		client.finishDispatchBatch()
 
 		res := <-tickerFut.Await()
 		if res.Err != nil {
@@ -324,11 +326,13 @@ func TestClientBatchWriteOnceRejectPreservation(t *testing.T) {
 		f := client.NewFuture("h")
 		laterErr := NetworkError("later error")
 
-		client.DispatchBatch(func() {
-			client.Resolve(map[string]any{"seq": 1}, "h")
-			client.Resolve(map[string]any{"seq": 2}, "h")
-			client.Reject(laterErr, "h")
-		})
+		if !client.beginDispatchBatch() {
+			t.Fatal("expected to begin dispatch batch")
+		}
+		client.Resolve(map[string]any{"seq": 1}, "h")
+		client.Resolve(map[string]any{"seq": 2}, "h")
+		client.Reject(laterErr, "h")
+		client.finishDispatchBatch()
 
 		res := <-f.Await()
 		if res.Err != nil {
@@ -354,10 +358,12 @@ func TestClientBatchWriteOnceRejectPreservation(t *testing.T) {
 		f := client.NewFuture("h")
 		firstErr := NetworkError("first error")
 
-		client.DispatchBatch(func() {
-			client.Reject(firstErr, "h")
-			client.Resolve(map[string]any{"seq": 99}, "h")
-		})
+		if !client.beginDispatchBatch() {
+			t.Fatal("expected to begin dispatch batch")
+		}
+		client.Reject(firstErr, "h")
+		client.Resolve(map[string]any{"seq": 99}, "h")
+		client.finishDispatchBatch()
 
 		res := <-f.Await()
 		if res.Err != firstErr {
@@ -371,10 +377,12 @@ func TestClientBatchWriteOnceRejectPreservation(t *testing.T) {
 		fPending := client.NewFuture("pending")
 		discErr := NetworkError("disconnect")
 
-		client.DispatchBatch(func() {
-			client.Resolve("ok", "resolved")
-			client.Reject(discErr)
-		})
+		if !client.beginDispatchBatch() {
+			t.Fatal("expected to begin dispatch batch")
+		}
+		client.Resolve("ok", "resolved")
+		client.Reject(discErr)
+		client.finishDispatchBatch()
 
 		r1 := <-fResolved.Await()
 		if r1.Err != nil || r1.Value != "ok" {
@@ -500,6 +508,27 @@ func TestClientLargeIntQuotingParity(t *testing.T) {
 				return nil
 			}
 		})
+		// With DecompressBinary=false, a valid UTF-8 binary frame stays []byte while a text frame stays string.
+		client.DecompressBinary = false
+		rawUTF8 := []byte("raw-utf8")
+		sendCh <- wireMsg{msgType: websocket.BinaryMessage, data: rawUTF8}
+		select {
+		case got := <-receivedCh:
+			if b, ok := got.([]byte); !ok || !bytes.Equal(b, rawUTF8) {
+				t.Fatalf("loopback raw binary: got %T (%v), want %v", got, got, rawUTF8)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for raw binary frame")
+		}
+		sendCh <- wireMsg{msgType: websocket.TextMessage, data: []byte("pong")}
+		select {
+		case got := <-receivedCh:
+			if got != "pong" {
+				t.Fatalf("loopback text with DecompressBinary=false: got %#v, want pong", got)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for text frame")
+		}
 		close(sendCh)
 		select {
 		case <-closed:
@@ -507,6 +536,36 @@ func TestClientLargeIntQuotingParity(t *testing.T) {
 			t.Fatal("timed out waiting for loopback close")
 		}
 	})
+}
+
+func TestClientDispatchMessageReentrancyInBatch(t *testing.T) {
+	var client *Client
+	client = NewClient("", func(_ any, msg any) {
+		client.Resolve(msg, "h")
+	}, nil, nil, nil)
+	f := client.NewFuture("h")
+	if !client.beginDispatchBatch() {
+		t.Fatal("expected to begin outer dispatch batch")
+	}
+	client.DispatchMessage(client, "v1")
+	client.OnMessage("v2")
+	select {
+	case res := <-f.Await():
+		t.Fatalf("future settled before outer batch finished: %#v", res)
+	default:
+	}
+	client.finishDispatchBatch()
+	res := <-f.Await()
+	if res.Err != nil || res.Value != "v2" {
+		t.Fatalf("future settled with value=%v err=%v, want v2", res.Value, res.Err)
+	}
+
+	f2 := client.NewFuture("h")
+	client.OnMessage("v3")
+	res2 := <-f2.Await()
+	if res2.Err != nil || res2.Value != "v3" {
+		t.Fatalf("standalone OnMessage settled with value=%v err=%v, want v3", res2.Value, res2.Err)
+	}
 }
 
 func TestClientConcurrentStoreOperationsRaceFree(t *testing.T) {
@@ -522,10 +581,12 @@ func TestClientConcurrentStoreOperationsRaceFree(t *testing.T) {
 				case 0:
 					client.NewFuture(hash)
 				case 1:
-					client.DispatchBatch(func() {
-						client.Resolve(i, hash)
-						client.Resolve(i+1, hash)
-					})
+					began := client.beginDispatchBatch()
+					client.Resolve(i, hash)
+					client.Resolve(i+1, hash)
+					if began {
+						client.finishDispatchBatch()
+					}
 				case 2:
 					if i%5 == 0 {
 						client.Reject(NetworkError("err"), hash)
