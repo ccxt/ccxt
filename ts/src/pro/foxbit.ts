@@ -411,7 +411,10 @@ export default class foxbit extends foxbitRest {
         if (pendingLength > 0) {
             newestBuffered = this.safeInteger (this.safeDict (pending, pendingLength - 1, {}), 'last_sequence_id');
         }
-        const aheadOfStream = !notReady && (sequenceId !== undefined) && (newestBuffered !== undefined) && (sequenceId > this.sum (newestBuffered, maxRegression));
+        let aheadOfStream = false;
+        if (!notReady && (sequenceId !== undefined) && (newestBuffered !== undefined)) {
+            aheadOfStream = sequenceId > (newestBuffered + maxRegression);
+        }
         if (aheadOfStream) {
             if (deadEpochNonce === undefined) {
                 deadEpochNonce = sequenceId;
@@ -469,7 +472,7 @@ export default class foxbit extends foxbitRest {
                     synced = false;
                 } else if (covered) {
                     synced = true;
-                } else if ((firstSequenceId !== undefined) && (firstSequenceId > this.sum (nonce, 1))) {
+                } else if ((firstSequenceId !== undefined) && (firstSequenceId > (nonce + 1))) {
                     resyncSeed = update;
                     this.resyncOrderBook (client, orderbook, requestParams, update, false);
                     synced = false;
@@ -546,7 +549,7 @@ export default class foxbit extends foxbitRest {
         }
         const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
         const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
-        const withinReach = sequenceId <= this.sum (newestBuffered, maxRegression);
+        const withinReach = sequenceId <= (newestBuffered + maxRegression);
         if (sequenceId <= newestBuffered) {
             return true;
         }
@@ -670,11 +673,11 @@ export default class foxbit extends foxbitRest {
             const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
             const maxRegression = this.safeInteger (bookOptions, 'maxSequenceRegression', 1000);
             const maxStaleUpdates = this.safeInteger (bookOptions, 'maxStaleUpdates', 10);
-            if (nonce > this.sum (lastSequenceId, maxRegression)) {
+            if (nonce > (lastSequenceId + maxRegression)) {
                 this.resyncOrderBook (client, orderbook, requestParams, delta, true);
                 return false;
             }
-            if (this.sum (staleUpdates, 1) >= maxStaleUpdates) {
+            if ((staleUpdates + 1) >= maxStaleUpdates) {
                 this.resyncOrderBook (client, orderbook, requestParams, undefined, true);
                 return false;
             }
@@ -684,7 +687,7 @@ export default class foxbit extends foxbitRest {
             }
             return true;
         }
-        if ((firstSequenceId !== undefined) && (firstSequenceId > this.sum (nonce, 1))) {
+        if ((firstSequenceId !== undefined) && (firstSequenceId > (nonce + 1))) {
             this.resyncOrderBook (client, orderbook, requestParams, delta, false);
             return false;
         }
@@ -1063,7 +1066,7 @@ export default class foxbit extends foxbitRest {
             this.orders = new ArrayCacheBySymbolById (limit);
         }
         const cachedOrders = this.orders;
-        const symbol = order['symbol'];
+        const symbol = this.safeString (order, 'symbol', '');
         const ordersBySymbol = this.safeDict (cachedOrders.hashmap, symbol, {});
         const previous = this.safeDict (ordersBySymbol, id);
         if (previous !== undefined) {
@@ -1226,7 +1229,7 @@ export default class foxbit extends foxbitRest {
         const trade = this.parseWsTrade (data);
         cachedTrades.append (trade);
         client.resolve (cachedTrades, 'myTrades');
-        client.resolve (cachedTrades, 'myTrades:' + trade['symbol']);
+        client.resolve (cachedTrades, 'myTrades:' + this.safeString (trade, 'symbol', ''));
     }
 
     override ping (client: Client): Dict {
@@ -1372,7 +1375,7 @@ export default class foxbit extends foxbitRest {
     subscribeHashFromParams (requestParams: Dict, messageHash: string): string {
         const channel = this.safeString (requestParams, 'channel');
         if (channel === 'accounts') {
-            return 'accounts:' + this.safeStringUpper (requestParams, 'type');
+            return 'accounts:' + this.safeStringUpper (requestParams, 'type', '');
         }
         return messageHash;
     }
@@ -1429,6 +1432,9 @@ export default class foxbit extends foxbitRest {
             const options = this.safeDict (this.options, 'watchOHLCV', {});
             const timeframes = this.safeDict (options, 'timeframes', {});
             const timeframe = this.findTimeframe (this.safeString (parts, 1), timeframes);
+            if (timeframe === undefined) {
+                return undefined;
+            }
             return 'ohlcv:' + symbol + ':' + timeframe;
         }
         return name + ':' + symbol;
