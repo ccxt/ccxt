@@ -53,7 +53,6 @@ import io.netty.handler.codec.http.websocketx.WebSocketHandshakeException;
 import io.netty.handler.codec.http.websocketx.WebSocketVersion;
 import io.netty.handler.codec.http.websocketx.extensions.WebSocketClientExtensionHandler;
 import io.netty.handler.codec.http.websocketx.extensions.compression.PerMessageDeflateClientExtensionHandshaker;
-import io.netty.handler.codec.http.websocketx.extensions.compression.WebSocketClientCompressionHandler;
 import io.netty.handler.proxy.HttpProxyHandler;
 import io.netty.handler.proxy.Socks5ProxyHandler;
 import io.netty.handler.ssl.SslContext;
@@ -81,7 +80,6 @@ public class WsClient {
         Runtime.getRuntime().addShutdownHook(new Thread(SHARED_EVENT_LOOP::shutdownGracefully, "ccxt-ws-shutdown"));
     }
 
-    // State — typed as Object for compatibility with transpiled code that casts these
     public String url;
     public final Map<String, Future> futures = new ConcurrentHashMap<String, Future>();
     public final Map<String, Object> subscriptions = new ConcurrentHashMap<String, Object>();
@@ -114,13 +112,8 @@ public class WsClient {
     private final Object futuresSync = new Object();
     private volatile Thread pingThread;
 
-    // Typed accessors for internal use
-    @SuppressWarnings("unchecked")
-    private ConcurrentHashMap<String, Future> futuresMap() { return (ConcurrentHashMap<String, Future>) futures; }
     @SuppressWarnings("unchecked")
     public ConcurrentHashMap<String, Object> subscriptionsMap() { return (ConcurrentHashMap<String, Object>) subscriptions; }
-    @SuppressWarnings("unchecked")
-    private ConcurrentHashMap<String, Object> rejectionsMap() { return (ConcurrentHashMap<String, Object>) rejections; }
 
     // Config
     public long keepAlive = 30000;
@@ -198,8 +191,8 @@ public class WsClient {
         Future f;
         Object rejection = null;
         synchronized (futuresSync) {
-            f = futuresMap().computeIfAbsent(messageHash, k -> new Future());
-            rejection = rejectionsMap().remove(messageHash);
+            f = futures.computeIfAbsent(messageHash, k -> new Future());
+            rejection = rejections.remove(messageHash);
         }
         if (rejection != null) {
             f.reject(rejection);
@@ -317,8 +310,8 @@ public class WsClient {
         String messageHash = messageHash2.toString();
         Future f;
         synchronized (futuresSync) {
-            f = futuresMap().remove(messageHash);
-            rejectionsMap().remove(messageHash); // clear any stale rejection for this hash
+            f = futures.remove(messageHash);
+            rejections.remove(messageHash); // clear any stale rejection for this hash
         }
         if (Thread.holdsLock(frameLock)) {
             DeferredResolve existing = deferredResolves.get(messageHash);
@@ -351,9 +344,9 @@ public class WsClient {
             String messageHash = messageHash2.toString();
             Future f;
             synchronized (futuresSync) {
-                f = futuresMap().remove(messageHash);
+                f = futures.remove(messageHash);
                 if (f == null) {
-                    rejectionsMap().put(messageHash, error);
+                    rejections.put(messageHash, error);
                 }
             }
             if (Thread.holdsLock(frameLock)) {
@@ -368,8 +361,8 @@ public class WsClient {
             // Drain under the monitor; settle outside so continuations cannot re-enter.
             var settled = new java.util.ArrayList<Future>();
             synchronized (futuresSync) {
-                for (String key : new java.util.ArrayList<>(futuresMap().keySet())) {
-                    Future f = futuresMap().remove(key);
+                for (String key : new java.util.ArrayList<>(futures.keySet())) {
+                    Future f = futures.remove(key);
                     if (f != null) {
                         settled.add(f);
                     }
@@ -463,20 +456,16 @@ public class WsClient {
             // Netty doesn't auto-attach User-Agent/Origin like browser/node WebSocket
             // libraries do, so we set them ourselves — caller-supplied values win.
             DefaultHttpHeaders requestHeaders = new DefaultHttpHeaders();
-            boolean hasUserAgent = false;
-            boolean hasOrigin = false;
             if (this.handshakeHeaders != null) {
                 for (java.util.Map.Entry<String, String> e : this.handshakeHeaders.entrySet()) {
                     if (e.getKey() == null || e.getValue() == null) continue;
                     requestHeaders.add(e.getKey(), e.getValue());
-                    if ("User-Agent".equalsIgnoreCase(e.getKey())) hasUserAgent = true;
-                    if ("Origin".equalsIgnoreCase(e.getKey())) hasOrigin = true;
                 }
             }
-            if (!hasUserAgent) {
+            if (!requestHeaders.contains("User-Agent")) {
                 requestHeaders.add("User-Agent", "ccxt/java");
             }
-            if (!hasOrigin) {
+            if (!requestHeaders.contains("Origin")) {
                 String origin = ("wss".equalsIgnoreCase(scheme) ? "https://" : "http://") + host;
                 requestHeaders.add("Origin", origin);
             }
@@ -573,44 +562,27 @@ public class WsClient {
         // Any frame counts as keepalive, including application-level ping/pong.
         this.lastPong = System.currentTimeMillis();
         if (this.handleMessageCallback == null) return;
-        boolean shouldSchedule;
-        boolean dropped = false;
-        synchronized (inboundLock) {
-            if (messageExecutor.isShutdown()) {
-                shouldSchedule = false;
-                dropped = true;
-            } else {
-                inboundQueue.addLast(message != null ? message : NULL_MESSAGE);
-                shouldSchedule = !drainScheduled;
-                drainScheduled = true;
-            }
-        }
-        if (dropped) {
-            if (this.verbose) {
-                System.out.println(getFormattedDate() + "Dropping frame after executor shutdown: " + this.url);
-            }
-        } else if (shouldSchedule) {
-            scheduleInboundDrain();
+        if (!enqueueInbound(message != null ? message : NULL_MESSAGE) && this.verbose) {
+            System.out.println(getFormattedDate() + "Dropping frame after executor shutdown: " + this.url);
         }
     }
 
     private void enqueueTerminal(Runnable terminal) {
+        if (!enqueueInbound(terminal)) {
+            terminal.run();
+        }
+    }
+
+    private boolean enqueueInbound(Object item) {
         boolean shouldSchedule;
         synchronized (inboundLock) {
-            if (messageExecutor.isShutdown()) {
-                shouldSchedule = false;
-            } else {
-                inboundQueue.addLast(terminal);
-                shouldSchedule = !drainScheduled;
-                drainScheduled = true;
-                terminal = null;
-            }
+            if (messageExecutor.isShutdown()) return false;
+            inboundQueue.addLast(item);
+            shouldSchedule = !drainScheduled;
+            drainScheduled = true;
         }
-        if (terminal != null) {
-            terminal.run();
-        } else if (shouldSchedule) {
-            scheduleInboundDrain();
-        }
+        if (shouldSchedule) scheduleInboundDrain();
+        return true;
     }
 
     private void scheduleInboundDrain() {
@@ -761,7 +733,7 @@ public class WsClient {
             }
             this.error = wrapped;
         }
-        this.subscriptionsMap().clear();
+        this.subscriptions.clear();
         this.reject(wrapped); // no messageHash: rejects every pending future
 
         if (this.onErrorCallback != null) {
@@ -808,29 +780,19 @@ public class WsClient {
                     break;
                 }
 
-                if (this.pingCallback != null) {
-                    try {
-                        Object pingResult = this.pingCallback.apply(this);
-                        if (pingResult != null) {
-                            this.send(pingResult);
-                        } else {
-                            // callback was not overriden we still need to send the frame
-                            if (this.channel != null && this.channel.isActive()) {
-                                if (this.verbose) {
-                                    System.out.println(getFormattedDate() + "Ping Frame: " + this.lastPong);
-                                }
-                                this.channel.writeAndFlush(new PingWebSocketFrame());
-                            }
+                try {
+                    Object pingResult = this.pingCallback != null ? this.pingCallback.apply(this) : null;
+                    if (pingResult != null) {
+                        this.send(pingResult);
+                    } else if (this.channel != null && this.channel.isActive()) {
+                        if (this.verbose) {
+                            System.out.println(getFormattedDate() + "Ping Frame: " + this.lastPong);
                         }
-                    } catch (Exception pingEx) {
-                        this.onError(pingEx);
-                        break;
+                        this.channel.writeAndFlush(new PingWebSocketFrame());
                     }
-                } else if (this.channel != null && this.channel.isActive()) {
-                    if (this.verbose) {
-                        System.out.println(getFormattedDate() + "Ping Frame: " + this.lastPong);
-                    }
-                    this.channel.writeAndFlush(new PingWebSocketFrame());
+                } catch (Exception pingEx) {
+                    this.onError(pingEx);
+                    break;
                 }
 
                 Thread.sleep(this.keepAlive);
@@ -863,7 +825,7 @@ public class WsClient {
                 } else {
                     mockJson = JSON_MAPPER.writeValueAsString(message);
                 }
-                this.mockSentMessages.add(JSON_MAPPER.readValue(mockJson, Object.class));
+                this.mockSentMessages.add(JSON_OBJECT_READER.readValue(mockJson));
             } catch (Exception e) {
                 if (mockJson != null) {
                     this.mockSentMessages.add(mockJson);
@@ -888,7 +850,13 @@ public class WsClient {
 
         if (this.channel != null && this.channel.isActive()) {
             CompletableFuture<Void> result = new CompletableFuture<>();
-            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> completeWriteFuture(future, result));
+            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> {
+                if (future.isSuccess()) {
+                    result.complete(null);
+                } else {
+                    result.completeExceptionally(future.cause());
+                }
+            });
             return result;
         }
         return CompletableFuture.failedFuture(
@@ -923,22 +891,7 @@ public class WsClient {
         Throwable rejectionReason = (this.closeReason != null)
                 ? this.closeReason
                 : new io.github.ccxt.errors.ExchangeClosedByUser("Connection closed by the user");
-        var settled = new java.util.ArrayList<Future>();
-        synchronized (futuresSync) {
-            for (String key : new java.util.ArrayList<>(futuresMap().keySet())) {
-                Future f = futuresMap().remove(key);
-                if (f != null && !f.isDone()) {
-                    settled.add(f);
-                }
-            }
-        }
-        if (Thread.holdsLock(frameLock)) {
-            deferredResolves.clear();
-        }
-        if (!settled.isEmpty()) {
-            settle(() -> rejectEach(settled, rejectionReason));
-        }
-
+        this.reject(rejectionReason);
         messageExecutor.shutdown();
     }
 
@@ -1018,14 +971,6 @@ public class WsClient {
                 System.err.println("handleMessage error: " + e.getMessage());
             }
             this.reject(e);
-        }
-    }
-
-    private static void completeWriteFuture(io.netty.util.concurrent.Future<? super Void> future, CompletableFuture<Void> result) {
-        if (future.isSuccess()) {
-            result.complete(null);
-        } else {
-            result.completeExceptionally(future.cause());
         }
     }
 

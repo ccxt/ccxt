@@ -579,15 +579,28 @@ class WsClientBacklogDrainTest {
                     "fresh-object watch must wake with the final frame in the batch, not frame 1");
 
             // Distinct hashes settle in FIFO order with each hash's latest payload (including null).
-            List<String> order = new ArrayList<>();
+            List<String> order = Collections.synchronizedList(new ArrayList<>());
+            CountDownLatch orderDone = new CountDownLatch(4);
             Future fA = client.future("A");
             Future fB = client.future("B");
             Future fC = client.future("C");
             Future fD = client.future("D");
-            fA.getFuture().thenAccept(v -> order.add("A:" + v));
-            fB.getFuture().thenAccept(v -> order.add("B:" + v));
-            fC.getFuture().thenAccept(v -> order.add("C:" + v));
-            fD.getFuture().thenAccept(v -> order.add("D:" + v));
+            fA.getFuture().thenAccept(v -> {
+                order.add("A:" + v);
+                orderDone.countDown();
+            });
+            fB.getFuture().thenAccept(v -> {
+                order.add("B:" + v);
+                orderDone.countDown();
+            });
+            fC.getFuture().thenAccept(v -> {
+                order.add("C:" + v);
+                orderDone.countDown();
+            });
+            fD.getFuture().thenAccept(v -> {
+                order.add("D:" + v);
+                orderDone.countDown();
+            });
             client.runFrame(() -> {
                 client.resolve("a1", "A");
                 client.resolve("b1", "B");
@@ -602,6 +615,8 @@ class WsClientBacklogDrainTest {
                 assertFalse(fC.isDone());
                 assertFalse(fD.isDone());
             });
+            // The ticker's active drainer may finish these callbacks after runFrame returns.
+            assertTrue(orderDone.await(5, TimeUnit.SECONDS), "timed out waiting for all four settlements");
             assertEquals(List.of("A:a3", "B:b2", "C:c1", "D:null"), order,
                     "distinct hashes must settle in FIFO order with each hash's latest payload");
         } finally {
