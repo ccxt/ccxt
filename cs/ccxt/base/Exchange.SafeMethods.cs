@@ -95,7 +95,11 @@ public partial class BaseExchange
 
     public static string SafeString(object obj, object key, object defaultValue = null)
     {
-        var result = SafeValue(obj, key);
+        return SafeStringValue(SafeValue(obj, key), defaultValue);
+    }
+
+    internal static string SafeStringValue(object result, object defaultValue = null)
+    {
         if (result != null) {
             if (result is string && ((string)result).Length > 0)
             {

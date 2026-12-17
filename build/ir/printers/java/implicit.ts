@@ -38,7 +38,7 @@ function loadApi(name: string): ApiDeclarations | undefined {
     // Derived APIs extend the imported REST exchange, which extends its own API.
     const parent = /^import io\.github\.ccxt\.exchanges\.(\w+);/m.exec(source)?.[1];
     const returns = new Map<string, string>();
-    const signature = /^\s*public\s+(?:java\.util\.concurrent\.)?(CompletableFuture<[^\r\n]+>)\s+(\w+)\s*\(Object\.\.\. optionalArgs\)/gm;
+    const signature = /^\s*public\s+(?:java\.util\.concurrent\.)?(CompletableFuture<[^\r\n]+?>)\s+(\w+)\s*\(Object\.\.\. optionalArgs\)/gm;
     for (const [, type, method] of source.matchAll(signature)) {
         returns.set(method, type.replace(/\bjava\.util\./g, ''));
     }

@@ -142,8 +142,9 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
     const i2 = ctx.ind(2);
     const out: string[] = [];
 
+    const deprecated = hasDeprecatedTag(m);
     ctx.emitLeadingComments(m.comments, i1, out);
-    if (hasDeprecatedTag(m)) {
+    if (deprecated) {
         out.push(`${i1}@Deprecated`);
     }
 
@@ -164,12 +165,19 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
 
         ctx.beginMethod(spec, m.params, m.body);
         ctx.inAsyncCore = true;
-        out.push(`${i1}private ${stat}${spec.coreReturnType} ${spec.name}Core(${paramsSig}) {`);
-        emitParamDefaults(ctx, m, spec, 2, out);
-        out.push(...printStmtList(ctx, m.body, 2));
+        const body: string[] = [];
+        emitParamDefaults(ctx, m, spec, 2, body);
+        body.push(...printStmtList(ctx, m.body, 2));
         if (spec.coreReturnType !== 'void' && !definitelyExits(m.body)) {
-            out.push(`${i2}return null;`);
+            body.push(`${i2}return ${spec.projectResult?.('null') ?? 'null'};`);
         }
+        let coreType = spec.coreReturnType;
+        if (coreType === 'Object' && ctx.inferredCoreType) {
+            coreType = ctx.inferredCoreType;
+            ctx.registerTypeImports(coreType);
+        }
+        out.push(`${i1}private ${stat}${coreType} ${spec.name}Core(${paramsSig}) {`);
+        out.push(...body);
         out.push(`${i1}}`);
         ctx.inAsyncCore = false;
         ctx.endMethod();

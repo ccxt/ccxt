@@ -200,7 +200,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
             rustName,
             rustSigType: 'impl Into<crate::Params> + Send',
             bodyTy: 'Dict',
-            prologueBind: `let mut ${rustName}: crate::value::Dict = if let Value::Dict(__d) = ${rustName}.into().into_value() { __d } else { crate::value::Dict::default() };`,
+            prologueBind: `let mut ${rustName}: crate::value::Dict = ${rustName}.into().into_dict();`,
             fromDynArg: (idx) => `crate::Params::from_arg(args, ${idx})`,
         };
     }

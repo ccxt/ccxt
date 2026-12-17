@@ -1960,7 +1960,7 @@ class SourceLowerer {
                     isConst
                     && init !== undefined
                     && (
-                        init.kind === 'stringLit'
+                        init.kind === 'strLit'
                         || init.kind === 'intLit'
                         || init.kind === 'floatLit'
                         || init.kind === 'boolLit'
@@ -1970,7 +1970,7 @@ class SourceLowerer {
                         || init.kind === 'dictKeys'
                         || init.kind === 'typeCheck'
                         || init.kind === 'compare'
-                        || init.kind === 'not'
+                        || (init.kind === 'logical' && init.op === 'not')
                         || init.kind === 'strConcat'
                         || init.kind === 'strLen'
                         || init.kind === 'arrLen'
@@ -1978,8 +1978,8 @@ class SourceLowerer {
                         || init.kind === 'strIncludes'
                         || init.kind === 'strStartsWith'
                         || init.kind === 'strEndsWith'
-                        || init.kind === 'strUpper'
-                        || init.kind === 'strLower'
+                        || init.kind === 'strToUpper'
+                        || init.kind === 'strToLower'
                         || init.kind === 'strTrim'
                         || init.kind === 'strReplace'
                         || init.kind === 'strSplit'
