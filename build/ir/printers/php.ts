@@ -11,6 +11,7 @@ import {
     type IRPrintOptions,
     type IRPrinter,
 } from '../printer.js';
+import { walkIR } from '../walk.js';
 import {
     assertNever,
     isArrayIRType,
@@ -29,6 +30,64 @@ import {
     type IRType,
 } from '../types.js';
 import type { IRClassMethodPrintOptions } from './python.js';
+
+function exprCanBeNullLit(expr: IRExpr): boolean {
+    if (expr.kind === 'nullLit') {
+        return true;
+    }
+    if (expr.kind === 'paren' || expr.kind === 'cast') {
+        return exprCanBeNullLit(expr.expr);
+    }
+    if (expr.kind === 'ternary') {
+        return exprCanBeNullLit(expr.thenExpr) || exprCanBeNullLit(expr.elseExpr);
+    }
+    return false;
+}
+
+function bodyReturnsNull(stmts: readonly IRStmt[]): boolean {
+    let found = false;
+    walkIR(stmts, (node) => {
+        if (found) return false;
+        if (node.kind === 'lambda') return false;
+        if (node.kind === 'returnStmt' && (node.value === undefined || exprCanBeNullLit(node.value))) {
+            found = true;
+            return false;
+        }
+    });
+    return found;
+}
+
+function bodyHasValueReturn(stmts: readonly IRStmt[]): boolean {
+    let found = false;
+    walkIR(stmts, (node) => {
+        if (found) return false;
+        if (node.kind === 'lambda') return false;
+        if (node.kind === 'returnStmt' && node.value !== undefined) {
+            found = true;
+            return false;
+        }
+    });
+    return found;
+}
+
+function stmtAlwaysThrows(stmt: IRStmt): boolean {
+    if (stmt.kind === 'throwStmt') {
+        return true;
+    }
+    if (stmt.kind === 'blockStmt') {
+        return bodyAlwaysThrows(stmt.body);
+    }
+    if (stmt.kind === 'ifStmt') {
+        return stmt.elseBody !== undefined
+            && bodyAlwaysThrows(stmt.thenBody)
+            && bodyAlwaysThrows(stmt.elseBody);
+    }
+    return false;
+}
+
+function bodyAlwaysThrows(stmts: readonly IRStmt[]): boolean {
+    return stmts.some(stmtAlwaysThrows);
+}
 
 const PHP_INNER_ASYNC_LAYER_METHODS = new Set(['fetch2', 'fetch']);
 
@@ -64,7 +123,7 @@ const CCXT_PHP_TYPES: Record<string, string> = {
     'string': 'string',
     'Uint8Array': 'string',
     'MarketType': 'string',
-    'SubType': 'string',
+    'SubType': '?string',
     'Str': '?string',
     'Num': '?float',
     'Bool': '?bool',
@@ -82,6 +141,9 @@ const CCXT_PHP_TYPES: Record<string, string> = {
     'NullableDict': '?array',
     'List': 'array',
     'NullableList': '?array',
+    'Market': '?array',
+    'Currency': '?array',
+    'Fee': '?array',
     'WsOrderBook': 'mixed',
     'BaseExchange': 'mixed',
     'FeeString': '?array',
@@ -418,7 +480,7 @@ class PhpPrintContext {
             this.usedReactAsync = true;
             const captureVars = fn.params.map((p) => `$${this.formatIdent(p.name)}`);
             const useClause = captureVars.length > 0 ? ` use (${captureVars.join(', ')})` : '';
-            const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn);
+            const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn, true);
             const retClause = retHint ? `: ${retHint}` : '';
             const innerInd = this.ind(level + 1);
             const bodyLines = this.renderFunctionBodyLines(fn, level + 2);
@@ -433,15 +495,15 @@ class PhpPrintContext {
             return lines.join('\n');
         }
 
-        // Flat async PHP hybrid pair only when the async method actually awaits
-        if (isMethod && this.asyncMode && fn.isAsync && fn.hasAwait) {
+        // Flat async PHP hybrid pair when an async method awaits or can complete without throwing
+        if (isMethod && this.asyncMode && fn.isAsync && (fn.hasAwait || !bodyAlwaysThrows(fn.body))) {
             this.usedReactAsync = true;
             const doMethod = `do_${phpName}`;
             const argVars = fn.params.map((p) => {
                 const n = this.formatIdent(p.name);
                 return p.isRest ? `...$${n}` : `$${n}`;
             }).join(', ');
-            const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn);
+            const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn, true);
             const stubRet = retHint ? `: ${retHint}` : '';
             const stubLines = [
                 ...nonJsDoc,
@@ -464,7 +526,7 @@ class PhpPrintContext {
             return `${stubLines.join('\n')}\n\n${doLines.join('\n')}`;
         }
 
-        const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn);
+        const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn, false);
         const retClause = retHint ? `: ${retHint}` : '';
         const bodyLines = this.renderFunctionBodyLines(fn, level + 1);
         const lines = [
@@ -524,7 +586,7 @@ class PhpPrintContext {
         return `?${phpType}`;
     }
 
-    private mapRawPhpType(raw: string, isParam: boolean): string | undefined {
+    private mapRawPhpType(raw: string, isParam: boolean, trackImports = true): string | undefined {
         const trimmed = raw.trim();
         if (trimmed === 'void') {
             return isParam ? undefined : 'void';
@@ -537,7 +599,7 @@ class PhpPrintContext {
             const nonNull = parts.filter((s) => s !== 'undefined' && s !== 'null');
             const hasNull = nonNull.length !== parts.length;
             if (nonNull.length === 1) {
-                const inner = this.mapRawPhpType(nonNull[0], isParam);
+                const inner = this.mapRawPhpType(nonNull[0], isParam, trackImports);
                 if (!inner) return undefined;
                 return hasNull ? this.makePhpNullable(inner) : inner;
             }
@@ -547,7 +609,7 @@ class PhpPrintContext {
             const mappedSet = new Set<string>();
             let nullable = hasNull;
             for (const part of nonNull) {
-                const m = this.mapRawPhpType(part, false);
+                const m = this.mapRawPhpType(part, false, trackImports);
                 if (!m || m === 'mixed') {
                     return 'mixed';
                 }
@@ -562,6 +624,10 @@ class PhpPrintContext {
                 } else {
                     mappedSet.add(m);
                 }
+            }
+            if (mappedSet.size === 1) {
+                const only = [...mappedSet][0];
+                return nullable ? this.makePhpNullable(only) : only;
             }
             if (nullable) {
                 mappedSet.add('null');
@@ -579,19 +645,21 @@ class PhpPrintContext {
         }
         if (Object.prototype.hasOwnProperty.call(CCXT_PHP_TYPES, trimmed)) {
             const mapped = CCXT_PHP_TYPES[trimmed];
-            if (mapped === 'Client') this.usedWsInfra.add('Client');
-            if (mapped === 'Precise') this.usedPrecise = true;
+            if (trackImports) {
+                if (mapped === 'Client') this.usedWsInfra.add('Client');
+                if (mapped === 'Precise') this.usedPrecise = true;
+            }
             return mapped;
         }
         if (CCXT_PHP_ARRAY_REGEX.test(trimmed)) {
             return trimmed.endsWith(' | undefined') ? '?array' : 'array';
         }
         if (this.wsInfraSet.has(trimmed)) {
-            this.usedWsInfra.add(trimmed);
+            if (trackImports) this.usedWsInfra.add(trimmed);
             return trimmed;
         }
         if (this.errorSet.has(trimmed)) {
-            this.usedErrors.add(trimmed);
+            if (trackImports) this.usedErrors.add(trimmed);
             return trimmed;
         }
         return undefined;
@@ -614,7 +682,52 @@ class PhpPrintContext {
         return needsNull ? this.makePhpNullable(mapped) : mapped;
     }
 
-    private formatReturnTypeHint(fn: IRMethod): string | undefined {
+    private baseReturnHintIsNonNullable(fn: IRMethod): boolean {
+        if (fn.baseDeclaringClass === undefined) {
+            return false;
+        }
+        if (
+            (fn.baseDeclaringClass === 'BaseExchange' || fn.baseDeclaringClass === 'Exchange' || fn.baseDeclaringClass === 'PredictionExchange')
+            && (fn.baseParams?.length ?? fn.params.length) > 0
+        ) {
+            return false;
+        }
+        if (fn.baseReturnType === undefined && fn.baseRawReturnTypeName === undefined) {
+            return false;
+        }
+        const baseRaw = fn.baseRawReturnTypeName?.trim();
+        const baseIsPromise = fn.baseReturnType?.kind === 'promise'
+            || (baseRaw !== undefined && /^Promise<[\s\S]+>$/.test(baseRaw));
+        if (this.asyncMode && baseIsPromise) {
+            return false;
+        }
+        const baseUnwrapped = fn.baseReturnType?.kind === 'promise' ? fn.baseReturnType.inner : fn.baseReturnType;
+        if (baseUnwrapped && isNullableType(baseUnwrapped)) {
+            return false;
+        }
+        let baseMapped: string | undefined;
+        if (baseRaw) {
+            const baseInnerRaw = baseRaw.startsWith('Promise<') && baseRaw.endsWith('>')
+                ? baseRaw.slice(8, -1).trim()
+                : baseRaw;
+            baseMapped = this.mapRawPhpType(baseInnerRaw, false, false);
+        }
+        if (baseMapped === undefined && baseUnwrapped !== undefined) {
+            baseMapped = this.formatIRTypeToPhp(baseUnwrapped, false, false);
+        }
+        if (
+            !baseMapped
+            || baseMapped === 'mixed'
+            || baseMapped === 'void'
+            || baseMapped.startsWith('?')
+            || baseMapped.split('|').includes('null')
+        ) {
+            return false;
+        }
+        return true;
+    }
+
+    private formatReturnTypeHint(fn: IRMethod, emitsPromiseWrapper = false): string | undefined {
         if (!fn.hasExplicitReturnType) {
             return undefined;
         }
@@ -625,8 +738,11 @@ class PhpPrintContext {
         const isPromiseRet = fn.returnType.kind === 'promise'
             || (rawTrimmed !== undefined && /^Promise<[\s\S]+>$/.test(rawTrimmed));
         if (this.asyncMode && isPromiseRet) {
-            this.usedPromiseInterface = true;
-            return 'PromiseInterface';
+            if (emitsPromiseWrapper || (!fn.isAsync && bodyHasValueReturn(fn.body))) {
+                this.usedPromiseInterface = true;
+                return 'PromiseInterface';
+            }
+            return undefined;
         }
         const unwrapped = fn.returnType.kind === 'promise' ? fn.returnType.inner : fn.returnType;
         if (unwrapped.kind === 'void') {
@@ -635,19 +751,26 @@ class PhpPrintContext {
         if (unwrapped.kind === 'never') {
             return undefined;
         }
+        let mapped: string | undefined;
         if (rawTrimmed) {
             const innerRaw = rawTrimmed.startsWith('Promise<') && rawTrimmed.endsWith('>')
                 ? rawTrimmed.slice(8, -1).trim()
                 : rawTrimmed;
-            const mapped = this.mapRawPhpType(innerRaw, false);
-            if (mapped !== undefined) {
-                return mapped;
-            }
+            mapped = this.mapRawPhpType(innerRaw, false);
         }
-        return this.formatIRTypeToPhp(unwrapped, false);
+        if (mapped === undefined) {
+            mapped = this.formatIRTypeToPhp(unwrapped, false);
+        }
+        if (!mapped || mapped === 'void' || mapped === 'mixed') {
+            return mapped;
+        }
+        if ((isNullableType(unwrapped) || bodyReturnsNull(fn.body)) && !this.baseReturnHintIsNonNullable(fn)) {
+            return this.makePhpNullable(mapped);
+        }
+        return mapped;
     }
 
-    private formatIRTypeToPhp(t: IRType, allowMixed: boolean): string | undefined {
+    private formatIRTypeToPhp(t: IRType, allowMixed: boolean, trackImports = true): string | undefined {
         switch (t.kind) {
         case 'string': return 'string';
         case 'int': return 'int';
@@ -660,20 +783,20 @@ class PhpPrintContext {
         case 'struct': return 'array';
         case 'class':
             if (t.name === 'Client' || this.wsInfraSet.has(t.name)) {
-                this.usedWsInfra.add(t.name);
+                if (trackImports) this.usedWsInfra.add(t.name);
                 return t.name;
             }
             if (t.name === 'Precise') {
-                this.usedPrecise = true;
+                if (trackImports) this.usedPrecise = true;
                 return 'Precise';
             }
             if (this.errorSet.has(t.name) || t.name.endsWith('Error')) {
-                if (this.errorSet.has(t.name)) this.usedErrors.add(t.name);
+                if (trackImports && this.errorSet.has(t.name)) this.usedErrors.add(t.name);
                 return t.name;
             }
             return allowMixed ? 'mixed' : undefined;
         case 'nullable': {
-            const inner = this.formatIRTypeToPhp(t.inner, allowMixed);
+            const inner = this.formatIRTypeToPhp(t.inner, allowMixed, trackImports);
             return inner ? this.makePhpNullable(inner) : undefined;
         }
         case 'any':

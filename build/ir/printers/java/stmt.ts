@@ -28,6 +28,7 @@ import {
     printWatchJoin,
 } from './expr.js';
 import {
+    ALL_TYPED_MAP_CLASSES,
     JAVA_WS_CACHE_CLASSES,
     UNIFIED_TYPED_MAP_CLASSES,
     capitalizeJava,
@@ -287,7 +288,7 @@ function commonLocalType(types: Set<string>): string {
     if (all.every(isIntegralJavaType)) return 'Long';
     if (all.every(isNumericJavaType)) return 'Number';
     if (all.every(t => MAP_SUBTYPE_CLASSES.has(t))) return 'Map<String, Object>';
-    if (all.every(t => t.startsWith('List<'))) return 'List<Object>';
+    if (all.every(t => t.startsWith('List<') || t.startsWith('Pair<'))) return 'List<Object>';
     if (all.every(t => t.startsWith('io.github.ccxt.ws.ArrayCache'))) return 'io.github.ccxt.ws.ArrayCache';
     return 'Object';
 }
@@ -325,7 +326,7 @@ function localProducerType(ctx: JavaPrintContext, init: IRExpr): string {
 function compatibleCheck(type: string, check: string): boolean {
     switch (check) {
     case 'isDict': return type.startsWith('Map<') || MAP_SUBTYPE_CLASSES.has(type);
-    case 'isArray': return type.startsWith('List<') || type.startsWith('io.github.ccxt.ws.ArrayCache');
+    case 'isArray': return type.startsWith('List<') || type.startsWith('Pair<') || type.startsWith('io.github.ccxt.ws.ArrayCache');
     case 'isString': return type === 'String';
     case 'isBool': return type === 'Boolean';
     case 'isNumber': return isNumericJavaType(type);
@@ -381,6 +382,49 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
     const assignments = varName && !isConst ? ctx.assignedTypes(varName) : undefined;
     const writes = assignments?.types;
     const assigned = assignments?.kinds;
+    // Preserve List<CompletableFuture<?>> for Promise.all accumulators populated exclusively
+    // with CompletableFuture expressions so Promise.all avoids materializing a staging list.
+    if (
+        varName
+        && ctx.promiseAllVars.has(varName)
+        && (ctx.varDeclCounts.get(varName) ?? 0) === 1
+        && (!writes || writes.size === 0)
+        && !ctx.varMutatedAsArray.has(varName)
+        && !ctx.varPassedToCall.has(varName)
+        && init
+    ) {
+        const initU = unwrapParen(init);
+        if (initU.kind === 'arrayLit' && !initU.elements.some((el) => el.spread)) {
+            const pushes = ctx.varPushes.get(varName) ?? [];
+            const isCfExpr = (item: IRExpr): boolean => {
+                const it = exprJavaType(ctx, item);
+                if (it.startsWith('CompletableFuture<')) return true;
+                return item.kind === 'varRef' && !ctx.lookupVar(item.name) && item.type.kind === 'promise';
+            };
+            if (
+                (initU.elements.length > 0 || pushes.length > 0)
+                && initU.elements.every((el) => isCfExpr(el.expr))
+                && pushes.every((item) => isCfExpr(item))
+            ) {
+                ctx.addImport('java.util.List');
+                ctx.addImport('java.util.concurrent.CompletableFuture');
+                return 'List<CompletableFuture<?>>';
+            }
+        }
+    }
+    // Preserve Pair<A, B> on non-destructured tuple locals when never reassigned or mutated.
+    if (
+        base === 'List<Object>'
+        && init
+        && (!writes || writes.size === 0)
+        && (!varName || ((ctx.varDeclCounts.get(varName) ?? 0) <= 1 && !ctx.varMutatedAsArray.has(varName)))
+    ) {
+        const initT = exprJavaType(ctx, init);
+        if (initT.startsWith('Pair<') && !ctx.varPushes.get(varName ?? '')?.length) {
+            ctx.registerTypeImports(initT);
+            return initT;
+        }
+    }
     // A TS dictionary annotation does not constrain a polymorphic JSON response or fallback.
     if (base === 'Map<String, Object>' && (!empty && exprJavaType(ctx, init) === 'Object' || writes?.has('Object'))
         && (!varName || !ctx.localUsage.get(varName)?.has(base))) return 'Object';
@@ -815,16 +859,29 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                 val = ctx.baseReturn(s.value);
             } else if (ctx.inAsyncCore && watched.kind === 'methodCall' && watched.receiver.kind === 'thisRef'
                 && (watched.method === 'watch' || watched.method === 'watchMultiple')) {
-                // The wrapper creates DTOs after the core returns. The WS payload
-                // here is the raw collection, not an already-converted DTO.
-                const type = s.value.kind === 'awaitExpr' && valType !== 'Object' ? valType : returnKind(ctx) ?? 'Object';
-                val = printWatchJoin(ctx, watched, type, printBody);
+                if (retType === 'Long' || retType === 'Double') {
+                    const nVar = ctx.freshTemp('_n');
+                    const joinedWatch = printWatchJoin(ctx, watched, 'Object', printBody);
+                    val = `((${joinedWatch}) instanceof Number ${nVar} ? ${retType}.valueOf(${nVar}.${retType.toLowerCase()}Value()) : null)`;
+                } else if (retType !== 'Object' && !ALL_TYPED_MAP_CLASSES.has(retType)) {
+                    val = printWatchJoin(ctx, watched, retType, printBody);
+                } else {
+                    // The wrapper creates DTOs after the core returns. The WS payload
+                    // here is the raw collection, not an already-converted DTO.
+                    const type = s.value.kind === 'awaitExpr' && valType !== 'Object' ? valType : returnKind(ctx) ?? 'Object';
+                    val = printWatchJoin(ctx, watched, type, printBody);
+                }
             } else if (ctx.inAsyncCore && (valType.startsWith('CompletableFuture<') || valType === 'io.github.ccxt.ws.Future' || s.value.type.kind === 'promise')) {
                 const raw = printExpr(ctx, s.value, printBody);
+                let joined: string;
+                let joinedType: string;
                 if (valType.startsWith('CompletableFuture<')) {
-                    val = `(${raw}).join()`;
+                    joined = `(${raw}).join()`;
+                    const innerT = valType.slice('CompletableFuture<'.length, -1);
+                    joinedType = innerT === '?' ? 'Object' : innerT;
                 } else if (valType === 'io.github.ccxt.ws.Future') {
-                    val = `(${raw}).getFuture().join()`;
+                    joined = `(${raw}).getFuture().join()`;
+                    joinedType = 'Object';
                 } else {
                     ctx.addImport('java.util.concurrent.CompletableFuture');
                     let ref = raw;
@@ -832,7 +889,17 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                         ref = ctx.freshTemp('_aw');
                         ctx.emitPrelude(`Object ${ref} = ${raw};`);
                     }
-                    val = `((${ref}) instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) (${ref})).getFuture().join() : ((CompletableFuture<?>) (${ref})).join())`;
+                    joined = `((${ref}) instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) (${ref})).getFuture().join() : ((CompletableFuture<?>) (${ref})).join())`;
+                    joinedType = 'Object';
+                }
+                if (retType === 'Object' || joinedType === retType) {
+                    val = joined;
+                } else if (retType === 'Long' || retType === 'Double') {
+                    const nVar = ctx.freshTemp('_n');
+                    const objJoined = joinedType === 'Object' ? joined : `(Object) (${joined})`;
+                    val = `((${objJoined}) instanceof Number ${nVar} ? ${retType}.valueOf(${nVar}.${retType.toLowerCase()}Value()) : null)`;
+                } else {
+                    val = coerceRawToType(ctx, joined, joinedType, retType);
                 }
             } else {
                 val = coerceExpr(ctx, s.value, retType, printBody);
@@ -1082,19 +1149,18 @@ function defaultZeroForType(jType: string): string {
 function coerceRawToType(ctx: JavaPrintContext, rawExpr: string, rawType: string, jType: string): string {
     if (jType === 'Object' || rawType === jType) return rawExpr;
     if (jType === 'Map<String, Object>' && MAP_SUBTYPE_CLASSES.has(rawType)) return rawExpr;
+    if (jType === 'List<Object>' && rawType.startsWith('Pair<')) return rawExpr;
     if (jType === 'Long') {
         if (rawType === 'long' || rawType === 'int') return `Long.valueOf(${rawExpr})`;
-        if (rawType === 'Integer' || rawType === 'Double' || rawType === 'Number') {
-            return `((${rawExpr}) == null ? null : Long.valueOf((${rawExpr}).longValue()))`;
-        }
-        return `((${rawExpr}) == null ? null : Long.valueOf(((Number) (${rawExpr})).longValue()))`;
+        const nVar = ctx.freshTemp('_n');
+        const objExpr = rawType === 'Object' ? rawExpr : `(Object) (${rawExpr})`;
+        return `((${objExpr}) instanceof Number ${nVar} ? Long.valueOf(${nVar}.longValue()) : null)`;
     }
     if (jType === 'Double') {
         if (rawType === 'double' || rawType === 'long' || rawType === 'int') return `Double.valueOf(${rawExpr})`;
-        if (rawType === 'Long' || rawType === 'Integer' || rawType === 'Number') {
-            return `((${rawExpr}) == null ? null : Double.valueOf((${rawExpr}).doubleValue()))`;
-        }
-        return `((${rawExpr}) == null ? null : Double.valueOf(((Number) (${rawExpr})).doubleValue()))`;
+        const nVar = ctx.freshTemp('_n');
+        const objExpr = rawType === 'Object' ? rawExpr : `(Object) (${rawExpr})`;
+        return `((${objExpr}) instanceof Number ${nVar} ? Double.valueOf(${nVar}.doubleValue()) : null)`;
     }
     if (jType === 'Number') {
         if (isNumericJavaType(rawType)) return rawExpr;

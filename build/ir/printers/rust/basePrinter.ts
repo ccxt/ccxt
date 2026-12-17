@@ -3,6 +3,7 @@
 // all agree on the same Rust types, including the optional argument boundary.
 import type { IRPrinter } from '../../printer.js';
 import { assertNever, type IRMethod, type IRModule } from '../../types.js';
+import { forEachIRChild, type IRNode } from '../../walk.js';
 import {
     BASE_CALL_SPECS, DERIVED_EXCHANGE_SLOTS, TYPED_UNIFIED_METHODS,
     buildTypedParamSpec, deriveBaseSig, dynArgExtract, formatBaseSignature, tsReturnToRustResultType,
@@ -98,7 +99,11 @@ const IMPLICIT_FALLBACK = `                _ => {
                         self.build_implicit_api();
                     }
                     if self.internals.implicit_api.contains_key(method) {
-                        self.call_method(crate::Value::Str(method.to_string().into()), &args[..].iter().collect::<Vec<_>>()).await
+                        if let Some(__p) = args.first() {
+                            self.call_method(crate::Value::from(method), &[__p]).await
+                        } else {
+                            self.call_method(crate::Value::from(method), &[]).await
+                        }
                     } else {
                         self.internals.dynamic_dispatch_miss = Some(method.to_string());
                         crate::Value::Null
@@ -108,9 +113,9 @@ const IMPLICIT_FALLBACK = `                _ => {
 // Methods implemented on the hand-written Exchange / ExchangeRuntime rather
 // than in either input module, but reachable through the base dispatcher.
 const RUNTIME_ARMS = {
-    call_method: 'self.call_method(args.first().cloned().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await',
-    fetch: 'self.fetch(args.first().cloned().unwrap_or_default(), &args[1.min(args.len())..]).await',
-    load_markets: 'crate::types::IntoRaw::into_raw(self.load_markets(args.first().and_then(Value::as_bool).unwrap_or(false), args.get(1).cloned().unwrap_or_default()).await)',
+    call_method: 'if let Some(__p) = args.get(1) { self.call_method(crate::value::arg_val(args, 0), &[__p]).await } else { self.call_method(crate::value::arg_val(args, 0), &[]).await }',
+    fetch: 'self.fetch(crate::value::arg_val(args, 0), &args[1.min(args.len())..]).await',
+    load_markets: 'crate::types::IntoRaw::into_raw(self.load_markets(args.first().and_then(Value::as_bool).unwrap_or(false), crate::Params::from_arg(args, 1)).await)',
 };
 
 function dynamicArg(kind: BaseDefArgKind, ty: RustTy, i: number): string {
@@ -140,6 +145,20 @@ function qualified(trait: string, name: string, args: string[]): string {
     return `<Self as ${trait}>::${name}(${['self', ...args].join(', ')})`;
 }
 
+function borrowToValue(name: string, ty: RustTy): string {
+    switch (ty) {
+    case 'Value': case 'ValRef': return `${name}.clone()`;
+    case 'String': return `Value::from(${name}.as_str())`;
+    case 'OptString': case 'Dict': case 'OptDict': case 'List': case 'OptList':
+    case 'Bytes': case 'OptBytes':
+        return `Value::from(&${name})`;
+    case 'StrRef': case 'OptStrRef': case 'i64': case 'OptI64': case 'f64': case 'OptF64':
+    case 'bool': case 'OptBool': case 'OptMarketRef': case 'OptCurrencyRef':
+        return `Value::from(${name})`;
+    default: return coerce(typed(`${name}.clone()`, ty), 'Value');
+    }
+}
+
 function virtualPreamble(lines: string[], name: string, args: string[], retTy: RustTy, unified: boolean): void {
     if (!ASYNC_VIRTUAL.has(name)) return;
     const result = unified ? 'Ok(crate::types::FromRaw::from_raw(__v))' : coerce(typed('__v', 'Value'), retTy);
@@ -149,12 +168,31 @@ function virtualPreamble(lines: string[], name: string, args: string[], retTy: R
         '        }');
 }
 
+function slotBorrowsFirstDict(name: string): boolean {
+    const firstParam = DERIVED_EXCHANGE_SLOTS[name]?.paramsSig.split(',')[0] ?? '';
+    return firstParam.includes('Option<&crate::value::Dict>');
+}
+
+function bodyReferencesParam(m: IRMethod, paramName: string): boolean {
+    let used = false;
+    const visit = (n: IRNode): void => {
+        if (used) return;
+        if (n.kind === 'varRef' && n.name === paramName) {
+            used = true;
+            return;
+        }
+        forEachIRChild(n, visit);
+    };
+    for (const s of m.body) visit(s);
+    return used;
+}
+
 function staticDispatch(lines: string[], name: string, args: string[]): void {
     const slot = DERIVED_EXCHANGE_SLOTS[name];
     if (!slot) return;
     lines.push(`        // virtual-dispatch (static: DerivedExchange::${name}(self, ...))`);
-    if (slot.traitArgs[0]?.ty === 'OptDict') {
-        args[0] = `<crate::value::Dict as crate::value::EndpointBody>::from_body(${args[0]}).as_ref()`;
+    if (slotBorrowsFirstDict(name) && !args[0].endsWith('.as_dict()')) {
+        args[0] = `(${args[0]}).as_dict()`;
     }
     const call = `crate::exchange::DerivedExchange::${name}(${['self', ...args].join(', ')})`;
     if (SUPER_SHIMS.has(name)) lines.push(`        ${call}`);
@@ -177,11 +215,11 @@ function bindBaseParam(kind: BaseDefArgKind, id: string): string | undefined {
     switch (kind) {
     case 'into_val': return `let mut ${id} = Into::<Value>::into(${id});`;
     case 'borrow_val': return `let ${id} = std::borrow::Borrow::<Value>::borrow(&${id}).clone();`;
-    case 'extend_head': return `let mut ${id} = std::sync::Arc::new(crate::value::ExtendHead::into_head(${id}));`;
+    case 'extend_head': return `let mut ${id} = crate::value::ExtendHead::into_dict_head(${id});`;
     case 'rows': return `let ${id} = Rows::rows(${id});`;
-    case 'opt_vec_val': return `let ${id} = ${id}.cloned().map(std::sync::Arc::new);`;
+    case 'opt_vec_val': return `let ${id} = ${id}.map(|__v| std::sync::Arc::new(__v.to_vec()));`;
     case 'ref_slice': return `let ${id} = ${id}.to_vec();`;
-    case 'scalar': return `let ${id} = match crate::value::ScalarArg::scalar(&${id}) { crate::value::ScalarRef::Null => Value::Null, crate::value::ScalarRef::Num(n) => n, crate::value::ScalarRef::Str(s) => Value::from(s), crate::value::ScalarRef::Other(v) => v.clone() };`;
+    case 'scalar': return `let ${id} = Value::from(crate::value::ScalarArg::scalar(&${id}));`;
     default: return undefined;
     }
 }
@@ -254,7 +292,7 @@ export class RustBasePrinter implements IRPrinter {
             ['throttle', { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' }],
             ['lockLastNonce', { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' }],
             ['unlockLastNonce', { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' }],
-            ['valueIsDefined', { fixedArgs: ['val'], retTy: 'bool' }],
+            ['valueIsDefined', { fixedArgs: ['ref_val'], retTy: 'bool' }],
             ['reduceFeesByCurrency', { fixedArgs: ['val'], retTy: 'List' }],
         ]);
         for (const plan of plans) {
@@ -279,6 +317,7 @@ export class RustBasePrinter implements IRPrinter {
                 method, isWs: false, isPrediction: prediction, parentExchangeId: '', parentIsWs: false,
                 restExchangeImports: new Map(), isTypedUnified: !!plan.unified, isDescribe: name === 'describe',
                 isAsync: !!plan.isAsync, mutatesThis: !!plan.mutSelf, localOptions: false,
+                fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper,
                 mutatingMethods, recursiveCalls: new Set(), retTy, ownMethods, ownMethodSigs,
                 indentUnit: '    ', vars: new Map(), cacheRows: new Map(), tmpCounter: 0,
                 params: new Map(method.params.map((p, i) => [p.name, paramTys[i]])),
@@ -305,7 +344,7 @@ export class RustBasePrinter implements IRPrinter {
             lines.push('    }', '', signature(`${name}_non_virtual`));
         }
         for (const spec of specs) if (spec.prologueBind) lines.push(`        ${spec.prologueBind}`);
-        virtualPreamble(lines, name, specs.map(s => coerce(typed(`${s.rustName}.clone()`, s.bodyTy), 'Value')), 'Value', true);
+        virtualPreamble(lines, name, specs.map(s => borrowToValue(s.rustName, s.bodyTy)), 'Value', true);
         // A throw-only body otherwise falls back to `()` under Rust's never-type inference.
         const op = 'crate::runtime::call_typed::<_, Value>(async move {';
         lines.push(`        Ok(crate::types::FromRaw::from_raw(${isAsync ? op : `futures::FutureExt::now_or_never(${op}`}`);
@@ -332,10 +371,35 @@ export class RustBasePrinter implements IRPrinter {
                 return;
             }
         }
+        if (!ctx.isPrediction) {
+            switch (method.name) {
+            case 'safeCurrency':
+                lines.push(`        crate::exchange_stubs::resolve_safe_currency(self, ${args[0]}, optional_args)`, '    }');
+                return;
+            case 'safeMarket':
+                lines.push(`        crate::exchange_stubs::resolve_safe_market(self, ${args[0]}, ${args[1]}, optional_args)`, '    }');
+                return;
+            case 'safeCurrencyCode':
+                lines.push(`        crate::exchange_stubs::resolve_safe_currency_code(self, ${args[0]}, ${args[1]})`, '    }');
+                return;
+            case 'safeSymbol':
+                lines.push(`        crate::exchange_stubs::resolve_safe_symbol(self, ${args[0]}, ${args[1]}, optional_args)`, '    }');
+                return;
+            case 'isEmptyString':
+                lines.push(`        let __v = std::borrow::Borrow::<Value>::borrow(&${args[0]});`,
+                    '        Value::Bool(matches!(__v, Value::Null) || __v.as_str() == Some(""))', '    }');
+                return;
+            }
+        }
+        const borrowsFirst = slotBorrowsFirstDict(name);
+        const hasSlot = Boolean(DERIVED_EXCHANGE_SLOTS[name]) && !ASYNC_VIRTUAL.has(name) && method.name !== 'cleanUnsubscription';
         for (let i = 0; i < fixedArgs.length; i++) {
             const bind = bindBaseParam(fixedArgs[i], args[i]);
             if (bind) lines.push(`        ${bind}`);
-            if (fixedArgs[i] === 'val' || fixedArgs[i] === 'into_val') forwarded[i] += '.clone()';
+            if (i === 0 && borrowsFirst) forwarded[0] = `${args[0]}.as_dict()`;
+            else if (fixedArgs[i] === 'val' || fixedArgs[i] === 'into_val') {
+                if (!hasSlot || bodyReferencesParam(method, method.params[i].name)) forwarded[i] += '.clone()';
+            }
         }
         staticDispatch(lines, name, forwarded);
         // The TS client is declared `any`, but resolves by subscription hash,
@@ -345,7 +409,7 @@ export class RustBasePrinter implements IRPrinter {
             lines.push(`        let mut ${args[0]} = crate::pro::ws_client::ClientHandle::from_value(${args[0]});`);
         }
         if (isAsync && ASYNC_VIRTUAL.has(name)) {
-            virtualPreamble(lines, name, args.map((arg, i) => coerce(typed(`${arg}.clone()`, plan.paramTys[i]), 'Value')), retTy, false);
+            virtualPreamble(lines, name, args.map((arg, i) => borrowToValue(arg, plan.paramTys[i])), retTy, false);
         }
         method.params.slice(fixedArgs.length).forEach((p, i) => {
             const id = rustIdent(p.name);
@@ -354,23 +418,8 @@ export class RustBasePrinter implements IRPrinter {
             lines.push(`        let mut ${id} = get_arg(optional_args, ${i}, ${fallback});`);
         });
         // Keep the normal resolution path for ambiguous IDs and missing metadata.
-        if (!ctx.isPrediction) {
-            switch (method.name) {
-            case 'safeSymbol':
-                lines.push('        if let Some(symbol) = self.cached_single_symbol(marketId) { return symbol; }');
-                break;
-            case 'safeCurrencyCode':
-                lines.push('        if let Some(code) = self.cached_currency_code(currencyId) { return Some(code); }');
-                break;
-            case 'safeMarket':
-                lines.push('        if let Some(id) = marketId {',
-                    '            if let Some([market]) = self.markets_by_id_typed().records_by_id(id) { return market.clone(); }',
-                    '        }');
-                break;
-            case 'filterByLimit':
-                lines.push('        if matches!(limit, Value::Int(n) if n > 0 && n >= array.len() as i64) { return array; }');
-                break;
-            }
+        if (!ctx.isPrediction && method.name === 'filterByLimit') {
+            lines.push('        if matches!(limit, Value::Int(n) if n > 0 && n >= array.len() as i64) { return array; }');
         }
         printStmts(ctx, lines, method.body, 2);
         if (retTy !== 'Void' && !endsWithReturn(method)) lines.push(`        ${ctx.base?.fallible ? 'Ok(Default::default())' : 'Default::default()'}`);

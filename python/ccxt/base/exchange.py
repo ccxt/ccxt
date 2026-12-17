@@ -724,7 +724,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -738,7 +738,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -752,7 +752,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -810,7 +810,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -820,7 +820,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -834,7 +834,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -844,7 +844,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -858,7 +858,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -868,7 +868,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -933,7 +933,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value)
         return default_value
 
@@ -944,7 +944,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value.lower()
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value).lower()
         return default_value
 
@@ -955,7 +955,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value.upper()
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value).upper()
         return default_value
 

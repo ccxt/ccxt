@@ -12,6 +12,7 @@ import {
 import { walkIR } from '../walk.js';
 import {
     assertNever,
+    isNullableType,
     unwrapNullable,
     type IRClass,
     type IRComment,
@@ -23,6 +24,43 @@ import {
     type IRStmt,
     type IRType,
 } from '../types.js';
+
+function exprCanBeNullLit(expr: IRExpr): boolean {
+    if (expr.kind === 'nullLit') {
+        return true;
+    }
+    if (expr.kind === 'paren' || expr.kind === 'cast') {
+        return exprCanBeNullLit(expr.expr);
+    }
+    if (expr.kind === 'ternary') {
+        return exprCanBeNullLit(expr.thenExpr) || exprCanBeNullLit(expr.elseExpr);
+    }
+    return false;
+}
+
+function bodyReturnsNull(stmts: readonly IRStmt[]): boolean {
+    let found = false;
+    walkIR(stmts, (node) => {
+        if (found) return false;
+        if (node.kind === 'lambda') return false;
+        if (node.kind === 'returnStmt' && (node.value === undefined || exprCanBeNullLit(node.value))) {
+            found = true;
+            return false;
+        }
+    });
+    return found;
+}
+
+const ALREADY_NULLABLE_PYTHON_TYPES = new Set([
+    'Str', 'Strings', 'Int', 'Bool', 'Num', 'NullableIndexType',
+    'Market', 'Currency', 'Fee', 'None', 'object', 'Any',
+]);
+
+const NULLABLE_PYTHON_RAW_TYPES = new Set([
+    'NullableDict', 'NullableList', 'FeeString', 'SubType',
+    'Str', 'Strings', 'Int', 'Bool', 'Num', 'NullableIndexType',
+    'Market', 'Currency', 'Fee',
+]);
 
 const HASHLIB_ALGOS = new Set(['sha1', 'sha256', 'sha384', 'sha512', 'md5']);
 
@@ -118,6 +156,7 @@ class PythonPrintContext {
     private readonly precisionConstSet: Set<string>;
     private currentClassName = '';
     private inAsyncFunction = false;
+    private canImportOptional = false;
 
     // Track symbols actually emitted so imports have 0 unused entries
     private usedHashlib = false;
@@ -126,6 +165,7 @@ class PythonPrintContext {
     private usedNumbers = false;
     private usedTime = false;
     private usedAsyncio = false;
+    private usedOptional = false;
     private usedClient = false;
     private usedPrecise = false;
     private readonly usedTypes = new Set<string>();
@@ -248,6 +288,7 @@ class PythonPrintContext {
     }
 
     printModule(includeHeader: boolean, includeImports = true): string {
+        this.canImportOptional = includeImports;
         // Print body first so imports reflect exactly what was emitted
         const bodyParts: string[] = [];
         for (const cls of this.mod.classes) {
@@ -345,6 +386,9 @@ class PythonPrintContext {
         }
         if (this.usedTime) {
             lines.push('import time');
+        }
+        if (this.usedOptional) {
+            lines.push('from typing import Optional');
         }
 
         const wsInfraList = [...this.usedWsInfra].sort();
@@ -456,14 +500,41 @@ class PythonPrintContext {
         const retClause = retHint ? ` -> ${retHint}` : '';
         const sig = `${ind}${asyncPrefix}def ${pyName}(${paramStrs.join(', ')})${retClause}:`;
 
+        let bodyStartIdx = 0;
+        let firstStmtOverride: IRStmt | undefined;
+        if (docstring === undefined && fn.body.length > 0 && fn.body[0].comments?.leading) {
+            const leading = fn.body[0].comments.leading;
+            const jsdocIdx = leading.findIndex((c) => c.kind === 'jsdoc');
+            if (jsdocIdx !== -1) {
+                docstring = leading[jsdocIdx];
+                const remaining = leading.filter((_, idx) => idx !== jsdocIdx);
+                const first = fn.body[0];
+                if (first.kind === 'commentStmt' && remaining.length === 0 && !first.comments?.trailing?.length) {
+                    bodyStartIdx = 1;
+                } else {
+                    const newComments: IRComments | undefined = (remaining.length > 0 || first.comments?.trailing?.length)
+                        ? {
+                            ...(remaining.length > 0 ? { leading: remaining } : {}),
+                            ...(first.comments?.trailing?.length ? { trailing: first.comments.trailing } : {}),
+                        }
+                        : undefined;
+                    firstStmtOverride = { ...first, comments: newComments };
+                }
+            }
+        }
+
         const prevInAsync = this.inAsyncFunction;
         this.inAsyncFunction = fn.isAsync && this.asyncMode;
         const bodyLines: string[] = [];
         if (docstring) {
             bodyLines.push(this.formatDocstring(docstring, level + 1));
         }
-        for (const stmt of fn.body) {
-            bodyLines.push(this.printStmt(stmt, level + 1));
+        for (let i = bodyStartIdx; i < fn.body.length; i++) {
+            const stmt = (i === 0 && firstStmtOverride !== undefined) ? firstStmtOverride : fn.body[i];
+            const rendered = this.printStmt(stmt, level + 1);
+            if (rendered.length > 0) {
+                bodyLines.push(rendered);
+            }
         }
         if (this.exampleMode && fn.isAsync && this.asyncMode) {
             const lastStmt = fn.body[fn.body.length - 1];
@@ -497,6 +568,25 @@ class PythonPrintContext {
         return typed;
     }
 
+    private isPythonTypeAlreadyNullable(pyType: string): boolean {
+        const trimmed = pyType.trim();
+        if (trimmed.startsWith('Optional[')) {
+            return true;
+        }
+        return trimmed.split('|').some((part) => ALREADY_NULLABLE_PYTHON_TYPES.has(part.trim()));
+    }
+
+    private makePythonNullable(pyType: string): string {
+        if (this.isPythonTypeAlreadyNullable(pyType)) {
+            return pyType;
+        }
+        if (this.canImportOptional) {
+            this.usedOptional = true;
+            return `Optional[${pyType}]`;
+        }
+        return `${pyType} | None`;
+    }
+
     private formatParamTypeHint(t: IRType, rawName?: string): string | undefined {
         if (rawName) {
             const mapped = this.mapRawTypeName(rawName);
@@ -518,6 +608,8 @@ class PythonPrintContext {
         if (unwrapped.kind === 'void' || unwrapped.kind === 'never') {
             return undefined;
         }
+        let mapped: string | undefined;
+        let rawIsNullable = false;
         if (fn.rawReturnTypeName) {
             const innerRaw = fn.rawReturnTypeName.startsWith('Promise<') && fn.rawReturnTypeName.endsWith('>')
                 ? fn.rawReturnTypeName.slice(8, -1).trim()
@@ -526,14 +618,30 @@ class PythonPrintContext {
                 return undefined;
             }
             if (innerRaw.startsWith('[')) {
-                return 'list';
-            }
-            const mapped = this.mapRawTypeName(innerRaw, true);
-            if (mapped && mapped !== 'None') {
-                return mapped;
+                mapped = 'list';
+            } else {
+                if (innerRaw.includes('|')) {
+                    const parts = innerRaw.split('|').map((s) => s.trim()).filter(Boolean);
+                    rawIsNullable = parts.some((s) => s === 'undefined' || s === 'null' || NULLABLE_PYTHON_RAW_TYPES.has(s));
+                } else {
+                    rawIsNullable = NULLABLE_PYTHON_RAW_TYPES.has(innerRaw);
+                }
+                const m = this.mapRawTypeName(innerRaw, true);
+                if (m && m !== 'None') {
+                    mapped = m;
+                }
             }
         }
-        return this.formatIRTypeHint(unwrapped);
+        if (mapped === undefined) {
+            mapped = this.formatIRTypeHint(unwrapped);
+        }
+        if (!mapped || mapped === 'None') {
+            return undefined;
+        }
+        if (rawIsNullable || isNullableType(unwrapped) || bodyReturnsNull(fn.body)) {
+            return this.makePythonNullable(mapped);
+        }
+        return mapped;
     }
 
     private recordEmittedTypeName(name: string): void {
@@ -1183,10 +1291,34 @@ class PythonPrintContext {
                 case 'sum': {
                     if (!args.length) return '0';
                     if (args.every((a) => a.type.kind === 'int' || a.type.kind === 'float')) {
+                        if (args.length === 1) {
+                            return this.printOperand(args[0], level);
+                        }
                         return `(${args.map((a) => this.printOperand(a, level)).join(' + ')})`;
                     }
-                    const items = args.map((a) => this.printExpr(a, level)).join(', ');
-                    return `sum(x for x in (${items}${args.length === 1 ? ',' : ''}) if isinstance(x, (int, float)))`;
+                    const terms: string[] = [];
+                    let canInline = true;
+                    for (const a of args) {
+                        if (a.type.kind === 'int' || a.type.kind === 'float') {
+                            terms.push(this.printOperand(a, level));
+                        } else if (a.type.kind === 'null') {
+                            terms.push('0');
+                        } else if (this.isSimpleRepeatableExpr(a)) {
+                            const v = this.printExpr(a, level);
+                            terms.push(`(${v} if isinstance(${v}, (int, float)) else 0)`);
+                        } else if (a.type.kind === 'nullable' && a.type.inner.kind === 'int') {
+                            terms.push(`(${this.printOperand(a, level)} or 0)`);
+                        } else {
+                            canInline = false;
+                            break;
+                        }
+                    }
+                    if (canInline) {
+                        return terms.length === 1 ? terms[0] : `(${terms.join(' + ')})`;
+                    }
+                    const printed = args.map((a) => this.printExpr(a, level));
+                    const tuple = printed.length === 1 ? `${printed[0]},` : printed.join(', ');
+                    return `sum(x for x in (${tuple}) if isinstance(x, (int, float)))`;
                 }
                 }
             }
@@ -1304,6 +1436,30 @@ class PythonPrintContext {
 
         default:
             return assertNever(expr, 'PythonPrinter.printExpr');
+        }
+    }
+
+    private isSimpleRepeatableExpr(expr: IRExpr): boolean {
+        switch (expr.kind) {
+        case 'strLit':
+        case 'intLit':
+        case 'floatLit':
+        case 'boolLit':
+        case 'nullLit':
+        case 'varRef':
+        case 'thisRef':
+            return true;
+        case 'propGet':
+            return this.isSimpleRepeatableExpr(expr.target);
+        case 'dictGet':
+            return this.isSimpleRepeatableExpr(expr.target) && this.isSimpleRepeatableExpr(expr.key);
+        case 'arrGet':
+            return this.isSimpleRepeatableExpr(expr.target) && this.isSimpleRepeatableExpr(expr.index);
+        case 'paren':
+        case 'cast':
+            return this.isSimpleRepeatableExpr(expr.expr);
+        default:
+            return false;
         }
     }
 
