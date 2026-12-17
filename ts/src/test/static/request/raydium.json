@@ -251,7 +251,7 @@
             {
                 "description": "fetchConvertQuote RAY to USDT",
                 "method": "fetchConvertQuote",
-                "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0",
+                "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0&referrerBps=10",
                 "input": [
                     "RAY",
                     "USDT",
@@ -269,6 +269,34 @@
                     1,
                     {
                         "tradeType": "base-out"
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "fetchConvertQuote RAY to USDT opt out",
+                "method": "fetchConvertQuote",
+                "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0",
+                "input": [
+                    "RAY",
+                    "USDT",
+                    1,
+                    {
+                        "builderFee": false
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "fetchConvertQuote RAY to USDT custom fee",
+                "method": "fetchConvertQuote",
+                "url": "https://transaction-v1.raydium.io/compute/swap-base-in?inputMint=4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R&outputMint=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&amount=1000000&slippageBps=50&txVersion=V0&referrerBps=25",
+                "input": [
+                    "RAY",
+                    "USDT",
+                    1,
+                    {
+                        "referrerBps": 25
                     }
                 ],
                 "output": null
@@ -579,6 +607,67 @@
                     },
                     "txVersion": "V0",
                     "computeUnitPriceMicroLamports": "0"
+                }
+            },
+            {
+                "description": "buildConversionTransaction default referral wallet",
+                "method": "buildConversionTransaction",
+                "url": "https://transaction-v1.raydium.io/transaction/swap-base-in",
+                "input": [
+                    {
+                        "swapResponse": {
+                            "id": "quote",
+                            "data": {
+                                "swapType": "BaseIn",
+                                "referrerAmount": "1000"
+                            }
+                        },
+                        "wallet": "7G2tGKyoRzH6nsub3f6VZdSgaY2AVjPS3ciwP8Npm1d2"
+                    }
+                ],
+                "output": {
+                    "swapResponse": {
+                        "id": "quote",
+                        "data": {
+                            "swapType": "BaseIn",
+                            "referrerAmount": "1000"
+                        }
+                    },
+                    "wallet": "7G2tGKyoRzH6nsub3f6VZdSgaY2AVjPS3ciwP8Npm1d2",
+                    "txVersion": "V0",
+                    "computeUnitPriceMicroLamports": "0",
+                    "referrerWallet": "GW5c84AyML7vjxwztpM4EeXfc2UaHFkomFgcVLdVqw7A"
+                }
+            },
+            {
+                "description": "buildConversionTransaction explicit referral wallet",
+                "method": "buildConversionTransaction",
+                "url": "https://transaction-v1.raydium.io/transaction/swap-base-in",
+                "input": [
+                    {
+                        "swapResponse": {
+                            "id": "quote",
+                            "data": {
+                                "swapType": "BaseIn",
+                                "referrerAmount": "1000"
+                            }
+                        },
+                        "wallet": "7G2tGKyoRzH6nsub3f6VZdSgaY2AVjPS3ciwP8Npm1d2",
+                        "referrerWallet": "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG"
+                    }
+                ],
+                "output": {
+                    "swapResponse": {
+                        "id": "quote",
+                        "data": {
+                            "swapType": "BaseIn",
+                            "referrerAmount": "1000"
+                        }
+                    },
+                    "wallet": "7G2tGKyoRzH6nsub3f6VZdSgaY2AVjPS3ciwP8Npm1d2",
+                    "txVersion": "V0",
+                    "computeUnitPriceMicroLamports": "0",
+                    "referrerWallet": "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG"
                 }
             }
         ],

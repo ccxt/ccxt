@@ -239,9 +239,11 @@ Order cancelled = exchange.cancelOrder("orderId123", "BTC/USDT");
 List<Order> cancelled = exchange.cancelAllOrdersAsync("BTC/USDT", null).join(); // no typed sync overload
 ```
 
-## Jupiter conversion quotes
+## Jupiter and Raydium conversion quotes
 
 Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
+Raydium requests a 10 basis point (0.10%) referral fee on exact-input swaps. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Raydium requires referral authority. Check `referrerAmount` in the quote before assuming a fee applies. For positive amounts, the transaction builder uses `options.builder` unless you pass `params.referrerWallet`.
 
 ## Exchange-Specific (Implicit) API
 

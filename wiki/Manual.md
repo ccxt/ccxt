@@ -8395,6 +8395,8 @@ Returns
 The `fetchConvertQuote` method can be used to retrieve a quote that can be used for a conversion trade.
 
 Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
+Raydium requests a 10 basis point (0.10%) referral fee on exact-input swaps. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Raydium requires referral authority. Check `referrerAmount` in the quote before assuming a fee applies. For positive amounts, the transaction builder uses `options.builder` unless you pass `params.referrerWallet`.
 The quote usually needs to be used within a certain timeframe specified by the exchange for the convert trade to execute successfully.
 
 ```javascript
