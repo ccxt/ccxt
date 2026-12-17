@@ -26,7 +26,7 @@ public partial class kalshi : PredictionExchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> queries = this.parseSearchQueries(parameters);
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         // kalshi's public markets endpoint has no free-text search, so a query would otherwise
         // force a client-side scan of every open market (thousands, paged 1000 at a time, which
         // hangs). Resolve the query against the events endpoint instead — it is bounded by
@@ -36,7 +36,7 @@ public partial class kalshi : PredictionExchange
         {
             Dictionary<string, object> eventParams = this.omit(parameters, new List<object>() { "limit" });
             List<ccxt.PredictionEvent> events = await this.FetchEvents(eventParams);
-            Int64 eventsLength = (events).Count;
+            Int64 eventsLength = ((events)?.Count ?? 0);
             List<object> queryMarkets = new List<object>();
             for (int ei = 0; ei < ((int)eventsLength); ei++)
             {
@@ -83,7 +83,7 @@ public partial class kalshi : PredictionExchange
                 List<object> parsed = this.parseBinaryMarketToOutcomes(raw);
                 string eventTicker = this.safeString(raw, "event_ticker");
                 string eventTitle = this.safeString(raw, "title", eventTicker);
-                for (int j = 0; j < (parsed).Count; j++)
+                for (int j = 0; j < ((parsed)?.Count ?? 0); j++)
                 {
                     IDictionary<string, object> m = ((IDictionary<string, object>)parsed[j]);
                     flatMarkets.Add(m);
@@ -235,7 +235,7 @@ public partial class kalshi : PredictionExchange
     {
         List<object> tickers = new List<object>();
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        Int64 outcomeSymbolsLength = (outcomeSymbols).Count;
+        Int64 outcomeSymbolsLength = ((outcomeSymbols)?.Count ?? 0);
         for (int i = 0; i < ((int)outcomeSymbolsLength); i++)
         {
             string outcomeSymbol = ((string)outcomeSymbols[i]);
@@ -267,7 +267,7 @@ public partial class kalshi : PredictionExchange
         for (int ti = 0; ti < ((int)tickersLength); ti++)
         {
             chunk.Add(tickers[ti]);
-            Int64 chunkLength = (chunk).Count;
+            Int64 chunkLength = ((chunk)?.Count ?? 0);
             if ((((chunkLength < chunkSize)) && ((ti < lastTickerIndex))))
             {
                 continue;
@@ -760,7 +760,7 @@ public partial class kalshi : PredictionExchange
         // group requested outcomes by their market ticker, yes and no outcomes share one market
         Dictionary<string, object> outcomesByTicker = new Dictionary<string, object>() {};
         List<object> tickers = new List<object>();
-        for (int i = 0; i < (outcomes).Count; i++)
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
             string ticker = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "ticker");
@@ -787,7 +787,7 @@ public partial class kalshi : PredictionExchange
         for (int ti = 0; ti < ((int)tickersLength); ti++)
         {
             chunk.Add(tickers[ti]);
-            Int64 chunkLength = (chunk).Count;
+            Int64 chunkLength = ((chunk)?.Count ?? 0);
             if ((((chunkLength < chunkSize)) && ((ti < lastTickerIndex))))
             {
                 continue;
@@ -805,7 +805,7 @@ public partial class kalshi : PredictionExchange
                     continue;
                 }
                 IList<object> grouped = ((IList<object>)(outcomesByTicker != null && marketTicker != null && outcomesByTicker.ContainsKey(marketTicker) ? outcomesByTicker[marketTicker] : null));
-                for (int j = 0; j < (grouped).Count; j++)
+                for (int j = 0; j < ((grouped)?.Count ?? 0); j++)
                 {
                     Dictionary<string, object> ticker = this.parsePredictionTicker(raw, this.safeDict(grouped, j));
                     string symbolKey = this.safeString(ticker, "outcome");
@@ -934,8 +934,7 @@ public partial class kalshi : PredictionExchange
         {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            Dictionary<string, object> timeframes = this.extend(new Dictionary<string, object>() {}, this.timeframes);
-            List<object> tfKeys = new List<object>(timeframes.Keys);
+            List<object> tfKeys = new List<object>(this.timeframes.Keys);
             string supported = String.Join(", ", tfKeys);
             throw new BadRequest((((((this.id + " fetchOHLCV() does not support the ") + timeframe) + " timeframe (supported: ") + supported) + ")"));
         }
@@ -1337,7 +1336,7 @@ public partial class kalshi : PredictionExchange
         Int64? outcomesLength = 0L;
         if ((outcomes != null))
         {
-            outcomesLength = (outcomes).Count;
+            outcomesLength = ((outcomes)?.Count ?? 0);
         }
         if ((outcomesLength > 0L))
         {
@@ -1359,7 +1358,7 @@ public partial class kalshi : PredictionExchange
         {
             throw new ExchangeError((this.id + " fetchPositions() missing outcomes"));
         }
-        for (int i = 0; i < (outcomes).Count; i++)
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
             IDictionary<string, object> outcomeInfo = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
@@ -1370,7 +1369,7 @@ public partial class kalshi : PredictionExchange
             }
         }
         List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>();
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             ccxt.PredictionPosition position = parsed[i];
             IDictionary<string, object> positionInfo = (position.info ?? new Dictionary<string, object>() {});
@@ -1607,7 +1606,7 @@ public partial class kalshi : PredictionExchange
         // both executed and canceled, so fetch every order and keep the non-open ones client-side
         List<ccxt.PredictionOrder> orders = await this.FetchOrders(outcome, null, null, parameters);
         List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             ccxt.PredictionOrder order = orders[i];
             string status = (order.status is { Length: > 0 } _text4 ? _text4 : null);
@@ -1973,7 +1972,7 @@ public partial class kalshi : PredictionExchange
         {
             throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "query", "queries" });
         Int64? userLimit = this.safeInteger(paramsOmitted, "limit");
         // bound how many events are actually FETCHED (not just returned) so a broad scope like
@@ -2012,7 +2011,7 @@ public partial class kalshi : PredictionExchange
         {
             // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
             List<object> matches = new List<object>(await this.FetchEventsByQuery(queries, fetchCap, rest));
-            for (int i = 0; i < (matches).Count; i++)
+            for (int i = 0; i < ((matches)?.Count ?? 0); i++)
             {
                 rawEvents.Add(matches[i]);
             }
@@ -2027,13 +2026,13 @@ public partial class kalshi : PredictionExchange
         {
             // tags / category / series_ticker resolve to a set of series; fetch their events, capped
             List<object> seriesTickers = await this.resolveEventSeriesTickers(paramsOmitted);
-            Int64 seriesTickersLength = (seriesTickers).Count;
+            Int64 seriesTickersLength = ((seriesTickers)?.Count ?? 0);
             if ((seriesTickersLength == 0L))
             {
                 this.requireEventQuery(paramsOmitted);
             }
             List<object> seriesEvents = new List<object>(await this.FetchSeriesEvents(seriesTickers, status, fetchCap, rest));
-            for (int i = 0; i < (seriesEvents).Count; i++)
+            for (int i = 0; i < ((seriesEvents)?.Count ?? 0); i++)
             {
                 rawEvents.Add(seriesEvents[i]);
             }
@@ -2046,7 +2045,7 @@ public partial class kalshi : PredictionExchange
             result.Add(parsedEvent);
             // register the parsed markets so populateOutcomes can index their outcomes
             IList<object> parsedMarkets = ((IList<object>)(parsedEvent != null && parsedEvent.ContainsKey("markets") ? parsedEvent["markets"] : null));
-            Int64 parsedMarketsLength = (parsedMarkets).Count;
+            Int64 parsedMarketsLength = ((parsedMarkets)?.Count ?? 0);
             for (int mi = 0; mi < ((int)parsedMarketsLength); mi++)
             {
                 string marketKey = this.safeString(parsedMarkets[mi], "market");
@@ -2081,7 +2080,7 @@ public partial class kalshi : PredictionExchange
         // free-text query -> kalshi's series search endpoint (elections web host, ranked server-side)
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<object> eventTickers = new List<object>();
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         for (int qi = 0; qi < ((int)queriesLength); qi++)
         {
             Dictionary<string, object> searchResponse = await this.electionsPublicGetSearchSeries(new Dictionary<string, object>() { { "query", queries[qi] }, { "order_by", "querymatch" }, { "page_size", pageSize } });
@@ -2174,7 +2173,7 @@ public partial class kalshi : PredictionExchange
         {
             Dictionary<string, object> seriesResponse = await this.kalshiPublicGetSeries(new Dictionary<string, object>() { { "tags", tags[ti] } });
             List<object> seriesList = this.safeList(seriesResponse, "series", new List<object>() {});
-            Int64 seriesListLength = (seriesList).Count;
+            Int64 seriesListLength = ((seriesList)?.Count ?? 0);
             for (int si = 0; si < ((int)seriesListLength); si++)
             {
                 string st = this.safeString(seriesList[si], "ticker");
@@ -2189,7 +2188,7 @@ public partial class kalshi : PredictionExchange
         {
             Dictionary<string, object> seriesResponse = await this.kalshiPublicGetSeries(new Dictionary<string, object>() { { "category", category } });
             List<object> seriesList = this.safeList(seriesResponse, "series", new List<object>() {});
-            Int64 seriesListLength = (seriesList).Count;
+            Int64 seriesListLength = ((seriesList)?.Count ?? 0);
             for (int si = 0; si < ((int)seriesListLength); si++)
             {
                 string st = this.safeString(seriesList[si], "ticker");
@@ -2242,7 +2241,7 @@ public partial class kalshi : PredictionExchange
     {
         rest ??= new Dictionary<string, object>();
         List<object> rawEvents = new List<object>();
-        Int64 seriesTickersLength = (seriesTickers).Count;
+        Int64 seriesTickersLength = ((seriesTickers)?.Count ?? 0);
         Int64? pageLimit = this.safeInteger(this.options, "defaultFetchEventsLimit", 200);
         Int64? maxPages = this.safeInteger(this.options, "maxEventPagesPerSeries", 20);
         bool hasLimit = ((limit != null));
@@ -2258,7 +2257,7 @@ public partial class kalshi : PredictionExchange
             string cursor = null;
             for (int page = 0; page < ((int)(maxPages ?? 0L)); page++)
             {
-                double? reqLimit = ((double?)pageLimit);
+                Int64? reqLimit = pageLimit;
                 if (hasLimit)
                 {
                     Int64 collectedSoFar = (rawEvents).Count;
@@ -2267,7 +2266,7 @@ public partial class kalshi : PredictionExchange
                     {
                         reqLimit = remaining;
                     }
-                    if ((reqLimit <= 0.0))
+                    if ((reqLimit <= 0L))
                     {
                         break;
                     }

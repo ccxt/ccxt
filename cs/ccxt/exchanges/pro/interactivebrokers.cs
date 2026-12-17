@@ -199,7 +199,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
     public async virtual Task<bool> ibkrUnsubscribe(WebSocketClient client, IList<object> subHashes, string request, IDictionary<string, object> subscription = null)
     {
         subscription ??= new Dictionary<string, object>();
-        for (int i = 0; i < (subHashes).Count; i++)
+        for (int i = 0; i < ((subHashes)?.Count ?? 0); i++)
         {
             string subHash = this.safeString(subHashes, i, "");
             string unsubHash = ("unsubscribe::" + subHash);
@@ -335,7 +335,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             messageHashes.Add(((topic + "::") + ((string)marketSymbols[i])));
         }
@@ -346,7 +346,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         {
             futures.Add(client.reusableFuture(messageHashes[i]));
         }
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)marketSymbols[i]));
             (string?, IDictionary<string, object>) _tuple4 = this.ibkrMarketDataRequest(this.safeString(market, "id", ""), parameters);
@@ -406,14 +406,14 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
         List<object> subHashes = new List<object>();
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             subHashes.Add(((topic + "::") + ((string)marketSymbols[i])));
         }
         string cacheTopic = ((((topic == "bidask"))) ? "bidsasks" : "ticker");
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", cacheTopic }, { "symbols", marketSymbols } };
         await this.ibkrUnsubscribe(client, subHashes, null, subscription);
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)marketSymbols[i]));
             await this.ibkrUnsubscribeMarketData(client, ((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -654,7 +654,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             }
         }
         // the live candles built from smd before the history arrived are kept only when they are newer than the history
-        for (int i = 0; i < (stored).Count; i++)
+        for (int i = 0; i < ((stored)?.Count ?? 0); i++)
         {
             IList<object> candle = this.safeList(stored, i);
             Int64? candleTimestamp = this.safeInteger(candle, 0, 0);
@@ -667,7 +667,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         Int64? ohlcvLimit = this.safeInteger(this.options, "OHLCVLimit", 1000);
         ccxt.pro.ArrayCacheByTimestamp cache = new ccxt.pro.ArrayCacheByTimestamp(ohlcvLimit);
         ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : null)[timeframe] = cache;
-        for (int i = 0; i < (sorted).Count; i++)
+        for (int i = 0; i < ((sorted)?.Count ?? 0); i++)
         {
             cache.append(sorted[i]);
         }
@@ -775,8 +775,8 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key27 && ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)?.TryGetValue(_key27, out var _item26) == true && _item26 is ccxt.pro.ArrayCacheByTimestamp _found28 ? _found28 : null);
             Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
             Int64 candleTimestamp = (this.parseToInt((((double)(timestamp ?? 0L)) / ((double)duration))) * duration);
-            IList<object> candles = stored;
-            Int64 length = (candles).Count;
+            ccxt.pro.ArrayCacheByTimestamp candles = stored;
+            Int64 length = ((candles)?.Count ?? 0);
             if ((length > 0L))
             {
                 List<object> candle = this.safeList(candles, (length - 1L));
@@ -1046,7 +1046,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             if ((fetchOrdersSnapshot == true))
             {
                 List<object> snapshot = await this.fetchLiveOrdersRaw();
-                for (int i = 0; i < (snapshot).Count; i++)
+                for (int i = 0; i < ((snapshot)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> rawOrder = ((IDictionary<string, object>)snapshot[i]);
                     string orderId = this.safeString(rawOrder, "orderId");

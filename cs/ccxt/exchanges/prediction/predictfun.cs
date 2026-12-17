@@ -30,7 +30,7 @@ public partial class predictfun : PredictionExchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.PredictionEvent> events = await this.FetchEvents(parameters);
-        Int64 eventsLength = (events).Count;
+        Int64 eventsLength = ((events)?.Count ?? 0);
         List<object> markets = new List<object>();
         for (int ei = 0; ei < ((int)eventsLength); ei++)
         {
@@ -94,7 +94,7 @@ public partial class predictfun : PredictionExchange
             this.requireEventQuery(parameters);
         }
         List<object> queries = this.parseSearchQueries(parameters);
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         Dictionary<string, object> paramsValue = this.omit(parameters, new List<object>() { "query", "queries" });
         // keys dropped before the client-side pass; the categories listing also drops its limit
         List<object> postOmitKeys = new List<object>() { "tags" };
@@ -123,7 +123,7 @@ public partial class predictfun : PredictionExchange
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
             List<object> matches = await this.fetchRawTopicsByQueries(queries, paramsValue);
-            for (int i = 0; i < (matches).Count; i++)
+            for (int i = 0; i < ((matches)?.Count ?? 0); i++)
             {
                 rawTopics.Add(matches[i]);
             }
@@ -314,7 +314,7 @@ public partial class predictfun : PredictionExchange
             //
             List<object> data = this.safeList(rawTopicsResponse, "data", new List<object>() {});
             rawTopics = this.arrayConcat(rawTopics, data);
-            Int64? topicsLength = (rawTopics).Count;
+            Int64? topicsLength = ((rawTopics)?.Count ?? 0);
             while ((topicsLength < fetchCap))
             {
                 string nextPageToken = this.safeString(rawTopicsResponse, "cursor");
@@ -326,14 +326,14 @@ public partial class predictfun : PredictionExchange
                 rawTopicsResponse = await this.predictfunGetV1Categories(extendedRequest);
                 data = this.safeList(rawTopicsResponse, "data", new List<object>() {});
                 rawTopics = this.arrayConcat(rawTopics, data);
-                topicsLength = (rawTopics).Count;
+                topicsLength = ((rawTopics)?.Count ?? 0);
             }
             if ((topicsLength > fetchCap))
             {
                 rawTopics = this.arraySlice(rawTopics, 0, fetchCap);
             }
         }
-        Int64 rawTopicsLength = (rawTopics).Count;
+        Int64 rawTopicsLength = ((rawTopics)?.Count ?? 0);
         List<object> result = new List<object>();
         for (int i = 0; i < ((int)rawTopicsLength); i++)
         {
@@ -398,7 +398,7 @@ public partial class predictfun : PredictionExchange
         }
         // marketVariant/tags/sort are categories-listing filters the search endpoint does not accept
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "query", "queries", "limit", "sort", "searchIn", "status", "eventId", "slug", "tags", "marketVariant" });
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         List<object> result = new List<object>();
         // the venue answers every term separately and the same category comes back for each term
         // that matches it - emit it once, otherwise applyEventFetchParams (), which slices to the
@@ -752,7 +752,7 @@ public partial class predictfun : PredictionExchange
         string prevCh = "";
         // a comma after a digit waits for the next char: it is dropped only when that one is a digit too
         bool? pendingComma = false;
-        for (int i = 0; i < (chars).Count; i++)
+        for (int i = 0; i < ((chars)?.Count ?? 0); i++)
         {
             string ch = ((string)chars[i]);
             bool isDigit = (((digits).IndexOf(ch) >= 0L));
@@ -1777,7 +1777,7 @@ public partial class predictfun : PredictionExchange
             await this.loadOutcomes(outcomes);
             wantedOutcomes = outcomes;
         }
-        Int64 outcomesLength = (wantedOutcomes).Count;
+        Int64 outcomesLength = ((wantedOutcomes)?.Count ?? 0);
         Dictionary<string, object> response = await this.requestPositions(parameters);
         //
         //     {
@@ -1817,7 +1817,7 @@ public partial class predictfun : PredictionExchange
             wanted[wantedId] = true;
         }
         List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>();
-        Int64 parsedLength = (parsed).Count;
+        Int64 parsedLength = ((parsed)?.Count ?? 0);
         for (int i = 0; i < ((int)parsedLength); i++)
         {
             ccxt.PredictionPosition position = parsed[i];
@@ -1970,7 +1970,7 @@ public partial class predictfun : PredictionExchange
             await this.loadOutcome(outcome);
             outcomeObj = this.outcome(outcome);
         }
-        Int64 idsLength = (ids).Count;
+        Int64 idsLength = ((ids)?.Count ?? 0);
         if ((idsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires at least one order hash"));
@@ -2637,7 +2637,7 @@ public partial class predictfun : PredictionExchange
         }
         string topic = ("predictOrderbook/" + marketId);
         List<object> outcomes = this.outcomesByMarketId(marketId);
-        Int64 outcomesLength = (outcomes).Count;
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
         List<object> handles = new List<object>();
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
@@ -2673,7 +2673,7 @@ public partial class predictfun : PredictionExchange
     public virtual List<object> orderBookMessageHashes(string marketId)
     {
         List<object> outcomes = this.outcomesByMarketId(marketId);
-        Int64 outcomesLength = (outcomes).Count;
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
         List<object> hashes = new List<object>();
         for (int i = 0; i < ((int)outcomesLength); i++)
         {
@@ -2720,7 +2720,7 @@ public partial class predictfun : PredictionExchange
             // rejected and, with the subscription gone below, never retried or torn down either
             messageHashes = this.walletEventMessageHashes(client);
         }
-        Int64 messageHashesLength = (messageHashes).Count;
+        Int64 messageHashesLength = ((messageHashes)?.Count ?? 0);
         if ((messageHashesLength == 0L))
         {
             // the reply names a request this connection does not know, so the failure cannot be
@@ -2752,7 +2752,7 @@ public partial class predictfun : PredictionExchange
         bool isWalletTopic = ((this.safeString(subscription, "topic") == "walletEvents"));
         if ((messageHashes != null))
         {
-            for (int i = 0; i < (messageHashes).Count; i++)
+            for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
             {
                 this.cleanUnsubscription(client, this.safeString(subMessageHashes, i), messageHashes[i], isWalletTopic);
             }
@@ -2959,7 +2959,7 @@ public partial class predictfun : PredictionExchange
         // whatever is already live on this connection plus the hash watch () is about to register
         List<object> hashes = new List<object>() { "orders", "myTrades" };
         List<object> futures = this.findMessageHashes(client, "");
-        Int64 futuresLength = (futures).Count;
+        Int64 futuresLength = ((futures)?.Count ?? 0);
         for (int i = 0; i < ((int)futuresLength); i++)
         {
             string future = ((string)futures[i]);
@@ -3167,7 +3167,7 @@ public partial class predictfun : PredictionExchange
             noBids.Add(new List<object>() { this.parseNumber(Precise.stringSub("1", askPrice)), askSize });
         }
         List<object> outcomes = this.outcomesByMarketId(marketId);
-        Int64 outcomesLength = (outcomes).Count;
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
         for (int i = 0; i < ((int)outcomesLength); i++)
         {
             IDictionary<string, object> outcomeObj = this.safeDict(outcomes, i);
@@ -3324,7 +3324,7 @@ public partial class predictfun : PredictionExchange
         string marketId = this.safeString(details, "marketId");
         Int64? outcomeIndex = this.safeInteger(details, "outcomeIndex");
         List<object> outcomes = this.outcomesByMarketId(marketId);
-        Int64 outcomesLength = (outcomes).Count;
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
         for (int i = 0; i < ((int)outcomesLength); i++)
         {
             IDictionary<string, object> candidate = ((IDictionary<string, object>)outcomes[i]);

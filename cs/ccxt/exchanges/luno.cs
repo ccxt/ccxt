@@ -49,7 +49,7 @@ public partial class luno : Exchange
             string id = this.safeString(this.safeDict(chains, 0), "native_currency");
             string code = this.safeCurrencyCode(id);
             Dictionary<string, object> networks = new Dictionary<string, object>() {};
-            for (int j = 0; j < (chains).Count; j++)
+            for (int j = 0; j < ((chains)?.Count ?? 0); j++)
             {
                 IDictionary<string, object> networkEntry = this.safeDict(chains, j);
                 string networkId = this.safeString(networkEntry, "name");

@@ -59,7 +59,7 @@ public partial class okx : ccxt.okx
         {
             throw new ArgumentsRequired((this.id + " subscribeMultiple() symbols is required"));
         }
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             if ((symbolsNormalized == null))
             {
@@ -132,7 +132,7 @@ public partial class okx : ccxt.okx
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -145,7 +145,7 @@ public partial class okx : ccxt.okx
         string channel = this.handleOptionStringAndParams(parameters, "watchTrades", "channel", "trades").Item1;
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((channel + ":") + symbol));
@@ -192,7 +192,7 @@ public partial class okx : ccxt.okx
         string channel = this.handleOptionStringAndParams(parameters, "watchTrades", "channel", "trades").Item1;
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((("unsubscribe:" + channel) + ":") + symbol));
@@ -327,7 +327,7 @@ public partial class okx : ccxt.okx
         string channel = "funding-rate";
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((channel + ":") + symbol));
@@ -549,7 +549,7 @@ public partial class okx : ccxt.okx
         string channel = this.handleOptionStringAndParams(parameters, "watchMarkPrices", "channel", "mark-price").Item1;
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("unsubscribe:mark-price:" + symbol));
@@ -583,7 +583,7 @@ public partial class okx : ccxt.okx
         string channel = this.handleOptionStringAndParams(parameters, "watchTickers", "channel", "tickers").Item1;
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("unsubscribe:ticker:" + symbol));
@@ -675,7 +675,7 @@ public partial class okx : ccxt.okx
         string url = this.getUrl(channel, "public");
         List<object> messageHashes = new List<object>();
         List<object> args = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string marketId = this.marketId(((string)symbolsNormalized[i]));
             Dictionary<string, object> arg = new Dictionary<string, object>() { { "channel", channel }, { "instId", marketId } };
@@ -804,7 +804,7 @@ public partial class okx : ccxt.okx
         List<object> messageHashes = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(((messageHash + "::") + symbol));
@@ -919,7 +919,7 @@ public partial class okx : ccxt.okx
         List<object> messageHashes = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(((messageHash + "::") + symbol));
@@ -1130,7 +1130,7 @@ public partial class okx : ccxt.okx
     public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"));
@@ -1141,7 +1141,7 @@ public partial class okx : ccxt.okx
         }
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             string sym = this.safeString(symbolsAndTimeframes[i], 0, "");
             string tf = this.safeString(symbolsAndTimeframes[i], 1, "");
@@ -1179,7 +1179,7 @@ public partial class okx : ccxt.okx
     public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"));
@@ -1190,7 +1190,7 @@ public partial class okx : ccxt.okx
         }
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             string sym = this.safeString(symbolsAndTimeframes[i], 0, "");
             string tf = this.safeString(symbolsAndTimeframes[i], 1, "");
@@ -1339,7 +1339,7 @@ public partial class okx : ccxt.okx
         }
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((depth + ":") + symbol));
@@ -1415,7 +1415,7 @@ public partial class okx : ccxt.okx
         List<object> topics = new List<object>();
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             subMessageHashes.Add(((depth + ":") + symbol));
@@ -1463,7 +1463,7 @@ public partial class okx : ccxt.okx
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -2227,7 +2227,7 @@ public partial class okx : ccxt.okx
             ccxt.pro.ArrayCache stored = ((((channel == "orders-algo"))) ? ((ccxt.pro.ArrayCache)this.triggerOrders) : this.orders);
             List<object> marketIds = new List<object>();
             List<ccxt.Order> parsed = this.parseOrders(orders);
-            for (int i = 0; i < (parsed).Count; i++)
+            for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
             {
                 ccxt.Order order = parsed[i];
                 stored.append(ccxt.BaseExchange.FromOrder(order));
@@ -2542,7 +2542,7 @@ public partial class okx : ccxt.okx
     public async override Task<List<ccxt.Order>> CancelOrdersWs(IList<object> ids, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 idsLength = (ids).Count;
+        Int64 idsLength = ((ids)?.Count ?? 0);
         if ((idsLength > 20L))
         {
             throw new BadRequest((this.id + " cancelOrdersWs() accepts up to 20 ids at a time"));

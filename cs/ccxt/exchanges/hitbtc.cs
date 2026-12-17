@@ -303,7 +303,7 @@ public partial class hitbtc : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i);
             string currencyId = this.safeString(entry, "currency");
@@ -1024,7 +1024,7 @@ public partial class hitbtc : Exchange
         //     ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             Dictionary<string, object> fee = this.parseTradingFee(this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i, new Dictionary<string, object>() {})));
             string symbol = this.safeString(fee, "symbol");
@@ -1203,7 +1203,7 @@ public partial class hitbtc : Exchange
         List<object> response = await this.fetchOrderHistoryByType(marketType, query);
         List<ccxt.Order> parsed = this.parseOrders(response, market, since, limit);
         List<object> result = new List<object>();
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             string status = ((parsed[i]).status is { Length: > 0 } _text8 ? _text8 : null);
             if ((((status == "closed")) || ((status == "canceled"))))
@@ -1810,7 +1810,7 @@ public partial class hitbtc : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
@@ -2041,7 +2041,7 @@ public partial class hitbtc : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 market = this.market(this.safeString(symbolsNormalized, 0));
@@ -2239,7 +2239,7 @@ public partial class hitbtc : Exchange
         //     ]
         //
         List<ccxt.Position> result = new List<ccxt.Position>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             Dictionary<string, object> position = this.parsePosition(this.safeDict(response, i, new Dictionary<string, object>() {}));
             result.Add(new ccxt.Position(position));

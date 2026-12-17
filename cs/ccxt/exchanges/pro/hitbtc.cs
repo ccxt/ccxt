@@ -69,7 +69,7 @@ public partial class hitbtc : ccxt.hitbtc
         List<object> messageHashes = new List<object>();
         if (((symbolsNormalized != null) && resolvedPerSymbol))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbolId = ((string)symbolsNormalized[i]);
                 messageHashes.Add(((messageHashPrefix + "::") + symbolId));
@@ -103,7 +103,7 @@ public partial class hitbtc : ccxt.hitbtc
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("public", out var _item6) == true ? _item6 : null));
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string subMessageHash = ((messageHashPrefix + "::") + ((string)symbols[i]));
             subMessageHashes.Add(subMessageHash);
@@ -359,7 +359,7 @@ public partial class hitbtc : ccxt.hitbtc
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string marketId = this.marketId(((string)symbolsNormalized[i]));
                 if ((marketId != null))
@@ -683,7 +683,7 @@ public partial class hitbtc : ccxt.hitbtc
             }
             ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
             IList<object> trades = this.parseWsTrades(this.safeList(data, marketId, new List<object>() {}), market);
-            for (int j = 0; j < (trades).Count; j++)
+            for (int j = 0; j < ((trades)?.Count ?? 0); j++)
             {
                 stored.append(trades[j]);
             }
@@ -698,7 +698,7 @@ public partial class hitbtc : ccxt.hitbtc
         parameters ??= new Dictionary<string, object>();
         IList<object> tradesArray = trades;
         List<object> result = new List<object>();
-        for (int i = 0; i < (tradesArray).Count; i++)
+        for (int i = 0; i < ((tradesArray)?.Count ?? 0); i++)
         {
             Dictionary<string, object> trade = this.extend(ccxt.BaseExchange.FromTrade(this.parseWsTrade(tradesArray[i], market)), parameters);
             result.Add(trade);
@@ -1409,7 +1409,7 @@ public partial class hitbtc : ccxt.hitbtc
         else
         {
             List<object> parsedOrders = new List<object>();
-            Int64 rowsLength = (rows).Count;
+            Int64 rowsLength = ((rows)?.Count ?? 0);
             for (int i = 0; i < ((int)rowsLength); i++)
             {
                 ccxt.Order parsedOrder = this.parseWsOrder(this.safeDict(rows, i, new Dictionary<string, object>() {}));
@@ -1470,7 +1470,7 @@ public partial class hitbtc : ccxt.hitbtc
             {
                 // to do improve this, not very reliable right now
                 IDictionary<string, object> first = this.safeDict(rows, 0, new Dictionary<string, object>() {});
-                Int64 arrayLength = (rows).Count;
+                Int64 arrayLength = ((rows)?.Count ?? 0);
                 if ((((arrayLength == 0L)) || ((first != null && first.ContainsKey("client_order_id")))))
                 {
                     this.handleOrderRequest(client, ((Dictionary<string, object>)message));

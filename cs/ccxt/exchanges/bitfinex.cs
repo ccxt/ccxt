@@ -276,7 +276,7 @@ public partial class bitfinex : Exchange
     public virtual Dictionary<string, object> parseCurrenciesCustom(IList<object> ids, IDictionary<string, object> indexed, IDictionary<string, object> indexedNetworks)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             string id = this.safeString(ids, i, "");
             if ((id).EndsWith("F0"))
@@ -362,7 +362,7 @@ public partial class bitfinex : Exchange
         List<object> response = await this.privatePostAuthRWallets(query);
         List<object> balances = response;
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (balances).Count; i++)
+        for (int i = 0; i < ((balances)?.Count ?? 0); i++)
         {
             List<object> balance = this.safeList(balances, i);
             Dictionary<string, object> account = this.account();
@@ -588,7 +588,7 @@ public partial class bitfinex : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "timestamp", null }, { "datetime", null }, { "nonce", null } };
         Int64 priceIndex = ((isL3) ? 1L : 0L);
         List<object> orders = orderbook;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IList<object> order = ((IList<object>)orders[i]);
             double? price = this.safeNumber(order, priceIndex);
@@ -651,7 +651,7 @@ public partial class bitfinex : Exchange
         //            FRR_AMOUNT_AVAILABLE
         //     ]
         //
-        Int64 length = (ticker).Count;
+        Int64 length = ((ticker)?.Count ?? 0);
         // the list shapes (fetchTickers) carry the market id in slot 0, the singular
         // shapes (fetchTicker) do not. safeNumber is not a portable discriminator here:
         // in PHP a non numeric string casts to 0.0 instead of undefined, so 'fUSD' would
@@ -781,7 +781,7 @@ public partial class bitfinex : Exchange
         //     ]
         //
         List<object> results = new List<object>();
-        for (int i = 0; i < (tickers).Count; i++)
+        for (int i = 0; i < ((tickers)?.Count ?? 0); i++)
         {
             results.Add(ccxt.BaseExchange.FromTicker(this.parseTickerList(this.safeList(tickers, i, new List<object>() {}))));
         }
@@ -939,7 +939,7 @@ public partial class bitfinex : Exchange
         List<object> rawTrades = response;
         List<object> trades = this.sortBy(rawTrades, 1);
         List<object> tradesList = new List<object>();
-        for (int i = 0; i < (trades).Count; i++)
+        for (int i = 0; i < ((trades)?.Count ?? 0); i++)
         {
             tradesList.Add(new Dictionary<string, object>() { { "result", this.safeList(trades, i) } });
         }
@@ -1059,7 +1059,7 @@ public partial class bitfinex : Exchange
         string timeInForce = this.parseTimeInForce(orderType);
         List<object> flags = this.parseOrderFlags(this.safeString(orderList, 12));
         bool? postOnly = false;
-        for (int i = 0; i < (flags).Count; i++)
+        for (int i = 0; i < ((flags)?.Count ?? 0); i++)
         {
             if ((this.safeString(flags, i) == "postOnly"))
             {
@@ -1322,7 +1322,7 @@ public partial class bitfinex : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -1467,7 +1467,7 @@ public partial class bitfinex : Exchange
             await this.loadMarkets();
         }
         List<object> numericIds = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             // numericIds[i] = this.parseToNumeric (ids[i]);
             numericIds.Add(this.parseToNumeric(this.safeString(ids, i)));
@@ -1653,7 +1653,7 @@ public partial class bitfinex : Exchange
         //      ]
         //
         List<object> ordersList = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             ordersList.Add(new Dictionary<string, object>() { { "result", this.safeList(response, i) } });
         }
@@ -1748,7 +1748,7 @@ public partial class bitfinex : Exchange
         //      ]
         //
         List<object> ordersList = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             ordersList.Add(new Dictionary<string, object>() { { "result", this.safeList(response, i) } });
         }
@@ -1785,7 +1785,7 @@ public partial class bitfinex : Exchange
         List<object> response = await this.privatePostAuthROrderSymbolIdTrades(this.extend(request, parameters));
         List<object> rawTrades = response;
         List<object> tradesList = new List<object>();
-        for (int i = 0; i < (rawTrades).Count; i++)
+        for (int i = 0; i < ((rawTrades)?.Count ?? 0); i++)
         {
             tradesList.Add(new Dictionary<string, object>() { { "result", this.safeList(rawTrades, i) } });
         }
@@ -1829,7 +1829,7 @@ public partial class bitfinex : Exchange
         Dictionary<string, object> query = this.extend(request, parameters);
         List<object> response = ((((symbol != null))) ? await this.privatePostAuthRTradesSymbolHist(query) : await this.privatePostAuthRTradesHist(query));
         List<object> tradesList = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             tradesList.Add(new Dictionary<string, object>() { { "result", this.safeList(response, i) } });
         }
@@ -1973,7 +1973,7 @@ public partial class bitfinex : Exchange
         //         "Purchase of 100 pizzas", // WITHDRAW_TRANSACTION_NOTE, might also be: null
         //     ]
         //
-        Int64 transactionLength = (transaction).Count;
+        Int64 transactionLength = ((transaction)?.Count ?? 0);
         Int64? timestamp = null;
         Int64? updated = null;
         string code = null;
@@ -2143,7 +2143,7 @@ public partial class bitfinex : Exchange
         double? takerFee = this.safeNumber(takerData, 0);
         double? takerFeeFiat = this.safeNumber(takerData, 2);
         double? takerFeeDeriv = this.safeNumber(takerData, 5);
-        for (int i = 0; i < (this.symbols).Count; i++)
+        for (int i = 0; i < ((this.symbols)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(this.symbols, i, "");
             Dictionary<string, object> market = this.market(symbol);
@@ -2240,7 +2240,7 @@ public partial class bitfinex : Exchange
         //     ]
         //
         List<object> result = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             List<object> row = this.safeList(response, i, new List<object>() {});
             result.Add(this.parseTransactionRow(row, currency));
@@ -2400,7 +2400,7 @@ public partial class bitfinex : Exchange
         //
         List<object> rawPositions = response;
         List<object> positionsList = new List<object>();
-        for (int i = 0; i < (rawPositions).Count; i++)
+        for (int i = 0; i < ((rawPositions)?.Count ?? 0); i++)
         {
             positionsList.Add(new Dictionary<string, object>() { { "result", this.safeList(rawPositions, i) } });
         }
@@ -2681,7 +2681,7 @@ public partial class bitfinex : Exchange
         //     ]
         //
         List<object> ledgerObjects = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             ledgerObjects.Add(new Dictionary<string, object>() { { "result", this.safeList(response, i) } });
         }
@@ -2743,7 +2743,7 @@ public partial class bitfinex : Exchange
         //
         Dictionary<string, object> fundingRates = new Dictionary<string, object>() {};
         List<object> fundingRows = response;
-        for (int i = 0; i < (fundingRows).Count; i++)
+        for (int i = 0; i < ((fundingRows)?.Count ?? 0); i++)
         {
             string rateSymbol = this.safeSymbol(this.safeString(this.safeList(fundingRows, i, new List<object>() {}), 0));
             if ((rateSymbol != null))
@@ -2827,14 +2827,14 @@ public partial class bitfinex : Exchange
         //
         List<object> rawRatesData = response;
         List<object> rates = new List<object>();
-        for (int i = 0; i < (rawRatesData).Count; i++)
+        for (int i = 0; i < ((rawRatesData)?.Count ?? 0); i++)
         {
             IList<object> fr = ((IList<object>)rawRatesData[i]);
             rates.Add(this.parseFundingRateHistoryRow(fr, market));
         }
         List<ccxt.FundingRateHistory> reversedArray = new List<ccxt.FundingRateHistory>();
         List<object> rawRates = this.filterBySymbolSinceLimit(rates, symbol, since, limit);
-        Int64 ratesLength = (rawRates).Count;
+        Int64 ratesLength = ((rawRates)?.Count ?? 0);
         for (int i = 0; i < ((int)ratesLength); i++)
         {
             Int64 index = ((ratesLength - i) - 1L);
@@ -2969,7 +2969,7 @@ public partial class bitfinex : Exchange
         //
         Dictionary<string, object> openInterests = new Dictionary<string, object>() {};
         List<object> interestRows = response;
-        for (int i = 0; i < (interestRows).Count; i++)
+        for (int i = 0; i < ((interestRows)?.Count ?? 0); i++)
         {
             string interestSymbol = this.safeSymbol(this.safeString(this.safeList(interestRows, i, new List<object>() {}), 0), null, null, "swap");
             if ((interestSymbol != null))
@@ -3108,7 +3108,7 @@ public partial class bitfinex : Exchange
         //
         List<ccxt.OpenInterest> interests = new List<ccxt.OpenInterest>();
         List<object> historyRows = response;
-        for (int i = 0; i < (historyRows).Count; i++)
+        for (int i = 0; i < ((historyRows)?.Count ?? 0); i++)
         {
             List<object> historyRow = this.safeList(historyRows, i, new List<object>() {});
             interests.Add(new ccxt.OpenInterest(this.parseOpenInterestRow(historyRow, market)));
@@ -3177,7 +3177,7 @@ public partial class bitfinex : Exchange
         //         0.0025               // funding payment cap
         //     ]
         //
-        Int64 interestLength = (interest).Count;
+        Int64 interestLength = ((interest)?.Count ?? 0);
         Int64 openInterestIndex = ((((interestLength == 23L))) ? 17L : 18L);
         Int64? timestamp = this.safeInteger(interest, 1);
         string marketId = this.safeString(interest, 0);
@@ -3247,7 +3247,7 @@ public partial class bitfinex : Exchange
         //
         List<ccxt.Liquidation> liquidationsParsed = new List<ccxt.Liquidation>();
         List<object> liquidationRows = response;
-        for (int i = 0; i < (liquidationRows).Count; i++)
+        for (int i = 0; i < ((liquidationRows)?.Count ?? 0); i++)
         {
             liquidationsParsed.Add(new ccxt.Liquidation(this.parseLiquidationRow(this.safeList(liquidationRows, i, new List<object>() {}), market)));
         }

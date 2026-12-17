@@ -75,7 +75,7 @@ public partial class nado : ccxt.nado
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -83,7 +83,7 @@ public partial class nado : ccxt.nado
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
         List<object> markets = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             markets.Add(market);
@@ -113,7 +113,7 @@ public partial class nado : ccxt.nado
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " unWatchTradesForSymbols() requires a non-empty array of symbols"));
@@ -121,7 +121,7 @@ public partial class nado : ccxt.nado
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
         List<object> markets = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             markets.Add(market);
@@ -185,7 +185,7 @@ public partial class nado : ccxt.nado
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -193,7 +193,7 @@ public partial class nado : ccxt.nado
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
         List<object> markets = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -223,7 +223,7 @@ public partial class nado : ccxt.nado
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " unWatchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -231,7 +231,7 @@ public partial class nado : ccxt.nado
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
         List<object> markets = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             markets.Add(market);
@@ -284,7 +284,7 @@ public partial class nado : ccxt.nado
     public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]"));
@@ -346,7 +346,7 @@ public partial class nado : ccxt.nado
     public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]"));
@@ -421,7 +421,7 @@ public partial class nado : ccxt.nado
         string streamType = "all_bbo";
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> symbolMarket = this.market(((string)symbolsNormalized[0]));
@@ -467,7 +467,7 @@ public partial class nado : ccxt.nado
         string streamType = "all_bbo";
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> symbolMarket = this.market(((string)symbolsNormalized[0]));
@@ -498,7 +498,7 @@ public partial class nado : ccxt.nado
         string streamType = "all_bbo";
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> symbolMarket = this.market(((string)symbolsNormalized[0]));
@@ -544,7 +544,7 @@ public partial class nado : ccxt.nado
         string streamType = "all_bbo";
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> symbolMarket = this.market(((string)symbolsNormalized[0]));
@@ -750,7 +750,7 @@ public partial class nado : ccxt.nado
         Int64? productId = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -796,7 +796,7 @@ public partial class nado : ccxt.nado
         Int64? productId = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -1179,7 +1179,7 @@ public partial class nado : ccxt.nado
         parameters ??= new Dictionary<string, object>();
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item24) == true ? _item24 : null)?.TryGetValue("subscriptions", out var _item25) == true ? _item25 : null));
         WebSocketClient client = this.client(url);
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             bool? clientSubscription = this.safeBool(client.subscriptions, messageHash);
@@ -1220,7 +1220,7 @@ public partial class nado : ccxt.nado
         parameters ??= new Dictionary<string, object>();
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item28) == true ? _item28 : null)?.TryGetValue("subscriptions", out var _item29) == true ? _item29 : null));
         WebSocketClient client = this.client(url);
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             Int64 id = this.requestId();
@@ -1824,7 +1824,7 @@ public partial class nado : ccxt.nado
         {
             Dictionary<string, object> tickers = this.extend(new Dictionary<string, object>() {}, this.tickers);
             List<object> symbols = new List<object>(tickers.Keys);
-            for (int i = 0; i < (symbols).Count; i++)
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
             {
                 string tickerSymbol = ((string)symbols[i]);
                 this.tickers.Remove(tickerSymbol);
@@ -1842,7 +1842,7 @@ public partial class nado : ccxt.nado
         {
             Dictionary<string, object> bidsAsks = this.extend(new Dictionary<string, object>() {}, this.bidsasks);
             List<object> symbols = new List<object>(bidsAsks.Keys);
-            for (int i = 0; i < (symbols).Count; i++)
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
             {
                 string bidaskSymbol = ((string)symbols[i]);
                 this.bidsasks.Remove(bidaskSymbol);

@@ -532,7 +532,7 @@ public partial class opinion : PredictionExchange
             throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())"));
         }
         await this.loadOutcomes(outcomes);
-        Int64 outcomesLength = (outcomes).Count;
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
         List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>();
         for (int i = 0; i < ((int)outcomesLength); i++)
         {
@@ -617,8 +617,7 @@ public partial class opinion : PredictionExchange
         string interval = this.safeString(this.timeframes, timeframe);
         if ((interval == null))
         {
-            Dictionary<string, object> timeframes = this.extend(new Dictionary<string, object>() {}, this.timeframes);
-            List<object> supportedKeys = new List<object>(timeframes.Keys);
+            List<object> supportedKeys = new List<object>(this.timeframes.Keys);
             throw new BadRequest(((((this.id + " fetchOHLCV() unsupported timeframe ") + timeframe) + ", supported timeframes are ") + String.Join(", ", supportedKeys)));
         }
         IDictionary<string, object> outcomeObj = await this.loadOutcome(outcome);
@@ -1233,7 +1232,7 @@ public partial class opinion : PredictionExchange
         Int64? outcomesLength = 0L;
         if ((outcomes != null))
         {
-            outcomesLength = (outcomes).Count;
+            outcomesLength = ((outcomes)?.Count ?? 0);
             await this.loadOutcomes(outcomes);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "walletAddress", this.walletAddress } };
@@ -1248,7 +1247,7 @@ public partial class opinion : PredictionExchange
         Dictionary<string, object> wantedTokenIds = new Dictionary<string, object>() {};
         if ((outcomes != null))
         {
-            for (int i = 0; i < (outcomes).Count; i++)
+            for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
                 string tokenId = this.safeString(outcomeObj, "outcomeId");
@@ -1259,7 +1258,7 @@ public partial class opinion : PredictionExchange
             }
         }
         List<ccxt.PredictionPosition> filtered = new List<ccxt.PredictionPosition>();
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             ccxt.PredictionPosition position = parsed[i];
             IDictionary<string, object> info = (position.info ?? new Dictionary<string, object>() {});
@@ -1525,8 +1524,7 @@ public partial class opinion : PredictionExchange
         {
             return null;
         }
-        Dictionary<string, object> markets = this.extend(new Dictionary<string, object>() {}, this.markets);
-        List<object> marketKeys = new List<object>(markets.Keys);
+        List<object> marketKeys = new List<object>(this.markets.Keys);
         Int64 marketKeysLength = (marketKeys).Count;
         for (int i = 0; i < ((int)marketKeysLength); i++)
         {

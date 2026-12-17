@@ -1002,7 +1002,7 @@ public partial class bullish : Exchange
         //
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>();
         List<object> result = response;
-        for (int i = 0; i < (result).Count; i++)
+        for (int i = 0; i < ((result)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)result[i]);
             string datetime = this.safeString(entry, "updatedAtDatetime");
@@ -1803,7 +1803,7 @@ public partial class bullish : Exchange
         {
             List<object> response = await this.privateGetV1AccountsTradingAccounts(paramsTradingAccountId);
             List<object> accounts = response;
-            for (int i = 0; i < (accounts).Count; i++)
+            for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> account = this.safeDict(accounts, i);
                 string name = this.safeString(account, "tradingAccountName");
@@ -1951,7 +1951,7 @@ public partial class bullish : Exchange
         //     ]
         //
         List<object> safeResponse = response;
-        Int64 length = (safeResponse).Count;
+        Int64 length = ((safeResponse)?.Count ?? 0);
         IDictionary<string, object> data = this.safeDict(safeResponse, 0, new Dictionary<string, object>() {});
         (string?, IDictionary<string, object>) networkAndParams = this.handleNetworkCodeAndParams(parameters);
         string networkParam = networkAndParams.Item1;
@@ -1968,7 +1968,7 @@ public partial class bullish : Exchange
             if ((network != null))
             {
                 // find the entry that matches the network or return first entry if not found and user did not specify a network
-                for (int i = 0; i < (safeResponse).Count; i++)
+                for (int i = 0; i < ((safeResponse)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> entry = this.safeDict(safeResponse, i, new Dictionary<string, object>() {});
                     string networkId = this.safeString(entry, "network");
@@ -2059,7 +2059,7 @@ public partial class bullish : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         IList<object> rows = response;
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(rows, i);
             string symbol = this.safeString(balance, "assetSymbol");

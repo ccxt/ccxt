@@ -126,7 +126,7 @@ public partial class coincheck : Exchange
         List<object> rawOrders = this.safeList(response, "orders", new List<object>() {});
         List<ccxt.Order> parsedOrders = this.parseOrders(rawOrders, market, since, limit);
         List<object> result = new List<object>();
-        for (int i = 0; i < (parsedOrders).Count; i++)
+        for (int i = 0; i < ((parsedOrders)?.Count ?? 0); i++)
         {
             result.Add(this.extend(ccxt.BaseExchange.FromOrder(parsedOrders[i]), new Dictionary<string, object>() { { "status", "open" } }));
         }
@@ -443,7 +443,7 @@ public partial class coincheck : Exchange
         {
             return new ccxt.TradingFees(result);
         }
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);

@@ -292,7 +292,7 @@ public partial class kucoin : Exchange
         List<object> tickerItems = this.safeList(this.safeDict(tickersResponse, "data", new Dictionary<string, object>() {}), "ticker", new List<object>() {});
         Dictionary<string, object> tickersById = this.indexBy(tickerItems, "symbol");
         List<object> result = new List<object>();
-        for (int i = 0; i < (symbolsData).Count; i++)
+        for (int i = 0; i < ((symbolsData)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)symbolsData[i]);
             string id = this.safeString(market, "symbol");
@@ -532,7 +532,7 @@ public partial class kucoin : Exchange
         List<object> contractSymbolsData = this.safeList(contractData, "list", new List<object>() {});
         List<object> symbolsData = this.arrayConcat(spotData, contractSymbolsData);
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
-        for (int i = 0; i < (symbolsData).Count; i++)
+        for (int i = 0; i < ((symbolsData)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)symbolsData[i]);
             string id = this.safeString(market, "symbol");
@@ -806,7 +806,7 @@ public partial class kucoin : Exchange
             data = this.safeList(response, "data", new List<object>() {});
         }
         List<ccxt.Account> result = new List<ccxt.Account>();
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             IDictionary<string, object> account = ((IDictionary<string, object>)data[i]);
             string accountId = this.safeString(account, "id");
@@ -3247,7 +3247,7 @@ public partial class kucoin : Exchange
         }
         bool? isSpot = false;
         bool? isContract = false;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string symbol = this.safeString(order, "symbol");
@@ -3305,7 +3305,7 @@ public partial class kucoin : Exchange
         }
         List<object> ordersRequests = new List<object>();
         string symbol = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -3410,7 +3410,7 @@ public partial class kucoin : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -7254,7 +7254,7 @@ public partial class kucoin : Exchange
         else
         {
             List<object> data = this.safeList(response, "data", new List<object>() {});
-            for (int i = 0; i < (data).Count; i++)
+            for (int i = 0; i < ((data)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> balance = this.safeDict(data, i);
                 string balanceType = this.safeString(balance, "type");
@@ -7403,7 +7403,7 @@ public partial class kucoin : Exchange
             {
                 IDictionary<string, object> entry = this.safeDict(accounts, i);
                 List<object> currencies = this.safeList(entry, "currencies", new List<object>() {});
-                for (int j = 0; j < (currencies).Count; j++)
+                for (int j = 0; j < ((currencies)?.Count ?? 0); j++)
                 {
                     IDictionary<string, object> currencyEntry = this.safeDict(currencies, j, new Dictionary<string, object>() {});
                     string currencyId = this.safeString(currencyEntry, "currency");
@@ -7419,7 +7419,7 @@ public partial class kucoin : Exchange
         {
             IDictionary<string, object> firstAccount = this.safeDict(accounts, 0, new Dictionary<string, object>() {});
             List<object> currencies = this.safeList(firstAccount, "currencies", new List<object>() {});
-            for (int i = 0; i < (currencies).Count; i++)
+            for (int i = 0; i < ((currencies)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> currencyEntry = this.safeDict(currencies, i, new Dictionary<string, object>() {});
                 string currencyId = this.safeString(currencyEntry, "currency");
@@ -8546,7 +8546,7 @@ public partial class kucoin : Exchange
         //     ]
         //
         Dictionary<string, IList<object>> borrowRateHistories = new Dictionary<string, IList<object>>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = this.safeDict(response, i);
             string code = this.safeCurrencyCode(this.safeString(item, "currency"));
@@ -9416,7 +9416,7 @@ public partial class kucoin : Exchange
             dataList = this.safeList(data, "dataList", new List<object>() {});
         }
         List<ccxt.FundingHistory> fees = new List<ccxt.FundingHistory>();
-        for (int i = 0; i < (dataList).Count; i++)
+        for (int i = 0; i < ((dataList)?.Count ?? 0); i++)
         {
             IDictionary<string, object> listItem = ((IDictionary<string, object>)dataList[i]);
             Int64? timestamp = this.safeInteger2(listItem, "timePoint", "settlementTime");
@@ -9650,7 +9650,7 @@ public partial class kucoin : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -9945,7 +9945,7 @@ public partial class kucoin : Exchange
             }
             ordersRequests.Add(new Dictionary<string, object>() { { "symbol", this.safeString(market, "id") }, { "clientOid", this.safeString(clientOrderIds, i) } });
         }
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             string orderId = this.safeString(ids, i);
             if ((uta == true))
@@ -10439,7 +10439,7 @@ public partial class kucoin : Exchange
         //
         IDictionary<string, object> marketCursor = market;
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i, new Dictionary<string, object>() {});
             Dictionary<string, object> tierMarket = this.safeMarket(this.safeString(tier, "symbol"), marketCursor);
@@ -10508,7 +10508,7 @@ public partial class kucoin : Exchange
         List<object> data = this.safeList(response, "data", new List<object>() {});
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<ccxt.LeverageTier> tiers = this.parseMarketLeverageTiers(data);
-        for (int i = 0; i < (tiers).Count; i++)
+        for (int i = 0; i < ((tiers)?.Count ?? 0); i++)
         {
             ccxt.LeverageTier tier = (tiers != null && i >= 0 && i < tiers.Count ? tiers[(int)i] : default(ccxt.LeverageTier));
             string symbol = (tier.symbol is { Length: > 0 } _text146 ? _text146 : null);
@@ -10544,7 +10544,7 @@ public partial class kucoin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length < 11L))
             {
                 // the endpoint does not accept more than 10 symbols at a time

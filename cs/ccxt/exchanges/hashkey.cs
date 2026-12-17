@@ -459,7 +459,7 @@ public partial class hashkey : Exchange
             if ((riskLimits != null))
             {
                 IDictionary<string, object> first = this.safeDict(riskLimits, 0);
-                Int64 arrayLength = (riskLimits).Count;
+                Int64 arrayLength = ((riskLimits)?.Count ?? 0);
                 IDictionary<string, object> last = this.safeDict(riskLimits, (arrayLength - 1L));
                 string minInitialMargin = this.safeString(first, "initialMargin");
                 string maxInitialMargin = this.safeString(last, "initialMargin");
@@ -532,7 +532,7 @@ public partial class hashkey : Exchange
         string code = this.safeCurrencyCode(currencyId);
         List<object> networks = this.safeList(rawCurrency, "chainTypes");
         Dictionary<string, object> parsedNetworks = new Dictionary<string, object>() {};
-        for (int j = 0; j < (networks).Count; j++)
+        for (int j = 0; j < ((networks)?.Count ?? 0); j++)
         {
             IDictionary<string, object> network = ((IDictionary<string, object>)networks[j]);
             string networkId = this.safeString(network, "chainType");
@@ -2229,7 +2229,7 @@ public partial class hashkey : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -3428,7 +3428,7 @@ public partial class hashkey : Exchange
         //
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>();
         List<object> rows = response;
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)rows[i]);
             Int64? timestamp = this.safeInteger(entry, "settleTime");
@@ -3459,7 +3459,7 @@ public partial class hashkey : Exchange
         }
         else
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength != 1L))
             {
                 throw new NotSupported((((this.id + " ") + methodName) + "() is supported for a symbol argument with one single market symbol only"));

@@ -235,7 +235,7 @@ public partial class luno : ccxt.luno
         thirdKey ??= 2;
         IList<object> bidasksValue = bidasks;
         List<object> result = new List<object>();
-        for (int i = 0; i < (bidasksValue).Count; i++)
+        for (int i = 0; i < ((bidasksValue)?.Count ?? 0); i++)
         {
             result.Add(this.customParseBidAsk(bidasksValue[i], priceKey, amountKey, thirdKey));
         }

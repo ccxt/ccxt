@@ -871,7 +871,7 @@ public partial class interactivebrokers : Exchange
     {
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<object> result = new List<object>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, markets[i]);
             string symbol = this.safeString(market, "symbol");
@@ -925,7 +925,7 @@ public partial class interactivebrokers : Exchange
         {
             string detailId = this.safeString(detailIds, k, "");
             chunk.Add(detailId);
-            Int64 chunkLength = (chunk).Count;
+            Int64 chunkLength = ((chunk)?.Count ?? 0);
             if ((((chunkLength == chunkSize)) || ((k == (numDetails - 1L)))))
             {
                 Dictionary<string, object> secdefRequest = new Dictionary<string, object>() { { "conids", String.Join(",", chunk) } };
@@ -949,7 +949,7 @@ public partial class interactivebrokers : Exchange
         //         ]
         //     }
         //
-        for (int i = 0; i < (responses).Count; i++)
+        for (int i = 0; i < ((responses)?.Count ?? 0); i++)
         {
             List<object> secdefs = this.safeList(responses[i], "secdef", new List<object>() {});
             for (int j = 0; j < (secdefs).Count; j++)
@@ -976,7 +976,7 @@ public partial class interactivebrokers : Exchange
             promises.Add(this.marketsEndpointCall(this.extend(pairsRequest, parameters), "webapiGetV1ApiIserverCurrencyPairs", new Dictionary<string, object>() {}));
         }
         List<object> fxResults = new List<object>(await Task.WhenAll(promises));
-        for (int i = 0; i < (fxResults).Count; i++)
+        for (int i = 0; i < ((fxResults)?.Count ?? 0); i++)
         {
             object pairsResponse = fxResults[i];
             string fxCurrency = this.safeString(forexCurrencies, i);
@@ -1010,7 +1010,7 @@ public partial class interactivebrokers : Exchange
         }
         List<object> results = new List<object>(await Task.WhenAll(promises));
         List<object> neededSecTypes = new List<object>() { "CRYPTO" };
-        for (int i = 0; i < (results).Count; i++)
+        for (int i = 0; i < ((results)?.Count ?? 0); i++)
         {
             List<object> result = this.safeList(results, i, new List<object>() {});
             for (int j = 0; j < (result).Count; j++)
@@ -1111,7 +1111,7 @@ public partial class interactivebrokers : Exchange
         List<object> cfeSymbols = new List<object>(cryptoCboeFutureSymbols.Keys);
         List<object> targetSymbols = this.arraysConcat(new List<object>() { coinbaseDerivSymbols, cmeSymbols, cfeSymbols });
         List<object> symbols = new List<object>();
-        Int64 targetSymbolsLength = (targetSymbols).Count;
+        Int64 targetSymbolsLength = ((targetSymbols)?.Count ?? 0);
         for (int i = 0; i < ((int)targetSymbolsLength); i++)
         {
             string targetSymbol = this.safeString(targetSymbols, i, "");
@@ -1159,7 +1159,7 @@ public partial class interactivebrokers : Exchange
         // unrelated contracts listed on other venues (e.g. EUREX), only the crypto futures venues are kept
         List<object> allowedVenues = new List<object>() { "CME", "CFE", "COINDERIV" };
         List<object> detailMarkets = new List<object>();
-        for (int i = 0; i < (details).Count; i++)
+        for (int i = 0; i < ((details)?.Count ?? 0); i++)
         {
             string venue = this.safeString(details[i], "listingExchange");
             if (this.inArray(venue, allowedVenues))
@@ -1171,7 +1171,7 @@ public partial class interactivebrokers : Exchange
         bool withSwaps = this.inArray("swap", types);
         bool withFutures = this.inArray("future", types);
         List<object> result = new List<object>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string parsedType = this.safeString(market, "type");
@@ -1209,7 +1209,7 @@ public partial class interactivebrokers : Exchange
             promises.Add(this.marketsEndpointCall(request, "webapiGetV1ApiTrsrvAllConids", new List<object>() {}));
         }
         List<object> responses = new List<object>(await Task.WhenAll(promises));
-        for (int i = 0; i < (responses).Count; i++)
+        for (int i = 0; i < ((responses)?.Count ?? 0); i++)
         {
             List<object> cfds = this.safeList(responses, i, new List<object>() {});
             for (int j = 0; j < (cfds).Count; j++)
@@ -1222,7 +1222,7 @@ public partial class interactivebrokers : Exchange
         List<object> detailMarkets = await this.fetchSecWithDetails(entries);
         // keep the order of options.fetchMarkets.cfdExchanges, the first exchange wins the plain symbol on collisions
         List<object> result = new List<object>();
-        Int64 detailMarketsLength = (detailMarkets).Count;
+        Int64 detailMarketsLength = ((detailMarkets)?.Count ?? 0);
         for (int i = 0; i < (cfdExchanges).Count; i++)
         {
             string cfdExchange = this.safeString(cfdExchanges, i, "");
@@ -1274,7 +1274,7 @@ public partial class interactivebrokers : Exchange
         }
         Int64 filterPartsLength = (filterParts).Count;
         List<Task<object>> contractPromises = new List<Task<object>>();
-        for (int i = 0; i < (searchResults).Count; i++)
+        for (int i = 0; i < ((searchResults)?.Count ?? 0); i++)
         {
             List<object> searchResult = this.safeList(searchResults, i, new List<object>() {});
             for (int j = 0; j < (searchResult).Count; j++)
@@ -1545,7 +1545,7 @@ public partial class interactivebrokers : Exchange
         //    }
         //  ]
         //
-        for (int i = 0; i < (contractResults).Count; i++)
+        for (int i = 0; i < ((contractResults)?.Count ?? 0); i++)
         {
             List<object> contracts = this.safeList(contractResults, i, new List<object>() {});
             for (int j = 0; j < (contracts).Count; j++)
@@ -1563,7 +1563,7 @@ public partial class interactivebrokers : Exchange
         // bonds sharing the issuer, coupon and maturity (e.g. a bill and a strip) are told apart by the conid, e.g. US-T-270215-265342934.SMART/USD
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<object> result = new List<object>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, markets[i]);
             string symbol = this.safeString(market, "symbol", "");
@@ -1598,7 +1598,7 @@ public partial class interactivebrokers : Exchange
             //
             //     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
             //
-            for (int k = 0; k < (stocks).Count; k++)
+            for (int k = 0; k < ((stocks)?.Count ?? 0); k++)
             {
                 IDictionary<string, object> stock = ((IDictionary<string, object>)stocks[k]);
                 string stockConid = this.safeString(stock, "conid");
@@ -2235,7 +2235,7 @@ public partial class interactivebrokers : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> conids = new List<object>();
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbols[i]));
             conids.Add(this.safeString(market, "id", ""));
@@ -2258,10 +2258,10 @@ public partial class interactivebrokers : Exchange
 
     public virtual bool ibkrSnapshotReady(IList<object> response, IList<object> fieldIds)
     {
-        Int64 numFields = (fieldIds).Count;
+        Int64 numFields = ((fieldIds)?.Count ?? 0);
         if (((response) is IList<object>))
         {
-            Int64 numItems = (response).Count;
+            Int64 numItems = ((response)?.Count ?? 0);
             if ((numItems == 0L))
             {
                 return false;
@@ -2407,7 +2407,7 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             if (!(((market != null && market.ContainsKey("contract") ? market["contract"] : null) is true)))
@@ -2666,7 +2666,7 @@ public partial class interactivebrokers : Exchange
             }
         }
         List<ccxt.Account> accounts = new List<ccxt.Account>();
-        for (int i = 0; i < (portfolioAccounts).Count; i++)
+        for (int i = 0; i < ((portfolioAccounts)?.Count ?? 0); i++)
         {
             accounts.Add(new ccxt.Account(this.parseAccount(this.extend(new Dictionary<string, object>() {}, portfolioAccounts[i]))));
         }
@@ -3381,7 +3381,7 @@ public partial class interactivebrokers : Exchange
         List<object> orders = await this.fetchLiveOrdersRaw(parameters);
         List<ccxt.Order> parsed = this.parseOrders(orders, market, null, null);
         List<object> result = new List<object>();
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             string status = ((parsed[i]).status is { Length: > 0 } _text22 ? _text22 : null);
             if ((((status == "closed")) || ((status == "canceled"))))
@@ -3419,7 +3419,7 @@ public partial class interactivebrokers : Exchange
         }
         List<object> orders = await this.fetchLiveOrdersRaw(parameters);
         List<ccxt.Order> parsed = this.parseOrders(orders, market, null, null);
-        List<ccxt.Order> filtered = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(parsed), "status", status));
+        List<ccxt.Order> filtered = this.filterOrdersByStatus(parsed, status);
         return this.filterBySymbolSinceLimit(filtered, symbol, since, limit);
     }
 
@@ -3916,7 +3916,7 @@ public partial class interactivebrokers : Exchange
         {
             return result;
         }
-        for (int i = 0; i < (((IList<object>)response)).Count; i++)
+        for (int i = 0; i < ((((IList<object>)response))?.Count ?? 0); i++)
         {
             Dictionary<string, object> position = this.parsePosition(this.safeDict(response, i, new Dictionary<string, object>() {}), market);
             if (Precise.stringGt(this.safeString(position, "contracts", "0"), "0"))

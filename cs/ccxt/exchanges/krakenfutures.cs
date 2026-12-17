@@ -427,7 +427,7 @@ public partial class krakenfutures : Exchange
         }
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1085,7 +1085,7 @@ public partial class krakenfutures : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -1227,7 +1227,7 @@ public partial class krakenfutures : Exchange
         }
         else
         {
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 orders.Add(new Dictionary<string, object>() { { "order", "cancel" }, { "order_id", this.safeString(ids, i) } });
             }
@@ -1999,11 +1999,11 @@ public partial class krakenfutures : Exchange
         string remaining = this.safeString(details, "unfilledSize");
         string average = null;
         string filled2 = "0.0";
-        Int64 tradesLength = (trades).Count;
+        Int64 tradesLength = ((trades)?.Count ?? 0);
         if ((tradesLength > 0L))
         {
             string vwapSum = "0.0";
-            for (int i = 0; i < (trades).Count; i++)
+            for (int i = 0; i < ((trades)?.Count ?? 0); i++)
             {
                 ccxt.Trade trade = (trades != null && i >= 0 && i < trades.Count ? trades[(int)i] : default(ccxt.Trade));
                 string tradeAmount = trade.amount?.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -2882,7 +2882,7 @@ public partial class krakenfutures : Exchange
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 market = this.market(((string)symbols[0]));
@@ -3170,7 +3170,7 @@ public partial class krakenfutures : Exchange
         {
             return tiers;
         }
-        for (int i = 0; i < (marginLevels).Count; i++)
+        for (int i = 0; i < ((marginLevels)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = ((IDictionary<string, object>)marginLevels[i]);
             string initialMargin = this.safeString(tier, "initialMargin");

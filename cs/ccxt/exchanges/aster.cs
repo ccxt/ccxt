@@ -917,7 +917,7 @@ public partial class aster : Exchange
         }
         List<object> rows = response;
         List<object> results = new List<object>();
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(rows[i], "symbol");
             Dictionary<string, object> safeMarket = this.safeMarket(marketId, null, null, marketType);
@@ -1254,7 +1254,7 @@ public partial class aster : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         IList<object> rows = response;
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(rows, i);
             string currencyId = this.safeString(balance, "asset");
@@ -1834,7 +1834,7 @@ public partial class aster : Exchange
         await this.loadMarketsAndSignIn();
         List<object> ordersRequests = new List<object>();
         List<object> orderSymbols = new List<object>();
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         if ((ordersLength > 5L))
         {
             throw new InvalidOrder((this.id + " createOrders() order list max 5 orders"));
@@ -2223,7 +2223,7 @@ public partial class aster : Exchange
         {
             // the api takes LONG[] order ids
             List<object> orderIdList = new List<object>();
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 orderIdList.Add(this.parseToNumeric(ids[i]));
             }
@@ -2970,7 +2970,7 @@ public partial class aster : Exchange
         //
         List<object> rawPositions = response;
         List<ccxt.Position> result = new List<ccxt.Position>();
-        for (int i = 0; i < (rawPositions).Count; i++)
+        for (int i = 0; i < ((rawPositions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawPosition = ((IDictionary<string, object>)rawPositions[i]);
             string entryPriceString = this.safeString(rawPosition, "entryPrice");
@@ -3316,7 +3316,7 @@ public partial class aster : Exchange
             //
             this.options["leverageBrackets"] = this.createSafeDictionary();
             List<object> entries = response;
-            for (int i = 0; i < (entries).Count; i++)
+            for (int i = 0; i < ((entries)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(entries, i);
                 string marketId = this.safeString(entry, "symbol");
@@ -3676,7 +3676,7 @@ public partial class aster : Exchange
         //    ]
         //
         List<object> approvedBuilders = result;
-        Int64 length = (approvedBuilders).Count;
+        Int64 length = ((approvedBuilders)?.Count ?? 0);
         bool? found = false;
         string builderAddress = this.safeString(this.options, "builder");
         for (int i = 0; i < ((int)length); i++)

@@ -262,7 +262,7 @@ public partial class cryptocom : Exchange
         if ((symbols != null))
         {
             string symbol = null;
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 1L))
             {
                 throw new BadRequest((this.id + " fetchTickers() symbols argument cannot contain more than 1 symbol"));
@@ -964,7 +964,7 @@ public partial class cryptocom : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -1353,7 +1353,7 @@ public partial class cryptocom : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         List<object> orderRequests = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             string id = this.safeString(ids, i);
             Dictionary<string, object> order = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "order_id", id } };
@@ -1382,7 +1382,7 @@ public partial class cryptocom : Exchange
             await this.loadMarkets();
         }
         List<object> orderRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string id = this.safeString(order, "id");
@@ -2037,7 +2037,7 @@ public partial class cryptocom : Exchange
         if ((execInst != null))
         {
             postOnly = false;
-            for (int i = 0; i < (execInst).Count; i++)
+            for (int i = 0; i < ((execInst)?.Count ?? 0); i++)
             {
                 string inst = this.safeString(execInst, i);
                 if ((inst == "POST_ONLY"))
@@ -2528,7 +2528,7 @@ public partial class cryptocom : Exchange
         //     ]
         //
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             Dictionary<string, object> settlementRow = this.extend(new Dictionary<string, object>() {}, settlements[i]);
             result.Add(this.parseSettlement(settlementRow, market));
@@ -2747,7 +2747,7 @@ public partial class cryptocom : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 1L))
             {
                 throw new BadRequest((this.id + " fetchPositions() symbols argument cannot contain more than 1 symbol"));
@@ -2840,14 +2840,14 @@ public partial class cryptocom : Exchange
         Dictionary<string, object> objectDict = this.extend(new Dictionary<string, object>() {}, objectVar);
         List<object> objectKeys = new List<object>(objectDict.Keys);
         List<string> paramsKeys = this.sort(objectKeys);
-        for (int i = 0; i < (paramsKeys).Count; i++)
+        for (int i = 0; i < ((paramsKeys)?.Count ?? 0); i++)
         {
             string key = this.safeString(paramsKeys, i, "");
             returnString += key;
             List<object> value = this.safeList(objectDict, key);
             if ((value != null))
             {
-                for (int j = 0; j < (value).Count; j++)
+                for (int j = 0; j < ((value)?.Count ?? 0); j++)
                 {
                     string itemString = this.safeString(value, j, "");
                     if ((itemString != ""))
@@ -3024,7 +3024,7 @@ public partial class cryptocom : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         result["info"] = response;
-        for (int i = 0; i < (this.symbols).Count; i++)
+        for (int i = 0; i < ((this.symbols)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(this.symbols, i, "");
             Dictionary<string, object> market = this.market(symbol);

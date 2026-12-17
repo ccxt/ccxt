@@ -260,7 +260,7 @@ public partial class kalshi : Exchange
     public virtual List<object> parseContractLevels(IList<object> levels, string size)
     {
         List<object> result = new List<object>();
-        for (int i = 0; i < (levels).Count; i++)
+        for (int i = 0; i < ((levels)?.Count ?? 0); i++)
         {
             IList<object> level = ((IList<object>)levels[i]);
             result.Add(new List<object>() { Precise.stringDiv(this.safeString(level, 0), size), this.safeString(level, 1) });

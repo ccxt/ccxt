@@ -422,7 +422,7 @@ public partial class extended : Exchange
         if ((symbolsNormalized != null))
         {
             List<object> marketIds = new List<object>();
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 marketIds.Add((market != null && market.ContainsKey("id") ? market["id"] : null));
@@ -777,7 +777,7 @@ public partial class extended : Exchange
     public virtual List<ccxt.FundingHistory> parseFundingHistories(IList<object> histories, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
         List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>();
-        for (int i = 0; i < (histories).Count; i++)
+        for (int i = 0; i < ((histories)?.Count ?? 0); i++)
         {
             result.Add(new ccxt.FundingHistory(this.parseFundingHistory(this.safeDict(histories, i, new Dictionary<string, object>() {}), market)));
         }
@@ -1131,7 +1131,7 @@ public partial class extended : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i, new Dictionary<string, object>() {});
             string currencyId = this.safeString(balance, "asset");
@@ -2546,7 +2546,7 @@ public partial class extended : Exchange
         bool hasOrderIds = (ids != null);
         if (hasOrderIds)
         {
-            Int64 idsLength = (ids).Count;
+            Int64 idsLength = ((ids)?.Count ?? 0);
             if ((idsLength > 0L))
             {
                 request["orderIds"] = ids;
@@ -2555,7 +2555,7 @@ public partial class extended : Exchange
         bool hasClientOrderIds = (clientOrderIds != null);
         if ((clientOrderIds != null))
         {
-            Int64 clientOrderIdsLength = (clientOrderIds).Count;
+            Int64 clientOrderIdsLength = ((clientOrderIds)?.Count ?? 0);
             if ((clientOrderIdsLength > 0L))
             {
                 request["externalOrderIds"] = clientOrderIds;
@@ -2825,7 +2825,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrders(symbol, since, null, parameters);
-        List<ccxt.Order> closedOrders = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        List<ccxt.Order> closedOrders = this.filterOrdersByStatus(orders, "closed");
         return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit);
     }
 
@@ -2845,7 +2845,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrders(symbol, since, null, parameters);
-        List<ccxt.Order> canceledOrders = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        List<ccxt.Order> canceledOrders = this.filterOrdersByStatus(orders, "canceled");
         return this.filterBySymbolSinceLimit(canceledOrders, symbol, since, limit);
     }
 

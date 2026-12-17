@@ -894,7 +894,7 @@ public partial class mexc : Exchange
         bool? isSingularMarket = false;
         if ((symbols != null))
         {
-            Int64 length = (symbols).Count;
+            Int64 length = ((symbols)?.Count ?? 0);
             isSingularMarket = (length == 1L);
             market = this.market(((string)symbols[0]));
         }
@@ -1208,7 +1208,7 @@ public partial class mexc : Exchange
         bool? isSingularMarket = false;
         if ((symbols != null))
         {
-            Int64 length = (symbols).Count;
+            Int64 length = ((symbols)?.Count ?? 0);
             isSingularMarket = (length == 1L);
             market = this.market(((string)symbols[0]));
         }
@@ -1700,7 +1700,7 @@ public partial class mexc : Exchange
         List<object> ordersRequests = new List<object>();
         string symbol = null;
         IDictionary<string, object> paramsLoop = parameters;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -3076,7 +3076,7 @@ public partial class mexc : Exchange
         IDictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         if (isMarginType)
         {
-            for (int i = 0; i < (wallet).Count; i++)
+            for (int i = 0; i < ((wallet)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(wallet, i);
                 IDictionary<string, object> baseVar = this.safeDict(entry, "baseAsset", new Dictionary<string, object>() {});
@@ -3096,7 +3096,7 @@ public partial class mexc : Exchange
         }
         else if (isSwapType)
         {
-            for (int i = 0; i < (wallet).Count; i++)
+            for (int i = 0; i < ((wallet)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(wallet, i);
                 string currencyId = this.safeString(entry, "currency");
@@ -3113,7 +3113,7 @@ public partial class mexc : Exchange
         }
         else
         {
-            for (int i = 0; i < (wallet).Count; i++)
+            for (int i = 0; i < ((wallet)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(wallet, i);
                 string currencyId = this.safeString(entry, "asset");
@@ -5059,7 +5059,7 @@ public partial class mexc : Exchange
     public virtual Dictionary<string, object> parseTransactionFees(IList<object> response, IList<object> codes = null)
     {
         Dictionary<string, object> withdrawFees = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)response[i]);
             string currencyId = this.safeString(entry, "coin");
@@ -5266,7 +5266,7 @@ public partial class mexc : Exchange
         string marginMode = null;
         Int64? longLeverage = null;
         Int64? shortLeverage = null;
-        Int64 numLeverages = (leverages).Count;
+        Int64 numLeverages = ((leverages)?.Count ?? 0);
         for (int i = 0; i < ((int)numLeverages); i++)
         {
             IDictionary<string, object> entry = this.safeDict(leverages, i);
@@ -5339,7 +5339,7 @@ public partial class mexc : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbols[0]));

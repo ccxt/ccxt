@@ -75,7 +75,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         IDictionary<string, object> order = _tuple3.Item1;
         IDictionary<string, object> globalParams = _tuple3.Item2;
         List<ccxt.Order> orders = await this.CreateOrdersWs(new List<object>() { order }, globalParams);
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         if ((ordersLength == 0L))
         {
             // not sure why but it is happening sometimes
@@ -398,7 +398,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         Int64? symbolsLength = 0L;
         if ((symbols != null))
         {
-            symbolsLength = (symbols).Count;
+            symbolsLength = ((symbols)?.Count ?? 0);
         }
         if ((symbolsLength != 1L))
         {
@@ -677,7 +677,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 messageHashes.Add(("myLiquidations::" + ((string)symbolsNormalized[i])));
             }
@@ -1410,7 +1410,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             timestamp = this.safeInteger(clearinghouseState, "time");
             this.handlePositions(client, message);
         }
-        for (int i = 0; i < (rawBalances).Count; i++)
+        for (int i = 0; i < ((rawBalances)?.Count ?? 0); i++)
         {
             this.parseWsBalance(this.safeDict(rawBalances, i, new Dictionary<string, object>() {}), account);
         }
@@ -1533,7 +1533,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         if ((hasSymbols && ((symbolsNormalized != null))))
         {
             List<object> joinParts = new List<object>();
-            for (int si = 0; si < (symbolsNormalized).Count; si++)
+            for (int si = 0; si < ((symbolsNormalized)?.Count ?? 0); si++)
             {
                 string symbolEntry = this.safeString(symbolsNormalized, si, "");
                 joinParts.Add(symbolEntry);
@@ -1593,7 +1593,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         }
         string baseMessageHash = "clearinghouseState::positions";
         List<object> messageHashes = this.findMessageHashes(client, baseMessageHash);
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1840,7 +1840,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             // An uncorrelated error is not proof that an in-flight order failed.
             // Settle these futures with an unknown outcome rather than leave them hanging.
             List<object> messageHashes = this.findMessageHashes(client, "");
-            for (int i = 0; i < (messageHashes).Count; i++)
+            for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
             {
                 string pendingHash = ((string)messageHashes[i]);
                 if (((pendingHash).IndexOf("post:") == 0L))

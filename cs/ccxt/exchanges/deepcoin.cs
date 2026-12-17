@@ -52,12 +52,12 @@ public partial class deepcoin : Exchange
         }
         List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>();
         List<object> result = new List<object>();
-        for (int i = 0; i < (types).Count; i++)
+        for (int i = 0; i < ((types)?.Count ?? 0); i++)
         {
             promises.Add(this.FetchMarketsByType(this.safeString(types, i), parameters));
         }
         List<List<ccxt.MarketInterface>> responses = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
-        for (int i = 0; i < (responses).Count; i++)
+        for (int i = 0; i < ((responses)?.Count ?? 0); i++)
         {
             result = this.arrayConcat(result, responses[i]);
         }
@@ -769,7 +769,7 @@ public partial class deepcoin : Exchange
         {
             throw new ArgumentsRequired((this.id + " fetchDepositAddresses requires a list with one currency code"));
         }
-        Int64 length = (codes).Count;
+        Int64 length = ((codes)?.Count ?? 0);
         if ((length != 1L))
         {
             throw new NotSupported((this.id + " fetchDepositAddresses requires a list with one currency code"));
@@ -839,7 +839,7 @@ public partial class deepcoin : Exchange
         }
         IDictionary<string, object> paramsOmitted = ((((network != null))) ? this.omit(parameters, "network") : parameters);
         List<ccxt.DepositAddress> addressess = await this.FetchDepositAddresses(new List<object>() { code }, paramsOmitted);
-        Int64 length = (addressess).Count;
+        Int64 length = ((addressess)?.Count ?? 0);
         Int64? index = 0L;
         if ((((network != null)) && ((length > 1L))))
         {

@@ -162,7 +162,7 @@ public partial class derive : ccxt.derive
         IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsResolved).Count; i++)
+        for (int i = 0; i < ((symbolsResolved)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsResolved[i]));
             string marketId = this.safeString(market, "id", "");
@@ -868,7 +868,7 @@ public partial class derive : ccxt.derive
             Dictionary<string, object> snapshotParams = this.extend(snapshotRequest, paramsDeriveSubaccountId);
             List<object> positionsSnapshot = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, snapshotParams));
             ccxt.pro.ArrayCache cache = (this.positionsByType != null && subaccountIdKey != null && this.positionsByType.ContainsKey(subaccountIdKey) ? this.positionsByType[subaccountIdKey] : null);
-            for (int i = 0; i < (positionsSnapshot).Count; i++)
+            for (int i = 0; i < ((positionsSnapshot)?.Count ?? 0); i++)
             {
                 cache.append(positionsSnapshot[i]);
             }

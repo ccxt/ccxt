@@ -512,7 +512,7 @@ public partial class kraken : Exchange
         if ((symbolsNormalized != null))
         {
             List<object> marketIds = new List<object>();
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -1168,7 +1168,7 @@ public partial class kraken : Exchange
         List<object> orderSymbols = new List<object>();
         string symbol = null;
         IDictionary<string, object> market = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -1950,7 +1950,7 @@ public partial class kraken : Exchange
         }
         else
         {
-            for (int i = 0; i < (orderTrades).Count; i++)
+            for (int i = 0; i < ((orderTrades)?.Count ?? 0); i++)
             {
                 string orderTradeId = this.safeString(orderTrades, i);
                 if ((orderTradeId != null))
@@ -1978,7 +1978,7 @@ public partial class kraken : Exchange
         {
             string tradeId = this.safeString(tradeIds, i, "");
             batch.Add(tradeId);
-            Int64 batchLength = (batch).Count;
+            Int64 batchLength = ((batch)?.Count ?? 0);
             if ((batchLength >= batchSize))
             {
                 string fullBatch = String.Join(",", batch);
@@ -2598,7 +2598,7 @@ public partial class kraken : Exchange
     public virtual List<ccxt.Transaction> parseTransactionsByType(string type, IList<object> transactions, string code = null, Int64? since = null, Int64? limit = null)
     {
         List<object> result = new List<object>();
-        for (int i = 0; i < (transactions).Count; i++)
+        for (int i = 0; i < ((transactions)?.Count ?? 0); i++)
         {
             Dictionary<string, object> transaction = this.parseTransaction(this.extend(new Dictionary<string, object>() { { "type", type } }, transactions[i]));
             result.Add(transaction);
@@ -2899,7 +2899,7 @@ public partial class kraken : Exchange
             if ((network != null))
             {
                 // find best matching deposit method, or fallback to the first one
-                for (int i = 0; i < (depositMethods).Count; i++)
+                for (int i = 0; i < ((depositMethods)?.Count ?? 0); i++)
                 {
                     string entry = this.safeString(depositMethods[i], "method");
                     if ((entry == null))
@@ -3267,7 +3267,7 @@ public partial class kraken : Exchange
             List<object> errors = this.safeList(response, "error");
             if ((errors != null))
             {
-                Int64 numErrors = (errors).Count;
+                Int64 numErrors = ((errors)?.Count ?? 0);
                 if ((numErrors > 0L))
                 {
                     for (int i = 0; i < ((int)numErrors); i++)

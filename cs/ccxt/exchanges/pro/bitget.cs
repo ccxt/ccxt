@@ -125,7 +125,7 @@ public partial class bitget : ccxt.bitget
         IDictionary<string, object> paramsValue = _tuple6.Item2;
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsList).Count; i++)
+        for (int i = 0; i < ((symbolsList)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsList[i]);
             Dictionary<string, object> marketInner = this.market(symbol);
@@ -372,7 +372,7 @@ public partial class bitget : ccxt.bitget
         IDictionary<string, object> paramsValue = _tuple9.Item2;
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsList).Count; i++)
+        for (int i = 0; i < ((symbolsList)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsList[i]);
             Dictionary<string, object> marketInner = this.market(symbol);
@@ -852,7 +852,7 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         bool? isStockSpot = false;
         if ((symbolsLength > 0L))
         {
@@ -1014,8 +1014,8 @@ public partial class bitget : ccxt.bitget
             {
                 IList<object> storedAsks = ((IList<object>)storedOrderBook["asks"]);
                 IList<object> storedBids = ((IList<object>)storedOrderBook["bids"]);
-                Int64 asksLength = (storedAsks).Count;
-                Int64 bidsLength = (storedBids).Count;
+                Int64 asksLength = ((storedAsks)?.Count ?? 0);
+                Int64 bidsLength = ((storedBids)?.Count ?? 0);
                 List<object> payloadArray = new List<object>();
                 for (int i = 0; i < 25; i++)
                 {
@@ -1095,7 +1095,7 @@ public partial class bitget : ccxt.bitget
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -1138,7 +1138,7 @@ public partial class bitget : ccxt.bitget
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -1154,7 +1154,7 @@ public partial class bitget : ccxt.bitget
         IDictionary<string, object> paramsCursor = paramsUta;
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1600,7 +1600,7 @@ public partial class bitget : ccxt.bitget
             cache.append(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, (instType + ":positions::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -3310,7 +3310,7 @@ public partial class bitget : ccxt.bitget
             IDictionary<string, object> arg = this.safeDict(message, "arg", new Dictionary<string, object>() {});
             argsList = new List<object>() { arg };
         }
-        for (int i = 0; i < (argsList).Count; i++)
+        for (int i = 0; i < ((argsList)?.Count ?? 0); i++)
         {
             IDictionary<string, object> arg = this.safeDict(argsList, i);
             string channel = this.safeString2(arg, "channel", "topic", "");

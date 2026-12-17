@@ -276,7 +276,7 @@ public partial class btcmarkets : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i);
             string currencyId = this.safeString(balance, "assetName");
@@ -704,7 +704,7 @@ public partial class btcmarkets : Exchange
             await this.loadMarkets();
         }
         List<object> numericIds = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             // numericIds[i] = parseInt (ids[i]);
             numericIds.Add(this.parseToInt(this.safeString(ids, i)));
@@ -948,7 +948,7 @@ public partial class btcmarkets : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        return this.filterOrdersByStatus(orders, "closed");
     }
 
     /**

@@ -410,7 +410,7 @@ public partial class blockchaincom : Exchange
         double? takerFee = this.safeNumber(response, "takerRate");
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", makerFee }, { "taker", takerFee } };
@@ -838,7 +838,7 @@ public partial class blockchaincom : Exchange
             throw new ExchangeError((((this.id + " fetchBalance() could not find the \"") + accountName) + "\" account"));
         }
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (balances).Count; i++)
+        for (int i = 0; i < ((balances)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(balances, i);
             string currencyId = this.safeString(entry, "currency");

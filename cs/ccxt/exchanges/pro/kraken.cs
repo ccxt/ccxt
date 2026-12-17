@@ -532,7 +532,7 @@ public partial class kraken : ccxt.kraken
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
         Dictionary<string, object> market = this.market(symbol);
         List<ccxt.Trade> parsed = this.parseTrades(data, market);
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(parsed[i]));
         }
@@ -747,7 +747,7 @@ public partial class kraken : ccxt.kraken
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, false);
         List<object> unsubMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             unsubMessageHashes.Add(("unsubscribe:" + this.getMessageHash("trade", null, this.symbol(((string)symbolsNormalized[i])))));
         }
@@ -884,7 +884,7 @@ public partial class kraken : ccxt.kraken
             List<object> symbols = this.symbols;
             if ((symbols != null))
             {
-                for (int i = 0; i < (symbols).Count; i++)
+                for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
                 {
                     string symbol = ((string)symbols[i]);
                     Dictionary<string, object> market = this.market(symbol);
@@ -1116,7 +1116,7 @@ public partial class kraken : ccxt.kraken
     public virtual void customHandleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
         // const sortOrder = (key === 'bids') ? true : false;
-        for (int j = 0; j < (deltas).Count; j++)
+        for (int j = 0; j < ((deltas)?.Count ?? 0); j++)
         {
             IDictionary<string, object> delta = this.safeDict(deltas, j);
             double? price = this.safeNumber(delta, "price");
@@ -1475,7 +1475,7 @@ public partial class kraken : ccxt.kraken
                     Dictionary<string, object> newRawOrder = this.extend((previousOrder != null && previousOrder.ContainsKey("info") ? previousOrder["info"] : null), parsed.info);
                     newOrder = this.parseWsOrder(newRawOrder);
                 }
-                Int64 length = (orderRows).Count;
+                Int64 length = ((orderRows)?.Count ?? 0);
                 if (((length == limit) && ((previousOrder == null))))
                 {
                     IDictionary<string, object> first = this.safeDict(orderRows, 0);
@@ -1561,7 +1561,7 @@ public partial class kraken : ccxt.kraken
             return null;
         }
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string eventTrigger = this.safeString(parameters, "event_trigger");
             if ((eventTrigger != null))

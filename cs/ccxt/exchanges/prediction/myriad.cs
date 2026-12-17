@@ -28,12 +28,12 @@ public partial class myriad : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         List<object> queries = this.parseSearchQueries(parameters);
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "query", "queries" });
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         List<object> rawMarkets = new List<object>();
         if ((queriesLength > 0L))
         {
             List<object> matches = new List<object>(await this.FetchRawMarketsBySearch(queries, rest));
-            for (int i = 0; i < (matches).Count; i++)
+            for (int i = 0; i < ((matches)?.Count ?? 0); i++)
             {
                 rawMarkets.Add(matches[i]);
             }
@@ -41,7 +41,7 @@ public partial class myriad : PredictionExchange
         else
         {
             List<object> listed = new List<object>(await this.FetchRawMarketsList(rest));
-            for (int i = 0; i < (listed).Count; i++)
+            for (int i = 0; i < ((listed)?.Count ?? 0); i++)
             {
                 rawMarkets.Add(listed[i]);
             }
@@ -84,7 +84,7 @@ public partial class myriad : PredictionExchange
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "limit", "state" });
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<Dictionary<string, object>> rawMarkets = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (queries).Count; i++)
+        for (int i = 0; i < ((queries)?.Count ?? 0); i++)
         {
             string q = ((string)queries[i]);
             Dictionary<string, object> response = await this.myriadPublicGetMarkets(this.extend(new Dictionary<string, object>() { { "keyword", q }, { "state", state }, { "limit", limit } }, rest));
@@ -271,7 +271,7 @@ public partial class myriad : PredictionExchange
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "limit" });
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<Dictionary<string, object>> rawQuestions = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (queries).Count; i++)
+        for (int i = 0; i < ((queries)?.Count ?? 0); i++)
         {
             string q = ((string)queries[i]);
             Dictionary<string, object> response = await this.myriadPublicGetQuestions(this.extend(new Dictionary<string, object>() { { "keyword", q }, { "limit", limit } }, rest));
@@ -789,7 +789,7 @@ public partial class myriad : PredictionExchange
     public async override Task<List<ccxt.PredictionOrder>> CreateOrders(IList<object> orders, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         List<object> orderOutcomes = new List<object>();
         for (int i = 0; i < ((int)ordersLength); i++)
         {
@@ -1057,7 +1057,7 @@ public partial class myriad : PredictionExchange
         List<object> orderResponses = this.safeList(parameters, "orderResponses");
         if ((orderResponses != null))
         {
-            Int64 responsesLength = (orderResponses).Count;
+            Int64 responsesLength = ((orderResponses)?.Count ?? 0);
             for (int i = 0; i < ((int)responsesLength); i++)
             {
                 IDictionary<string, object> current = this.safeDict(orderResponses, i, new Dictionary<string, object>() {});
@@ -1432,7 +1432,7 @@ public partial class myriad : PredictionExchange
         IDictionary<string, object> paramsForLookup = parameters;
         string networkIdParam = this.safeString2(parameters, "networkId", "network_id");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "orderResponse", "orderResponses", "rawOrder", "networkId", "network_id" });
-        Int64 idsLength = (ids).Count;
+        Int64 idsLength = ((ids)?.Count ?? 0);
         List<object> signedOrders = new List<object>();
         List<object> wrappers = new List<object>();
         string networkId = this.safeString(this.options, "defaultNetworkId", "56");
@@ -1695,7 +1695,7 @@ public partial class myriad : PredictionExchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "filled" } };
         List<ccxt.PredictionOrder> orders = await this.FetchOrders(outcome, since, limit, this.extend(request, parameters));
         List<ccxt.PredictionTrade> trades = new List<ccxt.PredictionTrade>();
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         for (int i = 0; i < ((int)ordersLength); i++)
         {
             ccxt.PredictionOrder order = orders[i];
@@ -1772,7 +1772,7 @@ public partial class myriad : PredictionExchange
             return null;
         }
         List<object> chars = this.stringToCharsArray((stripped).ToLower());
-        Int64 n = (chars).Count;
+        Int64 n = ((chars)?.Count ?? 0);
         string digits = "0123456789abcdef";
         string result = "0";
         for (int i = 0; i < ((int)n); i++)
@@ -2432,7 +2432,7 @@ public partial class myriad : PredictionExchange
         List<object> chartsList = this.safeList(selectedOutcome, "price_charts");
         if ((chartsList != null))
         {
-            for (int i = 0; i < (chartsList).Count; i++)
+            for (int i = 0; i < ((chartsList)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> chartObj = ((IDictionary<string, object>)chartsList[i]);
                 if ((this.safeString(chartObj, "timeframe") == bucketKey))
@@ -2448,7 +2448,7 @@ public partial class myriad : PredictionExchange
             chart = this.safeDict(chartsDict, bucketKey);
         }
         List<object> points = this.safeList(chart, "prices", this.safeList(chart, "data", new List<object>() {}));
-        Int64 pointsLength = (points).Count;
+        Int64 pointsLength = ((points)?.Count ?? 0);
         if ((pointsLength == 0L))
         {
             IDictionary<string, object> priceCharts = this.safeDict(response, "price_charts", new Dictionary<string, object>() {});
@@ -2456,7 +2456,7 @@ public partial class myriad : PredictionExchange
             points = this.safeList(bucket, outcomeId, this.safeList(bucket, "data", new List<object>() {}));
         }
         List<object> usablePoints = new List<object>();
-        for (int i = 0; i < (points).Count; i++)
+        for (int i = 0; i < ((points)?.Count ?? 0); i++)
         {
             IDictionary<string, object> point = ((IDictionary<string, object>)points[i]);
             double? pointOpen = this.safeNumber(point, "open");
@@ -2525,7 +2525,7 @@ public partial class myriad : PredictionExchange
         await this.loadOutcomes(outcomes);
         Dictionary<string, object> outcomesByMarket = new Dictionary<string, object>() {};
         List<object> marketKeys = new List<object>();
-        for (int i = 0; i < (outcomes).Count; i++)
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
             IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
@@ -2557,7 +2557,7 @@ public partial class myriad : PredictionExchange
             string key = ((string)marketKeys[i]);
             IDictionary<string, object> response = this.safeDict(responses, i, new Dictionary<string, object>() {});
             List<object> grouped = this.safeList(outcomesByMarket, key, new List<object>() {});
-            for (int j = 0; j < (grouped).Count; j++)
+            for (int j = 0; j < ((grouped)?.Count ?? 0); j++)
             {
                 object outcomeObj = grouped[j];
                 Dictionary<string, object> ticker = this.parsePredictionTicker(response, ((IDictionary<string, object>)outcomeObj));
@@ -2688,7 +2688,7 @@ public partial class myriad : PredictionExchange
         {
             throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         string eventId = this.safeString(parameters, "eventId");
         // always fetch fresh from the API (never serve the possibly-cold cache): a query searches,
         // an eventId does a direct lookup, and tags map to server-side keyword searches (the
@@ -2748,7 +2748,7 @@ public partial class myriad : PredictionExchange
         }
         Dictionary<string, object> seenMarketHandles = new Dictionary<string, object>() {};
         List<object> result = new List<object>();
-        Int64 rawQuestionsLength = (rawQuestions).Count;
+        Int64 rawQuestionsLength = ((rawQuestions)?.Count ?? 0);
         for (int i = 0; i < ((int)rawQuestionsLength); i++)
         {
             Dictionary<string, object> ev = this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawQuestions[i]));
@@ -2779,7 +2779,7 @@ public partial class myriad : PredictionExchange
             ev["markets"] = filteredMarkets;
             result.Add(ev);
         }
-        Int64 rawMarketsLength = (rawMarkets).Count;
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
         for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
@@ -3277,7 +3277,7 @@ public partial class myriad : PredictionExchange
         {
             throw new ArgumentsRequired((this.id + " watchTickers() requires a list of outcomes (the prices channel is per-market)"));
         }
-        Int64 symbolsLength = (outcomes).Count;
+        Int64 symbolsLength = ((outcomes)?.Count ?? 0);
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item11) == true ? _item11 : null));
         await this.connectCentrifugo(url);
         await this.loadOutcomes(outcomes);
@@ -3324,7 +3324,7 @@ public partial class myriad : PredictionExchange
         List<ccxt.Trade> trades = await this.WatchTrades(outcome, since, limit, parameters);
         List<object> ohlcvc = this.buildOHLCVC(ccxt.BaseExchange.FromTradeList(trades), timeframe, 0L, 2147483647L);
         List<ccxt.OHLCV> result = new List<ccxt.OHLCV>();
-        Int64 ohlcvcLength = (ohlcvc).Count;
+        Int64 ohlcvcLength = ((ohlcvc)?.Count ?? 0);
         for (int i = 0; i < ((int)ohlcvcLength); i++)
         {
             IList<object> candle = ((IList<object>)ohlcvc[i]);
@@ -3467,7 +3467,7 @@ public partial class myriad : PredictionExchange
     {
         List<ccxt.PredictionPosition> positions = await this.FetchPositions(null, new Dictionary<string, object>() { { "address", trader } });
         Dictionary<string, object> balances = new Dictionary<string, object>() {};
-        Int64 positionsLength = (positions).Count;
+        Int64 positionsLength = ((positions)?.Count ?? 0);
         for (int i = 0; i < ((int)positionsLength); i++)
         {
             ccxt.PredictionPosition p = (positions != null && i >= 0 && i < positions.Count ? positions[(int)i] : default(ccxt.PredictionPosition));

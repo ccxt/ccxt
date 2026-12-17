@@ -211,7 +211,7 @@ public partial class gemini : ccxt.gemini
                 this.trades[symbol] = new ccxt.pro.ArrayCache(tradesLimit);
             }
             ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
-            for (int i = 0; i < (trades).Count; i++)
+            for (int i = 0; i < ((trades)?.Count ?? 0); i++)
             {
                 ccxt.Trade trade = this.parseWsTrade(this.safeDict(trades, i, new Dictionary<string, object>() {}), market);
                 stored.append(ccxt.BaseExchange.FromTrade(trade));
@@ -225,7 +225,7 @@ public partial class gemini : ccxt.gemini
     {
         Int64? tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000);
         Dictionary<string, object> storesForSymbols = new Dictionary<string, object>() {};
-        for (int i = 0; i < (trades).Count; i++)
+        for (int i = 0; i < ((trades)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawTrade = this.safeDict(trades, i, new Dictionary<string, object>() {});
             string marketId = (this.safeString(rawTrade, "symbol", "")).ToLower();
@@ -522,7 +522,7 @@ public partial class gemini : ccxt.gemini
         }
         string messageHash = ("bidsasks:" + symbol);
         // last update always overwrites the previous state and is the latest state
-        for (int i = 0; i < (rawBidAskChanges).Count; i++)
+        for (int i = 0; i < ((rawBidAskChanges)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(rawBidAskChanges, i);
             string rawSide = this.safeString(entry, "side");
@@ -572,7 +572,7 @@ public partial class gemini : ccxt.gemini
         }
         List<object> messageHashes = new List<object>();
         List<object> marketIds = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(symbolsNormalized, i, "");
             string messageHash = ((itemHashName + ":") + symbol);
@@ -633,7 +633,7 @@ public partial class gemini : ccxt.gemini
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
         ccxt.pro.IOrderBookSide bids = ((ccxt.pro.IOrderBookSide)orderbook["bids"]);
         ccxt.pro.IOrderBookSide asks = ((ccxt.pro.IOrderBookSide)orderbook["asks"]);
-        for (int i = 0; i < (rawOrderBookChanges).Count; i++)
+        for (int i = 0; i < ((rawOrderBookChanges)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(rawOrderBookChanges, i);
             double? price = this.safeNumber(entry, "price");
@@ -803,7 +803,7 @@ public partial class gemini : ccxt.gemini
             this.orders = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById(limit));
         }
         ccxt.pro.ArrayCache orders = this.orders;
-        for (int i = 0; i < (message).Count; i++)
+        for (int i = 0; i < ((message)?.Count ?? 0); i++)
         {
             ccxt.Order order = this.parseWsOrder(this.safeDict(message, i, new Dictionary<string, object>() {}));
             orders.append(ccxt.BaseExchange.FromOrder(order));
@@ -952,8 +952,8 @@ public partial class gemini : ccxt.gemini
             List<object> orderBookItems = new List<object>();
             List<object> bidaskItems = new List<object>();
             List<object> collectedEventsOfTrades = new List<object>();
-            Int64 eventsLength = (events).Count;
-            for (int i = 0; i < (events).Count; i++)
+            Int64 eventsLength = ((events)?.Count ?? 0);
+            for (int i = 0; i < ((events)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> eventVar = this.safeDict(events, i, new Dictionary<string, object>() {});
                 string eventType = this.safeString(eventVar, "type");

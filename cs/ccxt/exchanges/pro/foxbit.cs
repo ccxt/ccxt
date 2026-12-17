@@ -210,7 +210,7 @@ public partial class foxbit : ccxt.foxbit
         if ((eventVar == "snapshot"))
         {
             IList<object> buffered = orderbook.cache;
-            Int64 bufferedLength = (buffered).Count;
+            Int64 bufferedLength = ((buffered)?.Count ?? 0);
             List<object> cached = new List<object>();
             for (int i = 0; i < ((int)bufferedLength); i++)
             {
@@ -225,7 +225,7 @@ public partial class foxbit : ccxt.foxbit
             IDictionary<string, object> bookOptions = this.safeDict(this.options, "watchOrderBook", new Dictionary<string, object>() {});
             Int64? maxBufferedUpdates = this.safeInteger(bookOptions, "maxBufferedUpdates", 1000);
             IList<object> cache = orderbook.cache;
-            Int64 cacheLength = (cache).Count;
+            Int64 cacheLength = ((cache)?.Count ?? 0);
             if ((cacheLength > maxBufferedUpdates))
             {
                 Int64 dropped = (cacheLength - (maxBufferedUpdates ?? 0L));
@@ -277,7 +277,7 @@ public partial class foxbit : ccxt.foxbit
         Int64? untrustedRetries = this.safeInteger(bookOptions, "untrustedSnapshotRetries", 10);
         Int64? maxRegression = this.safeInteger(bookOptions, "maxSequenceRegression", 1000);
         List<object> pending = this.orderBookUpdatesSinceRestart(cached);
-        Int64 pendingLength = (pending).Count;
+        Int64 pendingLength = ((pending)?.Count ?? 0);
         Int64? newestBuffered = null;
         if ((pendingLength > 0L))
         {
@@ -412,7 +412,7 @@ public partial class foxbit : ccxt.foxbit
     */
     public virtual List<object> orderBookUpdatesSinceRestart(IList<object> updates)
     {
-        Int64 updatesLength = (updates).Count;
+        Int64 updatesLength = ((updates)?.Count ?? 0);
         Int64? restartIndex = 0L;
         for (int i = 0; i < ((int)updatesLength); i++)
         {
@@ -448,7 +448,7 @@ public partial class foxbit : ccxt.foxbit
         {
             return true;
         }
-        Int64 pendingLength = (pending).Count;
+        Int64 pendingLength = ((pending)?.Count ?? 0);
         Int64? newestBuffered = 0L;
         if ((pendingLength > 0L))
         {
@@ -656,7 +656,7 @@ public partial class foxbit : ccxt.foxbit
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, this.safeList(deltas, i, new List<object>() {}));
         }

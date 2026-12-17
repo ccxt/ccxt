@@ -729,7 +729,7 @@ public partial class foxbit : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string symbol = this.safeString(order, "symbol");
@@ -1705,7 +1705,7 @@ public partial class foxbit : Exchange
         string detailsString = "";
         if ((details != null))
         {
-            for (int i = 0; i < (details).Count; i++)
+            for (int i = 0; i < ((details)?.Count ?? 0); i++)
             {
                 detailsString = ((detailsString + this.safeString(details, i, "")) + " ");
             }
