@@ -1140,6 +1140,12 @@ be a live position, and re-placing it is the double-fill this class exists to pr
 attempt is reported as `attempt`. The router sets no client order id of its own — venues disagree on
 length and charset, so whatever you pass in `orderParams` travels untouched.
 
+## Jupiter and Raydium conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
+Raydium requests a 10 basis point (0.10%) referral fee on exact-input swaps. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Raydium requires referral authority. Check `referrerAmount` in the quote before assuming a fee applies. For positive amounts, the transaction builder uses `options.builder` unless you pass `params.referrerWallet`.
+
 ## Common Pitfalls
 
 ### Not loading markets first

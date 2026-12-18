@@ -540,6 +540,24 @@ VENUE_TYPED_CORES['myriad'] = { 'fetchRawQuestionById': 'IDictionary<string, obj
 // setLeverage / setMarginMode hand back the raw venue response: most overrides return a Dictionary local, apex a safeDict row, so the interface names every override
 TYPED_CORES['setLeverage'] = 'IDictionary<string, object>';
 TYPED_CORES['setMarginMode'] = 'IDictionary<string, object>';
+TYPED_CORES['addLiquidity'] = 'IDictionary<string, object>';
+TYPED_CORES['borrowCurrency'] = 'IDictionary<string, object>';
+TYPED_CORES['cancelDcaOrder'] = 'IDictionary<string, object>';
+TYPED_CORES['claimPoolFees'] = 'IDictionary<string, object>';
+TYPED_CORES['collectFees'] = 'IDictionary<string, object>';
+TYPED_CORES['confirmCancelDcaOrder'] = 'IDictionary<string, object>';
+TYPED_CORES['createDcaOrder'] = 'IDictionary<string, object>';
+TYPED_CORES['createPool'] = 'IDictionary<string, object>';
+TYPED_CORES['depositCollateral'] = 'IDictionary<string, object>';
+TYPED_CORES['fetchDcaOrder'] = 'IDictionary<string, object>';
+TYPED_CORES['fetchPoolMintAddresses'] = 'IDictionary<string, object>';
+TYPED_CORES['removeLiquidity'] = 'IDictionary<string, object>';
+TYPED_CORES['repayCurrency'] = 'IDictionary<string, object>';
+TYPED_CORES['submitPool'] = 'IDictionary<string, object>';
+TYPED_CORES['withdrawCollateral'] = 'IDictionary<string, object>';
+PREDICTION_TYPED_CORES['closeAllPredictionPositions'] = 'IDictionary<string, object>';
+PREDICTION_TYPED_CORES['closePredictionPosition'] = 'IDictionary<string, object>';
+PREDICTION_TYPED_CORES['redeemPosition'] = 'IDictionary<string, object>';
 // prediction binance completeRawTopics builds and returns a List<Dictionary<string, object>>
 PREDICTION_TYPED_CORES['completeRawTopics'] = 'List<Dictionary<string, object>>';
 // sync cores whose runtime value already is the named type (market / currency rows and their builders): every declaration is retyped and each return funnelled through ToDict (`as`...

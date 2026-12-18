@@ -33,6 +33,10 @@ func (e *BaseExchange) StringToBase64(pt any) string {
 	return base64.StdEncoding.EncodeToString([]byte(plainText))
 }
 
+func (e *BaseExchange) BinaryToBase64(data []byte) string {
+	return base64.StdEncoding.EncodeToString(data)
+}
+
 func (e *BaseExchange) Base64ToBinary(pt any) []byte {
 	plainText := derefScalar(pt).(string)
 	bytes, err := base64.StdEncoding.DecodeString(plainText)
