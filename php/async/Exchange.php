@@ -489,6 +489,7 @@ class BaseExchange extends \ccxt\BaseExchange {
                 'spot' => null,
                 'margin' => null,
                 'swap' => null,
+                'cfd' => null,
                 'future' => null,
                 'option' => null,
                 'index' => null,
@@ -1870,7 +1871,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         // reconstruct
         $initialFeatures = $this->features;
         $this->features = array();
-        $unifiedMarketTypes = array('spot', 'swap', 'future', 'option');
+        $unifiedMarketTypes = array('spot', 'swap', 'cfd', 'future', 'option');
         $subTypes = array('linear', 'inverse');
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for ($i = 0; $i < count($unifiedMarketTypes); $i++) {
