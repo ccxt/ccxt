@@ -2307,10 +2307,8 @@ export default class bitget extends Exchange {
             if ((parsedMarket !== undefined) && this.safeBool (parsedMarket, 'spot', false)) {
                 const instrument = this.safeDict (spotInstruments, this.safeString (parsedMarket, 'id', ''));
                 if (instrument !== undefined) {
-                    // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    const assetType = this.safeStringLower (instrument, 'symbolType');
-                    const isReality = (this.safeStringLower (instrument, 'isReality') === 'yes');
-                    parsedMarket['stock'] = (assetType === 'stock') || ((assetType === undefined) && isReality);
+                    // only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    parsedMarket['stock'] = (this.safeStringLower (instrument, 'isReality') === 'yes');
                 }
             }
             result.push (parsedMarket);
@@ -2329,8 +2327,11 @@ export default class bitget extends Exchange {
         const assetType = this.safeStringLower (market, 'symbolType');
         const reality = this.safeStringLower (market, 'isReality');
         const isReality = (reality === 'yes');
-        const stock = (assetType === 'stock') || ((assetType === undefined) && isReality);
         const category = this.safeString (market, 'category');
+        let stock = (assetType === 'stock') || ((assetType === undefined) && isReality);
+        if (category === 'SPOT') {
+            stock = isReality;
+        }
         if (category !== undefined) {
             const utaMarket = this.parseUtaMarket (market, stock);
             return this.safeMarketStructure (this.extend ({}, utaMarket));
