@@ -114,7 +114,7 @@ public partial class bingx : Exchange
         string name = this.safeString(rawCurrency, "name");
         List<object> networkList = this.safeList(rawCurrency, "networkList");
         Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        for (int j = 0; j < (networkList).Count; j++)
+        for (int j = 0; j < ((networkList)?.Count ?? 0); j++)
         {
             IDictionary<string, object> rawNetwork = ((IDictionary<string, object>)networkList[j]);
             string network = this.safeString(rawNetwork, "network");
@@ -1369,7 +1369,7 @@ public partial class bingx : Exchange
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple10[1]);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         List<object> rows = new List<object>();
-        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : (symbolsNormalized).Count);
+        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : ((symbolsNormalized)?.Count ?? 0));
         if ((type == "spot"))
         {
             if ((((market != null)) && ((symbolsLength == 1L))))
@@ -1393,7 +1393,7 @@ public partial class bingx : Exchange
         // a multi-symbol spot response holds every listed pair, the first symbol's market must not label unknown rows
         Dictionary<string, object> rowMarket = ((((symbolsLength == 1L))) ? market : null);
         List<object> results = new List<object>();
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             results.Add(ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(rows, i, new Dictionary<string, object>() {}), rowMarket)));
         }
@@ -2955,7 +2955,7 @@ public partial class bingx : Exchange
         }
         List<object> ordersRequests = new List<object>();
         List<object> marketIds = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol", "");
@@ -2969,7 +2969,7 @@ public partial class bingx : Exchange
             ordersRequests.Add(orderRequest);
         }
         IList<object> symbols = this.marketSymbols(marketIds, null, false, true, true);
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         Dictionary<string, object> market = this.market(((string)symbols[0]));
         if (((market != null && market.ContainsKey("inverse") ? market["inverse"] : null) is true))
         {
@@ -3827,12 +3827,12 @@ public partial class bingx : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         List<object> clientOrderIds = this.safeList(parameters, "clientOrderIds");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "clientOrderIds");
-        Int64? idsCount = (ids).Count;
+        Int64? idsCount = ((ids)?.Count ?? 0);
         IList<object> idsToParse = ids;
         bool areClientOrderIds = ((clientOrderIds != null));
         if (areClientOrderIds)
         {
-            idsCount = (clientOrderIds).Count;
+            idsCount = ((clientOrderIds)?.Count ?? 0);
             idsToParse = clientOrderIds;
         }
         List<object> parsedIds = new List<object>();
@@ -4514,7 +4514,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        return this.filterOrdersByStatus(orders, "closed");
     }
 
     /**
@@ -4541,7 +4541,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        return this.filterOrdersByStatus(orders, "canceled");
     }
 
     /**
@@ -5871,7 +5871,7 @@ public partial class bingx : Exchange
             if ((value != null))
             {
                 string arrStr = "[";
-                for (int j = 0; j < (value).Count; j++)
+                for (int j = 0; j < ((value)?.Count ?? 0); j++)
                 {
                     string elementStr = this.safeString(value, j, "");
                     if ((j > 0L))
@@ -6621,7 +6621,7 @@ public partial class bingx : Exchange
             if ((value != null))
             {
                 string arrStr = "";
-                for (int j = 0; j < (value).Count; j++)
+                for (int j = 0; j < ((value)?.Count ?? 0); j++)
                 {
                     bool isString = (((value[j]) is string));
                     string piece = this.safeString(value, j, "");
@@ -6715,7 +6715,7 @@ public partial class bingx : Exchange
         //     ]
         //
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string tierString = this.safeString(tier, "tier");

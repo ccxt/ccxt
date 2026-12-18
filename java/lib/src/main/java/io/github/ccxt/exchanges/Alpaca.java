@@ -46,10 +46,10 @@ public class Alpaca extends AlpacaApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.traderPrivateGetV2Clock(parameters)).join();
         //
@@ -76,10 +76,10 @@ public class Alpaca extends AlpacaApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_class", "crypto");
@@ -227,7 +227,7 @@ public class Alpaca extends AlpacaApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -387,7 +387,7 @@ public class Alpaca extends AlpacaApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -404,7 +404,7 @@ public class Alpaca extends AlpacaApi {
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchOHLCV", "paginationCalls", 10L));
-        Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> queryPagination = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbols", marketId);
@@ -541,7 +541,7 @@ public class Alpaca extends AlpacaApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String symbolValue = this.symbol(symbol);
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join());
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
         Map<String, Object> ticker = this.safeDict(tickers, symbolValue, (Map<String, Object>) null);
         return ticker;
     }
@@ -892,7 +892,7 @@ public class Alpaca extends AlpacaApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
@@ -945,7 +945,7 @@ public class Alpaca extends AlpacaApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1034,10 +1034,10 @@ public class Alpaca extends AlpacaApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "open");
@@ -1058,10 +1058,10 @@ public class Alpaca extends AlpacaApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "closed");
@@ -1255,7 +1255,7 @@ public class Alpaca extends AlpacaApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1479,8 +1479,8 @@ public class Alpaca extends AlpacaApi {
         (this.options).put("sandboxMode", enable);
     }
 
-    public CompletableFuture<List<Object>> fetchTransactionsHelper(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(type, code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Transaction>> fetchTransactionsHelper(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(type, code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransactionsHelperCore(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1569,12 +1569,12 @@ public class Alpaca extends AlpacaApi {
      * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (this.fetchTransactionsHelper("BOTH", code, since, limit, parameters)).join();
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("BOTH", code, since, limit, parameters)).join());
         return this.toArray(transactions);
     }
 
@@ -1590,12 +1590,12 @@ public class Alpaca extends AlpacaApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (this.fetchTransactionsHelper("INCOMING", code, since, limit, parameters)).join();
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("INCOMING", code, since, limit, parameters)).join());
         return this.toArray(transactions);
     }
 
@@ -1611,12 +1611,12 @@ public class Alpaca extends AlpacaApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (this.fetchTransactionsHelper("OUTGOING", code, since, limit, parameters)).join();
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("OUTGOING", code, since, limit, parameters)).join());
         return this.toArray(transactions);
     }
 

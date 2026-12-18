@@ -138,7 +138,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
         String symbolValue = this.symbol(symbol);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("callerMethodName", "watchTicker");
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.watchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), this.extend(parameters, _m0))).join());
+        Map<String, Object> tickers = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), this.extend(parameters, _m0))).join();
         return ((tickers) == null ? null : (tickers).get(symbolValue));
     }
 
@@ -164,7 +164,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
         String channel = _arr0.first();
         Map<String, Object> paramsChannel = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsChannel, "watchTickers", "interval", 500L));
-        Long intervalOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long intervalOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> paramsInterval = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -298,10 +298,10 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
     }
@@ -319,7 +319,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -407,7 +407,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -435,10 +435,10 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<Map<String, Object>> watchOHLCVForSymbols(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters));
     }
 
-    private Object watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
+    private Map<String, Object> watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -506,8 +506,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
         (this.ohlcvs).put(symbol, this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>()));
         Map<String, Object> _m0 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
         if (!((((_m0) != null && (_m0).containsKey(timeframe))))) {
-            Number _num1 = (Number) (this.handleOption("watchOHLCV", "limit", 1000L));
-            Long limit = ((_num1) == null ? null : Long.valueOf((_num1).longValue()));
+            Long limit = ((this.handleOption("watchOHLCV", "limit", 1000L)) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
             (((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol))).put(timeframe, new ArrayCache.ArrayCacheByTimestamp(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
         Map<String, Object> _d2 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
@@ -576,7 +575,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
         }
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsChannel, "watchOrderBook", "limit", 100L));
-        Long limitOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long limitOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> paramsLimitOption = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         String limitString = String.valueOf(limitOption);
         Map<String, Object> paramsLimit = paramsLimitOption;
@@ -584,9 +583,9 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
             limitString = String.valueOf(limit);
             paramsLimit = paramsChannel;
         }
-        List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsLimit, "watchOrderBook", "interval", 500L));
-        Long interval = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) == null ? null : Long.valueOf(((Number) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)))).longValue()));
-        Map<String, Object> paramsInterval = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        List<?> _arr3 = (List<?>) (this.handleOptionIntegerAndParams(paramsLimit, "watchOrderBook", "interval", 500L));
+        Long interval = (((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0))) instanceof Number _n4 ? Long.valueOf(_n4.longValue()) : null);
+        Map<String, Object> paramsInterval = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         String extraPart = null;
         if (Boolean.TRUE.equals(isSnapshot)) {
@@ -720,7 +719,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -814,7 +813,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -901,7 +900,7 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {

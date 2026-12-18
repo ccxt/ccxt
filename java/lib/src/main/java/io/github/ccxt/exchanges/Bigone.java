@@ -46,10 +46,10 @@ public class Bigone extends BigoneApi {
      * @returns {dict} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // we use undocumented link (possible, less informative alternative is : https://big.one/api/uc/v3/assets/accounts)
         Object data = (this.fetchWebEndpoint("fetchCurrencies", this::webExchangeGetV3Assets, true, null, null)).join();
@@ -193,14 +193,13 @@ public class Bigone extends BigoneApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(this.publicGetAssetPairs(parameters), this.contractPublicGetSymbols(parameters)));
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> promisesResult = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicGetAssetPairs(parameters), this.contractPublicGetSymbols(parameters)));
+        List<Object> promisesResult = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> response = this.safeDict(promisesResult, 0L, (Map<String, Object>) null);
         List<Object> contractMarkets = (List<Object>) (Object) (this.safeList(promisesResult, 1L, new ArrayList<Object>()));
         //
@@ -268,56 +267,56 @@ public class Bigone extends BigoneApi {
             if ((((((base) == null))) || ((((quote) == null))))) {
                 continue;
             }
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("id", this.safeString(market, "name"));
+            _m1.put("uuid", this.safeString(market, "id"));
+            _m1.put("symbol", ((base + "/") + quote));
+            _m1.put("base", base);
+            _m1.put("quote", quote);
+            _m1.put("settle", null);
+            _m1.put("baseId", baseId);
+            _m1.put("quoteId", quoteId);
+            _m1.put("settleId", null);
+            _m1.put("type", "spot");
+            _m1.put("spot", true);
+            _m1.put("margin", false);
+            _m1.put("swap", false);
+            _m1.put("future", false);
+            _m1.put("option", false);
+            _m1.put("active", true);
+            _m1.put("contract", false);
+            _m1.put("linear", null);
+            _m1.put("inverse", null);
+            _m1.put("contractSize", null);
+            _m1.put("expiry", null);
+            _m1.put("expiryDatetime", null);
+            _m1.put("strike", null);
+            _m1.put("optionType", null);
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("amount", this.parseNumber(this.parsePrecision(this.safeString(market, "base_scale"))));
+            _m2.put("price", this.parseNumber(this.parsePrecision(this.safeString(market, "quote_scale"))));
+            _m1.put("precision", _m2);
             Map<String, Object> _m3 = new HashMap<String, Object>();
-            _m3.put("id", this.safeString(market, "name"));
-            _m3.put("uuid", this.safeString(market, "id"));
-            _m3.put("symbol", ((base + "/") + quote));
-            _m3.put("base", base);
-            _m3.put("quote", quote);
-            _m3.put("settle", null);
-            _m3.put("baseId", baseId);
-            _m3.put("quoteId", quoteId);
-            _m3.put("settleId", null);
-            _m3.put("type", "spot");
-            _m3.put("spot", true);
-            _m3.put("margin", false);
-            _m3.put("swap", false);
-            _m3.put("future", false);
-            _m3.put("option", false);
-            _m3.put("active", true);
-            _m3.put("contract", false);
-            _m3.put("linear", null);
-            _m3.put("inverse", null);
-            _m3.put("contractSize", null);
-            _m3.put("expiry", null);
-            _m3.put("expiryDatetime", null);
-            _m3.put("strike", null);
-            _m3.put("optionType", null);
             Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("amount", this.parseNumber(this.parsePrecision(this.safeString(market, "base_scale"))));
-            _m4.put("price", this.parseNumber(this.parsePrecision(this.safeString(market, "quote_scale"))));
-            _m3.put("precision", _m4);
+            _m4.put("min", null);
+            _m4.put("max", null);
+            _m3.put("leverage", _m4);
             Map<String, Object> _m5 = new HashMap<String, Object>();
+            _m5.put("min", null);
+            _m5.put("max", null);
+            _m3.put("amount", _m5);
             Map<String, Object> _m6 = new HashMap<String, Object>();
             _m6.put("min", null);
             _m6.put("max", null);
-            _m5.put("leverage", _m6);
+            _m3.put("price", _m6);
             Map<String, Object> _m7 = new HashMap<String, Object>();
-            _m7.put("min", null);
-            _m7.put("max", null);
-            _m5.put("amount", _m7);
-            Map<String, Object> _m8 = new HashMap<String, Object>();
-            _m8.put("min", null);
-            _m8.put("max", null);
-            _m5.put("price", _m8);
-            Map<String, Object> _m9 = new HashMap<String, Object>();
-            _m9.put("min", this.safeNumber(market, "min_quote_value", null));
-            _m9.put("max", this.safeNumber(market, "max_quote_value", null));
-            _m5.put("cost", _m9);
-            _m3.put("limits", _m5);
-            _m3.put("created", null);
-            _m3.put("info", market);
-            (result).add(this.safeMarketStructure(_m3));
+            _m7.put("min", this.safeNumber(market, "min_quote_value", null));
+            _m7.put("max", this.safeNumber(market, "max_quote_value", null));
+            _m3.put("cost", _m7);
+            _m1.put("limits", _m3);
+            _m1.put("created", null);
+            _m1.put("info", market);
+            (result).add(this.safeMarketStructure(_m1));
         }
         for (int i2 = 0; i2 < (int) ((long) (contractMarkets).size()); i2++) {
             Object market2 = ((contractMarkets) == null || (i2) < 0 || (i2) >= (contractMarkets).size() ? null : (contractMarkets).get(i2));
@@ -332,54 +331,54 @@ public class Bigone extends BigoneApi {
                 continue;
             }
             Boolean inverse = this.safeBool(market2, "isInverse", null);
+            Map<String, Object> _m8 = new HashMap<String, Object>();
+            _m8.put("id", marketId);
+            _m8.put("symbol", ((((base2 + "/") + quote2) + ":") + settle));
+            _m8.put("base", base2);
+            _m8.put("quote", quote2);
+            _m8.put("settle", settle);
+            _m8.put("baseId", baseId2);
+            _m8.put("quoteId", quoteId2);
+            _m8.put("settleId", settleId);
+            _m8.put("type", "swap");
+            _m8.put("spot", false);
+            _m8.put("margin", false);
+            _m8.put("swap", true);
+            _m8.put("future", false);
+            _m8.put("option", false);
+            _m8.put("active", this.safeBool(market2, "enable", null));
+            _m8.put("contract", true);
+            _m8.put("linear", (!java.util.Objects.equals(inverse, true)));
+            _m8.put("inverse", inverse);
+            _m8.put("contractSize", this.safeNumber(market2, "multiplier", null));
+            _m8.put("expiry", null);
+            _m8.put("expiryDatetime", null);
+            _m8.put("strike", null);
+            _m8.put("optionType", null);
+            Map<String, Object> _m9 = new HashMap<String, Object>();
+            _m9.put("amount", this.parseNumber(this.parsePrecision(this.safeString(market2, "valuePrecision"))));
+            _m9.put("price", this.parseNumber(this.parsePrecision(this.safeString(market2, "pricePrecision"))));
+            _m8.put("precision", _m9);
             Map<String, Object> _m10 = new HashMap<String, Object>();
-            _m10.put("id", marketId);
-            _m10.put("symbol", ((((base2 + "/") + quote2) + ":") + settle));
-            _m10.put("base", base2);
-            _m10.put("quote", quote2);
-            _m10.put("settle", settle);
-            _m10.put("baseId", baseId2);
-            _m10.put("quoteId", quoteId2);
-            _m10.put("settleId", settleId);
-            _m10.put("type", "swap");
-            _m10.put("spot", false);
-            _m10.put("margin", false);
-            _m10.put("swap", true);
-            _m10.put("future", false);
-            _m10.put("option", false);
-            _m10.put("active", this.safeBool(market2, "enable", null));
-            _m10.put("contract", true);
-            _m10.put("linear", (!java.util.Objects.equals(inverse, true)));
-            _m10.put("inverse", inverse);
-            _m10.put("contractSize", this.safeNumber(market2, "multiplier", null));
-            _m10.put("expiry", null);
-            _m10.put("expiryDatetime", null);
-            _m10.put("strike", null);
-            _m10.put("optionType", null);
             Map<String, Object> _m11 = new HashMap<String, Object>();
-            _m11.put("amount", this.parseNumber(this.parsePrecision(this.safeString(market2, "valuePrecision"))));
-            _m11.put("price", this.parseNumber(this.parsePrecision(this.safeString(market2, "pricePrecision"))));
-            _m10.put("precision", _m11);
+            _m11.put("min", null);
+            _m11.put("max", null);
+            _m10.put("leverage", _m11);
             Map<String, Object> _m12 = new HashMap<String, Object>();
+            _m12.put("min", null);
+            _m12.put("max", null);
+            _m10.put("amount", _m12);
             Map<String, Object> _m13 = new HashMap<String, Object>();
-            _m13.put("min", null);
-            _m13.put("max", null);
-            _m12.put("leverage", _m13);
+            _m13.put("min", this.safeNumber(market2, "priceMin", null));
+            _m13.put("max", this.safeNumber(market2, "priceMax", null));
+            _m10.put("price", _m13);
             Map<String, Object> _m14 = new HashMap<String, Object>();
-            _m14.put("min", null);
+            _m14.put("min", this.safeNumber(market2, "initialMargin", null));
             _m14.put("max", null);
-            _m12.put("amount", _m14);
-            Map<String, Object> _m15 = new HashMap<String, Object>();
-            _m15.put("min", this.safeNumber(market2, "priceMin", null));
-            _m15.put("max", this.safeNumber(market2, "priceMax", null));
-            _m12.put("price", _m15);
-            Map<String, Object> _m16 = new HashMap<String, Object>();
-            _m16.put("min", this.safeNumber(market2, "initialMargin", null));
-            _m16.put("max", null);
-            _m12.put("cost", _m16);
-            _m10.put("limits", _m12);
-            _m10.put("info", market2);
-            (result).add(this.safeMarketStructure(_m10));
+            _m10.put("cost", _m14);
+            _m8.put("limits", _m10);
+            _m8.put("info", market2);
+            (result).add(this.safeMarketStructure(_m8));
         }
         return result;
     }
@@ -511,7 +510,7 @@ public class Bigone extends BigoneApi {
             Map<String, Object> ticker = this.safeDict(response, "data", new HashMap<String, Object>());
             return this.parseTicker(ticker, market);
         } else {
-            Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), paramsMarketType)).join());
+            Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), paramsMarketType)).join();
             Map<String, Object> spotTicker = this.safeDict(tickers, symbol, (Map<String, Object>) null);
             return spotTicker;
         }
@@ -598,10 +597,10 @@ public class Bigone extends BigoneApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicGetPing(parameters)).join();
         //
@@ -875,7 +874,7 @@ public class Bigone extends BigoneApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -943,7 +942,7 @@ public class Bigone extends BigoneApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1345,7 +1344,7 @@ public class Bigone extends BigoneApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
@@ -1430,7 +1429,7 @@ public class Bigone extends BigoneApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1484,7 +1483,7 @@ public class Bigone extends BigoneApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1560,10 +1559,10 @@ public class Bigone extends BigoneApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("state", "PENDING");
@@ -1582,10 +1581,10 @@ public class Bigone extends BigoneApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("state", "FILLED");
@@ -1819,7 +1818,7 @@ public class Bigone extends BigoneApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1874,7 +1873,7 @@ public class Bigone extends BigoneApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {

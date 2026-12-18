@@ -5458,9 +5458,14 @@ export default class coinbase extends Exchange {
             }
         }
         const advancedTrade = this.safeBool(this.options, 'advanced', false);
-        const envelope = ((response === null) || Array.isArray(response)) ? {} : response;
-        if (!('data' in envelope) && !advancedTrade) {
-            throw new ExchangeError(this.id + ' failed due to a malformed response ' + this.json(response));
+        if (!advancedTrade) {
+            if ((response === null) || Array.isArray(response) || !this.isDictionary(response)) {
+                throw new ExchangeError(this.id + ' failed due to a malformed response ' + this.json(response));
+            }
+            const envelope = response;
+            if (!('data' in envelope)) {
+                throw new ExchangeError(this.id + ' failed due to a malformed response ' + this.json(response));
+            }
         }
         return undefined;
     }

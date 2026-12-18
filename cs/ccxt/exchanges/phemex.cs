@@ -396,7 +396,7 @@ public partial class phemex : Exchange
         Dictionary<string, object> v1ProductsById = this.indexBy(v1ProductsData, "symbol");
         Dictionary<string, object> currenciesByCode = this.indexBy(currencies, "currency");
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (products).Count; i++)
+        for (int i = 0; i < ((products)?.Count ?? 0); i++)
         {
             object market = products[i];
             string type = this.safeStringLower(market, "type");
@@ -1242,7 +1242,7 @@ public partial class phemex : Exchange
         if (((trade) is IList<object>))
         {
             IList<object> tradeList = ((IList<object>)trade);
-            Int64 tradeLength = (tradeList).Count;
+            Int64 tradeLength = ((tradeList)?.Count ?? 0);
             timestamp = this.safeIntegerProduct(trade, 0, 0.000001);
             if ((tradeLength > 4L))
             {
@@ -2610,7 +2610,7 @@ public partial class phemex : Exchange
         List<object> dataList = this.safeList(response, "data");
         if ((dataList != null))
         {
-            Int64 numOrders = (dataList).Count;
+            Int64 numOrders = ((dataList)?.Count ?? 0);
             if ((numOrders < 1L))
             {
                 if ((clientOrderId != null))

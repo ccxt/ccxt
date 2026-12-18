@@ -185,7 +185,7 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
             this.symbol = (String) snap.get("symbol");
             this.nonce = snap.get("nonce");
             this.timestamp = snap.get("timestamp");
-            this.datetime = Time.Iso8601(this.timestamp);
+            this.datetime = (this.timestamp == null) ? snap.get("datetime") : Time.Iso8601(this.timestamp);
             this.outcome = snap.get("outcome");
             this.outcomeId = snap.get("outcomeId");
             this.market = snap.get("market");

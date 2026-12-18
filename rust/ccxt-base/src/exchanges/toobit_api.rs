@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::toobit::Toobit;
 use crate::exchange::ExchangeRuntime;
 
@@ -38,12 +39,12 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1Trades` implicit endpoint.
-    pub async fn common_get_quote_v1_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1Klines` implicit endpoint.
-    pub async fn common_get_quote_v1_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_klines", optional_args).await
     }
 
@@ -73,47 +74,47 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1Ticker24hr` implicit endpoint.
-    pub async fn common_get_quote_v1_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_ticker24hr", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1ContractTicker24hr` implicit endpoint.
-    pub async fn common_get_quote_v1_contract_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_contract_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_contract_ticker24hr", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1TickerPrice` implicit endpoint.
-    pub async fn common_get_quote_v1_ticker_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_ticker_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_ticker_price", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1ContractTickerPrice` implicit endpoint.
-    pub async fn common_get_quote_v1_contract_ticker_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_contract_ticker_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_contract_ticker_price", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1TickerBookTicker` implicit endpoint.
-    pub async fn common_get_quote_v1_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_ticker_book_ticker", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetQuoteV1ContractTickerBookTicker` implicit endpoint.
-    pub async fn common_get_quote_v1_contract_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_quote_v1_contract_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_quote_v1_contract_ticker_book_ticker", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetApiV1FuturesFundingRate` implicit endpoint.
-    pub async fn common_get_api_v1_futures_funding_rate(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_api_v1_futures_funding_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_api_v1_futures_funding_rate", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetApiV1FuturesHistoryFundingRate` implicit endpoint.
-    pub async fn common_get_api_v1_futures_history_funding_rate(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_api_v1_futures_history_funding_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_api_v1_futures_history_funding_rate", optional_args).await
     }
 
     /// Auto-generated wrapper for the `commonGetApiV1FuturesRiskLimits` implicit endpoint.
-    pub async fn common_get_api_v1_futures_risk_limits(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn common_get_api_v1_futures_risk_limits(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("common_get_api_v1_futures_risk_limits", optional_args).await
     }
 
@@ -133,42 +134,42 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1SpotOpenOrders` implicit endpoint.
-    pub async fn private_get_api_v1_spot_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_spot_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_spot_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesOpenOrders` implicit endpoint.
-    pub async fn private_get_api_v1_futures_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1SpotTradeOrders` implicit endpoint.
-    pub async fn private_get_api_v1_spot_trade_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_spot_trade_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_spot_trade_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesHistoryOrders` implicit endpoint.
-    pub async fn private_get_api_v1_futures_history_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_history_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_history_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1AccountTrades` implicit endpoint.
-    pub async fn private_get_api_v1_account_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_account_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_account_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1AccountBalanceFlow` implicit endpoint.
-    pub async fn private_get_api_v1_account_balance_flow(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_account_balance_flow(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_account_balance_flow", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1AccountDepositOrders` implicit endpoint.
-    pub async fn private_get_api_v1_account_deposit_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_account_deposit_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_account_deposit_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1AccountWithdrawOrders` implicit endpoint.
-    pub async fn private_get_api_v1_account_withdraw_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_account_withdraw_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_account_withdraw_orders", optional_args).await
     }
 
@@ -178,22 +179,22 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1SubAccount` implicit endpoint.
-    pub async fn private_get_api_v1_sub_account(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_sub_account(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_sub_account", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1AccountSubAccount` implicit endpoint.
-    pub async fn private_get_api_v1_account_sub_account(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_account_sub_account(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_account_sub_account", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1SubAccountList` implicit endpoint.
-    pub async fn private_get_api_v1_sub_account_list(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_sub_account_list(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_sub_account_list", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesAccountLeverage` implicit endpoint.
-    pub async fn private_get_api_v1_futures_account_leverage(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_account_leverage(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_account_leverage", optional_args).await
     }
 
@@ -203,27 +204,27 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesPositions` implicit endpoint.
-    pub async fn private_get_api_v1_futures_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_positions", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesHistoryPositions` implicit endpoint.
-    pub async fn private_get_api_v1_futures_history_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_history_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_history_positions", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesBalance` implicit endpoint.
-    pub async fn private_get_api_v1_futures_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_balance(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_balance", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesUserTrades` implicit endpoint.
-    pub async fn private_get_api_v1_futures_user_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_user_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_user_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV1FuturesBalanceFlow` implicit endpoint.
-    pub async fn private_get_api_v1_futures_balance_flow(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v1_futures_balance_flow(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v1_futures_balance_flow", optional_args).await
     }
 
@@ -308,7 +309,7 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV2AccountBalanceFlow` implicit endpoint.
-    pub async fn private_get_api_v2_account_balance_flow(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v2_account_balance_flow(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v2_account_balance_flow", optional_args).await
     }
 
@@ -318,17 +319,17 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV2FuturesOpenOrders` implicit endpoint.
-    pub async fn private_get_api_v2_futures_open_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v2_futures_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v2_futures_open_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV2FuturesHistoryOrders` implicit endpoint.
-    pub async fn private_get_api_v2_futures_history_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v2_futures_history_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v2_futures_history_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV2FuturesUserTrades` implicit endpoint.
-    pub async fn private_get_api_v2_futures_user_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v2_futures_user_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v2_futures_user_trades", optional_args).await
     }
 
@@ -338,12 +339,12 @@ impl Toobit {
     }
 
     /// Auto-generated wrapper for the `privateGetApiV2FuturesOpenAlgoOrders` implicit endpoint.
-    pub async fn private_get_api_v2_futures_open_algo_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v2_futures_open_algo_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v2_futures_open_algo_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiV2FuturesHistoryAlgoOrders` implicit endpoint.
-    pub async fn private_get_api_v2_futures_history_algo_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_v2_futures_history_algo_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_v2_futures_history_algo_orders", optional_args).await
     }
 

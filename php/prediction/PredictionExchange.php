@@ -387,7 +387,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         }
         $result = array();
         $seen = array();
-        $cachedEvents = $this->extend(array(), $this->events);
+        $cachedEvents = $this->events;
         $keys = (is_array($cachedEvents) ? array_keys($cachedEvents) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $event = $cachedEvents[$keys[$i]];

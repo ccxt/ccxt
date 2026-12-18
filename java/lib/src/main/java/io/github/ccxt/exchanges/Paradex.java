@@ -63,10 +63,10 @@ public class Paradex extends ParadexApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicGetSystemTime(parameters)).join();
         //
@@ -118,10 +118,10 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Object fetchMarketsOptions = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
@@ -685,7 +685,7 @@ public class Paradex extends ParadexApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1018,7 +1018,7 @@ public class Paradex extends ParadexApi {
         }
         Map<String, Object> market = this.market(symbol);
         String marketSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> rates = (Map<String, Object>) (Object) ((this.fetchFundingRates(new ArrayList<String>(Arrays.asList(marketSymbol)), parameters)).join());
+        Map<String, Object> rates = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(marketSymbol)), parameters)).join();
         Map<String, Object> rate = this.safeDict(rates, marketSymbol, (Map<String, Object>) null);
         if (((rate) == null)) {
             throw new BadSymbol(((this.id + " fetchFundingRate() could not find a funding rate for ") + symbol));
@@ -1150,7 +1150,7 @@ public class Paradex extends ParadexApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1373,10 +1373,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> getSystemConfig() {
-        return BaseExchange.supplyAsync(() -> this.getSystemConfigCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.getSystemConfigCore());
     }
 
-    private Object getSystemConfigCore() {
+    private Map<String, Object> getSystemConfigCore() {
         if (((this.safeDict(this.options, "systemConfig", (Map<String, Object>) null)) == null)) {
             Map<String, Object> response = (this.publicGetSystemConfig()).join();
             (this.options).put("systemConfig", response);
@@ -1385,10 +1385,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> prepareParadexDomain(Boolean l1) {
-        return BaseExchange.supplyAsync(() -> this.prepareParadexDomainCore(l1)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.prepareParadexDomainCore(l1));
     }
 
-    private Object prepareParadexDomainCore(Boolean l1) {
+    private Map<String, Object> prepareParadexDomainCore(Boolean l1) {
         if (l1 == null) { l1 = false; }
         Map<String, Object> systemConfig = (this.getSystemConfig()).join();
         if (Boolean.TRUE.equals(l1)) {
@@ -1406,10 +1406,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> retrieveAccount() {
-        return BaseExchange.supplyAsync(() -> this.retrieveAccountCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.retrieveAccountCore());
     }
 
-    private Object retrieveAccountCore() {
+    private Map<String, Object> retrieveAccountCore() {
         if (((this.safeDict(this.options, "paradexAccount", (Map<String, Object>) null)) == null)) {
             this.checkRequiredCredentials(true);
             Map<String, Object> systemConfig = (this.getSystemConfig()).join();
@@ -1430,10 +1430,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> onboarding(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.onboardingCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.onboardingCore(parameters));
     }
 
-    private Object onboardingCore(Map<String, Object> parameters) {
+    private Map<String, Object> onboardingCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> account = (this.retrieveAccount()).join();
         Map<String, Object> req = new HashMap<String, Object>();
@@ -1455,10 +1455,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<String> authenticateRest(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateRestCore(parameters)).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateRestCore(parameters));
     }
 
-    private Object authenticateRestCore(Map<String, Object> parameters) {
+    private String authenticateRestCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String cachedToken = this.safeString(this.options, "authToken");
         Long now = this.parseToInt(this.nonce());
@@ -1769,10 +1769,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> signOrderRequest(Map<String, Object> request, Boolean modify) {
-        return BaseExchange.supplyAsync(() -> this.signOrderRequestCore(request, modify)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.signOrderRequestCore(request, modify));
     }
 
-    private Object signOrderRequestCore(Map<String, Object> request, Boolean modify) {
+    private Map<String, Object> signOrderRequestCore(Map<String, Object> request, Boolean modify) {
         if (modify == null) { modify = false; }
         Map<String, Object> account = (this.retrieveAccount()).join();
         Long now = this.milliseconds();
@@ -1997,10 +1997,10 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
@@ -2061,7 +2061,7 @@ public class Paradex extends ParadexApi {
                 (result).add(this.safeOrder(_m0, null));
             }
         }
-        return result;
+        return (List<Order>) (Object) (result);
     }
 
     /**
@@ -2113,7 +2113,7 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -2197,10 +2197,10 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
@@ -2218,7 +2218,7 @@ public class Paradex extends ParadexApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
@@ -2297,7 +2297,7 @@ public class Paradex extends ParadexApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2386,7 +2386,7 @@ public class Paradex extends ParadexApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2502,7 +2502,7 @@ public class Paradex extends ParadexApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2611,7 +2611,7 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -2739,7 +2739,7 @@ public class Paradex extends ParadexApi {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2812,7 +2812,7 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2895,7 +2895,7 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2978,7 +2978,7 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -3218,10 +3218,10 @@ public class Paradex extends ParadexApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredArgument("setMarginMode", symbol, "symbol", new ArrayList<Object>());
         (this.authenticateRest(new HashMap<String, Object>())).join();
@@ -3236,7 +3236,7 @@ public class Paradex extends ParadexApi {
         if (((leverage) == null)) {
             // the endpoint always sets the leverage too, keep the current one instead of resetting it
             String leverageSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-            Map<String, Object> currentLeverage = (Map<String, Object>) (Object) ((this.fetchLeverage(leverageSymbol, new HashMap<String, Object>())).join());
+            Map<String, Object> currentLeverage = (this.fetchLeverage(leverageSymbol, new HashMap<String, Object>())).join();
             leverage = this.safeInteger(currentLeverage, "longLeverage");
             if (((leverage) == null)) {
                 throw new ArgumentsRequired((((this.id + " setMarginMode() requires a params.leverage argument, the current leverage of ") + ((market) == null ? null : (market).get("symbol"))) + " could not be fetched"));
@@ -3320,10 +3320,10 @@ public class Paradex extends ParadexApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredArgument("setLeverage", symbol, "symbol", new ArrayList<Object>());
         (this.authenticateRest(new HashMap<String, Object>())).join();
@@ -3696,7 +3696,7 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3798,7 +3798,7 @@ public class Paradex extends ParadexApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3820,7 +3820,7 @@ public class Paradex extends ParadexApi {
             // the pages run newest first from end_at and the cursor keeps the start_at filter, so they stop at since,
             // end_at is set to as many full pages from since as the calls allow, so the rows begin at since
             List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchFundingRateHistory", "paginationCalls", 10L));
-            Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+            Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
             Map<String, Object> paramsCalls = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
             Long until = this.safeInteger(paramsCalls, "until");
             Long pageSpan = this.parseToInt((java.util.Objects.requireNonNullElse(paginationCalls, 0L).longValue() * 25000000L));
@@ -3832,9 +3832,9 @@ public class Paradex extends ParadexApi {
             if (((until) != null)) {
                 endAt = until;
             }
-            Map<String, Object> _m2 = new HashMap<String, Object>();
-            _m2.put("end_at", endAt);
-            Map<String, Object> paramsEndAt = this.extend(this.omit(paramsPaginate, "until"), _m2);
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            _m3.put("end_at", endAt);
+            Map<String, Object> paramsEndAt = this.extend(this.omit(paramsPaginate, "until"), _m3);
             // the cursor helper returns the newest rows first, the limit is applied once they are oldest first
             List<Object> pages = (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, null, paramsEndAt, "next", "cursor", null, 5000L)).join());
             List<Object> sortedPages = (List<Object>) (Object) (this.sortBy(pages, "timestamp"));
@@ -3848,9 +3848,9 @@ public class Paradex extends ParadexApi {
             pageSize = Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 5000L));
         }
         (request).put("page_size", pageSize);
-        Pair<Map<String, Object>, Map<String, Object>> _arr3 = this.handleUntilOption("end_at", request, paramsPaginate, 1.0);
-        Map<String, Object> requestUntil = _arr3.first();
-        Map<String, Object> paramsUntil = _arr3.second();
+        Pair<Map<String, Object>, Map<String, Object>> _arr4 = this.handleUntilOption("end_at", request, paramsPaginate, 1.0);
+        Map<String, Object> requestUntil = _arr4.first();
+        Map<String, Object> paramsUntil = _arr4.second();
         if (((since) != null)) {
             (requestUntil).put("start_at", since);
             // a page holds the newest rows of its range, so a range wider than one page would return the latest
@@ -3892,13 +3892,13 @@ public class Paradex extends ParadexApi {
             }
             Long timestamp = this.safeInteger(rate, "created_at");
             String datetime = this.iso8601(timestamp);
-            Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("info", rate);
-            _m4.put("symbol", ((market) == null ? null : (market).get("symbol")));
-            _m4.put("fundingRate", this.safeNumber(rate, "funding_rate", null));
-            _m4.put("timestamp", timestamp);
-            _m4.put("datetime", datetime);
-            (rates).add(_m4);
+            Map<String, Object> _m5 = new HashMap<String, Object>();
+            _m5.put("info", rate);
+            _m5.put("symbol", ((market) == null ? null : (market).get("symbol")));
+            _m5.put("fundingRate", this.safeNumber(rate, "funding_rate", null));
+            _m5.put("timestamp", timestamp);
+            _m5.put("datetime", datetime);
+            (rates).add(_m5);
         }
         List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
         return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);

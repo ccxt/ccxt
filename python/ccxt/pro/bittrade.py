@@ -4,6 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByTimestamp
 from ccxt.base.types import Int, OrderBook, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -361,7 +362,7 @@ class bittrade(ccxt.async_support.bittrade):
         self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
 
-    async def watch_order_book_snapshot(self, client: Client, message: dict, subscription: dict) -> OrderBook:
+    async def watch_order_book_snapshot(self, client: Client, message: dict, subscription: dict) -> Optional[OrderBook]:
         messageHash = self.safe_string(subscription, 'messageHash')
         try:
             symbol = self.safe_string(subscription, 'symbol')

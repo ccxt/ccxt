@@ -401,7 +401,7 @@ public partial class woo : Exchange
         {
             return new ccxt.TradingFees(result);
         }
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", this.parseNumber(Precise.stringDiv(maker, "10000")) }, { "taker", this.parseNumber(Precise.stringDiv(taker, "10000")) }, { "percentage", true }, { "tierBased", true } };
@@ -1793,7 +1793,7 @@ public partial class woo : Exchange
         }
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 // the type gate throws NotSupported rather than letting marketSymbols raise
@@ -3603,7 +3603,7 @@ public partial class woo : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -4033,7 +4033,7 @@ public partial class woo : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));

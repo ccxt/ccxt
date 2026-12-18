@@ -460,10 +460,11 @@ class p2b(ccxt.async_support.p2b):
         return False
 
     def ping(self, client: Client) -> dict:
-        # *
-        # @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#ping
-        # @param client
-        #
+        """
+        https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#ping
+
+        @param client
+        """
         return {
             'method': 'server.ping',
             'params': [],

@@ -614,7 +614,7 @@ class btcmarkets extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $baseId = $this->safe_string($market, 'baseAssetName');
         $quoteId = $this->safe_string($market, 'quoteAssetName');
         $id = $this->safe_string($market, 'marketId');

@@ -20,6 +20,7 @@ import io.github.ccxt.types.PredictionTickers;
 import io.github.ccxt.types.PredictionTrade;
 import io.github.ccxt.types.PredictionTradingFee;
 import io.github.ccxt.types.Status;
+import io.github.ccxt.types.Transaction;
 import io.github.ccxt.types.TransferEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -57,10 +58,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
         Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries")));
@@ -106,10 +107,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} an array of raw gamma event objects
      */
     public CompletableFuture<List<Object>> fetchRawEventsBySearch(List<String> queries, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawEventsBySearchCore(queries, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawEventsBySearchCore(queries, parameters));
     }
 
-    private Object fetchRawEventsBySearchCore(List<String> queries, Map<String, Object> parameters) {
+    private List<Object> fetchRawEventsBySearchCore(List<String> queries, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long resultLimit = this.safeInteger(parameters, "limit");
         // fixed page size (gamma's limit_per_type). do NOT tie it to `limit`: that made a small
@@ -172,15 +173,14 @@ public class Polymarket extends PolymarketApi {
             for (int p = 2; p <= java.util.Objects.requireNonNullElse(totalPages, 0).intValue(); p++) {
                 (remainingPages).add(p);
             }
-            List<Object> restPromises = new ArrayList<Object>();
+            List<CompletableFuture<?>> restPromises = new ArrayList<CompletableFuture<?>>();
             for (int pi = 0; pi < (int) ((long) (remainingPages).size()); pi++) {
                 Map<String, Object> pageRequest = new HashMap<String, Object>();
                 pageRequest.put("page", ((remainingPages) == null || (pi) < 0 || (pi) >= (remainingPages).size() ? null : (remainingPages).get(pi)));
                 pageRequest = this.extend(this.extend(pageRequest, baseRequest), rest);
                 (restPromises).add(this.gammaPublicGetPublicSearch(pageRequest));
             }
-            List<CompletableFuture<?>> _pf0 = (restPromises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> restResponses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> restResponses = (CompletableFuture.allOf(restPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(restPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             List<Object> allEvents = new ArrayList<Object>();
             for (int fi = 0; fi < (int) ((long) (firstEvents).size()); fi++) {
                 (allEvents).add(((firstEvents) == null || (fi) < 0 || (fi) >= (firstEvents).size() ? null : (firstEvents).get(fi)));
@@ -248,10 +248,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} an array of raw gamma event objects
      */
     public CompletableFuture<List<Object>> fetchRawEventsList(Map<String, Object> parameters, List<String> queries, String requestedEventId, String requestedSlug) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawEventsListCore(parameters, queries, requestedEventId, requestedSlug)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawEventsListCore(parameters, queries, requestedEventId, requestedSlug));
     }
 
-    private Object fetchRawEventsListCore(Map<String, Object> parameters, List<String> queries, String requestedEventId, String requestedSlug) {
+    private List<Object> fetchRawEventsListCore(Map<String, Object> parameters, List<String> queries, String requestedEventId, String requestedSlug) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (queries == null) { queries = (List<String>) (Object) (new ArrayList<Object>()); }
         if ((((((requestedEventId) != null))) || ((((requestedSlug) != null))))) {
@@ -343,15 +343,14 @@ public class Polymarket extends PolymarketApi {
             for (Long p = 1L; ((maxPages) != null && (p) != null && ((maxPages).longValue() > (p).longValue())); p++) {
                 (offsets).add((java.util.Objects.requireNonNullElse(p, 0L).longValue() * java.util.Objects.requireNonNullElse(pageSize, 0L).longValue()));
             }
-            List<Object> restPromises = new ArrayList<Object>();
+            List<CompletableFuture<?>> restPromises = new ArrayList<CompletableFuture<?>>();
             for (int oi = 0; oi < (int) ((long) (offsets).size()); oi++) {
                 Map<String, Object> pageRequest = new HashMap<String, Object>();
                 pageRequest.put("offset", ((offsets) == null || (oi) < 0 || (oi) >= (offsets).size() ? null : (offsets).get(oi)));
                 pageRequest = this.extend(pageRequest, baseRequest);
                 (restPromises).add(this.gammaPublicGetEvents(pageRequest));
             }
-            List<CompletableFuture<?>> _pf0 = (restPromises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> restPages = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> restPages = (CompletableFuture.allOf(restPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(restPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int ri = 0; ri < (int) ((long) (restPages).size()); ri++) {
                 List<Object> page = (List<Object>) (Object) (this.safeList(restPages, ri, new ArrayList<Object>()));
                 Long pageLength = Long.valueOf((long) (page).size());
@@ -768,9 +767,8 @@ public class Polymarket extends PolymarketApi {
         _m1.put("token_id", tokenId);
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("token_id", tokenId);
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(this.clobPublicGetMidpoint(_m0), this.clobPublicGetBook(_m1), this.clobPublicGetLastTradePrice(_m2)));
-        List<CompletableFuture<?>> _pf4 = (promises).stream().map(_pi5 -> (_pi5 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi5).getFuture() : (CompletableFuture<?>) _pi5)).collect(Collectors.toList());
-        List<Object> _arr3 = (CompletableFuture.allOf(_pf4.toArray(new CompletableFuture<?>[0])).thenApply(_pd6 -> (List<Object>) new ArrayList<Object>(_pf4.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.clobPublicGetMidpoint(_m0), this.clobPublicGetBook(_m1), this.clobPublicGetLastTradePrice(_m2)));
+        List<Object> _arr3 = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd4 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> midpointResponse = (Map<String, Object>) (Object) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
         Map<String, Object> bookResponse = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
         Map<String, Object> lastTradeResponse = (Map<String, Object>) (Object) ((_arr3 == null || 2 >= _arr3.size() ? null : _arr3.get(2)));
@@ -861,9 +859,8 @@ public class Polymarket extends PolymarketApi {
                 _m0.put("token_id", this.safeString(tokenIds, i2));
                 (bookParams).add(_m0);
             }
-            List<Object> promises = new ArrayList<Object>(Arrays.asList(this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)));
-            List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-            List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)));
+            List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             Object midpoints = ((responses) == null || (1) < 0 || (1) >= (responses).size() ? null : (responses).get(1));
             List<Object> books = (List<Object>) (Object) (this.safeList(responses, 0L, new ArrayList<Object>()));
             Map<String, Object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2L, new ArrayList<Object>()), "token_id");
@@ -877,9 +874,9 @@ public class Polymarket extends PolymarketApi {
                 Object outcomeObj2 = ((outcomesByTokenId) == null ? null : (outcomesByTokenId).get(tokenId2));
                 String mid = this.safeString(midpoints, tokenId2);
                 Map<String, Object> tickerInput = new HashMap<String, Object>();
-                Map<String, Object> _m4 = new HashMap<String, Object>();
-                _m4.put("mid", mid);
-                tickerInput.put("midpoint", _m4);
+                Map<String, Object> _m2 = new HashMap<String, Object>();
+                _m2.put("mid", mid);
+                tickerInput.put("midpoint", _m2);
                 tickerInput.put("book", book);
                 tickerInput.put("lastTrade", this.safeDict(lastTradesByTokenId, tokenId2, new HashMap<String, Object>()));
                 Map<String, Object> ticker = this.parsePredictionTicker(tickerInput, (Map<String, Object>) (Object) (outcomeObj2));
@@ -1045,7 +1042,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1053,8 +1050,7 @@ public class Polymarket extends PolymarketApi {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (!((((this.timeframes) != null && (this.timeframes).containsKey(timeframe))))) {
             // hoisted keys list: chaining join onto Object.keys breaks the python transpiler
-            Map<String, Object> timeframes = this.extend(new HashMap<String, Object>(), this.timeframes);
-            List<String> supportedKeys = new ArrayList<String>((timeframes).keySet());
+            List<String> supportedKeys = new ArrayList<String>((this.timeframes).keySet());
             throw new BadRequest(((((this.id + " fetchOHLCV() unsupported timeframe ") + timeframe) + ", supported timeframes are ") + String.join(", ", supportedKeys)));
         }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
@@ -1186,10 +1182,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {int} the current server time in milliseconds
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String response = (this.clobPublicGetTime(parameters)).join();
         //
@@ -1330,7 +1326,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1391,7 +1387,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1422,7 +1418,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchOrderTrades(String id, String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrderTradesCore(String id, String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1575,7 +1571,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
@@ -1709,10 +1705,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
      */
     public CompletableFuture<Map<String, Object>> redeemPosition(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.redeemPositionCore(outcome, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.redeemPositionCore(outcome, parameters));
     }
 
-    private Object redeemPositionCore(String outcome, Map<String, Object> parameters) {
+    private Map<String, Object> redeemPositionCore(String outcome, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String conditionId = this.safeString2(parameters, "conditionId", "condition_id");
         if (((conditionId) != null)) {
@@ -1751,10 +1747,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
      */
     public CompletableFuture<Map<String, Object>> redeemPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.redeemPositionsCore(outcomes, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.redeemPositionsCore(outcomes, parameters));
     }
 
-    private Object redeemPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
+    private Map<String, Object> redeemPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.privateKey) == null)) {
             throw new ArgumentsRequired((this.id + " redeemPositions() requires a privateKey"));
@@ -1889,10 +1885,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object} the raw relayer response
      */
     public CompletableFuture<Map<String, Object>> submitRelayerCalls(List<Object> calls, String walletAddr, Long sigType, String defaultMetadata, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitRelayerCallsCore(calls, walletAddr, sigType, defaultMetadata, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.submitRelayerCallsCore(calls, walletAddr, sigType, defaultMetadata, parameters));
     }
 
-    private Object submitRelayerCallsCore(List<Object> calls, String walletAddr, Long sigType, String defaultMetadata, Map<String, Object> parameters) {
+    private Map<String, Object> submitRelayerCallsCore(List<Object> calls, String walletAddr, Long sigType, String defaultMetadata, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String signerAddr = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
         String relayerType = (((java.util.Objects.equals(sigType, 3L))) ? ("WALLET") : ("SAFE"));
@@ -1975,8 +1971,8 @@ public class Polymarket extends PolymarketApi {
      * @param {string} [params.metadata] a note stored with the relayer transaction
      * @returns {object} a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
      */
-    public CompletableFuture<Map<String, Object>> deposit(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.depositCore(code, amount, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> deposit(String code, Double amount, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.depositCore(code, amount, parameters)).thenApply(Transaction::new);
     }
 
     private Object depositCore(String code, Double amount, Map<String, Object> parameters) {
@@ -2154,10 +2150,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object} { targets: [ { conditionId, negRisk } ], skipped: [ { conditionId, reason } ] }
      */
     public CompletableFuture<Map<String, Object>> fetchRedeemableConditions(String holder, List<String> outcomes) {
-        return BaseExchange.supplyAsync(() -> this.fetchRedeemableConditionsCore(holder, outcomes)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRedeemableConditionsCore(holder, outcomes));
     }
 
-    private Object fetchRedeemableConditionsCore(String holder, List<String> outcomes) {
+    private Map<String, Object> fetchRedeemableConditionsCore(String holder, List<String> outcomes) {
         Map<String, Object> wantedIds = new HashMap<String, Object>();
         Boolean filterByOutcome = false;
         if (((outcomes) != null)) {
@@ -2335,10 +2331,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of { target, value, data } calls, empty when the wallet holds nothing
      */
     public CompletableFuture<List<Object>> buildRedeemCallsV2(String conditionId, String holder) {
-        return BaseExchange.supplyAsync(() -> this.buildRedeemCallsV2Core(conditionId, holder)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.buildRedeemCallsV2Core(conditionId, holder));
     }
 
-    private Object buildRedeemCallsV2Core(String conditionId, String holder) {
+    private List<Object> buildRedeemCallsV2Core(String conditionId, String holder) {
         String conditionWord = (this.remove0xPrefix(conditionId)).toLowerCase();
         if (((((((((long) ((conditionId) == null ? -1 : (conditionId).indexOf("0x"))) != (0L)))) || (((((long) (conditionWord).length()) != (64L)))))) || ((!java.util.Objects.equals(((conditionWord) == null ? null : (conditionWord).substring(Math.min(62, (conditionWord).length()))), "00"))))) {
             throw new BadRequest(((this.id + " redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ") + conditionId));
@@ -2490,7 +2486,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -2666,7 +2662,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -3140,7 +3136,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters) {
@@ -3171,7 +3167,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String outcome, Map<String, Object> parameters) {
@@ -3198,10 +3194,10 @@ public class Polymarket extends PolymarketApi {
     }
 
     public CompletableFuture<Map<String, Object>> cancelClobOrders(Map<String, Object> parameters, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.cancelClobOrdersCore(parameters, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelClobOrdersCore(parameters, request));
     }
 
-    private Object cancelClobOrdersCore(Map<String, Object> parameters, Map<String, Object> request) {
+    private Map<String, Object> cancelClobOrdersCore(Map<String, Object> parameters, Map<String, Object> request) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((request) != null)) {
             // scope to a single outcome token via DELETE /cancel-market-orders { asset_id }
@@ -3234,7 +3230,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} an array of event structures
      */
     public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchEventsCore(Map<String, Object> parameters) {
@@ -3325,10 +3321,10 @@ public class Polymarket extends PolymarketApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchRawEvent(String id, Boolean isSlug, Map<String, Object> parameters, Map<String, Object> fallback) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawEventCore(id, isSlug, parameters, fallback)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawEventCore(id, isSlug, parameters, fallback));
     }
 
-    private Object fetchRawEventCore(String id, Boolean isSlug, Map<String, Object> parameters, Map<String, Object> fallback) {
+    private Map<String, Object> fetchRawEventCore(String id, Boolean isSlug, Map<String, Object> parameters, Map<String, Object> fallback) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (fallback == null) { fallback = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(isSlug)) {
@@ -3764,10 +3760,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
     public CompletableFuture<Map<String, Object>> deriveApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.deriveApiKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.deriveApiKeyCore(parameters));
     }
 
-    private Object deriveApiKeyCore(Map<String, Object> parameters) {
+    private Map<String, Object> deriveApiKeyCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.clobPrivateGetAuthDeriveApiKey(parameters)).join();
         return this.setApiCredentials(response);
@@ -3783,10 +3779,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
     public CompletableFuture<Map<String, Object>> createApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createApiKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createApiKeyCore(parameters));
     }
 
-    private Object createApiKeyCore(Map<String, Object> parameters) {
+    private Map<String, Object> createApiKeyCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.clobPrivatePostAuthApiKey(parameters)).join();
         return this.setApiCredentials(response);
@@ -3801,10 +3797,10 @@ public class Polymarket extends PolymarketApi {
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
     public CompletableFuture<Map<String, Object>> createOrDeriveApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrDeriveApiKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createOrDeriveApiKeyCore(parameters));
     }
 
-    private Object createOrDeriveApiKeyCore(Map<String, Object> parameters) {
+    private Map<String, Object> createOrDeriveApiKeyCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> creds = (this.requestApiCredentials(parameters)).join();
         return this.checkApiCredentials(creds);
@@ -3818,10 +3814,10 @@ public class Polymarket extends PolymarketApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestApiCredentials(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestApiCredentialsCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestApiCredentialsCore(parameters));
     }
 
-    private Object requestApiCredentialsCore(Map<String, Object> parameters) {
+    private Map<String, Object> requestApiCredentialsCore(Map<String, Object> parameters) {
         try {
             Map<String, Object> derived = (this.deriveApiKey(parameters)).join();
             return derived;
@@ -4066,7 +4062,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction trade structures]{@link https://docs.ccxt.com/#/?id=prediction-trade-structure}
      */
     public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -4184,7 +4180,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -4218,7 +4214,7 @@ public class Polymarket extends PolymarketApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -4241,10 +4237,10 @@ public class Polymarket extends PolymarketApi {
     }
 
     public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById> subscribeUserChannel(String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeUserChannelCore(messageHash, parameters)).thenApply(res -> (io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById) res);
+        return BaseExchange.supplyAsync(() -> this.subscribeUserChannelCore(messageHash, parameters));
     }
 
-    private Object subscribeUserChannelCore(String messageHash, Map<String, Object> parameters) {
+    private io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById subscribeUserChannelCore(String messageHash, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // the user channel authenticates inside the subscribe frame, not via HMAC headers
         String apiKey = (((((this.apiKey) != null))) ? (this.apiKey) : (this.safeString(this.options, "l2ApiKey")));
@@ -4266,7 +4262,7 @@ public class Polymarket extends PolymarketApi {
         subscribeMsg.put("type", "user");
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("wsUser") : null));
         String subscribeHash = "user";
-        return (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(subscribeMsg, parameters), subscribeHash, null)).join();
+        return (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById>watch(url, messageHash, this.extend(subscribeMsg, parameters), subscribeHash, null)).join();
     }
 
     public void handleOrder(Client client, Map<String, Object> event) {

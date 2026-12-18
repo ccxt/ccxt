@@ -202,7 +202,8 @@ class BaseContext extends JavaPrintContext {
         if (typedInfo?.isArray && typedInfo.elementType) {
             const raw = printExpr(this, value);
             this.addImport('java.util.stream.Collectors');
-            return `((List<?>) (${raw})).stream().map(${typedInfo.elementType}::new).collect(Collectors.toList())`;
+            const et = typedInfo.elementType;
+            return `((List<?>) (${raw})).stream().map(_el -> _el instanceof ${et} ? (${et}) _el : new ${et}(_el)).collect(Collectors.toList())`;
         }
         if (typedInfo && !['Boolean', 'Long', 'Double', 'String', MAP, LIST, 'Object'].includes(target)) {
             return `new ${target}(${printExpr(this, value)})`;

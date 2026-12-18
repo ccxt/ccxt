@@ -592,7 +592,7 @@ class mudrex extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $asset): array {
+    public function parse_market(array $asset): ?array {
         $ms = $this->safe_string($asset, 'symbol');
         $base = $ms;
         if ($ms !== null && str_ends_with($ms, 'USDT')) {

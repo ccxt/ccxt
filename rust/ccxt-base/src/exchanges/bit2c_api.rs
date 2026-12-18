@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bit2c::Bit2c;
 use crate::exchange::ExchangeRuntime;
 
@@ -28,12 +29,12 @@ impl Bit2c {
     }
 
     /// Auto-generated wrapper for the `publicGetExchangesPairTrades` implicit endpoint.
-    pub async fn public_get_exchanges_pair_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_exchanges_pair_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_exchanges_pair_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetExchangesPairLasttrades` implicit endpoint.
-    pub async fn public_get_exchanges_pair_lasttrades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_exchanges_pair_lasttrades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_exchanges_pair_lasttrades", optional_args).await
     }
 
@@ -128,17 +129,17 @@ impl Bit2c {
     }
 
     /// Auto-generated wrapper for the `privateGetOrderAccountHistory` implicit endpoint.
-    pub async fn private_get_order_account_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_order_account_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_order_account_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetOrderOrderHistory` implicit endpoint.
-    pub async fn private_get_order_order_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_order_order_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_order_order_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetOrderHistoryByOrderId` implicit endpoint.
-    pub async fn private_get_order_history_by_order_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_order_history_by_order_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_order_history_by_order_id", optional_args).await
     }
 

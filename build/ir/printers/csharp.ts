@@ -1124,7 +1124,7 @@ export class CSharpPrinter implements IRPrinter {
             }
             }
         };
-        let curScope: Map<string, PromiseListVar> = new Map();
+        let curScope: Map<string, IRStmt> = new Map();
         let curDepth = 0;
         const visitCur = (child: IRNode): void => visitNode(child, curScope, curDepth);
         visitBlock(stmts, curScope, 0);
@@ -2620,10 +2620,36 @@ export class CSharpPrinter implements IRPrinter {
             if (!stmt.isConst && declType === 'string' && this.localFlow(stmt.name)?.writes.some(w => w.kind === 'dictLit' || w.kind === 'arrayLit')) declType = 'object';
             if (!stmt.isConst && stmt.init.kind === 'intLit' && declType === 'Int64?') {
                 // Lowering narrows an integer seed before it sees later fractional writes.
-                for (const write of this.localFlow(stmt.name)?.writes ?? []) {
-                    if (write.kind !== 'methodCall') continue;
-                    if (write.method === 'sum' && write.args.some(a => a.kind === 'methodCall' && a.method.startsWith('safeNumber'))) declType = 'double';
-                    if (write.method === 'parseNumber' || write.method.startsWith('safeNumber')) declType = 'double?';
+                const flow = this.localFlow(stmt.name);
+                if (flow) {
+                    this.pushScope();
+                    try {
+                        this.defineVar(csName, 'Int64?');
+                        for (const write of flow.writes) {
+                            if (write.kind === 'methodCall' && write.method === 'sum'
+                                && write.args.some(a => a.kind === 'methodCall' && a.method.startsWith('safeNumber'))) {
+                                if (declType === 'Int64?') declType = 'double';
+                                continue;
+                            }
+                            const wt = this.writeExprCsType(write);
+                            if (wt === 'double' || wt === 'double?') {
+                                declType = 'double?';
+                            }
+                        }
+                        if (declType === 'Int64?') {
+                            for (const { ref, parent } of flow.reads) {
+                                if (parent.kind === 'compoundAssign' && parent.target === ref) {
+                                    const vt = this.writeExprCsType(parent.value);
+                                    if (parent.op === 'div' || vt === 'double' || vt === 'double?') {
+                                        declType = 'double?';
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    } finally {
+                        this.popScope();
+                    }
                 }
             }
             if (!stmt.isConst && isDictCsType(declType) && this.localFlow(stmt.name)?.writes.some(w => w.kind === 'arrayLit')) declType = 'object';
@@ -2900,7 +2926,8 @@ export class CSharpPrinter implements IRPrinter {
                 lines.push(`${ind}return ${this.coerceRaw(`(await ${this.printExpr(stmt.value)})`, unwrapTaskType(valType), rawRet)};`);
                 return;
             }
-            if (rawRet === 'ccxt.pro.IOrderBook' && stmt.value.kind === 'methodCall' && stmt.value.method === 'limit' && this.currentMethod?.name.startsWith('watchOrderBook')) {
+            if (rawRet === 'ccxt.pro.IOrderBook' && stmt.value.kind === 'methodCall' && stmt.value.method === 'limit'
+                && (this.currentMethod?.name === 'watchOrderBook' || this.currentMethod?.name === 'watchOrderBookForSymbols')) {
                 lines.push(`${ind}return ${this.printExpr(stmt.value)}.Copy();`);
                 return;
             }
@@ -3433,12 +3460,17 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'arrLen': {
             const tt = this.inferExprCsType(expr.target);
-            if (tt === 'IReadOnlyList<object>') return `(${this.printExpr(expr.target)}).Count`;
+            const nonNull = this.isProvenNonNullList(expr.target);
+            if (tt === 'IReadOnlyList<object>') {
+                const raw = this.printExpr(expr.target);
+                return nonNull ? `(${raw}).Count` : `((${raw})?.Count ?? 0)`;
+            }
             if (tt === 'byte[]') {
-                return `(${this.printExpr(expr.target)}).Length`;
+                const raw = this.printExpr(expr.target);
+                return nonNull ? `(${raw}).Length` : `((${raw})?.Length ?? 0)`;
             }
             const t = this.printListTarget(expr.target);
-            return `(${t}).Count`;
+            return nonNull ? `(${t}).Count` : `((${t})?.Count ?? 0)`;
         }
         case 'dictLen': {
             const t = this.printDictTarget(expr.target);
@@ -4804,11 +4836,11 @@ export class CSharpPrinter implements IRPrinter {
                     printedArgs.push(this.printCallArgForBase(m, i, arg));
                 }
             }
-            // SafeValue(Order, ...) doesn't expose status. Use the dictionary overload
-            // for this filter and restore the typed result at the call boundary.
-            if (m === 'filterBy' && collection?.result === 'List<ccxt.Order>' && expr.args[1]?.kind === 'strLit' && expr.args[1].value === 'status') {
-                printedArgs[0] = `ccxt.BaseExchange.FromOrderList(${printedArgs[0]})`;
-                return `ccxt.BaseExchange.ToOrderList(this.filterBy(${printedArgs.join(', ')}))`;
+            // SafeValue(Order, ...) doesn't expose status. Filter the typed Order list
+            // directly instead of round-tripping through FromOrderList/ToOrderList.
+            if (m === 'filterBy' && collection?.result === 'List<ccxt.Order>' && expr.args.length === 3
+                && expr.args[1]?.kind === 'strLit' && expr.args[1].value === 'status') {
+                return `this.filterOrdersByStatus(${printedArgs[0]}, ${printedArgs[2]})`;
             }
             const payload = this.payloadType(expr, expectedCsType);
             if (payload && expr.isImplicitApi) {
@@ -6183,6 +6215,69 @@ export class CSharpPrinter implements IRPrinter {
         return this.localFlow(name)?.writes.some(w => w.kind === 'methodCall' && w.receiver.kind === 'thisRef' && w.method === 'parseToNumeric') ?? false;
     }
 
+    private isProvenNonNullList(expr: IRExpr, seen = new Set<string>()): boolean {
+        while (expr.kind === 'paren' || expr.kind === 'cast') expr = expr.expr;
+        if (expr.kind === 'arrayLit' || expr.kind === 'strSplit' || expr.kind === 'arrConcat'
+            || expr.kind === 'dictKeys' || expr.kind === 'dictValues' || expr.kind === 'newExpr') {
+            return true;
+        }
+        if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef') {
+            if ((expr.method === 'safeList' || expr.method === 'safeListN') && expr.args.length >= 3 && expr.args[2].kind !== 'nullLit') {
+                return true;
+            }
+            if (expr.method === 'safeList2' && expr.args.length >= 4 && expr.args[3].kind !== 'nullLit') {
+                return true;
+            }
+        }
+        if (expr.kind === 'varRef' && !seen.has(expr.name)) {
+            seen.add(expr.name);
+            const flow = this.localFlow(expr.name);
+            if (flow && flow.declarations === 1 && !flow.writes.length && !flow.slots.length && flow.init !== undefined) {
+                return this.isProvenNonNullList(flow.init, seen);
+            }
+        }
+        return false;
+    }
+
+    private isFreshLocalOrderBook(expr: IRExpr): boolean {
+        while (expr.kind === 'paren' || expr.kind === 'cast') expr = expr.expr;
+        const isFreshOrderBookCall = (e: IRExpr): boolean => {
+            while (e.kind === 'paren' || e.kind === 'cast') e = e.expr;
+            return e.kind === 'methodCall' && e.receiver.kind === 'thisRef' && e.method === 'orderBook';
+        };
+        if (isFreshOrderBookCall(expr)) return true;
+        if (expr.kind !== 'varRef') return false;
+        const flow = this.localFlow(expr.name);
+        if (!flow || flow.declarations !== 1 || flow.writes.length || flow.slots.length || !flow.init) return false;
+        if (!isFreshOrderBookCall(flow.init)) return false;
+        return flow.reads.every(({ ref, parent }) =>
+            parent.kind === 'returnStmt'
+            || (parent.kind === 'methodCall' && parent.receiver === ref && (parent.method === 'limit' || parent.method === 'reset')));
+    }
+
+    private writeExprCsType(expr: IRExpr, seen = new Set<string>()): string {
+        if (expr.kind === 'varRef') {
+            const csName = csharpIdent(expr.name);
+            const inScope = this.lookupVar(this.paramShadowMap.get(csName) ?? csName);
+            if (inScope !== undefined) return inScope;
+            if (!seen.has(expr.name)) {
+                seen.add(expr.name);
+                const flow = this.localFlow(expr.name);
+                if (flow && flow.declarations === 1 && !flow.writes.length && !flow.slots.length && flow.init) {
+                    return this.writeExprCsType(flow.init, seen);
+                }
+            }
+            return this.irType(expr.type, { nullableValue: true });
+        }
+        if (expr.kind === 'paren') return this.writeExprCsType(expr.expr, seen);
+        if (expr.kind === 'cast') {
+            const innerT = this.writeExprCsType(expr.expr, seen);
+            if (expr.targetType.kind === 'float' && isIntegralCsType(innerT)) return innerT;
+            return this.inferExprCsType(expr);
+        }
+        return this.inferExprCsType(expr);
+    }
+
     private hasOnlyIntegralWrites(name: string): boolean {
         const flow = this.localFlow(name);
         if (!flow || flow.slots.length) return false;
@@ -6195,9 +6290,9 @@ export class CSharpPrinter implements IRPrinter {
             // produce a fraction even when both inputs are integers.
             for (const { ref, parent } of flow.reads) {
                 if (parent.kind === 'compoundAssign' && parent.target === ref
-                    && (parent.op === 'div' || parent.op === 'strConcat' || !isIntegralCsType(this.inferExprCsType(parent.value)))) return false;
+                    && (parent.op === 'div' || parent.op === 'strConcat' || !isIntegralCsType(this.writeExprCsType(parent.value)))) return false;
             }
-            return flow.writes.every(w => w.kind === 'nullLit' || isIntegralCsType(this.inferExprCsType(w)));
+            return flow.writes.every(w => w.kind === 'nullLit' || isIntegralCsType(this.writeExprCsType(w)));
         } finally {
             this.popScope();
         }
@@ -6326,7 +6421,10 @@ export class CSharpPrinter implements IRPrinter {
             const castType = this.inferExprCsType(expr);
             if (BASE_FROM_HELPERS[castType] && BASE_TO_HELPERS[castType]) {
                 const input = this.inferExprCsType(expr.expr);
-                if ((isDictCsType(input) && isDictCsType(targetCsType)) || ((input === 'List<object>' || input === 'IList<object>') && isListCsType(targetCsType))) {
+                if ((isDictCsType(input) && isDictCsType(targetCsType))
+                    || ((input === 'List<object>' || input === 'IList<object>') && isListCsType(targetCsType))
+                    || (input === 'object' && isDictCsType(targetCsType) && expr.expr.kind === 'awaitExpr'
+                        && expr.expr.expr.kind === 'methodCall' && this.payloadType(expr.expr.expr, targetCsType) === targetCsType)) {
                     return this.coerceExpr(expr.expr, targetCsType, input);
                 }
             }
@@ -6417,6 +6515,9 @@ export class CSharpPrinter implements IRPrinter {
         // Handle method group ref when target is Delegate or object
         if (expr.kind === 'propGet' && expr.target.kind === 'thisRef' && expr.isMethodRef && (targetCsType === 'Delegate' || targetCsType === 'object')) {
             return this.printExpr(expr);
+        }
+        if ((targetCsType === 'ccxt.OrderBook' || targetCsType === 'ccxt.PredictionOrderBook') && this.isFreshLocalOrderBook(expr)) {
+            return `new ${targetCsType}(${this.printExpr(expr)})`;
         }
         const raw = this.printExpr(expr, targetCsType);
         return this.coerceRaw(raw, srcType, targetCsType);

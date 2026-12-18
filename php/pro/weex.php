@@ -2072,7 +2072,7 @@ class weex extends \ccxt\async\weex {
         return $this->parse_position($position, $market);
     }
 
-    public function get_market_from_client_and_message(Client $client, array $message): array {
+    public function get_market_from_client_and_message(Client $client, array $message): ?array {
         $url = $client->url;
         $marketType = 'spot';
         if (mb_strpos($url, 'contract') !== false) {

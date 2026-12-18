@@ -284,7 +284,7 @@ public partial class derive : Exchange
             allInstruments = this.arrayConcat(allInstruments, data);
             IDictionary<string, object> pagination = this.safeDict(result, "pagination", new Dictionary<string, object>() {});
             Int64? totalCount = this.safeInteger(pagination, "count", 0);
-            Int64 collected = (allInstruments).Count;
+            Int64 collected = ((allInstruments)?.Count ?? 0);
             if ((collected >= totalCount))
             {
                 break;
@@ -744,7 +744,7 @@ public partial class derive : Exchange
     public virtual List<Dictionary<string, object>> parseSettlements(IList<object> settlements, IDictionary<string, object> market = null)
     {
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             Dictionary<string, object> settlementRow = this.extend(new Dictionary<string, object>() {}, settlements[i]);
             result.Add(this.parseSettlement(settlementRow, market));
@@ -960,7 +960,7 @@ public partial class derive : Exchange
         parameters ??= new Dictionary<string, object>();
         IList<object> tradesArray = trades;
         List<ccxt.Trade> result = new List<ccxt.Trade>();
-        for (int i = 0; i < (tradesArray).Count; i++)
+        for (int i = 0; i < ((tradesArray)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawTrade = ((IDictionary<string, object>)tradesArray[i]);
             bool isFetchTrades = ((this.safeString(rawTrade, "order_id") == null));
@@ -2122,7 +2122,7 @@ public partial class derive : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        return this.filterOrdersByStatus(orders, "closed");
     }
 
     /**
@@ -2145,7 +2145,7 @@ public partial class derive : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        return this.filterOrdersByStatus(orders, "canceled");
     }
 
     public virtual string parseTimeInForce(string timeInForce)
@@ -2992,7 +2992,7 @@ public partial class derive : Exchange
         // margin requirements come as negative subaccount-level contributions in usd terms (initial_margin = collaterals_initial_margin + positions_initial_margin, verified on live data), so they are attributed to the usdc settlement currency and clamped by the usdc cash below; other collaterals stay total-only because the shared margin pool cannot be split per currency
         string usedUsd = "0";
         IList<object> subaccounts = response;
-        for (int i = 0; i < (subaccounts).Count; i++)
+        for (int i = 0; i < ((subaccounts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> subaccount = this.safeDict(subaccounts, i);
             usedUsd = Precise.stringSub(usedUsd, Precise.stringAdd(this.safeString(subaccount, "positions_initial_margin", "0"), this.safeString(subaccount, "open_orders_margin", "0")));

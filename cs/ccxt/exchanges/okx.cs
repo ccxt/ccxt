@@ -259,12 +259,12 @@ public partial class okx : Exchange
         }
         List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>();
         List<object> result = new List<object>();
-        for (int i = 0; i < (types).Count; i++)
+        for (int i = 0; i < ((types)?.Count ?? 0); i++)
         {
             promises.Add(this.FetchMarketsByType(this.safeString(types, i, ""), parameters));
         }
         List<List<ccxt.MarketInterface>> responses = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
-        for (int i = 0; i < (responses).Count; i++)
+        for (int i = 0; i < ((responses)?.Count ?? 0); i++)
         {
             result = this.arrayConcat(result, responses[i]);
         }
@@ -440,7 +440,7 @@ public partial class okx : Exchange
             }
             List<object> promisesResult = new List<object>(await Task.WhenAll(promises));
             List<object> markets = new List<object>();
-            for (int i = 0; i < (promisesResult).Count; i++)
+            for (int i = 0; i < ((promisesResult)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> res = this.safeDict(promisesResult, i, new Dictionary<string, object>() {});
                 List<object> options = this.safeList(res, "data", new List<object>() {});
@@ -587,7 +587,7 @@ public partial class okx : Exchange
             string code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> networks = new Dictionary<string, object>() {};
             string currencyType = "crypto";
-            Int64 chainsLength = (chains).Count;
+            Int64 chainsLength = ((chains)?.Count ?? 0);
             for (int j = 0; j < ((int)chainsLength); j++)
             {
                 IDictionary<string, object> chain = this.safeDict(chains, j);
@@ -2184,7 +2184,7 @@ public partial class okx : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -2444,7 +2444,7 @@ public partial class okx : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -2615,14 +2615,14 @@ public partial class okx : Exchange
             List<object> orderIds = this.parseIds(ids);
             if ((algoIds != null))
             {
-                for (int i = 0; i < (algoIds).Count; i++)
+                for (int i = 0; i < ((algoIds)?.Count ?? 0); i++)
                 {
                     request.Add(new Dictionary<string, object>() { { "algoId", this.safeString(algoIds, i) }, { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } });
                 }
             }
             if ((orderIds != null))
             {
-                for (int i = 0; i < (orderIds).Count; i++)
+                for (int i = 0; i < ((orderIds)?.Count ?? 0); i++)
                 {
                     if ((((trailing == true)) || isTrigger))
                     {
@@ -2637,7 +2637,7 @@ public partial class okx : Exchange
         }
         else
         {
-            for (int i = 0; i < (clientOrderIds).Count; i++)
+            for (int i = 0; i < ((clientOrderIds)?.Count ?? 0); i++)
             {
                 if ((((trailing == true)) || isTrigger))
                 {
@@ -2717,7 +2717,7 @@ public partial class okx : Exchange
         {
             method = "privatePostTradeCancelAlgos";
         }
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string id = this.safeString(order, "id");
@@ -4938,7 +4938,7 @@ public partial class okx : Exchange
         if ((symbols != null))
         {
             List<object> marketIds = new List<object>();
-            for (int i = 0; i < (symbols).Count; i++)
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
             {
                 string entry = ((string)symbols[i]);
                 Dictionary<string, object> market = this.market(entry);
@@ -5493,7 +5493,7 @@ public partial class okx : Exchange
                 if (((parameters) is IList<object>))
                 {
                     List<object> taggedOrders = new List<object>();
-                    for (int i = 0; i < (((IList<object>)parameters)).Count; i++)
+                    for (int i = 0; i < ((((IList<object>)parameters))?.Count ?? 0); i++)
                     {
                         IDictionary<string, object> entry = ((IDictionary<string, object>)((IList<object>)parameters)[i]);
                         string clientOrderId = this.safeString(entry, "clOrdId");
@@ -5698,7 +5698,7 @@ public partial class okx : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true);
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i));
                 IDictionary<string, object> marketInfo = this.safeDict(market, "info", new Dictionary<string, object>() {});
@@ -5924,7 +5924,7 @@ public partial class okx : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Account> accounts = await this.FetchAccounts();
-        Int64 length = (accounts).Count;
+        Int64 length = ((accounts)?.Count ?? 0);
         ccxt.Account? selectedAccount = null;
         if ((length > 1L))
         {
@@ -6156,7 +6156,7 @@ public partial class okx : Exchange
         //    ]
         //
         Dictionary<string, IList<object>> borrowRateHistories = new Dictionary<string, IList<object>>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = this.safeDict(response, i);
             string code = this.safeCurrencyCode(this.safeString(item, "ccy"));
@@ -6499,7 +6499,7 @@ public partial class okx : Exchange
         //    ]
         //
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string marketId = this.safeString(tier, "instId");
@@ -6758,7 +6758,7 @@ public partial class okx : Exchange
         IDictionary<string, object> market = null;
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 market = this.market(this.safeString(symbolsNormalized, 0));
@@ -6954,7 +6954,7 @@ public partial class okx : Exchange
         double? openInterestAmount = null;
         double? openInterestValue = null;
         string type = this.safeString(this.options, "defaultType");
-        Int64 numFields = (interest).Count;
+        Int64 numFields = ((interest)?.Count ?? 0);
         if ((numFields > 3L))
         {
             openInterestAmount = this.safeNumber(interest, 1);
@@ -7172,7 +7172,7 @@ public partial class okx : Exchange
         IList<object> codesValue = this.marketCodes(codes);
         if (((response) is IList<object>))
         {
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
                 string currencyId = this.safeString(feeInfo, "ccy");
@@ -7392,7 +7392,7 @@ public partial class okx : Exchange
         //     }
         //
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(settlements, i);
             Int64? timestamp = this.safeInteger(entry, "ts");
@@ -7547,7 +7547,7 @@ public partial class okx : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : (symbolsNormalized).Count);
+        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : ((symbolsNormalized)?.Count ?? 0));
         if ((((symbolsNormalized == null)) || ((symbolsLength != 1L))))
         {
             string uly = this.safeString(parameters, "uly");
@@ -8362,7 +8362,7 @@ public partial class okx : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "limit", limitResolved } };
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbols[0]));

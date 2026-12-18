@@ -3826,11 +3826,21 @@ class binance extends binance$1["default"] {
         let symbol = base + '/' + quote;
         let strike = undefined;
         if (contract) {
-            if (swap && (settle !== undefined)) {
-                symbol = base + '/' + quote + ':' + settle;
+            if (swap) {
+                if (settle !== undefined) {
+                    symbol = base + '/' + quote + ':' + settle;
+                }
+                else {
+                    symbol = undefined;
+                }
             }
-            else if (future && (settle !== undefined)) {
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry);
+            else if (future) {
+                if (settle !== undefined) {
+                    symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry);
+                }
+                else {
+                    symbol = undefined;
+                }
             }
             else if (option) {
                 const strikeString = this.numberToString(this.parseToNumeric(this.safeString(market, 'strikePrice')));
@@ -3838,6 +3848,9 @@ class binance extends binance$1["default"] {
                 strike = strikeString;
                 if (settle !== undefined) {
                     symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry) + '-' + strikeString + '-' + optionType;
+                }
+                else {
+                    symbol = undefined;
                 }
             }
             contractSize = this.safeNumber2(market, 'contractSize', 'unit', this.parseNumber('1'));
@@ -11193,7 +11206,7 @@ class binance extends binance$1["default"] {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=futures-transfer-structure}
      */
     async futuresTransfer(code, amount, type, params = {}) {
-        if ((type < 1) || (type > 4)) {
+        if ((type === undefined) || (type < 1) || (type > 4)) {
             throw new errors.ArgumentsRequired(this.id + ' type must be between 1 and 4');
         }
         if (this.markets === undefined) {

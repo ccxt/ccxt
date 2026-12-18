@@ -430,7 +430,7 @@ class revolutx extends Exchange {
         return $result;
     }
 
-    public function parse_currency(array $currency): array {
+    public function parse_currency(array $currency): ?array {
         /**
          * parses a currency from the exchange's currency data
          * @ignore

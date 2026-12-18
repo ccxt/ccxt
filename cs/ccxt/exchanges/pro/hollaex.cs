@@ -153,7 +153,7 @@ public partial class hollaex : ccxt.hollaex
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
         List<object> data = this.safeList(message, "data", new List<object>() {});
         List<ccxt.Trade> parsedTrades = this.parseTrades(data, market);
-        for (int i = 0; i < (parsedTrades).Count; i++)
+        for (int i = 0; i < ((parsedTrades)?.Count ?? 0); i++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(parsedTrades[i]));
         }
@@ -371,7 +371,7 @@ public partial class hollaex : ccxt.hollaex
             rawOrders = new List<object>() { dataDict };
         }
         // usually the first message is an empty array
-        Int64 rawOrdersLength = (rawOrders).Count;
+        Int64 rawOrdersLength = ((rawOrders)?.Count ?? 0);
         if ((rawOrdersLength == 0L))
         {
             return;
@@ -383,7 +383,7 @@ public partial class hollaex : ccxt.hollaex
         }
         ccxt.pro.ArrayCache stored = this.orders;
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (rawOrders).Count; i++)
+        for (int i = 0; i < ((rawOrders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(rawOrders, i, new Dictionary<string, object>() {});
             ccxt.Order parsed = this.parseOrder(order);

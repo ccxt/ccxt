@@ -238,7 +238,7 @@ public partial class gemini : Exchange
         {
             allMarketIds = marketIdsRaw;
         }
-        for (int i = 0; i < (allMarketIds).Count; i++)
+        for (int i = 0; i < ((allMarketIds)?.Count ?? 0); i++)
         {
             if (!(this.inArray(allMarketIds[i], brokenPairs)))
             {
@@ -255,7 +255,7 @@ public partial class gemini : Exchange
                 promises.Add(this.publicGetV1SymbolsDetailsSymbol(this.extend(request, parameters)));
             }
             List<object> responses = new List<object>(await Task.WhenAll(promises));
-            for (int i = 0; i < (responses).Count; i++)
+            for (int i = 0; i < ((responses)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> parsed = this.parseMarket(responses[i]);
                 if ((parsed != null))
@@ -404,7 +404,7 @@ public partial class gemini : Exchange
                 {
                     quoteCurrencies = quoteCurrenciesList;
                 }
-                for (int i = 0; i < (quoteCurrencies).Count; i++)
+                for (int i = 0; i < ((quoteCurrencies)?.Count ?? 0); i++)
                 {
                     string quoteCurrency = this.safeString(quoteCurrencies, i, "");
                     if ((marketIdWithoutPerp).EndsWith(quoteCurrency))
@@ -777,7 +777,7 @@ public partial class gemini : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i);
             string currencyId = this.safeString(balance, "currency");
@@ -845,7 +845,7 @@ public partial class gemini : Exchange
         double? taker = this.parseNumber(takerString);
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", maker }, { "taker", taker }, { "percentage", true }, { "tierBased", true } };

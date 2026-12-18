@@ -2757,7 +2757,7 @@ class nado extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_currency(array $rawCurrency): array {
+    public function parse_currency(array $rawCurrency): ?array {
         $canDeposit = $this->safe_bool($rawCurrency, 'can_deposit', false);
         $canWithdraw = $this->safe_bool($rawCurrency, 'can_withdraw', false);
         $id = $this->safe_string($rawCurrency, 'product_id');

@@ -771,7 +771,7 @@ public partial class deepcoin : ccxt.deepcoin
         ccxt.OrderBook snapshot = this.parseOrderBook(orderedEntries, symbol, timestamp);
         orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
         IList<object> cachedMessages = orderbook.cache;
-        for (int j = 0; j < (cachedMessages).Count; j++)
+        for (int j = 0; j < ((cachedMessages)?.Count ?? 0); j++)
         {
             IDictionary<string, object> cachedMessage = this.safeDict(cachedMessages, j, new Dictionary<string, object>() {});
             this.handleOrderBookMessage(client, cachedMessage, orderbook);
@@ -1068,7 +1068,7 @@ public partial class deepcoin : ccxt.deepcoin
         List<object> messageHashes = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 string symbolMessageHash = ((messageHash + "::") + symbol);

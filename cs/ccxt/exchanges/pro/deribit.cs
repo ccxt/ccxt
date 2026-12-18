@@ -169,7 +169,7 @@ public partial class deribit : ccxt.deribit
             await this.authenticate();
         }
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             channels.Add(((("ticker." + this.safeString(market, "id", "")) + ".") + interval));
@@ -251,7 +251,7 @@ public partial class deribit : ccxt.deribit
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null));
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             channels.Add(("quote." + this.safeString(market, "id", "")));
@@ -482,7 +482,7 @@ public partial class deribit : ccxt.deribit
         }
         List<ccxt.Trade> parsed = this.parseTrades(trades);
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = parsed[i];
             cachedTrades.append(ccxt.BaseExchange.FromTrade(trade));
@@ -671,7 +671,7 @@ public partial class deribit : ccxt.deribit
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -770,7 +770,7 @@ public partial class deribit : ccxt.deribit
             orders = new List<ccxt.Order>() { order };
         }
         ccxt.pro.ArrayCache cachedOrders = this.orders;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             cachedOrders.append(ccxt.BaseExchange.FromOrder(orders[i]));
         }
@@ -817,7 +817,7 @@ public partial class deribit : ccxt.deribit
     public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"));
@@ -914,7 +914,7 @@ public partial class deribit : ccxt.deribit
         bool isOHLCV = ((channelName == "chart.trades"));
         IList<object> symbols = ((isOHLCV) ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray);
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false);
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = null;
             string currentDescriptor = "";

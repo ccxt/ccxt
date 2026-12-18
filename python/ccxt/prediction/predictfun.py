@@ -1802,7 +1802,7 @@ class predictfun(PredictionExchange, ImplicitAPI):
         r = rRaw.rjust(64, '0')
         s = sRaw.rjust(64, '0')
         # ecrecover wants v in {27,28} while the raw recovery id is {0,1}
-        v = self.int_to_base16(sum(x for x in (27, signature['v']) if isinstance(x, (int, float))))
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         # assign before toLowerCase so the php regex matches, it only handles a bare identifier
         signatureHex = '0x' + r + s + v
         return signatureHex.lower()

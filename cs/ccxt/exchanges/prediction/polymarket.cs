@@ -33,11 +33,11 @@ public partial class polymarket : PredictionExchange
         List<object> rawEvents = new List<object>(await this.FetchRawEventsList(rest, queries));
         List<object> flatMarkets = new List<object>();
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
-        for (int rei = 0; rei < (rawEvents).Count; rei++)
+        for (int rei = 0; rei < ((rawEvents)?.Count ?? 0); rei++)
         {
             IDictionary<string, object> rawEvent = ((IDictionary<string, object>)rawEvents[rei]);
             List<object> ccxtMarkets = this.parseEventToMarkets(rawEvent);
-            for (int mi = 0; mi < (ccxtMarkets).Count; mi++)
+            for (int mi = 0; mi < ((ccxtMarkets)?.Count ?? 0); mi++)
             {
                 flatMarkets.Add(ccxtMarkets[mi]);
             }
@@ -58,7 +58,7 @@ public partial class polymarket : PredictionExchange
         List<object> rows = new List<object>();
         if (((response) is IList<object>))
         {
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 rows.Add(this.safeDict(response, i, new Dictionary<string, object>() {}));
             }
@@ -110,7 +110,7 @@ public partial class polymarket : PredictionExchange
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "limit", "sort", "status", "searchIn", "eventId", "slug", "query", "queries", "searchPageSize", "maxSearchPages" });
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<Dictionary<string, object>> rawEvents = new List<Dictionary<string, object>>();
-        for (int qi = 0; qi < (queries).Count; qi++)
+        for (int qi = 0; qi < ((queries)?.Count ?? 0); qi++)
         {
             string q = ((string)queries[qi]);
             Dictionary<string, object> baseRequest = new Dictionary<string, object>() { { "q", q }, { "limit_per_type", pageSize }, { "sort", sortParam }, { "ascending", false } };
@@ -125,7 +125,7 @@ public partial class polymarket : PredictionExchange
             Int64 firstEventsLength = (firstEvents).Count;
             IDictionary<string, object> pagination = this.safeDict(first, "pagination", new Dictionary<string, object>() {});
             Int64? totalResults = this.safeInteger(pagination, "totalResults", firstEventsLength);
-            double? totalPages = this.parseToInt(Math.Ceiling((((double)(totalResults ?? 0L)) / ((double)(pageSize ?? 0L)))));
+            Int64? totalPages = this.parseToInt(Math.Ceiling((((double)(totalResults ?? 0L)) / ((double)(pageSize ?? 0L)))));
             // only page as far as `limit` needs (applyEventFetchParams slices to it afterwards);
             // with no limit, cap the fan-out at options.maxSearchPages so a broad query stays bounded
             if ((resultLimit != null))
@@ -140,13 +140,13 @@ public partial class polymarket : PredictionExchange
             {
                 Int64? optionMaxPages = this.safeInteger(this.options, "maxSearchPages", 5);
                 Int64? maxSearchPages = this.safeInteger(parameters, "maxSearchPages", optionMaxPages);
-                if ((((double?)maxSearchPages) < totalPages))
+                if ((maxSearchPages < totalPages))
                 {
-                    totalPages = ((double?)maxSearchPages);
+                    totalPages = maxSearchPages;
                 }
             }
             List<object> remainingPages = new List<object>();
-            for (int p = 2; p <= ((int)(totalPages ?? 0.0)); p++)
+            for (int p = 2; p <= ((int)(totalPages ?? 0L)); p++)
             {
                 remainingPages.Add(p);
             }
@@ -163,7 +163,7 @@ public partial class polymarket : PredictionExchange
             {
                 allEvents.Add(firstEvents[fi]);
             }
-            for (int ri = 0; ri < (restResponses).Count; ri++)
+            for (int ri = 0; ri < ((restResponses)?.Count ?? 0); ri++)
             {
                 List<object> pageEvents = this.safeList(restResponses[ri], "events", new List<object>() {});
                 for (int ei = 0; ei < (pageEvents).Count; ei++)
@@ -200,7 +200,7 @@ public partial class polymarket : PredictionExchange
         List<object> chars = this.stringToCharsArray(lower);
         string slug = "";
         bool? pendingSep = false;
-        for (int i = 0; i < (chars).Count; i++)
+        for (int i = 0; i < ((chars)?.Count ?? 0); i++)
         {
             string ch = ((string)chars[i]);
             if (((allowed).IndexOf(ch) >= 0L))
@@ -255,7 +255,7 @@ public partial class polymarket : PredictionExchange
             List<object> response = await this.gammaPublicGetEvents(lookup);
             return ccxt.BaseExchange.ToDictList(this.parseGammaEvents(response));
         }
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         if ((queriesLength > 0L))
         {
             return await this.FetchRawEventsBySearch(queries, parameters);
@@ -296,7 +296,7 @@ public partial class polymarket : PredictionExchange
                 Dictionary<string, object> singleTagParams = this.extend(new Dictionary<string, object>() {}, parameters);
                 singleTagParams["tags"] = new List<object>() { requestedTags[ti] };
                 List<Dictionary<string, object>> tagEvents = await this.FetchRawEventsList(singleTagParams);
-                for (int ei = 0; ei < (tagEvents).Count; ei++)
+                for (int ei = 0; ei < ((tagEvents)?.Count ?? 0); ei++)
                 {
                     Dictionary<string, object> rawEvent = tagEvents[ei];
                     string eventId = this.safeString(rawEvent, "id");
@@ -331,7 +331,7 @@ public partial class polymarket : PredictionExchange
         firstPageRequest = this.extend(firstPageRequest, baseRequest);
         List<object> firstPageResponse = await this.gammaPublicGetEvents(firstPageRequest);
         List<object> firstPage = this.parseGammaEvents(firstPageResponse);
-        Int64 firstPageLength = (firstPage).Count;
+        Int64 firstPageLength = ((firstPage)?.Count ?? 0);
         List<object> allRawEvents = new List<object>();
         for (int fi = 0; fi < ((int)firstPageLength); fi++)
         {
@@ -352,7 +352,7 @@ public partial class polymarket : PredictionExchange
                 restPromises.Add(this.gammaPublicGetEvents(pageRequest));
             }
             List<object> restPages = new List<object>(await Task.WhenAll(restPromises));
-            for (int ri = 0; ri < (restPages).Count; ri++)
+            for (int ri = 0; ri < ((restPages)?.Count ?? 0); ri++)
             {
                 List<object> page = this.safeList(restPages, ri, new List<object>() {});
                 Int64 pageLength = (page).Count;
@@ -498,8 +498,8 @@ public partial class polymarket : PredictionExchange
             {
                 outcomePrices = parsedPrices;
             }
-            Int64 outcomeLabelsLength = (outcomeLabels).Count;
-            Int64 clobTokenIdsLength = (clobTokenIds).Count;
+            Int64 outcomeLabelsLength = ((outcomeLabels)?.Count ?? 0);
+            Int64 clobTokenIdsLength = ((clobTokenIds)?.Count ?? 0);
             if (((outcomeLabelsLength == 0L) || (clobTokenIdsLength == 0L)))
             {
                 continue;
@@ -508,7 +508,7 @@ public partial class polymarket : PredictionExchange
             string marketSymbol = this.slugToMarketSymbol(eventSlug, marketSlug);
             // Build outcomes array
             List<object> outcomes = new List<object>();
-            for (int oi = 0; oi < (outcomeLabels).Count; oi++)
+            for (int oi = 0; oi < ((outcomeLabels)?.Count ?? 0); oi++)
             {
                 string outcomeLabel = this.safeString(outcomeLabels, oi);
                 string clobTokenId = this.safeString(clobTokenIds, oi);
@@ -581,7 +581,7 @@ public partial class polymarket : PredictionExchange
             {
                 rawMarkets = response;
             }
-            Int64 rawMarketsLength = (rawMarkets).Count;
+            Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
             if ((rawMarketsLength > 0L))
             {
                 if ((this.markets == null))
@@ -589,7 +589,7 @@ public partial class polymarket : PredictionExchange
                     this.markets = this.createSafeDictionary();
                 }
                 List<object> ccxtMarkets = this.parseEventToMarkets(new Dictionary<string, object>() { { "markets", rawMarkets } });
-                Int64 ccxtMarketsLength = (ccxtMarkets).Count;
+                Int64 ccxtMarketsLength = ((ccxtMarkets)?.Count ?? 0);
                 for (int i = 0; i < ((int)ccxtMarketsLength); i++)
                 {
                     IDictionary<string, object> mkt = this.safeDict(ccxtMarkets, i);
@@ -622,7 +622,7 @@ public partial class polymarket : PredictionExchange
     public async override Task<Dictionary<string, object>> FetchOutcomes(IList<object> outcomeSymbols)
     {
         List<object> tokenIds = new List<object>();
-        for (int i = 0; i < (outcomeSymbols).Count; i++)
+        for (int i = 0; i < ((outcomeSymbols)?.Count ?? 0); i++)
         {
             string outcomeSymbol = this.safeString(outcomeSymbols, i, "");
             // only id-like symbols (no ':', no searchable words) belong in the by-id batch —
@@ -662,7 +662,7 @@ public partial class polymarket : PredictionExchange
                 List<object> response = await this.gammaPublicGetMarkets(new Dictionary<string, object>() { { "clob_token_ids", chunk }, { "limit", chunkSize } });
                 List<object> rawMarkets = ((((response != null))) ? response : new List<object>());
                 List<object> ccxtMarkets = this.parseEventToMarkets(new Dictionary<string, object>() { { "markets", rawMarkets } });
-                for (int i = 0; i < (ccxtMarkets).Count; i++)
+                for (int i = 0; i < ((ccxtMarkets)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> mkt = this.safeDict(ccxtMarkets, i);
                     if ((mkt == null))
@@ -675,7 +675,7 @@ public partial class polymarket : PredictionExchange
             }
             this.populateOutcomes();
         }
-        for (int i = 0; i < (outcomeSymbols).Count; i++)
+        for (int i = 0; i < ((outcomeSymbols)?.Count ?? 0); i++)
         {
             string pendingSymbol = this.safeString(outcomeSymbols, i, "");
             if (!(this.hasOutcome(pendingSymbol)))
@@ -766,7 +766,7 @@ public partial class polymarket : PredictionExchange
         await this.loadOutcomes(outcomes);
         Dictionary<string, object> outcomesByTokenId = new Dictionary<string, object>() {};
         List<object> tokenIds = new List<object>();
-        for (int i = 0; i < (outcomes).Count; i++)
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
             string tokenId = this.safeString(outcomeObj, "outcomeId");
@@ -957,8 +957,7 @@ public partial class polymarket : PredictionExchange
         if (!(((this.timeframes != null && timeframe != null && this.timeframes.ContainsKey(timeframe)))))
         {
             // hoisted keys list: chaining join onto Object.keys breaks the python transpiler
-            Dictionary<string, object> timeframes = this.extend(new Dictionary<string, object>() {}, this.timeframes);
-            List<object> supportedKeys = new List<object>(timeframes.Keys);
+            List<object> supportedKeys = new List<object>(this.timeframes.Keys);
             throw new BadRequest(((((this.id + " fetchOHLCV() unsupported timeframe ") + timeframe) + ", supported timeframes are ") + String.Join(", ", supportedKeys)));
         }
         IDictionary<string, object> outcomeObj = await this.loadOutcome(outcome);
@@ -1080,7 +1079,7 @@ public partial class polymarket : PredictionExchange
             unsortedCandles.Add((buckets != null && ((string)bucketKeys[i]) != null && buckets.ContainsKey(((string)bucketKeys[i])) ? buckets[((string)bucketKeys[i])] : null));
         }
         List<object> candles = this.sortBy(unsortedCandles, 0);
-        Int64 candlesLength = (candles).Count;
+        Int64 candlesLength = ((candles)?.Count ?? 0);
         if ((((limit != null)) && ((candlesLength > limit))))
         {
             return ccxt.BaseExchange.ToOHLCVList(this.arraySlice(candles, (-(limit ?? 0L))));
@@ -1233,7 +1232,7 @@ public partial class polymarket : PredictionExchange
         List<object> response = await this.dataPublicGetTrades(this.extend(request, parameters));
         List<object> rawTrades = this.parseTradeRows(response);
         List<object> filteredTrades = new List<object>();
-        for (int i = 0; i < (rawTrades).Count; i++)
+        for (int i = 0; i < ((rawTrades)?.Count ?? 0); i++)
         {
             IDictionary<string, object> trade = ((IDictionary<string, object>)rawTrades[i]);
             string tradeAsset = this.safeString(trade, "asset");
@@ -1311,7 +1310,7 @@ public partial class polymarket : PredictionExchange
         // the ones where this order was the taker or one of the matched makers
         List<ccxt.PredictionTrade> trades = await this.FetchMyTrades(outcome, null, null, parameters);
         List<ccxt.PredictionTrade> result = new List<ccxt.PredictionTrade>();
-        for (int i = 0; i < (trades).Count; i++)
+        for (int i = 0; i < ((trades)?.Count ?? 0); i++)
         {
             ccxt.PredictionTrade trade = trades[i];
             IDictionary<string, object> info = (trade.info ?? new Dictionary<string, object>() {});
@@ -1444,7 +1443,7 @@ public partial class polymarket : PredictionExchange
         Int64? outcomesLength = 0L;
         if ((outcomes != null))
         {
-            outcomesLength = (outcomes).Count;
+            outcomesLength = ((outcomes)?.Count ?? 0);
             await this.loadOutcomes(outcomes);
         }
         // no bulk warm-up on the unfiltered path: the positions request is self-contained and
@@ -1468,14 +1467,14 @@ public partial class polymarket : PredictionExchange
         {
             throw new ExchangeError((this.id + " fetchPositions() missing outcomes"));
         }
-        for (int i = 0; i < (outcomes).Count; i++)
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
             string outcomeId = this.safeString(outcomeObj, "outcomeId", "");
             wantedIds[outcomeId] = true;
         }
         List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>();
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             ccxt.PredictionPosition position = parsed[i];
             IDictionary<string, object> info = (position.info ?? new Dictionary<string, object>() {});
@@ -1655,7 +1654,7 @@ public partial class polymarket : PredictionExchange
             {
                 // a protocol v2 redemption names the exact token amount, read from the chain
                 List<object> v2Calls = await this.buildRedeemCallsV2(targetId, walletAddr);
-                Int64 v2CallsLength = (v2Calls).Count;
+                Int64 v2CallsLength = ((v2Calls)?.Count ?? 0);
                 if ((v2CallsLength == 0L))
                 {
                     skipped.Add(new Dictionary<string, object>() { { "conditionId", targetId }, { "reason", "the wallet holds no tokens of this market" } });
@@ -1744,7 +1743,7 @@ public partial class polymarket : PredictionExchange
         else
         {
             // a safe runs one call directly, several through a MultiSend delegatecall
-            Int64 callsLength = (calls).Count;
+            Int64 callsLength = ((calls)?.Count ?? 0);
             IDictionary<string, object> firstCall = this.safeDict(calls, 0, new Dictionary<string, object>() {});
             string safeTo = this.safeString(firstCall, "target");
             string safeData = this.safeString(firstCall, "data");
@@ -1896,7 +1895,7 @@ public partial class polymarket : PredictionExchange
         bool? filterByOutcome = false;
         if ((outcomes != null))
         {
-            Int64 outcomesLength = (outcomes).Count;
+            Int64 outcomesLength = ((outcomes)?.Count ?? 0);
             filterByOutcome = (outcomesLength > 0L);
             for (int i = 0; i < ((int)outcomesLength); i++)
             {
@@ -2145,7 +2144,7 @@ public partial class polymarket : PredictionExchange
         string nameHash = "d682b529a17cda19aa275f3a050608f9e9401fadd1b0d233d81519972295828b";
         string versionHash = "c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6";
         string callHashes = "";
-        for (int i = 0; i < (calls).Count; i++)
+        for (int i = 0; i < ((calls)?.Count ?? 0); i++)
         {
             IDictionary<string, object> call = this.safeDict(calls, i, new Dictionary<string, object>() {});
             string callDataHash = this.keccakHex(this.remove0xPrefix(this.safeString(call, "data")));
@@ -2182,7 +2181,7 @@ public partial class polymarket : PredictionExchange
         // multiSend(bytes transactions): each transaction is packed as
         // uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
         string packed = "";
-        for (int i = 0; i < (calls).Count; i++)
+        for (int i = 0; i < ((calls)?.Count ?? 0); i++)
         {
             IDictionary<string, object> call = this.safeDict(calls, i, new Dictionary<string, object>() {});
             string callData = this.remove0xPrefix(this.safeString(call, "data"));
@@ -2354,7 +2353,7 @@ public partial class polymarket : PredictionExchange
         // buildClobOrderBody resolves outcomes synchronously from the cache, so batch-warm the
         // requested outcomes first (one gamma request for all uncached token ids)
         List<object> orderOutcomes = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> o = this.safeDict(orders, i);
             string __oc = this.safeString(o, "outcome");
@@ -2367,7 +2366,7 @@ public partial class polymarket : PredictionExchange
         List<object> bodies = new List<object>();
         List<object> outcomes = new List<object>();
         List<object> requests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> o = this.safeDict(orders, i);
             IDictionary<string, object> orderParams = this.safeDict(o, "params", new Dictionary<string, object>() {});
@@ -2385,7 +2384,7 @@ public partial class polymarket : PredictionExchange
         List<object> response = await this.clobPrivatePostOrders(bodies);
         List<object> parsedOrders = this.parseClobOrderBatch(response, requests, outcomes);
         List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>();
-        for (int i = 0; i < (parsedOrders).Count; i++)
+        for (int i = 0; i < ((parsedOrders)?.Count ?? 0); i++)
         {
             result.Add(new ccxt.PredictionOrder(this.safeDict(parsedOrders, i)));
         }
@@ -2397,7 +2396,7 @@ public partial class polymarket : PredictionExchange
         List<object> result = new List<object>();
         if (((response) is IList<object>))
         {
-            for (int i = 0; i < (response).Count; i++)
+            for (int i = 0; i < ((response)?.Count ?? 0); i++)
             {
                 // request echo first so the response's real orderID/status win on overlap
                 IDictionary<string, object> rawItem = this.safeDict(response, i, new Dictionary<string, object>() {});
@@ -2805,7 +2804,7 @@ public partial class polymarket : PredictionExchange
         {
             throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         List<object> rawEvents = new List<object>(await this.FetchRawEventsList(rest, queries, requestedEventId, requestedSlug));
         // Parse and merge into class-level caches
         if ((this.events == null))
@@ -2817,12 +2816,12 @@ public partial class polymarket : PredictionExchange
             this.markets = this.createSafeDictionary();
         }
         List<object> result = new List<object>();
-        for (int rei = 0; rei < (rawEvents).Count; rei++)
+        for (int rei = 0; rei < ((rawEvents)?.Count ?? 0); rei++)
         {
             IDictionary<string, object> rawEvent = ((IDictionary<string, object>)rawEvents[rei]);
             IDictionary<string, object> eventForParsing = rawEvent;
             List<object> ccxtMarkets = this.parseEventToMarkets(eventForParsing);
-            Int64 ccxtMarketsLength = (ccxtMarkets).Count;
+            Int64 ccxtMarketsLength = ((ccxtMarkets)?.Count ?? 0);
             if ((ccxtMarketsLength == 0L))
             {
                 // search results may omit the nested markets, fall back to the detail endpoint
@@ -2835,7 +2834,7 @@ public partial class polymarket : PredictionExchange
                     ccxtMarkets = this.parseEventToMarkets(eventForParsing);
                 }
             }
-            for (int mi = 0; mi < (ccxtMarkets).Count; mi++)
+            for (int mi = 0; mi < ((ccxtMarkets)?.Count ?? 0); mi++)
             {
                 IDictionary<string, object> m = this.safeDict(ccxtMarkets, mi);
                 if ((m == null))
@@ -3012,7 +3011,7 @@ public partial class polymarket : PredictionExchange
     public virtual List<object> parseEvents(IList<object> rawEvents)
     {
         List<object> result = new List<object>();
-        for (int i = 0; i < (rawEvents).Count; i++)
+        for (int i = 0; i < ((rawEvents)?.Count ?? 0); i++)
         {
             result.Add(this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawEvents[i])));
         }
@@ -3092,7 +3091,7 @@ public partial class polymarket : PredictionExchange
             // encoder capitalizes booleans ("False") under the C# base
             bool? hasArrayParam = false;
             List<object> queryKeys = new List<object>(query.Keys);
-            for (int i = 0; i < (queryKeys).Count; i++)
+            for (int i = 0; i < ((queryKeys)?.Count ?? 0); i++)
             {
                 if ((((query != null && ((string)queryKeys[i]) != null && query.ContainsKey(((string)queryKeys[i])) ? query[((string)queryKeys[i])] : null)) is IList<object>))
                 {
@@ -3120,7 +3119,7 @@ public partial class polymarket : PredictionExchange
         else
         {
             List<object> queryKeys = new List<object>(query.Keys);
-            Int64 queryKeysLength = (queryKeys).Count;
+            Int64 queryKeysLength = ((queryKeys)?.Count ?? 0);
             if ((queryKeysLength > 0L))
             {
                 bodyValue = this.json(query);
@@ -3252,7 +3251,7 @@ public partial class polymarket : PredictionExchange
         List<object> hashChars = this.stringToCharsArray(hashHex);
         string upperNibbles = "89abcdef";
         string result = "";
-        for (int i = 0; i < (addrChars).Count; i++)
+        for (int i = 0; i < ((addrChars)?.Count ?? 0); i++)
         {
             string ch = ((string)addrChars[i]);
             string hashCh = this.safeString(hashChars, i);
@@ -3432,7 +3431,7 @@ public partial class polymarket : PredictionExchange
 
     public override void handleListMessage(WebSocketClient client, IList<object> message)
     {
-        for (int i = 0; i < (message).Count; i++)
+        for (int i = 0; i < ((message)?.Count ?? 0); i++)
         {
             // a non-object element reads as {}, which carries no event_type and is ignored
             this.handleMessageEvent(client, this.safeDict(message, i, new Dictionary<string, object>() {}));
@@ -3645,7 +3644,7 @@ public partial class polymarket : PredictionExchange
         IList<object> asks = ((IList<object>)orderbook["asks"]);
         double? bestBid = null;
         double? bestBidVolume = null;
-        Int64 bidsLength = (bids).Count;
+        Int64 bidsLength = ((bids)?.Count ?? 0);
         if ((bidsLength > 0L))
         {
             bestBid = this.safeNumber(bids[0], 0);
@@ -3653,7 +3652,7 @@ public partial class polymarket : PredictionExchange
         }
         double? bestAsk = null;
         double? bestAskVolume = null;
-        Int64 asksLength = (asks).Count;
+        Int64 asksLength = ((asks)?.Count ?? 0);
         if ((asksLength > 0L))
         {
             bestAsk = this.safeNumber(asks[0], 0);

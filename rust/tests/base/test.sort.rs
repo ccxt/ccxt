@@ -2,19 +2,32 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testSort() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(Vec::<Value>::new()), &[])), Value::Array(Vec::<Value>::new())]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into())]), &[])), Value::Array(vec![Value::Str("a".into())])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("b".into()), Value::Str("c".into())])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into()), Value::Str("d".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("d".into())])]);
-    let mut original = vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())];
-    Value::Arr(exchange.sort(Value::Array(original.clone()), &[]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Array(original.clone()), Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())])]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(Vec::<Value>::new()), &[])), Value::Array(Vec::<Value>::new())]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into())]), &[])), Value::Array(vec![Value::Str("a".into())])]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("b".into()), Value::Str("c".into())])]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into()), Value::Str("d".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("d".into())])]);
+    let original = Arc::new(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())]);
+    exchange.sort(Value::from(&original), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(original), Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())])]);
 }

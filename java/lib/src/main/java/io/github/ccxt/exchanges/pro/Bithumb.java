@@ -80,10 +80,10 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchTicker", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Boolean isGenerationTwo = (java.util.Objects.equals(generation, 2L));
-        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map3 ? _map3.get("ws") : null)) instanceof Map<?, ?> _map4 ? _map4.get("public") : null))));
+        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map4 ? _map4.get("ws") : null)) instanceof Map<?, ?> _map5 ? _map5.get("public") : null))));
         Map<String, Object> market = this.market(symbol);
         String messageHash = ("ticker:" + ((market) == null ? null : (market).get("symbol")));
         String tickTypes = this.safeString(paramsGeneration, "tickTypes", "24H");
@@ -131,7 +131,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchTickers", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Boolean isGenerationTwo = (java.util.Objects.equals(generation, 2L));
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
@@ -144,7 +144,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
             symbolsResolved = symbolsNormalized;
         }
         Long symbolsLengthDefined = Long.valueOf((long) (symbolsResolved).size());
-        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map3 ? _map3.get("ws") : null)) instanceof Map<?, ?> _map4 ? _map4.get("public") : null))));
+        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map4 ? _map4.get("ws") : null)) instanceof Map<?, ?> _map5 ? _map5.get("public") : null))));
         List<String> streamMarketIds = (List<String>) (Object) (new ArrayList<Object>());
         List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(symbolsLengthDefined, 0L).intValue(); i++) {
@@ -392,10 +392,10 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Boolean isGenerationTwo = (java.util.Objects.equals(generation, 2L));
-        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map3 ? _map3.get("ws") : null)) instanceof Map<?, ?> _map4 ? _map4.get("public") : null))));
+        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map4 ? _map4.get("ws") : null)) instanceof Map<?, ?> _map5 ? _map5.get("public") : null))));
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = (("orderbook" + ":") + symbolValue);
@@ -560,7 +560,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
      * @returns {object[]} a list of [trade structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -569,10 +569,10 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchTrades", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsGeneration = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Boolean isGenerationTwo = (java.util.Objects.equals(generation, 2L));
-        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map3 ? _map3.get("ws") : null)) instanceof Map<?, ?> _map4 ? _map4.get("public") : null))));
+        String url = (String) (((Boolean.TRUE.equals(isGenerationTwo)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("publicGen2") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map4 ? _map4.get("ws") : null)) instanceof Map<?, ?> _map5 ? _map5.get("public") : null))));
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = ("trade:" + symbolValue);
@@ -793,16 +793,16 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchBalance", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " watchBalance() is only supported for the generation 2 API"));
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("privateGen2") : null));
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("privateGen2") : null));
         String messageHash = "myAsset";
-        Map<String, Object> _m3 = new HashMap<String, Object>();
-        _m3.put("type", messageHash);
-        List<Object> request = this.buildGen2SubscriptionRequest(messageHash, _m3);
+        Map<String, Object> _m4 = new HashMap<String, Object>();
+        _m4.put("type", messageHash);
+        List<Object> request = this.buildGen2SubscriptionRequest(messageHash, _m4);
         Map<String, Object> balance = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
         return balance;
     }
@@ -876,10 +876,10 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
     }
 
     public CompletableFuture<Client> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (Client) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
+    private Client authenticateCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         Map<String, Object> wsOptions = this.safeDict(this.options, "ws", new HashMap<String, Object>());
@@ -917,7 +917,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -926,18 +926,18 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchOrders", "generation", 2L));
-        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long generation = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         if (!java.util.Objects.equals(generation, 2L)) {
             throw new BadRequest((this.id + " watchOrders() is only supported for the generation 2 API"));
         }
         (this.authenticate(new HashMap<String, Object>())).join();
-        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("privateGen2") : null));
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("privateGen2") : null));
         String messageHash = "myOrder";
         List<Object> codes = (List<Object>) (Object) (this.safeList(parameters, "codes", new ArrayList<Object>()));
-        Map<String, Object> _m3 = new HashMap<String, Object>();
-        _m3.put("type", messageHash);
-        _m3.put("codes", codes);
-        List<Object> request = this.buildGen2SubscriptionRequest(messageHash, _m3);
+        Map<String, Object> _m4 = new HashMap<String, Object>();
+        _m4.put("type", messageHash);
+        _m4.put("codes", codes);
+        List<Object> request = this.buildGen2SubscriptionRequest(messageHash, _m4);
         String symbolResolved = null;
         if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);

@@ -731,7 +731,7 @@ class lighter(Exchange, ImplicitAPI):
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(sum(x for x in (27, self.safe_integer(signature, 'v')) if isinstance(x, (int, float))))
+        v = self.int_to_base16((27 + (self.safe_integer(signature, 'v') or 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
     def sign_l1_and_prepare_tx_info(self, txInfo: str, message: str, privateKey: str) -> str:

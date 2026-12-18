@@ -1703,8 +1703,7 @@ class polymarket extends Exchange {
          */
         if (!(is_array($this->timeframes) && array_key_exists($timeframe ?? '', $this->timeframes))) {
             // hoisted keys list: chaining join onto Object.keys breaks the python transpiler
-            $timeframes = $this->extend(array(), $this->timeframes);
-            $supportedKeys = (is_array($timeframes) ? array_keys($timeframes) : array());
+            $supportedKeys = (is_array($this->timeframes) ? array_keys($this->timeframes) : array());
             throw new BadRequest($this->id . ' fetchOHLCV() unsupported timeframe ' . $timeframe . ', supported timeframes are ' . implode(', ', $supportedKeys));
         }
         $outcomeObj = Async\await($this->load_outcome($outcome));

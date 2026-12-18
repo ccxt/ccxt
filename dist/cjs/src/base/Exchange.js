@@ -16,37 +16,17 @@ var OrderBook = require('./ws/OrderBook.js');
 var totp = require('./functions/totp.js');
 var cryptoDecrypt = require('./functions/crypto-decrypt.js');
 var ethabi = require('./functions/ethabi.js');
+var dynamicImport = require('./functions/dynamicImport.js');
 var zklinkSdkWeb = require('../static_dependencies/zklink/zklink-sdk-web.js');
 var starknet$1 = require('./functions/starknet.js');
 require('../static_dependencies/dydx-v4-client/helpers.js');
 var index = require('../static_dependencies/dydx-v4-client/long/index.cjs.js');
 var io = require('./functions/io.js');
 
-function _interopNamespace(e) {
-    if (e && e.__esModule) return e;
-    var n = Object.create(null);
-    if (e) {
-        Object.keys(e).forEach(function (k) {
-            if (k !== 'default') {
-                var d = Object.getOwnPropertyDescriptor(e, k);
-                Object.defineProperty(n, k, d.get ? d : {
-                    enumerable: true,
-                    get: function () { return e[k]; }
-                });
-            }
-        });
-    }
-    n["default"] = e;
-    return Object.freeze(n);
-}
-
 // ----------------------------------------------------------------------------
 const { isNode, isBun, selfIsDefined, deepExtend, extend, clone, unique, indexBy, sortBy, sortBy2, safeFloat2, groupBy, aggregate, uuid, unCamelCase, precisionFromString, Throttler, capitalize, now, decimalToPrecision, safeValue, safeValue2, safeString, safeString2, seconds, milliseconds, binaryToBase16, numberToBE, base16ToBinary, iso8601, omit, isJsonEncodedObject, safeInteger, sum, omitZero, implodeParams, extractParams, json, binaryConcat, hash, 
 // ecdsa,
 arrayConcat, encode, urlencode, hmac, numberToString, roundTimeframe, parseTimeframe, safeInteger2, safeStringLower, parse8601, yyyymmdd, safeStringUpper, safeTimestamp, binaryConcatArray, ymdhms, stringToBase64, decode, uuid22, safeIntegerProduct2, safeIntegerProduct, safeStringLower2, yymmdd, base58ToBinary, binaryToBase58, safeTimestamp2, rawencode, keysort, sort, inArray, isEmpty, filterBy, uuid16, safeFloat, base64ToBinary, safeStringUpper2, urlencodeWithArrayRepeat, microseconds, binaryToBase64, strip, toArray, safeFloatN, safeIntegerN, safeIntegerProductN, safeTimestampN, safeValueN, safeStringN, safeStringLowerN, safeStringUpperN, urlencodeNested, urlencodeBase64, parseDate, ymd, base64ToString, crc32, packb, TRUNCATE, ROUND, DECIMAL_PLACES, NO_PADDING, TICK_SIZE, SIGNIFICANT_DIGITS, sleep, readFile, writeFile, existsFile, getTempDir, filePathToFileUrlForWindows, } = functions;
-// ----------------------------------------------------------------------------
-//
-const dynamicImport = async (moduleName) => await (function (t) { return Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(t)); }); })(/* webpackIgnore: true */ /* @vite-ignore */ moduleName); // both bundler hints needed so optional proxy-agent modules are not statically resolved, see https://github.com/ccxt/ccxt/issues/21555
 let protobufMexc = undefined;
 let encodeAsAny = undefined;
 let AuthInfo = undefined;
@@ -109,7 +89,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
  */
 class BaseExchange {
     // this is updated by vss.js when building
-    static { this.ccxtVersion = '4.5.97'; }
+    static { this.ccxtVersion = '4.5.98'; }
     constructor(userConfig = {}) {
         this.isSandboxModeEnabled = false;
         this.certified = false;
@@ -489,9 +469,9 @@ class BaseExchange {
                 // fetchImplementation and ws connections) and are optional user-installed packages
                 try {
                     // @ts-ignore
-                    this.httpProxyAgentModule = await dynamicImport('http-proxy-agent');
+                    this.httpProxyAgentModule = await dynamicImport.dynamicImport('http-proxy-agent');
                     // @ts-ignore
-                    this.httpsProxyAgentModule = await dynamicImport('https-proxy-agent');
+                    this.httpsProxyAgentModule = await dynamicImport.dynamicImport('https-proxy-agent');
                 }
                 catch (e) {
                     //  when they are actually needed (in setProxyAgents) 'NotSupported' exception with install instructions is already raised
@@ -499,7 +479,7 @@ class BaseExchange {
                 if (!this.socksProxyAgentModuleChecked) {
                     try {
                         // @ts-ignore
-                        this.socksProxyAgentModule = await dynamicImport('socks-proxy-agent');
+                        this.socksProxyAgentModule = await dynamicImport.dynamicImport('socks-proxy-agent');
                     }
                     catch (e) {
                         // optional module, setProxyAgents raises NotSupported with install instructions when it is actually needed
@@ -560,7 +540,7 @@ class BaseExchange {
     async loadHttpProxyAgent() {
         // for `http://` protocol proxy-urls, we need to load `http` module only on first call
         if (this.httpAgent === undefined) {
-            const httpModule = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(/* webpackIgnore: true */ 'node:http')); });
+            const httpModule = await dynamicImport.dynamicImport('node:http');
             this.httpAgent = new httpModule.Agent();
         }
         return this.httpAgent;
@@ -681,7 +661,7 @@ class BaseExchange {
                     // keep undici >= 7.29.1: 7.28.0-7.29.0 deferred every write on an idle kept-alive socket
                     // behind setTimeout(0) (~1.3ms/request, p50 1.74ms vs 0.43ms), fixed upstream in
                     // https://github.com/nodejs/undici/issues/5493 (PRs 5499 and 5707)
-                    const undiciModule = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(/* webpackIgnore: true */ 'undici')); });
+                    const undiciModule = await dynamicImport.dynamicImport('undici');
                     this.undiciModule = undiciModule;
                     this.fetchImplementation = undiciModule.fetch;
                     // redirects are never followed - exchange rest apis do not redirect legitimately,
@@ -690,8 +670,8 @@ class BaseExchange {
                     this.fetchDispatcher = new undiciModule.Agent(this.getDispatcherOptions(true));
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
-                    this.zlibModule = await Promise.resolve().then(function () { return require(/* webpackIgnore: true */ 'node:zlib'); });
-                    const httpModule = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(/* webpackIgnore: true */ 'node:http')); });
+                    this.zlibModule = await dynamicImport.dynamicImport('node:zlib');
+                    const httpModule = await dynamicImport.dynamicImport('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
                     return;
@@ -2233,7 +2213,7 @@ class BaseExchange {
         if (wasmExecPath === undefined || wasmExecPath === '') {
             throw new Error('loadLighterLibrary() requires "wasmExecPath" that should point to `wasm_exec.js`. You can check the location of the file locally if you have GO installed or download it here https://github.com/ccxt/lighter-wasm.\nExample: exchanges.options["wasmExecPath"] = "/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js"');
         }
-        await (function (t) { return Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(t)); }); })(filePathToFileUrlForWindows(wasmExecPath));
+        await dynamicImport.dynamicImport(filePathToFileUrlForWindows(wasmExecPath));
         const go = new globalThis.Go();
         // read wasm from disks
         const bytes = new Uint8Array(readFile(libraryPath, null)); // it should point to lighter.wasm
@@ -6401,7 +6381,7 @@ class BaseExchange {
                 prevCandle[i_high] = high;
                 prevCandle[i_low] = low;
                 prevCandle[i_close] = price;
-                prevCandle[i_volume] = this.sum(this.safeFloat(prevCandle, i_volume), trade['amount']);
+                prevCandle[i_volume] = this.sum(prevCandle[5], trade['amount']);
                 prevCandle[i_count] = this.sum(this.safeInteger(prevCandle, i_count), 1);
                 ohlcvs[candle] = prevCandle;
             }
@@ -8951,8 +8931,8 @@ class BaseExchange {
                 }
             }
             else if (topic === 'bidsasks' && (this.bidsasks !== undefined)) {
-                const bidsasksSnapshot = this.extend({}, this.bidsasks);
-                const bidsaskSymbols = Object.keys(bidsasksSnapshot);
+                const bidsasks = this.bidsasks;
+                const bidsaskSymbols = Object.keys(bidsasks);
                 for (let i = 0; i < bidsaskSymbols.length; i++) {
                     const bidsaskSymbol = bidsaskSymbols[i];
                     if (bidsaskSymbol in this.bidsasks) {

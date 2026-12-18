@@ -2,22 +2,36 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMarginModes(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchMarginModes".into());
-    let mut marginModes = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_modes", vec![Value::Array(vec![symbol.clone()])]).await;
-    crate::tests_support::shared::assert_dictionary_response(&exchange, &[method.clone(), marginModes.clone(), symbol.clone()]);
-    let mut marginModeKeys = marginModes.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), marginModes.clone(), symbol.clone()]);
+pub async fn testFetchMarginModes(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchMarginModes";
+    let marginModes = live_dispatch::dispatch(&mut exchange, "fetch_margin_modes", vec![Value::Array(vec![Value::from(symbol)])]).await;
+    shared::assert_dictionary_response(&exchange, &[Value::from(method), marginModes.clone(), Value::from(symbol)]);
+    let marginModeKeys = Arc::new(marginModes.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), marginModes.clone(), Value::from(symbol)]);
     for i in 0i64..(marginModeKeys.len() as i64) {
-        let mut marginMode = exchange.safe_value(&marginModes, marginModeKeys.get(i as usize).cloned().unwrap_or(Value::Null), &[]);
-        crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), marginMode.clone(), symbol.clone()]);
-        testMarginMode(exchange.clone(), skippedProperties.clone(), method.clone(), marginMode.clone());
+        let marginMode = exchange.safe_value(&marginModes, marginModeKeys.get(i as usize).unwrap_or(&NULL), &[]);
+        shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), marginMode.clone(), Value::from(symbol)]);
+        testMarginMode(&exchange, skippedProperties, method, match &marginMode { Value::Dict(d) => Some(d), _ => None });
     }
     return Value::Bool(true);
 }

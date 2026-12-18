@@ -454,7 +454,7 @@ public partial class PredictionExchange : BaseExchange
         }
         List<object> result = new List<object>();
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        Dictionary<string, object> cachedEvents = this.extend(new Dictionary<string, object>() {}, this.events);
+        IDictionary<string, object> cachedEvents = this.events;
         List<string> keys = new List<string>(cachedEvents.Keys);
         for (int i = 0; i < (keys?.Count ?? 0); i++)
         {

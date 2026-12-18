@@ -83,7 +83,7 @@ public partial class gate : ccxt.gate
         }
         List<object> request = this.createOrdersRequest(orders, parameters);
         string symbol = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             if ((i == 0L))
             {
@@ -660,7 +660,7 @@ public partial class gate : ccxt.gate
         if ((nonce == null))
         {
             IList<object> cache = storedOrderBook.cache;
-            Int64 storedCacheLength = (cache).Count;
+            Int64 storedCacheLength = ((cache)?.Count ?? 0);
             Int64 cacheLength = this.parseToInt(storedCacheLength);
             Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 10);
             Int64? waitAmount = 0L;
@@ -710,7 +710,7 @@ public partial class gate : ccxt.gate
         {
             return (-1L);
         }
-        for (int i = 0; i < (cache).Count; i++)
+        for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
             Int64? deltaStart = this.safeInteger(delta, "U");
@@ -720,12 +720,12 @@ public partial class gate : ccxt.gate
                 return i;
             }
         }
-        return (cache).Count;
+        return ((cache)?.Count ?? 0);
     }
 
     public virtual void handleBidAsks(ccxt.pro.IOrderBookSide bookSide, IList<object> bidAsks)
     {
-        for (int i = 0; i < (bidAsks).Count; i++)
+        for (int i = 0; i < ((bidAsks)?.Count ?? 0); i++)
         {
             object bidAsk = bidAsks[i];
             if (((bidAsk) is IList<object>))
@@ -940,7 +940,7 @@ public partial class gate : ccxt.gate
             prefix = "ticker";
         }
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((prefix + ":") + symbol));
@@ -994,7 +994,7 @@ public partial class gate : ccxt.gate
         string channel = ((messageType + ".") + channelName);
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             subMessageHashes.Add(((prefix + ":") + symbol));
@@ -1025,7 +1025,7 @@ public partial class gate : ccxt.gate
             results = new List<object>() { rawTicker };
         }
         bool isTicker = ((objectName == "ticker"));
-        for (int i = 0; i < (results).Count; i++)
+        for (int i = 0; i < ((results)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(results[i], "s");
             Dictionary<string, object> market = this.safeMarket(marketId, null, "_", marketType);
@@ -1094,7 +1094,7 @@ public partial class gate : ccxt.gate
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".trades");
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("trades:" + symbol));
@@ -1133,7 +1133,7 @@ public partial class gate : ccxt.gate
         string channel = (messageType + ".trades");
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             subMessageHashes.Add(("trades:" + symbol));
@@ -1191,7 +1191,7 @@ public partial class gate : ccxt.gate
             result = new List<object>() { row };
         }
         List<ccxt.Trade> parsedTrades = this.parseTrades(result);
-        for (int i = 0; i < (parsedTrades).Count; i++)
+        for (int i = 0; i < ((parsedTrades)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = parsedTrades[i];
             string symbol = (trade.symbol is { Length: > 0 } _text15 ? _text15 : "");
@@ -1345,7 +1345,7 @@ public partial class gate : ccxt.gate
             result = new List<object>() { row };
         }
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (result).Count; i++)
+        for (int i = 0; i < ((result)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ohlcv = ((IDictionary<string, object>)result[i]);
             string subscription = this.safeString(ohlcv, "n", "");
@@ -1495,7 +1495,7 @@ public partial class gate : ccxt.gate
         }
         List<ccxt.Trade> parsed = this.parseTrades(result);
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = parsed[i];
             cachedTrades.append(ccxt.BaseExchange.FromTrade(trade));
@@ -1746,7 +1746,7 @@ public partial class gate : ccxt.gate
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "type", type } }));
         ccxt.pro.ArrayCacheBySymbolBySide cache = new ccxt.pro.ArrayCacheBySymbolBySide();
         this.positionsByType[type] = ((ccxt.pro.ArrayCache)cache);
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -1842,7 +1842,7 @@ public partial class gate : ccxt.gate
             }
         }
         List<object> messageHashes = this.findMessageHashes(client, (type + ":positions::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -2005,7 +2005,7 @@ public partial class gate : ccxt.gate
         ccxt.pro.ArrayCache stored = ((isTrigger) ? ((ccxt.pro.ArrayCache)this.triggerOrders) : this.orders);
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
         List<ccxt.Order> parsedOrders = this.parseOrders(orders);
-        for (int i = 0; i < (parsedOrders).Count; i++)
+        for (int i = 0; i < ((parsedOrders)?.Count ?? 0); i++)
         {
             // inject order status
             Dictionary<string, object> info = (parsedOrders[i]).info;
@@ -2109,7 +2109,7 @@ public partial class gate : ccxt.gate
         }
         else
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength != 1L))
             {
                 throw new BadRequest((this.id + " watchMyLiquidationsForSymbols() only allows one symbol at a time. To listen to several symbols call watchMyLiquidationsForSymbols() several times."));
@@ -2428,7 +2428,7 @@ public partial class gate : ccxt.gate
                 List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
                 if ((messageHashes != null))
                 {
-                    for (int j = 0; j < (messageHashes).Count; j++)
+                    for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                     {
                         string unsubHash = ((string)messageHashes[j]);
                         string subHash = this.safeString(subMessageHashes, j);

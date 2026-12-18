@@ -7,6 +7,7 @@ import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
+import io.github.ccxt.types.Currencies;
 import io.github.ccxt.types.DepositAddress;
 import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.OHLCV;
@@ -47,10 +48,10 @@ public class Gemini extends GeminiApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchCurrenciesFromWeb(parameters)).join();
     }
@@ -63,8 +64,8 @@ public class Gemini extends GeminiApi {
      * @param {object} [params] extra parameters specific to the endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrenciesFromWeb(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesFromWebCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Currencies> fetchCurrenciesFromWeb(Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesFromWebCore(parameters)).thenApply(Currencies::new);
     }
 
     private Object fetchCurrenciesFromWebCore(Map<String, Object> parameters) {
@@ -170,25 +171,24 @@ public class Gemini extends GeminiApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String method = this.safeString(this.options, "fetchMarketsMethod", "fetch_markets_from_api");
         if (java.util.Objects.equals(method, "fetch_markets_from_web")) {
-            List<Object> promises = new ArrayList<Object>();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
             (promises).add(this.fetchMarketsFromWeb(parameters));
             (promises).add(this.fetchUSDTMarkets(parameters));
-            List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> promisesResult = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> promisesResult = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             return this.arrayConcat(((promisesResult) == null || (0) < 0 || (0) >= (promisesResult).size() ? null : (promisesResult).get(0)), ((promisesResult) == null || (1) < 0 || (1) >= (promisesResult).size() ? null : (promisesResult).get(1)));
         }
-        return (this.fetchMarketsFromAPI(parameters)).join();
+        return (List<Object>) (Object) ((this.fetchMarketsFromAPI(parameters)).join());
     }
 
     public CompletableFuture<List<MarketInterface>> fetchMarketsFromWeb(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromWebCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromWebCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarketsFromWebCore(Map<String, Object> parameters) {
@@ -324,15 +324,15 @@ public class Gemini extends GeminiApi {
     }
 
     public CompletableFuture<List<MarketInterface>> fetchUSDTMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUSDTMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchUSDTMarketsCore(parameters));
     }
 
-    private Object fetchUSDTMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchUSDTMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // these markets can't be scrapped and fetchMarketsFrom api does an extra call
         // to load market ids which we don't need here
         if (((this.urls) != null && (this.urls).containsKey("test"))) {
-            return new ArrayList<Object>();
+            return new ArrayList<MarketInterface>();
         }
         List<String> fetchUsdtMarkets = (List<String>) (Object) (this.safeList(this.options, "fetchUsdtMarkets", new ArrayList<Object>()));
         List<Object> result = new ArrayList<Object>();
@@ -347,11 +347,11 @@ public class Gemini extends GeminiApi {
                 (result).add(parsed);
             }
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     public CompletableFuture<List<MarketInterface>> fetchMarketsFromAPI(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromAPICore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromAPICore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarketsFromAPICore(Map<String, Object> parameters) {
@@ -378,15 +378,14 @@ public class Gemini extends GeminiApi {
             }
         }
         if (Boolean.TRUE.equals(this.safeBool(options, "fetchDetailsForAllSymbols", false))) {
-            List<Object> promises = new ArrayList<Object>();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
             for (int i2 = 0; i2 < (int) ((long) (marketIds).size()); i2++) {
                 String marketId = this.safeString(marketIds, i2, "");
                 Map<String, Object> request = new HashMap<String, Object>();
                 request.put("symbol", marketId);
                 (promises).add(this.publicGetV1SymbolsDetailsSymbol(this.extend(request, parameters)));
             }
-            List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> responses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int i3 = 0; i3 < (int) ((long) (responses).size()); i3++) {
                 Map<String, Object> parsed = this.parseMarket(((responses) == null || (i3) < 0 || (i3) >= (responses).size() ? null : (responses).get(i3)));
                 if (((parsed) != null)) {
@@ -634,7 +633,7 @@ public class Gemini extends GeminiApi {
     }
 
     public CompletableFuture<Ticker> fetchTickerV1(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerV1Core(symbol, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+        return BaseExchange.supplyAsync(() -> this.fetchTickerV1Core(symbol, parameters)).thenApply(Ticker::new);
     }
 
     private Object fetchTickerV1Core(String symbol, Map<String, Object> parameters) {
@@ -662,7 +661,7 @@ public class Gemini extends GeminiApi {
     }
 
     public CompletableFuture<Ticker> fetchTickerV2(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerV2Core(symbol, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+        return BaseExchange.supplyAsync(() -> this.fetchTickerV2Core(symbol, parameters)).thenApply(Ticker::new);
     }
 
     private Object fetchTickerV2Core(String symbol, Map<String, Object> parameters) {
@@ -691,7 +690,7 @@ public class Gemini extends GeminiApi {
     }
 
     public CompletableFuture<Ticker> fetchTickerV1AndV2(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerV1AndV2Core(symbol, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+        return BaseExchange.supplyAsync(() -> this.fetchTickerV1AndV2Core(symbol, parameters)).thenApply(Ticker::new);
     }
 
     private Object fetchTickerV1AndV2Core(String symbol, Map<String, Object> parameters) {
@@ -949,7 +948,7 @@ public class Gemini extends GeminiApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1313,7 +1312,7 @@ public class Gemini extends GeminiApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1518,7 +1517,7 @@ public class Gemini extends GeminiApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1623,7 +1622,7 @@ public class Gemini extends GeminiApi {
      * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1762,10 +1761,10 @@ public class Gemini extends GeminiApi {
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
     public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters));
     }
 
-    private Object fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1915,7 +1914,7 @@ public class Gemini extends GeminiApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {

@@ -670,7 +670,7 @@ class kalshi extends Exchange {
         );
     }
 
-    public function parse_market(array $raw): array {
+    public function parse_market(array $raw): ?array {
         // {
         //    "can_close_early":true,
         //    "close_time":"2029-07-01T14:00:00Z",
@@ -1371,8 +1371,7 @@ class kalshi extends Exchange {
         if ($periodMin === null) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            $timeframes = $this->extend(array(), $this->timeframes);
-            $tfKeys = (is_array($timeframes) ? array_keys($timeframes) : array());
+            $tfKeys = (is_array($this->timeframes) ? array_keys($this->timeframes) : array());
             $supported = implode(', ', $tfKeys);
             throw new BadRequest($this->id . ' fetchOHLCV() does not support the ' . $timeframe . ' timeframe (supported: ' . $supported . ')');
         }

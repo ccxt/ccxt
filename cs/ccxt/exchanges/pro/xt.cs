@@ -116,7 +116,7 @@ public partial class xt : ccxt.xt
         {
             return (-1L);
         }
-        for (int i = 0; i < (cache).Count; i++)
+        for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
             Int64? deltaNonce = this.safeInteger2(delta, "i", "u");
@@ -125,7 +125,7 @@ public partial class xt : ccxt.xt
                 return i;
             }
         }
-        return (cache).Count;
+        return ((cache)?.Count ?? 0);
     }
 
     public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object delta)
@@ -816,7 +816,7 @@ public partial class xt : ccxt.xt
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -875,7 +875,7 @@ public partial class xt : ccxt.xt
         Dictionary<string, object> position = this.parsePosition(data);
         cache.append(position);
         List<object> messageHashes = this.findMessageHashes(client, "position::contract");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1070,7 +1070,7 @@ public partial class xt : ccxt.xt
         }
         string messageHashStart = ((this.safeString(message, "topic", "") + "::") + tradeType);
         List<object> messageHashes = this.findMessageHashes(client, (messageHashStart + "::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1310,7 +1310,7 @@ public partial class xt : ccxt.xt
             if ((nonce == null))
             {
                 IList<object> cache = orderbook.cache;
-                Int64 cacheLength = ((Int64)(cache).Count);
+                Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
                 Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 25);
                 if ((cacheLength == snapshotDelay))
                 {
@@ -1322,7 +1322,7 @@ public partial class xt : ccxt.xt
             if ((obAsks != null))
             {
                 ccxt.pro.IOrderBookSide asks = ((ccxt.pro.IOrderBookSide)orderbook["asks"]);
-                for (int i = 0; i < (obAsks).Count; i++)
+                for (int i = 0; i < ((obAsks)?.Count ?? 0); i++)
                 {
                     double? price = this.safeNumber(obAsks[i], 0);
                     double? quantity = this.safeNumber(obAsks[i], 1);
@@ -1332,7 +1332,7 @@ public partial class xt : ccxt.xt
             if ((obBids != null))
             {
                 ccxt.pro.IOrderBookSide bids = ((ccxt.pro.IOrderBookSide)orderbook["bids"]);
-                for (int i = 0; i < (obBids).Count; i++)
+                for (int i = 0; i < ((obBids)?.Count ?? 0); i++)
                 {
                     double? price = this.safeNumber(obBids[i], 0);
                     double? quantity = this.safeNumber(obBids[i], 1);
@@ -1716,7 +1716,7 @@ public partial class xt : ccxt.xt
         List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
         if ((messageHashes != null))
         {
-            for (int j = 0; j < (messageHashes).Count; j++)
+            for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
             {
                 string unsubHash = ((string)messageHashes[j]);
                 string subHash = this.safeString(subMessageHashes, j);

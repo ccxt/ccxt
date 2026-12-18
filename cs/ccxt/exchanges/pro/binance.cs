@@ -258,7 +258,7 @@ public partial class binance : ccxt.binance
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 subscriptionHashes.Add((this.safeString(market, "lowercaseId", "") + "@forceOrder"));
@@ -487,7 +487,7 @@ public partial class binance : ccxt.binance
         List<object> messageHashes = new List<object>() { "myLiquidations" };
         if (!(this.isEmpty(symbolsNormalized)))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(("myLiquidations::" + symbol));
@@ -657,7 +657,7 @@ public partial class binance : ccxt.binance
         string streamHash = "multipleOrderbook";
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 200L))
             {
                 throw new BadRequest((this.id + " watchOrderBookForSymbols() accepts 200 symbols at most. To watch more symbols call watchOrderBookForSymbols() multiple times"));
@@ -677,7 +677,7 @@ public partial class binance : ccxt.binance
         List<object> subParams = new List<object>();
         List<object> messageHashes = new List<object>();
         List<object> subscribeHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -768,7 +768,7 @@ public partial class binance : ccxt.binance
         List<object> subParams = new List<object>();
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -857,7 +857,7 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> snapshot = await this.watch<Dictionary<string, object>>(url, messageHash, message, messageHash, subscription);
         Dictionary<string, object> symbolEntry = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) } };
         ccxt.pro.IOrderBook orderbook = this.orderBook(this.extend(snapshot, symbolEntry));
-        return new ccxt.OrderBook(orderbook.Copy());
+        return new ccxt.OrderBook(orderbook);
     }
 
     public virtual void handleFetchOrderBook(WebSocketClient client, IDictionary<string, object> message)
@@ -917,7 +917,7 @@ public partial class binance : ccxt.binance
             // unroll the accumulated deltas
             IList<object> messages = orderbook.cache;
             orderbook.cache = new List<object>() {};
-            for (int i = 0; i < (messages).Count; i++)
+            for (int i = 0; i < ((messages)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> messageItem = this.safeDict(messages, i, new Dictionary<string, object>() {});
                 Int64? U = this.safeInteger(messageItem, "U");
@@ -986,7 +986,7 @@ public partial class binance : ccxt.binance
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, this.safeList(deltas, i));
         }
@@ -1209,7 +1209,7 @@ public partial class binance : ccxt.binance
         List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
         if ((messageHashes != null))
         {
-            for (int j = 0; j < (messageHashes).Count; j++)
+            for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
             {
                 string unsubHash = ((string)messageHashes[j]);
                 string subHash = this.safeString(subMessageHashes, j, "");
@@ -1247,7 +1247,7 @@ public partial class binance : ccxt.binance
         string streamHash = "multipleTrades";
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 200L))
             {
                 throw new BadRequest((this.id + " watchTradesForSymbols() accepts 200 symbols at most. To watch more symbols call watchTradesForSymbols() multiple times"));
@@ -1277,7 +1277,7 @@ public partial class binance : ccxt.binance
             // eOptions: always subscribe per-underlying (<underlying>@optionTrade)
             // handleTrade filters to the correct symbol via the 's' field
             Dictionary<string, object> seenUnderlyings = new Dictionary<string, object>() {};
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -1295,7 +1295,7 @@ public partial class binance : ccxt.binance
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -1348,7 +1348,7 @@ public partial class binance : ccxt.binance
         string streamHash = "multipleTrades";
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 200L))
             {
                 throw new BadRequest((this.id + " watchTradesForSymbols() accepts 200 symbols at most. To watch more symbols call watchTradesForSymbols() multiple times"));
@@ -1378,7 +1378,7 @@ public partial class binance : ccxt.binance
             // eOptions: always subscribe per-underlying (<underlying>@optionTrade)
             // handleTrade filters to the correct symbol via the 's' field
             Dictionary<string, object> seenUnderlyings = new Dictionary<string, object>() {};
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -1396,7 +1396,7 @@ public partial class binance : ccxt.binance
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -1729,7 +1729,7 @@ public partial class binance : ccxt.binance
         {
             List<object> stockStreams = new List<object>();
             List<object> stockMessageHashes = new List<object>();
-            for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+            for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
             {
                 IList<object> stockSymAndTf = ((IList<object>)symbolsAndTimeframes[i]);
                 string stockSymbolString = this.symbol(this.safeString(stockSymAndTf, 0, ""));
@@ -1784,7 +1784,7 @@ public partial class binance : ccxt.binance
         List<object> rawHashes = new List<object>();
         List<object> messageHashes = new List<object>();
         List<object> subscribeHashes = new List<object>();
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             IList<object> symAndTf = ((IList<object>)symbolsAndTimeframes[i]);
             string symbolString = this.safeString(symAndTf, 0, "");
@@ -1878,7 +1878,7 @@ public partial class binance : ccxt.binance
         List<object> rawHashes = new List<object>();
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             IList<object> symAndTf = ((IList<object>)symbolsAndTimeframes[i]);
             string symbolString = this.safeString(symAndTf, 0, "");
@@ -2443,7 +2443,7 @@ public partial class binance : ccxt.binance
             IList<object> stockSymbols = this.marketSymbols(symbols, null, false, false, true);
             List<object> stockStreams = new List<object>();
             List<object> stockMessageHashes = new List<object>();
-            for (int i = 0; i < (stockSymbols).Count; i++)
+            for (int i = 0; i < ((stockSymbols)?.Count ?? 0); i++)
             {
                 string stockTicker = this.getStockTickerFromSymbol(((string)stockSymbols[i]));
                 stockStreams.Add((stockTicker + "@quote"));
@@ -2481,7 +2481,7 @@ public partial class binance : ccxt.binance
         bool symbolsDefined = ((symbolsNormalized != null));
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 firstMarket = this.market(((string)symbolsNormalized[0]));
@@ -2551,7 +2551,7 @@ public partial class binance : ccxt.binance
         if ((symbolsNormalized != null))
         {
             Dictionary<string, object> seenUnderlyings = new Dictionary<string, object>() {};
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -2939,7 +2939,7 @@ public partial class binance : ccxt.binance
             }
             string tickerMarketId = this.safeString(ticker, "s");
             List<object> tickerMarketsByIdList = this.safeList(this.markets_by_id, tickerMarketId);
-            Int64 numTickerMarkets = ((((tickerMarketsByIdList == null))) ? 0L : (tickerMarketsByIdList).Count);
+            Int64 numTickerMarkets = ((((tickerMarketsByIdList == null))) ? 0L : ((tickerMarketsByIdList)?.Count ?? 0));
             // an ambiguous id, spot and swap share e.g. BTCUSDC, must not be resolved by
             // blind first pick, the stream url decides; only a unique match, like an
             // option id, may override it, see https://github.com/ccxt/ccxt/issues/29728
@@ -3467,7 +3467,7 @@ public partial class binance : ccxt.binance
             }
             WebSocketClient client = this.client(url);
             List<object> messageHashes = this.findMessageHashes(client, "");
-            for (int i = 0; i < (messageHashes).Count; i++)
+            for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
             {
                 string messageHash = ((string)messageHashes[i]);
                 client.reject(error, messageHash);
@@ -3477,13 +3477,11 @@ public partial class binance : ccxt.binance
         }
         this.options[type] = this.extend(options, new Dictionary<string, object>() { { "listenKey", listenKey }, { "lastAuthenticatedTime", time } });
         // whether or not to schedule another listenKey keepAlive request
-        IDictionary<string, WebSocketClient> registry = this.clients;
-        if (!(this.isDictionary(registry)))
+        if ((this.clients == null))
         {
             return;
         }
-        Dictionary<string, object> clientsByUrl = this.extend(new Dictionary<string, object>() {}, registry);
-        List<object> clients = new List<object>(clientsByUrl.Values);
+        List<object> clients = new List<object>(this.clients.Values);
         string refreshRateKey = "listenKeyRefreshRate";
         if (isStock)
         {
@@ -3719,7 +3717,7 @@ public partial class binance : ccxt.binance
         IList<object> symbolsNormalized = this.marketSymbols(symbols, "swap", true, true, true);
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
@@ -3976,7 +3974,7 @@ public partial class binance : ccxt.binance
             {
                 return;
             }
-            for (int i = 0; i < (B).Count; i++)
+            for (int i = 0; i < ((B)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = ((IDictionary<string, object>)B[i]);
                 string currencyId = this.safeString(entry, "a");
@@ -4016,7 +4014,7 @@ public partial class binance : ccxt.binance
     public virtual string getAccountTypeFromSubscriptions(IList<object> subscriptions)
     {
         string accountType = "";
-        for (int i = 0; i < (subscriptions).Count; i++)
+        for (int i = 0; i < ((subscriptions)?.Count ?? 0); i++)
         {
             string subscription = ((string)subscriptions[i]);
             if (((((((subscription == "spot")) || ((subscription == "margin"))) || ((subscription == "linear"))) || ((subscription == "inverse"))) || ((subscription == "option"))))
@@ -4667,7 +4665,7 @@ public partial class binance : ccxt.binance
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrdersWs(symbol, since, limit, parameters);
         List<ccxt.Order> closedOrders = new List<ccxt.Order>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             ccxt.Order order = orders[i];
             if (((order.status is { Length: > 0 } _text92 ? _text92 : null) == "closed"))
@@ -5488,14 +5486,18 @@ public partial class binance : ccxt.binance
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        List<object> clients = new List<object>(this.clients.Values);
-        if (!(this.inArray(client, clients)))
+        if (!(((this.clients != null && (client.url) is { } _hk106 && this.clients.ContainsKey(_hk106)))))
+        {
+            return;
+        }
+        WebSocketClient currentClient = (this.clients != null && (client.url) is { } _k107 && this.clients.ContainsKey(_k107) ? this.clients[_k107] : null);
+        if ((currentClient != client))
         {
             return;
         }
         ccxt.pro.ArrayCacheBySymbolBySide cache = new ccxt.pro.ArrayCacheBySymbolBySide();
         this.positionsByType[type] = ((ccxt.pro.ArrayCache)cache);
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -5564,7 +5566,7 @@ public partial class binance : ccxt.binance
             cache.append(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, (accountType + ":positions::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -5675,16 +5677,16 @@ public partial class binance : ccxt.binance
         {
             throw new BadRequest((((this.id + " fetchMyTradesWs does not support ") + type) + " markets"));
         }
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item106) == true ? _item106 : null)?.TryGetValue("ws-api", out var _item107) == true ? _item107 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item108) == true ? _item108 : null)?.TryGetValue("ws-api", out var _item109) == true ? _item109 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
         Int64 requestId = this.requestId(url);
         string messageHash = requestId.ToString();
-        (bool?, IDictionary<string, object>) _tuple108 = this.handleOptionBoolAndParams(parameters, "fetchMyTradesWs", "returnRateLimits", false);
-        bool? returnRateLimits = _tuple108.Item1;
-        IDictionary<string, object> paramsReturnRateLimits = _tuple108.Item2;
+        (bool?, IDictionary<string, object>) _tuple110 = this.handleOptionBoolAndParams(parameters, "fetchMyTradesWs", "returnRateLimits", false);
+        bool? returnRateLimits = _tuple110.Item1;
+        IDictionary<string, object> paramsReturnRateLimits = _tuple110.Item2;
         Dictionary<string, object> payload = new Dictionary<string, object>() { { "symbol", this.marketId(symbol) }, { "returnRateLimits", returnRateLimits } };
         if ((since != null))
         {
@@ -5732,16 +5734,16 @@ public partial class binance : ccxt.binance
         {
             throw new BadRequest((((this.id + " fetchTradesWs does not support ") + type) + " markets"));
         }
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item109) == true ? _item109 : null)?.TryGetValue("ws-api", out var _item110) == true ? _item110 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item111) == true ? _item111 : null)?.TryGetValue("ws-api", out var _item112) == true ? _item112 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
         Int64 requestId = this.requestId(url);
         string messageHash = requestId.ToString();
-        (bool?, IDictionary<string, object>) _tuple111 = this.handleOptionBoolAndParams(parameters, "fetchTradesWs", "returnRateLimits", false);
-        bool? returnRateLimits = _tuple111.Item1;
-        IDictionary<string, object> paramsReturnRateLimits = _tuple111.Item2;
+        (bool?, IDictionary<string, object>) _tuple113 = this.handleOptionBoolAndParams(parameters, "fetchTradesWs", "returnRateLimits", false);
+        bool? returnRateLimits = _tuple113.Item1;
+        IDictionary<string, object> paramsReturnRateLimits = _tuple113.Item2;
         Dictionary<string, object> payload = new Dictionary<string, object>() { { "symbol", this.marketId(symbol) }, { "returnRateLimits", returnRateLimits } };
         if ((limit != null))
         {
@@ -5831,10 +5833,10 @@ public partial class binance : ccxt.binance
             market = this.market(symbol);
             symbolResolved = this.symbol(symbol);
         }
-        (string?, string?, IDictionary<string, object>) _tuple112 = this.resolveAuthType("watchMyTrades", market, parameters);
-        string type = _tuple112.Item1;
-        string subType = _tuple112.Item2;
-        IDictionary<string, object> paramsAuth = _tuple112.Item3;
+        (string?, string?, IDictionary<string, object>) _tuple114 = this.resolveAuthType("watchMyTrades", market, parameters);
+        string type = _tuple114.Item1;
+        string subType = _tuple114.Item2;
+        IDictionary<string, object> paramsAuth = _tuple114.Item3;
         string messageHash = "myTrades";
         IDictionary<string, object> symbolParams = new Dictionary<string, object>() {};
         if ((((symbolResolved != null)) && ((market != null))))
@@ -5855,7 +5857,7 @@ public partial class binance : ccxt.binance
         string url = "";
         if (((type == "spot") || (type == "margin")))
         {
-            url = ((string)this.safeValue(((this.urlsApiSections?.TryGetValue("ws", out var _item113) == true ? _item113 : null)?.TryGetValue("ws-api", out var _item114) == true ? _item114 : null), "spot"));
+            url = ((string)this.safeValue(((this.urlsApiSections?.TryGetValue("ws", out var _item115) == true ? _item115 : null)?.TryGetValue("ws-api", out var _item116) == true ? _item116 : null), "spot"));
         }
         else
         {
@@ -5894,7 +5896,7 @@ public partial class binance : ccxt.binance
         if ((executionType == "TRADE"))
         {
             ccxt.Trade trade = this.parseWsTrade(message);
-            string orderId = (trade.order is { Length: > 0 } _text115 ? _text115 : null);
+            string orderId = (trade.order is { Length: > 0 } _text117 ? _text117 : null);
             Dictionary<string, object> tradeFee = this.extend(new Dictionary<string, object>() {}, this.safeDict(ccxt.BaseExchange.FromTrade(trade), "fee", new Dictionary<string, object>() {}));
             string symbol = trade.symbol;
             if ((((orderId != null) && (tradeFee != null)) && (symbol != null)))
@@ -5913,7 +5915,7 @@ public partial class binance : ccxt.binance
                         {
                             bool? insertNewFeeCurrency = true;
                             List<object> newFees = new List<object>();
-                            for (int i = 0; i < (fees).Count; i++)
+                            for (int i = 0; i < ((fees)?.Count ?? 0); i++)
                             {
                                 Dictionary<string, object> orderFee = this.extend(new Dictionary<string, object>() {}, fees[i]);
                                 if (((insertNewFeeCurrency == true) && (this.safeString(orderFee, "currency") == this.safeString(tradeFee, "currency"))))
@@ -5995,8 +5997,8 @@ public partial class binance : ccxt.binance
     public virtual void handleOrder(WebSocketClient client, IDictionary<string, object> message)
     {
         ccxt.Order parsed = this.parseWsOrder(message);
-        string symbol = (parsed.symbol is { Length: > 0 } _text116 ? _text116 : null);
-        string orderId = (parsed.id is { Length: > 0 } _text117 ? _text117 : null);
+        string symbol = (parsed.symbol is { Length: > 0 } _text118 ? _text118 : null);
+        string orderId = (parsed.id is { Length: > 0 } _text119 ? _text119 : null);
         if ((symbol != null))
         {
             if ((this.orders == null))
@@ -6109,7 +6111,7 @@ public partial class binance : ccxt.binance
             cache.append(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, (accountType + ":positions::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));

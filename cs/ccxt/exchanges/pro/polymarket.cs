@@ -43,7 +43,7 @@ public partial class polymarket : ccxt.polymarket
         // condition - otherwise no ack would ever arrive to consume it, the
         // private channels register a shared hash next to narrowed ones
         bool? willSend = false;
-        for (int i = 0; i < (checkHashes).Count; i++)
+        for (int i = 0; i < ((checkHashes)?.Count ?? 0); i++)
         {
             string hashToCheck = this.safeString(checkHashes, i, "");
             if (!(((client.subscriptions != null && hashToCheck != null && client.subscriptions.ContainsKey(hashToCheck)))))
@@ -216,7 +216,7 @@ public partial class polymarket : ccxt.polymarket
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 messageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
@@ -287,7 +287,7 @@ public partial class polymarket : ccxt.polymarket
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item8) == true ? _item8 : null));
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             messageHashes.Add(("bidask:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
@@ -425,7 +425,7 @@ public partial class polymarket : ccxt.polymarket
                 rows.Add(data);
             }
         }
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         if ((rowsLength == 0L))
         {
             return;
@@ -799,7 +799,7 @@ public partial class polymarket : ccxt.polymarket
                 rows.Add(data);
             }
         }
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         if ((rowsLength == 0L))
         {
             return;
@@ -897,7 +897,7 @@ public partial class polymarket : ccxt.polymarket
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             cache.append(positions[i]);
         }

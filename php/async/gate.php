@@ -2412,7 +2412,7 @@ class gate extends Exchange {
         return $result;
     }
 
-    public function parse_contract_market(array $market, ?string $settleId): array {
+    public function parse_contract_market(array $market, ?string $settleId): ?array {
         //
         //  Perpetual swap
         //

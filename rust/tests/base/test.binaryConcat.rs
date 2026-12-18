@@ -2,22 +2,35 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testBinaryConcat() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut binary1 = Value::from(exchange.string_to_binary(Value::Str("hello".into()), &[]));
-    let mut binary2 = Value::from(exchange.string_to_binary(Value::Str(" world".into()), &[]));
-    let mut result1 = Value::from(exchange.binary_concat(binary1.clone(), &[binary2.clone()]));
-    assert!((Value::from(exchange.binary_to_string(result1.clone(), &[])) == Value::Str("hello world".into())));
-    let mut binary3 = Value::from(exchange.string_to_binary(Value::Str("foo".into()), &[]));
-    let mut binary4 = Value::from(exchange.string_to_binary(Value::Str("bar".into()), &[]));
-    let mut binary5 = Value::from(exchange.string_to_binary(Value::Str("baz".into()), &[]));
-    let mut result2 = Value::from(exchange.binary_concat(binary3.clone(), &[binary4.clone(), binary5.clone()]));
-    assert!((Value::from(exchange.binary_to_string(result2.clone(), &[])) == Value::Str("foobarbaz".into())));
-    let mut result3 = Value::from(exchange.binary_concat(Value::from(exchange.base16_to_binary(Value::Str("68656c6c6f".into()), &[])), &[Value::from(exchange.string_to_binary(Value::Str(" world".into()), &[]))]));
-    assert!((Value::from(exchange.binary_to_string(result3.clone(), &[])) == Value::Str("hello world".into())));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let binary1 = exchange.string_to_binary(Value::Str("hello".into()), &[]);
+    let binary2 = exchange.string_to_binary(Value::Str(" world".into()), &[]);
+    let result1 = exchange.binary_concat(binary1, &[Value::from(binary2)]);
+    assert!((exchange.binary_to_string(result1, &[]).as_str() == "hello world"));
+    let binary3 = exchange.string_to_binary(Value::Str("foo".into()), &[]);
+    let binary4 = exchange.string_to_binary(Value::Str("bar".into()), &[]);
+    let binary5 = exchange.string_to_binary(Value::Str("baz".into()), &[]);
+    let result2 = exchange.binary_concat(binary3, &[Value::from(binary4), Value::from(binary5)]);
+    assert!((exchange.binary_to_string(result2, &[]).as_str() == "foobarbaz"));
+    let result3 = exchange.binary_concat(Value::from(exchange.base16_to_binary(Value::Str("68656c6c6f".into()), &[])), &[Value::from(exchange.string_to_binary(Value::Str(" world".into()), &[]))]);
+    assert!((exchange.binary_to_string(result3, &[]).as_str() == "hello world"));
 }

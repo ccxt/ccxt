@@ -1142,7 +1142,7 @@ class predictfun extends Exchange {
         return $this->strip_price_formatting($title);
     }
 
-    public function parse_topic_market(array $rawMarket, array $rawTopic): array {
+    public function parse_topic_market(array $rawMarket, array $rawTopic): ?array {
         /**
          * @ignore
          * parses one nested market of a market topic into the unified market shape, building its outcome tokens
@@ -3605,7 +3605,7 @@ class predictfun extends Exchange {
         return $next;
     }
 
-    public function outcome_for_token(?string $tokenId, ?array $market = null): array {
+    public function outcome_for_token(?string $tokenId, ?array $market = null): ?array {
         /**
          * @ignore
          * resolves the outcome a row belongs to from its own token id, taking the caller's outcome only when it names that same token

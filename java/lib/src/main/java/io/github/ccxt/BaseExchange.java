@@ -5871,7 +5871,7 @@ public class BaseExchange implements SharedExchangeSurface {
     private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchMarginModes"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchMarginModes")), false)))) {
-            Map<String, Object> marginModes = (Map<String, Object>) (Object) ((this.fetchMarginModes(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
+            Map<String, Object> marginModes = (this.fetchMarginModes(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
             Map<String, Object> marginMode = this.safeDict(marginModes, symbol, (Map<String, Object>) null);
             return new MarginMode(marginMode);
         } else {
@@ -6063,7 +6063,7 @@ public class BaseExchange implements SharedExchangeSurface {
     private Leverage fetchLeverageCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((((((this.has) == null ? null : (this.has).get("fetchLeverages"))) != null)) && (!java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchLeverages")), false)))) {
-            Map<String, Object> leverages = (Map<String, Object>) (Object) ((this.fetchLeverages(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
+            Map<String, Object> leverages = (this.fetchLeverages(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
             Map<String, Object> leverage = this.safeDict(leverages, symbol, (Map<String, Object>) null);
             return new Leverage(leverage);
         } else {
@@ -6231,7 +6231,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (((this.rateLimit) > (0L))) {
             refillRate = (1.0 / this.rateLimit);
         }
-        Boolean useLeaky = (((java.util.Objects.equals(this.rollingWindowSize, 0L))) || ((java.util.Objects.equals(this.rateLimiterAlgorithm, "leakyBucket"))));
+        Boolean useLeaky = (((((this.rollingWindowSize) == (0L)))) || ((java.util.Objects.equals(this.rateLimiterAlgorithm, "leakyBucket"))));
         String algorithm = ((Boolean.TRUE.equals(useLeaky)) ? ("leakyBucket") : ("rollingWindow"));
         Map<String, Object> defaultBucket = new HashMap<String, Object>();
         defaultBucket.put("delay", 0.001);
@@ -8907,23 +8907,23 @@ public class BaseExchange implements SharedExchangeSurface {
         // implicit endpoints may pass a list body as params: keep it an untyped box
         Object requestParams = parameters;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(requestParams, path, "maxRetriesOnFailure", retries));
-        Long retriesMaxRetriesOnFailure = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long retriesMaxRetriesOnFailure = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Object paramsMaxRetriesOnFailure = (_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1));
         Long retryDelay = 0L;
-        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsMaxRetriesOnFailure, path, "maxRetriesOnFailureDelay", retryDelay));
-        Long retryDelayMaxRetriesOnFailureDelay = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Object paramsMaxRetriesOnFailureDelay = (_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1));
+        List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsMaxRetriesOnFailure, path, "maxRetriesOnFailureDelay", retryDelay));
+        Long retryDelayMaxRetriesOnFailureDelay = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
+        Object paramsMaxRetriesOnFailureDelay = (_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1));
         Boolean fetchDataCacheEnabled = ((this.fetchHistoryCacheSize) > (0L));
         for (int i = 0; i <= java.util.Objects.requireNonNullElse(retriesMaxRetriesOnFailure, 0L).intValue(); i++) {
             Map<String, Object> fetchData = (Map<String, Object>) null;
             if (Boolean.TRUE.equals(fetchDataCacheEnabled)) {
-                Map<String, Object> _m2 = new HashMap<String, Object>();
-                _m2.put("request", null);
-                Map<String, Object> _m3 = new HashMap<String, Object>();
-                _m3.put("body", null);
-                _m2.put("response", _m3);
-                _m2.put("error", null);
-                fetchData = _m2;
+                Map<String, Object> _m4 = new HashMap<String, Object>();
+                _m4.put("request", null);
+                Map<String, Object> _m5 = new HashMap<String, Object>();
+                _m5.put("body", null);
+                _m4.put("response", _m5);
+                _m4.put("error", null);
+                fetchData = _m4;
             }
             try {
                 this.setLastRestRequestTimestamp();
@@ -8940,8 +8940,8 @@ public class BaseExchange implements SharedExchangeSurface {
                     this.addFetchCache(fetchData);
                 }
                 return response;
-            } catch (Throwable _ex4) {
-                Throwable e = (_ex4 instanceof java.util.concurrent.CompletionException && _ex4.getCause() != null) ? _ex4.getCause() : _ex4;
+            } catch (Throwable _ex6) {
+                Throwable e = (_ex6 instanceof java.util.concurrent.CompletionException && _ex6.getCause() != null) ? _ex6.getCause() : _ex6;
                 if (((fetchData) != null)) {
                     (fetchData).put("error", e);
                     this.addFetchCache(fetchData);
@@ -8988,12 +8988,12 @@ public class BaseExchange implements SharedExchangeSurface {
         if (Boolean.TRUE.equals(reload)) {
             this.accounts = (this.fetchAccounts(parameters)).join();
         } else if (((this.accounts) != null)) {
-            return ((List<?>) (this.accounts)).stream().map(Account::new).collect(Collectors.toList());
+            return ((List<?>) (this.accounts)).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList());
         } else {
             this.accounts = (this.fetchAccounts(parameters)).join();
         }
         this.accountsById = this.indexBy(this.accounts, "id");
-        return ((List<?>) (this.accounts)).stream().map(Account::new).collect(Collectors.toList());
+        return ((List<?>) (this.accounts)).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList());
     }
 
     public List<List<Object>> buildOHLCVC(Object trades, String timeframe, Long since, Long limit) {
@@ -9065,7 +9065,7 @@ public class BaseExchange implements SharedExchangeSurface {
                 (prevCandle).set(java.util.Objects.requireNonNullElse(i_high, 0L).intValue(), high);
                 (prevCandle).set(java.util.Objects.requireNonNullElse(i_low, 0L).intValue(), low);
                 (prevCandle).set(java.util.Objects.requireNonNullElse(i_close, 0L).intValue(), price);
-                (prevCandle).set(java.util.Objects.requireNonNullElse(i_volume, 0L).intValue(), this.sum(this.safeFloat(prevCandle, i_volume), ((trade) == null ? null : (trade).get("amount"))));
+                (prevCandle).set(java.util.Objects.requireNonNullElse(i_volume, 0L).intValue(), this.sum(((prevCandle) == null || (5) < 0 || (5) >= (prevCandle).size() ? null : (prevCandle).get(5)), ((trade) == null ? null : (trade).get("amount"))));
                 (prevCandle).set(java.util.Objects.requireNonNullElse(i_count, 0L).intValue(), this.sum(this.safeInteger(prevCandle, i_count), 1L));
                 (ohlcvs).set(java.util.Objects.requireNonNullElse(candle, 0L).intValue(), prevCandle);
             }
@@ -9305,7 +9305,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (((((((this.has) == null ? null : (this.has).get("fetchDepositWithdrawFees"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchDepositWithdrawFees")), false)))) {
             throw new NotSupported((this.id + " fetchDepositWithdrawFee() is not supported yet"));
         }
-        Map<String, Object> fees = (Map<String, Object>) (Object) ((this.fetchDepositWithdrawFees(new ArrayList<String>(Arrays.asList(code)), parameters)).join());
+        Map<String, Object> fees = (this.fetchDepositWithdrawFees(new ArrayList<String>(Arrays.asList(code)), parameters)).join();
         return new DepositWithdrawFee(this.safeDict(fees, code, (Map<String, Object>) null));
     }
 
@@ -9335,7 +9335,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (((((((this.has) == null ? null : (this.has).get("fetchBorrowRates"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchBorrowRates")), false)))) {
             throw new NotSupported((this.id + " fetchCrossBorrowRate() is not supported yet"));
         }
-        Map<String, Object> borrowRates = (Map<String, Object>) (Object) ((this.fetchCrossBorrowRates(parameters)).join());
+        Map<String, Object> borrowRates = (this.fetchCrossBorrowRates(parameters)).join();
         Map<String, Object> rate = this.safeDict(borrowRates, code, (Map<String, Object>) null);
         if (((rate) == null)) {
             throw new ExchangeError(((this.id + " fetchCrossBorrowRate() could not find the borrow rate for currency code ") + code));
@@ -9353,7 +9353,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (((((((this.has) == null ? null : (this.has).get("fetchBorrowRates"))) == null)) || (java.util.Objects.equals(((this.has) == null ? null : (this.has).get("fetchBorrowRates")), false)))) {
             throw new NotSupported((this.id + " fetchIsolatedBorrowRate() is not supported yet"));
         }
-        Map<String, Object> borrowRates = (Map<String, Object>) (Object) ((this.fetchIsolatedBorrowRates(parameters)).join());
+        Map<String, Object> borrowRates = (this.fetchIsolatedBorrowRates(parameters)).join();
         Map<String, Object> rate = this.safeDict(borrowRates, symbol, (Map<String, Object>) null);
         if (((rate) == null)) {
             throw new ExchangeError(((this.id + " fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ") + symbol));
@@ -10029,9 +10029,9 @@ public class BaseExchange implements SharedExchangeSurface {
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
                 throw new BadSymbol((this.id + " fetchMarketLeverageTiers() supports contract markets only"));
             }
-            Map<String, Object> tiers = (Map<String, Object>) (Object) ((this.fetchLeverageTiers(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>())).join());
+            Map<String, Object> tiers = (this.fetchLeverageTiers(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>())).join();
             List<Object> marketTiers = this.safeList(tiers, symbol, (List<Object>) null);
-            return ((List<?>) (marketTiers)).stream().map(LeverageTier::new).collect(Collectors.toList());
+            return ((List<?>) (marketTiers)).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList());
         } else {
             throw new NotSupported((this.id + " fetchMarketLeverageTiers() is not supported yet"));
         }
@@ -10237,7 +10237,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public String safeSymbol(Object marketId, Map<String, Object> market, String delimiter, String marketType) {
-        Map<String, Object> marketResolved = this.safeMarket((String) (marketId), market, delimiter, marketType);
+        Map<String, Object> marketResolved = this.safeMarket(java.util.Objects.toString(marketId, null), market, delimiter, marketType);
         return (String) (((marketResolved) == null ? null : (marketResolved).get("symbol")));
     }
 
@@ -10426,7 +10426,7 @@ public class BaseExchange implements SharedExchangeSurface {
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
                 throw new BadSymbol((this.id + " fetchFundingRate() supports contract markets only"));
             }
-            Map<String, Object> rates = (Map<String, Object>) (Object) ((this.fetchFundingRates(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join());
+            Map<String, Object> rates = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join();
             Map<String, Object> rate = this.safeDict(rates, symbolResolved, (Map<String, Object>) null);
             if (((rate) == null)) {
                 throw new NullResponse(((this.id + " fetchFundingRate () returned no data for ") + symbolResolved));
@@ -10451,7 +10451,7 @@ public class BaseExchange implements SharedExchangeSurface {
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
                 throw new BadSymbol((this.id + " fetchFundingInterval() supports contract markets only"));
             }
-            Map<String, Object> rates = (Map<String, Object>) (Object) ((this.fetchFundingIntervals(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join());
+            Map<String, Object> rates = (this.fetchFundingIntervals(new ArrayList<String>(Arrays.asList(symbolResolved)), parameters)).join();
             Map<String, Object> rate = this.safeDict(rates, symbolResolved, (Map<String, Object>) null);
             if (((rate) == null)) {
                 throw new NullResponse(((this.id + " fetchFundingInterval() returned no data for ") + symbolResolved));
@@ -10822,7 +10822,7 @@ public class BaseExchange implements SharedExchangeSurface {
         // the option wins, then the argument, then 1000; the default goes through the integer reader so every port gets an integer
         Long maxEntriesPerRequestDefault = (((((maxEntriesPerRequest) == null))) ? (Long.valueOf(1000L)) : (maxEntriesPerRequest));
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "maxEntriesPerRequest", maxEntriesPerRequestDefault));
-        Long maxEntriesPerRequestResolved = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long maxEntriesPerRequestResolved = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         return new ArrayList<Object>(Arrays.asList(maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest));
     }
@@ -10835,24 +10835,24 @@ public class BaseExchange implements SharedExchangeSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (removeRepeated == null) { removeRepeated = true; }
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", 10L));
-        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginationCalls, (String) (method), "maxRetries", 3L));
-        Long maxRetriesOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
-        Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(paramsMaxRetries, method, "removeRepeated", removeRepeated);
-        Boolean removeRepeatedOption = _arr2.first();
-        Map<String, Object> paramsRemoveRepeated = _arr2.second();
-        Pair<String, Map<String, Object>> _arr3 = this.handleOptionStringAndParams(paramsRemoveRepeated, method, "paginationDirection", "backward");
-        String paginationDirection = _arr3.first();
-        Map<String, Object> paramsPaginationDirection = _arr3.second();
+        List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginationCalls, (String) (method), "maxRetries", 3L));
+        Long maxRetriesOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
+        Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<Boolean, Map<String, Object>> _arr4 = this.handleOptionBoolAndParams(paramsMaxRetries, method, "removeRepeated", removeRepeated);
+        Boolean removeRepeatedOption = _arr4.first();
+        Map<String, Object> paramsRemoveRepeated = _arr4.second();
+        Pair<String, Map<String, Object>> _arr5 = this.handleOptionStringAndParams(paramsRemoveRepeated, method, "paginationDirection", "backward");
+        String paginationDirection = _arr5.first();
+        Map<String, Object> paramsPaginationDirection = _arr5.second();
         Long paginationTimestamp = null;
         List<Object> result = new ArrayList<Object>();
         Long errors = 0L;
         Long until = this.safeIntegerN(paramsPaginationDirection, new ArrayList<String>(Arrays.asList("until", "untill", "till")));
-        List<?> _arr4 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationDirection));
-        Long maxEntriesPerRequestOption = (((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0))) == null ? null : Long.valueOf(((Number) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)))).longValue()));
-        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
+        List<?> _arr6 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationDirection));
+        Long maxEntriesPerRequestOption = (((_arr6 == null || 0 >= _arr6.size() ? null : _arr6.get(0))) instanceof Number _n7 ? Long.valueOf(_n7.longValue()) : null);
+        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr6 == null || 1 >= _arr6.size() ? null : _arr6.get(1)));
         if ((java.util.Objects.equals(paginationDirection, "forward"))) {
             if (((since) == null)) {
                 throw new ArgumentsRequired((this.id + " pagination requires a since argument when paginationDirection set to forward"));
@@ -10923,8 +10923,8 @@ public class BaseExchange implements SharedExchangeSurface {
                         break;
                     }
                 }
-            } catch (Throwable _ex5) {
-                Throwable e = (_ex5 instanceof java.util.concurrent.CompletionException && _ex5.getCause() != null) ? _ex5.getCause() : _ex5;
+            } catch (Throwable _ex8) {
+                Throwable e = (_ex8 instanceof java.util.concurrent.CompletionException && _ex8.getCause() != null) ? _ex8.getCause() : _ex8;
                 errors = Long.valueOf((java.util.Objects.requireNonNullElse(errors, 0L).longValue() + 1L));
                 if (((errors) != null && (maxRetriesOption) != null && ((errors).longValue() > (maxRetriesOption).longValue()))) {
                     throw (e instanceof RuntimeException ? (RuntimeException) (e) : new RuntimeException((Throwable) (e)));
@@ -10951,7 +10951,7 @@ public class BaseExchange implements SharedExchangeSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long maxRetries = 3L;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "maxRetries", maxRetries));
-        Long maxRetriesOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long maxRetriesOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long errors = 0L;
         while (((errors) != null && (maxRetriesOption) != null && ((errors).longValue() <= (maxRetriesOption).longValue()))) {
@@ -10961,8 +10961,8 @@ public class BaseExchange implements SharedExchangeSurface {
                 } else {
                     return (methodEndpoint.call(symbol, since, limit, paramsMaxRetries)).join();
                 }
-            } catch (Throwable _ex1) {
-                Throwable e = (_ex1 instanceof java.util.concurrent.CompletionException && _ex1.getCause() != null) ? _ex1.getCause() : _ex1;
+            } catch (Throwable _ex2) {
+                Throwable e = (_ex2 instanceof java.util.concurrent.CompletionException && _ex2.getCause() != null) ? _ex2.getCause() : _ex2;
                 if ((((Object) (e)) instanceof RateLimitExceeded)) {
                     throw (e instanceof RuntimeException ? (RuntimeException) (e) : new RuntimeException((Throwable) (e)));
                 }
@@ -10983,21 +10983,20 @@ public class BaseExchange implements SharedExchangeSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long maxCalls = 10L;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", maxCalls));
-        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long maxCallsLimit = this.parseToInt(maxCallsPaginationCalls);
-        List<?> _arr1 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationCalls));
-        Long maxEntriesPerRequestOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        List<?> _arr2 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationCalls));
+        Long maxEntriesPerRequestOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
+        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
         // paginationDirection is only relevant to fetchPaginatedCallDynamic/Cursor; deterministic
         // pagination always walks forward internally, so strip it here to avoid leaking an
         // unrecognized param into the underlying exchange request (e.g. binance -1104 errors)
         Map<String, Object> paramsOmitted = this.omit(paramsMaxEntriesPerRequest, "paginationDirection");
         Long current = this.milliseconds();
-        List<Object> tasks = new ArrayList<Object>();
+        List<CompletableFuture<?>> tasks = new ArrayList<CompletableFuture<?>>();
         Long time = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
-        Number _num2 = (Number) (this.requireValue(maxEntriesPerRequestOption, "fetchPaginatedCallDeterministic() maxEntriesPerRequest is required"));
-        Long maxEntriesPerRequestValue = ((_num2) == null ? null : Long.valueOf((_num2).longValue()));
+        Long maxEntriesPerRequestValue = ((this.requireValue(maxEntriesPerRequestOption, "fetchPaginatedCallDeterministic() maxEntriesPerRequest is required")) instanceof Number _n4 ? Long.valueOf(_n4.longValue()) : null);
         Long step = Long.valueOf((java.util.Objects.requireNonNullElse(time, 0L).longValue() * java.util.Objects.requireNonNullElse(this.parseToInt(maxEntriesPerRequestValue), 0L).longValue()));
         Long until = this.safeInteger2(paramsOmitted, "until", "till");
         Long firstSince = Long.valueOf(((java.util.Objects.requireNonNullElse(current, 0L).longValue() - ((java.util.Objects.requireNonNullElse(maxCallsLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(step, 0L).longValue()))) - 1L));
@@ -11036,8 +11035,7 @@ public class BaseExchange implements SharedExchangeSurface {
             }
             (tasks).add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted));
         }
-        List<CompletableFuture<?>> _pf3 = (tasks).stream().map(_pi4 -> (_pi4 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi4).getFuture() : (CompletableFuture<?>) _pi4)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf3.toArray(new CompletableFuture<?>[0])).thenApply(_pd5 -> (List<Object>) new ArrayList<Object>(_pf3.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(tasks.toArray(new CompletableFuture<?>[0])).thenApply(_pd5 -> (List<Object>) new ArrayList<Object>(tasks.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> result = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) (results).size()); i2++) {
             result = this.arrayConcat(result, ((results) == null || (i2) < 0 || (i2) >= (results).size() ? null : (results).get(i2)));
@@ -11057,15 +11055,15 @@ public class BaseExchange implements SharedExchangeSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long maxCalls = 10L;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", maxCalls));
-        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long maxRetries = 3L;
-        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginationCalls, (String) (method), "maxRetries", maxRetries));
-        Long maxRetriesOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
-        List<?> _arr2 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries));
-        Long maxEntriesPerRequestOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) == null ? null : Long.valueOf(((Number) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)))).longValue()));
-        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginationCalls, (String) (method), "maxRetries", maxRetries));
+        Long maxRetriesOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
+        Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        List<?> _arr4 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries));
+        Long maxEntriesPerRequestOption = (((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0))) instanceof Number _n5 ? Long.valueOf(_n5.longValue()) : null);
+        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
         Object cursorValue = null;
         Long errors = 0L;
         List<Object> result = new ArrayList<Object>();
@@ -11138,8 +11136,8 @@ public class BaseExchange implements SharedExchangeSurface {
                     shouldBreak = true;
                     break;
                 }
-            } catch (Throwable _ex3) {
-                Throwable e = (_ex3 instanceof java.util.concurrent.CompletionException && _ex3.getCause() != null) ? _ex3.getCause() : _ex3;
+            } catch (Throwable _ex6) {
+                Throwable e = (_ex6 instanceof java.util.concurrent.CompletionException && _ex6.getCause() != null) ? _ex6.getCause() : _ex6;
                 errors = Long.valueOf((java.util.Objects.requireNonNullElse(errors, 0L).longValue() + 1L));
                 if (((errors) != null && (maxRetriesOption) != null && ((errors).longValue() > (maxRetriesOption).longValue()))) {
                     throw (e instanceof RuntimeException ? (RuntimeException) (e) : new RuntimeException((Throwable) (e)));
@@ -11162,16 +11160,16 @@ public class BaseExchange implements SharedExchangeSurface {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long maxCalls = 10L;
         List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, (String) (method), "paginationCalls", maxCalls));
-        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        Long maxCallsPaginationCalls = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsPaginationCalls = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Long maxCallsLimit = this.parseToInt(maxCallsPaginationCalls);
         Long maxRetries = 3L;
-        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginationCalls, (String) (method), "maxRetries", maxRetries));
-        Long maxRetriesOption = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
-        Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
-        List<?> _arr2 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries));
-        Long maxEntriesPerRequestOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) == null ? null : Long.valueOf(((Number) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)))).longValue()));
-        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginationCalls, (String) (method), "maxRetries", maxRetries));
+        Long maxRetriesOption = (((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0))) instanceof Number _n3 ? Long.valueOf(_n3.longValue()) : null);
+        Map<String, Object> paramsMaxRetries = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        List<?> _arr4 = (List<?>) (this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries));
+        Long maxEntriesPerRequestOption = (((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0))) instanceof Number _n5 ? Long.valueOf(_n5.longValue()) : null);
+        Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
         Long errors = 0L;
         List<Object> result = new ArrayList<Object>();
         Boolean shouldBreak = false;
@@ -11190,8 +11188,8 @@ public class BaseExchange implements SharedExchangeSurface {
                     break;
                 }
                 result = this.arrayConcat(result, response);
-            } catch (Throwable _ex3) {
-                Throwable e = (_ex3 instanceof java.util.concurrent.CompletionException && _ex3.getCause() != null) ? _ex3.getCause() : _ex3;
+            } catch (Throwable _ex6) {
+                Throwable e = (_ex6 instanceof java.util.concurrent.CompletionException && _ex6.getCause() != null) ? _ex6.getCause() : _ex6;
                 errors = Long.valueOf((java.util.Objects.requireNonNullElse(errors, 0L).longValue() + 1L));
                 if (((errors) != null && (maxRetriesOption) != null && ((errors).longValue() > (maxRetriesOption).longValue()))) {
                     throw (e instanceof RuntimeException ? (RuntimeException) (e) : new RuntimeException((Throwable) (e)));
@@ -11770,8 +11768,8 @@ public class BaseExchange implements SharedExchangeSurface {
                 }
             }
         } else if (((java.util.Objects.equals(topic, "bidsasks")) && ((((this.bidsasks) != null))))) {
-            Map<String, Object> bidsasksSnapshot = this.extend(new HashMap<String, Object>(), this.bidsasks);
-            List<String> bidsaskSymbols = new ArrayList<String>((bidsasksSnapshot).keySet());
+            Map<String, Object> bidsasks = this.bidsasks;
+            List<String> bidsaskSymbols = new ArrayList<String>((bidsasks).keySet());
             for (int i5 = 0; i5 < (int) ((long) (bidsaskSymbols).size()); i5++) {
                 String bidsaskSymbol = ((bidsaskSymbols) == null || (i5) < 0 || (i5) >= (bidsaskSymbols).size() ? null : (bidsaskSymbols).get(i5));
                 if (((this.bidsasks) != null && (this.bidsasks).containsKey(bidsaskSymbol))) {

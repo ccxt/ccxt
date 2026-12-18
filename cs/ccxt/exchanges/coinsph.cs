@@ -306,7 +306,7 @@ public partial class coinsph : Exchange
         if ((symbols != null))
         {
             List<object> ids = new List<object>();
-            for (int i = 0; i < (symbols).Count; i++)
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbols[i]));
                 string id = ((string)(market != null && market.ContainsKey("id") ? market["id"] : null));
@@ -1275,7 +1275,7 @@ public partial class coinsph : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> fees = response;
-        for (int i = 0; i < (fees).Count; i++)
+        for (int i = 0; i < ((fees)?.Count ?? 0); i++)
         {
             IDictionary<string, object> feeRow = this.safeDict(fees, i, new Dictionary<string, object>() {});
             Dictionary<string, object> fee = this.parseTradingFee(feeRow);

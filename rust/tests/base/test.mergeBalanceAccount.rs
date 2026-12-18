@@ -2,31 +2,44 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testMergeBalanceAccount() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut btcAccount = Value::Map(indexmap::IndexMap::from([("free".to_string(), Value::Str("1".into())), ("used".to_string(), Value::Str("0.5".into())), ("debt".to_string(), Value::Str("0.1".into()))]));
-    let mut result = Value::Map(indexmap::IndexMap::new());
-    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result.clone() { d } else { Default::default() }, Value::Str("BTC".into()), btcAccount.clone())), &[]);
-    assert!((exchange.safe_string(&result.key_read("BTC"), Value::Str("free".into()), &[]) == Value::Str("1".into())));
-    let mut btcAccount2 = Value::Map(indexmap::IndexMap::from([("free".to_string(), Value::Str("2".into())), ("used".to_string(), Value::Str("0.25".into())), ("total".to_string(), Value::Str("2.25".into()))]));
-    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result.clone() { d } else { Default::default() }, Value::Str("BTC".into()), btcAccount2.clone())), &[]);
-    assert!((exchange.safe_string(&result.key_read("BTC"), Value::Str("free".into()), &[]) == Value::Str("3".into())));
-    assert!((exchange.safe_string(&result.key_read("BTC"), Value::Str("used".into()), &[]) == Value::Str("0.75".into())));
-    assert!((exchange.safe_string(&result.key_read("BTC"), Value::Str("total".into()), &[]) == Value::Str("2.25".into())));
-    assert!((exchange.safe_string(&result.key_read("BTC"), Value::Str("debt".into()), &[]) == Value::Str("0.1".into())));
-    let mut usdtAccount = Value::Map(indexmap::IndexMap::from([("free".to_string(), Value::Str("5".into()))]));
-    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result.clone() { d } else { Default::default() }, Value::Str("USDT".into()), usdtAccount.clone())), &[]);
-    assert!((exchange.safe_string(&result.key_read("USDT"), Value::Str("free".into()), &[]) == Value::Str("5".into())));
-    assert!((exchange.safe_string(&result.key_read("USDT"), Value::Str("used".into()), &[]) == Value::Null));
-    let mut keys = result.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
-    assert!((Value::Int((keys.len() as i64)) == Value::Int(2i64)));
-    let mut balance = Value::Dict(exchange.safe_balance(result.clone()));
-    assert!((exchange.safe_number(&balance.key_read("BTC"), Value::Str("free".into()), &[]) == exchange.parse_number(Value::Str("3".into()), &[])));
-    assert!((exchange.safe_number(&balance.key_read("free"), Value::Str("USDT".into()), &[]) == exchange.parse_number(Value::Str("5".into()), &[])));
-    assert!((exchange.safe_number(&balance.key_read("debt"), Value::Str("BTC".into()), &[]) == exchange.parse_number(Value::Str("0.1".into()), &[])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let btcAccount = Arc::new(IndexMap::from([("free".to_string(), Value::Str("1".into())), ("used".to_string(), Value::Str("0.5".into())), ("debt".to_string(), Value::Str("0.1".into()))]));
+    let mut result = Value::Map(IndexMap::new());
+    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result { d } else { Default::default() }, Value::Str("BTC".into()), Value::Dict(btcAccount))), &[]);
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "free", &[]).as_deref() == Some("1")));
+    let btcAccount2 = Arc::new(IndexMap::from([("free".to_string(), Value::Str("2".into())), ("used".to_string(), Value::Str("0.25".into())), ("total".to_string(), Value::Str("2.25".into()))]));
+    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result { d } else { Default::default() }, Value::Str("BTC".into()), Value::Dict(btcAccount2))), &[]);
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "free", &[]).as_deref() == Some("3")));
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "used", &[]).as_deref() == Some("0.75")));
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "total", &[]).as_deref() == Some("2.25")));
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "debt", &[]).as_deref() == Some("0.1")));
+    let usdtAccount = Arc::new(IndexMap::from([("free".to_string(), Value::Str("5".into()))]));
+    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result { d } else { Default::default() }, Value::Str("USDT".into()), Value::Dict(usdtAccount))), &[]);
+    assert!((exchange.safe_string_opt(&result.key_read("USDT"), "free", &[]).as_deref() == Some("5")));
+    assert!(exchange.safe_string_opt(&result.key_read("USDT"), "used", &[]).is_none());
+    let keys = Arc::new(result.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    assert!(((keys.len() as i64) == 2i64));
+    let balance = exchange.safe_balance(result);
+    assert!((exchange.safe_number(balance.get("BTC").unwrap_or(&NULL), Value::Str("free".into()), &[]) == exchange.parse_number("3", &[])));
+    assert!((exchange.safe_number(balance.get("free").unwrap_or(&NULL), Value::Str("USDT".into()), &[]) == exchange.parse_number("5", &[])));
+    assert!((exchange.safe_number(balance.get("debt").unwrap_or(&NULL), Value::Str("BTC".into()), &[]) == exchange.parse_number("0.1", &[])));
 }

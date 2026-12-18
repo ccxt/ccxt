@@ -10,7 +10,7 @@ const payloads = new Set([
     'parseBorrowRate', 'parseConversions', 'parseCurrencies', 'parseLastPricesDict', 'parseLiquidation', 'parseOrders',
     'parsePositions', 'parsePredictionOpenInterest', 'parsePredictionOrders', 'parsePredictionPositions',
     'parsePredictionTrades', 'parseTickersDict', 'parseTickersList', 'parseTransactions', 'parseTransfers',
-    'parseWsOrder', 'parseWsOrderTrade', 'parseWsTrades', 'parsedFeeAndFees', 'safeOpenInterest', 'safePredictionOrder',
+    'parseWsOHLCV', 'parseWsOrder', 'parseWsOrderTrade', 'parseWsTrades', 'parsedFeeAndFees', 'safeOpenInterest', 'safePredictionOrder',
     'safePredictionOrderBook', 'safePredictionPosition', 'safePredictionTicker', 'safePredictionTrade', 'safeSymbol',
     'setMarkets', 'timeframeFromMilliseconds', 'waitForTransactionReceipt',
 ]);

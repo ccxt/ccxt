@@ -37,14 +37,14 @@ public class Foxbit extends FoxbitApi {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "foxbit"); put("name", "Foxbit"); put("countries", new ArrayList<String>(Arrays.asList("pt-BR"))); put("rateLimit", 33.334); put("version", "1"); put("comment", "Foxbit Exchange"); put("certified", false); put("pro", false); put("has", new HashMap<String, Object>() {{ put("CORS", true); put("spot", true); put("margin", null); put("swap", null); put("future", null); put("option", null); put("cancelAllOrders", true); put("cancelOrder", true); put("createLimitBuyOrder", true); put("createLimitSellOrder", true); put("createMarketBuyOrder", true); put("createMarketSellOrder", true); put("createOrder", true); put("createOrders", true); put("editOrder", true); put("fetchBalance", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCurrencies", true); put("fetchDepositAddress", true); put("fetchDeposits", true); put("fetchL2OrderBook", true); put("fetchLedger", true); put("fetchMarkets", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchOrdersByStatus", true); put("fetchStatus", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", true); put("fetchTransactions", true); put("fetchWithdrawals", true); put("loadMarkets", true); put("sandbox", false); put("withdraw", true); put("ws", false); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("12h", "12h"); put("1d", "1d"); put("1w", "1w"); put("2w", "2w"); put("1M", "1M"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/1f8faca2-ae2f-4222-b33e-5671e7d873dd"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.foxbit.com.br"); put("private", "https://api.foxbit.com.br"); put("status", "https://metadata-v2.foxbit.com.br/api"); }}); put("www", "https://app.foxbit.com.br"); put("doc", new ArrayList<String>(Arrays.asList("https://docs.foxbit.com.br"))); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("400", BadRequest.class); put("429", RateLimitExceeded.class); put("404", BadRequest.class); put("500", ExchangeError.class); put("2001", AuthenticationError.class); put("2002", AuthenticationError.class); put("2003", AuthenticationError.class); put("2004", BadRequest.class); put("2005", PermissionDenied.class); put("3001", PermissionDenied.class); put("3002", PermissionDenied.class); put("3003", AccountSuspended.class); put("4001", BadRequest.class); put("4002", InsufficientFunds.class); put("4003", InvalidOrder.class); put("4004", BadSymbol.class); put("4005", BadRequest.class); put("4007", ExchangeError.class); put("4008", InvalidOrder.class); put("4009", PermissionDenied.class); put("4011", RateLimitExceeded.class); put("4012", ExchangeError.class); put("5001", ExchangeNotAvailable.class); put("5002", OnMaintenance.class); put("5003", OnMaintenance.class); put("5004", InvalidOrder.class); put("5005", InvalidOrder.class); put("5006", InvalidOrder.class); }}); put("broad", new HashMap<String, Object>()); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); }}); put("api", new HashMap<String, Object>() {{ put("v3", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("currencies", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("markets", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("markets/ticker/24hr", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("markets/{market}/orderbook", new HashMap<String, Object>() {{ put("cost", 6L); }}); put("markets/{market}/candlesticks", new HashMap<String, Object>() {{ put("cost", 12L); }}); put("markets/{market}/trades/history", new HashMap<String, Object>() {{ put("cost", 12L); }}); put("markets/{market}/ticker/24hr", new HashMap<String, Object>() {{ put("cost", 15L); }}); put("markets/sparkline/{window}", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("travel_rule/operation_reasons", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("accounts/{symbol}/transactions", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("orders", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orders/by-order-id/{id}", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 6L); }}); put("deposits/address", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("deposits", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("me/fees/trading", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("prime_desk/executions/{quote_id}", new HashMap<String, Object>() {{ put("cost", 10L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 7.5); }}); put("orders/cancel-replace", new HashMap<String, Object>() {{ put("cost", 3L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("deposits/{deposit_sn}/travel_rule", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); put("put", new HashMap<String, Object>() {{ put("orders/cancel", new HashMap<String, Object>() {{ put("cost", 2L); }}); }}); }}); }}); put("status", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("status", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("feeSide", "get"); put("tierBased", false); put("percentage", true); put("taker", Foxbit.this.parseNumber("0.005")); put("maker", Foxbit.this.parseNumber("0.0025")); }}); }}); put("options", new HashMap<String, Object>() {{ put("sandboxMode", false); put("networksById", new HashMap<String, Object>() {{ put("algorand", "ALGO"); put("arbitrum", "ARBITRUM"); put("avalanchecchain", "AVAX"); put("bitcoin", "BTC"); put("bitcoincash", "BCH"); put("bsc", "BEP20"); put("cardano", "ADA"); put("cosmos", "ATOM"); put("dogecoin", "DOGE"); put("erc20", "ERC20"); put("hedera", "HBAR"); put("litecoin", "LTC"); put("near", "NEAR"); put("optimism", "OPTIMISM"); put("polkadot", "DOT"); put("polygon", "MATIC"); put("ripple", "XRP"); put("solana", "SOL"); put("stacks", "STX"); put("stellar", "XLM"); put("tezos", "XTZ"); put("trc20", "TRC20"); }}); put("networks", new HashMap<String, Object>() {{ put("ALGO", "algorand"); put("ARBITRUM", "arbitrum"); put("AVAX", "avalanchecchain"); put("BTC", "bitcoin"); put("BCH", "bitcoincash"); put("BEP20", "bsc"); put("ADA", "cardano"); put("ATOM", "cosmos"); put("DOGE", "dogecoin"); put("ERC20", "erc20"); put("HBAR", "hedera"); put("LTC", "litecoin"); put("NEAR", "near"); put("OPTIMISM", "optimism"); put("DOT", "polkadot"); put("MATIC", "polygon"); put("XRP", "ripple"); put("SOL", "solana"); put("STX", "stacks"); put("XLM", "stellar"); put("XTZ", "tezos"); put("TRC20", "trc20"); }}); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", true); put("triggerPriceType", new HashMap<String, Object>() {{ put("last", true); put("mark", false); put("index", false); }}); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("GTC", true); put("FOK", true); put("IOC", true); put("PO", true); put("GTD", false); }}); put("hedged", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", new HashMap<String, Object>() {{ put("expire_maker", true); put("expire_taker", true); put("expire_both", true); put("none", true); }}); put("trailing", false); put("icebergAmount", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 5L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 90L); put("untilDays", 10000L); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 1L); put("daysBack", 90L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 90L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", true); put("limit", 100L); put("daysBack", 90L); put("untilDays", 10000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", true); put("limit", 100L); put("daysBack", 90L); put("daysBackCanceled", 90L); put("untilDays", 10000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 500L); }}); }}); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "foxbit"); put("name", "Foxbit"); put("countries", new ArrayList<String>(Arrays.asList("pt-BR"))); put("rateLimit", 33.334); put("version", "1"); put("comment", "Foxbit Exchange"); put("certified", false); put("pro", true); put("has", new HashMap<String, Object>() {{ put("CORS", true); put("spot", true); put("margin", null); put("swap", null); put("future", null); put("option", null); put("cancelAllOrders", true); put("cancelOrder", true); put("createLimitBuyOrder", true); put("createLimitSellOrder", true); put("createMarketBuyOrder", true); put("createMarketSellOrder", true); put("createOrder", true); put("createOrders", true); put("editOrder", true); put("fetchBalance", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCurrencies", true); put("fetchDepositAddress", true); put("fetchDeposits", true); put("fetchL2OrderBook", true); put("fetchLedger", true); put("fetchMarkets", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchOrdersByStatus", true); put("fetchStatus", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", true); put("fetchTransactions", true); put("fetchWithdrawals", true); put("loadMarkets", true); put("sandbox", false); put("withdraw", true); put("ws", false); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("12h", "12h"); put("1d", "1d"); put("1w", "1w"); put("2w", "2w"); put("1M", "1M"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/1f8faca2-ae2f-4222-b33e-5671e7d873dd"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.foxbit.com.br"); put("private", "https://api.foxbit.com.br"); put("status", "https://metadata-v2.foxbit.com.br/api"); }}); put("www", "https://app.foxbit.com.br"); put("doc", new ArrayList<String>(Arrays.asList("https://docs.foxbit.com.br"))); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("400", BadRequest.class); put("429", RateLimitExceeded.class); put("404", BadRequest.class); put("500", ExchangeError.class); put("2001", AuthenticationError.class); put("2002", AuthenticationError.class); put("2003", AuthenticationError.class); put("2004", BadRequest.class); put("2005", PermissionDenied.class); put("3001", PermissionDenied.class); put("3002", PermissionDenied.class); put("3003", AccountSuspended.class); put("4001", BadRequest.class); put("4002", InsufficientFunds.class); put("4003", InvalidOrder.class); put("4004", BadSymbol.class); put("4005", BadRequest.class); put("4007", ExchangeError.class); put("4008", InvalidOrder.class); put("4009", PermissionDenied.class); put("4011", RateLimitExceeded.class); put("4012", ExchangeError.class); put("5001", ExchangeNotAvailable.class); put("5002", OnMaintenance.class); put("5003", OnMaintenance.class); put("5004", InvalidOrder.class); put("5005", InvalidOrder.class); put("5006", InvalidOrder.class); }}); put("broad", new HashMap<String, Object>()); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); }}); put("api", new HashMap<String, Object>() {{ put("v3", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("currencies", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("markets", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("markets/ticker/24hr", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("markets/{market}/orderbook", new HashMap<String, Object>() {{ put("cost", 6L); }}); put("markets/{market}/candlesticks", new HashMap<String, Object>() {{ put("cost", 12L); }}); put("markets/{market}/trades/history", new HashMap<String, Object>() {{ put("cost", 12L); }}); put("markets/{market}/ticker/24hr", new HashMap<String, Object>() {{ put("cost", 15L); }}); put("markets/sparkline/{window}", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("travel_rule/operation_reasons", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("accounts/{symbol}/transactions", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("orders", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orders/by-order-id/{id}", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 6L); }}); put("deposits/address", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("deposits", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("me/fees/trading", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("prime_desk/executions/{quote_id}", new HashMap<String, Object>() {{ put("cost", 10L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 7.5); }}); put("orders/cancel-replace", new HashMap<String, Object>() {{ put("cost", 3L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("deposits/{deposit_sn}/travel_rule", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); put("put", new HashMap<String, Object>() {{ put("orders/cancel", new HashMap<String, Object>() {{ put("cost", 2L); }}); }}); }}); }}); put("status", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("status", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("feeSide", "get"); put("tierBased", false); put("percentage", true); put("taker", Foxbit.this.parseNumber("0.005")); put("maker", Foxbit.this.parseNumber("0.0025")); }}); }}); put("options", new HashMap<String, Object>() {{ put("sandboxMode", false); put("networksById", new HashMap<String, Object>() {{ put("algorand", "ALGO"); put("arbitrum", "ARBITRUM"); put("avalanchecchain", "AVAX"); put("bitcoin", "BTC"); put("bitcoincash", "BCH"); put("bsc", "BEP20"); put("cardano", "ADA"); put("cosmos", "ATOM"); put("dogecoin", "DOGE"); put("erc20", "ERC20"); put("hedera", "HBAR"); put("litecoin", "LTC"); put("near", "NEAR"); put("optimism", "OPTIMISM"); put("polkadot", "DOT"); put("polygon", "MATIC"); put("ripple", "XRP"); put("solana", "SOL"); put("stacks", "STX"); put("stellar", "XLM"); put("tezos", "XTZ"); put("trc20", "TRC20"); }}); put("networks", new HashMap<String, Object>() {{ put("ALGO", "algorand"); put("ARBITRUM", "arbitrum"); put("AVAX", "avalanchecchain"); put("BTC", "bitcoin"); put("BCH", "bitcoincash"); put("BEP20", "bsc"); put("ADA", "cardano"); put("ATOM", "cosmos"); put("DOGE", "dogecoin"); put("ERC20", "erc20"); put("HBAR", "hedera"); put("LTC", "litecoin"); put("NEAR", "near"); put("OPTIMISM", "optimism"); put("DOT", "polkadot"); put("MATIC", "polygon"); put("XRP", "ripple"); put("SOL", "solana"); put("STX", "stacks"); put("XLM", "stellar"); put("XTZ", "tezos"); put("TRC20", "trc20"); }}); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", true); put("triggerPriceType", new HashMap<String, Object>() {{ put("last", true); put("mark", false); put("index", false); }}); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("GTC", true); put("FOK", true); put("IOC", true); put("PO", true); put("GTD", false); }}); put("hedged", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", new HashMap<String, Object>() {{ put("expire_maker", true); put("expire_taker", true); put("expire_both", true); put("none", true); }}); put("trailing", false); put("icebergAmount", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 5L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 90L); put("untilDays", 10000L); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 1L); put("daysBack", 90L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 90L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", true); put("limit", 100L); put("daysBack", 90L); put("untilDays", 10000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", true); put("limit", 100L); put("daysBack", 90L); put("daysBackCanceled", 90L); put("untilDays", 10000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 500L); }}); }}); }}); }});
     }
 
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.v3PublicGetCurrencies(parameters)).join();
         // {
@@ -169,10 +169,10 @@ public class Foxbit extends FoxbitApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.v3PublicGetMarkets(parameters)).join();
         // {
@@ -479,7 +479,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -523,7 +523,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -626,10 +626,10 @@ public class Foxbit extends FoxbitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchOrdersByStatus("ACTIVE", symbol, since, limit, parameters)).join();
     }
@@ -646,10 +646,10 @@ public class Foxbit extends FoxbitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchOrdersByStatus("FILLED", symbol, since, limit, parameters)).join();
     }
@@ -668,7 +668,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -696,7 +696,7 @@ public class Foxbit extends FoxbitApi {
     }
 
     public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -814,7 +814,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -938,10 +938,10 @@ public class Foxbit extends FoxbitApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -964,7 +964,7 @@ public class Foxbit extends FoxbitApi {
         // }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
@@ -1024,7 +1024,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1086,7 +1086,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1182,7 +1182,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1239,7 +1239,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1312,7 +1312,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1515,7 +1515,7 @@ public class Foxbit extends FoxbitApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
