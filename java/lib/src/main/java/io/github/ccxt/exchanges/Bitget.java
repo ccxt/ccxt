@@ -368,10 +368,8 @@ public class Bitget extends BitgetApi {
             if ((((((parsedMarket) != null))) && (Boolean.TRUE.equals(this.safeBool(parsedMarket, "spot", false))))) {
                 Map<String, Object> instrument = this.safeDict(spotInstruments, this.safeString(parsedMarket, "id", ""), null);
                 if (((instrument) != null)) {
-                    // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    String assetType = this.safeStringLower(instrument, "symbolType");
-                    Boolean isReality = (java.util.Objects.equals(this.safeStringLower(instrument, "isReality"), "yes"));
-                    (parsedMarket).put("stock", (((java.util.Objects.equals(assetType, "stock"))) || (((((((assetType) == null))) && (Boolean.TRUE.equals(isReality)))))));
+                    // only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    (parsedMarket).put("stock", (java.util.Objects.equals(this.safeStringLower(instrument, "isReality"), "yes")));
                 }
             }
             (result).add(parsedMarket);
@@ -387,8 +385,11 @@ public class Bitget extends BitgetApi {
         String assetType = this.safeStringLower(market, "symbolType");
         String reality = this.safeStringLower(market, "isReality");
         Boolean isReality = (java.util.Objects.equals(reality, "yes"));
-        Boolean stock = (((java.util.Objects.equals(assetType, "stock"))) || (((((((assetType) == null))) && (Boolean.TRUE.equals(isReality))))));
         String category = this.safeString(market, "category");
+        Boolean stock = (((java.util.Objects.equals(assetType, "stock"))) || (((((((assetType) == null))) && (Boolean.TRUE.equals(isReality))))));
+        if (java.util.Objects.equals(category, "SPOT")) {
+            stock = isReality;
+        }
         if (((category) != null)) {
             Map<String, Object> utaMarket = this.parseUtaMarket((Map<String, Object>) (Object) (market), stock);
             return this.safeMarketStructure(this.extend(new HashMap<String, Object>(), utaMarket));
