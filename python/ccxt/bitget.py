@@ -3902,10 +3902,8 @@ class bitget(Exchange, ImplicitAPI):
             if (parsedMarket is not None) and self.safe_bool(parsedMarket, 'spot', False):
                 instrument = self.safe_dict(spotInstruments, self.safe_string(parsedMarket, 'id', ''))
                 if instrument is not None:
-                    # only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    assetType = self.safe_string_lower(instrument, 'symbolType')
-                    isReality = (self.safe_string_lower(instrument, 'isReality') == 'yes')
-                    parsedMarket['stock'] = (assetType == 'stock') or ((assetType is None) and isReality)
+                    # only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    parsedMarket['stock'] = (self.safe_string_lower(instrument, 'isReality') == 'yes')
             result.append(parsedMarket)
         return result
 
@@ -3918,8 +3916,10 @@ class bitget(Exchange, ImplicitAPI):
         assetType = self.safe_string_lower(market, 'symbolType')
         reality = self.safe_string_lower(market, 'isReality')
         isReality = (reality == 'yes')
-        stock = (assetType == 'stock') or ((assetType is None) and isReality)
         category = self.safe_string(market, 'category')
+        stock = (assetType == 'stock') or ((assetType is None) and isReality)
+        if category == 'SPOT':
+            stock = isReality
         if category is not None:
             utaMarket = self.parse_uta_market(market, stock)
             return self.safe_market_structure(self.extend({}, utaMarket))
