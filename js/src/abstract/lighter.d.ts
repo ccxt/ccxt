@@ -12,6 +12,7 @@ declare abstract class Exchange extends _Exchange {
     publicGetOrderBookOrders(params?: {}): Promise<Dict>;
     publicGetOrderBooks(params?: {}): Promise<Dict>;
     publicGetRecentTrades(params?: {}): Promise<Dict>;
+    publicGetTrades(params?: {}): Promise<Dict>;
     publicGetBlockTxs(params?: {}): Promise<Dict>;
     publicGetNextNonce(params?: {}): Promise<Dict>;
     publicGetTx(params?: {}): Promise<Dict>;

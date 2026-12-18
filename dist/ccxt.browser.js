@@ -96659,6 +96659,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    publicGetTrades(params = {}) {
+        return this.request('trades', [
+            'public'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     publicGetBlockTxs(params = {}) {
         return this.request('blockTxs', [
             'public'
@@ -168607,8 +168614,9 @@ class apex extends _abstract_apex_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name apex#fetchMarkets
-     * @description retrieves data on all markets for apex
+     * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+     * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */ async fetchMarkets(params = {}) {
@@ -168616,6 +168624,7 @@ class apex extends _abstract_apex_js__rspack_import_0/* ["default"] */.A {
         const data = this.safeDict(response, 'data', {});
         const contractConfig = this.safeDict(data, 'contractConfig', {});
         const perpetualContract = this.safeList(contractConfig, 'perpetualContract', []);
+        const stockContract = this.safeList(contractConfig, 'stockContract', []);
         // {
         //     "perpetualContract":[
         //         {
@@ -168670,7 +168679,7 @@ class apex extends _abstract_apex_js__rspack_import_0/* ["default"] */.A {
         //         }
         //     ]
         // }
-        return this.parseMarkets(perpetualContract);
+        return this.parseMarkets(this.arrayConcat(perpetualContract, stockContract));
     }
     parseMarket(market) {
         const id = this.safeString(market, 'symbol');
@@ -178894,6 +178903,7 @@ let TxBody = undefined;
 let TxRaw = undefined;
 let SignDoc = undefined;
 let SignMode = undefined;
+let streamPipeline = undefined;
 // onJsonResponse regex, hoisted to module scope (shared safely: String.replace resets
 // lastIndex on the global regex) - profiled neutral vs a function-local literal
 // (<2%, within noise, V8 caches the compiled literal anyway), kept hoisted for tidiness
@@ -179212,6 +179222,10 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
                     this.zlibModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('node:zlib');
+                    if (streamPipeline === undefined) {
+                        const streams = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('node:stream/promises');
+                        streamPipeline = streams.pipeline;
+                    }
                     const httpModule = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
@@ -179437,10 +179451,16 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             return binary ? await res.body.arrayBuffer() : await res.body.text();
         }
         const chunks = [];
-        res.body.pipe(decompressor);
-        for await (const chunk of decompressor){
-            chunks.push(chunk);
+        if (streamPipeline === undefined) {
+            const streams = await (0,_functions_dynamicImport_js__rspack_import_2/* .dynamicImport */.$)('node:stream/promises');
+            streamPipeline = streams.pipeline;
         }
+        // A bare pipe leaves the decompressor waiting if the socket fails mid-body.
+        await streamPipeline(res.body, decompressor, async (source)=>{
+            for await (const chunk of source){
+                chunks.push(chunk);
+            }
+        });
         const buffer = Buffer.concat(chunks);
         return binary ? buffer : buffer.toString('utf8');
     }
@@ -179616,6 +179636,8 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         let response;
         try {
             response = this.fetchIsNative && this.undiciModule !== undefined ? await this.undiciRequest(requestUrl, params) : await fetchImplementation(requestUrl, params);
+            // Keep the abort timer active until the response body has been consumed.
+            return await this.handleRestResponse(response, requestUrl, method, requestHeaders, requestBody);
         } catch (error) {
             const e = error;
             if (e instanceof this.AbortError || e !== undefined && (e.name === 'AbortError' || e.name === 'TimeoutError')) {
@@ -179623,7 +179645,8 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             }
             // undici wraps the underlying transport error into TypeError('fetch failed') with a cause
             const causeMessage = e !== undefined && e.cause !== undefined && e.cause !== null && e.cause.message !== undefined ? ': ' + e.cause.message : '';
-            if (e instanceof this.FetchError || e instanceof TypeError) {
+            // A TypeError in the exchange's response parser is not a transport failure.
+            if (response === undefined && (e instanceof this.FetchError || e instanceof TypeError)) {
                 throw new _errors_js__rspack_import_3.NetworkError(this.id + ' ' + method + ' ' + requestUrl + ' fetch failed' + causeMessage);
             }
             // undici.request and other runtimes signal connection failures with error classes carrying a string code
@@ -179651,7 +179674,6 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         } finally{
             clearTimeout(timeout);
         }
-        return await this.handleRestResponse(response, requestUrl, method, requestHeaders, requestBody);
     }
     jsonStringifyWithNull(obj) {
         return JSON.stringify(obj, (_, v)=>v === undefined ? null : v);
@@ -212627,7 +212649,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
         const isOptionType = type === 'option';
         const isLinearType = this.isLinear(type, subType);
         const isInverseType = this.isInverse(type, subType);
-        const isContractConditional = (isLinearType || isInverseType) && isConditional === true && !isPortfolioMargin;
+        const isContractConditional = (isLinearType || isInverseType) && isConditional === true && !(isInverseType && isPortfolioMargin);
         const clientOrderId = this.safeStringN(paramsPapi, [
             'origClientOrderId',
             'clientOrderId',
@@ -212658,6 +212680,9 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
             return await this.eapiPrivateGetOrder(this.extend(request, paramsStock));
         } else if (isLinearType) {
             if (isPortfolioMargin) {
+                if (isContractConditional) {
+                    return await this.papiGetUmAlgoAlgoOrder(this.extend(request, paramsStock));
+                }
                 return await this.papiGetUmOrder(this.extend(request, paramsStock));
             } else if (isConditional === true) {
                 return await this.fapiPrivateGetAlgoOrder(this.extend(request, paramsStock));
@@ -231406,10 +231431,10 @@ class bit2me extends _abstract_bit2me_js__rspack_import_0/* ["default"] */.A {
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [since] inclusive lower timestamp in ms
      * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] exclusive upper timestamp in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */ async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -231417,8 +231442,14 @@ class bit2me extends _abstract_bit2me_js__rspack_import_0/* ["default"] */.A {
         const market = this.market(symbol);
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
         const maxLimit = 1000;
+        const duration = this.parseTimeframe(timeframe) * 1000;
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit);
+            let firstCandle = since;
+            if (since !== undefined) {
+                // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = this.parseToInt(Math.ceil(since / duration)) * duration;
+            }
+            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit);
         }
         const requestLimit = limit === undefined ? maxLimit : Math.min(limit, maxLimit);
         const [until, paramsUntil] = this.handleParamInteger(paramsPaginate, 'until');
@@ -231427,19 +231458,20 @@ class bit2me extends _abstract_bit2me_js__rspack_import_0/* ["default"] */.A {
             'interval': this.safeString(this.timeframes, timeframe, timeframe),
             'limit': requestLimit
         };
+        const window = requestLimit * duration;
+        // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        // Bit2Me excludes startTime, while CCXT includes the lower bound.
         if (since !== undefined) {
-            request['startTime'] = since;
+            request['startTime'] = Math.max(1, since - 1);
+            request['endTime'] = until === undefined ? this.sum(since, window) : until;
+        } else if (until !== undefined) {
+            const endTime = this.parseToInt(until);
+            request['startTime'] = endTime - window - 1;
+            request['endTime'] = endTime;
         } else {
-            // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            const duration = this.parseTimeframe(timeframe) * 1000;
-            if (until !== undefined) {
-                request['startTime'] = until - requestLimit * duration;
-            } else {
-                request['startTime'] = this.milliseconds() - requestLimit * duration;
-            }
-        }
-        if (until !== undefined) {
-            request['endTime'] = until;
+            const now = this.milliseconds();
+            request['startTime'] = now - window - 1;
+            request['endTime'] = now;
         }
         const response = await this.publicGetV1TradingCandle(this.extend(request, paramsUntil));
         //
@@ -240924,7 +240956,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
                 'spot': true,
                 'margin': true,
                 'swap': true,
-                'future': false,
+                'future': true,
                 'option': false,
                 'addMargin': true,
                 'borrowCrossMargin': true,
@@ -244597,6 +244629,35 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             paramsSubType
         ];
     }
+    isCoinFuturesMarket(market = undefined) {
+        // COIN-FUTURES markets are loaded from the v3 instruments endpoint, so their info carries the category
+        // the v2 endpoints return empty data for them, public methods must use the v3 endpoints instead
+        // SCOIN-FUTURES sandbox markets come from v2 and have no category, they keep using the v2 endpoints
+        if (market === undefined) {
+            return false;
+        }
+        const info = this.safeDict(market, 'info', {});
+        return this.safeString(info, 'category') === 'COIN-FUTURES';
+    }
+    checkCoinFuturesUta(market, uta, methodName) {
+        // private endpoints for COIN-FUTURES markets only exist on the uta (v3) api,
+        // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if (uta !== true && this.isCoinFuturesMarket(market)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
+        }
+    }
+    checkCoinFutures(market, methodName) {
+        // methods without a uta (v3) branch cannot serve COIN-FUTURES markets at all,
+        // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if (this.isCoinFuturesMarket(market)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' ' + methodName + '() does not support COIN-FUTURES markets');
+        }
+    }
+    checkCoinFuturesProductTypeUta(productType, uta, methodName) {
+        if (uta !== true && productType === 'COIN-FUTURES') {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
+        }
+    }
     async handleUTAAndParams(params, methodName, defaultValue = false) {
         const [uta, paramsUta] = this.handleOptionAndParams(params, methodName, 'uta');
         if (uta !== undefined) {
@@ -244694,7 +244755,6 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             if (type === 'swap' || type === 'future') {
                 const subTypes = [
                     'USDT-FUTURES',
-                    'COIN-FUTURES',
                     'USDC-FUTURES',
                     'SUSDT-FUTURES',
                     'SCOIN-FUTURES',
@@ -244705,6 +244765,10 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
                         'productType': subTypes[j]
                     })));
                 }
+                // the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                promises.push(this.publicUtaGetV3MarketInstruments(this.extend(params, {
+                    'category': 'COIN-FUTURES'
+                })));
             } else if (type === 'spot') {
                 promises.push(this.publicSpotGetV2SpotPublicSymbols(params));
                 fetchMargins = true;
@@ -245464,6 +245528,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchMarketLeverageTiers', params, 'isolated');
         [productType, paramsMarginMode] = this.handleProductTypeAndParams(market, paramsMarginMode);
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'fetchMarketLeverageTiers', false);
+        uta = uta === true || this.isCoinFuturesMarket(market);
         if (uta === true) {
             if (productType === 'SPOT') {
                 if (marginMode !== undefined) {
@@ -246171,6 +246236,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const paramsStock = this.omit(paramsProductType, 'stock');
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'fetchOrderBook', false);
         const isStockSpot = isStock && market['spot'] === true;
+        const isStockOrUta = isStockSpot || uta === true || this.isCoinFuturesMarket(market);
         if (isStockSpot) {
             if (limit !== undefined) {
                 throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' fetchOrderBook() does not support limit for tokenized stock markets');
@@ -246180,7 +246246,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             }
             const response = await this.privateUtaGetV3AccountRealityOrderbook(this.extend(request, paramsUTA));
             return this.parseOrderBookResponse(response, market['symbol'], 'b', 'a');
-        } else if (uta === true) {
+        } else if (isStockOrUta) {
             request['category'] = productType;
             const response = await this.publicUtaGetV3MarketOrderbook(this.extend(request, paramsUTA));
             return this.parseOrderBookResponse(response, market['symbol'], 'b', 'a');
@@ -246392,7 +246458,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const isStock = market['stock'];
         const paramsStock = this.omit(paramsProductType, 'stock');
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'fetchTicker', false);
-        const isStockOrUta = isStock && market['spot'] === true || uta === true;
+        const isStockOrUta = isStock && market['spot'] || uta === true || this.isCoinFuturesMarket(market);
         if (isStockOrUta) {
             request['category'] = productType;
             const response = await this.publicUtaGetV3MarketTickers(this.extend(request, paramsUTA));
@@ -246545,6 +246611,11 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        if (this.isCoinFuturesMarket(market)) {
+            // the v2 symbol-price endpoint returns empty data for COIN-FUTURES markets,
+            // the v3 ticker carries the mark price in the same ticker structure
+            return await this.fetchTicker(symbol, params);
+        }
         const request = {
             'symbol': market['id']
         };
@@ -246589,10 +246660,18 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const passedSubType = this.safeString(paramsMarketType, 'subType');
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, paramsMarketType);
         const [stock, paramsStock] = this.handleOptionBoolAndParams(paramsProductType, 'fetchTickers', 'stock', stockDefault);
-        // only if passedSubType && productType is undefined, then use spot
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'fetchTickers', false);
         const isStock = stock === true;
-        const isStockOrUta = isStock || uta === true;
+        // An inverse defaultSubType alone must not turn a spot request into a contract request.
+        const contractSelector = this.safeStringN(paramsMarketType, [
+            'subType',
+            'defaultSubType',
+            'productType',
+            'category'
+        ]);
+        const requestContracts = type !== 'spot' || contractSelector !== undefined;
+        const isCoinFutures = this.isCoinFuturesMarket(market) || symbols === undefined && requestContracts && productType === 'COIN-FUTURES';
+        const isStockOrUta = isStock || uta === true || isCoinFutures;
         let data = [];
         if (isStockOrUta) {
             if (symbols !== undefined) {
@@ -246971,6 +247050,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         };
         let uta = false;
         [uta, paramsPaginate] = await this.handleUTAAndParams(paramsPaginate, 'fetchTrades', false);
+        uta = uta === true || this.isCoinFuturesMarket(market);
         const isStockOrUta = isStockSpot || uta === true;
         if (limit !== undefined) {
             if (isStockOrUta) {
@@ -247121,6 +247201,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'fetchTradingFee', false);
+        this.checkCoinFuturesUta(market, uta, 'fetchTradingFee');
         if (uta === true) {
             let productType = undefined;
             [productType, paramsUTA] = this.handleProductTypeAndParams(market, paramsUTA);
@@ -247248,11 +247329,19 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         } else if (marketType === 'swap' || marketType === 'future') {
             let productType = undefined;
             [productType, paramsMarginMode] = this.handleProductTypeAndParams(undefined, paramsMarginMode);
-            paramsMarginMode = this.extend(paramsMarginMode, {
-                'productType': productType
-            });
-            const response = await this.publicMixGetV2MixMarketContracts(paramsMarginMode);
-            data = this.safeList(response, 'data', []);
+            if (productType === 'COIN-FUTURES') {
+                // the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                const response = await this.publicUtaGetV3MarketInstruments(this.extend(paramsMarginMode, {
+                    'category': productType
+                }));
+                data = this.safeList(response, 'data', []);
+            } else {
+                paramsMarginMode = this.extend(paramsMarginMode, {
+                    'productType': productType
+                });
+                const response = await this.publicMixGetV2MixMarketContracts(paramsMarginMode);
+                data = this.safeList(response, 'data', []);
+            }
         } else {
             throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' does not support ' + marketType + ' market');
         }
@@ -247406,7 +247495,9 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const useHistoryEndpoint = this.safeBool(params, 'useHistoryEndpoint', false);
         const useHistoryEndpointForPagination = this.safeBool(params, 'useHistoryEndpointForPagination', true);
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
-        const [uta, paramsUTA] = await this.handleUTAAndParams(paramsPaginate, 'fetchOHLCV', false);
+        const market = this.market(symbol);
+        const [utaOption, paramsUTA] = await this.handleUTAAndParams(paramsPaginate, 'fetchOHLCV', false);
+        const uta = utaOption === true || this.isCoinFuturesMarket(market);
         if (uta === true) {
             maxLimitForHistoryEndpoint = 100; // the uta history endpoint rejects a limit above 100
         }
@@ -247417,7 +247508,6 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             });
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsWithUta, limitForPagination);
         }
-        const market = this.market(symbol);
         const request = {
             'symbol': market['id']
         };
@@ -247635,6 +247725,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         if (marketType === 'swap' || marketType === 'future') {
             let productType = undefined;
             [productType, paramsUTA] = this.handleProductTypeAndParams(undefined, paramsUTA);
+            this.checkCoinFuturesProductTypeUta(productType, uta, 'fetchBalance');
             request['productType'] = productType;
             const response = await this.privateMixGetV2MixAccountAccounts(this.extend(request, paramsUTA));
             data = this.safeList(response, 'data', []);
@@ -248397,6 +248488,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const hasStopLoss = stopLoss !== undefined;
         const hasTakeProfit = takeProfit !== undefined;
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'createOrder', false);
+        this.checkCoinFuturesUta(market, uta, 'createOrder');
         const isStockOrUta = isStockSpot || uta === true;
         if (isStockSpot) {
             if (isTriggerOrder || isStopLossOrTakeProfitTrigger || hasStopLoss || hasTakeProfit || isTrailingPercentOrder) {
@@ -248917,6 +249009,14 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'createOrders', false);
+        if (uta !== true) {
+            for(let i = 0; i < orders.length; i++){
+                const orderSymbol = this.safeString(orders[i], 'symbol');
+                if (orderSymbol !== undefined) {
+                    this.checkCoinFuturesUta(this.market(orderSymbol), uta, 'createOrders');
+                }
+            }
+        }
         if (uta === true) {
             return await this.createUtaOrders(orders, paramsUTA);
         }
@@ -249090,6 +249190,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let uta = false;
         [productType, paramsOmitted] = this.handleProductTypeAndParams(market, paramsOmitted);
         [uta, paramsOmitted] = await this.handleUTAAndParams(paramsOmitted, 'editOrder', false);
+        this.checkCoinFuturesUta(market, uta, 'editOrder');
         if (uta === true) {
             if (amount !== undefined) {
                 request['qty'] = this.amountToPrecision(symbol, amount);
@@ -249300,6 +249401,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         }
         let uta = false;
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'cancelOrder', false);
+        this.checkCoinFuturesUta(market, uta, 'cancelOrder');
         const isStockOrUta = isStockSpot || uta === true;
         const isPlanOrder = trigger === true || trailing;
         const isContract = market['swap'] === true || market['future'] === true;
@@ -249489,6 +249591,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'cancelOrders', false);
+        this.checkCoinFuturesUta(market, uta, 'cancelOrders');
         if (uta === true) {
             return await this.cancelUtaOrders(ids, symbol, paramsUTA);
         }
@@ -249590,6 +249693,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         ]);
         let uta = false;
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'cancelAllOrders', false);
+        this.checkCoinFuturesUta(market, uta, 'cancelAllOrders');
         let data = undefined;
         if (uta === true) {
             if (productType === 'SPOT') {
@@ -249716,6 +249820,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             'clientOrderId'
         ]) : params;
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsOmitted, 'fetchOrder', false);
+        this.checkCoinFuturesUta(market, uta, 'fetchOrder');
         if (uta === true) {
             const response = await this.privateUtaGetV3TradeOrderInfo(this.extend(request, paramsUTA));
             return this.parseFetchedOrder(response, market, id);
@@ -249901,6 +250006,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'fetchOpenOrders', false);
         if (symbol !== undefined) {
             market = this.market(symbol);
+            this.checkCoinFuturesUta(market, uta, 'fetchOpenOrders');
             request['symbol'] = market['id'];
             const defaultType = this.safeString2(this.options, 'fetchOpenOrders', 'defaultType', 'spot');
             let marketType = defaultType;
@@ -250366,6 +250472,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let request = {};
         if (symbol !== undefined) {
             market = this.market(symbol);
+            this.checkCoinFuturesUta(market, uta, 'fetchCanceledAndClosedOrders');
             request['symbol'] = market['id'];
         }
         let marketType = undefined;
@@ -250918,11 +251025,13 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             }
         }
         if (marketType !== 'spot') {
+            this.checkCoinFuturesUta(market, uta, 'fetchLedger');
             if (symbol !== undefined) {
                 request['symbol'] = this.safeString(market, 'id');
             }
             let productType = undefined;
             [productType, paramsOmitted] = this.handleProductTypeAndParams(market, paramsOmitted);
+            this.checkCoinFuturesProductTypeUta(productType, uta, 'fetchLedger');
             request['productType'] = productType;
         }
         const payload = this.extend(request, paramsOmitted);
@@ -251301,6 +251410,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkCoinFuturesUta(market, uta, 'fetchMyTrades');
         let request = {};
         [request, paramsUTA] = this.handleUntilOption('endTime', request, paramsUTA);
         if (since !== undefined) {
@@ -251520,6 +251630,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             'symbol': market['id']
         };
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchPosition', false);
+        this.checkCoinFuturesUta(market, uta, 'fetchPosition');
         if (uta === true) {
             request['category'] = productType;
             const response = await this.privateUtaGetV3PositionCurrentPosition(this.extend(request, paramsUTA));
@@ -251649,6 +251760,12 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let position = [];
         let uta = false;
         [uta, paramsPaginate] = await this.handleUTAAndParams(paramsPaginate, 'fetchPositions', false);
+        this.checkCoinFuturesProductTypeUta(productType, uta, 'fetchPositions');
+        if (uta !== true && symbols !== undefined) {
+            for(let i = 0; i < symbols.length; i++){
+                this.checkCoinFuturesUta(this.market(symbols[i]), uta, 'fetchPositions');
+            }
+        }
         if (uta === true) {
             request['category'] = productType;
             const response = await this.privateUtaGetV3PositionCurrentPosition(this.extend(request, paramsPaginate));
@@ -252071,6 +252188,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let paramsProductType = undefined;
         [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         [uta, paramsProductType] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingRateHistory', false);
+        uta = uta === true || this.isCoinFuturesMarket(market);
         if (uta === true) {
             if (limit !== undefined) {
                 request['limit'] = limit;
@@ -252169,6 +252287,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let uta = false;
         let data = [];
         [uta, paramsProductType] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingRate', false);
+        uta = uta === true || this.isCoinFuturesMarket(market);
         if (uta === true) {
             const response = await this.publicUtaGetV3MarketCurrentFundRate(this.extend(request, paramsProductType));
             data = this.safeList(response, 'data', []);
@@ -252258,7 +252377,8 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         }
         const request = {};
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
-        const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingRates', false);
+        const [utaOption, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingRates', false);
+        const uta = utaOption === true || this.isCoinFuturesMarket(market) || symbols === undefined && productType === 'COIN-FUTURES';
         const method = 'publicMixGetV2MixMarketTickers';
         const [methodOption, paramsMethod] = this.handleOptionStringAndParams(paramsUTA, 'fetchFundingRates', 'method', method);
         let data = [];
@@ -252461,6 +252581,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + ' fetchFundingHistory() requires a symbol argument');
         }
         const [uta, paramsUTA] = await this.handleUTAAndParams(params, 'fetchFundingHistory', false);
+        this.checkCoinFuturesUta(this.market(symbol), uta, 'fetchFundingHistory');
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsUTA, 'fetchFundingHistory', 'paginate', false);
         if (paginate) {
             if (uta === true) {
@@ -252612,6 +252733,11 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         }
         const holdSide = this.safeString(params, 'holdSide');
         const market = this.market(symbol);
+        let marginMethod = 'reduceMargin';
+        if (type === 'add') {
+            marginMethod = 'addMargin';
+        }
+        this.checkCoinFutures(market, marginMethod);
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         const request = {
             'symbol': market['id'],
@@ -252714,6 +252840,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkCoinFutures(market, 'fetchLeverage');
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         const request = {
             'symbol': market['id'],
@@ -252802,6 +252929,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         };
         let uta = false;
         [uta, paramsProductType] = await this.handleUTAAndParams(paramsProductType, 'setLeverage', false);
+        this.checkCoinFuturesUta(market, uta, 'setLeverage');
         if (uta === true) {
             if (productType === 'SPOT') {
                 let marginMode = undefined;
@@ -252866,6 +252994,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkCoinFutures(market, 'setMarginMode');
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         const request = {
             'symbol': market['id'],
@@ -252917,6 +253046,8 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         }
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'setPositionMode', false);
+        this.checkCoinFuturesUta(market, uta, 'setPositionMode');
+        this.checkCoinFuturesProductTypeUta(productType, uta, 'setPositionMode');
         if (uta === true) {
             request['holdMode'] = posMode;
             return await this.privateUtaPostV3AccountSetHoldMode(this.extend(request, paramsUTA));
@@ -252966,7 +253097,8 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const request = {
             'symbol': market['id']
         };
-        const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchOpenInterest', false);
+        const [utaOption, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchOpenInterest', false);
+        const uta = utaOption === true || this.isCoinFuturesMarket(market);
         if (uta === true) {
             request['category'] = productType;
         //
@@ -253372,6 +253504,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         }
         const currency = this.currency(code);
         const market = this.market(symbol);
+        this.checkCoinFutures(market, 'borrowIsolatedMargin');
         const request = {
             'coin': currency['id'],
             'borrowAmount': this.currencyToPrecision(code, amount),
@@ -253410,6 +253543,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         }
         const currency = this.currency(code);
         const market = this.market(symbol);
+        this.checkCoinFutures(market, 'repayIsolatedMargin');
         const request = {
             'coin': currency['id'],
             'repayAmount': this.currencyToPrecision(code, amount),
@@ -253693,6 +253827,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkCoinFutures(market, 'fetchIsolatedBorrowRate');
         const request = {
             'symbol': market['id']
         };
@@ -253931,6 +254066,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+            this.checkCoinFutures(market, 'fetchBorrowInterest');
         }
         const request = {};
         let currency = undefined;
@@ -254084,6 +254220,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         };
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'closePosition', false);
+        this.checkCoinFuturesUta(market, uta, 'closePosition');
         if (uta === true) {
             if (side !== undefined) {
                 request['posSide'] = side;
@@ -254152,6 +254289,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const request = {};
         const [productType, paramsProductType] = this.handleProductTypeAndParams(undefined, params);
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'closeAllPositions', false);
+        this.checkCoinFuturesProductTypeUta(productType, uta, 'closeAllPositions');
         if (uta === true) {
             request['category'] = productType;
         //
@@ -254205,6 +254343,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkCoinFutures(market, 'fetchMarginMode');
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         const request = {
             'symbol': market['id'],
@@ -254290,6 +254429,12 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, paramsUntil);
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchPositionsHistory', false);
+        this.checkCoinFuturesProductTypeUta(productType, uta, 'fetchPositionsHistory');
+        if (uta !== true && symbols !== undefined) {
+            for(let i = 0; i < symbols.length; i++){
+                this.checkCoinFuturesUta(this.market(symbols[i]), uta, 'fetchPositionsHistory');
+            }
+        }
         let responseList = [];
         if (uta === true) {
             requestUntil['category'] = productType;
@@ -254663,7 +254808,8 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             'symbol': market['id']
         };
         let data = [];
-        const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingInterval', false);
+        const [utaOption, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingInterval', false);
+        const uta = utaOption === true || this.isCoinFuturesMarket(market);
         if (uta === true) {
             const response = await this.publicUtaGetV3MarketCurrentFundRate(this.extend(request, paramsUTA));
             data = this.safeList(response, 'data', []);
@@ -254723,6 +254869,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkCoinFutures(market, 'fetchLongShortRatioHistory');
         const request = {
             'symbol': market['id']
         };
@@ -282684,7 +282831,8 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('closePosition', params, 'cross');
         const request = {
             'instId': market['id'],
-            'marginMode': marginMode
+            'marginMode': marginMode,
+            'brokerId': this.safeString(this.options, 'brokerId', 'ec6dd3a7dd982d0b')
         };
         if (clientOrderId !== undefined) {
             request['clientOrderId'] = clientOrderId;
@@ -385400,17 +385548,18 @@ class hibachi extends _abstract_hibachi_js__rspack_import_0/* ["default"] */.A {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         const funding = this.safeDict(response, 'fundingRateEstimation', {});
-        const timestamp = this.milliseconds();
+        const timestamp = this.safeInteger(response, 'timestampMs');
         const nextFundingTimestamp = this.safeIntegerProduct(funding, 'nextFundingTimestamp', 1000);
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': undefined,
-            'indexPrice': undefined,
+            'markPrice': this.safeNumber(response, 'markPrice'),
+            'indexPrice': this.safeNumber(response, 'spotPrice'),
             'interestRate': this.parseNumber('0'),
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
@@ -385424,7 +385573,7 @@ class hibachi extends _abstract_hibachi_js__rspack_import_0/* ["default"] */.A {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': '8h'
+            'interval': '1h'
         };
     }
     /**
@@ -390549,7 +390698,7 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (max 500)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */ async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -390567,15 +390716,23 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         const now = this.milliseconds();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        const until = this.safeInteger(paramsPaginate, 'until', now);
-        const timeDelta = this.parseTimeframe(timeframe) * maxLimit * 1000;
+        const until = this.safeInteger(paramsPaginate, 'until');
+        const untilResolved = until !== undefined ? until : now;
+        const duration = this.parseTimeframe(timeframe) * 1000;
+        let toSeconds = this.parseToInt(untilResolved / 1000);
         if (since === undefined) {
-            request['from'] = this.parseToInt((until - timeDelta) / 1000); // convert to seconds
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            request['from'] = this.parseToInt((untilResolved - duration * maxLimit) / 1000);
         } else {
-            request['from'] = this.parseToInt(since / 1000); // convert to seconds
+            request['from'] = this.parseToInt(since / 1000);
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if (until === undefined || limit !== undefined) {
+                const limitValue = limit === undefined ? maxLimit : Math.min(limit, maxLimit);
+                const windowEnd = this.sum(since, duration * limitValue - 1);
+                toSeconds = this.parseToInt(Math.min(untilResolved, windowEnd) / 1000);
+            }
         }
-        request['to'] = this.parseToInt(until / 1000); // convert to seconds
+        request['to'] = toSeconds;
         const paramsOmitted = this.omit(paramsPaginate, 'until');
         const response = await this.publicGetChart(this.extend(request, paramsOmitted));
         //
@@ -407156,7 +407313,6 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             size = _base_Precise_js__rspack_import_3/* .Precise.stringAbs */.Y.stringAbs(size);
         }
         const rawUnrealizedPnl = this.safeString(entry, 'unrealizedPnl');
-        const absRawUnrealizedPnl = _base_Precise_js__rspack_import_3/* .Precise.stringAbs */.Y.stringAbs(rawUnrealizedPnl);
         const marginUsed = this.safeString(entry, 'marginUsed');
         let initialMargin = undefined;
         if (isIsolated) {
@@ -407164,7 +407320,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         } else {
             initialMargin = marginUsed;
         }
-        const percentage = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(absRawUnrealizedPnl, marginUsed), '100');
+        const percentage = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(rawUnrealizedPnl, marginUsed), '100');
         const positionValueString = this.safeString(entry, 'positionValue');
         const markPriceString = _base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(positionValueString, size);
         let marginString = undefined;
@@ -423603,7 +423759,8 @@ class krakenfutures extends _abstract_krakenfutures_js__rspack_import_0/* ["defa
                     },
                     'amount': {
                         'min': undefined,
-                        'max': undefined
+                        // the venue caps the position size, it has no per-order maximum
+                        'max': this.safeNumber(market, 'maxPositionSize')
                     },
                     'price': {
                         'min': undefined,
@@ -445750,6 +445907,9 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
                         'recentTrades': {
                             'cost': 1
                         },
+                        'trades': {
+                            'cost': 1
+                        },
                         // transaction
                         'blockTxs': {
                             'cost': 1
@@ -448676,10 +448836,6 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
             return await this.fetchPaginatedCallCursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next_cursor', 'cursor', undefined, 50);
         }
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index');
-        const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
-        const strAccountIndex = this.numberToString(accountIndex);
-        const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         const request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -448688,7 +448844,11 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 100);
         }
-        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from');
+        const paramsOmitted = this.omit(paramsAccountIndex, [
+            'apiKeyIndex',
+            'api_key_index'
+        ]);
+        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsOmitted, 'fetchMyTrades', 'until', 'from');
         if (until !== undefined) {
             request['from'] = until;
         }
@@ -448697,7 +448857,7 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
             market = this.market(symbol);
             request['market_id'] = market['id'];
         }
-        const response = await this.privateGetTrades(this.extend(request, paramsUntil));
+        const response = await this.publicGetTrades(this.extend(request, paramsUntil));
         //
         //     {
         //         "code": 200,
@@ -513922,18 +514082,29 @@ class kalshi extends _abstract_prediction_kalshi_js__rspack_import_0/* ["default
      */ parsePredictionTrade(trade, market = undefined) {
         const id = this.safeString(trade, 'trade_id');
         const ts = this.parse8601(this.safeString(trade, 'created_time'));
+        const outcomeObj = this.safeOutcome(this.safeString(market, 'outcome'), market);
+        const marketInfo = this.safeDict(outcomeObj, 'info', {});
+        const requestedOutcomeLabel = this.safeStringLower(outcomeObj, 'label', this.safeStringLower(marketInfo, 'outcomeLabel'));
         const priceCents = this.safeNumber2(trade, 'yes_price', 'price');
         let centsPrice = undefined;
         if (priceCents !== undefined) {
             centsPrice = priceCents / 100;
         }
-        const price = this.safeNumber2(trade, 'yes_price_dollars', 'price_dollars', centsPrice);
+        let price = this.safeNumber2(trade, 'yes_price_dollars', 'price_dollars', centsPrice);
+        // every trade carries both legs' prices — report the no price for a NO outcome, the same
+        // way the ticker, the order book and fetchMyTrades quote the NO leg
+        if (requestedOutcomeLabel === 'no') {
+            const noPrice = this.safeNumber(trade, 'no_price_dollars');
+            if (noPrice !== undefined) {
+                price = noPrice;
+            } else if (price !== undefined) {
+                price = this.parseNumber(_base_Precise_js__rspack_import_2/* .Precise.stringSub */.Y.stringSub('1', this.numberToString(price)));
+            }
+        }
         const amountFp = this.safeNumber2(trade, 'count_fp', 'size_fp');
         const amount = this.safeNumber(trade, 'count', amountFp);
-        const rawSide = this.safeStringLower(trade, 'taker_side');
-        const outcomeObj = this.safeOutcome(this.safeString(market, 'outcome'), market);
-        const marketInfo = this.safeDict(outcomeObj, 'info', {});
-        const requestedOutcomeLabel = this.safeStringLower(outcomeObj, 'label', this.safeStringLower(marketInfo, 'outcomeLabel'));
+        // taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+        const rawSide = this.safeStringLower2(trade, 'taker_outcome_side', 'taker_side');
         const outcomeSymbol = this.safeString(outcomeObj, 'outcome');
         const outcomeId = this.safeString2(outcomeObj, 'outcomeId', 'id');
         let side = undefined;
@@ -591002,6 +591173,7 @@ class hollaex extends _hollaex_js__rspack_import_0/* ["default"] */.A {
                 'watchTicker': false,
                 'watchTickers': false,
                 'watchTrades': true,
+                'unWatchTrades': true,
                 'watchTradesForSymbols': false
             },
             'urls': {
@@ -591123,6 +591295,30 @@ class hollaex extends _hollaex_js__rspack_import_0/* ["default"] */.A {
             limitResolved = trades.getLimit(symbolValue, limit);
         }
         return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
+    }
+    /**
+     * @method
+     * @name hollaex#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://apidocs.hollaex.com/#sending-receiving-messages
+     * @see https://apidocs.hollaex.com/#public-events
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */ async unWatchTrades(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const marketId = this.safeString(market, 'id', '');
+        const subMessageHash = 'trade' + ':' + marketId;
+        const subscription = {
+            'topic': 'trades',
+            'symbols': [
+                market['symbol']
+            ]
+        };
+        return await this.unWatchPublic(subMessageHash, subscription, params);
     }
     handleTrades(client, message) {
         //
@@ -591439,6 +591635,51 @@ class hollaex extends _hollaex_js__rspack_import_0/* ["default"] */.A {
         const message = this.extend(request, params);
         return await this.watch(url, messageHash, message, messageHash);
     }
+    /**
+     * @ignore
+     * @method
+     * @name hollaex#unWatchPublic
+     * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+     * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+     * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */ async unWatchPublic(subMessageHash, subscription, params = {}) {
+        const url = this.urls['api']['ws'];
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        const request = {
+            'op': 'unsubscribe',
+            'args': [
+                subMessageHash
+            ]
+        };
+        const unsubscription = this.extend(subscription, {
+            'unsubscribe': true,
+            'subMessageHash': subMessageHash,
+            'messageHash': messageHash
+        });
+        const message = this.extend(request, params);
+        return await this.watch(url, messageHash, message, messageHash, unsubscription);
+    }
+    handleUnSubscription(client, message) {
+        //
+        //     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        //
+        // a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        //
+        //     { "error": "Not subscribed to channel trade:btc-usdt" }
+        //
+        const text = this.safeString2(message, 'message', 'error', '');
+        const parts = text.split(' channel ');
+        const subMessageHash = this.safeString(parts, 1, '');
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        const subscription = this.safeDict(client.subscriptions, messageHash);
+        if (subscription === undefined) {
+            return;
+        }
+        this.cleanUnsubscription(client, subMessageHash, messageHash);
+        this.cleanCache(subscription);
+    }
     async watchPrivate(messageHash, params = {}) {
         this.checkRequiredCredentials();
         let expires = this.safeString(this.options, 'ws-expires', '');
@@ -591578,6 +591819,12 @@ class hollaex extends _hollaex_js__rspack_import_0/* ["default"] */.A {
         const content = this.safeString(message, 'message');
         if (content === 'pong') {
             this.handlePong(client, message);
+            return;
+        }
+        // an unsubscribe is answered in plain text naming the channel, without a request id
+        const text = this.safeString2(message, 'message', 'error', '');
+        if (text.startsWith('Unsubscribed from channel ') || text.startsWith('Not subscribed to channel ')) {
+            this.handleUnSubscription(client, message);
             return;
         }
         const topic = this.safeString(message, 'topic');
@@ -610211,10 +610458,11 @@ class mexc extends _mexc_js__rspack_import_0/* ["default"] */.A {
         }
         for(let i = 0; i < cache.length; i++){
             const delta = this.safeDict(cache, i);
+            // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
             const deltaNonce = this.safeIntegerN(delta, [
                 'r',
                 'version',
-                'fromVersion'
+                'toVersion'
             ]);
             if (deltaNonce === undefined) {
                 continue;
@@ -610360,10 +610608,11 @@ class mexc extends _mexc_js__rspack_import_0/* ["default"] */.A {
     }
     handleBookDelta(orderbook, delta) {
         const existingNonce = this.safeInteger(orderbook, 'nonce');
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
         const deltaNonce = this.safeIntegerN(delta, [
             'r',
             'version',
-            'fromVersion'
+            'toVersion'
         ]);
         if (deltaNonce !== undefined && existingNonce !== undefined && deltaNonce < existingNonce) {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
@@ -620500,7 +620749,7 @@ class p2b extends _p2b_js__rspack_import_0/* ["default"] */.A {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] 1-100, default=100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+     * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async watchOrderBook(symbol, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -620509,14 +620758,15 @@ class p2b extends _p2b_js__rspack_import_0/* ["default"] */.A {
         const market = this.market(symbol);
         const name = 'depth.subscribe';
         const messageHash = 'orderbook::' + market['symbol'];
-        const interval = this.safeString(params, 'interval', '0.001');
+        const [intervalOption, paramsOmitted] = this.handleOptionAndParams(params, 'watchOrderBook', 'interval');
+        const interval = intervalOption === undefined ? '0' : this.numberToString(intervalOption);
         const limitResolved = limit === undefined ? 100 : limit;
         const request = [
             market['id'],
             limitResolved,
             interval
         ];
-        const orderbook = await this.subscribe(name, messageHash, request, params);
+        const orderbook = await this.subscribe(name, messageHash, request, paramsOmitted);
         return orderbook.limit();
     }
     handleOHLCV(client, message) {
@@ -627190,6 +627440,14 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
             if (symbols === undefined) {
                 throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' subscribe() symbols is required');
             }
+            if (!isPrivate) {
+                for(let i = 0; i < symbols.length; i++){
+                    const market = this.market(symbols[i]);
+                    if (!market['spot']) {
+                        throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets');
+                    }
+                }
+            }
             marketIds = this.marketIds(symbols);
         }
         const symbolsSuffix = symbols === undefined ? '' : symbols.join(',');
@@ -627532,6 +627790,10 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
         const messageHashes = [];
         if (symbolsNormalized !== undefined) {
             for(let i = 0; i < symbolsNormalized.length; i++){
+                const market = this.market(symbolsNormalized[i]);
+                if (!market['spot']) {
+                    throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets');
+                }
                 messageHashes.push(name + '::' + symbolsNormalized[i]);
             }
         }
@@ -638281,7 +638543,7 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
                     //        "mc": "SUCCESS",
                     //        "ma": [],
                     //        "result": {
-                    //            "token": "eyJhbqGciOiJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoiYXV0aCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.h3zJlJBQrK2x1HvUxsKivnn6PlSrSDXXXJ7WqHAYSrN2CG5XPTKc4zKnTVoYFbg6fTS0u1fT8wH7wXqcLWXX71vm0YuP8PCvdPAkUIq4-HyzltbPr5uDYd0UByx0FPQtq1exvsQGe7evXQuDXx3SEJXxEqUbq_DNlXPTq_JyScI",
+                    //            "accessToken": "eyJhbqGciOiJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoiYXV0aCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.h3zJlJBQrK2x1HvUxsKivnn6PlSrSDXXXJ7WqHAYSrN2CG5XPTKc4zKnTVoYFbg6fTS0u1fT8wH7wXqcLWXX71vm0YuP8PCvdPAkUIq4-HyzltbPr5uDYd0UByx0FPQtq1exvsQGe7evXQuDXx3SEJXxEqUbq_DNlXPTq_JyScI",
                     //            "refreshToken": "eyJhbGciOiqJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoicmVmcmVzaCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.Fs3YVm5YrEOzzYOSQYETSmt9iwxUHBovh2u73liv1hLUec683WGfktA_s28gMk4NCpZKFeQWFii623FvdfNoteXR0v1yZ2519uNvNndtuZICDdv3BQ4wzW1wIHZa1skxFfqvsDnGdXpjqu9UFSbtHwxprxeYfnxChNk4ssei430"
                     //        }
                     //    }
@@ -639010,14 +639272,14 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         //        "topic": "ticker",
         //        "event": "ticker@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",  // trading pair
+        //            "s": "btc_usdt",   // trading pair
         //            "o": "49000",      // opening price
         //            "c": "50000",      // closing price
         //            "h": "0.1",        // highest price
         //            "l": "0.1",        // lowest price
         //            "a": "0.1",        // volume
         //            "v": "0.1",        // turnover
-        //            "ch": "0.21",      // quote change
+        //            "r": "-0.0136",    // price change rate
         //            "t": 123124124     // timestamp
         //       }
         //    }
@@ -639028,14 +639290,14 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         //        "topic": "agg_ticker",
         //        "event": "agg_ticker@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",          // trading pair
+        //            "s": "btc_usdt",           // trading pair
         //            "o": "49000",              // opening price
         //            "c": "50000",              // closing price
         //            "h": "0.1",                // highest price
         //            "l": "0.1",                // lowest price
         //            "a": "0.1",                // volume
         //            "v": "0.1",                // turnover
-        //            "ch": "0.21",              // quote change
+        //            "r": "-0.0136",            // price change rate
         //            "i": "0.21" ,              // index price
         //            "m": "0.21",               // mark price
         //            "bp": "0.21",              // bid price
@@ -639097,14 +639359,14 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         //        "event": "tickers",
         //        "data": [
         //            {
-        //                "s": "btc_index",  // trading pair
+        //                "s": "btc_usdt",   // trading pair
         //                "o": "49000",      // opening price
         //                "c": "50000",      // closing price
         //                "h": "0.1",        // highest price
         //                "l": "0.1",        // lowest price
         //                "a": "0.1",        // volume
         //                "v": "0.1",        // turnover
-        //                "ch": "0.21",      // quote change
+        //                "r": "-0.0136",    // price change rate
         //                "t": 123124124     // timestamp
         //            }
         //        ]
@@ -639117,14 +639379,14 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         //        "event": "agg_tickers",
         //        "data": [
         //            {
-        //                "s": "btc_index",          // trading pair
+        //                "s": "btc_usdt",           // trading pair
         //                "o": "49000",              // opening price
         //                "c": "50000",              // closing price
         //                "h": "0.1",                // highest price
         //                "l": "0.1",                // lowest price
         //                "a": "0.1",                // volume
         //                "v": "0.1",                // turnover
-        //                "ch": "0.21",              // quote change
+        //                "r": "-0.0136",            // price change rate
         //                "i": "0.21" ,              // index price
         //                "m": "0.21",               // mark price
         //                "bp": "0.21",              // bid price
@@ -639194,14 +639456,14 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         //        "topic": "kline",
         //        "event": "kline@btc_usdt,5m",
         //        "data": {
-        //            "s": "btc_index",      // trading pair
+        //            "s": "btc_usdt",       // trading pair
         //            "o": "49000",          // opening price
         //            "c": "50000",          // closing price
         //            "h": "0.1",            // highest price
         //            "l": "0.1",            // lowest price
         //            "a": "0.1",            // volume
         //            "v": "0.1",            // turnover
-        //            "ch": "0.21",          // quote change
+        //            "i": "5m",             // interval
         //            "t": 123124124         // timestamp
         //        }
         //    }
@@ -639256,7 +639518,7 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         //        "topic": "trade",
         //        "event": "trade@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",  // trading pair
+        //            "s": "btc_usdt",   // trading pair
         //            "p": "50000",      // price
         //            "a": "0.1"         // Quantity
         //            "m": "BID"         // Deal side  BID:Buy ASK:Sell
@@ -674698,7 +674960,7 @@ class xt extends _abstract_xt_js__rspack_import_0/* ["default"] */.A {
         //                 "minStepPrice": "0.0001",
         //                 "minPrice": null,
         //                 "maxPrice": null,
-        //                 "deliveryDate": 1669879634000,
+        //                 "deliveryDate": null,
         //                 "deliveryPrice": null,
         //                 "deliveryCompletion": false,
         //                 "cnDesc": null,
@@ -674830,7 +675092,7 @@ class xt extends _abstract_xt_js__rspack_import_0/* ["default"] */.A {
         //         "minStepPrice": "0.0001",
         //         "minPrice": null,
         //         "maxPrice": null,
-        //         "deliveryDate": 1669879634000,
+        //         "deliveryDate": null,
         //         "deliveryPrice": null,
         //         "deliveryCompletion": false,
         //         "cnDesc": null,

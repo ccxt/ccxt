@@ -8433,6 +8433,7 @@ unsubscribe from the trades channel
 [derive](/exchanges/derive.md#unwatchtrades)
 [dydx](/exchanges/dydx.md#unwatchtrades)
 [gate](/exchanges/gate.md#unwatchtrades)
+[hollaex](/exchanges/hollaex.md#unwatchtrades)
 [htx](/exchanges/htx.md#unwatchtrades)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchtrades)
 [kucoin](/exchanges/kucoin.md#unwatchtrades)

@@ -4287,7 +4287,6 @@ class hyperliquid extends hyperliquid$1["default"] {
             size = Precise["default"].stringAbs(size);
         }
         const rawUnrealizedPnl = this.safeString(entry, 'unrealizedPnl');
-        const absRawUnrealizedPnl = Precise["default"].stringAbs(rawUnrealizedPnl);
         const marginUsed = this.safeString(entry, 'marginUsed');
         let initialMargin = undefined;
         if (isIsolated) {
@@ -4296,7 +4295,7 @@ class hyperliquid extends hyperliquid$1["default"] {
         else {
             initialMargin = marginUsed;
         }
-        const percentage = Precise["default"].stringMul(Precise["default"].stringDiv(absRawUnrealizedPnl, marginUsed), '100');
+        const percentage = Precise["default"].stringMul(Precise["default"].stringDiv(rawUnrealizedPnl, marginUsed), '100');
         const positionValueString = this.safeString(entry, 'positionValue');
         const markPriceString = Precise["default"].stringDiv(positionValueString, size);
         let marginString = undefined;
