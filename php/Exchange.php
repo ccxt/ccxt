@@ -1189,7 +1189,7 @@ class BaseExchange {
 
     public static function ymd($timestamp, $infix = '-', $fullYear = true) {
         $yearFormat = $fullYear ? 'Y' : 'y';
-        return gmdate($yearFormat . $infix . 'm' . $infix . 'd', (int) round($timestamp / 1000));
+        return gmdate($yearFormat . $infix . 'm' . $infix . 'd', (int) floor($timestamp / 1000));
     }
 
     public static function yymmdd($timestamp, $infix = '') {
@@ -1201,7 +1201,7 @@ class BaseExchange {
     }
 
     public static function ymdhms($timestamp, $infix = ' ') {
-        return gmdate('Y-m-d\\' . $infix . 'H:i:s', (int) round($timestamp / 1000));
+        return gmdate('Y-m-d\\' . $infix . 'H:i:s', (int) floor($timestamp / 1000));
     }
     public static function string_to_binary(string $buff): string {
         return mb_convert_encoding($buff, 'UTF-8');
