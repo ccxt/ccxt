@@ -209,7 +209,7 @@ public class Krakenfutures extends KrakenfuturesApi {
             _m12.put("leverage", _m13);
             Map<String, Object> _m14 = new HashMap<String, Object>();
             _m14.put("min", null);
-            _m14.put("max", null);
+            _m14.put("max", this.safeNumber(market, "maxPositionSize", null));
             _m12.put("amount", _m14);
             Map<String, Object> _m15 = new HashMap<String, Object>();
             _m15.put("min", null);

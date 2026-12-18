@@ -324,8 +324,9 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @description retrieves data on all markets for apex
+     * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+     * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
@@ -337,6 +338,7 @@ public class Apex extends ApexApi {
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> contractConfig = this.safeDict(data, "contractConfig", new HashMap<String, Object>());
         List<Object> perpetualContract = this.safeList(contractConfig, "perpetualContract", new ArrayList<Object>());
+        List<Object> stockContract = this.safeList(contractConfig, "stockContract", new ArrayList<Object>());
         // {
         //     "perpetualContract":[
         //         {
@@ -391,7 +393,7 @@ public class Apex extends ApexApi {
         //         }
         //     ]
         // }
-        return this.parseMarkets(perpetualContract);
+        return this.parseMarkets(this.arrayConcat(perpetualContract, stockContract));
     }
 
     public MarketInterface parseMarket(Object market) {

@@ -2918,6 +2918,7 @@ public class Blofin extends BlofinApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("marginMode", marginMode);
+        request.put("brokerId", this.safeString(this.options, "brokerId", "ec6dd3a7dd982d0b"));
         if (((clientOrderId) != null)) {
             (request).put("clientOrderId", clientOrderId);
         }
