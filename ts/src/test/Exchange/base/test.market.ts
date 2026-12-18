@@ -71,7 +71,7 @@ function testMarket (exchange: Exchange, skippedProperties: object, method: stri
         format['cfd'] = false;
     }
     if ('product' in market) {
-        format['product'] = '';
+        format['product'] = 'crypto';
     }
     // define locals
     const spot = market['spot'];
