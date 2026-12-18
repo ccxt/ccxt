@@ -4122,10 +4122,12 @@ export default class bitget extends Exchange {
         const passedSubType = this.safeString (paramsMarketType, 'subType');
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, paramsMarketType);
         const [ stock, paramsStock ] = this.handleOptionBoolAndParams (paramsProductType, 'fetchTickers', 'stock', stockDefault);
-        // only if passedSubType && productType is undefined, then use spot
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsStock, 'fetchTickers', false);
         const isStock = (stock === true);
-        const isCoinFutures = this.isCoinFuturesMarket (market) || ((symbols === undefined) && (productType === 'COIN-FUTURES'));
+        // An inverse defaultSubType alone must not turn a spot request into a contract request.
+        const contractSelector = this.safeStringN (paramsMarketType, [ 'subType', 'defaultSubType', 'productType', 'category' ]);
+        const requestContracts = (type !== 'spot') || (contractSelector !== undefined);
+        const isCoinFutures = this.isCoinFuturesMarket (market) || ((symbols === undefined) && requestContracts && (productType === 'COIN-FUTURES'));
         const isStockOrUta = (isStock || (uta === true) || isCoinFutures);
         let data: Dict[] = [];
         if (isStockOrUta) {

@@ -3432,6 +3432,20 @@
                 ]
             },
             {
+                "description": "spot tickers with inverse as the default contract subtype",
+                "method": "fetchTickers",
+                "url": "https://api.bitget.com/api/v2/spot/market/tickers",
+                "input": [
+                    null,
+                    {
+                        "type": "spot"
+                    }
+                ],
+                "options": {
+                    "defaultSubType": "inverse"
+                }
+            },
+            {
                 "description": "subType inverse",
                 "method": "fetchTickers",
                 "url": "https://api.bitget.com/api/v3/market/tickers?category=COIN-FUTURES",
@@ -3439,6 +3453,17 @@
                     null,
                     {
                         "subType": "inverse"
+                    }
+                ]
+            },
+            {
+                "description": "explicit coin-futures product type without symbols",
+                "method": "fetchTickers",
+                "url": "https://api.bitget.com/api/v3/market/tickers?category=COIN-FUTURES",
+                "input": [
+                    null,
+                    {
+                        "productType": "COIN-FUTURES"
                     }
                 ]
             },
