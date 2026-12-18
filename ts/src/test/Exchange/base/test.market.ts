@@ -66,13 +66,12 @@ function testMarket (exchange: Exchange, skippedProperties: object, method: stri
     if ('quanto' in market) {
         format['quanto'] = false; // whether the market is QUANTO or not
     }
-    // temporary: only test CFD markets where that prop exists (todo: add in type later)
+    // Only validate these optional fields when the exchange supplies them.
     if ('cfd' in market) {
-        format['cfd'] = false; // whether the market is CFD or not
+        format['cfd'] = false;
     }
-    // temporary: only test CFD markets where that prop exists (todo: add in type later)
     if ('product' in market) {
-        format['product'] = ''; // the product type of the market
+        format['product'] = '';
     }
     // define locals
     const spot = market['spot'];
@@ -146,10 +145,10 @@ function testMarket (exchange: Exchange, skippedProperties: object, method: stri
     testSharedMethods.assertInArray (exchange, skippedProperties, method, market, 'subType', validSubTypes);
 
     // check if 'type' is consistent
-    const checkedTypes = [ 'spot', 'swap', 'cfd', 'future', 'option' ]; // todo: cfd
+    const checkedTypes = [ 'spot', 'swap', 'cfd', 'future', 'option' ];
     for (let i = 0; i < checkedTypes.length; i++) {
         const type = checkedTypes[i];
-        if (exchange.safeBool (market, type, false) === true) {
+        if (exchange.safeBool (market, type, false)) {
             assert (type === market['type'], 'market.type (' + market['type'] + ') not equal to "' + type + '"' + logText);
         }
     }
@@ -213,13 +212,13 @@ function testMarket (exchange: Exchange, skippedProperties: object, method: stri
         assert ((market['settle'] === undefined) && (market['settleId'] === undefined), '"settle" must be undefined when "contract" is false' + logText);
     }
 
-    // future, swap and option should be mutually exclusive
-    if (market['future'] === true) {
-        assert ((market['swap'] !== true) && (market['option'] !== true) && (!isIndex) && (!isCfd), 'market swap and option must be false when "future" is true' + logText);
-    } else if (market['swap'] === true) {
-        assert ((future !== true) && (option !== true) && (!isCfd), 'market future and option must be false when "swap" is true' + logText);
-    } else if (market['option'] === true) {
-        assert ((future !== true) && (swap !== true) && (!isCfd), 'market future and swap must be false when "option" is true' + logText);
+    // future, swap, option and cfd should be mutually exclusive
+    if (future) {
+        assert (!swap && !option && !isIndex && !isCfd, 'market swap, option, index and cfd must be false when "future" is true' + logText);
+    } else if (swap) {
+        assert (!future && !option && !isCfd, 'market future, option and cfd must be false when "swap" is true' + logText);
+    } else if (option) {
+        assert (!future && !swap && !isCfd, 'market future, swap and cfd must be false when "option" is true' + logText);
     }
 
     // check specific fields for options & futures
