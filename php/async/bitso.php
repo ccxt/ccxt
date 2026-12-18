@@ -9,8 +9,8 @@ use Exception; // a common import
 use ccxt\async\abstract\bitso as Exchange;
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
-use ccxt\OrderNotFound;
 use ccxt\NotSupported;
+use ccxt\OrderNotFound;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -22,8 +22,8 @@ class bitso extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitso',
             'name' => 'Bitso',
-            'countries' => array( 'MX' ), // Mexico
-            'rateLimit' => 2000, // 30 requests per minute
+            'countries' => array('MX'),
+            'rateLimit' => 2000,
             'version' => 'v3',
             'has' => array(
                 'CORS' => null,
@@ -170,58 +170,142 @@ class bitso extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'available_books' => array( 'cost' => 1 ),
-                        'catalogues' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'order_book' => array( 'cost' => 1 ),
-                        'trades' => array( 'cost' => 1 ),
-                        'ohlc' => array( 'cost' => 1 ),
+                        'available_books' => array(
+                            'cost' => 1,
+                        ),
+                        'catalogues' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'order_book' => array(
+                            'cost' => 1,
+                        ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
+                        'ohlc' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'account_status' => array( 'cost' => 1 ),
-                        'balance' => array( 'cost' => 1 ),
-                        'fees' => array( 'cost' => 1 ),
-                        'fundings' => array( 'cost' => 1 ),
-                        'fundings/{fid}' => array( 'cost' => 1 ),
-                        'funding_destination' => array( 'cost' => 1 ),
-                        'kyc_documents' => array( 'cost' => 1 ),
-                        'ledger' => array( 'cost' => 1 ),
-                        'ledger/trades' => array( 'cost' => 1 ),
-                        'ledger/fees' => array( 'cost' => 1 ),
-                        'ledger/fundings' => array( 'cost' => 1 ),
-                        'ledger/withdrawals' => array( 'cost' => 1 ),
-                        'mx_bank_codes' => array( 'cost' => 1 ),
-                        'open_orders' => array( 'cost' => 1 ),
-                        'order_trades/{oid}' => array( 'cost' => 1 ),
-                        'orders/{oid}' => array( 'cost' => 1 ),
-                        'user_trades' => array( 'cost' => 1 ),
-                        'user_trades/{tid}' => array( 'cost' => 1 ),
-                        'withdrawals/' => array( 'cost' => 1 ),
-                        'withdrawals/{wid}' => array( 'cost' => 1 ),
+                        'account_status' => array(
+                            'cost' => 1,
+                        ),
+                        'balance' => array(
+                            'cost' => 1,
+                        ),
+                        'fees' => array(
+                            'cost' => 1,
+                        ),
+                        'fundings' => array(
+                            'cost' => 1,
+                        ),
+                        'fundings/{fid}' => array(
+                            'cost' => 1,
+                        ),
+                        'funding_destination' => array(
+                            'cost' => 1,
+                        ),
+                        'kyc_documents' => array(
+                            'cost' => 1,
+                        ),
+                        'ledger' => array(
+                            'cost' => 1,
+                        ),
+                        'ledger/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'ledger/fees' => array(
+                            'cost' => 1,
+                        ),
+                        'ledger/fundings' => array(
+                            'cost' => 1,
+                        ),
+                        'ledger/withdrawals' => array(
+                            'cost' => 1,
+                        ),
+                        'mx_bank_codes' => array(
+                            'cost' => 1,
+                        ),
+                        'open_orders' => array(
+                            'cost' => 1,
+                        ),
+                        'order_trades/{oid}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{oid}' => array(
+                            'cost' => 1,
+                        ),
+                        'user_trades' => array(
+                            'cost' => 1,
+                        ),
+                        'user_trades/{tid}' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawals/{wid}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'bitcoin_withdrawal' => array( 'cost' => 1 ),
-                        'debit_card_withdrawal' => array( 'cost' => 1 ),
-                        'ether_withdrawal' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 1 ),
-                        'phone_number' => array( 'cost' => 1 ),
-                        'phone_verification' => array( 'cost' => 1 ),
-                        'phone_withdrawal' => array( 'cost' => 1 ),
-                        'spei_withdrawal' => array( 'cost' => 1 ),
-                        'ripple_withdrawal' => array( 'cost' => 1 ),
-                        'bcash_withdrawal' => array( 'cost' => 1 ),
-                        'litecoin_withdrawal' => array( 'cost' => 1 ),
+                        'bitcoin_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'debit_card_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'ether_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'phone_number' => array(
+                            'cost' => 1,
+                        ),
+                        'phone_verification' => array(
+                            'cost' => 1,
+                        ),
+                        'phone_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'spei_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'ripple_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'bcash_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'litecoin_withdrawal' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{oid}' => array( 'cost' => 1 ),
-                        'orders/all' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{oid}' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/all' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'patch' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'orders/{oid}' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'orders/{oid}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -230,11 +314,11 @@ class bitso extends Exchange {
                     'sandbox' => false,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true, // todo implementation
+                        'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => null,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         // todo: implementation for TIF
                         'timeInForce' => array(
@@ -288,9 +372,9 @@ class bitso extends Exchange {
                 ),
             ),
             'exceptions' => array(
-                '0201' => '\\ccxt\\AuthenticationError', // Invalid Nonce or Invalid Credentials
-                '104' => '\\ccxt\\InvalidNonce', // Cannot perform request - nonce must be higher than 1520307203724237
-                '0304' => '\\ccxt\\BadRequest', // {"success":false,"error":{"code":"0304","message":"The field time_bucket () is either invalid or missing"}}
+                '0201' => '\\ccxt\\AuthenticationError',
+                '104' => '\\ccxt\\InvalidNonce',
+                '0304' => '\\ccxt\\BadRequest',
             ),
         ));
     }
@@ -302,11 +386,11 @@ class bitso extends Exchange {
     private function do_fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch the history of changes, actions done by the user or operations that altered the balance of the user
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         $request = array();
         if ($limit !== null) {
@@ -348,7 +432,7 @@ class bitso extends Exchange {
             'trade' => 'trade',
             'fee' => 'fee',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -432,7 +516,7 @@ class bitso extends Exchange {
             $cost = Precise::string_abs($amount);
             $fee = array(
                 'cost' => $cost,
-                'currency' => $currencyResolved,
+                'currency' => $code,
             );
         }
         $timestamp = $this->parse8601($this->safe_string($item, 'created_at'));
@@ -461,12 +545,12 @@ class bitso extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for bitso
+         * retrieves data on all markets for bitso
          *
          * @see https://docs.bitso.com/bitso-api/docs/list-available-books
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->publicGetAvailableBooks($params));
         //
@@ -507,11 +591,13 @@ class bitso extends Exchange {
         for ($i = 0; $i < count($markets); $i++) {
             $market = $markets[$i];
             $id = $this->safe_string($market, 'book');
-            $parts = explode('_', $id);
+            $parts = explode('_', ($id));
             $baseId = $this->safe_string($parts, 0, '');
             $quoteId = $this->safe_string($parts, 1, '');
-            $base = $this->safe_currency_code(strtoupper($baseId));
-            $quote = $this->safe_currency_code(strtoupper($quoteId));
+            $baseIdUpper = strtoupper($baseId);
+            $quoteIdUpper = strtoupper($quoteId);
+            $base = $this->safe_currency_code($baseIdUpper);
+            $quote = $this->safe_currency_code($quoteIdUpper);
             if (($base === null) || ($quote === null)) {
                 continue;
             }
@@ -535,8 +621,8 @@ class bitso extends Exchange {
                 $volume = $this->safe_number($tier, 'volume');
                 $takerFee = $this->safe_number($tier, 'taker');
                 $makerFee = $this->safe_number($tier, 'maker');
-                $takerFees[] = array( $volume, $takerFee );
-                $makerFees[] = array( $volume, $makerFee );
+                $takerFees[] = array($volume, $takerFee);
+                $makerFees[] = array($volume, $makerFee);
                 if ($j === 0) {
                     $fee['taker'] = $takerFee;
                     $fee['maker'] = $makerFee;
@@ -609,12 +695,12 @@ class bitso extends Exchange {
 
     private function do_fetch_currencies($params = array()) {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          *
          * @see https://docs.bitso.com/bitso-payouts-funding/docs
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         $catalogues = Async\await($this->publicGetCatalogues($params));
         //
@@ -712,7 +798,7 @@ class bitso extends Exchange {
          * @see https://docs.bitso.com/bitso-api/docs/get-account-balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -756,10 +842,10 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/list-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -825,13 +911,13 @@ class bitso extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.bitso.com/bitso-api/docs/ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -868,8 +954,8 @@ class bitso extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -888,14 +974,12 @@ class bitso extends Exchange {
             $request['start'] = $since;
             if ($limit !== null) {
                 $duration = $this->parse_timeframe($timeframe);
-                $request['end'] = $this->sum($since, $duration * $limit * 1000);
+                $request['end'] = ($since + ($duration * $limit * 1000));
             }
-        } else {
-            if ($limit !== null) {
-                $now = $this->milliseconds();
-                $request['end'] = $now;
-                $request['start'] = $now - $this->parse_timeframe($timeframe) * 1000 * $limit;
-            }
+        } elseif ($limit !== null) {
+            $now = $this->milliseconds();
+            $request['end'] = $now;
+            $request['start'] = $now - $this->parse_timeframe($timeframe) * 1000 * $limit;
         }
         $response = Async\await($this->publicGetOhlc($this->extend($request, $params)));
         //
@@ -1007,12 +1091,10 @@ class bitso extends Exchange {
             } else {
                 $takerOrMaker = 'taker';
             }
+        } elseif ($makerSide === 'buy') {
+            $side = 'sell';
         } else {
-            if ($makerSide === 'buy') {
-                $side = 'sell';
-            } else {
-                $side = 'buy';
-            }
+            $side = 'buy';
         }
         $amount = $this->safe_string_2($trade, 'amount', 'major');
         if ($amount !== null) {
@@ -1058,15 +1140,15 @@ class bitso extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.bitso.com/bitso-api/docs/list-trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1086,12 +1168,12 @@ class bitso extends Exchange {
 
     private function do_fetch_trading_fees($params = array()) {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
-         * @see https://docs.bitso.com/bitso-api/docs/list-$fees
+         * @see https://docs.bitso.com/bitso-api/docs/list-fees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1169,11 +1251,11 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/user-trades
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1182,7 +1264,7 @@ class bitso extends Exchange {
         // the don't support fetching trades starting from a date yet
         // use the `marker` extra param for that
         // this is not a typo, the variable name is 'marker' (don't confuse with 'market')
-        $markerInParams = (is_array($params) && array_key_exists('marker' ?? '', $params));
+        $markerInParams = (is_array($params) && array_key_exists('marker', $params));
         // warn the user with an exception if the user wants to filter
         // starting from since timestamp, but does not set the trade id with an extra 'marker' param
         if (($since !== null) && !$markerInParams) {
@@ -1191,13 +1273,13 @@ class bitso extends Exchange {
         // convert it to an integer unconditionally
         $paramsMarker = $params;
         if ($markerInParams) {
-            $paramsMarker = $this->extend($params, array( 'marker' => $this->parse_to_int($params['marker']) ));
+            $paramsMarker = $this->extend($params, array(
+                'marker' => $this->parse_to_int($params['marker']),
+            ));
         }
         $request = array(
             'book' => $market['id'],
-            'limit' => $limit, // default = 25, max = 100
-            // 'sort': 'desc', // default = desc
-            // 'marker': id, // integer id to start from
+            'limit' => $limit,
         );
         $response = Async\await($this->privateGetUserTrades($this->extend($request, $paramsMarker)));
         $payload = $this->safe_list($response, 'payload', array());
@@ -1214,26 +1296,27 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/place-an-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $market['symbol'];
         $request = array(
             'book' => $market['id'],
             'side' => $side,
             'type' => $type,
-            'major' => $this->amount_to_precision($market['symbol'], $amount),
+            'major' => $this->amount_to_precision($precisionSymbol, $amount),
         );
         if ($type === 'limit') {
-            $request['price'] = $this->price_to_precision($market['symbol'], $price);
+            $request['price'] = $this->price_to_precision($precisionSymbol, $price);
         }
         $response = Async\await($this->privatePostOrders($this->extend($request, $params)));
         $payload = $this->safe_dict($response, 'payload', array());
@@ -1254,10 +1337,10 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/cancel-an-order
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1286,16 +1369,16 @@ class bitso extends Exchange {
 
     private function do_cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
         /**
-         * cancel multiple $orders
+         * cancel multiple orders
          *
          * @see https://docs.bitso.com/bitso-api/docs/cancel-an-order
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        if ((gettype($ids) !== 'array' || array_keys($ids) !== array_keys(array_keys($ids)))) {
+        if (!(gettype($ids) === 'array' && array_is_list($ids))) {
             throw new ArgumentsRequired($this->id . ' cancelOrders() ids argument should be an array');
         }
         $market = null;
@@ -1316,8 +1399,12 @@ class bitso extends Exchange {
         $payload = $this->safe_list($response, 'payload', array());
         $orders = array();
         for ($i = 0; $i < count($payload); $i++) {
-            $id = $payload[$i];
-            $orders[] = $this->parse_order($id, $market);
+            $id = $this->safe_string($payload, $i);
+            $orders[] = $this->safe_order(array(
+                'info' => $this->safe_string($payload, $i),
+                'id' => $id,
+                'symbol' => $this->safe_symbol(null, $market, '_'),
+            ), $market);
         }
         return $orders;
     }
@@ -1330,11 +1417,11 @@ class bitso extends Exchange {
         /**
          * cancel all open orders
          *
-         * @see https://docs.bitso.com/bitso-api/docs/cancel-an-$order
+         * @see https://docs.bitso.com/bitso-api/docs/cancel-an-order
          *
          * @param {string} [$symbol] bitso does not support canceling orders for only a specific market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol !== null) {
             throw new NotSupported($this->id . ' cancelAllOrders() deletes all orders for user, it does not support filtering by symbol.');
@@ -1349,15 +1436,19 @@ class bitso extends Exchange {
         $payload = $this->safe_list($response, 'payload', array());
         $canceledOrders = array();
         for ($i = 0; $i < count($payload); $i++) {
-            $order = $this->parse_order($payload[$i]);
-            $canceledOrders[] = $order;
+            $id = $this->safe_string($payload, $i);
+            $canceledOrders[] = $this->safe_order(array(
+                'info' => $this->safe_string($payload, $i),
+                'id' => $id,
+                'symbol' => $this->safe_symbol(null, null, '_'),
+            ));
         }
         return $canceledOrders;
     }
 
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
-            'partial-fill' => 'open', // this is a common substitution in ccxt
+            'partial-fill' => 'open',
             'partially filled' => 'open',
             'queued' => 'open',
             'completed' => 'closed',
@@ -1366,17 +1457,7 @@ class bitso extends Exchange {
     }
 
     public function parse_order(array $order, ?array $market = null): array {
-        //
-        //
-        // canceledOrder
-        // yWTQGxDMZ0VimZgZ
-        //
-        $id = null;
-        if (gettype($order) === 'string') {
-            $id = $order;
-        } else {
-            $id = $this->safe_string($order, 'oid');
-        }
+        $id = $this->safe_string($order, 'oid');
         $side = $this->safe_string($order, 'side');
         $status = $this->parse_order_status($this->safe_string($order, 'status'));
         $marketId = $this->safe_string($order, 'book');
@@ -1422,11 +1503,11 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/list-open-orders
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1435,7 +1516,7 @@ class bitso extends Exchange {
         // the don't support fetching trades starting from a date yet
         // use the `marker` extra param for that
         // this is not a typo, the variable name is 'marker' (don't confuse with 'market')
-        $markerInParams = (is_array($params) && array_key_exists('marker' ?? '', $params));
+        $markerInParams = (is_array($params) && array_key_exists('marker', $params));
         // warn the user with an exception if the user wants to filter
         // starting from since timestamp, but does not set the trade id with an extra 'marker' param
         if (($since !== null) && !$markerInParams) {
@@ -1444,13 +1525,13 @@ class bitso extends Exchange {
         // convert it to an integer unconditionally
         $paramsMarker = $params;
         if ($markerInParams) {
-            $paramsMarker = $this->extend($params, array( 'marker' => $this->parse_to_int($params['marker']) ));
+            $paramsMarker = $this->extend($params, array(
+                'marker' => $this->parse_to_int($params['marker']),
+            ));
         }
         $request = array(
             'book' => $market['id'],
-            'limit' => $limit, // default = 25, max = 100
-            // 'sort': 'desc', // default = desc
-            // 'marker': id, // integer id to start from
+            'limit' => $limit,
         );
         $response = Async\await($this->privateGetOpenOrders($this->extend($request, $paramsMarker)));
         $payload = $this->safe_list($response, 'payload', array());
@@ -1467,10 +1548,10 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/look-up-orders
          *
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} $symbol not used by bitso fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1481,9 +1562,9 @@ class bitso extends Exchange {
         $payload = $this->safe_list($response, 'payload', array());
         $numOrders = count($payload);
         if ($numOrders === 1) {
-            return $this->parse_order($payload[0]);
+            return $this->parse_order($this->safe_dict($payload, 0, array()));
         }
-        throw new OrderNotFound($this->id . ' => The order ' . $id . ' not found.');
+        throw new OrderNotFound($this->id . ': The order ' . $id . ' not found.');
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1496,12 +1577,12 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/list-user-trades
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1525,10 +1606,10 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-payouts-funding/docs/fundings
          *
-         * @param {string} $id deposit $id
-         * @param {string} $code bitso does not support filtering by currency $code and will ignore this argument
+         * @param {string} $id deposit id
+         * @param {string} $code bitso does not support filtering by currency code and will ignore this argument
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transaction-structure transaction structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1575,11 +1656,11 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-payouts-funding/docs/fundings
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1622,10 +1703,10 @@ class bitso extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit $address for a $currency associated with this account
-         * @param {string} $code unified $currency $code
+         * fetch the deposit address for a currency associated with this account
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1638,8 +1719,8 @@ class bitso extends Exchange {
         $payload = $this->safe_dict($response, 'payload', array());
         $address = $this->safe_string($payload, 'account_identifier');
         $tag = null;
-        if (mb_strpos($address, '?dt=') !== false) {
-            $parts = explode('?dt=', $address);
+        if (mb_strpos(($address), '?dt=') !== false) {
+            $parts = explode('?dt=', ($address));
             $address = $this->safe_string($parts, 0);
             $tag = $this->safe_string($parts, 1);
         }
@@ -1653,7 +1734,7 @@ class bitso extends Exchange {
         );
     }
 
-    public function fetch_transaction_fees(?array $codes = null, $params = array()) {
+    public function fetch_transaction_fees(?array $codes = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_transaction_fees(...))($codes, $params);
     }
 
@@ -1664,9 +1745,9 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/list-fees
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1722,7 +1803,7 @@ class bitso extends Exchange {
             $depositFee = $depositFees[$i];
             $currencyId = $this->safe_string($depositFee, 'currency');
             $code = $this->safe_currency_code($currencyId);
-            if (($codes !== null) && !$this->in_array($code, $codes)) {
+            if (($codes !== null) && !in_array($code, $codes, true)) {
                 continue;
             }
             if ($code !== null) {
@@ -1737,11 +1818,11 @@ class bitso extends Exchange {
             }
         }
         $withdrawalFees = $this->safe_dict($payload, 'withdrawal_fees', array());
-        $currencyIds = is_array($withdrawalFees) ? array_keys($withdrawalFees) : array();
+        $currencyIds = (is_array($withdrawalFees) ? array_keys($withdrawalFees) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $code = $this->safe_currency_code($currencyId);
-            if (($codes !== null) && !$this->in_array($code, $codes)) {
+            if (($codes !== null) && !in_array($code, $codes, true)) {
                 continue;
             }
             if ($code !== null) {
@@ -1749,7 +1830,7 @@ class bitso extends Exchange {
                     'deposit' => $this->safe_number($this->safe_dict($result, $code), 'deposit'),
                     'withdraw' => $this->safe_number($withdrawalFees, $currencyId),
                     'info' => array(
-                        'deposit' => $this->safe_value($this->safe_dict($this->safe_dict($result, $code), 'info'), 'deposit'),
+                        'deposit' => $this->safe_dict($this->safe_dict($this->safe_dict($result, $code), 'info'), 'deposit'),
                         'withdraw' => $this->safe_number($withdrawalFees, $currencyId),
                     ),
                 );
@@ -1768,9 +1849,9 @@ class bitso extends Exchange {
          *
          * @see https://docs.bitso.com/bitso-api/docs/list-fees
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1823,7 +1904,7 @@ class bitso extends Exchange {
         return $this->parse_deposit_withdraw_fees($payload, $codes);
     }
 
-    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): mixed {
+    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): array {
         //
         //    {
         //        "fees": [
@@ -1871,7 +1952,7 @@ class bitso extends Exchange {
             $entry = $depositResponse[$i];
             $currencyId = $this->safe_string($entry, 'currency');
             $code = $this->safe_currency_code($currencyId);
-            if (($codes === null) || (($code !== null) && $this->in_array($code, $codes))) {
+            if (($codes === null) || (($code !== null) && in_array($code, $codes, true))) {
                 if ($code !== null) {
                     $result[$code] = array(
                         'deposit' => array(
@@ -1888,18 +1969,34 @@ class bitso extends Exchange {
                 }
             }
         }
-        $withdrawalKeys = is_array($withdrawalResponse) ? array_keys($withdrawalResponse) : array();
+        $withdrawalKeys = (is_array($withdrawalResponse) ? array_keys($withdrawalResponse) : array());
         for ($i = 0; $i < count($withdrawalKeys); $i++) {
             $currencyId = $withdrawalKeys[$i];
             $code = $this->safe_currency_code($currencyId);
-            if (($code !== null) && (($codes === null) || $this->in_array($code, $codes))) {
+            if (($code !== null) && (($codes === null) || in_array($code, $codes, true))) {
                 $withdrawFee = $this->parse_number($withdrawalResponse[$currencyId]);
                 $resultValue = $this->safe_dict($result, $code);
                 if ($resultValue === null) {
-                    $result[$code] = $this->deposit_withdraw_fee(array());
+                    $newInfo = array();
+                    $newInfo[$code] = $this->parse_number($withdrawalResponse[$currencyId]);
+                    $result[$code] = $this->extend($this->deposit_withdraw_fee($newInfo), array(
+                        'withdraw' => array(
+                            'fee' => $withdrawFee,
+                            'percentage' => null,
+                        ),
+                    ));
+                } else {
+                    $infoUpdate = array();
+                    $infoUpdate[$code] = $this->parse_number($withdrawalResponse[$currencyId]);
+                    $withdraw = $this->extend($this->safe_dict($resultValue, 'withdraw', array()), array(
+                        'fee' => $withdrawFee,
+                    ));
+                    $info = $this->extend($this->safe_dict($resultValue, 'info', array()), $infoUpdate);
+                    $result[$code] = $this->extend($resultValue, array(
+                        'withdraw' => $withdraw,
+                        'info' => $info,
+                    ));
                 }
-                $result[$code]['withdraw']['fee'] = $withdrawFee;
-                $result[$code]['info'][$code] = $withdrawFee;
             }
         }
         return $result;
@@ -1912,12 +2009,12 @@ class bitso extends Exchange {
     private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -1934,15 +2031,14 @@ class bitso extends Exchange {
         $currency = $this->currency($code);
         $method = $this->safe_string($methods, $code);
         if ($method === null) {
-            throw new ExchangeError($this->id . ' not valid withdraw coin => ' . $code);
+            throw new ExchangeError($this->id . ' not valid withdraw coin: ' . $code);
         }
         $request = array(
             'amount' => $amount,
             'address' => $address,
             'destination_tag' => $tagWithdrawTag,
         );
-        $classMethod = 'privatePost' . $method . 'Withdrawal';
-        $response = Async\await($this->$classMethod($this->extend($request, $paramsWithdrawTag)));
+        $response = Async\await($this->submit_withdrawal($method, $this->extend($request, $paramsWithdrawTag)));
         //
         //     {
         //         "success": true,
@@ -1963,8 +2059,26 @@ class bitso extends Exchange {
         //     }
         //
         $payload = $this->safe_list($response, 'payload', array());
-        $first = $this->safe_dict($payload, 0);
+        $first = $this->safe_dict($payload, 0, array());
         return $this->parse_transaction($first, $currency);
+    }
+
+    public function submit_withdrawal(string $method, array $request): PromiseInterface {
+        return Async\async(self::do_submit_withdrawal(...))($method, $request);
+    }
+
+    private function do_submit_withdrawal(string $method, array $request) {
+        if ($method === 'Bitcoin') {
+            return Async\await($this->privatePostBitcoinWithdrawal($request));
+        } elseif ($method === 'Ether') {
+            return Async\await($this->privatePostEtherWithdrawal($request));
+        } elseif ($method === 'Ripple') {
+            return Async\await($this->privatePostRippleWithdrawal($request));
+        } elseif ($method === 'Bcash') {
+            return Async\await($this->privatePostBcashWithdrawal($request));
+        } else {
+            return Async\await($this->privatePostLitecoinWithdrawal($request));
+        }
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -2015,6 +2129,8 @@ class bitso extends Exchange {
         $withdrawId = $this->safe_string($transaction, 'wid');
         $networkCode = $this->network_id_to_code($networkId, $this->safe_string($currencyResolved, 'code'));
         $networkCodeUpper = ($networkCode !== null) ? strtoupper($networkCode) : null;
+        $address = ($withdrawalAddress !== null) ? $withdrawalAddress : $receivingAddress;
+        $transactionType = ($withdrawId === null) ? 'deposit' : 'withdrawal';
         return array(
             'id' => $this->safe_string_2($transaction, 'wid', 'fid'),
             'txid' => $this->safe_string($details, 'tx_hash'),
@@ -2022,10 +2138,10 @@ class bitso extends Exchange {
             'datetime' => $datetime,
             'network' => $networkCodeUpper,
             'addressFrom' => $receivingAddress,
-            'address' => ($withdrawalAddress !== null) ? $withdrawalAddress : $receivingAddress,
+            'address' => $address,
             'addressTo' => $withdrawalAddress,
             'amount' => $this->safe_number($transaction, 'amount'),
-            'type' => ($withdrawId === null) ? 'deposit' : 'withdrawal',
+            'type' => $transactionType,
             'currency' => $this->safe_currency_code($currencyId, $currencyResolved),
             'status' => $this->parse_transaction_status($status),
             'updated' => null,
@@ -2063,7 +2179,7 @@ class bitso extends Exchange {
                 $endpoint .= '?' . $this->urlencode($query);
             }
         }
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -2071,7 +2187,7 @@ class bitso extends Exchange {
         if ($api[0] === 'private') {
             $this->check_required_credentials();
             // bitso rejects a nonce that is not higher than the previous one (error 104)
-            $nonce = (string) $this->incrementing_nonce();
+            $nonce = ((string) $this->incrementing_nonce());
             $endpoint = '/api' . $endpoint;
             $request = $nonce . $method . $endpoint;
             if ($method !== 'GET' && $method !== 'DELETE') {
@@ -2085,17 +2201,21 @@ class bitso extends Exchange {
             $auth = $this->apiKey . ':' . $nonce . ':' . $signature;
             $requestHeaders = array(
                 'Authorization' => 'Bitso ' . $auth,
-                // 'Content-Type': 'application/json',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
-        if (is_array($response) && array_key_exists('success' ?? '', $response)) {
+        if ($this->safe_bool($response, 'success') !== null) {
             //
             //     {"success":false,"error":{"code":104,"message":"Cannot perform request - nonce must be higher than 1520307203724237"}}
             //

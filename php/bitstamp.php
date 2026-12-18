@@ -13,7 +13,7 @@ class bitstamp extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitstamp',
             'name' => 'Bitstamp',
-            'countries' => array( 'GB' ),
+            'countries' => array('GB'),
             // 8000 requests per 10 minutes = 8000 / 600 = 13.33333333 requests per second => 1000ms / 13.33333333 = 75ms between requests on average
             'rateLimit' => 75,
             'version' => 'v2',
@@ -153,287 +153,923 @@ class bitstamp extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'ohlc/{pair}/' => array( 'cost' => 1 ),
-                        'order_book/{pair}/' => array( 'cost' => 1 ),
-                        'ticker/' => array( 'cost' => 1 ),
-                        'ticker_hour/{pair}/' => array( 'cost' => 1 ),
-                        'ticker/{pair}/' => array( 'cost' => 1 ),
-                        'transactions/{pair}/' => array( 'cost' => 1 ),
-                        'trading-pairs-info/' => array( 'cost' => 1 ),
-                        'markets/' => array( 'cost' => 1 ),
-                        'currencies/' => array( 'cost' => 1 ),
-                        'eur_usd/' => array( 'cost' => 1 ),
-                        'travel_rule/vasps/' => array( 'cost' => 1 ),
-                        'funding_rate/{market_symbol}/' => array( 'cost' => 1 ),
-                        'funding_rate_history/{pair}/' => array( 'cost' => 1 ),
-                        'derivatives/market_hours/' => array( 'cost' => 1 ),
-                        'derivatives/market_hours/{market_symbol}/' => array( 'cost' => 1 ),
+                        'ohlc/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'order_book/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker_hour/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'transactions/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'trading-pairs-info/' => array(
+                            'cost' => 1,
+                        ),
+                        'markets/' => array(
+                            'cost' => 1,
+                        ),
+                        'currencies/' => array(
+                            'cost' => 1,
+                        ),
+                        'eur_usd/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/vasps/' => array(
+                            'cost' => 1,
+                        ),
+                        'funding_rate/{market_symbol}/' => array(
+                            'cost' => 1,
+                        ),
+                        'funding_rate_history/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/market_hours/' => array(
+                            'cost' => 1,
+                        ),
+                        'derivatives/market_hours/{market_symbol}/' => array(
+                            'cost' => 1,
+                        ),
+                        'margin_tiers/' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'travel_rule/contacts/' => array( 'cost' => 1 ),
-                        'contacts/{contact_uuid}/' => array( 'cost' => 1 ),
-                        'travel_rule/utxo/xpub_registrations/' => array( 'cost' => 1 ),
-                        'travel_rule/utxo/xpub_registrations/{registration_id}/' => array( 'cost' => 1 ),
-                        'travel_rule/address_verification/' => array( 'cost' => 1 ),
-                        'crypto-transactions/deposits/' => array( 'cost' => 1 ),
-                        'earn/subscriptions/' => array( 'cost' => 1 ),
-                        'earn/transactions/' => array( 'cost' => 1 ),
-                        'trade_history/' => array( 'cost' => 1 ),
-                        'trade_history/{pair}' => array( 'cost' => 1 ),
+                        'travel_rule/contacts/' => array(
+                            'cost' => 1,
+                        ),
+                        'contacts/{contact_uuid}/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/utxo/xpub_registrations/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/utxo/xpub_registrations/{registration_id}/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/address_verification/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/contacts/{contact_uuid}/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/satoshi_test/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/' => array(
+                            'cost' => 1,
+                        ),
+                        'crypto-transactions/deposits/' => array(
+                            'cost' => 1,
+                        ),
+                        'earn/subscriptions/' => array(
+                            'cost' => 1,
+                        ),
+                        'earn/transactions/' => array(
+                            'cost' => 1,
+                        ),
+                        'trade_history/' => array(
+                            'cost' => 1,
+                        ),
+                        'trade_history/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'my_markets/' => array(
+                            'cost' => 1,
+                        ),
+                        'open_positions/' => array(
+                            'cost' => 1,
+                        ),
+                        'open_positions/{market_symbol}/' => array(
+                            'cost' => 1,
+                        ),
+                        'position_status/{position_id}/' => array(
+                            'cost' => 1,
+                        ),
+                        'position_history/' => array(
+                            'cost' => 1,
+                        ),
+                        'position_history/{market_symbol}/' => array(
+                            'cost' => 1,
+                        ),
+                        'position_settlement_transactions/' => array(
+                            'cost' => 1,
+                        ),
+                        'position_settlement_transactions/{transaction_id}/' => array(
+                            'cost' => 1,
+                        ),
+                        'margin_info/' => array(
+                            'cost' => 1,
+                        ),
+                        'leverage_settings/' => array(
+                            'cost' => 1,
+                        ),
+                        'collateral_currencies/' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'account_balances/' => array( 'cost' => 1 ),
-                        'account_balances/{currency}/' => array( 'cost' => 1 ),
-                        'balance/' => array( 'cost' => 1 ),
-                        'balance/{pair}/' => array( 'cost' => 1 ),
-                        'bch_withdrawal/' => array( 'cost' => 1 ),
-                        'bch_address/' => array( 'cost' => 1 ),
-                        'user_transactions/' => array( 'cost' => 1 ),
-                        'user_transactions/{pair}/' => array( 'cost' => 1 ),
-                        'crypto-transactions/' => array( 'cost' => 1 ),
-                        'crypto-transactions/deposits/{deposit_id}/reject/' => array( 'cost' => 1 ),
-                        'open_order' => array( 'cost' => 1 ),
-                        'open_orders/all/' => array( 'cost' => 1 ),
-                        'open_orders/{pair}/' => array( 'cost' => 1 ),
-                        'replace_order/' => array( 'cost' => 1 ),
-                        'order_status/' => array( 'cost' => 1 ),
-                        'cancel_order/' => array( 'cost' => 1 ),
-                        'cancel_all_orders/' => array( 'cost' => 1 ),
-                        'cancel_all_orders/{pair}/' => array( 'cost' => 1 ),
-                        'buy/{pair}/' => array( 'cost' => 1 ),
-                        'buy/market/{pair}/' => array( 'cost' => 1 ),
-                        'buy/instant/{pair}/' => array( 'cost' => 1 ),
-                        'sell/{pair}/' => array( 'cost' => 1 ),
-                        'sell/market/{pair}/' => array( 'cost' => 1 ),
-                        'sell/instant/{pair}/' => array( 'cost' => 1 ),
-                        'transfer-to-main/' => array( 'cost' => 1 ),
-                        'transfer-from-main/' => array( 'cost' => 1 ),
-                        'my_trading_pairs/' => array( 'cost' => 1 ),
-                        'fees/trading/' => array( 'cost' => 1 ),
-                        'fees/trading/{market_symbol}' => array( 'cost' => 1 ),
-                        'fees/withdrawal/' => array( 'cost' => 1 ),
-                        'fees/withdrawal/{currency}/' => array( 'cost' => 1 ),
-                        'withdrawal-requests/' => array( 'cost' => 1 ),
-                        'withdrawal/open/' => array( 'cost' => 1 ),
-                        'withdrawal/status/' => array( 'cost' => 1 ),
-                        'withdrawal/cancel/' => array( 'cost' => 1 ),
-                        'liquidation_address/new/' => array( 'cost' => 1 ),
-                        'liquidation_address/info/' => array( 'cost' => 1 ),
-                        'btc_unconfirmed/' => array( 'cost' => 1 ),
-                        'websockets_token/' => array( 'cost' => 1 ),
-                        'revoke_all_api_keys/' => array( 'cost' => 1 ),
-                        'get_max_order_amount/' => array( 'cost' => 1 ),
-                        'order_data/' => array( 'cost' => 1 ),
-                        'account_order_data/' => array( 'cost' => 1 ),
+                        'account_balances/' => array(
+                            'cost' => 1,
+                        ),
+                        'account_balances/{currency}/' => array(
+                            'cost' => 1,
+                        ),
+                        'balance/' => array(
+                            'cost' => 1,
+                        ),
+                        'balance/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'bch_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'bch_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'user_transactions/' => array(
+                            'cost' => 1,
+                        ),
+                        'user_transactions/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'crypto-transactions/' => array(
+                            'cost' => 1,
+                        ),
+                        'crypto-transactions/deposits/{deposit_id}/' => array(
+                            'cost' => 1,
+                        ),
+                        'crypto-transactions/deposits/{deposit_id}/reject/' => array(
+                            'cost' => 1,
+                        ),
+                        'open_order' => array(
+                            'cost' => 1,
+                        ),
+                        'open_orders/' => array(
+                            'cost' => 1,
+                        ),
+                        'open_orders/all/' => array(
+                            'cost' => 1,
+                        ),
+                        'open_orders/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'replace_order/' => array(
+                            'cost' => 1,
+                        ),
+                        'order_status/' => array(
+                            'cost' => 1,
+                        ),
+                        'cancel_order/' => array(
+                            'cost' => 1,
+                        ),
+                        'cancel_all_orders/' => array(
+                            'cost' => 1,
+                        ),
+                        'cancel_all_orders/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'buy/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'buy/market/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'buy/instant/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'sell/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'sell/market/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'sell/instant/{pair}/' => array(
+                            'cost' => 1,
+                        ),
+                        'transfer-to-main/' => array(
+                            'cost' => 1,
+                        ),
+                        'transfer-from-main/' => array(
+                            'cost' => 1,
+                        ),
+                        'my_trading_pairs/' => array(
+                            'cost' => 1,
+                        ),
+                        'fees/trading/' => array(
+                            'cost' => 1,
+                        ),
+                        'fees/trading/{market_symbol}/' => array(
+                            'cost' => 1,
+                        ),
+                        'fees/withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'fees/withdrawal/{currency}/' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawal-requests/' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawal/open/' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawal/status/' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawal/cancel/' => array(
+                            'cost' => 1,
+                        ),
+                        'liquidation_address/new/' => array(
+                            'cost' => 1,
+                        ),
+                        'liquidation_address/info/' => array(
+                            'cost' => 1,
+                        ),
+                        'instant_convert_address/new/' => array(
+                            'cost' => 1,
+                        ),
+                        'instant_convert_address/info/' => array(
+                            'cost' => 1,
+                        ),
+                        'close_position/' => array(
+                            'cost' => 1,
+                        ),
+                        'close_positions/' => array(
+                            'cost' => 1,
+                        ),
+                        'adjust_position_collateral/' => array(
+                            'cost' => 1,
+                        ),
+                        'collateral_change_impact/' => array(
+                            'cost' => 1,
+                        ),
+                        'estimated_order_impact/' => array(
+                            'cost' => 1,
+                        ),
+                        'leverage_settings/' => array(
+                            'cost' => 1,
+                        ),
+                        'btc_unconfirmed/' => array(
+                            'cost' => 1,
+                        ),
+                        'websockets_token/' => array(
+                            'cost' => 1,
+                        ),
+                        'revoke_all_api_keys/' => array(
+                            'cost' => 1,
+                        ),
+                        'get_max_order_amount/' => array(
+                            'cost' => 1,
+                        ),
+                        'order_data/' => array(
+                            'cost' => 1,
+                        ),
+                        'account_order_data/' => array(
+                            'cost' => 1,
+                        ),
+                        // the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        '{currency}_address/' => array(
+                            'cost' => 1,
+                        ),
                         // individual coins
-                        'btc_withdrawal/' => array( 'cost' => 1 ),
-                        'btc_address/' => array( 'cost' => 1 ),
-                        'ripple_withdrawal/' => array( 'cost' => 1 ),
-                        'ripple_address/' => array( 'cost' => 1 ),
-                        'ltc_withdrawal/' => array( 'cost' => 1 ),
-                        'ltc_address/' => array( 'cost' => 1 ),
-                        'eth_withdrawal/' => array( 'cost' => 1 ),
-                        'eth_address/' => array( 'cost' => 1 ),
-                        'xrp_withdrawal/' => array( 'cost' => 1 ),
-                        'xrp_address/' => array( 'cost' => 1 ),
-                        'xlm_withdrawal/' => array( 'cost' => 1 ),
-                        'xlm_address/' => array( 'cost' => 1 ),
-                        'pax_withdrawal/' => array( 'cost' => 1 ),
-                        'pax_address/' => array( 'cost' => 1 ),
-                        'link_withdrawal/' => array( 'cost' => 1 ),
-                        'link_address/' => array( 'cost' => 1 ),
-                        'usdc_withdrawal/' => array( 'cost' => 1 ),
-                        'usdc_address/' => array( 'cost' => 1 ),
-                        'omg_withdrawal/' => array( 'cost' => 1 ),
-                        'omg_address/' => array( 'cost' => 1 ),
-                        'dai_withdrawal/' => array( 'cost' => 1 ),
-                        'dai_address/' => array( 'cost' => 1 ),
-                        'knc_withdrawal/' => array( 'cost' => 1 ),
-                        'knc_address/' => array( 'cost' => 1 ),
-                        'mkr_withdrawal/' => array( 'cost' => 1 ),
-                        'mkr_address/' => array( 'cost' => 1 ),
-                        'zrx_withdrawal/' => array( 'cost' => 1 ),
-                        'zrx_address/' => array( 'cost' => 1 ),
-                        'gusd_withdrawal/' => array( 'cost' => 1 ),
-                        'gusd_address/' => array( 'cost' => 1 ),
-                        'aave_withdrawal/' => array( 'cost' => 1 ),
-                        'aave_address/' => array( 'cost' => 1 ),
-                        'bat_withdrawal/' => array( 'cost' => 1 ),
-                        'bat_address/' => array( 'cost' => 1 ),
-                        'uma_withdrawal/' => array( 'cost' => 1 ),
-                        'uma_address/' => array( 'cost' => 1 ),
-                        'snx_withdrawal/' => array( 'cost' => 1 ),
-                        'snx_address/' => array( 'cost' => 1 ),
-                        'uni_withdrawal/' => array( 'cost' => 1 ),
-                        'uni_address/' => array( 'cost' => 1 ),
-                        'yfi_withdrawal/' => array( 'cost' => 1 ),
-                        'yfi_address/' => array( 'cost' => 1 ),
-                        'audio_withdrawal/' => array( 'cost' => 1 ),
-                        'audio_address/' => array( 'cost' => 1 ),
-                        'crv_withdrawal/' => array( 'cost' => 1 ),
-                        'crv_address/' => array( 'cost' => 1 ),
-                        'algo_withdrawal/' => array( 'cost' => 1 ),
-                        'algo_address/' => array( 'cost' => 1 ),
-                        'comp_withdrawal/' => array( 'cost' => 1 ),
-                        'comp_address/' => array( 'cost' => 1 ),
-                        'grt_withdrawal/' => array( 'cost' => 1 ),
-                        'grt_address/' => array( 'cost' => 1 ),
-                        'usdt_withdrawal/' => array( 'cost' => 1 ),
-                        'usdt_address/' => array( 'cost' => 1 ),
-                        'eurt_withdrawal/' => array( 'cost' => 1 ),
-                        'eurt_address/' => array( 'cost' => 1 ),
-                        'matic_withdrawal/' => array( 'cost' => 1 ),
-                        'matic_address/' => array( 'cost' => 1 ),
-                        'sushi_withdrawal/' => array( 'cost' => 1 ),
-                        'sushi_address/' => array( 'cost' => 1 ),
-                        'chz_withdrawal/' => array( 'cost' => 1 ),
-                        'chz_address/' => array( 'cost' => 1 ),
-                        'enj_withdrawal/' => array( 'cost' => 1 ),
-                        'enj_address/' => array( 'cost' => 1 ),
-                        'alpha_withdrawal/' => array( 'cost' => 1 ),
-                        'alpha_address/' => array( 'cost' => 1 ),
-                        'ftt_withdrawal/' => array( 'cost' => 1 ),
-                        'ftt_address/' => array( 'cost' => 1 ),
-                        'storj_withdrawal/' => array( 'cost' => 1 ),
-                        'storj_address/' => array( 'cost' => 1 ),
-                        'axs_withdrawal/' => array( 'cost' => 1 ),
-                        'axs_address/' => array( 'cost' => 1 ),
-                        'sand_withdrawal/' => array( 'cost' => 1 ),
-                        'sand_address/' => array( 'cost' => 1 ),
-                        'hbar_withdrawal/' => array( 'cost' => 1 ),
-                        'hbar_address/' => array( 'cost' => 1 ),
-                        'rgt_withdrawal/' => array( 'cost' => 1 ),
-                        'rgt_address/' => array( 'cost' => 1 ),
-                        'fet_withdrawal/' => array( 'cost' => 1 ),
-                        'fet_address/' => array( 'cost' => 1 ),
-                        'skl_withdrawal/' => array( 'cost' => 1 ),
-                        'skl_address/' => array( 'cost' => 1 ),
-                        'cel_withdrawal/' => array( 'cost' => 1 ),
-                        'cel_address/' => array( 'cost' => 1 ),
-                        'sxp_withdrawal/' => array( 'cost' => 1 ),
-                        'sxp_address/' => array( 'cost' => 1 ),
-                        'ada_withdrawal/' => array( 'cost' => 1 ),
-                        'ada_address/' => array( 'cost' => 1 ),
-                        'slp_withdrawal/' => array( 'cost' => 1 ),
-                        'slp_address/' => array( 'cost' => 1 ),
-                        'ftm_withdrawal/' => array( 'cost' => 1 ),
-                        'ftm_address/' => array( 'cost' => 1 ),
-                        'perp_withdrawal/' => array( 'cost' => 1 ),
-                        'perp_address/' => array( 'cost' => 1 ),
-                        'dydx_withdrawal/' => array( 'cost' => 1 ),
-                        'dydx_address/' => array( 'cost' => 1 ),
-                        'gala_withdrawal/' => array( 'cost' => 1 ),
-                        'gala_address/' => array( 'cost' => 1 ),
-                        'shib_withdrawal/' => array( 'cost' => 1 ),
-                        'shib_address/' => array( 'cost' => 1 ),
-                        'amp_withdrawal/' => array( 'cost' => 1 ),
-                        'amp_address/' => array( 'cost' => 1 ),
-                        'sgb_withdrawal/' => array( 'cost' => 1 ),
-                        'sgb_address/' => array( 'cost' => 1 ),
-                        'avax_withdrawal/' => array( 'cost' => 1 ),
-                        'avax_address/' => array( 'cost' => 1 ),
-                        'wbtc_withdrawal/' => array( 'cost' => 1 ),
-                        'wbtc_address/' => array( 'cost' => 1 ),
-                        'ctsi_withdrawal/' => array( 'cost' => 1 ),
-                        'ctsi_address/' => array( 'cost' => 1 ),
-                        'cvx_withdrawal/' => array( 'cost' => 1 ),
-                        'cvx_address/' => array( 'cost' => 1 ),
-                        'imx_withdrawal/' => array( 'cost' => 1 ),
-                        'imx_address/' => array( 'cost' => 1 ),
-                        'nexo_withdrawal/' => array( 'cost' => 1 ),
-                        'nexo_address/' => array( 'cost' => 1 ),
-                        'ust_withdrawal/' => array( 'cost' => 1 ),
-                        'ust_address/' => array( 'cost' => 1 ),
-                        'ant_withdrawal/' => array( 'cost' => 1 ),
-                        'ant_address/' => array( 'cost' => 1 ),
-                        'gods_withdrawal/' => array( 'cost' => 1 ),
-                        'gods_address/' => array( 'cost' => 1 ),
-                        'rad_withdrawal/' => array( 'cost' => 1 ),
-                        'rad_address/' => array( 'cost' => 1 ),
-                        'band_withdrawal/' => array( 'cost' => 1 ),
-                        'band_address/' => array( 'cost' => 1 ),
-                        'inj_withdrawal/' => array( 'cost' => 1 ),
-                        'inj_address/' => array( 'cost' => 1 ),
-                        'rly_withdrawal/' => array( 'cost' => 1 ),
-                        'rly_address/' => array( 'cost' => 1 ),
-                        'rndr_withdrawal/' => array( 'cost' => 1 ),
-                        'rndr_address/' => array( 'cost' => 1 ),
-                        'vega_withdrawal/' => array( 'cost' => 1 ),
-                        'vega_address/' => array( 'cost' => 1 ),
-                        '1inch_withdrawal/' => array( 'cost' => 1 ),
-                        '1inch_address/' => array( 'cost' => 1 ),
-                        'ens_withdrawal/' => array( 'cost' => 1 ),
-                        'ens_address/' => array( 'cost' => 1 ),
-                        'mana_withdrawal/' => array( 'cost' => 1 ),
-                        'mana_address/' => array( 'cost' => 1 ),
-                        'lrc_withdrawal/' => array( 'cost' => 1 ),
-                        'lrc_address/' => array( 'cost' => 1 ),
-                        'ape_withdrawal/' => array( 'cost' => 1 ),
-                        'ape_address/' => array( 'cost' => 1 ),
-                        'mpl_withdrawal/' => array( 'cost' => 1 ),
-                        'mpl_address/' => array( 'cost' => 1 ),
-                        'euroc_withdrawal/' => array( 'cost' => 1 ),
-                        'euroc_address/' => array( 'cost' => 1 ),
-                        'sol_withdrawal/' => array( 'cost' => 1 ),
-                        'sol_address/' => array( 'cost' => 1 ),
-                        'dot_withdrawal/' => array( 'cost' => 1 ),
-                        'dot_address/' => array( 'cost' => 1 ),
-                        'near_withdrawal/' => array( 'cost' => 1 ),
-                        'near_address/' => array( 'cost' => 1 ),
-                        'doge_withdrawal/' => array( 'cost' => 1 ),
-                        'doge_address/' => array( 'cost' => 1 ),
-                        'flr_withdrawal/' => array( 'cost' => 1 ),
-                        'flr_address/' => array( 'cost' => 1 ),
-                        'dgld_withdrawal/' => array( 'cost' => 1 ),
-                        'dgld_address/' => array( 'cost' => 1 ),
-                        'ldo_withdrawal/' => array( 'cost' => 1 ),
-                        'ldo_address/' => array( 'cost' => 1 ),
-                        'travel_rule/contacts/' => array( 'cost' => 1 ),
-                        'travel_rule/utxo/xpub_registrations/' => array( 'cost' => 1 ),
-                        'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/' => array( 'cost' => 1 ),
-                        'earn/subscribe/' => array( 'cost' => 1 ),
-                        'earn/subscriptions/setting/' => array( 'cost' => 1 ),
-                        'earn/unsubscribe' => array( 'cost' => 1 ),
-                        'wecan_withdrawal/' => array( 'cost' => 1 ),
-                        'wecan_address/' => array( 'cost' => 1 ),
-                        'trac_withdrawal/' => array( 'cost' => 1 ),
-                        'trac_address/' => array( 'cost' => 1 ),
-                        'eurcv_withdrawal/' => array( 'cost' => 1 ),
-                        'eurcv_address/' => array( 'cost' => 1 ),
-                        'pyusd_withdrawal/' => array( 'cost' => 1 ),
-                        'pyusd_address/' => array( 'cost' => 1 ),
-                        'lmwr_withdrawal/' => array( 'cost' => 1 ),
-                        'lmwr_address/' => array( 'cost' => 1 ),
-                        'pepe_withdrawal/' => array( 'cost' => 1 ),
-                        'pepe_address/' => array( 'cost' => 1 ),
-                        'blur_withdrawal/' => array( 'cost' => 1 ),
-                        'blur_address/' => array( 'cost' => 1 ),
-                        'vext_withdrawal/' => array( 'cost' => 1 ),
-                        'vext_address/' => array( 'cost' => 1 ),
-                        'cspr_withdrawal/' => array( 'cost' => 1 ),
-                        'cspr_address/' => array( 'cost' => 1 ),
-                        'vchf_withdrawal/' => array( 'cost' => 1 ),
-                        'vchf_address/' => array( 'cost' => 1 ),
-                        'veur_withdrawal/' => array( 'cost' => 1 ),
-                        'veur_address/' => array( 'cost' => 1 ),
-                        'truf_withdrawal/' => array( 'cost' => 1 ),
-                        'truf_address/' => array( 'cost' => 1 ),
-                        'wif_withdrawal/' => array( 'cost' => 1 ),
-                        'wif_address/' => array( 'cost' => 1 ),
-                        'smt_withdrawal/' => array( 'cost' => 1 ),
-                        'smt_address/' => array( 'cost' => 1 ),
-                        'sui_withdrawal/' => array( 'cost' => 1 ),
-                        'sui_address/' => array( 'cost' => 1 ),
-                        'jup_withdrawal/' => array( 'cost' => 1 ),
-                        'jup_address/' => array( 'cost' => 1 ),
-                        'ondo_withdrawal/' => array( 'cost' => 1 ),
-                        'ondo_address/' => array( 'cost' => 1 ),
-                        'boba_withdrawal/' => array( 'cost' => 1 ),
-                        'boba_address/' => array( 'cost' => 1 ),
-                        'pyth_withdrawal/' => array( 'cost' => 1 ),
-                        'pyth_address/' => array( 'cost' => 1 ),
+                        'btc_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'btc_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ripple_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ripple_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ltc_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ltc_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'eth_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'eth_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'xrp_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'xrp_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'xlm_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'xlm_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'pax_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'pax_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'link_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'link_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'usdc_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'usdc_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'omg_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'omg_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'dai_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'dai_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'knc_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'knc_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'mkr_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'mkr_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'zrx_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'zrx_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'gusd_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'gusd_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'aave_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'aave_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'bat_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'bat_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'uma_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'uma_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'snx_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'snx_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'uni_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'uni_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'yfi_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'yfi_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'audio_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'audio_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'crv_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'crv_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'algo_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'algo_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'comp_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'comp_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'grt_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'grt_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'usdt_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'usdt_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'eurt_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'eurt_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'matic_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'matic_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'sushi_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'sushi_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'chz_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'chz_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'enj_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'enj_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'alpha_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'alpha_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ftt_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ftt_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'storj_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'storj_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'axs_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'axs_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'sand_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'sand_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'hbar_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'hbar_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'rgt_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'rgt_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'fet_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'fet_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'skl_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'skl_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'cel_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'cel_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'sxp_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'sxp_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ada_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ada_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'slp_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'slp_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ftm_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ftm_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'perp_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'perp_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'dydx_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'dydx_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'gala_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'gala_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'shib_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'shib_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'amp_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'amp_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'sgb_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'sgb_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'avax_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'avax_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'wbtc_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'wbtc_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ctsi_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ctsi_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'cvx_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'cvx_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'imx_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'imx_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'nexo_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'nexo_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ust_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ust_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ant_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ant_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'gods_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'gods_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'rad_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'rad_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'band_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'band_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'inj_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'inj_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'rly_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'rly_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'rndr_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'rndr_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'vega_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'vega_address/' => array(
+                            'cost' => 1,
+                        ),
+                        '1inch_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        '1inch_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ens_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ens_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'mana_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'mana_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'lrc_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'lrc_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ape_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ape_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'mpl_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'mpl_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'euroc_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'euroc_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'sol_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'sol_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'dot_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'dot_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'near_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'near_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'doge_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'doge_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'flr_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'flr_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'dgld_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'dgld_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ldo_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ldo_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/contacts/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/addresses/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/satoshi_test/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/utxo/xpub_registrations/' => array(
+                            'cost' => 1,
+                        ),
+                        'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/' => array(
+                            'cost' => 1,
+                        ),
+                        'earn/subscribe/' => array(
+                            'cost' => 1,
+                        ),
+                        'earn/subscriptions/setting/' => array(
+                            'cost' => 1,
+                        ),
+                        'earn/unsubscribe/' => array(
+                            'cost' => 1,
+                        ),
+                        'wecan_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'wecan_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'trac_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'trac_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'eurcv_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'eurcv_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'pyusd_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'pyusd_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'lmwr_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'lmwr_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'pepe_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'pepe_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'blur_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'blur_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'vext_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'vext_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'cspr_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'cspr_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'vchf_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'vchf_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'veur_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'veur_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'truf_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'truf_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'wif_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'wif_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'smt_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'smt_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'sui_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'sui_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'jup_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'jup_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'ondo_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'ondo_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'boba_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'boba_address/' => array(
+                            'cost' => 1,
+                        ),
+                        'pyth_withdrawal/' => array(
+                            'cost' => 1,
+                        ),
+                        'pyth_address/' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -445,30 +1081,30 @@ class bitstamp extends Exchange {
                     'maker' => $this->parse_number('0.004'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.004') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.003') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('1500000'), $this->parse_number('0.0016') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('50000000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('250000000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('1000000000'), $this->parse_number('0.0003') ),
+                            array($this->parse_number('0'), $this->parse_number('0.004')),
+                            array($this->parse_number('10000'), $this->parse_number('0.003')),
+                            array($this->parse_number('100000'), $this->parse_number('0.002')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('1500000'), $this->parse_number('0.0016')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0012')),
+                            array($this->parse_number('20000000'), $this->parse_number('0.001')),
+                            array($this->parse_number('50000000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('250000000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('1000000000'), $this->parse_number('0.0003')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.003') ),
-                            array( $this->parse_number('10000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.001') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('1500000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0003') ),
-                            array( $this->parse_number('20000000'), $this->parse_number('0.002') ),
-                            array( $this->parse_number('50000000'), $this->parse_number('0.0001') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('250000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('1000000000'), $this->parse_number('0') ),
+                            array($this->parse_number('0'), $this->parse_number('0.003')),
+                            array($this->parse_number('10000'), $this->parse_number('0.002')),
+                            array($this->parse_number('100000'), $this->parse_number('0.001')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('1500000'), $this->parse_number('0.0006')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0003')),
+                            array($this->parse_number('20000000'), $this->parse_number('0.002')),
+                            array($this->parse_number('50000000'), $this->parse_number('0.0001')),
+                            array($this->parse_number('100000000'), $this->parse_number('0')),
+                            array($this->parse_number('250000000'), $this->parse_number('0')),
+                            array($this->parse_number('1000000000'), $this->parse_number('0')),
                         ),
                     ),
                 ),
@@ -531,17 +1167,17 @@ class bitstamp extends Exchange {
                     'Your account is frozen' => '\\ccxt\\PermissionDenied',
                     'Please update your profile with your FATCA information, before using API.' => '\\ccxt\\PermissionDenied',
                     'Order not found.' => '\\ccxt\\OrderNotFound',
-                    "Bitstamp.net is under scheduled maintenance. We'll be back soon." => '\\ccxt\\OnMaintenance', // { "error": "Bitstamp.net is under scheduled maintenance. We'll be back soon." }
-                    'Order could not be placed.' => '\\ccxt\\ExchangeNotAvailable', // Order could not be placed (perhaps due to internal error or trade halt). Please retry placing order.
+                    'Bitstamp.net is under scheduled maintenance. We\'ll be back soon.' => '\\ccxt\\OnMaintenance',
+                    'Order could not be placed.' => '\\ccxt\\ExchangeNotAvailable',
                     'Invalid offset.' => '\\ccxt\\BadRequest',
-                    'Trading is currently unavailable for your account.' => '\\ccxt\\AccountSuspended', // {"status": "error", "reason": {"__all__": ["Trading is currently unavailable for your account."]}, "response_code": "403.004"}
+                    'Trading is currently unavailable for your account.' => '\\ccxt\\AccountSuspended',
                 ),
                 'broad' => array(
-                    'Minimum order size is' => '\\ccxt\\InvalidOrder', // Minimum order size is 5.0 EUR.
+                    'Minimum order size is' => '\\ccxt\\InvalidOrder',
                     'Price is more than' => '\\ccxt\\InvalidOrder',
-                    'Check your account balance for details.' => '\\ccxt\\InsufficientFunds', // You have only 0.00100000 BTC available. Check your account balance for details.
-                    'Ensure this value has at least' => '\\ccxt\\InvalidAddress', // Ensure this value has at least 25 characters (it has 4).
-                    'Ensure that there are no more than' => '\\ccxt\\InvalidOrder', // {"status": "error", "reason": {"amount": ["Ensure that there are no more than 0 decimal places."], "__all__": [""]}}
+                    'Check your account balance for details.' => '\\ccxt\\InsufficientFunds',
+                    'Ensure this value has at least' => '\\ccxt\\InvalidAddress',
+                    'Ensure that there are no more than' => '\\ccxt\\InvalidOrder',
                 ),
             ),
             'features' => array(
@@ -615,7 +1251,7 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetTradingPairsInfo
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->fetch_markets_from_cache($params);
         //
@@ -693,6 +1329,8 @@ class bitstamp extends Exchange {
             }
             $isSpot = ($type === 'spot');
             $settle = ($settleId !== null && $settleId !== '') ? $this->safe_currency_code($settleId) : null;
+            $linear = $isSpot ? null : true;
+            $inverse = $isSpot ? null : false;
             $result[] = array(
                 'id' => $this->safe_string($market, 'market_symbol'),
                 'symbol' => $symbol,
@@ -711,8 +1349,8 @@ class bitstamp extends Exchange {
                 'option' => false,
                 'active' => ($this->safe_string($market, 'trading') === 'Enabled'),
                 'contract' => !$isSpot,
-                'linear' => $isSpot ? null : true,
-                'inverse' => $isSpot ? null : false,
+                'linear' => $linear,
+                'inverse' => $inverse,
                 'contractSize' => null,
                 'expiry' => null,
                 'expiryDatetime' => null,
@@ -760,7 +1398,7 @@ class bitstamp extends Exchange {
         return array(
             'id' => $id,
             'code' => $code,
-            'info' => $originalPayload, // the original payload
+            'info' => $originalPayload,
             'type' => $currencyType,
             'name' => $name,
             'active' => true,
@@ -853,7 +1491,7 @@ class bitstamp extends Exchange {
         return $this->parse_currencies($response);
     }
 
-    public function parse_currencies(mixed $rawCurrencies): array {
+    public function parse_currencies(array $rawCurrencies): array {
         // each market row yields two currencies so the accumulation happens
         // in a local dictionary here instead of a temp key inside this.options
         // because the shared scratch key raced between concurrent
@@ -897,10 +1535,10 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Order-book/operation/GetOrderBook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -986,13 +1624,13 @@ class bitstamp extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://www.bitstamp.net/api/#tag/Tickers/operation/GetMarketTicker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1026,9 +1664,9 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Tickers/operation/GetCurrencyPairTickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1071,15 +1709,8 @@ class bitstamp extends Exchange {
         if ($currencyId !== null) {
             return $currencyId;
         }
-        $transactionOmitted = $this->omit($transaction, array(
-            'fee',
-            'price',
-            'datetime',
-            'type',
-            'status',
-            'id',
-        ));
-        $ids = is_array($transactionOmitted) ? array_keys($transactionOmitted) : array();
+        $transactionOmitted = $this->omit($transaction, array('fee', 'price', 'datetime', 'type', 'status', 'id'));
+        $ids = (is_array($transactionOmitted) ? array_keys($transactionOmitted) : array());
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             if (mb_strpos($id, '_') === false) {
@@ -1092,8 +1723,8 @@ class bitstamp extends Exchange {
         return null;
     }
 
-    public function get_market_from_trade(array $trade): array {
-        $tradeOmitted = $this->omit($trade, array(
+    public function get_market_from_trade(array $trade): ?array {
+        $tradeOmitted = $this->extend(array(), $this->omit($trade, array(
             'fee',
             'price',
             'datetime',
@@ -1101,11 +1732,11 @@ class bitstamp extends Exchange {
             'type',
             'order_id',
             'side',
-        ));
-        $currencyIds = is_array($tradeOmitted) ? array_keys($tradeOmitted) : array();
+        )));
+        $currencyIds = (is_array($tradeOmitted) ? array_keys($tradeOmitted) : array());
         $numCurrencyIds = count($currencyIds);
         if ($numCurrencyIds > 2) {
-            throw new ExchangeError($this->id . ' getMarketFromTrade() too many keys => ' . $this->json($currencyIds) . ' in the trade => ' . $this->json($tradeOmitted));
+            throw new ExchangeError($this->id . ' getMarketFromTrade() too many keys: ' . $this->json($currencyIds) . ' in the trade: ' . $this->json($tradeOmitted));
         }
         if ($numCurrencyIds === 2) {
             $firstCurrencyId = $this->safe_string($currencyIds, 0, '');
@@ -1167,13 +1798,13 @@ class bitstamp extends Exchange {
         $side = null;
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'amount');
-        $type = null;
         $costString = $this->safe_string($trade, 'cost');
         $rawMarketId = null;
         // resolved in the key scan below, falling back to the passed market
         $marketResolved = $market;
         if ($market === null) {
-            $keys = is_array($trade) ? array_keys($trade) : array();
+            $tradeCopy = $this->extend(array(), $trade);
+            $keys = (is_array($tradeCopy) ? array_keys($tradeCopy) : array());
             for ($i = 0; $i < count($keys); $i++) {
                 $currentKey = $keys[$i];
                 if ($currentKey !== 'order_id' && mb_strpos($currentKey, '_') !== false) {
@@ -1184,7 +1815,7 @@ class bitstamp extends Exchange {
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if ($marketResolved === null) {
+        if ($this->safe_string($marketResolved, 'symbol') === null) {
             $marketResolved = $this->get_market_from_trade($trade);
         }
         $feeCostString = $this->safe_string($trade, 'fee');
@@ -1225,7 +1856,8 @@ class bitstamp extends Exchange {
             }
         }
         // if it is a private trade
-        if (is_array($trade) && array_key_exists('id' ?? '', $trade)) {
+        $tradeId = $this->safe_string($trade, 'id');
+        if ($tradeId !== null) {
             if ($amountString !== null) {
                 $isAmountNeg = Precise::string_lt($amountString, '0');
                 if ($isAmountNeg) {
@@ -1262,7 +1894,7 @@ class bitstamp extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $symbol,
             'order' => $this->safe_string($trade, 'order_id'),
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $priceString,
@@ -1274,15 +1906,15 @@ class bitstamp extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.bitstamp.net/api/#tag/Transactions-public/operation/GetTransactions
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1337,16 +1969,16 @@ class bitstamp extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetOHLCData
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1368,9 +2000,9 @@ class bitstamp extends Exchange {
                 if ($untilIsDefined) {
                     // Math.min (start + duration * limit - 1, untilSeconds) on integers
                     $untilSeconds = $this->parse_to_int($until / 1000);
-                    $request['end'] = (($untilSeconds - $start) < $duration * $limit - 1) ? $untilSeconds : $this->sum($start, $duration * $limit - 1);
+                    $request['end'] = (($untilSeconds - $start) < $duration * $limit - 1) ? $untilSeconds : ($start + ($duration * $limit - 1));
                 } else {
-                    $request['end'] = $this->sum($start, $duration * $limit - 1);
+                    $request['end'] = ($start + ($duration * $limit - 1));
                 }
             } elseif ($untilIsDefined) {
                 $untilEnd = $this->parse_to_int($until / 1000);
@@ -1378,24 +2010,22 @@ class bitstamp extends Exchange {
                 $request['start'] = $untilEnd - ($duration * $limit) - 1;
             }
             $request['limit'] = min($limit, 1000); // min 1, max 1000
-        } else {
-            if ($since === null) {
-                $request['limit'] = 1000;
-                if ($untilIsDefined) {
-                    $untilEndDefault = $this->parse_to_int($until / 1000);
-                    $request['start'] = $untilEndDefault - ($duration * 1000) - 1;
-                    $request['end'] = $untilEndDefault;
-                }
-            } else {
-                $startDefault = $this->parse_to_int($since / 1000);
-                $request['start'] = $startDefault;
-                if ($untilIsDefined) {
-                    $request['end'] = $this->parse_to_int($until / 1000);
-                } else {
-                    $request['end'] = $this->sum($startDefault, $duration * 1000 - 1);
-                }
-                $request['limit'] = 1000;
+        } elseif ($since === null) {
+            $request['limit'] = 1000;
+            if ($untilIsDefined) {
+                $untilEndDefault = $this->parse_to_int($until / 1000);
+                $request['start'] = $untilEndDefault - ($duration * 1000) - 1;
+                $request['end'] = $untilEndDefault;
             }
+        } else {
+            $startDefault = $this->parse_to_int($since / 1000);
+            $request['start'] = $startDefault;
+            if ($untilIsDefined) {
+                $request['end'] = $this->parse_to_int($until / 1000);
+            } else {
+                $request['end'] = ($startDefault + ($duration * 1000 - 1));
+            }
+            $request['limit'] = 1000;
         }
         $paramsOmitted = $this->omit($params, 'until');
         $response = $this->publicGetOhlcPair($this->extend($request, $paramsOmitted));
@@ -1446,7 +2076,7 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Account-balances/operation/GetAccountBalances
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1468,13 +2098,13 @@ class bitstamp extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetTradingFeesForCurrency
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1520,11 +2150,14 @@ class bitstamp extends Exchange {
     }
 
     public function parse_trading_fees(array $fees): array {
-        $result = array( 'info' => $fees );
+        $result = array(
+            'info' => $fees,
+        );
         $feesList = $this->to_array($fees);
         for ($i = 0; $i < count($feesList); $i++) {
-            $fee = $this->parse_trading_fee($feesList[$i]);
-            $symbol = $fee['symbol'];
+            $feeRow = $this->safe_dict($feesList, $i, array());
+            $fee = $this->parse_trading_fee($feeRow);
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -1539,7 +2172,7 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetAllTradingFees
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1562,16 +2195,16 @@ class bitstamp extends Exchange {
         return $this->parse_trading_fees($response);
     }
 
-    public function fetch_transaction_fees(?array $codes = null, $params = array()) {
+    public function fetch_transaction_fees(?array $codes = null, $params = array()): array {
         /**
          * @deprecated
          * please use fetchDepositWithdrawFees instead
          *
          * @see https://www.bitstamp.net/api/#tag/Fees
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1590,15 +2223,15 @@ class bitstamp extends Exchange {
         return $this->parse_transaction_fees($response);
     }
 
-    public function parse_transaction_fees(mixed $response, ?array $codes = null): array {
+    public function parse_transaction_fees(array $response, ?array $codes = null): array {
         $result = array();
         $currencies = $this->index_by($response, 'currency');
-        $ids = is_array($currencies) ? array_keys($currencies) : array();
+        $ids = (is_array($currencies) ? array_keys($currencies) : array());
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             $fees = $this->safe_dict($response, $i, array());
             $code = $this->safe_currency_code($id);
-            if (($codes !== null) && !$this->in_array($code, $codes)) {
+            if (($codes !== null) && !in_array($code, $codes, true)) {
                 continue;
             }
             if ($code !== null) {
@@ -1618,9 +2251,9 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetAllWithdrawalFees
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1637,40 +2270,51 @@ class bitstamp extends Exchange {
         //     ]
         //
         $responseByCurrencyId = $this->group_by($response, 'currency');
-        return $this->parse_deposit_withdraw_fees($responseByCurrencyId, $codes);
-    }
-
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
-        $result = $this->deposit_withdraw_fee($fee);
-        $code = $this->safe_string($currency, 'code');
-        $feeEntries = $this->to_array($fee);
-        for ($j = 0; $j < count($feeEntries); $j++) {
-            $networkEntry = $this->safe_dict($feeEntries, $j);
-            $networkCode = $this->network_id_to_code($this->safe_string($networkEntry, 'network'), $code);
-            $withdrawFee = $this->safe_number($networkEntry, 'fee');
-            $result['withdraw'] = array(
-                'fee' => $withdrawFee,
-                'percentage' => null,
-            );
-            if ($networkCode !== null) {
-                $result['networks'][$networkCode] = array(
-                    'withdraw' => array(
+        $keys = (is_array($responseByCurrencyId) ? array_keys($responseByCurrencyId) : array());
+        $depositWithdrawFees = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
+            $currency = $this->safe_currency($currencyId);
+            $code = $this->safe_string($currency, 'code');
+            if (($codes === null) || (in_array($code, $codes, true))) {
+                $feeEntries = $this->safe_list($responseByCurrencyId, $currencyId, array());
+                $feeEntriesLength = count($feeEntries);
+                $networks = array();
+                $withdrawFee = null;
+                for ($j = 0; $j < $feeEntriesLength; $j++) {
+                    $networkEntry = $this->safe_dict($feeEntries, $j);
+                    $networkCode = $this->network_id_to_code($this->safe_string($networkEntry, 'network'), $code);
+                    $withdrawFee = $this->safe_number($networkEntry, 'fee');
+                    if ($networkCode !== null) {
+                        $networks[$networkCode] = array(
+                            'withdraw' => array(
+                                'fee' => $withdrawFee,
+                                'percentage' => null,
+                            ),
+                            'deposit' => array(
+                                'fee' => null,
+                                'percentage' => null,
+                            ),
+                        );
+                    }
+                }
+                $result = $this->deposit_withdraw_fee($feeEntries);
+                if ($feeEntriesLength > 0) {
+                    $result['withdraw'] = array(
                         'fee' => $withdrawFee,
                         'percentage' => null,
-                    ),
-                    'deposit' => array(
-                        'fee' => null,
-                        'percentage' => null,
-                    ),
-                );
+                    );
+                }
+                $result['networks'] = $networks;
+                $depositWithdrawFees[$code] = $result;
             }
         }
-        return $result;
+        return $depositWithdrawFees;
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenInstantBuyOrder
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenMarketBuyOrder
@@ -1679,13 +2323,13 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenMarketSellOrder
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/OpenLimitSellOrder
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1699,52 +2343,52 @@ class bitstamp extends Exchange {
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOrderId' )) : $params;
-        $response = null;
-        $capitalizedSide = $this->capitalize($side);
-        if ($type === 'market') {
-            if ($capitalizedSide === 'Buy') {
-                $response = $this->privatePostBuyMarketPair($this->extend($request, $paramsOmitted));
-            } else {
-                $response = $this->privatePostSellMarketPair($this->extend($request, $paramsOmitted));
-            }
-        } elseif ($type === 'instant') {
-            if ($capitalizedSide === 'Buy') {
-                $response = $this->privatePostBuyInstantPair($this->extend($request, $paramsOmitted));
-            } else {
-                $response = $this->privatePostSellInstantPair($this->extend($request, $paramsOmitted));
-            }
-        } else {
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array('clientOrderId')) : $params;
+        if (($type !== 'market') && ($type !== 'instant')) {
             $request['price'] = $this->price_to_precision($symbol, $price);
-            if ($capitalizedSide === 'Buy') {
-                $response = $this->privatePostBuyPair($this->extend($request, $paramsOmitted));
-            } else {
-                $response = $this->privatePostSellPair($this->extend($request, $paramsOmitted));
-            }
         }
+        $response = $this->submit_order($type, $this->capitalize($side), $this->extend($request, $paramsOmitted));
         $orderResponse = ($response === null) ? array() : $response;
         $order = $this->parse_order($orderResponse, $market);
         $order['type'] = $type;
         return $order;
     }
 
+    public function submit_order(string $type, string $capitalizedSide, array $request): array {
+        if ($type === 'market') {
+            if ($capitalizedSide === 'Buy') {
+                return $this->privatePostBuyMarketPair($request);
+            }
+            return $this->privatePostSellMarketPair($request);
+        } elseif ($type === 'instant') {
+            if ($capitalizedSide === 'Buy') {
+                return $this->privatePostBuyInstantPair($request);
+            }
+            return $this->privatePostSellInstantPair($request);
+        }
+        if ($capitalizedSide === 'Buy') {
+            return $this->privatePostBuyPair($request);
+        }
+        return $this->privatePostSellPair($request);
+    }
+
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         /**
-         * edit a trade $order
+         * edit a trade order
          *
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/ReplaceOrder
          *
-         * @param {string} $id $order $id
-         * @param {string} [$symbol] unified $symbol of the $market to create an $order in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market to create an order in
          * @param {string} [$type] 'market', 'limit' or 'stop_limit'
          * @param {string} [$side] 'buy' or 'sell'
          * @param {float} [$amount] how much of the currency you want to trade in units of the base currency
-         * @param {float} [$price] the $price for the $order, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price for the order, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->triggerPrice] the $price to trigger a stop $order
-         * @param {string} [$params->timeInForce] for crypto trading either 'gtc' or 'ioc' can be used
-         * @param {string} [$params->clientOrderId] a unique identifier for the $order, automatically generated if not sent
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {string} [$params.triggerPrice] the price to trigger a stop order
+         * @param {string} [$params.timeInForce] for crypto trading either 'gtc' or 'ioc' can be used
+         * @param {string} [$params.clientOrderId] a unique identifier for the order, automatically generated if not sent
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1760,7 +2404,7 @@ class bitstamp extends Exchange {
         } else {
             $request['id'] = $id;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOrderId' )) : $params;
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array('clientOrderId')) : $params;
         $response = $this->privatePostReplaceOrder($this->extend($request, $paramsOmitted));
         $order = $this->parse_order($response, $market);
         $order['type'] = $type;
@@ -1773,10 +2417,10 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/CancelOrder
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1804,23 +2448,21 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/CancelAllOrders
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/CancelOrdersForMarket
          *
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = null;
         $request = array();
-        $response = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['pair'] = $market['id'];
-            $response = $this->privatePostCancelAllOrdersPair($this->extend($request, $params));
-        } else {
-            $response = $this->privatePostCancelAllOrders($this->extend($request, $params));
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($symbol !== null) ? $this->privatePostCancelAllOrdersPair($requestParams) : $this->privatePostCancelAllOrders($requestParams);
         //
         //    {
         //        "canceled": [
@@ -1851,18 +2493,18 @@ class bitstamp extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function fetch_order_status(string $id, ?string $symbol = null, $params = array()) {
+    public function fetch_order_status(string $id, ?string $symbol = null, $params = array()): ?string {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $clientOrderId = $this->safe_value_2($params, 'client_order_id', 'clientOrderId');
+        $clientOrderId = $this->safe_string_2($params, 'client_order_id', 'clientOrderId');
         $request = array();
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         } else {
             $request['id'] = $id;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'client_order_id', 'clientOrderId' )) : $params;
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array('client_order_id', 'clientOrderId')) : $params;
         $response = $this->privatePostOrderStatus($this->extend($request, $paramsOmitted));
         return $this->parse_order_status($this->safe_string($response, 'status'));
     }
@@ -1873,10 +2515,10 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/GetOrderStatus
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1885,14 +2527,14 @@ class bitstamp extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $clientOrderId = $this->safe_value_2($params, 'client_order_id', 'clientOrderId');
+        $clientOrderId = $this->safe_string_2($params, 'client_order_id', 'clientOrderId');
         $request = array();
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         } else {
             $request['id'] = $id;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'client_order_id', 'clientOrderId' )) : $params;
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array('client_order_id', 'clientOrderId')) : $params;
         $response = $this->privatePostOrderStatus($this->extend($request, $paramsOmitted));
         //
         //      {
@@ -1922,11 +2564,11 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactions
          * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactionsForMarket
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1940,12 +2582,8 @@ class bitstamp extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = null;
-        if ($symbol !== null) {
-            $response = $this->privatePostUserTransactionsPair($this->extend($request, $params));
-        } else {
-            $response = $this->privatePostUserTransactions($this->extend($request, $params));
-        }
+        $requestParams = $this->extend($request, $params);
+        $response = ($symbol !== null) ? $this->privatePostUserTransactionsPair($requestParams) : $this->privatePostUserTransactions($requestParams);
         $result = $this->filter_by($response, 'type', '2');
         return $this->parse_trades($result, $market, $since, $limit);
     }
@@ -1956,14 +2594,14 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetFundingRateHistory
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding rate
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {string} [$params->subType] "linear" or "inverse"
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {string} [$params.subType] "linear" or "inverse"
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
@@ -1979,7 +2617,7 @@ class bitstamp extends Exchange {
             $request['pair'] = $market['id'];
         }
         if ($since !== null) {
-            $request['since_timestamp'] = (int) round($since / 1000);
+            $request['since_timestamp'] = ((int) round($since / 1000));
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('until_timestamp', $request, $paramsPaginate, 0.001);
         if ($limit !== null) {
@@ -2001,7 +2639,7 @@ class bitstamp extends Exchange {
         return $this->parse_funding_rate_histories($values, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         //
         //     {
         //         "funding_rate": "0.0024",
@@ -2024,11 +2662,11 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactions
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2068,7 +2706,7 @@ class bitstamp extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $transactions = $this->filter_by_array($response, 'type', array( '0', '1' ), false);
+        $transactions = $this->filter_by_array($response, 'type', array('0', '1'), false);
         return $this->parse_transactions($transactions, $currency, $since, $limit);
     }
 
@@ -2078,11 +2716,11 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Withdrawals/operation/GetWithdrawalRequests
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2167,11 +2805,12 @@ class bitstamp extends Exchange {
         $feeCost = $this->safe_string($transaction, 'fee');
         $feeCurrency = null;
         $amount = null;
-        if (is_array($transaction) && array_key_exists('amount' ?? '', $transaction)) {
-            $amount = $this->safe_string($transaction, 'amount');
+        $transactionAmount = $this->safe_string($transaction, 'amount');
+        if ($transactionAmount !== null) {
+            $amount = $transactionAmount;
         } elseif ($currency !== null) {
             $amount = $this->safe_string($transaction, $currency['id']);
-            $feeCurrency = $currency['code'];
+            $feeCurrency = $this->safe_string($currency, 'code');
         } elseif (($code !== null) && ($currencyId !== null)) {
             $amount = $this->safe_string($transaction, $currencyId);
             $feeCurrency = $code;
@@ -2181,13 +2820,14 @@ class bitstamp extends Exchange {
             $amount = Precise::string_abs($amount);
         }
         $status = 'ok';
-        if (is_array($transaction) && array_key_exists('status' ?? '', $transaction)) {
-            $status = $this->parse_transaction_status($this->safe_string($transaction, 'status'));
+        $rawStatus = $this->safe_string($transaction, 'status');
+        if ($rawStatus !== null) {
+            $status = $this->parse_transaction_status($rawStatus);
         }
         $type = null;
-        if (is_array($transaction) && array_key_exists('type' ?? '', $transaction)) {
+        $rawType = $this->safe_string($transaction, 'type');
+        if ($rawType !== null) {
             // from fetchDepositsWithdrawals
-            $rawType = $this->safe_string($transaction, 'type');
             if ($rawType === '0') {
                 $type = 'deposit';
             } elseif ($rawType === '1') {
@@ -2204,7 +2844,8 @@ class bitstamp extends Exchange {
             // dt (destination tag) is embedded into the address field
             $addressParts = explode('?dt=', $addressRaw);
             $address = $this->safe_string($addressParts, 0);
-            if (strlen($addressParts) > 1) {
+            $addressPartsLength = count($addressParts);
+            if ($addressPartsLength > 1) {
                 $tag = $this->safe_string($addressParts, 1);
             }
         }
@@ -2250,11 +2891,11 @@ class bitstamp extends Exchange {
         //   0 (open), 1 (in process), 2 (finished), 3 (canceled) or 4 (failed).
         //
         $statuses = array(
-            '0' => 'pending', // Open
-            '1' => 'pending', // In process
-            '2' => 'ok', // Finished
-            '3' => 'canceled', // Canceled
-            '4' => 'failed', // Failed
+            '0' => 'pending',
+            '1' => 'pending',
+            '2' => 'ok',
+            '3' => 'canceled',
+            '4' => 'failed',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -2369,7 +3010,7 @@ class bitstamp extends Exchange {
             '2' => 'trade',
             '14' => 'transfer',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2403,7 +3044,8 @@ class bitstamp extends Exchange {
         if ($type === 'trade') {
             $parsedTrade = $this->parse_trade($item);
             $market = null;
-            $keys = is_array($item) ? array_keys($item) : array();
+            $itemDict = $this->extend(array(), $item);
+            $keys = (is_array($itemDict) ? array_keys($itemDict) : array());
             for ($i = 0; $i < count($keys); $i++) {
                 $currentKey = $keys[$i];
                 if (mb_strpos($currentKey, '_') !== false) {
@@ -2413,7 +3055,7 @@ class bitstamp extends Exchange {
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if ($market === null) {
+            if ($this->safe_string($market, 'symbol') === null) {
                 $market = $this->get_market_from_trade($item);
             }
             $direction = ($this->safe_string($parsedTrade, 'side') === 'buy') ? 'in' : 'out';
@@ -2438,14 +3080,14 @@ class bitstamp extends Exchange {
             $parsedTransaction = $this->parse_transaction($item, $currency);
             $direction = null;
             $transactionCurrency = $this->safe_string($parsedTransaction, 'currency');
-            $hasTransactionCurrency = !(is_array($item) && array_key_exists('amount' ?? '', $item)) && ($transactionCurrency !== null);
+            $itemAmount = $this->safe_string($item, 'amount');
+            $hasTransactionCurrency = ($itemAmount === null) && ($transactionCurrency !== null);
             $currencyResolved = $currency;
             if ($hasTransactionCurrency) {
                 $currencyResolved = $this->currency($this->safe_string($parsedTransaction, 'currency'));
             }
-            if (is_array($item) && array_key_exists('amount' ?? '', $item)) {
-                $amount = $this->safe_string($item, 'amount');
-                $direction = Precise::string_gt($amount, '0') ? 'in' : 'out';
+            if ($itemAmount !== null) {
+                $direction = Precise::string_gt($itemAmount, '0') ? 'in' : 'out';
             } elseif ($transactionCurrency !== null) {
                 $amount = $this->safe_string($item, $this->safe_string($currencyResolved, 'id'));
                 $direction = Precise::string_gt($amount, '0') ? 'in' : 'out';
@@ -2476,11 +3118,11 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Transactions-private/operation/GetUserTransactions
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2503,9 +3145,9 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Market-info/operation/GetFundingRate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2526,7 +3168,7 @@ class bitstamp extends Exchange {
         return $this->parse_funding_rate($response, $market);
     }
 
-    public function parse_funding_rate(mixed $fundingRate, ?array $market = null): array {
+    public function parse_funding_rate(?array $fundingRate, ?array $market = null): array {
         //
         //     {
         //         "funding_rate": "0.0024",
@@ -2569,11 +3211,11 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/GetAllOpenOrders
          * @see https://www.bitstamp.net/api/#tag/Orders/operation/GetOpenOrdersForMarket
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $market = null;
         if ($this->markets === null) {
@@ -2605,8 +3247,9 @@ class bitstamp extends Exchange {
     public function get_currency_name(string $code): string {
         /**
          * @ignore
-         * @param {string} $code Unified currency $code
-         * @return {string} lowercase version of $code
+         * @method
+         * @param {string} code Unified currency code
+         * @returns {string} lowercase version of code
          */
         return strtolower($code);
     }
@@ -2617,20 +3260,20 @@ class bitstamp extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit $address for a currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://www.bitstamp.net/api/#tag/Deposits/operation/GetCryptoDepositAddress
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->is_fiat($code)) {
             throw new NotSupported($this->id . ' fiat fetchDepositAddress() for ' . $code . ' is not supported!');
         }
         // the per-currency implicit methods (privatePostBtcAddress etc.) all route
         // through request(), called here directly to avoid dynamic dispatch
-        $response = $this->request($this->get_currency_name($code) . '_address/', array( 'private' ), 'POST', $params);
+        $response = $this->request($this->get_currency_name($code) . '_address/', array('private'), 'POST', $params);
         $address = $this->safe_string($response, 'address');
         $tag = $this->safe_string_2($response, 'memo_id', 'destination_tag');
         $this->check_address($address);
@@ -2650,12 +3293,12 @@ class bitstamp extends Exchange {
          * @see https://www.bitstamp.net/api/#tag/Withdrawals/operation/RequestFiatWithdrawal
          * @see https://www.bitstamp.net/api/#tag/Withdrawals/operation/RequestCryptoWithdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         // For fiat withdrawals please provide all required additional parameters in the 'params'
         // Check https://www.bitstamp.net/api/ under 'Open bank withdrawal' for list and description.
@@ -2667,8 +3310,6 @@ class bitstamp extends Exchange {
         $request = array(
             'amount' => $amount,
         );
-        $currency = null;
-        $response = null;
         if (!$this->is_fiat($code)) {
             if ($code === 'XRP') {
                 if ($tagWithdrawTag !== null) {
@@ -2682,29 +3323,30 @@ class bitstamp extends Exchange {
             $request['address'] = $address;
             // the per-currency implicit methods (privatePostBtcWithdrawal etc.) all
             // route through request(), called here directly to avoid dynamic dispatch
-            $response = $this->request($this->get_currency_name($code) . '_withdrawal/', array( 'private' ), 'POST', $this->extend($request, $paramsWithdrawTag));
+            $response = $this->request($this->get_currency_name($code) . '_withdrawal/', array('private'), 'POST', $this->extend($request, $paramsWithdrawTag));
+            return $this->parse_transaction($this->extend(array(), $response));
         } else {
             $currency = $this->currency($code);
             $request['iban'] = $address;
             $request['account_currency'] = $currency['id'];
             $response = $this->privatePostWithdrawalOpen($this->extend($request, $paramsWithdrawTag));
+            return $this->parse_transaction($this->extend(array(), $response), $currency);
         }
-        return $this->parse_transaction($response, $currency);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://www.bitstamp.net/api/#tag/Sub-account/operation/TransferFromMainToSub
          * @see https://www.bitstamp.net/api/#tag/Sub-account/operation/TransferFromSubToMain
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount amount to $transfer
-         * @param {string} $fromAccount account to $transfer from
-         * @param {string} $toAccount account to $transfer to
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
+         * @param {string} $fromAccount account to transfer from
+         * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2714,16 +3356,15 @@ class bitstamp extends Exchange {
             'amount' => $this->parse_to_numeric($this->currency_to_precision($code, $amount)),
             'currency' => $this->safe_string_upper($currency, 'id'),
         );
-        $response = null;
         if ($fromAccount === 'main') {
             $request['subAccount'] = $toAccount;
-            $response = $this->privatePostTransferFromMain($this->extend($request, $params));
         } elseif ($toAccount === 'main') {
             $request['subAccount'] = $fromAccount;
-            $response = $this->privatePostTransferToMain($this->extend($request, $params));
         } else {
             throw new BadRequest($this->id . ' transfer() only supports from or to main');
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($fromAccount === 'main') ? $this->privatePostTransferFromMain($requestParams) : $this->privatePostTransferToMain($requestParams);
         //
         //    { status: 'ok' }
         //
@@ -2782,7 +3423,9 @@ class bitstamp extends Exchange {
         // an empty POST triggers an API0020 error, so empty requests send a dummy object
         // https://github.com/ccxt/ccxt/issues/6846
         $queryString = $this->urlencode($query);
-        $postBody = $this->urlencode(array( 'foo' => 'bar' ));
+        $postBody = $this->urlencode(array(
+            'foo' => 'bar',
+        ));
         if ($queryString !== '') {
             $postBody = $queryString;
         }
@@ -2799,7 +3442,7 @@ class bitstamp extends Exchange {
             $this->check_required_credentials();
             $xAuth = 'BITSTAMP ' . $this->apiKey;
             $xAuthNonce = $this->uuid();
-            $xAuthTimestamp = (string) $this->milliseconds();
+            $xAuthTimestamp = ((string) $this->milliseconds());
             $xAuthVersion = 'v2';
             $contentType = '';
             $privateHeaders = array(
@@ -2821,10 +3464,15 @@ class bitstamp extends Exchange {
             $privateHeaders['X-Auth-Signature'] = $signature;
         }
         $requestHeaders = ($apiName === 'public') ? null : $privateHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -2834,31 +3482,27 @@ class bitstamp extends Exchange {
         //     reuse of a nonce gives: { status: 'error', reason: 'Invalid nonce', code: 'API0004' }
         //
         $status = $this->safe_string($response, 'status');
-        $error = $this->safe_value($response, 'error');
-        if (($status === 'error') || ($error !== null)) {
+        $errorDict = $this->safe_dict($response, 'error');
+        $errorMessage = $this->safe_string($response, 'error');
+        if (($status === 'error') || ($errorDict !== null) || ($errorMessage !== null)) {
+            $reasonDict = $this->safe_dict($response, 'reason');
+            $reasonMessage = $this->safe_string($response, 'reason');
             $errors = array();
-            if (gettype($error) === 'string') {
-                $errors[] = $error;
-            } elseif ($error !== null) {
-                $keys = is_array($error) ? array_keys($error) : array();
-                for ($i = 0; $i < count($keys); $i++) {
-                    $key = $keys[$i];
-                    $value = $this->safe_value($error, $key);
-                    if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
-                        $errors = $this->array_concat($errors, $value);
-                    } else {
-                        $errors[] = $value;
-                    }
+            if ($errorDict !== null) {
+                $messages = $this->parse_error_messages($errorDict, array());
+                for ($i = 0; $i < count($messages); $i++) {
+                    $errors[] = $messages[$i];
                 }
+            } elseif ($errorMessage !== null) {
+                $errors[] = $errorMessage;
             }
-            $reasonInner = $this->safe_value($response, 'reason', array());
-            if (gettype($reasonInner) === 'string') {
-                $errors[] = $reasonInner;
-            } else {
-                $all = $this->safe_list($reasonInner, '__all__', array());
-                for ($i = 0; $i < count($all); $i++) {
-                    $errors[] = $all[$i];
+            if ($reasonDict !== null) {
+                $reasons = $this->safe_list($reasonDict, '__all__', array());
+                for ($i = 0; $i < count($reasons); $i++) {
+                    $errors[] = $reasons[$i];
                 }
+            } elseif ($reasonMessage !== null) {
+                $errors[] = $reasonMessage;
             }
             $codeError = $this->safe_string($response, 'code');
             if ($codeError === 'API0005') {
@@ -2873,5 +3517,33 @@ class bitstamp extends Exchange {
             throw new ExchangeError($feedback);
         }
         return null;
+    }
+
+    public function parse_error_messages(mixed $error, mixed $reasonInner): array {
+        $errors = array();
+        if (is_string($error)) {
+            $errors[] = $error;
+        } elseif ($error !== null) {
+            $errorDict = $this->extend(array(), $error);
+            $keys = (is_array($errorDict) ? array_keys($errorDict) : array());
+            for ($i = 0; $i < count($keys); $i++) {
+                $key = $keys[$i];
+                $values = $this->safe_list($errorDict, $key);
+                if ($values !== null) {
+                    $errors = array_merge($errors, $values);
+                } else {
+                    $errors[] = $errorDict[$key];
+                }
+            }
+        }
+        if (is_string($reasonInner)) {
+            $errors[] = $reasonInner;
+        } else {
+            $all = $this->safe_list($reasonInner, '__all__', array());
+            for ($i = 0; $i < count($all); $i++) {
+                $errors[] = $all[$i];
+            }
+        }
+        return $errors;
     }
 }

@@ -1,16 +1,15 @@
-using Newtonsoft.Json;
 using ccxt;
 namespace ccxt.pro;
 
 public abstract class BaseCache : SlimConcurrentList<object>
 {
-    public abstract Int64? getLimit(object symbol, object limit);
+    public abstract Int64? getLimit(object symbol, Int64? limit);
 
     public abstract void append(object item);
 
     // typed entry points for receivers only known as object; a null or non-cache receiver
     // throws NullReferenceException, as the reflective callDynamically lookup did
-    public static Int64? getLimitOf(object cache, object symbol, object limit)
+    public static Int64? getLimitOf(object cache, object symbol, Int64? limit)
     {
         if (cache is BaseCache typed)
         {
@@ -269,14 +268,13 @@ public class ArrayCache : BaseCache
     // Int64? (not object/int): the generated `limitVar` shadows receive this through
     // callDynamically and are declared Int64? -- every path must hand back an Int64 box or null,
     // and ToInt64Arg normalises the incoming object without turning a null limit into 0.
-    public override Int64? getLimit(object symbol2, object limit2)
+    public override Int64? getLimit(object symbol2, Int64? limit2)
     {
         return _getLimit(symbol2, limit2);
     }
 
-    private Int64? _getLimit(object symbol2, object limit2)
+    private Int64? _getLimit(object symbol2, Int64? limit2)
     {
-        // var limit = (int)limit2;
         int? newUpdatesValue = null;
 
         if (symbol2 == null)
@@ -299,11 +297,11 @@ public class ArrayCache : BaseCache
 
         if (newUpdatesValue == null)
         {
-            return ccxt.BaseExchange.ToInt64Arg(limit2);
+            return limit2;
         }
         else if (limit2 != null)
         {
-            return Math.Min(Convert.ToInt32(newUpdatesValue), Convert.ToInt32(limit2));
+            return Math.Min((Int64)newUpdatesValue.Value, limit2.Value);
         }
         else
         {
@@ -347,11 +345,6 @@ public class ArrayCache : BaseCache
         this.publishCounts();
     }
 
-    public string SerializeToJson()
-    {
-        // serialize the publication, not the live list the owner is appending to
-        return JsonConvert.SerializeObject(this.Published);
-    }
 }
 
 
@@ -385,22 +378,19 @@ public class ArrayCacheByTimestamp : BaseCache
 
     // Int64? for the same reason as ArrayCache.getLimit: callDynamically feeds the generated
     // Int64? `limitVar` shadows, so every path hands back an Int64 box or null.
-    public override Int64? getLimit(object symbol, object limit2)
+    public override Int64? getLimit(object symbol, Int64? limit2)
     {
         return _getLimit(symbol, limit2);
     }
 
-    private Int64? _getLimit(object symbol, object limit2)
+    private Int64? _getLimit(object symbol, Int64? limit2)
     {
         this.publishConsumeAll(this.seqAll);
         if (limit2 == null)
         {
             return this.allView.count;
         }
-        // the caller's `limit` is a boxed core argument, now narrowed to Int64 -- an
-        // unbox-cast binds by exact type and throws InvalidCastException on Int64.
-        var limit = Convert.ToInt32(limit2);
-        return Math.Min(this.allView.count, limit);
+        return Math.Min((Int64)this.allView.count, limit2.Value);
     }
 
     public override void append(object item)
@@ -696,5 +686,152 @@ public class ArrayCacheBySymbolBySide : ArrayCache
         this.publishItems();
         this.publishCounts();
     }
+}
+
+public class ArrayCache<T> : SlimConcurrentList<T>
+{
+    public int? maxSize;
+    private readonly struct Window
+    {
+        public readonly int count;
+        public readonly long seq;
+        public Window(int count, long seq)
+        {
+            this.count = count;
+            this.seq = seq;
+        }
+    }
+    private Dictionary<string, long> consumedSeq = new Dictionary<string, long>();
+    private long consumedAllSeq;
+    private Dictionary<string, long> honouredSeq = new Dictionary<string, long>();
+    private long honouredAllSeq;
+    private Dictionary<string, long> seqBySymbol = new Dictionary<string, long>();
+    private long seqAll;
+    private Dictionary<string, Window> countsView = new Dictionary<string, Window>();
+    private Window allView = new Window(0, 0);
+    private Dictionary<string, int> newUpdatesBySymbol = new Dictionary<string, int>();
+    private int allNewUpdates;
+
+    public ArrayCache(object maxCapacity = null) : base()
+    {
+        this.maxSize = (maxCapacity == null) ? null : Convert.ToInt32(maxCapacity);
+    }
+
+    private bool isBounded
+    {
+        get { return (this.maxSize != null) && (this.maxSize != 0); }
+    }
+
+    private void publishConsume(string symbol, long seq)
+    {
+        var next = new Dictionary<string, long>(this.consumedSeq);
+        next[symbol] = seq;
+        this.consumedSeq = next;
+    }
+
+    private bool shouldResetSymbol(string symbol)
+    {
+        if (!this.consumedSeq.TryGetValue(symbol, out long wanted))
+            return false;
+        this.honouredSeq.TryGetValue(symbol, out long honoured);
+        if (wanted <= honoured)
+            return false;
+        this.honouredSeq[symbol] = wanted;
+        return true;
+    }
+
+    private bool shouldResetAll()
+    {
+        if (this.consumedAllSeq <= this.honouredAllSeq)
+            return false;
+        this.honouredAllSeq = this.consumedAllSeq;
+        return true;
+    }
+
+    private void bumpSeq(string symbol)
+    {
+        this.seqBySymbol.TryGetValue(symbol, out long next);
+        this.seqBySymbol[symbol] = next + 1;
+        this.seqAll += 1;
+    }
+
+    private void publishCounts()
+    {
+        var view = new Dictionary<string, Window>(this.newUpdatesBySymbol.Count);
+        foreach (var pair in this.newUpdatesBySymbol)
+        {
+            this.seqBySymbol.TryGetValue(pair.Key, out long seq);
+            view[pair.Key] = new Window(pair.Value, seq);
+        }
+        this.countsView = view;
+        this.allView = new Window(this.allNewUpdates, this.seqAll);
+    }
+
+    public void clear()
+    {
+        this.Clear();
+        this.newUpdatesBySymbol.Clear();
+        this.allNewUpdates = 0;
+        this.Publish();
+        this.publishCounts();
+    }
+
+    public Int64? getLimit(object symbol2, Int64? limit2)
+    {
+        int? newUpdatesValue = null;
+        if (symbol2 == null)
+        {
+            var all = this.allView;
+            newUpdatesValue = all.count;
+            this.consumedAllSeq = all.seq;
+        }
+        else
+        {
+            var symbol = symbol2.ToString();
+            if (this.countsView.TryGetValue(symbol, out Window window))
+            {
+                newUpdatesValue = window.count;
+            }
+            this.publishConsume(symbol, window.seq);
+        }
+        if (newUpdatesValue == null)
+            return limit2;
+        if (limit2 != null)
+            return Math.Min((Int64)newUpdatesValue.Value, limit2.Value);
+        return newUpdatesValue;
+    }
+
+    public void append(T item)
+    {
+        while (this.isBounded && (this.Count >= this.maxSize))
+        {
+            this.RemoveAt(0);
+        }
+        this.Add(item);
+        if (this.shouldResetAll())
+        {
+            this.allNewUpdates = 0;
+        }
+        var itemSymbol = Exchange.SafeString(item, "symbol");
+        if (itemSymbol != null)
+        {
+            if (this.shouldResetSymbol(itemSymbol))
+            {
+                this.newUpdatesBySymbol[itemSymbol] = 0;
+            }
+            int previousUpdates = 0;
+            this.newUpdatesBySymbol.TryGetValue(itemSymbol, out previousUpdates);
+            this.newUpdatesBySymbol[itemSymbol] = previousUpdates + 1;
+            this.bumpSeq(itemSymbol);
+        }
+        else
+        {
+            this.seqAll += 1;
+        }
+        this.allNewUpdates = this.allNewUpdates + 1;
+        this.Publish();
+        this.publishCounts();
+    }
+
 }
 // }

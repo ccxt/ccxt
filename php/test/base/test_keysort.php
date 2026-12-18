@@ -29,7 +29,7 @@ function test_keysort() {
         'c' => 3,
     );
     $result1 = $exchange->keysort($unsorted_dict_1);
-    assert_deep_equal($exchange, null, 'testKeysort', is_array($result1) ? array_keys($result1) : array(), is_array($expected_sorted_1) ? array_keys($expected_sorted_1) : array());
+    assert_deep_equal($exchange, null, 'testKeysort', (is_array($result1) ? array_keys($result1) : array()), (is_array($expected_sorted_1) ? array_keys($expected_sorted_1) : array()));
     // Test 2: Already sorted dictionary
     $unsorted_dict_2 = array(
         'alpha' => 'first',
@@ -42,7 +42,7 @@ function test_keysort() {
         'gamma' => 'third',
     );
     $result2 = $exchange->keysort($unsorted_dict_2);
-    assert_deep_equal($exchange, null, 'testKeysort', is_array($result2) ? array_keys($result2) : array(), is_array($expected_sorted_2) ? array_keys($expected_sorted_2) : array());
+    assert_deep_equal($exchange, null, 'testKeysort', (is_array($result2) ? array_keys($result2) : array()), (is_array($expected_sorted_2) ? array_keys($expected_sorted_2) : array()));
     // Test 3: Reverse sorted input
     $unsorted_dict_3 = array(
         'z' => 'last',
@@ -55,12 +55,12 @@ function test_keysort() {
         'z' => 'last',
     );
     $result3 = $exchange->keysort($unsorted_dict_3);
-    assert_deep_equal($exchange, null, 'testKeysort', is_array($result3) ? array_keys($result3) : array(), is_array($expected_sorted_3) ? array_keys($expected_sorted_3) : array());
+    assert_deep_equal($exchange, null, 'testKeysort', (is_array($result3) ? array_keys($result3) : array()), (is_array($expected_sorted_3) ? array_keys($expected_sorted_3) : array()));
     // Test 4: Empty dictionary
     $unsorted_dict_4 = array();
     $expected_sorted_4 = array();
     $result4 = $exchange->keysort($unsorted_dict_4);
-    assert_deep_equal($exchange, null, 'testKeysort', is_array($result4) ? array_keys($result4) : array(), is_array($expected_sorted_4) ? array_keys($expected_sorted_4) : array());
+    assert_deep_equal($exchange, null, 'testKeysort', (is_array($result4) ? array_keys($result4) : array()), (is_array($expected_sorted_4) ? array_keys($expected_sorted_4) : array()));
     // Test 5: Single key dictionary
     $unsorted_dict_5 = array(
         'only' => 'one',
@@ -69,7 +69,7 @@ function test_keysort() {
         'only' => 'one',
     );
     $result5 = $exchange->keysort($unsorted_dict_5);
-    assert_deep_equal($exchange, null, 'testKeysort', is_array($result5) ? array_keys($result5) : array(), is_array($expected_sorted_5) ? array_keys($expected_sorted_5) : array());
+    assert_deep_equal($exchange, null, 'testKeysort', (is_array($result5) ? array_keys($result5) : array()), (is_array($expected_sorted_5) ? array_keys($expected_sorted_5) : array()));
     // Test 6: Numeric string keys
     $unsorted_dict_6 = array(
         '10' => 'ten',
@@ -82,7 +82,7 @@ function test_keysort() {
         '2' => 'two',
     );
     $result6 = $exchange->keysort($unsorted_dict_6);
-    assert_deep_equal($exchange, null, 'testKeysort', is_array($result6) ? array_keys($result6) : array(), is_array($expected_sorted_6) ? array_keys($expected_sorted_6) : array());
+    assert_deep_equal($exchange, null, 'testKeysort', (is_array($result6) ? array_keys($result6) : array()), (is_array($expected_sorted_6) ? array_keys($expected_sorted_6) : array()));
     // Test 7: Mixed case keys (lexicographic sort)
     $unsorted_dict_7 = array(
         'Banana' => 1,
@@ -95,5 +95,5 @@ function test_keysort() {
         'apple' => 2,
     );
     $result7 = $exchange->keysort($unsorted_dict_7);
-    assert_deep_equal($exchange, null, 'testKeysort', is_array($result7) ? array_keys($result7) : array(), is_array($expected_sorted_7) ? array_keys($expected_sorted_7) : array());
+    assert_deep_equal($exchange, null, 'testKeysort', (is_array($result7) ? array_keys($result7) : array()), (is_array($expected_sorted_7) ? array_keys($expected_sorted_7) : array()));
 }

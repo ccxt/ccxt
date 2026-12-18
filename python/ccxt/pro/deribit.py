@@ -4,12 +4,12 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
 
 
@@ -57,32 +57,29 @@ class deribit(ccxt.async_support.deribit):
                     },
                     # watchTrades replacement
                     'watchTradesForSymbols': {
-                        'interval': '100ms',  # 100ms, agg2, raw
+                        'interval': '100ms',
                     },
                     # watchOrderBook replacement
                     'watchOrderBookForSymbols': {
-                        'interval': '100ms',  # 100ms, agg2, raw
-                        'useDepthEndpoint': False,  # if true, it will use the {books.group.depth.interval} endpoint instead of the {books.interval} endpoint
-                        'depth': '20',  # 1, 10, 20
-                        'group': 'none',  # none, 1, 2, 5, 10, 25, 100, 250
+                        'interval': '100ms',
+                        'useDepthEndpoint': False,
+                        'depth': '20',
+                        'group': 'none',
                     },
                 },
                 'currencies': ['BTC', 'ETH', 'SOL', 'USDC'],
             },
-            'streaming': {
-            },
-            'exceptions': {
-            },
+            'streaming': {},
+            'exceptions': {},
         })
 
-    def request_id(self) -> float:
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+    def request_id(self) -> int:
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         return requestId
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://docs.deribit.com/subscriptions/user/userportfoliocurrency
 
         watch balance and get the amount of funds available for trading or funds locked in orders
@@ -165,7 +162,6 @@ class deribit(ccxt.async_support.deribit):
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
 
         watches a price ticker, a statistical calculation with the information for a specific market.
@@ -199,7 +195,6 @@ class deribit(ccxt.async_support.deribit):
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
@@ -219,8 +214,8 @@ class deribit(ccxt.async_support.deribit):
         if interval == 'raw':
             await self.authenticate()
         channels = []
-        for i in range(0, len((symbolsNormalized))):
-            market = self.market((symbolsNormalized)[i])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
             channels.append('ticker.' + self.safe_string(market, 'id', '') + '.' + interval)
         message = {
             'jsonrpc': '2.0',
@@ -281,7 +276,6 @@ class deribit(ccxt.async_support.deribit):
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://docs.deribit.com/subscriptions/market-data/quoteinstrument_name
 
         watches best bid & ask for symbols
@@ -294,8 +288,8 @@ class deribit(ccxt.async_support.deribit):
         symbolsNormalized = self.market_symbols(symbols, None, False)
         url = self.urls['api']['ws']
         channels = []
-        for i in range(0, len((symbolsNormalized))):
-            market = self.market((symbolsNormalized)[i])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
             channels.append('quote.' + self.safe_string(market, 'id', ''))
         message = {
             'jsonrpc': '2.0',
@@ -336,7 +330,7 @@ class deribit(ccxt.async_support.deribit):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         ticker = self.parse_ws_bid_ask(data)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         self.bidsasks[symbol] = ticker
         messageHash = self.safe_string(params, 'channel')
         client.resolve(ticker, messageHash)
@@ -425,18 +419,16 @@ class deribit(ccxt.async_support.deribit):
         symbol = self.safe_symbol(marketId)
         market = self.safe_market(marketId)
         trades = self.safe_list(params, 'data', [])
-        if self.safe_dict(self.trades, symbol) is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.trades[symbol] = ArrayCache(limit)
         stored = self.trades[symbol]
         for i in range(0, len(trades)):
-            trade = trades[i]
-            parsed = self.parse_trade(trade, market)
+            parsed = self.parse_trade(self.safe_dict(trades, i, {}), market)
             stored.append(parsed)
-        self.trades[symbol] = stored
         interval = self.safe_string(parts, 2, '')
         messageHash = 'trades|' + symbol + '|' + interval
-        client.resolve(self.trades[symbol], messageHash)
+        client.resolve(stored, messageHash)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -522,14 +514,13 @@ class deribit(ccxt.async_support.deribit):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://docs.deribit.com/subscriptions/orderbook/bookinstrument_namegroupdepthinterval
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.interval]: Frequency of notifications. Events will be aggregated over self interval. Possible values: 100ms, raw
+        :param str [params.interval]: Frequency of notifications. Events will be aggregated over this interval. Possible values: 100ms, raw
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         params['callerMethodName'] = 'watchOrderBook'
@@ -537,7 +528,7 @@ class deribit(ccxt.async_support.deribit):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.deribit.com/subscriptions/orderbook/bookinstrument_namegroupdepthinterval
 
@@ -553,13 +544,11 @@ class deribit(ccxt.async_support.deribit):
         useDepthEndpoint, paramsUseDepthEndpoint = self.handle_option_bool_and_params(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', False)
         depth, paramsDepth = self.handle_option_string_and_params(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20')
         group, paramsGroup = self.handle_option_string_and_params(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none')
-        descriptor = interval
         if useDepthEndpoint:
-            descriptor = group + '.' + depth + '.' + interval
-        paramsResolved = paramsUseDepthEndpoint
-        if useDepthEndpoint:
-            paramsResolved = paramsGroup
-        orderbook = await self.watch_multiple_wrapper('book', descriptor, symbols, paramsResolved)
+            depthDescriptor = group + '.' + depth + '.' + interval
+            depthOrderbook = await self.watch_multiple_wrapper('book', depthDescriptor, symbols, paramsGroup)
+            return depthOrderbook.limit()
+        orderbook = await self.watch_multiple_wrapper('book', interval, symbols, paramsUseDepthEndpoint)
         return orderbook.limit()
 
     def handle_order_book(self, client: Client, message: dict):
@@ -611,7 +600,7 @@ class deribit(ccxt.async_support.deribit):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         channel = self.safe_string(params, 'channel')
-        parts = channel.split('.')
+        parts = (channel).split('.')
         descriptor = ''
         partsLength = len(parts)
         isDetailed = partsLength == 5
@@ -634,7 +623,6 @@ class deribit(ccxt.async_support.deribit):
         storedOrderBook['timestamp'] = timestamp
         storedOrderBook['datetime'] = self.iso8601(timestamp)
         storedOrderBook['symbol'] = symbol
-        self.orderbooks[symbol] = storedOrderBook
         messageHash = 'book|' + symbol + '|' + descriptor
         client.resolve(storedOrderBook, messageHash)
 
@@ -653,22 +641,21 @@ class deribit(ccxt.async_support.deribit):
         data['asks'] = cleanedAsks
         return data
 
-    def handle_delta(self, bookside: object, delta: object):
-        price = self.safe_value(delta, 1)
-        amount = self.safe_value(delta, 2)
+    def handle_delta(self, bookside: object, delta: list):
+        price = self.safe_number(delta, 1)
+        amount = self.safe_number(delta, 2)
         action = self.safe_string(delta, 0)
         if action == 'new' or action == 'change':
             bookside.storeArray([price, amount, 1])
         elif action == 'delete':
             bookside.storeArray([price, amount, 0])
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://docs.deribit.com/subscriptions/user/userordersinstrument_nameraw
 
         watches information on multiple orders made by the user
@@ -743,11 +730,12 @@ class deribit(ccxt.async_support.deribit):
             self.orders = ArrayCacheBySymbolById(limit)
         params = self.safe_dict(message, 'params', {})
         channel = self.safe_string(params, 'channel', '')
-        data = self.safe_value(params, 'data', {})
+        dataList = self.safe_list(params, 'data')
         orders = []
-        if isinstance(data, list):
-            orders = self.parse_orders(data)
+        if dataList is not None:
+            orders = self.parse_orders(dataList)
         else:
+            data = self.safe_dict(params, 'data', {})
             order = self.parse_order(data)
             orders = [order]
         cachedOrders = self.orders
@@ -757,7 +745,6 @@ class deribit(ccxt.async_support.deribit):
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://docs.deribit.com/subscriptions/market-data/charttradesinstrument_nameresolution
 
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -771,10 +758,13 @@ class deribit(ccxt.async_support.deribit):
         if self.markets is None:
             await self.load_markets()
         symbolValue = self.symbol(symbol)
-        ohlcvs = await self.watch_ohlcv_for_symbols([[symbolValue, timeframe]], since, limit, params)
-        return ohlcvs[symbolValue][timeframe]
+        ohlcvs = await self.watch_ohlcv_for_symbols([
+            [symbolValue, timeframe],
+        ], since, limit, params)
+        bySymbol = ohlcvs[symbolValue]
+        return bySymbol[timeframe]
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -788,7 +778,7 @@ class deribit(ccxt.async_support.deribit):
         """
         symbolsLength = len(symbolsAndTimeframes)
         if symbolsLength == 0 or not isinstance(symbolsAndTimeframes[0], list):
-            raise ArgumentsRequired(self.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")
+            raise ArgumentsRequired(self.id + ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT\', \'1m\'], [\'LTC/USDT\', \'5m\']]')
         symbol, timeframe, candles = await self.watch_multiple_wrapper('chart.trades', None, symbolsAndTimeframes, params)
         limitResolved = limit
         if self.newUpdates:
@@ -821,12 +811,12 @@ class deribit(ccxt.async_support.deribit):
         marketId = self.safe_string(parts, 2)
         rawTimeframe = self.safe_string(parts, 3)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
-        wsOptions = self.safe_dict(self.options, 'ws', {})
+        symbol = self.safe_string(market, 'symbol', '')
+        wsOptions = self.options['ws']
         timeframes = self.safe_dict(wsOptions, 'timeframes', {})
         unifiedTimeframe = self.find_timeframe(rawTimeframe, timeframes)
         self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        if self.safe_dict(self.ohlcvs[symbol], unifiedTimeframe) is None:
+        if not ((unifiedTimeframe) in self.ohlcvs[symbol]):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             self.ohlcvs[symbol][unifiedTimeframe] = ArrayCacheByTimestamp(limit)
         stored = self.ohlcvs[symbol][unifiedTimeframe]
@@ -834,12 +824,11 @@ class deribit(ccxt.async_support.deribit):
         # data contains a single OHLCV candle
         parsed = self.parse_ws_ohlcv(ohlcv, market)
         stored.append(parsed)
-        self.ohlcvs[symbol][unifiedTimeframe] = stored
         resolveData = [symbol, unifiedTimeframe, stored]
         messageHash = 'chart.trades|' + symbol + '|' + self.safe_string(parts, 3, '')
         client.resolve(resolveData, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #    {
         #        "c": "28909.0",
@@ -860,33 +849,34 @@ class deribit(ccxt.async_support.deribit):
             self.safe_number(ohlcv, 'volume'),
         ]
 
-    async def watch_multiple_wrapper(self, channelName: str, channelDescriptor: Str, symbolsArray: object = None, params: dict = {}):
+    async def watch_multiple_wrapper(self, channelName: str, channelDescriptor: Str, symbolsArray: list = None, params: dict = {}) -> object:
         if self.markets is None:
             await self.load_markets()
         url = self.urls['api']['ws']
         rawSubscriptions = []
         messageHashes = []
-        isOHLCV = (channelName == 'chart.trades')
-        symbols = self.get_list_from_object_values(symbolsArray, 0) if isOHLCV else symbolsArray
-        self.market_symbols(symbols, None, False)
         if symbolsArray is None:
             raise ArgumentsRequired(self.id + ' watchMultipleWrapper() symbolsArray is required')
-        for i in range(0, len(symbolsArray)):
-            if symbolsArray is None:
-                raise ArgumentsRequired(self.id + ' watchMultipleWrapper() symbolsArray is required')
+        isOHLCV = (channelName == 'chart.trades')
+        symbols = self.get_list_from_array_index(symbolsArray, 0) if isOHLCV else symbolsArray
+        marketSymbols = self.market_symbols(symbols, None, False)
+        for i in range(0, len(marketSymbols)):
             market = None
-            currentDescriptor = None
+            currentDescriptor = ''
             if isOHLCV:
                 currentPair = self.safe_list(symbolsArray, i, [])
                 market = self.market(self.safe_string(currentPair, 0))
                 unifiedTf = self.safe_string(currentPair, 1)
-                currentDescriptor = self.safe_string(self.timeframes, unifiedTf, unifiedTf)
+                exchangeTf = self.safe_string(self.timeframes, unifiedTf, unifiedTf)
+                if exchangeTf is not None:
+                    currentDescriptor = exchangeTf
             else:
                 market = self.market(self.safe_string(symbolsArray, i))
-                currentDescriptor = channelDescriptor
+                if channelDescriptor is not None:
+                    currentDescriptor = channelDescriptor
             message = channelName + '.' + self.safe_string(market, 'id', '') + '.' + currentDescriptor
             rawSubscriptions.append(message)
-            messageHashes.append(channelName + '|' + self.safe_string(market, 'symbol', '') + '|' + currentDescriptor)
+            messageHashes.append(channelName + '|' + market['symbol'] + '|' + currentDescriptor)
         request = {
             'jsonrpc': '2.0',
             'method': 'public/subscribe',
@@ -962,32 +952,34 @@ class deribit(ccxt.async_support.deribit):
         #         }
         #     }
         #
-        error = self.safe_value(message, 'error')
+        error = self.safe_dict(message, 'error')
         if error is not None:
             raise ExchangeError(self.id + ' ' + self.json(error))
         params = self.safe_dict(message, 'params')
         channel = self.safe_string(params, 'channel')
         if channel is not None:
             parts = channel.split('.')
-            channelId = self.safe_string(parts, 0)
-            userHandlers = {
-                'trades': self.handle_my_trades,
-                'portfolio': self.handle_balance,
-                'orders': self.handle_orders,
-            }
-            handlers = {
-                'ticker': self.handle_ticker,
-                'quote': self.handle_bid_ask,
-                'book': self.handle_order_book,
-                'trades': self.handle_trades,
-                'chart': self.handle_ohlcv,
-                'user': self.safe_value(userHandlers, self.safe_string(parts, 1)),
-            }
-            handler = self.safe_value(handlers, channelId)
-            if handler is not None:
-                handler(client, message)
-                return
-            raise NotSupported(self.id + ' no handler found for self message ' + self.json(message))
+            topic = self.safe_string(parts, 0, '')
+            userChannel = self.safe_string(parts, 1, '') if (topic == 'user') else ''
+            if topic == 'ticker':
+                self.handle_ticker(client, message)
+            elif topic == 'quote':
+                self.handle_bid_ask(client, message)
+            elif topic == 'book':
+                self.handle_order_book(client, message)
+            elif topic == 'trades':
+                self.handle_trades(client, message)
+            elif topic == 'chart':
+                self.handle_ohlcv(client, message)
+            elif userChannel == 'trades':
+                self.handle_my_trades(client, message)
+            elif userChannel == 'portfolio':
+                self.handle_balance(client, message)
+            elif userChannel == 'orders':
+                self.handle_orders(client, message)
+            else:
+                raise NotSupported(self.id + ' no handler found for this message ' + self.json(message))
+            return
         result = self.safe_dict(message, 'result', {})
         accessToken = self.safe_string(result, 'access_token')
         if accessToken is not None:
@@ -1015,18 +1007,17 @@ class deribit(ccxt.async_support.deribit):
         client.resolve(message, messageHash)
         return message
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> object:
         url = self.urls['api']['ws']
         client = self.client(url)
         time = self.milliseconds()
         timeString = self.number_to_string(time)
         nonce = timeString
         messageHash = 'authenticated'
-        future = self.safe_value(client.subscriptions, messageHash)
-        if future is None:
+        if not (messageHash in client.subscriptions):
             self.check_required_credentials()
             requestId = self.request_id()
-            lineBreak = "\n"  # eslint-disable-line quotes
+            lineBreak = '\n'  # eslint-disable-line quotes
             signature = self.hmac(self.encode(timeString + lineBreak + nonce + lineBreak), self.encode(self.secret), hashlib.sha256)
             request = {
                 'jsonrpc': '2.0',
@@ -1043,4 +1034,4 @@ class deribit(ccxt.async_support.deribit):
             }
             future = await self.watch(url, messageHash, self.extend(request, params), messageHash)
             client.subscriptions[messageHash] = future
-        return future
+        return client.subscriptions[messageHash]

@@ -1,13 +1,10 @@
 import mudrexRest from '../mudrex.js';
-import type { Int, OHLCV, Strings, Ticker, Tickers, Dict } from '../base/types.js';
+import type { Int, OHLCV, Strings, Ticker, Tickers, Dict, int } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 export default class mudrex extends mudrexRest {
     describe(): Dict;
-    ping(client: Client): {
-        id: number;
-        method: string;
-    };
-    requestId(): number;
+    ping(client: Client): Dict;
+    requestId(): int;
     /**
      * @ignore
      * @method

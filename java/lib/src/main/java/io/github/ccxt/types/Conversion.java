@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Conversion extends TypedMap {
@@ -20,16 +21,20 @@ public final class Conversion extends TypedMap {
     @SuppressWarnings("unchecked")
     public Conversion(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.fromCurrency = TypeHelper.safeString(data, "fromCurrency");
-        this.fromAmount = TypeHelper.safeFloat(data, "fromAmount");
-        this.toCurrency = TypeHelper.safeString(data, "toCurrency");
-        this.toAmount = TypeHelper.safeFloat(data, "toAmount");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.fee = TypeHelper.safeFloat(data, "fee");
-        this.info = TypeHelper.getInfo(data);
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.fromCurrency = this.raw.get("fromCurrency") instanceof String s && !s.isEmpty() ? s : null;
+        this.fromAmount = TypeHelper.safeFloat(this.raw, "fromAmount");
+        this.toCurrency = this.raw.get("toCurrency") instanceof String s && !s.isEmpty() ? s : null;
+        this.toAmount = TypeHelper.safeFloat(this.raw, "toAmount");
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.fee = TypeHelper.safeFloat(this.raw, "fee");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

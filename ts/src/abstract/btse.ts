@@ -493,7 +493,7 @@ abstract class Exchange extends _Exchange {
         return this.request ('spot/api/v3.3/order', [ 'private' ], 'DELETE', params, { 'cost': 1 });
     }
 
-    privateDeleteFuturesApiV23Order (params = {}): Promise<Dict | List> {
+    privateDeleteFuturesApiV23Order (params = {}): Promise<List> {
         return this.request ('futures/api/v2.3/order', [ 'private' ], 'DELETE', params, { 'cost': 1 });
     }
 

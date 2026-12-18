@@ -50,9 +50,9 @@ class dydx(ccxt.async_support.dydx):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         market = self.market(symbol)
-        messageHash = 'trade:' + self.safe_string(market, 'symbol', '')
+        messageHash = 'trade:' + market['symbol']
         request = {
             'type': 'subscribe',
             'channel': 'v4_trades',
@@ -76,9 +76,9 @@ class dydx(ccxt.async_support.dydx):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         market = self.market(symbol)
-        messageHash = 'trade:' + self.safe_string(market, 'symbol', '')
+        messageHash = 'trade:' + market['symbol']
         request = {
             'type': 'unsubscribe',
             'channel': 'v4_trades',
@@ -114,11 +114,15 @@ class dydx(ccxt.async_support.dydx):
         symbol = self.safe_string(market, 'symbol', '')
         content = self.safe_dict(message, 'contents')
         rawTrades = self.safe_list(content, 'trades', [])
-        stored = self.safe_value(self.trades, symbol)
+        tradesBySymbol = self.trades
+        stored = None
+        if symbol in tradesBySymbol:
+            stored = tradesBySymbol[symbol]
         if stored is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            tradesBySymbol[symbol] = stored
+            self.trades = tradesBySymbol
         parsedTrades = self.parse_trades(rawTrades, market)
         for i in range(0, len(parsedTrades)):
             stored.append(parsedTrades[i])
@@ -156,7 +160,7 @@ class dydx(ccxt.async_support.dydx):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.dydx.xyz/indexer-client/websockets#orders
 
@@ -167,9 +171,9 @@ class dydx(ccxt.async_support.dydx):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         market = self.market(symbol)
-        messageHash = 'orderbook:' + self.safe_string(market, 'symbol', '')
+        messageHash = 'orderbook:' + market['symbol']
         request = {
             'type': 'subscribe',
             'channel': 'v4_orderbook',
@@ -180,7 +184,7 @@ class dydx(ccxt.async_support.dydx):
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.dydx.xyz/indexer-client/websockets#orders
 
@@ -190,9 +194,9 @@ class dydx(ccxt.async_support.dydx):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         market = self.market(symbol)
-        messageHash = 'orderbook:' + self.safe_string(market, 'symbol', '')
+        messageHash = 'orderbook:' + market['symbol']
         request = {
             'type': 'unsubscribe',
             'channel': 'v4_orderbook',
@@ -228,20 +232,25 @@ class dydx(ccxt.async_support.dydx):
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
         content = self.safe_dict(message, 'contents')
-        orderbook = self.safe_value(self.orderbooks, symbol)
+        orderbooks = self.orderbooks
+        orderbook = None
+        if symbol in orderbooks:
+            orderbook = orderbooks[symbol]
         if orderbook is None:
             orderbook = self.order_book()
-        orderbook['symbol'] = symbol
+        orderbookDict = orderbook
+        orderbookDict['symbol'] = symbol
         asks = self.safe_list(content, 'asks', [])
         bids = self.safe_list(content, 'bids', [])
-        self.handle_deltas(orderbook['asks'], asks)
-        self.handle_deltas(orderbook['bids'], bids)
-        orderbook['nonce'] = self.safe_integer(message, 'message_id')
+        self.handle_deltas(orderbookDict['asks'], asks)
+        self.handle_deltas(orderbookDict['bids'], bids)
+        orderbookDict['nonce'] = self.safe_integer(message, 'message_id')
         messageHash = 'orderbook:' + symbol
-        self.orderbooks[symbol] = orderbook
+        orderbooks[symbol] = orderbook
+        self.orderbooks = orderbooks
         client.resolve(orderbook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: dict | list):
         if isinstance(delta, list):
             price = self.safe_float(delta, 0)
             amount = self.safe_float(delta, 1)
@@ -250,7 +259,7 @@ class dydx(ccxt.async_support.dydx):
             bidAsk = self.parse_order_book_bid_ask(delta, 'price', 'size')
             bookside.storeArray(bidAsk)
 
-    async def watch_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
+    async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -265,9 +274,9 @@ class dydx(ccxt.async_support.dydx):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         market = self.market(symbol)
-        messageHash = 'ohlcv:' + self.safe_string(market, 'symbol', '')
+        messageHash = 'ohlcv:' + market['symbol']
         resolution = self.safe_string(self.timeframes, timeframe, timeframe)
         request = {
             'type': 'subscribe',
@@ -280,7 +289,7 @@ class dydx(ccxt.async_support.dydx):
             limitResolved = ohlcv.getLimit(symbol, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe='1m', params: dict = {}) -> object:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -294,9 +303,9 @@ class dydx(ccxt.async_support.dydx):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api'], 'ws')
+        url = self.urls['api']['ws']
         market = self.market(symbol)
-        messageHash = 'ohlcv:' + self.safe_string(market, 'symbol', '')
+        messageHash = 'ohlcv:' + market['symbol']
         resolution = self.safe_string(self.timeframes, timeframe, timeframe)
         request = {
             'type': 'unsubscribe',
@@ -364,17 +373,26 @@ class dydx(ccxt.async_support.dydx):
         marketId = self.safe_string(part, 0)
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        content = self.safe_dict(message, 'contents')
+        content = self.safe_dict(message, 'contents', {})
         candles = self.safe_list(content, 'candles')
         messageHash = 'ohlcv:' + symbol
         ohlcv = self.safe_dict(candles, 0, content)
         parsed = self.parse_ohlcv(ohlcv, market)
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.ohlcvs[symbol], timeframe)
+        ohlcvsBySymbol = self.ohlcvs
+        symbolOhlcvs = self.safe_dict(ohlcvsBySymbol, symbol, {})
+        stored = None
+        if (timeframe is not None) and (timeframe in symbolOhlcvs):
+            stored = symbolOhlcvs[timeframe]
         if stored is None:
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
+            updatedSymbolOhlcvs = self.extend(symbolOhlcvs, {})
+            updatedSymbolOhlcvs[(timeframe)] = stored
+            ohlcvsBySymbol[symbol] = updatedSymbolOhlcvs
+            self.ohlcvs = ohlcvsBySymbol
+        else:
+            ohlcvsBySymbol[symbol] = symbolOhlcvs
+            self.ohlcvs = ohlcvsBySymbol
         stored.append(parsed)
         client.resolve(stored, messageHash)
 
@@ -401,11 +419,9 @@ class dydx(ccxt.async_support.dydx):
             return
         if type is not None:
             topic = self.safe_string(message, 'channel')
-            methods = {
-                'v4_trades': self.handle_trades,
-                'v4_orderbook': self.handle_order_book,
-                'v4_candles': self.handle_ohlcv,
-            }
-            method = self.safe_value(methods, topic)
-            if method is not None:
-                method(client, message)
+            if topic == 'v4_trades':
+                self.handle_trades(client, message)
+            elif topic == 'v4_orderbook':
+                self.handle_order_book(client, message)
+            elif topic == 'v4_candles':
+                self.handle_ohlcv(client, message)

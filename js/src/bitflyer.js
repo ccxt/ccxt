@@ -356,8 +356,8 @@ export default class bitflyer extends Exchange {
                 continue;
             }
             let symbol = base + '/' + quote;
-            let taker = this.safeNumber(this.fees['trading'], 'taker');
-            let maker = this.safeNumber(this.fees['trading'], 'maker');
+            let taker = this.fees['trading']['taker'];
+            let maker = this.fees['trading']['maker'];
             const contract = swap || future;
             if (contract) {
                 maker = 0.0;
@@ -368,6 +368,8 @@ export default class bitflyer extends Exchange {
                     symbol = symbol + '-' + this.yymmdd(expiry);
                 }
             }
+            const linear = spot ? undefined : true;
+            const inverse = spot ? undefined : false;
             result.push({
                 'id': id,
                 'symbol': symbol,
@@ -385,8 +387,8 @@ export default class bitflyer extends Exchange {
                 'option': false,
                 'active': true,
                 'contract': contract,
-                'linear': spot ? undefined : true,
-                'inverse': spot ? undefined : false,
+                'linear': linear,
+                'inverse': inverse,
                 'taker': taker,
                 'maker': maker,
                 'contractSize': undefined,
@@ -811,10 +813,8 @@ export default class bitflyer extends Exchange {
             'count': limit,
         };
         const response = await this.privateGetGetchildorders(this.extend(request, params));
-        if (symbol !== undefined) {
-            return this.filterBy(this.parseOrders(response, market, since, limit), 'symbol', symbol);
-        }
-        return this.parseOrders(response, market, since, limit);
+        const marketSymbol = market['symbol'];
+        return this.filterBy(this.parseOrders(response, market, since, limit), 'symbol', marketSymbol);
     }
     /**
      * @method
@@ -1131,10 +1131,10 @@ export default class bitflyer extends Exchange {
         let type = undefined;
         let status = undefined;
         let fee = undefined;
-        if ('fee' in transaction) {
+        const feeCost = this.safeString(transaction, 'fee');
+        if (feeCost !== undefined) {
             type = 'withdrawal';
             status = this.parseWithdrawalStatus(rawStatus);
-            const feeCost = this.safeString(transaction, 'fee');
             const additionalFee = this.safeString(transaction, 'additional_fee');
             fee = { 'currency': code, 'cost': this.parseNumber(Precise.stringAdd(feeCost, additionalFee)) };
         }
@@ -1236,7 +1236,7 @@ export default class bitflyer extends Exchange {
                 request += '?' + query;
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

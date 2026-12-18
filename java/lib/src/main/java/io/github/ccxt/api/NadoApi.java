@@ -22,180 +22,20 @@ public class NadoApi extends Exchange
         super(options);
     }
 
-    /**
-     * Calls the gatewayPublicGetSymbols endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  gatewayPublicGetSymbols (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayPublicGetSymbols", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayPublicGetQuery endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  gatewayPublicGetQuery (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayPublicGetQuery", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayPublicGetEdgeQuery endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  gatewayPublicGetEdgeQuery (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayPublicGetEdgeQuery", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayPublicPostQuery endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  gatewayPublicPostQuery (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayPublicPostQuery", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayPublicPostEdgeQuery endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  gatewayPublicPostEdgeQuery (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayPublicPostEdgeQuery", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayPrivatePostExecute endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  gatewayPrivatePostExecute (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayPrivatePostExecute", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayV2PublicGetAssets endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  gatewayV2PublicGetAssets (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayV2PublicGetAssets", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayV2PublicGetPairs endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  gatewayV2PublicGetPairs (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayV2PublicGetPairs", optionalArgs);
-    }
-
-    /**
-     * Calls the gatewayV2PublicGetOrderbook endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  gatewayV2PublicGetOrderbook (Object... optionalArgs)
-    {
-        return this.callAsync ("gatewayV2PublicGetOrderbook", optionalArgs);
-    }
-
-    /**
-     * Calls the archivePost endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  archivePost (Object... optionalArgs)
-    {
-        return this.callAsync ("archivePost", optionalArgs);
-    }
-
-    /**
-     * Calls the archiveV2PublicGetTickers endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  archiveV2PublicGetTickers (Object... optionalArgs)
-    {
-        return this.callAsync ("archiveV2PublicGetTickers", optionalArgs);
-    }
-
-    /**
-     * Calls the archiveV2PublicGetContracts endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  archiveV2PublicGetContracts (Object... optionalArgs)
-    {
-        return this.callAsync ("archiveV2PublicGetContracts", optionalArgs);
-    }
-
-    /**
-     * Calls the archiveV2PublicGetTrades endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  archiveV2PublicGetTrades (Object... optionalArgs)
-    {
-        return this.callAsync ("archiveV2PublicGetTrades", optionalArgs);
-    }
-
-    /**
-     * Calls the archiveV2PublicGetSymbols endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  archiveV2PublicGetSymbols (Object... optionalArgs)
-    {
-        return this.callAsync ("archiveV2PublicGetSymbols", optionalArgs);
-    }
-
-    /**
-     * Calls the triggerPrivatePostExecute endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  triggerPrivatePostExecute (Object... optionalArgs)
-    {
-        return this.callAsync ("triggerPrivatePostExecute", optionalArgs);
-    }
-
-    /**
-     * Calls the triggerPrivatePostQuery endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  triggerPrivatePostQuery (Object... optionalArgs)
-    {
-        return this.callAsync ("triggerPrivatePostQuery", optionalArgs);
-    }
-
+    public CompletableFuture<List<Object>> gatewayPublicGetSymbols (Object... optionalArgs) { return this.callAsync ("gatewayPublicGetSymbols", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> gatewayPublicGetQuery (Object... optionalArgs) { return this.callAsync ("gatewayPublicGetQuery", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> gatewayPublicGetEdgeQuery (Object... optionalArgs) { return this.callAsync ("gatewayPublicGetEdgeQuery", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> gatewayPublicPostQuery (Object... optionalArgs) { return this.callAsync ("gatewayPublicPostQuery", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> gatewayPublicPostEdgeQuery (Object... optionalArgs) { return this.callAsync ("gatewayPublicPostEdgeQuery", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> gatewayPrivatePostExecute (Object... optionalArgs) { return this.callAsync ("gatewayPrivatePostExecute", optionalArgs); }
+    public CompletableFuture<List<Object>> gatewayV2PublicGetAssets (Object... optionalArgs) { return this.callAsync ("gatewayV2PublicGetAssets", optionalArgs); }
+    public CompletableFuture<List<Object>> gatewayV2PublicGetPairs (Object... optionalArgs) { return this.callAsync ("gatewayV2PublicGetPairs", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> gatewayV2PublicGetOrderbook (Object... optionalArgs) { return this.callAsync ("gatewayV2PublicGetOrderbook", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> archivePost (Object... optionalArgs) { return this.callAsync ("archivePost", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> archiveV2PublicGetTickers (Object... optionalArgs) { return this.callAsync ("archiveV2PublicGetTickers", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> archiveV2PublicGetContracts (Object... optionalArgs) { return this.callAsync ("archiveV2PublicGetContracts", optionalArgs); }
+    public CompletableFuture<List<Object>> archiveV2PublicGetTrades (Object... optionalArgs) { return this.callAsync ("archiveV2PublicGetTrades", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> archiveV2PublicGetSymbols (Object... optionalArgs) { return this.callAsync ("archiveV2PublicGetSymbols", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> triggerPrivatePostExecute (Object... optionalArgs) { return this.callAsync ("triggerPrivatePostExecute", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> triggerPrivatePostQuery (Object... optionalArgs) { return this.callAsync ("triggerPrivatePostQuery", optionalArgs); }
 }

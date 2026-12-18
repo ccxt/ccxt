@@ -13,13 +13,13 @@ class cex extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'cex',
             'name' => 'CEX.IO',
-            'countries' => array( 'GB', 'EU', 'CY', 'RU' ),
-            'rateLimit' => 300, // 200 req/min
+            'countries' => array('GB', 'EU', 'CY', 'RU'),
+            'rateLimit' => 300,
             'pro' => true,
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
-                'margin' => false, // has, but not through api
+                'margin' => false,
                 'swap' => false,
                 'future' => false,
                 'option' => false,
@@ -123,50 +123,105 @@ class cex extends Exchange {
                 ),
                 'www' => 'https://cex.io',
                 'doc' => 'https://trade.cex.io/docs/',
-                'fees' => array(
-                    'https://cex.io/fee-schedule',
-                    'https://cex.io/limits-commissions',
-                ),
+                'fees' => array('https://cex.io/fee-schedule', 'https://cex.io/limits-commissions'),
                 'referral' => 'https://cex.io/r/0/up105393824/0/',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(),
                     'post' => array(
-                        'get_server_time' => array( 'cost' => 1 ),
-                        'get_pairs_info' => array( 'cost' => 1 ),
-                        'get_currencies_info' => array( 'cost' => 1 ),
-                        'get_processing_info' => array( 'cost' => 10 ),
-                        'get_ticker' => array( 'cost' => 1 ),
-                        'get_trade_history' => array( 'cost' => 1 ),
-                        'get_order_book' => array( 'cost' => 1 ),
-                        'get_candles' => array( 'cost' => 1 ),
+                        'get_server_time' => array(
+                            'cost' => 1,
+                        ),
+                        'get_pairs_info' => array(
+                            'cost' => 1,
+                        ),
+                        'get_currencies_info' => array(
+                            'cost' => 1,
+                        ),
+                        'get_processing_info' => array(
+                            'cost' => 10,
+                        ),
+                        'get_ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'get_trade_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order_book' => array(
+                            'cost' => 1,
+                        ),
+                        'get_candles' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(),
                     'post' => array(
-                        'get_my_current_fee' => array( 'cost' => 5 ),
-                        'get_fee_strategy' => array( 'cost' => 1 ),
-                        'get_my_volume' => array( 'cost' => 5 ),
-                        'do_create_account' => array( 'cost' => 1 ),
-                        'get_my_account_status_v3' => array( 'cost' => 5 ),
-                        'get_my_wallet_balance' => array( 'cost' => 5 ),
-                        'get_my_orders' => array( 'cost' => 5 ),
-                        'do_my_new_order' => array( 'cost' => 1 ),
-                        'do_cancel_my_order' => array( 'cost' => 1 ),
-                        'do_cancel_all_orders' => array( 'cost' => 5 ),
-                        'get_order_book' => array( 'cost' => 1 ),
-                        'get_ticker' => array( 'cost' => 1 ),
-                        'get_candles' => array( 'cost' => 1 ),
-                        'get_trade_history' => array( 'cost' => 1 ),
-                        'get_my_transaction_history' => array( 'cost' => 1 ),
-                        'get_my_funding_history' => array( 'cost' => 5 ),
-                        'do_my_internal_transfer' => array( 'cost' => 1 ),
-                        'get_processing_info' => array( 'cost' => 10 ),
-                        'get_deposit_address' => array( 'cost' => 5 ),
-                        'do_deposit_funds_from_wallet' => array( 'cost' => 1 ),
-                        'do_withdrawal_funds_to_wallet' => array( 'cost' => 1 ),
+                        'get_my_current_fee' => array(
+                            'cost' => 5,
+                        ),
+                        'get_fee_strategy' => array(
+                            'cost' => 1,
+                        ),
+                        'get_my_volume' => array(
+                            'cost' => 5,
+                        ),
+                        'do_create_account' => array(
+                            'cost' => 1,
+                        ),
+                        'get_my_account_status_v3' => array(
+                            'cost' => 5,
+                        ),
+                        'get_my_wallet_balance' => array(
+                            'cost' => 5,
+                        ),
+                        'get_my_orders' => array(
+                            'cost' => 5,
+                        ),
+                        'do_my_new_order' => array(
+                            'cost' => 1,
+                        ),
+                        'do_cancel_my_order' => array(
+                            'cost' => 1,
+                        ),
+                        'do_cancel_all_orders' => array(
+                            'cost' => 5,
+                        ),
+                        'get_order_book' => array(
+                            'cost' => 1,
+                        ),
+                        'get_ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'get_candles' => array(
+                            'cost' => 1,
+                        ),
+                        'get_trade_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_my_transaction_history' => array(
+                            'cost' => 1,
+                        ),
+                        'get_my_funding_history' => array(
+                            'cost' => 5,
+                        ),
+                        'do_my_internal_transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'get_processing_info' => array(
+                            'cost' => 10,
+                        ),
+                        'get_deposit_address' => array(
+                            'cost' => 5,
+                        ),
+                        'do_deposit_funds_from_wallet' => array(
+                            'cost' => 1,
+                        ),
+                        'do_withdrawal_funds_to_wallet' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -178,19 +233,19 @@ class cex extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
                             'FOK' => true,
-                            'PO' => false, // todo check
+                            'PO' => false,
                             'GTD' => true,
                         ),
                         'hedged' => false,
                         'leverage' => false,
                         'marketBuyRequiresPrice' => false,
-                        'marketBuyByCost' => true, // todo check
+                        'marketBuyByCost' => true,
                         'selfTradePrevention' => false,
                         'trailing' => false,
                         'iceberg' => false,
@@ -239,9 +294,9 @@ class cex extends Exchange {
                     'check failed' => '\\ccxt\\BadRequest',
                     'Insufficient funds' => '\\ccxt\\InsufficientFunds',
                     'Get deposit address for main account is not allowed' => '\\ccxt\\PermissionDenied',
-                    'Market Trigger orders are not allowed' => '\\ccxt\\BadRequest', // for some reason, triggerPrice does not work for market orders
+                    'Market Trigger orders are not allowed' => '\\ccxt\\BadRequest',
                     'key not passed or incorrect' => '\\ccxt\\AuthenticationError',
-                    'API rate limit reached' => '\\ccxt\\RateLimitExceeded', // {"error":"API rate limit reached"}
+                    'API rate limit reached' => '\\ccxt\\RateLimitExceeded',
                 ),
             ),
             'timeframes' => array(
@@ -371,7 +426,7 @@ class cex extends Exchange {
         $currencyPrecision = $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'precision')));
         $networks = array();
         $rawNetworks = $this->safe_dict($rawCurrency, 'blockchains', array());
-        $keys = is_array($rawNetworks) ? array_keys($rawNetworks) : array();
+        $keys = (is_array($rawNetworks) ? array_keys($rawNetworks) : array());
         for ($j = 0; $j < count($keys); $j++) {
             $networkId = $keys[$j];
             $rawNetwork = $this->safe_dict($rawNetworks, $networkId);
@@ -429,12 +484,12 @@ class cex extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves $data on all markets for ace
+         * retrieves data on all markets for ace
          *
          * @see https://trade.cex.io/docs/#rest-public-api-calls-pairs-info
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing market $data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicPostGetPairsInfo($params);
         //
@@ -462,7 +517,7 @@ class cex extends Exchange {
         return $this->parse_markets($data);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $baseId = $this->safe_string($market, 'base');
         $base = $this->safe_currency_code($baseId);
         $quoteId = $this->safe_string($market, 'quote');
@@ -528,12 +583,12 @@ class cex extends Exchange {
 
     public function fetch_time($params = array()): ?int {
         /**
-         * fetches the current integer $timestamp in milliseconds from the exchange server
+         * fetches the current integer timestamp in milliseconds from the exchange server
          *
          * @see https://trade.cex.io/docs/#rest-public-api-calls-server-time
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int} the current integer $timestamp in milliseconds from the exchange server
+         * @return {int} the current integer timestamp in milliseconds from the exchange server
          */
         $response = $this->publicPostGetServerTime($params);
         //
@@ -554,16 +609,16 @@ class cex extends Exchange {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://trade.cex.io/docs/#rest-public-api-calls-$ticker
+         * @see https://trade.cex.io/docs/#rest-public-api-calls-ticker
          *
          * @param {string} $symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $response = $this->fetch_tickers(array( $symbol ), $params);
+        $response = $this->fetch_tickers(array($symbol), $params);
         $ticker = $this->safe_dict($response, $symbol, array());
         return $ticker;
     }
@@ -574,9 +629,9 @@ class cex extends Exchange {
          *
          * @see https://trade.cex.io/docs/#rest-public-api-calls-ticker
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -631,7 +686,7 @@ class cex extends Exchange {
             'askVolume' => null,
             'vwap' => null,
             'open' => null,
-            'close' => $this->safe_string($ticker, 'last'), // last indicative price per api docs (difference also seen here: https://github.com/ccxt/ccxt/actions/runs/14593899575/job/40935513901?pr=25767#step:11:456 )
+            'close' => $this->safe_string($ticker, 'last'),
             'previousClose' => null,
             'change' => $this->safe_number($ticker, 'priceChange'),
             'percentage' => $this->safe_number($ticker, 'priceChangePercentage'),
@@ -644,16 +699,16 @@ class cex extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://trade.cex.io/docs/#rest-public-api-calls-trade-history
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {int} [$params.until] timestamp in ms of the latest entry
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -731,10 +786,10 @@ class cex extends Exchange {
          *
          * @see https://trade.cex.io/docs/#rest-public-api-calls-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -769,16 +824,16 @@ class cex extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://trade.cex.io/docs/#rest-public-api-calls-candles
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry
+         * @param {int} [$params.until] timestamp in ms of the latest entry
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         list($dataType, $paramsDataType) = $this->handle_option_string_and_params($params, 'fetchOHLCV', 'dataType');
@@ -847,12 +902,12 @@ class cex extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
          * @see https://trade.cex.io/docs/#rest-public-api-calls-candles
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -875,14 +930,14 @@ class cex extends Exchange {
 
     public function parse_trading_fees(array $response, ?bool $useKeyAsId = false): array {
         $result = array();
-        $keys = is_array($response) ? array_keys($response) : array();
+        $keys = (is_array($response) ? array_keys($response) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $market = null;
             if ($useKeyAsId) {
                 $market = $this->safe_market($key);
             }
-            $parsed = $this->parse_trading_fee($response[$key], $market);
+            $parsed = $this->parse_trading_fee($this->safe_dict($response, $key, array()), $market);
             $parsedSymbol = $this->safe_string($parsed, 'symbol');
             if ($parsedSymbol !== null) {
                 $result[$parsedSymbol] = $parsed;
@@ -957,9 +1012,9 @@ class cex extends Exchange {
          * @see https://trade.cex.io/docs/#rest-private-api-calls-account-status-v3
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {array} [$params->method] 'privatePostGetMyWalletBalance' or 'privatePostGetMyAccountStatusV3'
-         * @param {array} [$params->account]  in case 'privatePostGetMyAccountStatusV3' is chosen, this can specify the account name (default is empty string)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {array} [$params.method] 'privatePostGetMyWalletBalance' or 'privatePostGetMyAccountStatusV3'
+         * @param {array} [$params.account]  in case 'privatePostGetMyAccountStatusV3' is chosen, this can specify the account name (default is empty string)
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         list($accountName, $paramsAccount) = $this->handle_param_string($params, 'account', ''); // default is empty string
         list($method, $paramsMethod) = $this->handle_param_string($paramsAccount, 'method', 'privatePostGetMyWalletBalance');
@@ -1005,7 +1060,7 @@ class cex extends Exchange {
         $result = array(
             'info' => $response,
         );
-        $keys = is_array($response) ? array_keys($response) : array();
+        $keys = (is_array($response) ? array_keys($response) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $balance = $this->safe_dict($response, $key, array());
@@ -1027,13 +1082,13 @@ class cex extends Exchange {
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-orders
          *
-         * @param {string} $status order $status to fetch for
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $status order status to fetch for
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest entry
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest entry
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1108,44 +1163,42 @@ class cex extends Exchange {
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-orders
          *
          * fetches information on multiple canceled orders made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
-         * @param {int} [$since] timestamp in ms of the earliest order, default is null
-         * @param {int} [$limit] max number of orders to return, default is null
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] timestamp in ms of the earliest order, default is undefined
+         * @param {int} [$limit] max number of orders to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders_by_status('closed', $symbol, $since, $limit, $params);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-orders
          *
          * fetches information on multiple canceled orders made by the user
-         * @param {string} $symbol unified market $symbol of the market orders were made in
-         * @param {int} [$since] timestamp in ms of the earliest order, default is null
-         * @param {int} [$limit] max number of orders to return, default is null
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] timestamp in ms of the earliest order, default is undefined
+         * @param {int} [$limit] max number of orders to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         return $this->fetch_orders_by_status('open', $symbol, $since, $limit, $params);
     }
 
     public function fetch_open_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an open $order made by the user
+         * fetches information on an open order made by the user
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-orders
          *
-         * @param {string} $id $order $id
-         * @param {string} [$symbol] unified $symbol of the market the $order was made in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1160,14 +1213,14 @@ class cex extends Exchange {
 
     public function fetch_closed_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an closed $order made by the user
+         * fetches information on an closed order made by the user
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-orders
          *
-         * @param {string} $id $order $id
-         * @param {string} [$symbol] unified $symbol of the market the $order was made in
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1234,7 +1287,7 @@ class cex extends Exchange {
             $marketId = $currency1 . '-' . $currency2;
         }
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $status = $this->parse_order_status($this->safe_string($order, 'status'));
         $fee = array();
         $feeAmount = $this->safe_number($order, 'feeAmount');
@@ -1281,15 +1334,15 @@ class cex extends Exchange {
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-new-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] account-id to use (default is empty string)
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order is triggered at
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.accountId] account-id to use (default is empty string)
+         * @param {float} [$params.triggerPrice] the price at which a trigger order is triggered at
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         list($accountId, $paramsAccountId) = $this->handle_option_string_and_params($params, 'createOrder', 'accountId');
         if ($accountId === null) {
@@ -1379,17 +1432,17 @@ class cex extends Exchange {
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-cancel-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $request = array(
             'orderId' => $this->parse_to_int($id),
-            'cancelRequestId' => 'c_' . (string) ($this->milliseconds()),
+            'cancelRequestId' => 'c_' . ((string) ($this->milliseconds())),
             'timestamp' => $this->milliseconds(),
         );
         $response = $this->privatePostDoCancelMyOrder($this->extend($request, $params));
@@ -1402,13 +1455,13 @@ class cex extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open $orders in a market
+         * cancel all open orders in a market
          *
-         * @see https://trade.cex.io/docs/#rest-private-api-calls-cancel-all-$orders
+         * @see https://trade.cex.io/docs/#rest-private-api-calls-cancel-all-orders
          *
-         * @param {string} [$symbol] unified market $symbol, only $orders in the market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1429,7 +1482,9 @@ class cex extends Exchange {
         $orders = array();
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
-            $orders[] = array( 'clientOrderId' => $id );
+            $orders[] = array(
+                'clientOrderId' => $id,
+            );
         }
         return $this->parse_orders($orders);
     }
@@ -1440,12 +1495,12 @@ class cex extends Exchange {
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-transaction-history
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest ledger entry
          * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest ledger entry
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] timestamp in ms of the latest ledger entry
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1526,7 +1581,7 @@ class cex extends Exchange {
             'withdraw' => 'withdrawal',
             'commission' => 'fee',
         );
-        return $this->safe_string($ledgerType, $type, $type);
+        return $this->safe_string($ledgerType, ($type), $type);
     }
 
     public function fetch_deposits_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1535,11 +1590,11 @@ class cex extends Exchange {
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-funding-history
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1630,30 +1685,25 @@ class cex extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         * $transfer currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
-         * @see https://trade.cex.io/docs/#rest-private-api-calls-internal-$transfer
+         * @see https://trade.cex.io/docs/#rest-private-api-calls-internal-transfer
          *
-         * @param {string} $code unified currency $code
-         * @param {float} $amount amount to $transfer
+         * @param {string} $code unified currency code
+         * @param {float} $amount amount to transfer
          * @param {string} $fromAccount 'SPOT', 'FUND', or 'CONTRACT'
          * @param {string} $toAccount 'SPOT', 'FUND', or 'CONTRACT'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
-        $transfer = null;
-        if ($toAccount !== '' && $fromAccount !== '') {
-            $transfer = $this->transfer_between_sub_accounts($code, $amount, $fromAccount, $toAccount, $params);
-        } else {
-            $transfer = $this->transfer_between_main_and_sub_account($code, $amount, $fromAccount, $toAccount, $params);
-        }
+        $betweenSubAccounts = ($toAccount !== '') && ($fromAccount !== '');
+        $transfer = $betweenSubAccounts ? $this->transfer_between_sub_accounts($code, $amount, $fromAccount, $toAccount, $params) : $this->transfer_between_main_and_sub_account($code, $amount, $fromAccount, $toAccount, $params);
         $fillResponseFromRequest = $this->handle_option('transfer', 'fillResponseFromRequest', true);
-        $filled = array();
         if ($fillResponseFromRequest === true) {
-            $filled['fromAccount'] = $fromAccount;
-            $filled['toAccount'] = $toAccount;
+            $transfer['fromAccount'] = $fromAccount;
+            $transfer['toAccount'] = $toAccount;
         }
-        return $this->extend($transfer, $filled);
+        return $transfer;
     }
 
     public function transfer_between_main_and_sub_account(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
@@ -1662,10 +1712,7 @@ class cex extends Exchange {
         }
         $currency = $this->currency($code);
         $fromMain = ($fromAccount === '');
-        $targetAccount = $fromAccount;
-        if ($fromMain) {
-            $targetAccount = $toAccount;
-        }
+        $targetAccount = ($fromMain) ? $toAccount : $fromAccount;
         $guid = $this->safe_string($params, 'guid', $this->uuid());
         $request = array(
             'currency' => $currency['id'],
@@ -1673,12 +1720,8 @@ class cex extends Exchange {
             'accountId' => $targetAccount,
             'clientTxId' => $guid,
         );
-        $response = null;
-        if ($fromMain) {
-            $response = $this->privatePostDoDepositFundsFromWallet($this->extend($request, $params));
-        } else {
-            $response = $this->privatePostDoWithdrawalFundsToWallet($this->extend($request, $params));
-        }
+        $query = $this->extend($request, $params);
+        $response = $fromMain ? $this->privatePostDoDepositFundsFromWallet($query) : $this->privatePostDoWithdrawalFundsToWallet($query);
         // both endpoints return the same structure, the only difference is that
         // the "accountId" is filled with the "subAccount"
         //
@@ -1760,14 +1803,14 @@ class cex extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://trade.cex.io/docs/#rest-private-api-calls-deposit-address
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] account-id (default to empty string) to refer to (at this moment, only sub-accounts allowed by exchange)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.accountId] account-id (default to empty string) to refer to (at this moment, only sub-accounts allowed by exchange)
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         list($accountId, $paramsAccountId) = $this->handle_option_string_and_params($params, 'createOrder', 'accountId');
         if ($accountId === null) {
@@ -1780,8 +1823,8 @@ class cex extends Exchange {
         $currency = $this->currency($code);
         $request = array(
             'accountId' => $accountId,
-            'currency' => $currency['id'], // documentation is wrong about this param
-            'blockchain' => $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code')),
+            'currency' => $currency['id'],
+            'blockchain' => $this->network_code_to_id($networkCode, $currency['code']),
         );
         $response = $this->privatePostGetDepositAddress($this->extend($request, $paramsNetworkCode));
         //
@@ -1831,11 +1874,16 @@ class cex extends Exchange {
                 $headersJson = array(
                     'Content-Type' => 'application/json',
                 );
-                return array( 'url' => $url, 'method' => $method, 'body' => $bodyJson, 'headers' => $headersJson );
+                return array(
+                    'url' => $url,
+                    'method' => $method,
+                    'body' => $bodyJson,
+                    'headers' => $headersJson,
+                );
             }
         } else {
             $this->check_required_credentials();
-            $seconds = (string) $this->seconds();
+            $seconds = ((string) $this->seconds());
             $bodySigned = $this->json($query);
             $auth = $path . $seconds . $bodySigned;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256', 'base64');
@@ -1845,12 +1893,22 @@ class cex extends Exchange {
                 'X-AGGR-TIMESTAMP' => $seconds,
                 'X-AGGR-SIGNATURE' => $signature,
             );
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodySigned, 'headers' => $headersSigned );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodySigned,
+                'headers' => $headersSigned,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // in some cases, like from createOrder, exchange returns nested escaped JSON string:
         //      {"ok":"ok","data":{"messageType":"executionReport", "orderRejectReason":"{\"code\":405}"} }
         // and because of `.parseJson` bug, we need extra fix
@@ -1862,7 +1920,7 @@ class cex extends Exchange {
                 $fixed = $this->fix_stringified_json_members($body);
                 $responseFixed = $this->parse_json($fixed);
             } else {
-                throw new NullResponse($this->id . ' returned unparsed response => ' . $body);
+                throw new NullResponse($this->id . ' returned unparsed response: ' . $body);
             }
         }
         $responseParsed = ($response === null) ? $responseFixed : $response;

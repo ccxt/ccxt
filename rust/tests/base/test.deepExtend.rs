@@ -2,113 +2,29 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testDeepExtend() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut obj1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(1));
-        m.insert("test2".to_string(), Value::Int(1));
-    m
-})]));
-            m.insert("d".to_string(), Value::Null);
-            m.insert("e".to_string(), Value::Str("not_undefined".into()));
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(1));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(1));
-        m.insert("test2".to_string(), Value::Int(2));
-    m
-})]));
-        m.insert("d".to_string(), Value::Null);
-        m.insert("e".to_string(), Value::Str("not_undefined".into()));
-        m.insert("other1".to_string(), Value::Str("x".into()));
-    m
-}));
-            m.insert("other1".to_string(), Value::Str("x".into()));
-        m
-    });
-    let mut obj2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(2));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-            m.insert("d".to_string(), Value::Str("not_undefined".into()));
-            m.insert("e".to_string(), Value::Null);
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(2));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-        m.insert("d".to_string(), Value::Str("not_undefined".into()));
-        m.insert("e".to_string(), Value::Null);
-        m.insert("other2".to_string(), Value::Str("y".into()));
-    m
-}));
-            m.insert("other2".to_string(), Value::Str("y".into()));
-        m
-    });
-    // deepExtend
-    let mut deepExtended: Value = exchange.deep_extend(obj1.clone(), &[obj2.clone()]);
-    let mut compareTo: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(2));
-            m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-            m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-            m.insert("d".to_string(), Value::Str("not_undefined".into()));
-            m.insert("e".to_string(), Value::Null);
-            m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("a".to_string(), Value::Int(2));
-        m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
-        m.insert("c".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("test1".to_string(), Value::Int(2));
-        m.insert("test3".to_string(), Value::Int(3));
-    m
-})]));
-        m.insert("d".to_string(), Value::Str("not_undefined".into()));
-        m.insert("e".to_string(), Value::Null);
-        m.insert("other1".to_string(), Value::Str("x".into()));
-        m.insert("other2".to_string(), Value::Str("y".into()));
-    m
-}));
-            m.insert("other1".to_string(), Value::Str("x".into()));
-            m.insert("other2".to_string(), Value::Str("y".into()));
-        m
-    });
-    // todo: results are different across langs.
-    // to avoid delay to this PR, I comment out this now, but will return to this after this PR merged
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testDeepExtend".into()).clone(), deepExtended.clone(), compareTo.clone()]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let obj1 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(1i64)), ("test2".to_string(), Value::Int(1i64))]))])), ("d".to_string(), Value::Null), ("e".to_string(), Value::Str("not_undefined".into())), ("sub".to_string(), Value::Map(IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(1i64)), ("test2".to_string(), Value::Int(2i64))]))])), ("d".to_string(), Value::Null), ("e".to_string(), Value::Str("not_undefined".into())), ("other1".to_string(), Value::Str("x".into()))]))), ("other1".to_string(), Value::Str("x".into()))]));
+    let obj2 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("sub".to_string(), Value::Map(IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("other2".to_string(), Value::Str("y".into()))]))), ("other2".to_string(), Value::Str("y".into()))]));
+    let deepExtended = exchange.deep_extend(obj1, &[Value::Dict(obj2)]);
+    let compareTo = Arc::new(IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("sub".to_string(), Value::Map(IndexMap::from([("a".to_string(), Value::Int(2i64)), ("b".to_string(), Value::Array(vec![Value::Int(3i64), Value::Int(4i64)])), ("c".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("test1".to_string(), Value::Int(2i64)), ("test3".to_string(), Value::Int(3i64))]))])), ("d".to_string(), Value::Str("not_undefined".into())), ("e".to_string(), Value::Null), ("other1".to_string(), Value::Str("x".into())), ("other2".to_string(), Value::Str("y".into()))]))), ("other1".to_string(), Value::Str("x".into())), ("other2".to_string(), Value::Str("y".into()))]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testDeepExtend".into()), deepExtended, Value::Dict(compareTo)]);
 }

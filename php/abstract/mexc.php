@@ -260,7 +260,7 @@ abstract class mexc extends \ccxt\Exchange {
         return $this->request('margin/loan', array('spot', 'private'), 'GET', $params, array("cost" => 1));
     }
     /**
-     * @return array<string, mixed>
+     * @return list<mixed>
      */
     public function spot_private_get_margin_allorders($params = array()) {
         return $this->request('margin/allOrders', array('spot', 'private'), 'GET', $params, array("cost" => 1));
@@ -554,7 +554,7 @@ abstract class mexc extends \ccxt\Exchange {
         return $this->request('order', array('spot', 'private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
-     * @return array<string, mixed>
+     * @return list<mixed>
      */
     public function spot_private_delete_openorders($params = array()) {
         return $this->request('openOrders', array('spot', 'private'), 'DELETE', $params, array("cost" => 1));
@@ -648,6 +648,12 @@ abstract class mexc extends \ccxt\Exchange {
      */
     public function contract_public_get_fair_price_symbol($params = array()) {
         return $this->request('fair_price/{symbol}', array('contract', 'public'), 'GET', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function contract_public_get_funding_rate($params = array()) {
+        return $this->request('funding_rate', array('contract', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return array<string, mixed>
@@ -1700,7 +1706,7 @@ abstract class mexc extends \ccxt\Exchange {
         return $this->request('margin/loan', array('spot', 'private'), 'GET', $params, array("cost" => 1));
     }
     /**
-     * @return array<string, mixed>
+     * @return list<mixed>
      */
     public function spotPrivateGetMarginAllOrders($params = array()) {
         return $this->request('margin/allOrders', array('spot', 'private'), 'GET', $params, array("cost" => 1));
@@ -1994,7 +2000,7 @@ abstract class mexc extends \ccxt\Exchange {
         return $this->request('order', array('spot', 'private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
-     * @return array<string, mixed>
+     * @return list<mixed>
      */
     public function spotPrivateDeleteOpenOrders($params = array()) {
         return $this->request('openOrders', array('spot', 'private'), 'DELETE', $params, array("cost" => 1));
@@ -2088,6 +2094,12 @@ abstract class mexc extends \ccxt\Exchange {
      */
     public function contractPublicGetFairPriceSymbol($params = array()) {
         return $this->request('fair_price/{symbol}', array('contract', 'public'), 'GET', $params, array("cost" => 2));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function contractPublicGetFundingRate($params = array()) {
+        return $this->request('funding_rate', array('contract', 'public'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return array<string, mixed>

@@ -7,21 +7,21 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.lbank import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, DepositWithdrawFees, FundingRate, FundingRates, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
+from ccxt.base.errors import NullResponse
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import InvalidNonce
-from ccxt.base.errors import NullResponse
+from ccxt.base.errors import DuplicateOrderId
+from ccxt.base.errors import InvalidAddress
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -137,89 +137,217 @@ class lbank(Exchange, ImplicitAPI):
                 'spot': {
                     'public': {
                         'get': {
-                            'currencyPairs': {'cost': 2.5},
-                            'accuracy': {'cost': 2.5},
-                            'usdToCny': {'cost': 2.5},
-                            'assetConfigs': {'cost': 2.5},
-                            'withdrawConfigs': {'cost': 2.5 * 1.5},  # frequently rate-limits, so increase this endpoint RL
-                            'timestamp': {'cost': 2.5},
-                            'ticker/24hr': {'cost': 2.5},
-                            'ticker': {'cost': 2.5},
-                            'depth': {'cost': 2.5},
-                            'incrDepth': {'cost': 2.5},
-                            'trades': {'cost': 2.5},
-                            'kline': {'cost': 2.5},
+                            'currencyPairs': {
+                                'cost': 2.5,
+                            },
+                            'accuracy': {
+                                'cost': 2.5,
+                            },
+                            'usdToCny': {
+                                'cost': 2.5,
+                            },
+                            'assetConfigs': {
+                                'cost': 2.5,
+                            },
+                            'withdrawConfigs': {
+                                'cost': 2.5 * 1.5,
+                            },
+                            'timestamp': {
+                                'cost': 2.5,
+                            },
+                            'ticker/24hr': {
+                                'cost': 2.5,
+                            },
+                            'ticker': {
+                                'cost': 2.5,
+                            },
+                            'depth': {
+                                'cost': 2.5,
+                            },
+                            'incrDepth': {
+                                'cost': 2.5,
+                            },
+                            'trades': {
+                                'cost': 2.5,
+                            },
+                            'kline': {
+                                'cost': 2.5,
+                            },
                             # new quote endpoints
-                            'supplement/system_ping': {'cost': 2.5},
-                            'supplement/incrDepth': {'cost': 2.5},
-                            'supplement/trades': {'cost': 2.5},
-                            'supplement/ticker/price': {'cost': 2.5},
-                            'supplement/ticker/bookTicker': {'cost': 2.5},
+                            'supplement/system_ping': {
+                                'cost': 2.5,
+                            },
+                            'supplement/incrDepth': {
+                                'cost': 2.5,
+                            },
+                            'supplement/trades': {
+                                'cost': 2.5,
+                            },
+                            'supplement/ticker/price': {
+                                'cost': 2.5,
+                            },
+                            'supplement/ticker/bookTicker': {
+                                'cost': 2.5,
+                            },
                         },
                         'post': {
-                            'supplement/system_status': {'cost': 2.5},
+                            'supplement/system_status': {
+                                'cost': 2.5,
+                            },
                         },
                     },
                     'private': {
                         'post': {
                             # account
-                            'user_info': {'cost': 2.5},
-                            'subscribe/get_key': {'cost': 2.5},
-                            'subscribe/refresh_key': {'cost': 2.5},
-                            'subscribe/destroy_key': {'cost': 2.5},
-                            'get_deposit_address': {'cost': 2.5},
-                            'deposit_history': {'cost': 2.5},
+                            'user_info': {
+                                'cost': 2.5,
+                            },
+                            'subscribe/get_key': {
+                                'cost': 2.5,
+                            },
+                            'subscribe/refresh_key': {
+                                'cost': 2.5,
+                            },
+                            'subscribe/destroy_key': {
+                                'cost': 2.5,
+                            },
+                            'get_deposit_address': {
+                                'cost': 2.5,
+                            },
+                            'deposit_history': {
+                                'cost': 2.5,
+                            },
                             # order
-                            'create_order': {'cost': 1},
-                            'batch_create_order': {'cost': 1},
-                            'cancel_order': {'cost': 1},
-                            'cancel_clientOrders': {'cost': 1},
-                            'orders_info': {'cost': 2.5},
-                            'orders_info_history': {'cost': 2.5},
-                            'order_transaction_detail': {'cost': 2.5},
-                            'transaction_history': {'cost': 2.5},
-                            'orders_info_no_deal': {'cost': 2.5},
+                            'create_order': {
+                                'cost': 1,
+                            },
+                            'batch_create_order': {
+                                'cost': 1,
+                            },
+                            'cancel_order': {
+                                'cost': 1,
+                            },
+                            'cancel_clientOrders': {
+                                'cost': 1,
+                            },
+                            'orders_info': {
+                                'cost': 2.5,
+                            },
+                            'orders_info_history': {
+                                'cost': 2.5,
+                            },
+                            'order_transaction_detail': {
+                                'cost': 2.5,
+                            },
+                            'transaction_history': {
+                                'cost': 2.5,
+                            },
+                            'orders_info_no_deal': {
+                                'cost': 2.5,
+                            },
                             # withdraw
-                            'withdraw': {'cost': 2.5},
-                            'withdrawCancel': {'cost': 2.5},
-                            'withdraws': {'cost': 2.5},
-                            'supplement/user_info': {'cost': 2.5},
-                            'supplement/withdraw': {'cost': 2.5},
-                            'supplement/deposit_history': {'cost': 2.5},
-                            'supplement/withdraws': {'cost': 2.5},
-                            'supplement/get_deposit_address': {'cost': 2.5},
-                            'supplement/add_deposit_address': {'cost': 2.5},
-                            'supplement/asset_detail': {'cost': 2.5},
-                            'supplement/customer_trade_fee': {'cost': 2.5},
-                            'supplement/api_Restrictions': {'cost': 2.5},
+                            'withdraw': {
+                                'cost': 2.5,
+                            },
+                            'withdrawCancel': {
+                                'cost': 2.5,
+                            },
+                            'withdraws': {
+                                'cost': 2.5,
+                            },
+                            'supplement/user_info': {
+                                'cost': 2.5,
+                            },
+                            'supplement/withdraw': {
+                                'cost': 2.5,
+                            },
+                            'supplement/deposit_history': {
+                                'cost': 2.5,
+                            },
+                            'supplement/withdraws': {
+                                'cost': 2.5,
+                            },
+                            'supplement/get_deposit_address': {
+                                'cost': 2.5,
+                            },
+                            'supplement/add_deposit_address': {
+                                'cost': 2.5,
+                            },
+                            'supplement/asset_detail': {
+                                'cost': 2.5,
+                            },
+                            'supplement/customer_trade_fee': {
+                                'cost': 2.5,
+                            },
+                            'supplement/api_Restrictions': {
+                                'cost': 2.5,
+                            },
                             # new quote endpoints
-                            'supplement/system_ping': {'cost': 2.5},
+                            'supplement/system_ping': {
+                                'cost': 2.5,
+                            },
                             # new order endpoints
-                            'supplement/create_order_test': {'cost': 1},
-                            'supplement/create_order': {'cost': 1},
-                            'supplement/cancel_order': {'cost': 1},
-                            'supplement/cancel_order_by_symbol': {'cost': 1},
-                            'supplement/orders_info': {'cost': 2.5},
-                            'supplement/orders_info_no_deal': {'cost': 2.5},
-                            'supplement/orders_info_history': {'cost': 2.5},
-                            'supplement/user_info_account': {'cost': 2.5},
-                            'supplement/transaction_history': {'cost': 2.5},
+                            'supplement/create_order_test': {
+                                'cost': 1,
+                            },
+                            'supplement/create_order': {
+                                'cost': 1,
+                            },
+                            'supplement/cancel_order': {
+                                'cost': 1,
+                            },
+                            'supplement/cancel_order_by_symbol': {
+                                'cost': 1,
+                            },
+                            'supplement/orders_info': {
+                                'cost': 2.5,
+                            },
+                            'supplement/orders_info_no_deal': {
+                                'cost': 2.5,
+                            },
+                            'supplement/orders_info_history': {
+                                'cost': 2.5,
+                            },
+                            'supplement/user_info_account': {
+                                'cost': 2.5,
+                            },
+                            'supplement/transaction_history': {
+                                'cost': 2.5,
+                            },
                             # new spot/wallet, spot/trade endpoints
-                            'spot/wallet/withdraw': {'cost': 2.5},
-                            'spot/wallet/deposit_history': {'cost': 2.5},
-                            'spot/wallet/withdraws': {'cost': 2.5},
-                            'spot/trade/orders_info': {'cost': 2.5},
-                            'spot/trade/orders_info_history': {'cost': 2.5},
+                            'spot/wallet/withdraw': {
+                                'cost': 2.5,
+                            },
+                            'spot/wallet/deposit_history': {
+                                'cost': 2.5,
+                            },
+                            'spot/wallet/withdraws': {
+                                'cost': 2.5,
+                            },
+                            'spot/trade/orders_info': {
+                                'cost': 2.5,
+                            },
+                            'spot/trade/orders_info_history': {
+                                'cost': 2.5,
+                            },
                         },
                     },
                 },
                 'contract': {
                     'public': {
                         'get': {
-                            'cfd/openApi/v1/pub/getTime': {'cost': 2.5},
-                            'cfd/openApi/v1/pub/instrument': {'cost': 2.5},
-                            'cfd/openApi/v1/pub/marketData': {'cost': 2.5},
-                            'cfd/openApi/v1/pub/marketOrder': {'cost': 2.5},
+                            'cfd/openApi/v1/pub/getTime': {
+                                'cost': 2.5,
+                            },
+                            'cfd/openApi/v1/pub/instrument': {
+                                'cost': 2.5,
+                            },
+                            'cfd/openApi/v1/pub/marketData': {
+                                'cost': 2.5,
+                            },
+                            'cfd/openApi/v1/pub/marketOrder': {
+                                'cost': 2.5,
+                            },
                         },
                     },
                 },
@@ -234,7 +362,7 @@ class lbank(Exchange, ImplicitAPI):
                 },
             },
             'commonCurrencies': {
-                'XBT': 'XBT',  # not BTC!
+                'XBT': 'XBT',
                 'HIT': 'Hiver',
                 'VET_ERC20': 'VEN',
                 'PNT': 'Penta',
@@ -244,25 +372,25 @@ class lbank(Exchange, ImplicitAPI):
                 'cacheSecretAsPem': True,
                 'createMarketBuyOrderRequiresPrice': True,
                 'fetchTrades': {
-                    'method': 'spotPublicGetTrades',  # or 'spotPublicGetTradesSupplement'
+                    'method': 'spotPublicGetTrades',
                 },
-                'fetchTransactionFees': {  # DEPRECATED, please use fetchDepositWithdrawFees
-                    'method': 'fetchPrivateTransactionFees',  # or 'fetchPublicTransactionFees'
+                'fetchTransactionFees': {
+                    'method': 'fetchPrivateTransactionFees',
                 },
                 'fetchDepositWithdrawFees': {
-                    'method': 'fetchPrivateDepositWithdrawFees',  # or 'fetchPublicDepositWithdrawFees'
+                    'method': 'fetchPrivateDepositWithdrawFees',
                 },
                 'fetchDepositAddress': {
-                    'method': 'fetchDepositAddressDefault',  # or fetchDepositAddressSupplement
+                    'method': 'fetchDepositAddressDefault',
                 },
                 'createOrder': {
-                    'method': 'spotPrivatePostSupplementCreateOrder',  # or spotPrivatePostCreateOrder
+                    'method': 'spotPrivatePostSupplementCreateOrder',
                 },
                 'fetchOrder': {
-                    'method': 'fetchOrderSupplement',  # or fetchOrderDefault
+                    'method': 'fetchOrderSupplement',
                 },
                 'fetchBalance': {
-                    'method': 'spotPrivatePostSupplementUserInfo',  # or spotPrivatePostSupplementUserInfoAccount or spotPrivatePostUserInfo
+                    'method': 'spotPrivatePostSupplementUserInfo',
                 },
                 'networks': {
                     'ERC20': 'erc20',
@@ -279,25 +407,6 @@ class lbank(Exchange, ImplicitAPI):
                     'OEC': 'oec',
                     'BTCTRON': 'btctron',
                     'XRP': 'xrp',
-                    # other unusual chains with number of listed currencies supported
-                    #     'avax c-chain': 1,
-                    #     klay: 12,
-                    #     bta: 1,
-                    #     fantom: 1,
-                    #     celo: 1,
-                    #     sol: 2,
-                    #     zenith: 1,
-                    #     ftm: 5,
-                    #     bep20: 1, (single token with mis-named chain) SSS
-                    #     bitci: 1,
-                    #     sgb: 1,
-                    #     moonbeam: 1,
-                    #     ekta: 1,
-                    #     etl: 1,
-                    #     arbitrum: 1,
-                    #     tpc: 1,
-                    #     ptx: 1
-                    # }
                 },
                 'networksById': {
                     'erc20': 'ERC20',
@@ -335,11 +444,11 @@ class lbank(Exchange, ImplicitAPI):
                         'marketBuyRequiresPrice': False,
                         'iceberg': False,
                     },
-                    'createOrders': None,  # todo
+                    'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 100000,  # todo
+                        'daysBack': 100000,
                         'untilDays': 2,
                         'symbolRequired': True,
                     },
@@ -365,7 +474,7 @@ class lbank(Exchange, ImplicitAPI):
                         'trailing': False,
                         'symbolRequired': True,
                     },
-                    'fetchClosedOrders': None,  # todo: through fetchOrders "status" -1: Cancelled 0: Unfilled 1: Partially filled 2: Completely filled 3: Partially filled has been cancelled 4: Cancellation is being processed
+                    'fetchClosedOrders': None,
                     'fetchOHLCV': {
                         'limit': 2000,
                     },
@@ -397,11 +506,7 @@ class lbank(Exchange, ImplicitAPI):
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
         type, paramsMarketType = self.handle_market_type_and_params('fetchTime', None, params)
-        response: dict
-        if type == 'swap':
-            response = await self.contractPublicGetCfdOpenApiV1PubGetTime(paramsMarketType)
-        else:
-            response = await self.spotPublicGetTimestamp(paramsMarketType)
+        response = await self.contractPublicGetCfdOpenApiV1PubGetTime(paramsMarketType) if (type == 'swap') else await self.spotPublicGetTimestamp(paramsMarketType)
         #
         # spot
         #
@@ -466,63 +571,66 @@ class lbank(Exchange, ImplicitAPI):
         #
         currenciesData = self.safe_list(response, 'data', [])
         grouped = self.group_by(currenciesData, 'assetCode')
-        values = list(grouped.values())
-        return self.parse_currencies(values)
-
-    def parse_currency(self, rawCurrency: list[dict]) -> CurrencyInterface:
-        id = self.safe_string(self.safe_dict(rawCurrency, 0, {}), 'assetCode')  # first member is guaranteed
-        code = self.safe_currency_code(id)
-        networks = {}
-        for j in range(0, len(rawCurrency)):
-            networkEntry = self.safe_dict(rawCurrency, j)
-            networkId = self.safe_string(networkEntry, 'chain')
-            if networkId is None:
-                networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
-            networkCode = self.network_id_to_code(networkId, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(grouped.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = grouped[key]
+            id = self.safe_string(self.safe_dict(chains, 0, {}), 'assetCode')  # first member is guaranteed
+            code = self.safe_currency_code(id)
+            networks = {}
+            for j in range(0, len(chains)):
+                networkEntry = self.safe_dict(chains, j)
+                networkId = self.safe_string(networkEntry, 'chain')
+                if networkId is None:
+                    networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
+                networkCode = self.network_id_to_code(networkId, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(networkEntry, 'min'),
+                                'max': None,
+                            },
+                            'deposit': {
+                                'min': self.safe_number(networkEntry, 'minTransfer'),
+                                'max': None,
+                            },
+                        },
+                        'active': None,
+                        'deposit': None,
+                        'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
+                        'fee': self.safe_number(networkEntry, 'fee'),
+                        'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
+                        'info': networkEntry,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'id': id,
+                    'code': code,
+                    'precision': None,
+                    'type': None,
+                    'name': None,
+                    'active': None,
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
                     'limits': {
                         'withdraw': {
-                            'min': self.safe_number(networkEntry, 'min'),
+                            'min': None,
                             'max': None,
                         },
                         'deposit': {
-                            'min': self.safe_number(networkEntry, 'minTransfer'),
+                            'min': None,
                             'max': None,
                         },
                     },
-                    'active': None,
-                    'deposit': None,
-                    'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
-                    'fee': self.safe_number(networkEntry, 'fee'),
-                    'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
-                    'info': networkEntry,
-                }
-        return self.safe_currency_structure({
-            'id': id,
-            'code': code,
-            'precision': None,
-            'type': None,
-            'name': None,
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'limits': {
-                'withdraw': {
-                    'min': None,
-                    'max': None,
-                },
-                'deposit': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'networks': networks,
-            'info': rawCurrency,
-        })
+                    'networks': networks,
+                    'info': chains,
+                })
+        return result
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -534,14 +642,11 @@ class lbank(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        marketsPromises = [
-            self.fetch_spot_markets(params),
-            self.fetch_swap_markets(params),
-        ]
+        marketsPromises = [self.fetch_spot_markets(params), self.fetch_swap_markets(params)]
         resolvedMarkets = await asyncio.gather(*marketsPromises)
-        spotMarkets = self.safe_value(resolvedMarkets, 0)
-        swapMarkets = self.safe_value(resolvedMarkets, 1)
-        return self.array_concat(spotMarkets, swapMarkets)
+        spotMarkets = self.safe_list(resolvedMarkets, 0, [])
+        swapMarkets = self.safe_list(resolvedMarkets, 1, [])
+        return (spotMarkets + swapMarkets)
 
     async def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         response = await self.spotPublicGetAccuracy(params)
@@ -565,7 +670,7 @@ class lbank(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             market = data[i]
             marketId = self.safe_string(market, 'symbol')
-            parts = marketId.split('_')
+            parts = (marketId).split('_')
             baseId = parts[0]
             quoteId = parts[1]
             base = self.safe_currency_code(baseId)
@@ -764,7 +869,7 @@ class lbank(Exchange, ImplicitAPI):
         symbol = self.safe_symbol(marketId, market)
         tickerData = self.safe_dict(ticker, 'ticker', {})
         marketResolved = self.safe_market(marketId, market)
-        data = ticker if (self.safe_bool(marketResolved, 'contract', False)) else tickerData
+        data = ticker if (marketResolved['contract']) else tickerData
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -801,9 +906,10 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'swap', False):
-            responseForSwap = await self.fetch_tickers([market['symbol']], params)
-            swapTicker = self.safe_dict(responseForSwap, market['symbol'])
+        marketSymbol = market['symbol']
+        if market['swap']:
+            responseForSwap = await self.fetch_tickers([marketSymbol], params)
+            swapTicker = self.safe_dict(responseForSwap, marketSymbol)
             return swapTicker
         request = {
             'symbol': market['id'],
@@ -853,15 +959,14 @@ class lbank(Exchange, ImplicitAPI):
             symbolsLength = len(symbolsNormalized)
             if symbolsLength > 0:
                 market = self.market(symbolsNormalized[0])
-        request = {}
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
-        response: dict
-        if type == 'swap':
-            request['productGroup'] = 'SwapU'
-            response = await self.contractPublicGetCfdOpenApiV1PubMarketData(self.extend(request, paramsMarketType))
-        else:
-            request['symbol'] = 'all'
-            response = await self.spotPublicGetTicker24hr(self.extend(request, paramsMarketType))
+        request = {
+            'productGroup': 'SwapU',
+        } if (type == 'swap') else {
+            'symbol': 'all',
+        }
+        query = self.extend(request, paramsMarketType)
+        response = await self.contractPublicGetCfdOpenApiV1PubMarketData(query) if (type == 'swap') else await self.spotPublicGetTicker24hr(query)
         #
         # spot
         #
@@ -912,7 +1017,7 @@ class lbank(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.lbank.com/en-US/docs/index.html#query-market-depth
         https://www.lbank.com/en-US/docs/contract.html#get-handicap
@@ -930,13 +1035,10 @@ class lbank(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         type, paramsMarketType = self.handle_market_type_and_params('fetchOrderBook', market, params)
-        response: dict
-        if type == 'swap':
-            request['depth'] = limitResolved
-            response = await self.contractPublicGetCfdOpenApiV1PubMarketOrder(self.extend(request, paramsMarketType))
-        else:
-            request['size'] = limitResolved
-            response = await self.spotPublicGetDepth(self.extend(request, paramsMarketType))
+        limitKey = 'depth' if (type == 'swap') else 'size'
+        request[limitKey] = limitResolved
+        query = self.extend(request, paramsMarketType)
+        response = await self.contractPublicGetCfdOpenApiV1PubMarketOrder(query) if (type == 'swap') else await self.spotPublicGetDepth(query)
         #
         # spot
         #
@@ -987,7 +1089,7 @@ class lbank(Exchange, ImplicitAPI):
         #
         orderbook = self.safe_dict(response, 'data', {})
         timestamp = self.milliseconds()
-        if self.safe_bool(market, 'swap', False):
+        if market['swap']:
             return self.parse_order_book(orderbook, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume')
         return self.parse_order_book(orderbook, market['symbol'], timestamp, 'bids', 'asks')
 
@@ -1110,15 +1212,12 @@ class lbank(Exchange, ImplicitAPI):
             request['size'] = min(limit, 600)
         else:
             request['size'] = 600  # max
-        options = self.safe_dict(self.options, 'fetchTrades', {})
+        options = self.options['fetchTrades']
         defaultMethod = self.safe_string(options, 'method', 'spotPublicGetTrades')
         method = self.safe_string(params, 'method', defaultMethod)
         paramsOmitted = self.omit(params, 'method')
-        response: dict
-        if method == 'spotPublicGetSupplementTrades':
-            response = await self.spotPublicGetSupplementTrades(self.extend(request, paramsOmitted))
-        else:
-            response = await self.spotPublicGetTrades(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.spotPublicGetSupplementTrades(query) if (method == 'spotPublicGetSupplementTrades') else await self.spotPublicGetTrades(query)
         #
         #      {
         #          "result":"true",
@@ -1138,7 +1237,7 @@ class lbank(Exchange, ImplicitAPI):
         trades = self.safe_list(response, 'data', [])
         return self.parse_trades(trades, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #   [
         #     1482311500, // timestamp
@@ -1150,12 +1249,12 @@ class lbank(Exchange, ImplicitAPI):
         #   ],
         #
         return [
-            self.safe_timestamp(ohlcv, 0),  # timestamp
-            self.safe_number(ohlcv, 1),  # open
-            self.safe_number(ohlcv, 2),  # high
-            self.safe_number(ohlcv, 3),  # low
-            self.safe_number(ohlcv, 4),  # close
-            self.safe_number(ohlcv, 5),  # volume
+            self.safe_timestamp(ohlcv, 0),
+            self.safe_number(ohlcv, 1),
+            self.safe_number(ohlcv, 2),
+            self.safe_number(ohlcv, 3),
+            self.safe_number(ohlcv, 4),
+            self.safe_number(ohlcv, 5),
         ]
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -1175,7 +1274,8 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        limitResolved = self.parse_to_int(100 if (limit is None) else min(limit, 2000))
+        cappedLimit = 100 if (limit is None) else min(limit, 2000)
+        limitResolved = self.parse_to_int(cappedLimit)
         duration = self.parse_timeframe(timeframe)
         now = self.milliseconds()
         defaultSince = now - (duration * 1000 * limitResolved)
@@ -1329,22 +1429,9 @@ class lbank(Exchange, ImplicitAPI):
                 if codeInner is not None:
                     result[codeInner] = account
             return self.safe_balance(result)
-        # from spotPrivatePostSupplementUserInfo
-        isArray = isinstance(data, list)
-        if isArray:
-            for i in range(0, len(data)):
-                item = self.safe_dict(data, i)
-                currencyId = self.safe_string(item, 'coin')
-                codeInner = self.safe_currency_code(currencyId)
-                account = self.account()
-                account['free'] = self.safe_string(item, 'usableAmt')
-                account['used'] = self.safe_string(item, 'freezeAmt')
-                if codeInner is not None:
-                    result[codeInner] = account
-            return self.safe_balance(result)
         return self.safe_balance(result)
 
-    def parse_funding_rate(self, ticker: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, ticker: dict, market: Market = None) -> FundingRate:
         # {
         #     "symbol": "BTCUSDT",
         #     "highestPrice": "69495.5",
@@ -1403,7 +1490,8 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        responseForSwap = await self.fetch_funding_rates([market['symbol']], params)
+        marketSymbol = market['symbol']
+        responseForSwap = await self.fetch_funding_rates([marketSymbol], params)
         fundingRate = self.safe_dict(responseForSwap, market['symbol'])
         return fundingRate
 
@@ -1463,16 +1551,10 @@ class lbank(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        options = self.safe_dict(self.options, 'fetchBalance', {})
+        options = self.options['fetchBalance']
         defaultMethod = self.safe_string(options, 'method', 'spotPrivatePostSupplementUserInfo')
         method = self.safe_string(params, 'method', defaultMethod)
-        response: dict
-        if method == 'spotPrivatePostSupplementUserInfoAccount':
-            response = await self.spotPrivatePostSupplementUserInfoAccount()
-        elif method == 'spotPrivatePostUserInfo':
-            response = await self.spotPrivatePostUserInfo()
-        else:
-            response = await self.spotPrivatePostSupplementUserInfo()
+        response = await self.fetch_balance_by_method(method)
         #
         #    {
         #        "result": "true",
@@ -1509,6 +1591,13 @@ class lbank(Exchange, ImplicitAPI):
             raise NullResponse(self.id + ' fetchBalance() returned empty response')
         return balanceResult
 
+    async def fetch_balance_by_method(self, method: str) -> dict:
+        if method == 'spotPrivatePostSupplementUserInfoAccount':
+            return await self.spotPrivatePostSupplementUserInfoAccount()
+        if method == 'spotPrivatePostUserInfo':
+            return await self.spotPrivatePostUserInfo()
+        return await self.spotPrivatePostSupplementUserInfo()
+
     def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
         #
         #      {
@@ -1539,7 +1628,9 @@ class lbank(Exchange, ImplicitAPI):
         :returns dict: a `fee structure <https://docs.ccxt.com/?id=fee-structure>`
         """
         market = self.market(symbol)
-        result = await self.fetch_trading_fees(self.extend(params, {'category': market['id']}))
+        result = await self.fetch_trading_fees(self.extend(params, {
+            'category': market['id'],
+        }))
         fee = self.safe_dict(result, symbol)
         return fee
 
@@ -1559,8 +1650,8 @@ class lbank(Exchange, ImplicitAPI):
         fees = self.safe_list(response, 'data', [])
         result = {}
         for i in range(0, len(fees)):
-            fee = self.parse_trading_fee(fees[i])
-            symbol = fee['symbol']
+            fee = self.parse_trading_fee(self.extend({}, fees[i]))
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -1580,7 +1671,7 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return await self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -1640,7 +1731,7 @@ class lbank(Exchange, ImplicitAPI):
                     quoteAmount = self.cost_to_precision(symbol, cost)
                 elif createMarketBuyOrderRequiresPrice:
                     if price is None:
-                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                     else:
                         amountString = self.number_to_string(amount)
                         priceString = self.number_to_string(price)
@@ -1652,15 +1743,12 @@ class lbank(Exchange, ImplicitAPI):
                 request['price'] = quoteAmount
         if clientOrderId is not None:
             request['custom_id'] = clientOrderId
-        options = self.safe_dict(self.options, 'createOrder', {})
+        options = self.options['createOrder']
         defaultMethod = self.safe_string(options, 'method', 'spotPrivatePostSupplementCreateOrder')
         method = self.safe_string(paramsRequest, 'method', defaultMethod)
         paramsOmitted = self.omit(paramsRequest, 'method')
-        response: dict
-        if method == 'spotPrivatePostCreateOrder':
-            response = await self.spotPrivatePostCreateOrder(self.extend(request, paramsOmitted))
-        else:
-            response = await self.spotPrivatePostSupplementCreateOrder(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.spotPrivatePostCreateOrder(query) if (method == 'spotPrivatePostCreateOrder') else await self.spotPrivatePostSupplementCreateOrder(query)
         #
         #      {
         #          "result":true,
@@ -1680,14 +1768,14 @@ class lbank(Exchange, ImplicitAPI):
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
-            '-1': 'canceled',  # canceled
-            '0': 'open',  # not traded
-            '1': 'open',  # partial deal
-            '2': 'closed',  # complete deal
-            '3': 'canceled',  # filled partially and cancelled
-            '4': 'closed',  # disposal processing
+            '-1': 'canceled',
+            '0': 'open',
+            '1': 'open',
+            '2': 'closed',
+            '3': 'canceled',
+            '4': 'closed',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1787,7 +1875,7 @@ class lbank(Exchange, ImplicitAPI):
         postOnly = False
         type = 'limit'
         rawType = self.safe_string_2(order, 'type', 'tradeType')  # buy, sell, buy_market, sell_market, buy_maker,sell_maker,buy_ioc,sell_ioc, buy_fok, sell_fok
-        parts = rawType.split('_')
+        parts = (rawType).split('_')
         side = self.safe_string(parts, 0)
         typePart = self.safe_string(parts, 1)  # market, maker, ioc, fok or undefined (limit)
         if typePart == 'market':
@@ -1845,7 +1933,7 @@ class lbank(Exchange, ImplicitAPI):
             await self.load_markets()
         method = self.safe_string(params, 'method')
         if method is None:
-            options = self.safe_dict(self.options, 'fetchOrder', {})
+            options = self.options['fetchOrder']
             method = self.safe_string(options, 'method', 'fetchOrderSupplement')
         if method == 'fetchOrderSupplement':
             return await self.fetch_order_supplement(id, symbol, params)
@@ -1923,12 +2011,6 @@ class lbank(Exchange, ImplicitAPI):
         if numOrders == 1:
             return self.parse_order(self.safe_dict(result, 0, {}))
         else:
-            # const parsedOrders = [];
-            # for (let i = 0; i < numOrders; i++) {
-            #     const parsedOrder = this.parseOrder (result[i]);
-            #     parsedOrders.push (parsedOrder);
-            # }
-            # return parsedOrders;
             raise BadRequest(self.id + ' fetchOrder() can only fetch one order at a time')
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1952,18 +2034,13 @@ class lbank(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(params, 'start_date')
         request = {
             'symbol': market['id'],
-            # 'start_date' Start time yyyy-mm-dd, the maximum is today, the default is yesterday
-            # 'end_date' Finish time yyyy-mm-dd, the maximum is today, the default is today
-            # 'The start': and end date of the query window is up to 2 days
-            # 'from' Initial transaction number inquiring
-            # 'direct' inquire direction,The default is the 'next' which is the positive sequence of dealing time，the 'prev' is inverted order of dealing time
-            # 'size' Query the number of defaults to 100
         }
         if limit is not None:
             request['size'] = limit
         if sinceValue is not None:
             request['start_date'] = self.ymd(sinceValue, '-')  # max query 2 days ago
-            request['end_date'] = self.ymd(sinceValue + 86400000, '-')  # will cover 2 days
+            endValue = sinceValue + 86400000
+            request['end_date'] = self.ymd(endValue, '-')  # will cover 2 days
         response = await self.spotPrivatePostTransactionHistory(self.extend(request, paramsOmitted))
         #
         #      {
@@ -2012,7 +2089,6 @@ class lbank(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'current_page': 1,
             'page_length': limitResolved,
-            # 'status'  -1: Cancelled, 0: Unfilled, 1: Partially filled, 2: Completely filled, 3: Partially filled and cancelled, 4: Cancellation is being processed
         }
         response = await self.spotPrivatePostSupplementOrdersInfoHistory(self.extend(request, params))
         #
@@ -2182,16 +2258,16 @@ class lbank(Exchange, ImplicitAPI):
         return self.parse_orders(data)
 
     def get_network_code_for_currency(self, currencyCode: Str, params: dict) -> Str:
-        defaultNetworks = self.safe_dict(self.options, 'defaultNetworks')
+        defaultNetworks = self.options['defaultNetworks']
         defaultNetwork = self.safe_string_upper(defaultNetworks, currencyCode)
-        networks = self.safe_dict(self.options, 'networks', {})
+        networks = self.options['networks']
         networkParam = self.safe_string_upper(params, 'network', defaultNetwork)  # accepts unified codes and aliases
         networkCode = self.safe_string(self.networkAliases, networkParam, networkParam) if (networkParam is not None) else None
         return self.safe_string(networks, networkCode, networkCode)
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.lbank.com/en-US/docs/index.html#get-deposit-address
         https://www.lbank.com/en-US/docs/index.html#the-user-obtains-the-deposit-address
@@ -2202,16 +2278,13 @@ class lbank(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        options = self.safe_dict(self.options, 'fetchDepositAddress', {})
+        options = self.options['fetchDepositAddress']
         defaultMethod = self.safe_string(options, 'method', 'fetchDepositAddressDefault')
         method = self.safe_string(params, 'method', defaultMethod)
         paramsOmitted = self.omit(params, 'method')
-        response: dict
         if method == 'fetchDepositAddressSupplement':
-            response = await self.fetch_deposit_address_supplement(code, paramsOmitted)
-        else:
-            response = await self.fetch_deposit_address_default(code, paramsOmitted)
-        return response
+            return await self.fetch_deposit_address_supplement(code, paramsOmitted)
+        return await self.fetch_deposit_address_default(code, paramsOmitted)
 
     async def fetch_deposit_address_default(self, code: str, params: dict = {}) -> DepositAddress:
         if self.markets is None:
@@ -2257,7 +2330,7 @@ class lbank(Exchange, ImplicitAPI):
         request = {
             'coin': currency['id'],
         }
-        networks = self.safe_dict(self.options, 'networks')
+        networks = self.options['networks']
         network = self.safe_string_upper(params, 'network')
         if network is not None:
             network = self.safe_string(self.networkAliases, network, network)
@@ -2315,13 +2388,7 @@ class lbank(Exchange, ImplicitAPI):
             'address': address,
             'coin': currency['id'],
             'amount': amount,
-            'fee': fee,  # the correct coin-network fee must be supplied, which can be found by calling fetchDepositWithdrawFees (private)
-            # 'networkName': defaults to the defaultNetwork of the coin which can be found in the /supplement/user_info endpoint
-            # 'memo': memo: memo word of bts and dct
-            # 'mark': Withdrawal Notes
-            # 'name': Remarks of the address. After filling in this parameter, it will be added to the withdrawal address book of the currency.
-            # 'withdrawOrderId': withdrawOrderId
-            # 'type': type=1 is for intra-site transfer
+            'fee': fee,
         }
         if tagWithdrawTag is not None:
             request['memo'] = tagWithdrawTag
@@ -2329,7 +2396,7 @@ class lbank(Exchange, ImplicitAPI):
         if network is not None:
             network = self.safe_string(self.networkAliases, network, network)
         paramsOmitted2 = self.omit(paramsOmitted, ['network', 'networkName'])
-        networks = self.safe_dict(self.options, 'networks')
+        networks = self.options['networks']
         networkId = self.safe_string(networks, network, network)
         if networkId is not None:
             request['networkName'] = networkId
@@ -2367,7 +2434,7 @@ class lbank(Exchange, ImplicitAPI):
                 '4': 'ok',
             },
         }
-        return self.safe_string(self.safe_dict(statuses, type, {}), status, status)
+        return self.safe_string(self.safe_dict(statuses, (type), {}), status, status)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -2462,10 +2529,7 @@ class lbank(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'status': Recharge status: ("1","Applying"),("2","Recharge successful"),("3","Recharge failed"),("4","Already Cancel"), ("5", "Transfer")
-            # 'endTime': end time, timestamp in milliseconds, default now
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2514,11 +2578,7 @@ class lbank(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'status': Recharge status: ("1","Applying"),("2","Recharge successful"),("3","Recharge failed"),("4","Already Cancel"), ("5", "Transfer")
-            # 'endTime': end time, timestamp in milliseconds, default now
-            # 'withdrawOrderId': Custom withdrawal id
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -2558,9 +2618,9 @@ class lbank(Exchange, ImplicitAPI):
 
     async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}) -> dict:
         """
- @deprecated
+        @deprecated
         please use fetchDepositWithdrawFees instead
-        :param str[]|None codes: not used by fetchTransactionFees()
+        :param str[]|None codes: not used by fetchTransactionFees ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
@@ -2569,7 +2629,7 @@ class lbank(Exchange, ImplicitAPI):
             await self.load_markets()
         isAuthorized = self.check_required_credentials(False)
         if isAuthorized:
-            options = self.safe_dict(self.options, 'fetchTransactionFees', {})
+            options = self.options['fetchTransactionFees']
             defaultMethod = self.safe_string(options, 'method', 'fetchPrivateTransactionFees')
             method = self.safe_string(params, 'method', defaultMethod)
             paramsOmitted = self.omit(params, 'method')
@@ -2694,7 +2754,7 @@ class lbank(Exchange, ImplicitAPI):
 
     async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
         """
-        when using private endpoint, only returns information for currencies with non-zero balance, use public method by specifying self.options['fetchDepositWithdrawFees']['method'] = 'fetchPublicDepositWithdrawFees'
+        when using private endpoint, only returns information for currencies with non-zero balance, use public method by specifying this.options['fetchDepositWithdrawFees']['method'] = 'fetchPublicDepositWithdrawFees'
 
         https://www.lbank.com/en-US/docs/index.html#get-all-coins-information
         https://www.lbank.com/en-US/docs/index.html#withdrawal-configurations
@@ -2707,7 +2767,7 @@ class lbank(Exchange, ImplicitAPI):
             await self.load_markets()
         isAuthorized = self.check_required_credentials(False)
         if isAuthorized:
-            options = self.safe_dict(self.options, 'fetchDepositWithdrawFees', {})
+            options = self.options['fetchDepositWithdrawFees']
             defaultMethod = self.safe_string(options, 'method', 'fetchPrivateDepositWithdrawFees')
             method = self.safe_string(params, 'method', defaultMethod)
             paramsOmitted = self.omit(params, 'method')
@@ -2809,15 +2869,17 @@ class lbank(Exchange, ImplicitAPI):
             canWithdraw = self.safe_bool(fee, 'canWithDraw', False)
             if canWithdraw:
                 code = self.safe_currency_code(self.safe_string(fee, 'assetCode'))
-                if (code is not None) and (codes is None or self.in_array(code, codes)):
+                if (code is not None) and (codes is None or (code in codes)):
                     withdrawFee = self.safe_number(fee, 'fee')
                     if withdrawFee is not None:
                         resultValue = self.safe_dict(result, code)
                         if resultValue is None:
                             result[code] = self.deposit_withdraw_fee([fee])
                         else:
-                            infoList = self.array_concat(resultValue['info'], [fee])
-                            result[code] = self.extend(resultValue, {'info': infoList})
+                            infoList = ((resultValue['info'] or []) + [fee])
+                            result[code] = self.extend(resultValue, {
+                                'info': infoList,
+                            })
                         networkCode = self.network_id_to_code(self.safe_string(fee, 'chain'), code)
                         if networkCode is not None:
                             networkFees = {}
@@ -2832,7 +2894,9 @@ class lbank(Exchange, ImplicitAPI):
                                 },
                             }
                             networks = self.extend(self.safe_dict(self.safe_dict(result, code, {}), 'networks', {}), networkFees)
-                            result[code] = self.extend(self.safe_dict(result, code, {}), {'networks': networks})
+                            result[code] = self.extend(self.safe_dict(result, code, {}), {
+                                'networks': networks,
+                            })
                         else:
                             result[code] = self.extend(self.safe_dict(result, code, {}), {
                                 'withdraw': {
@@ -2842,7 +2906,7 @@ class lbank(Exchange, ImplicitAPI):
                             })
         return result
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> dict:
         #
         # * only used for fetchPrivateDepositWithdrawFees
         #
@@ -2900,17 +2964,17 @@ class lbank(Exchange, ImplicitAPI):
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         paramsOmitted = self.omit(params, self.extract_params(path))
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + self.version + '/' + self.implode_params(path, params)
         # Every spot endpoint ends with ".do"
         if api[0] == 'spot':
             url += '.do'
         else:
-            contractUrl = self.safe_string(self.urls['api'], 'contract')
+            contractUrl = self.urls['api']['contract']
             if contractUrl is None:
-                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+                raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
             url = contractUrl + '/' + self.implode_params(path, params)
         if api[1] == 'public':
             if len(paramsOmitted) > 0:
@@ -2938,16 +3002,14 @@ class lbank(Exchange, ImplicitAPI):
             sign = ''
             if signatureMethod == 'RSA':
                 cacheSecretAsPem = self.safe_bool(self.options, 'cacheSecretAsPem', True)
+                cachedPem = self.safe_string(self.options, 'pem')
                 pem = None
-                if cacheSecretAsPem:
-                    cachedPem = self.safe_string(self.options, 'pem')
-                    if cachedPem is None:
-                        pem = self.convert_secret_to_pem(self.encode(self.secret))
-                        self.options['pem'] = pem
-                    else:
-                        pem = cachedPem
+                if cacheSecretAsPem and (cachedPem is not None):
+                    pem = cachedPem
                 else:
-                    pem = self.convert_secret_to_pem(self.encode(self.secret))
+                    pem = self.convert_secret_to_pem(self.secret)
+                    if cacheSecretAsPem:
+                        self.options['pem'] = pem
                 sign = self.rsa(uppercaseHash, pem, 'sha256')
             elif signatureMethod == 'HmacSHA256':
                 sign = self.hmac(self.encode(uppercaseHash), self.encode(self.secret), hashlib.sha256)
@@ -2959,20 +3021,30 @@ class lbank(Exchange, ImplicitAPI):
                 'signature_method': signatureMethod,
                 'echostr': echostr,
             }
-            return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodySigned,
+                'headers': headersSigned,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def convert_secret_to_pem(self, secret: object) -> str:
-        secretLength = len(secret)
+    def convert_secret_to_pem(self, secret: str) -> str:
+        secretLength = len(secret) - 0
         fullLines = self.parse_to_int(secretLength / 64)
-        pem = "-----BEGIN PRIVATE KEY-----\n"  # eslint-disable-line
-        for i in range(0, fullLines):
+        pem = '-----BEGIN PRIVATE KEY-----\n'  # eslint-disable-line
+        for i in range(0, fullLines + 1):
             start = i * 64
-            end = self.sum(start, 64)
-            pem += self.secret[start:end] + "\n"  # eslint-disable-line
+            end = (start + 64)
+            pem += secret[start:end] + '\n'  # eslint-disable-line
         return pem + '-----END PRIVATE KEY-----'
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             raise NullResponse(self.id + ' parseBalance() returned empty response')
         success = self.safe_string(response, 'result')
@@ -3003,7 +3075,7 @@ class lbank(Exchange, ImplicitAPI):
                 '10021': 'Price < 0.01',
                 '10022': 'Invalid authorization',
                 '10023': 'Market Order is not supported yet',
-                '10024': 'User cannot trade on self pair',
+                '10024': 'User cannot trade on this pair',
                 '10025': 'Order has been filled',
                 '10026': 'Order has been cancelld',
                 '10027': 'Order is cancelling',
@@ -3032,7 +3104,7 @@ class lbank(Exchange, ImplicitAPI):
                 '10701': 'invalid asset code',
                 '10702': 'not allowed deposit',
             }, errorCode, self.json(response))
-            ErrorClass = self.safe_value({
+            self.throw_exactly_matched_exception({
                 '10001': BadRequest,
                 '10002': AuthenticationError,
                 '10003': BadRequest,
@@ -3052,36 +3124,36 @@ class lbank(Exchange, ImplicitAPI):
                 '10019': BadRequest,
                 '10020': BadRequest,
                 '10021': InvalidOrder,
-                '10022': PermissionDenied,  # 'Invalid authorization',
-                '10023': InvalidOrder,  # 'Market Order is not supported yet',
-                '10024': PermissionDenied,  # 'User cannot trade on this pair',
-                '10025': InvalidOrder,  # 'Order has been filled',
-                '10026': InvalidOrder,  # 'Order has been cancelled',
-                '10027': InvalidOrder,  # 'Order is cancelling',
-                '10028': BadRequest,  # 'Wrong query time',
-                '10029': BadRequest,  # 'from is not in the query time',
-                '10030': BadRequest,  # 'from do not match the transaction type of inqury',
-                '10031': InvalidNonce,  # 'echostr length must be valid and length must be from 30 to 40',
-                '10033': ExchangeError,  # 'Failed to create order',
-                '10036': DuplicateOrderId,  # 'customID duplicated',
-                '10100': PermissionDenied,  # 'Has no privilege to withdraw',
-                '10101': BadRequest,  # 'Invalid fee rate to withdraw',
-                '10102': InsufficientFunds,  # 'Too little to withdraw',
-                '10103': ExchangeError,  # 'Exceed daily limitation of withdraw',
-                '10104': ExchangeError,  # 'Cancel was rejected',
-                '10105': ExchangeError,  # 'Request has been cancelled',
-                '10106': BadRequest,  # 'None trade time',
-                '10107': BadRequest,  # 'Start price exception',
-                '10108': ExchangeError,  # 'can not create order',
-                '10109': InvalidAddress,  # 'wallet address is not mapping',
-                '10110': ExchangeError,  # 'transfer fee is not mapping',
-                '10111': BadRequest,  # 'mount > 0',
-                '10112': BadRequest,  # 'fee is too lower',
-                '10113': BadRequest,  # 'transfer fee is 0',
-                '10600': BadRequest,  # 'intercepted by replay attacks filter, check timestamp',
-                '10601': ExchangeError,  # 'Interface closed unavailable',
-                '10701': BadSymbol,  # 'invalid asset code',
-                '10702': PermissionDenied,  # 'not allowed deposit',
-            }, errorCode, ExchangeError)
-            raise ErrorClass(message)
+                '10022': PermissionDenied,
+                '10023': InvalidOrder,
+                '10024': PermissionDenied,
+                '10025': InvalidOrder,
+                '10026': InvalidOrder,
+                '10027': InvalidOrder,
+                '10028': BadRequest,
+                '10029': BadRequest,
+                '10030': BadRequest,
+                '10031': InvalidNonce,
+                '10033': ExchangeError,
+                '10036': DuplicateOrderId,
+                '10100': PermissionDenied,
+                '10101': BadRequest,
+                '10102': InsufficientFunds,
+                '10103': ExchangeError,
+                '10104': ExchangeError,
+                '10105': ExchangeError,
+                '10106': BadRequest,
+                '10107': BadRequest,
+                '10108': ExchangeError,
+                '10109': InvalidAddress,
+                '10110': ExchangeError,
+                '10111': BadRequest,
+                '10112': BadRequest,
+                '10113': BadRequest,
+                '10600': BadRequest,
+                '10601': ExchangeError,
+                '10701': BadSymbol,
+                '10702': PermissionDenied,
+            }, errorCode, message)
+            raise ExchangeError(message)
         return None

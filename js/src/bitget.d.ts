@@ -1,5 +1,5 @@
 import Exchange from './abstract/bitget.js';
-import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderRequest, FundingHistory, Balances, Bool, Str, Transaction, Ticker, OrderBook, Tickers, Market, Strings, Currency, CurrencyInterface, Position, Liquidation, TransferEntry, Leverage, MarginMode, Num, NullableDict, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRate, Dict, LeverageTier, int, LedgerEntry, FundingRate, DepositAddress, LongShortRatio, BorrowInterest, FundingRates, DepositWithdrawFees, MarginLoan, OpenInterest } from './base/types.js';
+import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderRequest, FundingHistory, Balances, Bool, Str, Transaction, Ticker, OrderBook, Tickers, Market, Strings, Currency, CurrencyInterface, Position, Liquidation, TransferEntry, Leverage, MarginMode, Num, NullableDict, List, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRate, Dict, LeverageTier, int, LedgerEntry, FundingRate, DepositAddress, LongShortRatio, BorrowInterest, FundingRates, DepositWithdrawFee, DepositWithdrawFees, MarginLoan, OpenInterest } from './base/types.js';
 /**
  * @class bitget
  * @augments Exchange
@@ -21,7 +21,7 @@ export default class bitget extends Exchange {
      */
     enableDemoTrading(enabled: boolean): void;
     handleProductTypeAndParams(market?: Market, params?: Dict): [Str, Dict];
-    handleUTAAndParams(params: Dict, methodName: Str, defaultValue?: boolean): Promise<[Bool, Dict]>;
+    handleUTAAndParams(params: Dict, methodName: Str, defaultValue?: boolean): Promise<[boolean, Dict]>;
     /**
      * @method
      * @name bitget#fetchTime
@@ -45,7 +45,7 @@ export default class bitget extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
-    fetchDefaultMarkets(params: any): Promise<Market[]>;
+    fetchDefaultMarkets(params?: Dict): Promise<Market[]>;
     /**
      * @method
      * @name bitget#parseMarket
@@ -54,7 +54,7 @@ export default class bitget extends Exchange {
      * @returns {object} a [market structure]{@link https://docs.ccxt.com/?id=market-structure}
      */
     parseMarket(market: Dict): Market;
-    fetchUtaMarkets(params: any): Promise<Market[]>;
+    fetchUtaMarkets(params: Dict): Promise<Market[]>;
     /**
      * @ignore
      * @method
@@ -91,7 +91,7 @@ export default class bitget extends Exchange {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     fetchMarketLeverageTiers(symbol: string, params?: Dict): Promise<LeverageTier[]>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: List, market?: Market): LeverageTier[];
     /**
      * @method
      * @name bitget#fetchDeposits
@@ -197,6 +197,7 @@ export default class bitget extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    parseOrderBookResponse(response: Dict, symbol: string, bidsKey: string, asksKey: string): OrderBook;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -211,6 +212,7 @@ export default class bitget extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
+    parseTickerResponse(response: Dict, market: Market): Ticker;
     /**
      * @method
      * @name bitget#fetchMarkPrice
@@ -287,7 +289,7 @@ export default class bitget extends Exchange {
      */
     fetchTradingFees(params?: Dict): Promise<TradingFees>;
     parseTradingFee(data: Dict, market?: Market): TradingFeeInterface;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name bitget#fetchOHLCV
@@ -314,6 +316,7 @@ export default class bitget extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
+    parseCandleResponse(response: Dict | List | string): List;
     /**
      * @method
      * @name bitget#fetchBalance
@@ -396,6 +399,7 @@ export default class bitget extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    parseOrderResponse(response: Dict, market: Market): Order;
     createUtaOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
     createOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
     createUtaOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
@@ -414,6 +418,7 @@ export default class bitget extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
+    parseBatchOrderResponse(response: Dict, market: Market): Order[];
     /**
      * @method
      * @name bitget#editOrder
@@ -527,6 +532,8 @@ export default class bitget extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    decodeOrderResponse(response: Dict | string): Dict;
+    parseFetchedOrder(response: Dict, market: Market, id: string): Order;
     /**
      * @method
      * @name bitget#fetchOpenOrders
@@ -757,7 +764,7 @@ export default class bitget extends Exchange {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
     fetchFundingIntervals(symbols?: Strings, params?: Dict): Promise<FundingRates>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name bitget#fetchFundingHistory
@@ -894,7 +901,7 @@ export default class bitget extends Exchange {
     transfer(code: string, amount: number, fromAccount: string, toAccount: string, params?: Dict): Promise<TransferEntry>;
     parseTransfer(transfer: Dict, currency?: Currency): TransferEntry;
     parseTransferStatus(status: Str): Str;
-    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): DepositWithdrawFee;
     /**
      * @method
      * @name bitget#fetchDepositWithdrawFees
@@ -968,7 +975,7 @@ export default class bitget extends Exchange {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     fetchMyLiquidations(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Liquidation[]>;
-    parseLiquidation(liquidation: any, market?: Market): Liquidation;
+    parseLiquidation(liquidation: Dict | List, market?: Market): Liquidation;
     /**
      * @method
      * @name bitget#fetchIsolatedBorrowRate
@@ -992,14 +999,7 @@ export default class bitget extends Exchange {
      * @returns {object} a [borrow rate structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#borrow-rate-structure}
      */
     fetchCrossBorrowRate(code: string, params?: Dict): Promise<CrossBorrowRate>;
-    parseBorrowRate(info: any, currency?: Currency): {
-        currency: Str;
-        rate: number;
-        period: number;
-        timestamp: Int;
-        datetime: string | undefined;
-        info: any;
-    };
+    parseBorrowRate(info: Dict | List, currency?: Currency): CrossBorrowRate;
     /**
      * @method
      * @name bitget#fetchBorrowInterest
@@ -1029,6 +1029,7 @@ export default class bitget extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     closePosition(symbol: string, side?: Str, params?: Dict): Promise<Order>;
+    closePositionsRequest(uta: boolean, request: Dict): Promise<List>;
     /**
      * @method
      * @name bitget#closeAllPositions
@@ -1144,7 +1145,7 @@ export default class bitget extends Exchange {
      */
     fetchLongShortRatioHistory(symbol?: Str, timeframe?: Str, since?: Int, limit?: Int, params?: Dict): Promise<LongShortRatio[]>;
     parseLongShortRatio(info: Dict, market?: Market): LongShortRatio;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

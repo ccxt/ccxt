@@ -7,8 +7,8 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ChecksumError;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -54,7 +54,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         ));
     }
 
-    public function subscribe(string $channel, string $symbol, $params = array()) {
+    public function subscribe(string $channel, string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe(...))($channel, $symbol, $params);
     }
 
@@ -72,13 +72,17 @@ class bitfinex extends \ccxt\async\bitfinex {
             'channel' => $channel,
             'symbol' => $marketId,
         );
-        $result = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $messageHash, array( 'checksum' => false )));
+        $result = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $messageHash, array(
+            'checksum' => false,
+        )));
         $checksum = $this->safe_bool($this->options, 'checksum', true);
         if (($checksum) && ($channel === 'book')) {
             $sub = $client->subscriptions[$messageHash];
             $subChecksum = $this->safe_bool($sub, 'checksum', false);
             if (($sub !== null) && !$subChecksum) {
-                $client->subscriptions[$messageHash]['checksum'] = true;
+                $subUpdated = $this->extend(array(), $sub);
+                $subUpdated['checksum'] = true;
+                $client->subscriptions[$messageHash] = $subUpdated;
                 Async\await($client->send(array(
                     'event' => 'conf',
                     'flags' => 131072,
@@ -88,7 +92,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         return $result;
     }
 
-    public function un_subscribe(string $channel, string $topic, string $symbol, $params = array()) {
+    public function un_subscribe(string $channel, string $topic, string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_un_subscribe(...))($channel, $topic, $symbol, $params);
     }
 
@@ -111,16 +115,16 @@ class bitfinex extends \ccxt\async\bitfinex {
         $unSubChanMsg = 'unsubscribe:' . $channelId;
         $client->subscriptions[$unSubChanMsg] = $subMessageHash;
         $subscription = array(
-            'messageHashes' => array( $messageHash ),
-            'subMessageHashes' => array( $subMessageHash ),
+            'messageHashes' => array($messageHash),
+            'subMessageHashes' => array($subMessageHash),
             'topic' => $topic,
             'unsubscribe' => true,
-            'symbols' => array( $symbol ),
+            'symbols' => array($symbol),
         );
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $messageHash, $subscription));
     }
 
-    public function subscribe_private(string $messageHash) {
+    public function subscribe_private(string $messageHash): PromiseInterface {
         return Async\async(self::do_subscribe_private(...))($messageHash);
     }
 
@@ -139,8 +143,8 @@ class bitfinex extends \ccxt\async\bitfinex {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -172,14 +176,14 @@ class bitfinex extends \ccxt\async\bitfinex {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
     }
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {bool} true if successfully unsubscribed, false otherwise
@@ -205,16 +209,16 @@ class bitfinex extends \ccxt\async\bitfinex {
         $unSubChanMsg = 'unsubscribe:' . $channelId;
         $client->subscriptions[$unSubChanMsg] = $subMessageHash;
         $subscription = array(
-            'messageHashes' => array( $messageHash ),
-            'subMessageHashes' => array( $subMessageHash ),
+            'messageHashes' => array($messageHash),
+            'subMessageHashes' => array($subMessageHash),
             'topic' => 'ohlcv',
             'unsubscribe' => true,
-            'symbols' => array( $symbolValue ),
+            'symbols' => array($symbolValue),
         );
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $messageHash, $subscription));
     }
 
-    public function handle_ohlcv(Client $client, array $message, array $subscription) {
+    public function handle_ohlcv(Client $client, array $message, array $subscription): void {
         //
         // initial snapshot
         //   [
@@ -261,15 +265,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         //   ]
         //
         $data = $this->safe_list($message, 1, array());
-        $ohlcvs = array();
         $first = $this->safe_list($data, 0);
-        if ($first !== null) {
-            // snapshot
-            $ohlcvs = $data;
-        } else {
-            // update
-            $ohlcvs = array( $data );
-        }
         $channel = $this->safe_string($subscription, 'channel', '');
         $key = $this->safe_string($subscription, 'key', '');
         $keyParts = explode(':', $key);
@@ -277,19 +273,28 @@ class bitfinex extends \ccxt\async\bitfinex {
         $marketId = $this->safe_string($keyParts, 2, '');
         $market = $this->safe_market($marketId);
         $timeframe = $this->find_timeframe($interval);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = $channel . ':' . $interval . ':' . $marketId;
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($stored === null) {
-            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+        if ($timeframe === null) {
+            return;
         }
-        $ohlcvsLength = count($ohlcvs);
-        for ($i = 0; $i < $ohlcvsLength; $i++) {
-            $parsed = $this->parse_ohlcv($this->safe_list($ohlcvs, $ohlcvsLength - $i - 1), $market);
-            $stored->append($parsed);
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+            $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+        }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
+        if ($first !== null) {
+            // snapshot
+            $dataLength = count($data);
+            for ($i = 0; $i < $dataLength; $i++) {
+                $parsed = $this->parse_ohlcv($this->safe_list($data, $dataLength - $i - 1), $market);
+                $stored->append($parsed);
+            }
+        } else {
+            // update
+            $stored->append($this->parse_ohlcv($data, $market));
         }
         $client->resolve($stored, $messageHash);
     }
@@ -300,12 +305,12 @@ class bitfinex extends \ccxt\async\bitfinex {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the market to fetch $trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $trades = Async\await($this->subscribe('trades', $symbol, $params));
         $limitResolved = $limit;
@@ -316,13 +321,17 @@ class bitfinex extends \ccxt\async\bitfinex {
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unWatches the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * unWatches the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return $this->un_subscribe('trades', 'trades', $symbol, $params);
+        return Async\await($this->un_subscribe('trades', 'trades', $symbol, $params));
     }
 
     public function watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -331,12 +340,12 @@ class bitfinex extends \ccxt\async\bitfinex {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -356,26 +365,34 @@ class bitfinex extends \ccxt\async\bitfinex {
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_watch_ticker(string $symbol, $params = array()) {
         /**
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return $this->subscribe('ticker', $symbol, $params);
+        return Async\await($this->subscribe('ticker', $symbol, $params));
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
-        /**
-         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
-         */
-        return $this->un_subscribe('ticker', 'ticker', $symbol, $params);
+        return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
     }
 
-    public function handle_my_trade(Client $client, array $message, array $subscription = array()) {
+    private function do_un_watch_ticker(string $symbol, $params = array()) {
+        /**
+         * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
+         */
+        return Async\await($this->un_subscribe('ticker', 'ticker', $symbol, $params));
+    }
+
+    public function handle_my_trade(Client $client, array $message, array $subscription = array()): void {
         //
         // trade execution
         // [
@@ -399,7 +416,9 @@ class bitfinex extends \ccxt\async\bitfinex {
         //
         $name = 'myTrade';
         $data = $this->safe_list($message, 2);
-        $trade = $this->parse_ws_trade(array( 'result' => $data ));
+        $trade = $this->parse_ws_trade(array(
+            'result' => $data,
+        ));
         $symbol = $trade['symbol'];
         $market = $this->market($symbol);
         $marketId = $this->safe_string($market, 'id', '');
@@ -417,7 +436,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         $client->resolve($tradesArray, $messageHash);
     }
 
-    public function handle_trades(Client $client, array $message, array $subscription) {
+    public function handle_trades(Client $client, array $message, array $subscription): void {
         //
         // initial snapshot
         //
@@ -452,12 +471,11 @@ class bitfinex extends \ccxt\async\bitfinex {
         $marketId = $this->safe_string($subscription, 'symbol', '');
         $market = $this->safe_market($marketId);
         $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-        $symbol = $market['symbol'];
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
-            $stored = new ArrayCache($tradesLimit);
-            $this->trades[$symbol] = $stored;
+        $symbol = $this->safe_string($market, 'symbol', '');
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+            $this->trades[$symbol] = new ArrayCache($tradesLimit);
         }
+        $stored = $this->trades[$symbol];
         $messageLength = count($message);
         if ($messageLength === 2) {
             // initial snapshot
@@ -466,7 +484,9 @@ class bitfinex extends \ccxt\async\bitfinex {
             $length = count($trades);
             for ($i = 0; $i < $length; $i++) {
                 $index = $length - $i - 1;
-                $parsed = $this->parse_ws_trade(array( 'result' => $this->safe_list($trades, $index) ), $market);
+                $parsed = $this->parse_ws_trade(array(
+                    'result' => $this->safe_list($trades, $index),
+                ), $market);
                 $stored->append($parsed);
             }
         } else {
@@ -478,7 +498,9 @@ class bitfinex extends \ccxt\async\bitfinex {
                 return;
             }
             $trade = $this->safe_list($message, 2, array());
-            $parsed = $this->parse_ws_trade(array( 'result' => $trade ), $market);
+            $parsed = $this->parse_ws_trade(array(
+                'result' => $trade,
+            ), $market);
             $stored->append($parsed);
         }
         if ($channel !== null) {
@@ -544,9 +566,9 @@ class bitfinex extends \ccxt\async\bitfinex {
         $marketId = $marketResolved['id'];
         $type = $this->safe_string($trade, 6);
         if ($type !== null) {
-            if (mb_strpos($type, 'LIMIT') > -1) {
+            if (mb_strpos($type, 'LIMIT') !== false) {
                 $type = 'limit';
-            } elseif (mb_strpos($type, 'MARKET') > -1) {
+            } elseif (mb_strpos($type, 'MARKET') !== false) {
                 $type = 'market';
             }
         }
@@ -596,7 +618,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         ), $marketResolved);
     }
 
-    public function handle_ticker(Client $client, array $message, array $subscription) {
+    public function handle_ticker(Client $client, array $message, array $subscription): void {
         //
         // [
         //    340432, // channel ID
@@ -641,7 +663,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         //     ]
         //
         $marketResolved = $this->safe_market(null, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $last = $this->safe_string($ticker, 6);
         $change = $this->safe_string($ticker, 4);
         return $this->safe_ticker(array(
@@ -675,22 +697,22 @@ class bitfinex extends \ccxt\async\bitfinex {
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($limit !== null) {
             if (($limit !== 25) && ($limit !== 100)) {
-                throw new ExchangeError($this->id . ' watchOrderBook limit argument must be null, 25 or 100');
+                throw new ExchangeError($this->id . ' watchOrderBook limit argument must be undefined, 25 or 100');
             }
         }
-        $options = $this->safe_dict($this->options, 'watchOrderBook', array());
+        $options = $this->options['watchOrderBook'];
         $prec = $this->safe_string($options, 'prec', 'P0');
         $freq = $this->safe_string($options, 'freq', 'F0');
         $request = array(
-            'prec' => $prec, // string, level of price aggregation, 'P0', 'P1', 'P2', 'P3', 'P4', default P0
-            'freq' => $freq, // string, frequency of updates 'F0' = realtime, 'F1' = 2 seconds, default is 'F0'
+            'prec' => $prec,
+            'freq' => $freq,
         );
         if ($limit !== null) {
             $request['len'] = $limit; // string, number of price points, '25', '100', default = '25'
@@ -699,7 +721,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message, array $subscription) {
+    public function handle_order_book(Client $client, array $message, array $subscription): void {
         //
         // first message (snapshot)
         //
@@ -746,14 +768,14 @@ class bitfinex extends \ccxt\async\bitfinex {
             if ($isRaw) {
                 $deltas = $this->safe_list($message, 1, array());
                 for ($i = 0; $i < count($deltas); $i++) {
-                    $delta = $deltas[$i];
-                    $delta2 = $this->safe_number($delta, 2);
+                    $rawDelta = $deltas[$i];
+                    $delta2 = $this->safe_number($rawDelta, 2);
                     $size = ($delta2 !== null && $delta2 < 0) ? -$delta2 : $delta2;
                     $side = ($delta2 !== null && $delta2 < 0) ? 'asks' : 'bids';
                     $bookside = $orderbook[$side];
-                    $idString = $this->safe_string($delta, 0);
-                    $price = $this->safe_float($delta, 1);
-                    $bookside->storeArray(array( $price, $size, $idString ));
+                    $idString = $this->safe_string($rawDelta, 0);
+                    $price = $this->safe_float($rawDelta, 1);
+                    $bookside->storeArray(array($price, $size, $idString));
                 }
             } else {
                 $deltas = $this->safe_list($message, 1, array());
@@ -768,14 +790,14 @@ class bitfinex extends \ccxt\async\bitfinex {
                     $size = ($deltaAmount < 0) ? -$deltaAmount : $deltaAmount;
                     $side = ($deltaAmount < 0) ? 'asks' : 'bids';
                     $bookside = $orderbook[$side];
-                    $bookside->storeArray(array( $price, $size, $counter ));
+                    $bookside->storeArray(array($price, $size, $counter));
                 }
             }
             $orderbook['symbol'] = $symbol;
             $client->resolve($orderbook, $messageHash);
         } else {
             $orderbook = $this->orderbooks[$symbol];
-            $deltas = $this->safe_value($message, 1);
+            $deltas = $this->safe_list($message, 1);
             $orderbookItem = $this->orderbooks[$symbol];
             if ($isRaw) {
                 $price = $this->safe_string($deltas, 1);
@@ -786,7 +808,7 @@ class bitfinex extends \ccxt\async\bitfinex {
                 // price = 0 means that you have to remove the order from your book
                 $amount = Precise::string_gt($price, '0') ? $size : '0';
                 $idString = $this->safe_string($deltas, 0);
-                $bookside->storeArray(array( $this->parse_number($price), $this->parse_number($amount), $idString ));
+                $bookside->storeArray(array($this->parse_number($price), $this->parse_number($amount), $idString));
             } else {
                 $amount = $this->safe_string($deltas, 2);
                 $counter = $this->safe_string($deltas, 1);
@@ -794,13 +816,13 @@ class bitfinex extends \ccxt\async\bitfinex {
                 $size = Precise::string_lt($amount, '0') ? Precise::string_neg($amount) : $amount;
                 $side = Precise::string_lt($amount, '0') ? 'asks' : 'bids';
                 $bookside = $orderbookItem[$side];
-                $bookside->storeArray(array( $this->parse_number($price), $this->parse_number($size), $this->parse_number($counter) ));
+                $bookside->storeArray(array($this->parse_number($price), $this->parse_number($size), $this->parse_number($counter)));
             }
             $client->resolve($orderbook, $messageHash);
         }
     }
 
-    public function handle_checksum(Client $client, array $message, array $subscription) {
+    public function handle_checksum(Client $client, array $message, array $subscription): void {
         //
         // [ 173904, "cs", -890884919 ]
         //
@@ -808,10 +830,10 @@ class bitfinex extends \ccxt\async\bitfinex {
         $symbol = $this->safe_symbol($marketId);
         $channel = 'book';
         $messageHash = $channel . ':' . $marketId;
-        $book = $this->safe_dict($this->orderbooks, $symbol);
-        if ($book === null) {
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             return;
         }
+        $book = $this->orderbooks[$symbol];
         $depth = 25; // covers the first 25 bids and asks
         $stringArray = array();
         $bids = $book['bids'];
@@ -824,14 +846,26 @@ class bitfinex extends \ccxt\async\bitfinex {
             $bid = $this->safe_list($bids, $i);
             $ask = $this->safe_list($asks, $i);
             if ($bid !== null) {
-                $stringArray[] = $this->number_to_string($this->safe_number($bid, $idToCheck));
-                $stringArray[] = $this->number_to_string($this->safe_number($bid, 1));
+                $bidId = $this->number_to_string($this->safe_number($bid, $idToCheck));
+                if ($bidId !== null) {
+                    $stringArray[] = $bidId;
+                }
+                $bidAmount = $this->number_to_string($this->safe_number($bid, 1));
+                if ($bidAmount !== null) {
+                    $stringArray[] = $bidAmount;
+                }
             }
             if ($ask !== null) {
-                $stringArray[] = $this->number_to_string($this->safe_number($ask, $idToCheck));
+                $askId = $this->number_to_string($this->safe_number($ask, $idToCheck));
+                if ($askId !== null) {
+                    $stringArray[] = $askId;
+                }
                 $aski1 = $this->safe_number($ask, 1);
                 if ($aski1 !== null) {
-                    $stringArray[] = $this->number_to_string(-$aski1);
+                    $askAmount = $this->number_to_string(-$aski1);
+                    if ($askAmount !== null) {
+                        $stringArray[] = $askAmount;
+                    }
                 }
             }
         }
@@ -857,8 +891,8 @@ class bitfinex extends \ccxt\async\bitfinex {
         /**
          * watch balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {str} [$params->type] spot or contract if not provided $this->options['defaultType'] is used
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @param {str} [$params.type] spot or contract if not provided this.options['defaultType'] is used
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -868,7 +902,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         return Async\await($this->subscribe_private($messageHash));
     }
 
-    public function handle_balance(Client $client, array $message, array $subscription) {
+    public function handle_balance(Client $client, array $message, array $subscription): void {
         //
         // snapshot (exchange + margin together)
         //   [
@@ -932,15 +966,16 @@ class bitfinex extends \ccxt\async\bitfinex {
         //   ]
         //
         $updateType = $this->safe_string($message, 1);
-        $data = array();
-        if ($updateType === 'ws') {
-            $data = $this->safe_list($message, 2);
-        } else {
-            $data = array( $this->safe_list($message, 2) );
-        }
+        $payload = $this->safe_list($message, 2, array());
+        $isSnapshot = ($updateType === 'ws');
+        $snapshotLength = count($payload);
+        $balancesLength = $isSnapshot ? $snapshotLength : 1;
         $updatedTypes = array();
-        for ($i = 0; $i < count($data); $i++) {
-            $rawBalance = $data[$i];
+        for ($i = 0; $i < $balancesLength; $i++) {
+            $rawBalance = $this->safe_list($message, 2, array());
+            if ($isSnapshot) {
+                $rawBalance = $this->safe_list($payload, $i, array());
+            }
             $currencyId = $this->safe_string($rawBalance, 1);
             $code = $this->safe_currency_code($currencyId);
             $balance = $this->parse_ws_balance($rawBalance);
@@ -950,10 +985,10 @@ class bitfinex extends \ccxt\async\bitfinex {
                 $oldBalance[$code] = $balance;
             }
             $oldBalance['info'] = $message;
-            $this->balance[$balanceType] = $this->safe_balance($oldBalance);
-            $updatedTypes[$balanceType] = true;
+            $this->balance[($balanceType)] = $this->safe_balance($oldBalance);
+            $updatedTypes[($balanceType)] = true;
         }
-        $updatesKeys = is_array($updatedTypes) ? array_keys($updatedTypes) : array();
+        $updatesKeys = (is_array($updatedTypes) ? array_keys($updatedTypes) : array());
         for ($i = 0; $i < count($updatesKeys); $i++) {
             $type = $updatesKeys[$i];
             $messageHash = 'balance:' . $type;
@@ -961,7 +996,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         }
     }
 
-    public function parse_ws_balance(array $balance) {
+    public function parse_ws_balance(array $balance): array {
         //
         //     [
         //         "exchange",
@@ -1008,12 +1043,14 @@ class bitfinex extends \ccxt\async\bitfinex {
         $subMessageHash = $this->safe_string($client->subscriptions, $unSubChannel, '');
         $subscription = $this->safe_dict($client->subscriptions, 'unsubscribe:' . $subMessageHash);
         unset($client->subscriptions[$unSubChannel]);
-        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+        $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
-        for ($i = 0; $i < count($messageHashes); $i++) {
-            $messageHash = $messageHashes[$i];
-            $subHash = $subMessageHashes[$i];
-            $this->clean_unsubscription($client, $subHash, $messageHash);
+        if ($messageHashes !== null) {
+            for ($i = 0; $i < count($messageHashes); $i++) {
+                $messageHash = $messageHashes[$i];
+                $subHash = $this->safe_string($subMessageHashes, $i);
+                $this->clean_unsubscription($client, $subHash, $messageHash);
+            }
         }
         $this->clean_cache($subscription);
         return true;
@@ -1040,7 +1077,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         //  }
         //
         $channelId = $this->safe_string($message, 'chanId', '');
-        $client->subscriptions[$channelId] = $message;
+        $client->subscriptions[($channelId)] = $message;
         // store the opposite direction too for unWatch
         $mappings = array(
             'book' => 'orderbook',
@@ -1049,7 +1086,7 @@ class bitfinex extends \ccxt\async\bitfinex {
             'trades' => 'trades',
         );
         $unifiedChannel = $this->safe_string($mappings, $this->safe_string($message, 'channel'));
-        if (is_array($message) && array_key_exists('key' ?? '', $message)) {
+        if (is_array($message) && array_key_exists('key', $message)) {
             // handle ohlcv differently because the message is different
             $key = $this->safe_string($message, 'key', '');
             $subKeyId = 'unsubscribe:' . $key;
@@ -1065,7 +1102,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         return $message;
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -1074,11 +1111,10 @@ class bitfinex extends \ccxt\async\bitfinex {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
-        if ($authenticated === null) {
+        if ($this->safe_bool($client->subscriptions, $messageHash) === null) {
             // the auth nonce shares the increasing-nonce requirement (and the counter) with REST requests signed by the same key
             $nonce = $this->incrementing_nonce();
-            $payload = 'AUTH' . (string) $nonce;
+            $payload = 'AUTH' . ((string) $nonce);
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha384', 'hex');
             $event = 'auth';
             $request = array(
@@ -1094,12 +1130,12 @@ class bitfinex extends \ccxt\async\bitfinex {
         return Async\await($future);
     }
 
-    public function handle_authentication_message(Client $client, array $message) {
+    public function handle_authentication_message(Client $client, array $message): void {
         $messageHash = 'authenticated';
         $status = $this->safe_string($message, 'status');
         if ($status === 'OK') {
             // we resolve the future here permanently so authentication only happens once
-            $future = $this->safe_value($client->futures, $messageHash);
+            $future = $client->futures[$messageHash];
             $future->resolve(true);
         } else {
             $error = new AuthenticationError($this->json($message));
@@ -1117,12 +1153,12 @@ class bitfinex extends \ccxt\async\bitfinex {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1141,7 +1177,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limitResolved, true);
     }
 
-    public function handle_orders(Client $client, array $message, array $subscription) {
+    public function handle_orders(Client $client, array $message, array $subscription): void {
         //
         // limit order
         //    [
@@ -1196,21 +1232,20 @@ class bitfinex extends \ccxt\async\bitfinex {
                 return;
             }
             for ($i = 0; $i < count($data); $i++) {
-                $value = $data[$i];
-                $parsed = $this->parse_ws_order($value);
+                $parsed = $this->parse_ws_order_row($this->safe_list($data, $i, array()));
                 $symbol = $this->safe_string($parsed, 'symbol', '');
                 $symbolIds[$symbol] = true;
                 $orders->append($parsed);
             }
         } else {
-            $parsed = $this->parse_ws_order($data);
+            $parsed = $this->parse_ws_order_row($data);
             $orders->append($parsed);
             $symbol = $this->safe_string($parsed, 'symbol', '');
             $symbolIds[$symbol] = true;
         }
         $name = 'orders';
         $client->resolve($this->orders, $name);
-        $keys = is_array($symbolIds) ? array_keys($symbolIds) : array();
+        $keys = (is_array($symbolIds) ? array_keys($symbolIds) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $symbol = $keys[$i];
             $market = $this->market($symbol);
@@ -1230,7 +1265,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_ws_order(array $order, ?array $market = null): array {
+    public function parse_ws_order_row(array $order, ?array $market = null): array {
         //
         //   [
         //       97084883506, // order id
@@ -1280,9 +1315,9 @@ class bitfinex extends \ccxt\async\bitfinex {
         }
         $remaining = Precise::string_abs($this->safe_string($order, 6));
         $type = $this->safe_string($order, 8, '');
-        if (mb_strpos($type, 'LIMIT') > -1) {
+        if (mb_strpos($type, 'LIMIT') !== false) {
             $type = 'limit';
-        } elseif (mb_strpos($type, 'MARKET') > -1) {
+        } elseif (mb_strpos($type, 'MARKET') !== false) {
             $type = 'market';
         }
         $rawState = $this->safe_string($order, 13, '');
@@ -1317,7 +1352,7 @@ class bitfinex extends \ccxt\async\bitfinex {
         ), $marketResolved);
     }
 
-    public function handle_list_message(Client $client, array $message) {
+    public function handle_list_message(Client $client, array $message): void {
         $channelId = $this->safe_string($message, 0);
         $heartbeat = $this->safe_string($message, 1);
         if ($heartbeat === 'hb') {
@@ -1326,34 +1361,28 @@ class bitfinex extends \ccxt\async\bitfinex {
         $subscription = $this->safe_dict($client->subscriptions, $channelId, array());
         $channel = $this->safe_string($subscription, 'channel');
         $name = $this->safe_string($message, 1);
-        $publicMethods = array(
-            'book' => array($this, 'handle_order_book'),
-            'cs' => array($this, 'handle_checksum'),
-            'candles' => array($this, 'handle_ohlcv'),
-            'ticker' => array($this, 'handle_ticker'),
-            'trades' => array($this, 'handle_trades'),
-        );
-        $privateMethods = array(
-            'os' => array($this, 'handle_orders'),
-            'ou' => array($this, 'handle_orders'),
-            'on' => array($this, 'handle_orders'),
-            'oc' => array($this, 'handle_orders'),
-            'wu' => array($this, 'handle_balance'),
-            'ws' => array($this, 'handle_balance'),
-            'tu' => array($this, 'handle_my_trade'),
-        );
-        $method = null;
         if ($channelId === '0') {
-            $method = $this->safe_value($privateMethods, $name);
-        } else {
-            $method = $this->safe_value_2($publicMethods, $name, $channel);
-        }
-        if ($method !== null) {
-            $method($client, $message, $subscription);
+            if (($name === 'os') || ($name === 'ou') || ($name === 'on') || ($name === 'oc')) {
+                $this->handle_orders($client, $message, $subscription);
+            } elseif (($name === 'wu') || ($name === 'ws')) {
+                $this->handle_balance($client, $message, $subscription);
+            } elseif ($name === 'tu') {
+                $this->handle_my_trade($client, $message, $subscription);
+            }
+        } elseif ($name === 'cs') {
+            $this->handle_checksum($client, $message, $subscription);
+        } elseif ($channel === 'book') {
+            $this->handle_order_book($client, $message, $subscription);
+        } elseif ($channel === 'candles') {
+            $this->handle_ohlcv($client, $message, $subscription);
+        } elseif ($channel === 'ticker') {
+            $this->handle_ticker($client, $message, $subscription);
+        } elseif ($channel === 'trades') {
+            $this->handle_trades($client, $message, $subscription);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         //     [
         //         1231,
@@ -1387,8 +1416,8 @@ class bitfinex extends \ccxt\async\bitfinex {
                 'unsubscribed' => array($this, 'handle_unsubscription_status'),
                 'auth' => array($this, 'handle_authentication_message'),
             );
-            $method = $this->safe_value($methods, $event);
-            if ($method !== null) {
+            if (is_array($methods) && array_key_exists($event ?? '', $methods)) {
+                $method = $methods[$event];
                 $method($client, $message);
             }
         }

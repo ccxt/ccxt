@@ -2,980 +2,565 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, clippy::all)]
-use crate::Value;
-use crate::get_value;
-use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
+use std::borrow::Cow;
+use std::future::Future;
+use std::ops::{Deref, DerefMut};
+use std::panic::AssertUnwindSafe;
+use std::pin::Pin;
+use std::sync::{Arc, LazyLock};
+use futures::FutureExt;
+use indexmap::IndexMap;
+use crate::{Config, ExchangeError, Params, Result};
+use crate::error::CaughtError;
+use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};
 use crate::exchange_generated::ExchangeBase;
-use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
-use crate::exchange::CallDynamicChecked;
+use crate::exchange_stubs::enqueue_spawn_refs;
+use crate::pro::cache::{Cache, CacheKey};
+use crate::pro::order_book::{Book, Side};
+use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
+use crate::runtime::*;
+use crate::types::*;
+use crate::value::*;
 use crate::pro::*;
+use crate::types::OrderBook;
 
-
-pub struct PacificaCore {
-    pub parent: crate::exchanges::pacifica::PacificaCore,
+pub struct Pacifica {
+    pub parent: crate::exchanges::pacifica::Pacifica,
 }
 
-impl PacificaCore {
-    pub fn new(config: Option<crate::Value>) -> Self {
-        let mut s = Self { parent: crate::exchanges::pacifica::PacificaCore::new(config) };
+impl Pacifica {
+    pub fn new(config: impl Into<Config>) -> Self {
+        let config: Config = config.into();
+        let mut s = Self { parent: crate::exchanges::pacifica::Pacifica::new(config) };
         s.init();
         s
     }
 
-    pub fn init(&mut self) {
-        let described = PacificaCore::describe(self);
-        self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+    pub fn with_config(config: Config) -> Self {
+        Self::new(config)
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
+    pub fn init(&mut self) {
+        let described = Pacifica::describe(self);
+        self.initialize_properties(described);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
+    }
+
     #[inline]
     pub fn bind(&mut self) {}
 }
 
-impl crate::exchange::DerivedExchange for PacificaCore {
-    fn nonce(&self, ) -> crate::Value {
-        crate::exchange::DerivedExchange::nonce(&self.parent)
-    }
-    fn parse_ticker(&self, ticker: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_ticker(&self.parent, ticker, market)
-    }
-    fn parse_trade(&self, trade: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_trade(&self.parent, trade, market)
-    }
-    fn parse_order(&self, order: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_order(&self.parent, order, market)
-    }
-    fn parse_market(&self, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_market(&self.parent, market)
-    }
-    fn parse_ohlcv(&self, ohlcv: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_ohlcv(&self.parent, ohlcv, market)
-    }
-    fn parse_order_book(&self, ob: crate::Value, symbol: crate::Value, ts: crate::Value, bk: crate::Value, ak: crate::Value, pk: crate::Value, ak2: crate::Value, ck: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_order_book(&self.parent, ob, symbol, ts, bk, ak, pk, ak2, ck)
-    }
-    fn parse_balance(&self, response: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_balance(&self.parent, response)
-    }
-    fn parse_position(&self, position: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_position(&self.parent, position, market)
-    }
-    fn parse_funding_rate(&self, rate: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_funding_rate(&self.parent, rate, market)
-    }
-    fn parse_deposit(&self, tx: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_deposit(&self.parent, tx, currency)
-    }
-    fn parse_deposit_address(&self, depositAddress: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_deposit_address(&self.parent, depositAddress, currency)
-    }
-    fn parse_last_price(&self, entry: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_last_price(&self.parent, entry, market)
-    }
-    fn parse_withdrawal(&self, tx: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_withdrawal(&self.parent, tx, currency)
-    }
-    fn parse_ledger_entry(&self, entry: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_ledger_entry(&self.parent, entry, currency)
-    }
-    fn parse_transfer(&self, transfer: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_transfer(&self.parent, transfer, currency)
-    }
-    fn parse_currency(&self, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_currency(&self.parent, currency)
-    }
-    fn parse_bid_ask(&self, bidask: crate::Value, price_key: crate::Value, amount_key: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_bid_ask(&self.parent, bidask, price_key, amount_key, market)
-    }
-    fn parse_open_interest(&self, interest: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_open_interest(&self.parent, interest, market)
-    }
-    fn parse_liquidation(&self, liquidation: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_liquidation(&self.parent, liquidation, market)
-    }
-    fn parse_funding_rate_history(&self, entry: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_funding_rate_history(&self.parent, entry, market)
-    }
-    fn parse_margin_modification(&self, data: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_margin_modification(&self.parent, data, market)
-    }
-    fn parse_account(&self, account: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_account(&self.parent, account)
-    }
-    fn parse_my_trade(&self, trade: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_my_trade(&self.parent, trade, market)
-    }
-    fn parse_transaction(&self, transaction: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_transaction(&self.parent, transaction, currency)
-    }
-    fn parse_borrow_interest(&self, info: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_borrow_interest(&self.parent, info, market)
-    }
-    fn parse_adl_rank(&self, info: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_adl_rank(&self.parent, info, market)
-    }
-    fn parse_income(&self, info: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_income(&self.parent, info, market)
-    }
-    fn parse_greeks(&self, greeks: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_greeks(&self.parent, greeks, market)
-    }
-    fn parse_margin_mode(&self, margin_mode: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_margin_mode(&self.parent, margin_mode, market)
-    }
-    fn parse_conversion(&self, conversion: crate::Value, from_currency: crate::Value, to_currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_conversion(&self.parent, conversion, from_currency, to_currency)
-    }
-    fn parse_borrow_rate(&self, info: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_borrow_rate(&self.parent, info, currency)
-    }
-    fn parse_leverage(&self, leverage: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_leverage(&self.parent, leverage, market)
-    }
-    fn parse_market_leverage_tiers(&self, info: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_market_leverage_tiers(&self.parent, info, market)
-    }
-    fn parse_deposit_withdraw_fee(&self, fee: crate::Value, currency: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_deposit_withdraw_fee(&self.parent, fee, currency)
-    }
-    fn parse_prediction_trade(&self, trade: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_prediction_trade(&self.parent, trade, market)
-    }
-    fn parse_prediction_order(&self, order: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_prediction_order(&self.parent, order, market)
-    }
-    fn parse_prediction_position(&self, position: crate::Value, market: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::parse_prediction_position(&self.parent, position, market)
-    }
-    fn create_expired_option_market(&self, symbol: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::create_expired_option_market(&self.parent, symbol)
-    }
-    fn market(&self, symbol: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::market(&self.parent, symbol)
-    }
-    fn sign(&self, path: crate::Value, api: crate::Value, method: crate::Value, params: crate::Value, headers: crate::Value, body: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::sign(&self.parent, path, api, method, params, headers, body)
-    }
-    fn handle_errors(&self, code: crate::Value, reason: crate::Value, url: crate::Value, method: crate::Value, headers: crate::Value, body: crate::Value, response: crate::Value, request_headers: crate::Value, request_body: crate::Value) -> crate::Value {
-        crate::exchange::DerivedExchange::handle_errors(&self.parent, code, reason, url, method, headers, body, response, request_headers, request_body)
-    }
+impl crate::exchange::DerivedExchange for Pacifica {
+    fn derived_parent(&self) -> Option<&impl ExchangeBase> { Some(&self.parent) }
+    fn derived_parent_mut(&mut self) -> Option<&mut impl ExchangeBase> { Some(&mut self.parent) }
 }
 
-impl crate::exchange_generated::ExchangeBase for PacificaCore {
-    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: Vec<crate::Value>)
-        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
+impl ExchangeBase for Pacifica {
+    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+        -> Pin<Box<dyn Future<Output = Value> + Send + 'a>>
     {
+        match method {
+            "create_order_ws" => return Box::pin(async move { IntoRaw::into_raw(self.create_order_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_f64).unwrap_or(0.0), args.get(4).and_then(Value::as_f64), Params::from_arg(args, 5)).await) }),
+            "edit_order_ws" => return Box::pin(async move { IntoRaw::into_raw(self.edit_order_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(Value::as_f64), args.get(5).and_then(Value::as_f64), Params::from_arg(args, 6)).await) }),
+            "cancel_orders_ws" => return Box::pin(async move { IntoRaw::into_raw(self.cancel_orders_ws(args.get(0).and_then(Value::to_opt_str_vec).unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "cancel_order_ws" => return Box::pin(async move { IntoRaw::into_raw(self.cancel_order_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "cancel_all_orders_ws" => return Box::pin(async move { IntoRaw::into_raw(self.cancel_all_orders_ws(args.get(0).and_then(Value::as_text).as_deref(), Params::from_arg(args, 1)).await) }),
+            "watch_order_book" => return Box::pin(async move { IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), Params::from_arg(args, 2)).await) }),
+            "un_watch_order_book" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_order_book(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "watch_ticker" => return Box::pin(async move { IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "watch_tickers" => return Box::pin(async move { IntoRaw::into_raw(self.watch_tickers(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "un_watch_tickers" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_tickers(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "watch_my_trades" => return Box::pin(async move { IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_my_trades" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_my_trades(args.get(0).and_then(Value::as_text).as_deref(), Params::from_arg(args, 1)).await) }),
+            "watch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "watch_ohlcv" => return Box::pin(async move { IntoRaw::into_raw(self.watch_ohlcv(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), args.get(2).and_then(Value::as_i64), args.get(3).and_then(Value::as_i64), Params::from_arg(args, 4)).await) }),
+            "un_watch_ohlcv" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_ohlcv(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "watch_orders" => return Box::pin(async move { IntoRaw::into_raw(self.watch_orders(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_orders" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_orders(args.get(0).and_then(Value::as_text).as_deref(), Params::from_arg(args, 1)).await) }),
+            _ => {}
+        }
         Box::pin(async move {
             match method {
-                "cancel_all_orders_ws" => self.cancel_all_orders_ws(&args[..]).await,
-                "cancel_order_ws" => self.cancel_order_ws(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "cancel_orders_ws" => self.cancel_orders_ws(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "create_order_ws" => self.create_order_ws(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..]).await,
-                "edit_order_ws" => self.edit_order_ws(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..]).await,
-                "handle_error_message" => self.handle_error_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-                "handle_message" => { self.handle_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-                "handle_pong" => self.handle_pong(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-                "handle_ws_tickers" => self.handle_ws_tickers(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-                "parse_ws_ticker" => self.parse_ws_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-                "parse_ws_trade" => self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-                "ping" => self.ping(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "un_watch_my_trades" => self.un_watch_my_trades(&args[..]).await,
-                "un_watch_ohlcv" => self.un_watch_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "un_watch_order_book" => self.un_watch_order_book(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "un_watch_orders" => self.un_watch_orders(&args[..]).await,
-                "un_watch_tickers" => self.un_watch_tickers(&args[..]).await,
-                "un_watch_trades" => self.un_watch_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "watch_my_trades" => self.watch_my_trades(&args[..]).await,
-                "watch_ohlcv" => self.watch_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "watch_order_book" => self.watch_order_book(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "watch_orders" => self.watch_orders(&args[..]).await,
-                "watch_ticker" => self.watch_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "watch_tickers" => self.watch_tickers(&args[..]).await,
-                "watch_trades" => self.watch_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "wrap_as_post_action" => self.wrap_as_post_action(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-                // Go-style inheritance: an un-overridden method dispatches to the parent core.
-                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
+                "setup_api_key_headers" => { let __da0 = arg_ref(args, 0).as_text(); self.setup_api_key_headers(__da0.as_deref()); Value::Null },
+                "handle_order_book" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_order_book(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_ws_tickers" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); Value::from(self.handle_ws_tickers(&__da0, arg_dict_borrow(args, 1))) },
+                "handle_my_trades" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_my_trades(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_trades" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_trades(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "parse_ws_trade" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_ws_trade(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "handle_ohlcv" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_ohlcv(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_order" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_order(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_error_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); Value::from(self.handle_error_message(&__da0, arg_dict_borrow(args, 1))) },
+                "handle_order_book_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_order_book_unsubscription(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_trades_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_trades_unsubscription(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_tickers_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_tickers_unsubscription(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_ohlcv_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_ohlcv_unsubscription(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_order_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_order_unsubscription(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_my_trades_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_my_trades_unsubscription(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_subscription_response" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_subscription_response(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "handle_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_message(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "ping" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); Value::Dict(self.ping(&__da0)) },
+                "handle_pong" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); Value::Dict(self.handle_pong(&__da0, arg_dict_borrow(args, 1))) },
+                "request_id" => Value::from(self.request_id()),
+                "wrap_as_post_action" => { let __da0 = arg_ref(args, 0).as_text(); Value::Dict(self.wrap_as_post_action(__da0.as_deref().unwrap_or(""), arg_dict_borrow(args, 1))) },
+                "handle_ws_post" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_ws_post(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
     }
 }
-impl PacificaCore {
-    /// Synchronous WS handler dispatch — routes a handler-name string (from the
-    /// venue's handle_message dispatch table) to the real handler method.
-    #[allow(dead_code, unreachable_patterns, clippy::all)]
-    pub fn dispatch_ws_handler(&mut self, __name: &crate::Value, args: &[crate::Value]) -> crate::Value {
-        let __n = match __name { crate::Value::Str(s) => s.as_ref(), _ => return crate::Value::Null };
+
+impl Deref for Pacifica {
+    type Target = Exchange;
+    fn deref(&self) -> &Self::Target { Deref::deref(&self.parent) }
+}
+
+impl DerefMut for Pacifica {
+    fn deref_mut(&mut self) -> &mut Self::Target { DerefMut::deref_mut(&mut self.parent) }
+}
+
+impl Pacifica {
+    pub fn dispatch_ws_handler(&mut self, __name: &impl CacheKey, args: &[&Value]) {
+        let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
-            "cancel_all_orders_ws" => { crate::exchange_stubs::enqueue_spawn("cancel_all_orders_ws", args.to_vec()); crate::Value::Null },
-            "cancel_order_ws" => { crate::exchange_stubs::enqueue_spawn("cancel_order_ws", args.to_vec()); crate::Value::Null },
-            "cancel_orders_ws" => { crate::exchange_stubs::enqueue_spawn("cancel_orders_ws", args.to_vec()); crate::Value::Null },
-            "create_order_ws" => { crate::exchange_stubs::enqueue_spawn("create_order_ws", args.to_vec()); crate::Value::Null },
-            "edit_order_ws" => { crate::exchange_stubs::enqueue_spawn("edit_order_ws", args.to_vec()); crate::Value::Null },
-            "handle_error_message" => self.handle_error_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-            "handle_message" => { self.handle_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_my_trades" => { self.handle_my_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_my_trades_unsubscription" => { self.handle_my_trades_unsubscription(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_ohlcv" => { self.handle_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_ohlcv_unsubscription" => { self.handle_ohlcv_unsubscription(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_order" => { self.handle_order(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_order_book" => { self.handle_order_book(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_order_book_unsubscription" => { self.handle_order_book_unsubscription(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_order_unsubscription" => { self.handle_order_unsubscription(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_pong" => self.handle_pong(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-            "handle_subscription_response" => { self.handle_subscription_response(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_tickers_unsubscription" => { self.handle_tickers_unsubscription(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_trades" => { self.handle_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_trades_unsubscription" => { self.handle_trades_unsubscription(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_ws_post" => { self.handle_ws_post(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-            "handle_ws_tickers" => self.handle_ws_tickers(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-            "parse_ws_ticker" => self.parse_ws_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-            "parse_ws_trade" => self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-            "ping" => self.ping(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-            "setup_api_key_headers" => { self.setup_api_key_headers(&args[..]); crate::Value::Null },
-            "un_watch_my_trades" => { crate::exchange_stubs::enqueue_spawn("un_watch_my_trades", args.to_vec()); crate::Value::Null },
-            "un_watch_ohlcv" => { crate::exchange_stubs::enqueue_spawn("un_watch_ohlcv", args.to_vec()); crate::Value::Null },
-            "un_watch_order_book" => { crate::exchange_stubs::enqueue_spawn("un_watch_order_book", args.to_vec()); crate::Value::Null },
-            "un_watch_orders" => { crate::exchange_stubs::enqueue_spawn("un_watch_orders", args.to_vec()); crate::Value::Null },
-            "un_watch_tickers" => { crate::exchange_stubs::enqueue_spawn("un_watch_tickers", args.to_vec()); crate::Value::Null },
-            "un_watch_trades" => { crate::exchange_stubs::enqueue_spawn("un_watch_trades", args.to_vec()); crate::Value::Null },
-            "watch_my_trades" => { crate::exchange_stubs::enqueue_spawn("watch_my_trades", args.to_vec()); crate::Value::Null },
-            "watch_ohlcv" => { crate::exchange_stubs::enqueue_spawn("watch_ohlcv", args.to_vec()); crate::Value::Null },
-            "watch_order_book" => { crate::exchange_stubs::enqueue_spawn("watch_order_book", args.to_vec()); crate::Value::Null },
-            "watch_orders" => { crate::exchange_stubs::enqueue_spawn("watch_orders", args.to_vec()); crate::Value::Null },
-            "watch_ticker" => { crate::exchange_stubs::enqueue_spawn("watch_ticker", args.to_vec()); crate::Value::Null },
-            "watch_tickers" => { crate::exchange_stubs::enqueue_spawn("watch_tickers", args.to_vec()); crate::Value::Null },
-            "watch_trades" => { crate::exchange_stubs::enqueue_spawn("watch_trades", args.to_vec()); crate::Value::Null },
-            "wrap_as_post_action" => self.wrap_as_post_action(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-            _ => crate::Value::Null,
+            "setup_api_key_headers" => { let __da0 = arg_ref_ref(args, 0).as_text(); self.setup_api_key_headers(__da0.as_deref()); },
+            "create_order_ws" => enqueue_spawn_refs("create_order_ws", args),
+            "edit_order_ws" => enqueue_spawn_refs("edit_order_ws", args),
+            "cancel_orders_ws" => enqueue_spawn_refs("cancel_orders_ws", args),
+            "cancel_order_ws" => enqueue_spawn_refs("cancel_order_ws", args),
+            "cancel_all_orders_ws" => enqueue_spawn_refs("cancel_all_orders_ws", args),
+            "watch_order_book" => enqueue_spawn_refs("watch_order_book", args),
+            "un_watch_order_book" => enqueue_spawn_refs("un_watch_order_book", args),
+            "handle_order_book" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_order_book(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_ticker" => enqueue_spawn_refs("watch_ticker", args),
+            "watch_tickers" => enqueue_spawn_refs("watch_tickers", args),
+            "un_watch_tickers" => enqueue_spawn_refs("un_watch_tickers", args),
+            "watch_my_trades" => enqueue_spawn_refs("watch_my_trades", args),
+            "un_watch_my_trades" => enqueue_spawn_refs("un_watch_my_trades", args),
+            "handle_ws_tickers" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_ws_tickers(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_my_trades" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_my_trades(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_trades" => enqueue_spawn_refs("watch_trades", args),
+            "un_watch_trades" => enqueue_spawn_refs("un_watch_trades", args),
+            "handle_trades" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_trades(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "parse_ws_trade" => { let __da1 = (if matches!(arg_ref_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val_ref(args, 1))) }); self.parse_ws_trade(arg_dict_borrow_ref(args, 0), __da1.as_ref()); },
+            "watch_ohlcv" => enqueue_spawn_refs("watch_ohlcv", args),
+            "un_watch_ohlcv" => enqueue_spawn_refs("un_watch_ohlcv", args),
+            "handle_ohlcv" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_ohlcv(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "watch_orders" => enqueue_spawn_refs("watch_orders", args),
+            "un_watch_orders" => enqueue_spawn_refs("un_watch_orders", args),
+            "handle_order" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_order(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_error_message" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_error_message(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_order_book_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_order_book_unsubscription(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_trades_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_trades_unsubscription(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_tickers_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_tickers_unsubscription(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_ohlcv_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_ohlcv_unsubscription(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_order_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_order_unsubscription(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_my_trades_unsubscription" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_my_trades_unsubscription(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_subscription_response" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_subscription_response(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_message" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_message(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "ping" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.ping(&__da0); },
+            "handle_pong" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_pong(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "request_id" => { self.request_id(); },
+            "wrap_as_post_action" => { let __da0 = arg_ref_ref(args, 0).as_text(); self.wrap_as_post_action(__da0.as_deref().unwrap_or(""), arg_dict_borrow_ref(args, 1)); },
+            "handle_ws_post" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_ws_post(&__da0, arg_dict_borrow_ref(args, 1)); },
+            _ => {}
         }
     }
-}
 
-impl std::ops::Deref for PacificaCore {
-    type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { std::ops::Deref::deref(&self.parent) }
-}
+    pub fn describe(&self) -> Dict {
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(5); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(23); __m.insert("ws".to_string(), Value::from(true)); __m.insert("cancelOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrdersWs".to_string(), Value::from(true)); __m.insert("cancelAllOrdersWs".to_string(), Value::from(true)); __m.insert("createOrderWs".to_string(), Value::from(true)); __m.insert("createOrdersWs".to_string(), Value::from(false)); __m.insert("editOrderWs".to_string(), Value::from(true)); __m.insert("watchBalance".to_string(), Value::from(false)); __m.insert("watchMyTrades".to_string(), Value::from(true)); __m.insert("watchOHLCV".to_string(), Value::from(true)); __m.insert("watchOrderBook".to_string(), Value::from(true)); __m.insert("watchOrders".to_string(), Value::from(true)); __m.insert("watchTicker".to_string(), Value::from(true)); __m.insert("watchTickers".to_string(), Value::from(true)); __m.insert("watchTrades".to_string(), Value::from(true)); __m.insert("watchTradesForSymbols".to_string(), Value::from(false)); __m.insert("watchPosition".to_string(), Value::from(false)); __m.insert("unWatchOrderBook".to_string(), Value::from(true)); __m.insert("unWatchTickers".to_string(), Value::from(true)); __m.insert("unWatchTrades".to_string(), Value::from(true)); __m.insert("unWatchOHLCV".to_string(), Value::from(true)); __m.insert("unWatchMyTrades".to_string(), Value::from(true)); __m.insert("unWatchOrders".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("public".to_string(), Value::from("wss://ws.pacifica.fi/ws")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("test".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("public".to_string(), Value::from("wss://test-ws.pacifica.fi/ws")); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("headers".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("streaming".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ping".to_string(), Value::from("ping")); __m.insert("keepAlive".to_string(), Value::from(20000i64)); Arc::new(__m) })); __m.insert("exceptions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("exact".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })]);
+    }
 
-impl std::ops::DerefMut for PacificaCore {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { std::ops::DerefMut::deref_mut(&mut self.parent) }
-}
-
-impl PacificaCore {
-    pub fn describe(&self) -> Value {
-        return self.deep_extend(self.parent.describe(), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Bool(true));
-        m.insert("cancelOrderWs".to_string(), Value::Bool(true));
-        m.insert("cancelOrdersWs".to_string(), Value::Bool(true));
-        m.insert("cancelAllOrdersWs".to_string(), Value::Bool(true));
-        m.insert("createOrderWs".to_string(), Value::Bool(true));
-        m.insert("createOrdersWs".to_string(), Value::Bool(false));
-        m.insert("editOrderWs".to_string(), Value::Bool(true));
-        m.insert("watchBalance".to_string(), Value::Bool(false));
-        m.insert("watchMyTrades".to_string(), Value::Bool(true));
-        m.insert("watchOHLCV".to_string(), Value::Bool(true));
-        m.insert("watchOrderBook".to_string(), Value::Bool(true));
-        m.insert("watchOrders".to_string(), Value::Bool(true));
-        m.insert("watchTicker".to_string(), Value::Bool(true));
-        m.insert("watchTickers".to_string(), Value::Bool(true));
-        m.insert("watchTrades".to_string(), Value::Bool(true));
-        m.insert("watchTradesForSymbols".to_string(), Value::Bool(false));
-        m.insert("watchPosition".to_string(), Value::Bool(false));
-        m.insert("unWatchOrderBook".to_string(), Value::Bool(true));
-        m.insert("unWatchTickers".to_string(), Value::Bool(true));
-        m.insert("unWatchTrades".to_string(), Value::Bool(true));
-        m.insert("unWatchOHLCV".to_string(), Value::Bool(true));
-        m.insert("unWatchMyTrades".to_string(), Value::Bool(true));
-        m.insert("unWatchOrders".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Str("wss://ws.pacifica.fi/ws".into()));
-    m
-}));
-    m
-}));
-        m.insert("test".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Str("wss://test-ws.pacifica.fi/ws".into()));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("headers".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("streaming".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ping".to_string(), Value::Str("ping".into()).clone());
-        m.insert("keepAlive".to_string(), Value::Int(20000));
-    m
-}));
-        m.insert("exceptions".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-    m
-}));
-    m
-}));
-    m
-})]);
-
-    Value::Null
-}
-
-    pub fn setup_api_key_headers(&self, optional_args: &[Value]) {
-        let mut key = get_arg(optional_args, 0, Value::Null);
-        let mut headers: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        if (key != Value::Null) {
-            headers.insert("PF-API-KEY".into(), key);
-        }  else {
-            if (self.handle_option(Value::Str("setupApiKeyHeaders".into()), Value::Str("apiKey".into()), &[]) != Value::Null) {
-                headers.insert("PF-API-KEY".into(), self.options.as_map().and_then(|__m| __m.get("apiKey")).cloned().unwrap_or(Value::Null));
-            }
+    pub fn setup_api_key_headers(&mut self, key: Option<&str>) {
+        let mut headers: IndexMap<String, Value> = IndexMap::new();
+        if (key).is_some() {
+            { let __key = ("PF-API-KEY").to_string(); let __item = Value::from(key); headers.insert(__key, __item); }
+        } else if !matches!(&(self.handle_option(Value::from("setupApiKeyHeaders"), Value::from("apiKey"), &[])), Value::Null) {
+            { let __key = ("PF-API-KEY").to_string(); let __item = (self.options.get("apiKey").unwrap_or(&NULL)).clone(); headers.insert(__key, __item); }
         }
-        if let Value::Dict(__bf03d0) = unsafe { crate::runtime::coerce_value_to_mut(&self.options) } {
-            let __bf03e1 = std::sync::Arc::make_mut(__bf03d0).entry("ws".to_string()).or_insert(Value::Null);
-            if let Value::Dict(__bf03d1) = __bf03e1 {
-                let __bf03e2 = std::sync::Arc::make_mut(__bf03d1).entry("options".to_string()).or_insert(Value::Null);
-                if let Value::Dict(__r05d) = __bf03e2 { std::sync::Arc::make_mut(__r05d).insert("headers".to_string(), Value::Map(headers));
+        let mut wsOptions: Dict = self.safe_dict_k_t(&(self.options), "ws");
+        let mut wsSubOptions: Dict = self.safe_dict_k_t(&(wsOptions), "options");
+        { let __key = ("headers").to_string(); let __item = Value::Map(headers); Arc::make_mut(&mut wsSubOptions).insert(__key, __item); }
+        { let __key = ("options").to_string(); let __item = Value::Dict(wsSubOptions); Arc::make_mut(&mut wsOptions).insert(__key, __item); }
+        { let __key = ("ws").to_string(); let __item = Value::Dict(wsOptions); Arc::make_mut(&mut self.options).insert(__key, __item); }
+    }
+
+    pub async fn create_order_ws(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<Params> + Send) -> Result<Order> {
+        let mut symbol: String = symbol.to_string();
+        let mut type_var: String = type_var.to_string();
+        let mut side: String = side.to_string();
+        let mut amount: f64 = amount;
+        let mut price: Option<f64> = price;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let __destr_1: List = self.parent.create_order_request(Some((symbol).as_str()), Some((type_var).as_str()), Some((side).as_str()), Some(amount), price, &(params));
+            let mut request: Dict = (if let Value::Dict(__d) = __destr_1.get(0usize).unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+            let mut operationType: String = { let __v: &Value = __destr_1.get(1usize).unwrap_or(&NULL); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut wsRequest: Dict = self.wrap_as_post_action((operationType).as_str(), &(request));
+            let mut requestId: Option<String> = self.safe_string_k_opt(&(wsRequest), "id", &[]);
+            if (((operationType).as_str()) == ("create_stop_order")) {
+                panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrderWs() do not support stop order type of order. Check provided arguments correctly!")));
+            } else if (((operationType).as_str()) == ("set_position_tpsl")) {
+                panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrderWs() do not support set position tpsl type of order. Check provided arguments correctly!")));
+            }
+            let mut response: Value = self.watch((url).as_deref(), (requestId).as_deref(), wsRequest, (requestId).as_deref(), Value::Null).await;
+            //
+            // market order
+            // {
+            //   "code": 200,
+            //   "data": {
+            //     "I": "79f948fd-7556-4066-a128-083f3ea49322",
+            //     "i": 645953,
+            //     "s": "BTC"
+            //   },
+            //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
+            //   "t": 1749223025962,
+            //   "type": "create_market_order"
+            // }
+            //
+            // limit order
+            // {
+            //   "code": 200,
+            //   "data": {
+            //     "I": "79f948fd-7556-4066-a128-083f3ea49322",
+            //     "i": 645953,
+            //     "s": "BTC"
+            //   },
+            //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
+            //   "t": 1749223025962,
+            //   "type": "create_order"
+            // }
+            //
+            let code: Option<i64> = self.safe_integer_k(&(response), "code", &[]).as_i64();
+            let mut success: bool = false;
+            if ((code) == Some(200i64)) {
+                success = true;
+            }
+            let mut status: Option<String> = None;
+            if !(success) {
+                status = Some(("rejected").to_string());
+            } else {
+                status = Some(("open").to_string());
+            }
+            let mut order: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut orderId: Option<String> = self.safe_string_k_opt(&(order), "i", &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(order), "I", &[]);
+            return Value::Dict(self.safe_order({ let mut __m = IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from(orderId)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("status".to_string(), Value::from(status)); __m.insert("info".to_string(), response); __m.insert("symbol".to_string(), Value::from(symbol)); Arc::new(__m) }, None::<&Market>));
+        }).await?))
+    }
+
+    pub async fn edit_order_ws(&mut self, id: &str, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, params: impl Into<Params> + Send) -> Result<Order> {
+        let mut id: String = id.to_string();
+        let mut symbol: String = symbol.to_string();
+        let mut type_var: String = type_var.to_string();
+        let mut side: String = side.to_string();
+        let mut amount: Option<f64> = amount;
+        let mut price: Option<f64> = price;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut batchOperationType: String = ("edit_order").to_string();
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: Dict = self.parent.edit_order_request((id).as_str(), Some((symbol).as_str()), (type_var).as_str(), Some((side).as_str()), amount, price, Some(&(market)), &(params));
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut wsRequest: Dict = self.wrap_as_post_action((batchOperationType).as_str(), &(request));
+            let mut requestId: Option<String> = self.safe_string_k_opt(&(wsRequest), "id", &[]);
+            let mut response: Value = self.watch((url).as_deref(), (requestId).as_deref(), wsRequest, (requestId).as_deref(), Value::Null).await;
+            // {
+            //   "code": 200,
+            //   "data": {
+            //     "I": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+            //     "i": 645954,
+            //     "s": "BTC"
+            //   },
+            //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
+            //   "t": 1749223026150,
+            //   "type": "edit_order"
+            // }
+            let code: Option<i64> = self.safe_integer_k(&(response), "code", &[]).as_i64();
+            let mut success: bool = false;
+            if ((code) == Some(200i64)) {
+                success = true;
+            }
+            let mut status: Option<String> = None;
+            if !(success) {
+                status = Some(("rejected").to_string());
+            } else {
+                status = Some(("open").to_string());
+            }
+            let mut order: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut orderId: Option<String> = self.safe_string_k_opt(&(order), "i", &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(order), "I", &[]);
+            return Value::Dict(self.safe_order({ let mut __m = IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from(orderId)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("status".to_string(), Value::from(status)); __m.insert("info".to_string(), response); __m.insert("symbol".to_string(), Value::from(symbol)); Arc::new(__m) }, None::<&Market>));
+        }).await?))
+    }
+
+    pub async fn cancel_orders_ws(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut batchOperationType: String = ("batch_orders").to_string();
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, "cancelOrders() requires a \"symbol\" argument!")));
+            }
+            let mut request: Dict = self.parent.cancel_orders_request(&(ids), (symbol).as_deref(), &(params));
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut wsRequest: Dict = self.wrap_as_post_action((batchOperationType).as_str(), &(request));
+            let mut requestId: Option<String> = self.safe_string_k_opt(&(wsRequest), "id", &[]);
+            let mut response: Value = self.watch((url).as_deref(), (requestId).as_deref(), wsRequest, (requestId).as_deref(), Value::Null).await;
+            //
+            // {
+            //   "code": 200,
+            //   "data": {
+            //     "results": [
+            //       {
+            //         "success": true,
+            //         "order_id": 645953,
+            //         "client_order_id": "57a5efb1-bb96-49a5-8bfd-f25d5f22bc7e",
+            //         "symbol": "BTC"
+            //       },
+            //       {
+            //         "success": true,
+            //         "order_id": 645954,
+            //         "symbol": "ETH"
+            //       }
+            //     ]
+            //   },
+            //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
+            //   "t": 1749223025962,
+            //   "type": "batch_orders"
+            // }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut results: List = self.safe_list_k_t(&(data), "results");
+            let mut ordersToReturn: List = List::default();
+            {
+                let mut i: i64 = 0i64;
+                let __end_1: i64 = ((results).len() as i64);
+                let __step_2: i64 = 1i64;
+                let mut __first_3 = true;
+                while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                    let mut order: Dict = self.safe_dict_or(&(results), &(i), Value::Null);
+                    let mut error: Option<String> = self.safe_string_k_opt(&(order), "error", &[]);
+                    let success: bool = self.safe_bool_k_opt(&(order), "success", &[]).unwrap_or(false);
+                    let mut marketId: Option<String> = self.safe_string_k_opt(&(order), "symbol", &[]);
+                    let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+                    let mut orderId: Option<String> = self.safe_string_k_opt(&(order), "i", &[]);
+                    let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(order), "I", &[]);
+                    let mut status: Option<String> = None;
+                    if (((error).is_some()) || (!(success))) {
+                        status = Some(("closed").to_string());
+                    } else {
+                        status = Some(("canceled").to_string());
+                    }
+                    Arc::make_mut(&mut ordersToReturn).push(Value::Dict(self.safe_order({ let mut __m = IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from(orderId)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("status".to_string(), Value::from(status)); __m.insert("info".to_string(), (response).clone()); __m.insert("symbol".to_string(), Value::from(((market).symbol).as_str())); Arc::new(__m) }, None::<&Market>)));
                 }
             }
-        }
-}
+            return Value::Arr(ordersToReturn);
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#createOrderWs
- * @description create a trade order
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-market-order
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-limit-order
- * @param {string} symbol unified symbol of the market to create an order in
- * @param {string} type 'market' or 'limit'
- * @param {string} side 'buy' or 'sell'
- * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {float} [params.triggerPrice] The price a trigger order is triggered at
- * @param {float|undefined} [params.stopLossPrice] the price that a stop loss order is triggered at (optional provide stopLossCloid)
- * @param {float|undefined} [params.takeProfitPrice] the price that a take profit order is triggered at (optional provide takeProfitCloid)
- * @param {string|undefined} [params.timeInForce] "GTC", "IOC", or "PO" or "ALO" or "PO_TOB" (or "TOB" - PO by top of book)
- * @param {bool|undefined} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
- * @param {string|undefined} [params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
- * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
- * @param {string|undefined} [params.agentAddress] only if agent wallet in use.
- * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
- * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn create_order_ws(&mut self, mut symbol: Value, mut type_var: Value, mut side: Value, mut amount: Value, optional_args: &[Value]) -> Value {
-        let mut price = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let requestoperationTypeVariable: Vec<Value> = self.parent.create_order_request(symbol.clone(), type_var, side, amount, &[price, params]).as_array().cloned().unwrap_or_default();
-        let mut request: Value = requestoperationTypeVariable.get(0).cloned().unwrap_or(Value::Null);
-        let mut operationType: Value = requestoperationTypeVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut wsRequest: Value = self.wrap_as_post_action(operationType.clone(), request);
-        let mut requestId: Option<String> = self.safe_string_k_opt(wsRequest.clone(), "id", &[]);
-        if (operationType.as_str() == Some("create_stop_order")) {
-            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), Value::Str(" createOrderWs() do not support stop order type of order. Check provided arguments correctly!".into()))));
-        }  else if (operationType.as_str() == Some("set_position_tpsl")) {
-            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), Value::Str(" createOrderWs() do not support set position tpsl type of order. Check provided arguments correctly!".into()))));
-        }
-        let mut response: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), requestId.clone().map(Value::from).unwrap_or(Value::Null), &[wsRequest, requestId.map(Value::from).unwrap_or(Value::Null)]).await;
-        //
-        // market order
-        // {
-        //   "code": 200,
-        //   "data": {
-        //     "I": "79f948fd-7556-4066-a128-083f3ea49322",
-        //     "i": 645953,
-        //     "s": "BTC"
-        //   },
-        //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
-        //   "t": 1749223025962,
-        //   "type": "create_market_order"
-        // }
-        //
-        // limit order
-        // {
-        //   "code": 200,
-        //   "data": {
-        //     "I": "79f948fd-7556-4066-a128-083f3ea49322",
-        //     "i": 645953,
-        //     "s": "BTC"
-        //   },
-        //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
-        //   "t": 1749223025962,
-        //   "type": "create_order"
-        // }
-        //
-        let mut code: Option<i64> = self.safe_integer_k(response.clone(), "code", &[]).as_i64();
-        let mut success: bool = false;
-        if (code == Some(200)) {
-            success = true;
-        }
-        let mut status: Value = Value::Null;
-        if !(success) {
-            status = Value::Str("rejected".into());
-        }  else {
-            status = Value::Str("open".into());
-        }
-        let mut order: Value = self.safe_dict_k(response.clone(), "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut orderId: Option<String> = self.safe_string_k_opt(order.clone(), "i", &[]);
-        let mut clientOrderId: Option<String> = self.safe_string_k_opt(order, "I", &[]);
-        return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("status".to_string(), status);
-        m.insert("info".to_string(), response);
-        m.insert("symbol".to_string(), symbol);
-    m
-}), &[]);
-
-    Value::Null
-}
-
-/*
- * @method
- * @name pacifica#editOrderWs
- * @description edit a trade order
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/edit-order
- * @param {string} id edit order id
- * @param {string} symbol unified symbol of the market to edit an order in
- * @param {string} type 'market' or 'limit'
- * @param {string} side 'buy' or 'sell'
- * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} price the price at which the order is to be fulfilled, in units of the quote currency
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
- * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
- * @param {string|undefined} [params.agentAddress] only if agent wallet in use
- * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
- * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn edit_order_ws(&mut self, mut id: Value, mut symbol: Value, mut type_var: Value, mut side: Value, optional_args: &[Value]) -> Value {
-        let mut amount = get_arg(optional_args, 0, Value::Null);
-        let mut price = get_arg(optional_args, 1, Value::Null);
-        let mut params = get_arg(optional_args, 2, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let mut batchOperationType: String = "edit_order".to_string();
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut market: Value = self.market(symbol.clone());
-        let mut request: Value = self.parent.edit_order_request(id.clone(), symbol.clone(), type_var, side, amount, price, market, &[params]);
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut wsRequest: Value = self.wrap_as_post_action(Value::from(batchOperationType), request);
-        let mut requestId: Option<String> = self.safe_string_k_opt(wsRequest.clone(), "id", &[]);
-        let mut response: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), requestId.clone().map(Value::from).unwrap_or(Value::Null), &[wsRequest, requestId.map(Value::from).unwrap_or(Value::Null)]).await;
-        // {
-        //   "code": 200,
-        //   "data": {
-        //     "I": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-        //     "i": 645954,
-        //     "s": "BTC"
-        //   },
-        //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
-        //   "t": 1749223026150,
-        //   "type": "edit_order"
-        // }
-        let mut code: Option<i64> = self.safe_integer_k(response.clone(), "code", &[]).as_i64();
-        let mut success: bool = false;
-        if (code == Some(200)) {
-            success = true;
-        }
-        let mut status: Value = Value::Null;
-        if !(success) {
-            status = Value::Str("rejected".into());
-        }  else {
-            status = Value::Str("open".into());
-        }
-        let mut order: Value = self.safe_dict_k(response.clone(), "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut orderId: Option<String> = self.safe_string_k_opt(order.clone(), "i", &[]);
-        let mut clientOrderId: Option<String> = self.safe_string_k_opt(order, "I", &[]);
-        return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("status".to_string(), status);
-        m.insert("info".to_string(), response);
-        m.insert("symbol".to_string(), symbol);
-    m
-}), &[]);
-
-    Value::Null
-}
-
-/*
- * @method
- * @name pacifica#cancelOrdersWs
- * @description cancel multiple orders
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/batch-order
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-order
- * @param {string[]} ids order ids
- * @param {string} [symbol] unified market symbol
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string|string[]} [params.clientOrderId] client order ids, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
- * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
- * @param {string|undefined} [params.agentAddress] only if agent wallet in use
- * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
- * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn cancel_orders_ws(&mut self, mut ids: Value, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let mut batchOperationType: String = "batch_orders".to_string();
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), Value::Str("cancelOrders() requires a \"symbol\" argument!".into()))));
-        }
-        let mut request: Value = self.parent.cancel_orders_request(ids, &[symbol, params]);
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey.clone()), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut wsRequest: Value = self.wrap_as_post_action(Value::from(batchOperationType.clone()), request);
-        let mut requestId: Option<String> = self.safe_string_k_opt(wsRequest.clone(), "id", &[]);
-        let mut response: Value = self.watch(url.clone().map(Value::from).unwrap_or(Value::Null), requestId.clone().map(Value::from).unwrap_or(Value::Null), &[wsRequest, requestId.clone().map(Value::from).unwrap_or(Value::Null)]).await;
-        //
-        // {
-        //   "code": 200,
-        //   "data": {
-        //     "results": [
-        //       {
-        //         "success": true,
-        //         "order_id": 645953,
-        //         "client_order_id": "57a5efb1-bb96-49a5-8bfd-f25d5f22bc7e",
-        //         "symbol": "BTC"
-        //       },
-        //       {
-        //         "success": true,
-        //         "order_id": 645954,
-        //         "symbol": "ETH"
-        //       }
-        //     ]
-        //   },
-        //   "id": "660065de-8f32-46ad-ba1e-83c93d3e3966",
-        //   "t": 1749223025962,
-        //   "type": "batch_orders"
-        // }
-        //
-        let mut data: Value = self.safe_dict_k(response.clone(), "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut results: Value = self.safe_list_k(data, "results", &[Value::from(vec![])]);
-        let mut ordersToReturn: Value = Value::from(vec![]);
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_574: bool = true;
-            while { if !__for_first_574 { i += 1; } __for_first_574 = false; i < (results.len() as i64) } {
-            let mut order: Value = self.safe_dict(results.clone(), Value::Int(i), &[]);
-            let mut error: Option<String> = self.safe_string_k(order.clone(), "error", &[]).as_str().map(str::to_owned);
-            let mut success: bool = self.safe_bool_k_opt(order.clone(), "success", &[Value::Bool(false)]).unwrap_or(false);
-            let mut marketId: Option<String> = self.safe_string_k_opt(order.clone(), "symbol", &[]);
-            let mut market: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null)]);
-            let mut orderId: Option<String> = self.safe_string_k_opt(order.clone(), "i", &[]);
-            let mut clientOrderId: Option<String> = self.safe_string_k_opt(order, "I", &[]);
-            let mut status: Value = Value::Null;
-            if (error.is_some()) || (!(success)) {
-                status = Value::Str("closed".into());
-            }  else {
-                status = Value::Str("canceled".into());
+    pub async fn cancel_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
+        let mut id: String = id.to_string();
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut operationType: String = ("cancel_order").to_string();
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            if let Value::Arr(__a) = &mut ordersToReturn { std::sync::Arc::make_mut(__a).push(self.safe_order(Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("status".to_string(), status);
-                    m.insert("info".to_string(), response.clone());
-                    m.insert("symbol".to_string(), market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null));
-                m
-            }), &[])); }
-        }
-        }
-        return ordersToReturn;
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrderWs() requires a symbol argument")));
+            }
+            let mut request: Dict = self.parent.cancel_order_request(Some((id).as_str()), (symbol).as_deref(), &(params));
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut wsRequest: Dict = self.wrap_as_post_action((operationType).as_str(), &(request));
+            let mut requestId: Option<String> = self.safe_string_k_opt(&(wsRequest), "id", &[]);
+            let mut response: Value = self.watch((url).as_deref(), (requestId).as_deref(), wsRequest, (requestId).as_deref(), Value::Null).await;
+            //
+            //  {
+            //   "code": 200,
+            //   "data": {
+            //     "I": "79f948fd-7556-4066-a128-083f3ea49322",
+            //     "i": null,
+            //     "s": "BTC"
+            //   },
+            //   "id": "1bb2b72f-f545-4938-8a38-c5cda8823675",
+            //   "t": 1749223343610,
+            //   "type": "cancel_order"
+            // }
+            //
+            let code: Option<i64> = self.safe_integer_k(&(response), "code", &[]).as_i64();
+            let mut success: bool = false;
+            if ((code) == Some(200i64)) {
+                success = true;
+            }
+            let mut status: Option<String> = None;
+            if !(success) {
+                status = Some(("rejected").to_string());
+            } else {
+                status = Some(("open").to_string());
+            }
+            let mut order: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut orderId: Option<String> = self.safe_string_k_opt(&(order), "i", &[]);
+            let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(order), "I", &[]);
+            return Value::Dict(self.safe_order({ let mut __m = IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from(orderId)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("status".to_string(), Value::from(status)); __m.insert("info".to_string(), response); __m.insert("symbol".to_string(), Value::from(symbol)); Arc::new(__m) }, None::<&Market>));
+        }).await?))
+    }
 
-    Value::Null
-}
+    pub async fn cancel_all_orders_ws(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut operationType: String = ("cancel_all_orders").to_string();
+            let mut request: Dict = self.parent.cancel_all_orders_request((symbol).as_deref(), &(params));
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut wsRequest: Dict = self.wrap_as_post_action((operationType).as_str(), &(request));
+            let mut requestId: Option<String> = self.safe_string_k_opt(&(wsRequest), "id", &[]);
+            let mut response: Value = self.watch((url).as_deref(), (requestId).as_deref(), wsRequest, (requestId).as_deref(), Value::Null).await;
+            //  {
+            //   "code": 200,
+            //   "data": {
+            //     "cancelled_count": 10
+            //   },
+            //   "id": "b86b4f45-49da-4191-84e2-93e141acdeab",
+            //   "t": 1749221787291,
+            //   "type": "cancel_all_orders"
+            // }
+            //
+            return Value::Arr(Arc::new(vec![Value::Dict(self.safe_order({ let mut __m = IndexMap::new(); __m.insert("info".to_string(), response); Arc::new(__m) }, None::<&Market>))]));
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#cancelOrderWs
- * @description cancels an open order
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-order
- * @param {string} id order id
- * @param {string} symbol unified symbol of the market the order was made in
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {bool|undefined} [params.stop] necessary if this is to cancel a stop order.
- * @param {string|undefined} [params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
- * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
- * @param {string|undefined} [params.agentAddress] only if agent wallet in use
- * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
- * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn cancel_order_ws(&mut self, mut id: Value, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let mut operationType: String = "cancel_order".to_string();
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), Value::Str(" cancelOrderWs() requires a symbol argument".into()))));
-        }
-        let mut request: Value = self.parent.cancel_order_request(id.clone(), &[symbol.clone(), params]);
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut wsRequest: Value = self.wrap_as_post_action(Value::from(operationType), request);
-        let mut requestId: Option<String> = self.safe_string_k_opt(wsRequest.clone(), "id", &[]);
-        let mut response: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), requestId.clone().map(Value::from).unwrap_or(Value::Null), &[wsRequest, requestId.map(Value::from).unwrap_or(Value::Null)]).await;
-        //
-        //  {
-        //   "code": 200,
-        //   "data": {
-        //     "I": "79f948fd-7556-4066-a128-083f3ea49322",
-        //     "i": null,
-        //     "s": "BTC"
-        //   },
-        //   "id": "1bb2b72f-f545-4938-8a38-c5cda8823675",
-        //   "t": 1749223343610,
-        //   "type": "cancel_order"
-        // }
-        //
-        let mut code: Option<i64> = self.safe_integer_k(response.clone(), "code", &[]).as_i64();
-        let mut success: bool = false;
-        if (code == Some(200)) {
-            success = true;
-        }
-        let mut status: Value = Value::Null;
-        if !(success) {
-            status = Value::Str("rejected".into());
-        }  else {
-            status = Value::Str("open".into());
-        }
-        let mut order: Value = self.safe_dict_k(response.clone(), "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut orderId: Option<String> = self.safe_string_k_opt(order.clone(), "i", &[]);
-        let mut clientOrderId: Option<String> = self.safe_string_k_opt(order, "I", &[]);
-        return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("status".to_string(), status);
-        m.insert("info".to_string(), response);
-        m.insert("symbol".to_string(), symbol);
-    m
-}), &[]);
+    pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
+        let mut symbol: String = symbol.to_string();
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            self.setup_api_key_headers(None);
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let (__d0_1, __d1_2) = self.handle_option_integer_and_params(params, Value::from("watchOrderBook"), Value::from("aggLevel"), &[Value::from(1i64)]);
+            let mut aggLevel: Option<i64> = __d0_1;
+            let mut paramsAggLevel: Dict = __d1_2;
+            let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("book")); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("agg_level".to_string(), Value::from(aggLevel)); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(paramsAggLevel)]);
+            let mut orderbook: Option<Book> = Option::<Book>::from(self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await);
+            return BookSlot::limit(&mut orderbook);
+        }).await?))
+    }
 
-    Value::Null
-}
+    pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbol: String = symbol.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let (__d0_1, __d1_2) = self.handle_option_integer_and_params(params, Value::from("watchOrderBook"), Value::from("aggLevel"), &[Value::from(1i64)]);
+            let mut aggLevel: Option<i64> = __d0_1;
+            let mut paramsAggLevel: Dict = __d1_2;
+            let mut subMessageHash: String = format!("{}{}", "orderbook:", symbol);
+            let mut messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("unsubscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("book")); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("agg_level".to_string(), Value::from(aggLevel)); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(paramsAggLevel)]);
+            return self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#cancelAllOrdersWs
- * @description cancel all open orders in a market
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-all-orders
- * @param {string} symbol (optional) unified market symbol of the market to cancel orders in.
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {boolean|undefined} [params.excludeReduceOnly] whether to exclude reduce-only orders
- * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
- * @param {string|undefined} [params.agentAddress] only if agent wallet in use
- * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
- * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn cancel_all_orders_ws(&mut self, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut operationType: String = "cancel_all_orders".to_string();
-        let mut request: Value = self.parent.cancel_all_orders_request(symbol, &[params]);
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut wsRequest: Value = self.wrap_as_post_action(Value::from(operationType), request);
-        let mut requestId: Option<String> = self.safe_string_k_opt(wsRequest.clone(), "id", &[]);
-        let mut response: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), requestId.clone().map(Value::from).unwrap_or(Value::Null), &[wsRequest, requestId.map(Value::from).unwrap_or(Value::Null)]).await;
-        return Value::from(vec![self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), response);
-    m
-}), &[])]);
-
-    Value::Null
-}
-
-/*
- * @method
- * @name pacifica#watchOrderBook
- * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
- * @param {string} symbol unified symbol of the market to fetch the order book for
- * @param {int} [limit] the maximum amount of order book entries to return
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int|undefined} [params.aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
- * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
- */
-    pub async fn watch_order_book(&mut self, mut symbol: Value, optional_args: &[Value]) -> Value {
-        let mut limit = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        self.setup_api_key_headers(&[]);
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut market: indexmap::IndexMap<String, Value> = self.market(symbol.clone()).as_map().cloned().unwrap_or_default();
-        let aggLevelparamsAggLevelVariable: Vec<Value> = self.handle_option_integer_and_params(params, Value::Str("watchOrderBook".into()), Value::Str("aggLevel".into()), &[Value::Int(1)]).as_array().cloned().unwrap_or_default();
-        let mut aggLevel: Value = aggLevelparamsAggLevelVariable.get(0).cloned().unwrap_or(Value::Null);
-        let mut paramsAggLevel: Value = aggLevelparamsAggLevelVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("orderbook:".into()), symbol).into());
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("subscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("book".into()));
-        m.insert("symbol".to_string(), market.get("id").cloned().unwrap_or(Value::Null));
-        m.insert("agg_level".to_string(), aggLevel);
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[paramsAggLevel]);
-        let mut orderbook: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[message, messageHash.clone()]).await;
-        return orderbook.limit();
-
-    Value::Null
-}
-
-/*
- * @method
- * @name pacifica#unWatchOrderBook
- * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
- * @param {string} symbol unified symbol of the market to fetch the order book for
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int|undefined} [params.aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
- * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
- */
-    pub async fn un_watch_order_book(&mut self, mut symbol: Value, optional_args: &[Value]) -> Value {
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut market: indexmap::IndexMap<String, Value> = self.market(symbol.clone()).as_map().cloned().unwrap_or_default();
-        let aggLevelparamsAggLevelVariable: Vec<Value> = self.handle_option_integer_and_params(params, Value::Str("watchOrderBook".into()), Value::Str("aggLevel".into()), &[Value::Int(1)]).as_array().cloned().unwrap_or_default();
-        let mut aggLevel: Value = aggLevelparamsAggLevelVariable.get(0).cloned().unwrap_or(Value::Null);
-        let mut paramsAggLevel: Value = aggLevelparamsAggLevelVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut subMessageHash: Value = Value::Str(format!("{}{}", Value::Str("orderbook:".into()), symbol).into());
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("book".into()));
-        m.insert("symbol".to_string(), market.get("id").cloned().unwrap_or(Value::Null));
-        m.insert("agg_level".to_string(), aggLevel);
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[paramsAggLevel]);
-        return self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[message, messageHash.clone()]).await;
-
-    Value::Null
-}
-
-    pub fn handle_order_book(&mut self, mut client: Value, mut message: Value) {
-        let __message_empty = indexmap::IndexMap::new();
-        let message = message.as_map().unwrap_or(&__message_empty);
+    pub fn handle_order_book(&mut self, client: &ClientHandle, message: &Dict) {
         //
         // {
         //   "channel": "book",
@@ -1009,302 +594,165 @@ impl PacificaCore {
         //   }
         // }
         //
-        let mut entry: Value = (match message.get("data") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}) });
-        let mut marketId: Option<String> = self.safe_string_k_opt(entry.clone(), "s", &[]);
-        let mut market: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null)]);
-        let mut symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut levels: Value = self.safe_list_k(entry.clone(), "l", &[Value::from(vec![])]);
-        let mut result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("bids".to_string(), self.safe_list(levels.clone(), Value::Int(0), &[Value::from(vec![])]));
-                m.insert("asks".to_string(), self.safe_list(levels, Value::Int(1), &[Value::from(vec![])]));
-            m
-        });
-        let mut timestamp: Value = self.safe_integer_k(entry.clone(), "t", &[]);
-        let mut snapshot: Value = self.parse_order_book(Value::Map(result), symbol.clone(), &[timestamp, Value::Str("bids".into()), Value::Str("asks".into()), Value::Str("p".into()), Value::Str("a".into())]);
-        let mut nonce: Value = self.safe_integer_k(entry, "li", &[]);
-        if (nonce != Value::Null) && (nonce.as_f64() != Some(0.0)) {
-            snapshot.set_book_meta("nonce", nonce);
+        let mut entry: Dict = self.safe_dict_k_t(message, "data");
+        let mut marketId: Option<String> = self.safe_string_k_opt(&(entry), "s", &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+        let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
+        let mut levels: List = self.safe_list_k_t(&(entry), "l");
+        let mut result: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("bids".to_string(), Value::Arr(self.safe_list_t(&(levels), &(0i64)))); __m.insert("asks".to_string(), Value::Arr(self.safe_list_t(&(levels), &(1i64)))); __m };
+        let timestamp: Option<i64> = self.safe_integer_k(&(entry), "t", &[]).as_i64();
+        let mut snapshot: Dict = self.parse_order_book(result, Value::from((symbol).as_str()), &[Value::from(timestamp), Value::from("bids"), Value::from("asks"), Value::from("p"), Value::from("a")]);
+        let nonce: Option<i64> = self.safe_integer_k(&(entry), "li", &[]).as_i64();
+        if (((nonce).is_some()) && (((nonce) != Some(0i64)))) {
+            { let __key = ("nonce").to_string(); let __item = Value::from(nonce); Arc::make_mut(&mut snapshot).insert(__key, __item); }
         }
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("orderbook:".into()), symbol).into());
-        if !(matches!((&self.orderbooks, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            let mut ob: Value = self.order_book(&[snapshot.clone()]);
-            if let Value::Dict(__d) = &mut self.orderbooks { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), ob); }
+        let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
+        if !(self.orderbooks.has(&(symbol))) {
+            let mut ob: Book = self.order_book(&[Value::from(&(snapshot))]);
+            { let __key = &(symbol); let __book = ob; CacheStore::put(&mut self.orderbooks, __key, __book); }
         }
-        let mut orderbook: Value = (if let (Some(__m), Some(__k)) = (self.orderbooks.as_map(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
-        orderbook.reset(snapshot);
-        client.resolve(&[orderbook, messageHash]);
-}
+        let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
+        { (orderbook).reset(Value::Dict(snapshot)); };
+        { (client).resolve(Value::from(orderbook), Some((messageHash).as_str())); };
+    }
 
-/*
- * @method
- * @name pacifica#watchTicker
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
- * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
- * @param {string} symbol unified symbol of the market to fetch the ticker for
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
- */
-    pub async fn watch_ticker(&mut self, mut symbol: Value, optional_args: &[Value]) -> Value {
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let mut tickers: Value = self.watch_tickers(&[Value::from(vec![symbol.clone()]), params]).await;
-        return get_value(&tickers, &symbol);
+    pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
+        let mut symbol: String = symbol.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut tickers: Dict = <Dict as EndpointBody>::from_body(IntoRaw::into_raw(self.watch_tickers({ let __src = &(Arc::new(vec![Value::from((symbol).as_str())])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } Some(__out) }, Params::from(Value::Dict(params))).await)).unwrap_or_default();
+            return ((tickers).get((symbol).as_str()).unwrap_or(&NULL)).clone();
+        }).await?))
+    }
 
-    Value::Null
-}
+    pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            self.setup_api_key_headers(None);
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut messageHash: String = ("tickers").to_string();
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("prices")); Arc::new(__m) })); __m };
+            let mut tickers: Dict = <Dict as EndpointBody>::from_body(self.watch((url).as_deref(), Some((messageHash).as_str()), self.extend_t(Value::Map(request), &[&(params)]), Some((messageHash).as_str()), Value::Null).await).unwrap_or_default();
+            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                return self.filter_by_array_tickers(Value::Dict(tickers), Value::from("symbol"), &[(if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null })]);
+            }
+            return Value::from(&(self.tickers));
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#watchTickers
- * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
- * @param {string[]} symbols unified symbol of the market to fetch the ticker for
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
- */
-    pub async fn watch_tickers(&mut self, optional_args: &[Value]) -> Value {
-        let mut symbols = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        self.setup_api_key_headers(&[]);
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut symbolsNormalized: Value = self.market_symbols(&[symbols, Value::Null, Value::Bool(true)]);
-        let mut messageHash: String = "tickers".to_string();
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("subscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("prices".into()));
-    m
-}));
-            m
-        });
-        let __ws_arg_0 = self.extend(Value::Map(request), &[params]);
-        let mut tickers: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), Value::from(messageHash.clone()), &[__ws_arg_0, Value::from(messageHash.clone())]).await;
-        if self.newUpdates.as_bool() == Some(true) {
-            return self.filter_by_array_tickers(tickers.clone(), Value::Str("symbol".into()), &[symbolsNormalized]);
-        }
-        return self.tickers.clone();
+    pub async fn un_watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let _ = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2]) };
+            let mut subMessageHash: String = ("tickers").to_string();
+            let mut messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("unsubscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("prices")); Arc::new(__m) })); __m };
+            return self.watch((url).as_deref(), Some((messageHash).as_str()), self.extend_t(Value::Map(request), &[&(params)]), Some((messageHash).as_str()), Value::Null).await;
+        }).await?))
+    }
 
-    Value::Null
-}
+    pub async fn watch_my_trades(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let (__d0_1, __d1_2) = self.parent.handle_origin_and_single_address("watchMyTrades", &(params));
+            let mut userAddress: Option<String> = __d0_1;
+            let mut paramsOriginAndSingleAddress: Dict = __d1_2;
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut messageHash: String = ("myTrades").to_string();
+            let mut symbolResolved: Option<String> = None;
+            if (symbol).is_some() {
+                symbolResolved = Some(self.symbol((symbol).as_deref()));
+                messageHash = format!("{}{}", "myTrades:", (symbolResolved).as_deref().unwrap_or(""));
+            }
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("account_trades")); __m.insert("account".to_string(), Value::from(userAddress)); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(paramsOriginAndSingleAddress)]);
+            let mut trades: Option<Cache> = Option::<Cache>::from(self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await);
+            let mut limitResolved: Option<i64> = limit;
+            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                limitResolved = (trades).get_limit((symbolResolved).as_deref(), limit);
+            }
+            return Value::Arr(self.filter_by_symbol_since_limit(&(trades), (symbolResolved).as_deref(), since, limitResolved, &[Value::from(true)]));
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#unWatchTickers
- * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
- * @param {string[]} symbols unified symbol of the market to fetch the ticker for
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
- */
-    pub async fn un_watch_tickers(&mut self, optional_args: &[Value]) -> Value {
-        let mut symbols = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        self.market_symbols(&[symbols, Value::Null, Value::Bool(true)]);
-        let mut subMessageHash: String = "tickers".to_string();
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("prices".into()));
-    m
-}));
-            m
-        });
-        let __ws_arg_1 = self.extend(Value::Map(request), &[params]);
-        return self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[__ws_arg_1, messageHash.clone()]).await;
+    pub async fn un_watch_my_trades(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            if (symbol).is_some() {
+                panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchMyTrades does not support a symbol argument, unWatch from all markets only")));
+            }
+            let (__d0_1, __d1_2) = self.parent.handle_origin_and_single_address("unWatchMyTrades", &(params));
+            let mut userAddress: Option<String> = __d0_1;
+            let mut paramsOriginAndSingleAddress: Dict = __d1_2;
+            let mut messageHash: String = ("unsubscribe:myTrades").to_string();
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("unsubscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("account_trades")); __m.insert("account".to_string(), Value::from(userAddress)); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(paramsOriginAndSingleAddress)]);
+            return self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
+        }).await?))
+    }
 
-    Value::Null
-}
-
-/*
- * @method
- * @name pacifica#watchMyTrades
- * @description watches information on multiple trades made by the user
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-trades
- * @param {string} symbol unified market symbol of the market orders were made in
- * @param {int} [since] the earliest time in ms to fetch orders for
- * @param {int} [limit] the maximum number of order structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
- * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn watch_my_trades(&mut self, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let userAddressparamsOriginAndSingleAddressVariable: Vec<Value> = self.parent.handle_origin_and_single_address(Value::Str("watchMyTrades".into()), params).as_array().cloned().unwrap_or_default();
-        let mut userAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(0).cloned().unwrap_or(Value::Null);
-        let mut paramsOriginAndSingleAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(1).cloned().unwrap_or(Value::Null);
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut messageHash: Value = Value::Str("myTrades".into());
-        let mut symbolResolved: Value = Value::Null;
-        if (symbol != Value::Null) {
-            symbolResolved = self.symbol(symbol.clone());
-            messageHash = Value::Str(format!("{}{}", Value::Str("myTrades:".into()), symbolResolved).into());
-        }
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("subscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("account_trades".into()));
-        m.insert("account".to_string(), userAddress);
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[paramsOriginAndSingleAddress]);
-        let mut trades: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[message, messageHash.clone()]).await;
-        let mut limitResolved: Value = limit.clone();
-        if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = trades.get_limit(symbolResolved.clone(), limit);
-        }
-        return self.filter_by_symbol_since_limit(trades, &[symbolResolved, since, limitResolved, Value::Bool(true)]);
-
-    Value::Null
-}
-
-/*
- * @method
- * @name pacifica#unWatchMyTrades
- * @description unWatches information on multiple trades made by the user
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-trades
- * @param {string} symbol unified market symbol of the market orders were made in
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
- * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn un_watch_my_trades(&mut self, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        if (symbol != Value::Null) {
-            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), Value::Str(" unWatchMyTrades does not support a symbol argument, unWatch from all markets only".into()))));
-        }
-        let userAddressparamsOriginAndSingleAddressVariable: Vec<Value> = self.parent.handle_origin_and_single_address(Value::Str("unWatchMyTrades".into()), params).as_array().cloned().unwrap_or_default();
-        let mut userAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(0).cloned().unwrap_or(Value::Null);
-        let mut paramsOriginAndSingleAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut messageHash: String = "unsubscribe:myTrades".to_string();
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("account_trades".into()));
-        m.insert("account".to_string(), userAddress);
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[paramsOriginAndSingleAddress]);
-        return self.watch(url.map(Value::from).unwrap_or(Value::Null), Value::from(messageHash.clone()), &[message, Value::from(messageHash.clone())]).await;
-
-    Value::Null
-}
-
-    pub fn handle_ws_tickers(&mut self, mut client: Value, mut message: Value) -> Value {
-        let __message_empty = indexmap::IndexMap::new();
-        let message = message.as_map().unwrap_or(&__message_empty);
+    pub fn handle_ws_tickers(&mut self, client: &ClientHandle, message: &Dict) -> bool {
         //
         // {
         //     "channel": "prices",
@@ -1325,38 +773,28 @@ impl PacificaCore {
         //     ],
         // }
         //
-        let mut parsedTickers: Vec<Value> = Vec::new();
-        let mut data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::from(vec![]) }).as_array().cloned().unwrap_or_default();
+        let mut parsedTickers: List = List::default();
+        let mut data: List = self.safe_list_k_t(message, "data");
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_575: bool = true;
-            while { if !__for_first_575 { i += 1; } __for_first_575 = false; i < (data.len() as i64) } {
-            let mut info: Value = data.get(i as usize).cloned().unwrap_or(Value::Null);
-            let mut marketId: Option<String> = self.safe_string_k_opt(info.clone(), "symbol", &[]);
-            let mut market: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null)]);
-            let mut symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-            let mut ticker: Value = self.parse_ws_ticker(info, &[market]);
-            if let Value::Dict(__d) = &mut self.tickers { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), ticker.clone()); }
-            parsedTickers.push(ticker);
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((data).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut marketId: Option<String> = self.safe_string_k_opt({ let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, "symbol", &[]);
+                let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+                let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
+                let mut ticker: Dict = { let __bd0 = self.safe_dict_or(&(data), &(i), Value::Null); (crate::exchange::DerivedExchange::parse_ticker(&self.parent, Some(&__bd0), Some(&(market)))).unwrap_or_default() };
+                { let __key = symbol; let __item = Value::from(&(ticker)); Arc::make_mut(&mut self.tickers).insert(__key, __item); }
+                Arc::make_mut(&mut parsedTickers).push(Value::Dict(ticker));
+            }
         }
-        }
-        let mut tickers: Value = self.index_by(Value::from(parsedTickers), Value::Str("symbol".into()));
-        client.resolve(&[tickers, Value::Str("tickers".into())]);
-        return Value::Bool(true);
+        let mut tickers: Dict = self.index_by(parsedTickers, Value::from("symbol"));
+        { (client).resolve(tickers, Some("tickers")); };
+        return true;
+    }
 
-    Value::Null
-}
-
-    pub fn parse_ws_ticker(&self, mut rawTicker: Value, optional_args: &[Value]) -> Value {
-        let mut market = get_arg(optional_args, 0, Value::Null);
-        return self.parse_ticker(rawTicker, &[market]);
-
-    Value::Null
-}
-
-    pub fn handle_my_trades(&mut self, mut client: Value, mut message: Value) {
-        let __message_empty = indexmap::IndexMap::new();
-        let message = message.as_map().unwrap_or(&__message_empty);
+    pub fn handle_my_trades(&mut self, client: &ClientHandle, message: &Dict) {
         //
         // {
         //   "channel": "account_trades",
@@ -1381,168 +819,111 @@ impl PacificaCore {
         //   ]
         // }
         //
-        if (self.myTrades.clone() == Value::Null) {
-            let mut limit: Value = self.safe_integer_k(self.options.clone(), "tradesLimit", &[Value::Int(1000)]);
-            self.myTrades = ArrayCacheBySymbolById::new(limit);
+        if (self.myTrades).is_none() {
+            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
-        let mut trades: Value = self.myTrades.clone();
-        let mut symbols: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        let mut data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::from(vec![]) }).as_array().cloned().unwrap_or_default();
-        let mut dataLength: f64 = ((data.len() as i64) as f64);
-        if (dataLength == 0.0) {
+        let mut trades: Option<Cache> = (self.myTrades).clone();
+        let mut symbols: IndexMap<String, Value> = IndexMap::new();
+        let mut data: List = self.safe_list_k_t(message, "data");
+        let dataLength: i64 = ((data).len() as i64);
+        if ((dataLength) == (0i64)) {
             return;
         }
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_576: bool = true;
-            while { if !__for_first_576 { i += 1; } __for_first_576 = false; i < (data.len() as i64) } {
-            let mut rawTrade: Value = data.get(i as usize).cloned().unwrap_or(Value::Null);
-            let mut parsed: Value = self.parse_ws_trade(rawTrade, &[]);
-            let mut symbol: Value = parsed.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-            if (symbol != Value::Null) {
-                if let Value::Dict(__d) = &mut symbols { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), Value::Bool(true)); }
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((data).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let rawTrade: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
+                let mut parsed: Dict = self.parse_ws_trade(rawTrade, None);
+                let mut symbol: Option<String> = ((parsed).get("symbol").unwrap_or(&NULL)).as_text().map(Cow::into_owned);
+                if (symbol).is_some() {
+                    { let __key = (symbol).unwrap_or_default(); let __item = Value::from(true); symbols.insert(__key, __item); }
+                }
+                { (trades).append(parsed); };
             }
-            trades.append(parsed);
         }
-        }
-        let mut keys: Value = Value::Array(symbols.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default());
+        let mut keys: List = { let __d = &(symbols); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_577: bool = true;
-            while { if !__for_first_577 { i += 1; } __for_first_577 = false; i < (keys.len() as i64) } {
-            let mut currentMessageHash: Value = Value::Str(format!("{}{}", Value::Str("myTrades:".into()), self.safe_string(keys.clone(), Value::Int(i), &[Value::Str("".into())])).into());
-            client.resolve(&[trades.clone(), currentMessageHash]);
-        }
+            let mut i: i64 = 0i64;
+            let __end_4: i64 = ((keys).len() as i64);
+            let __step_5: i64 = 1i64;
+            let mut __first_6 = true;
+            while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                let mut currentMessageHash: String = format!("{}{}", "myTrades:", self.safe_string_opt(&(keys), &(i), &[]).unwrap_or_default());
+                { (client).resolve((if let Some(__x) = (trades).as_ref() { Value::from(__x) } else { Value::Null }), Some((currentMessageHash).as_str())); };
+            }
         }
         // non-symbol specific
-        let mut messageHash: String = "myTrades".to_string();
-        client.resolve(&[trades, Value::from(messageHash)]);
-}
+        let mut messageHash: String = ("myTrades").to_string();
+        { (client).resolve(Value::from(trades), Some((messageHash).as_str())); };
+    }
 
-/*
- * @method
- * @name pacifica#watchTrades
- * @description watches information on multiple trades made in a market
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/trades
- * @param {string} symbol unified market symbol of the market trades were made in
- * @param {int} [since] the earliest time in ms to fetch trades for
- * @param {int} [limit] the maximum number of trade structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
- */
-    pub async fn watch_trades(&mut self, mut symbol: Value, optional_args: &[Value]) -> Value {
-        let mut since = get_arg(optional_args, 0, Value::Null);
-        let mut limit = get_arg(optional_args, 1, Value::Null);
-        let mut params = get_arg(optional_args, 2, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut market: Value = self.market(symbol);
-        let mut symbolValue: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("trade:".into()), symbolValue).into());
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("subscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("trades".into()));
-        m.insert("symbol".to_string(), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[params]);
-        let mut trades: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[message, messageHash.clone()]).await;
-        let mut limitResolved: Value = limit.clone();
-        if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = trades.get_limit(symbolValue, limit);
-        }
-        return self.filter_by_since_limit(trades, &[since, limitResolved, Value::Str("timestamp".into()), Value::Bool(true)]);
+    pub async fn watch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
+        let mut symbol: String = symbol.to_string();
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let symbolValue: &str = ((market).symbol).as_str();
+            let mut messageHash: String = format!("{}{}", "trade:", symbolValue);
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("trades")); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
+            let mut trades: Option<Cache> = Option::<Cache>::from(self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await);
+            let mut limitResolved: Option<i64> = limit;
+            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                limitResolved = (trades).get_limit(Some(symbolValue), limit);
+            }
+            return Value::Arr(self.filter_by_since_limit(&(trades), since, limitResolved, &[Value::from("timestamp"), Value::from(true)]));
+        }).await?))
+    }
 
-    Value::Null
-}
+    pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbol: String = symbol.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let symbolValue: &str = ((market).symbol).as_str();
+            let mut subMessageHash: String = format!("{}{}", "trade:", symbolValue);
+            let mut messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("unsubscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("trades")); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
+            return self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#unWatchTrades
- * @description unWatches information on multiple trades made in a market
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/trades
- * @param {string} symbol unified market symbol of the market trades were made in
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
- */
-    pub async fn un_watch_trades(&mut self, mut symbol: Value, optional_args: &[Value]) -> Value {
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut market: Value = self.market(symbol);
-        let mut symbolValue: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut subMessageHash: Value = Value::Str(format!("{}{}", Value::Str("trade:".into()), symbolValue).into());
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("trades".into()));
-        m.insert("symbol".to_string(), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[params]);
-        return self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[message, messageHash.clone()]).await;
-
-    Value::Null
-}
-
-    pub fn handle_trades(&mut self, mut client: Value, mut message: Value) {
-        let __message_empty = indexmap::IndexMap::new();
-        let message = message.as_map().unwrap_or(&__message_empty);
+    pub fn handle_trades(&mut self, client: &ClientHandle, message: &Dict) {
         //
         // {
         //   "channel": "trades",
@@ -1560,38 +941,33 @@ impl PacificaCore {
         //   ]
         // }
         //
-        let mut entry: Value = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::from(vec![]) });
-        let mut first: Value = self.safe_dict(entry.clone(), Value::Int(0), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut marketId: Option<String> = self.safe_string_k_opt(first, "s", &[]);
-        let mut market: Value = self.safe_market(&[marketId.clone().map(Value::from).unwrap_or(Value::Null)]);
-        let mut symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("trade:".into()), symbol).into());
-        if !(matches!((&self.trades, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            let mut limit: Value = self.safe_integer_k(self.options.clone(), "tradesLimit", &[Value::Int(1000)]);
-            let mut stored = ArrayCache::new(limit);
-            if let Value::Dict(__d) = &mut self.trades { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), stored); }
+        let mut entry: List = self.safe_list_k_t(message, "data");
+        let mut first: Dict = self.safe_dict_or(&(entry), &(0i64), Value::Null);
+        let mut marketId: Option<String> = self.safe_string_k_opt(&(first), "s", &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+        let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
+        let mut messageHash: String = format!("{}{}", "trade:", symbol);
+        if !(self.trades.has(&(symbol))) {
+            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let mut stored: Cache = ArrayCache::new(limit);
+            { let __key = &(symbol); let __cache = stored; CacheStore::put(&mut self.trades, __key, __cache); }
         }
-        let mut trades: Value = (if let (Some(__m), Some(__k)) = (self.trades.as_map(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+        let mut trades: Option<Cache> = self.trades.lookup(&(symbol));
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_578: bool = true;
-            while { if !__for_first_578 { i += 1; } __for_first_578 = false; i < (entry.len() as i64) } {
-            let mut data: Value = self.safe_dict(entry.clone(), Value::Int(i), &[Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                m
-            })]);
-            let mut trade: Value = self.parse_ws_trade(data, &[]);
-            trades.append(trade);
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((entry).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut data: Dict = self.safe_dict_or(&(entry), &(i), Value::Null);
+                let mut trade: Dict = self.parse_ws_trade(&(data), None);
+                { (trades).append(trade); };
+            }
         }
-        }
-        client.resolve(&[trades, messageHash]);
-}
+        { (client).resolve(Value::from(trades), Some((messageHash).as_str())); };
+    }
 
-    pub fn parse_ws_trade(&self, mut trade: Value, optional_args: &[Value]) -> Value {
-        let mut market = get_arg(optional_args, 0, Value::Null);
+    pub fn parse_ws_trade(&self, trade: &Dict, market: Option<&Market>) -> Dict {
         //
         // fetchMyTrades
         //
@@ -1626,188 +1002,103 @@ impl PacificaCore {
         //       "li": 1559885104
         //     }
         //
-        let mut timestamp: Option<i64> = self.safe_integer_k(trade.clone(), "t", &[]).as_i64();
-        let mut price: Option<String> = self.safe_string_k_opt(trade.clone(), "p", &[]);
-        let mut amount: Option<String> = self.safe_string_k_opt(trade.clone(), "a", &[]);
-        let mut marketId: Option<String> = self.safe_string_k_opt(trade.clone(), "s", &[]);
-        let mut marketResolved: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null), market]);
-        let mut symbol: Value = marketResolved.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut id: Option<String> = self.safe_string_k_opt(trade.clone(), "h", &[]);
-        let mut fee: Option<String> = self.safe_string_k_opt(trade.clone(), "f", &[]);
-        let mut side: Value = self.safe_string2(trade.clone(), Value::Str("ts".into()), Value::Str("d".into()), &[]);
-        if (side.as_str() == Some("open_long")) {
-            side = Value::Str("buy".into());
-        }  else if (side.as_str() == Some("close_long")) {
-            side = Value::Str("sell".into());
-        }  else if (side.as_str() == Some("open_short")) {
-            side = Value::Str("sell".into());
-        }  else if (side.as_str() == Some("close_short")) {
-            side = Value::Str("buy".into());
+        let timestamp: Option<i64> = self.safe_integer_k(trade, "t", &[]).as_i64();
+        let mut price: Option<String> = self.safe_string_k_opt(trade, "p", &[]);
+        let mut amount: Option<String> = self.safe_string_k_opt(trade, "a", &[]);
+        let mut marketId: Option<String> = self.safe_string_k_opt(trade, "s", &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved), "symbol", &[]);
+        let mut id: Option<String> = self.safe_string_k_opt(trade, "h", &[]);
+        let mut fee: Option<String> = self.safe_string_k_opt(trade, "f", &[]);
+        let mut side: Option<String> = self.safe_string2_opt(trade, Value::from("ts"), Value::from("d"), &[]);
+        if (((side).as_deref()) == Some("open_long")) {
+            side = Some(("buy").to_string());
+        } else if (((side).as_deref()) == Some("close_long")) {
+            side = Some(("sell").to_string());
+        } else if (((side).as_deref()) == Some("open_short")) {
+            side = Some(("sell").to_string());
+        } else if (((side).as_deref()) == Some("close_short")) {
+            side = Some(("buy").to_string());
         }
-        let mut eventType: Option<String> = self.safe_string_k(trade.clone(), "te", &[]).as_str().map(str::to_owned);
-        let mut takerOrMaker: Value = Value::Null;
-        if (eventType.is_some()) {
-            takerOrMaker = (if (eventType.as_deref() == Some("fulfill_maker")) { Value::Str("maker".into()) } else { Value::Str("taker".into()) });
+        let mut eventType: Option<String> = self.safe_string_k_opt(trade, "te", &[]);
+        let mut takerOrMaker: Option<String> = None;
+        if (eventType).is_some() {
+            takerOrMaker = Some(((if (((eventType).as_deref()) == Some("fulfill_maker")) { "maker" } else { "taker" })).to_string());
         }
-        let mut orderId: Option<String> = self.safe_string_k(trade.clone(), "i", &[]).as_str().map(str::to_owned);
+        let mut orderId: Option<String> = self.safe_string_k_opt(trade, "i", &[]);
         // public trades have no orderId
-        if (orderId.is_none()) {
-            takerOrMaker = Value::Null;
+        if (orderId).is_none() {
+            takerOrMaker = None;
         }
-        return self.safe_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade.clone());
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(Value::from(timestamp)));
-        m.insert("symbol".to_string(), symbol);
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("order".to_string(), self.safe_string_k(trade, "i", &[]));
-        m.insert("type".to_string(), Value::Null);
-        m.insert("side".to_string(), side);
-        m.insert("takerOrMaker".to_string(), takerOrMaker);
-        m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
-        m.insert("amount".to_string(), amount.map(Value::from).unwrap_or(Value::Null));
-        m.insert("cost".to_string(), Value::Null);
-        m.insert("fee".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), fee.map(Value::from).unwrap_or(Value::Null));
-        m.insert("currency".to_string(), Value::Str("USDC".into()));
-    m
-}));
-    m
-}), &[marketResolved]);
+        return self.safe_trade({ let mut __m = IndexMap::with_capacity(14); __m.insert("info".to_string(), Value::from(trade)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("id".to_string(), Value::from(id)); __m.insert("order".to_string(), Value::from(self.safe_string_k_opt(trade, "i", &[]))); __m.insert("type".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side)); __m.insert("takerOrMaker".to_string(), Value::from(takerOrMaker)); __m.insert("price".to_string(), Value::from(price)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("cost".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(fee)); __m.insert("currency".to_string(), Value::from("USDC")); Arc::new(__m) })); Arc::new(__m) }, Some(&(marketResolved)));
+    }
 
-    Value::Null
-}
+    pub async fn watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<OHLCV>> {
+        let mut symbol: String = symbol.to_string();
+        let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let symbolValue: &str = ((market).symbol).as_str();
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut parsedTf: String = { self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() };
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("candle")); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("interval".to_string(), Value::from((parsedTf).as_str())); Arc::new(__m) })); __m };
+            let mut messageHash: String = format!("{}{}{}{}", "candles:", parsedTf, ":", symbolValue);
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
+            let mut ohlcv: Option<Cache> = Option::<Cache>::from(self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await);
+            let mut limitResolved: Option<i64> = limit;
+            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                limitResolved = (ohlcv).get_limit(Some(symbolValue), limit);
+            }
+            return Value::Arr(self.filter_by_since_limit(&(ohlcv), since, limitResolved, &[Value::from(0i64), Value::from(true)]));
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#watchOHLCV
- * @description watches historical candlestick data containing the open, high, low, close price, and the volume of a market
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/candle
- * @param {string} symbol unified symbol of the market to fetch OHLCV data for
- * @param {string} timeframe the length of time each candle represents
- * @param {int} [since] timestamp in ms of the earliest candle to fetch
- * @param {int} [limit] the maximum amount of candles to fetch
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
- */
-    pub async fn watch_ohlcv(&mut self, mut symbol: Value, optional_args: &[Value]) -> Value {
-        let mut timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut market: Value = self.market(symbol);
-        let mut symbolValue: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut parsedTf: Value = self.safe_string(self.timeframes.clone(), timeframe.clone(), &[timeframe.clone()]);
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("subscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("candle".into()));
-        m.insert("symbol".to_string(), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
-        m.insert("interval".to_string(), parsedTf.clone());
-    m
-}));
-            m
-        });
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("candles:".into()), parsedTf).into()), Value::Str(":".into())).into()), symbolValue).into());
-        let mut message: Value = self.extend(Value::Map(request), &[params]);
-        let mut ohlcv: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[message, messageHash.clone()]).await;
-        let mut limitResolved: Value = limit.clone();
-        if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = ohlcv.get_limit(symbolValue, limit);
-        }
-        return self.filter_by_since_limit(ohlcv, &[since, limitResolved, Value::Int(0), Value::Bool(true)]);
+    pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbol: String = symbol.to_string();
+        let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let symbolValue: &str = ((market).symbol).as_str();
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("unsubscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("candle")); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("interval".to_string(), Value::from((timeframe).as_str())); Arc::new(__m) })); __m };
+            let mut subMessageHash: String = format!("{}{}{}{}", "candles:", timeframe, ":", symbolValue);
+            let mut messagehash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
+            return self.watch((url).as_deref(), Some((messagehash).as_str()), message, Some((messagehash).as_str()), Value::Null).await;
+        }).await?))
+    }
 
-    Value::Null
-}
-
-/*
- * @method
- * @name pacifica#unWatchOHLCV
- * @description watches historical candlestick data containing the open, high, low, close price, and the volume of a market
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/candle
- * @param {string} symbol unified symbol of the market to fetch OHLCV data for
- * @param {string} timeframe the length of time each candle represents
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
- */
-    pub async fn un_watch_ohlcv(&mut self, mut symbol: Value, optional_args: &[Value]) -> Value {
-        let mut timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let mut market: Value = self.market(symbol);
-        let mut symbolValue: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("candle".into()));
-        m.insert("symbol".to_string(), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
-        m.insert("interval".to_string(), timeframe.clone());
-    m
-}));
-            m
-        });
-        let mut subMessageHash: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("candles:".into()), timeframe).into()), Value::Str(":".into())).into()), symbolValue).into());
-        let mut messagehash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        let mut message: Value = self.extend(Value::Map(request), &[params]);
-        return self.watch(url.map(Value::from).unwrap_or(Value::Null), messagehash.clone(), &[message, messagehash.clone()]).await;
-
-    Value::Null
-}
-
-    pub fn handle_ohlcv(&mut self, mut client: Value, mut message: Value) {
-        let __message_empty = indexmap::IndexMap::new();
-        let message = message.as_map().unwrap_or(&__message_empty);
+    pub fn handle_ohlcv(&mut self, client: &ClientHandle, message: &Dict) {
         //
         // {
         //   "channel": "candle",
@@ -1825,175 +1116,101 @@ impl PacificaCore {
         //   }
         // }
         //
-        let mut data: Value = (match message.get("data") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}) });
-        let mut marketId: Option<String> = self.safe_string_k_opt(data.clone(), "s", &[]);
-        let mut market: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null)]);
-        let mut symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut timeframe: Option<String> = self.safe_string_k_opt(data.clone(), "i", &[]);
-        if (timeframe.is_none()) {
+        let mut data: Dict = self.safe_dict_k_t(message, "data");
+        let mut marketId: Option<String> = self.safe_string_k_opt(&(data), "s", &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+        let symbol: &str = ((market).symbol).as_str();
+        let mut timeframe: Option<String> = self.safe_string_k_opt(&(data), "i", &[]);
+        if (timeframe).is_none() {
             return;
         }
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("candles:".into()), timeframe.clone().map(Value::from).unwrap_or(Value::Null)).into()), Value::Str(":".into())).into()), symbol).into());
-        if !(matches!((&self.ohlcvs, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            if let Value::Dict(__d) = &mut self.ohlcvs { std::sync::Arc::make_mut(__d).insert(crate::runtime::stringify_param(&symbol), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})); }
+        let mut messageHash: String = format!("{}{}{}{}", "candles:", (timeframe).as_deref().unwrap_or(""), ":", symbol);
+        let mut symbolOhlcvs: Dict = self.safe_dict_or(&(Value::from(&self.ohlcvs)), symbol, Value::Null);
+        if !((symbolOhlcvs).contains_key((timeframe).as_deref().unwrap_or(""))) {
+            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
+            { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
-        let mut symbolOhlcvs: indexmap::IndexMap<String, Value> = self.safe_dict(self.ohlcvs.clone(), symbol, &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).as_map().cloned().unwrap_or_default();
-        let mut ohlcv: Value = self.safe_value(Value::Map(symbolOhlcvs.clone()), timeframe.clone().map(Value::from).unwrap_or(Value::Null), &[]);
-        if (ohlcv == Value::Null) {
-            let mut limit: Value = self.safe_integer_k(self.options.clone(), "OHLCVLimit", &[Value::Int(1000)]);
-            ohlcv = ArrayCacheByTimestamp::new(limit);
-            symbolOhlcvs.insert(timeframe.as_deref().unwrap_or("null").to_string(), ohlcv.clone());
-        }
-        let mut parsed: Value = self.parse_ohlcv(data, &[]);
-        ohlcv.append(parsed);
-        client.resolve(&[ohlcv, messageHash]);
-}
+        let mut ohlcv: Option<Cache> = self.ohlcvs.shelf_text(&(symbol)).lookup(&(timeframe));
+        let mut parsed: List = (crate::exchange::DerivedExchange::parse_ohlcv(&self.parent, Value::Dict(data), None::<&Market>)).unwrap_or_default();
+        { (ohlcv).append(Value::Arr(parsed)); };
+        { (client).resolve(Value::from(ohlcv), Some((messageHash).as_str())); };
+    }
 
-/*
- * @method
- * @name pacifica#watchOrders
- * @description watches information on multiple orders made by the user
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-order-updates
- * @param {string} symbol unified market symbol of the market orders were made in
- * @param {int} [since] the earliest time in ms to fetch orders for
- * @param {int} [limit] the maximum number of order structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
- * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn watch_orders(&mut self, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        let userAddressparamsOriginAndSingleAddressVariable: Vec<Value> = self.parent.handle_origin_and_single_address(Value::Str("watchOrders".into()), params).as_array().cloned().unwrap_or_default();
-        let mut userAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(0).cloned().unwrap_or(Value::Null);
-        let mut paramsOriginAndSingleAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut market: Value = Value::Null;
-        let mut messageHash: Value = Value::Str("order".into());
-        let mut symbolResolved: Value = Value::Null;
-        if (symbol != Value::Null) {
-            market = self.market(symbol);
-            symbolResolved = self.safe_string_k(market.clone(), "symbol", &[]);
-            messageHash = Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, Value::Str(":".into())).into()), self.safe_string_k(market, "symbol", &[Value::Str("".into())])).into());
-        }
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("subscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("account_order_updates".into()));
-        m.insert("account".to_string(), userAddress);
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[paramsOriginAndSingleAddress]);
-        let mut orders: Value = self.watch(url.map(Value::from).unwrap_or(Value::Null), messageHash.clone(), &[message, messageHash.clone()]).await;
-        let mut limitResolved: Value = limit.clone();
-        if self.newUpdates.as_bool() == Some(true) {
-            limitResolved = orders.get_limit(symbolResolved.clone(), limit);
-        }
-        return self.filter_by_symbol_since_limit(orders, &[symbolResolved, since, limitResolved, Value::Bool(true)]);
+    pub async fn watch_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let (__d0_1, __d1_2) = self.parent.handle_origin_and_single_address("watchOrders", &(params));
+            let mut userAddress: Option<String> = __d0_1;
+            let mut paramsOriginAndSingleAddress: Dict = __d1_2;
+            let mut market: Option<Market> = None;
+            let mut messageHash: String = ("order").to_string();
+            let mut symbolResolved: Option<String> = None;
+            if (symbol).is_some() {
+                market = Some(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
+                symbolResolved = (if let Some(__s) = (if let Some(__m) = (market).as_ref() { Some(__m.symbol.as_str()) } else { None }) { Some(__s.to_string()) } else { None });
+                messageHash = format!("{}{}{}", messageHash, ":", ((if let Some(__m) = (market).as_ref() { Some(__m.symbol.as_str()) } else { None })).unwrap_or(""));
+            }
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("account_order_updates")); __m.insert("account".to_string(), Value::from(userAddress)); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(paramsOriginAndSingleAddress)]);
+            let mut orders: Option<Cache> = Option::<Cache>::from(self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await);
+            let mut limitResolved: Option<i64> = limit;
+            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                limitResolved = (orders).get_limit((symbolResolved).as_deref(), limit);
+            }
+            return Value::Arr(self.filter_by_symbol_since_limit(&(orders), (symbolResolved).as_deref(), since, limitResolved, &[Value::from(true)]));
+        }).await?))
+    }
 
-    Value::Null
-}
+    pub async fn un_watch_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            if (symbol).is_some() {
+                panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchOrders() does not support a symbol argument, unWatch from all markets only")));
+            }
+            let mut messageHash: String = ("unsubscribe:order").to_string();
+            let isTestnet: bool = (self.isSandboxModeEnabled).as_bool().unwrap_or(false);
+            let mut urlKey: String = ("api").to_string();
+            if isTestnet {
+                urlKey = ("test").to_string();
+            }
+            let mut apiUrls: Dict = self.safe_dict_or(&(self.urls), &(urlKey), Value::Null);
+            let mut wsUrls: Dict = self.safe_dict_k_t(&(apiUrls), "ws");
+            let mut url: Option<String> = self.safe_string_k_opt(&(wsUrls), "public", &[]);
+            if (url).is_none() {
+                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " has no websocket url for this endpoint")));
+            }
+            let (__d0_1, __d1_2) = self.parent.handle_origin_and_single_address("unWatchOrders", &(params));
+            let mut userAddress: Option<String> = __d0_1;
+            let mut paramsOriginAndSingleAddress: Dict = __d1_2;
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("unsubscribe")); __m.insert("params".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("source".to_string(), Value::from("account_order_updates")); __m.insert("account".to_string(), Value::from(userAddress)); Arc::new(__m) })); __m };
+            let mut message: Dict = self.extend_t(Value::Map(request), &[&(paramsOriginAndSingleAddress)]);
+            return self.watch((url).as_deref(), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
+        }).await?))
+    }
 
-/*
- * @method
- * @name pacifica#unWatchOrders
- * @description unWatches information on multiple orders made by the user
- * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-order-updates
- * @param {string} symbol unified market symbol of the market orders were made in
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
- * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn un_watch_orders(&mut self, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            self.load_markets(&[]).await;
-        }
-        if (symbol != Value::Null) {
-            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), Value::Str(" unWatchOrders() does not support a symbol argument, unWatch from all markets only".into()))));
-        }
-        let mut messageHash: String = "unsubscribe:order".to_string();
-        let mut isTestnet: Value = self.isSandboxModeEnabled.clone();
-        let mut urlKey: String = "api".to_string();
-        if isTestnet.as_bool() == Some(true) {
-            urlKey = "test".to_string();
-        }
-        let mut apiUrls: Value = self.safe_dict(self.urls.clone(), Value::from(urlKey), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsUrls: Value = self.safe_dict_k(apiUrls, "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut url: Option<String> = self.safe_string_k_opt(wsUrls, "public", &[]);
-        if (url.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), Value::Str(" has no websocket url for this endpoint".into()))));
-        }
-        let userAddressparamsOriginAndSingleAddressVariable: Vec<Value> = self.parent.handle_origin_and_single_address(Value::Str("unWatchOrders".into()), params).as_array().cloned().unwrap_or_default();
-        let mut userAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(0).cloned().unwrap_or(Value::Null);
-        let mut paramsOriginAndSingleAddress: Value = userAddressparamsOriginAndSingleAddressVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("method".to_string(), Value::Str("unsubscribe".into()));
-                m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("source".to_string(), Value::Str("account_order_updates".into()));
-        m.insert("account".to_string(), userAddress);
-    m
-}));
-            m
-        });
-        let mut message: Value = self.extend(Value::Map(request), &[paramsOriginAndSingleAddress]);
-        return self.watch(url.map(Value::from).unwrap_or(Value::Null), Value::from(messageHash.clone()), &[message, Value::from(messageHash.clone())]).await;
-
-    Value::Null
-}
-
-    pub fn handle_order(&mut self, mut client: Value, mut message: Value) {
-        let __message_empty = indexmap::IndexMap::new();
-        let message = message.as_map().unwrap_or(&__message_empty);
+    pub fn handle_order(&mut self, client: &ClientHandle, message: &Dict) {
         // not snapshot, only updates
         // {
         //   "channel": "account_order_updates",
@@ -2021,177 +1238,153 @@ impl PacificaCore {
         //     }
         //   ]
         // }
-        let mut data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::from(vec![]) }).as_array().cloned().unwrap_or_default();
-        if (self.orders.clone() == Value::Null) {
-            let mut limit: Value = self.safe_integer_k(self.options.clone(), "ordersLimit", &[Value::Int(1000)]);
-            self.orders = ArrayCacheBySymbolById::new(limit);
+        let mut data: List = self.safe_list_k_t(message, "data");
+        if (self.orders).is_none() {
+            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
-        let mut dataLength: f64 = ((data.len() as i64) as f64);
-        if (dataLength == 0.0) {
+        let dataLength: i64 = ((data).len() as i64);
+        if ((dataLength) == (0i64)) {
             return;
         }
-        let mut stored: Value = self.orders.clone();
-        let mut messageHash: String = "order".to_string();
-        let mut marketSymbols: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
+        let mut stored: Option<Cache> = (self.orders).clone();
+        let mut messageHash: String = ("order").to_string();
+        let mut marketSymbols: IndexMap<String, Value> = IndexMap::new();
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_579: bool = true;
-            while { if !__for_first_579 { i += 1; } __for_first_579 = false; i < (data.len() as i64) } {
-            let mut rawOrder: Value = data.get(i as usize).cloned().unwrap_or(Value::Null);
-            let mut order: Value = self.parse_order(rawOrder, &[]);
-            stored.append(order.clone());
-            let mut symbol: Option<String> = self.safe_string_k_opt(order, "symbol", &[]);
-            if (symbol.is_some()) {
-                if let Value::Dict(__d) = &mut marketSymbols { std::sync::Arc::make_mut(__d).insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Bool(true)); }
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((data).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let rawOrder: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (data).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
+                let mut order: Dict = (crate::exchange::DerivedExchange::parse_order(&self.parent, Some(rawOrder), None::<&Market>)).unwrap_or_default();
+                { (stored).append(&(order)); };
+                let mut symbol: Option<String> = ((order).get("symbol").unwrap_or(&NULL)).as_text().map(Cow::into_owned);
+                if (symbol).is_some() {
+                    { let __key = (symbol).unwrap_or_default(); let __item = Value::from(true); marketSymbols.insert(__key, __item); }
+                }
             }
         }
-        }
-        let mut keys: Vec<Value> = Value::Array(marketSymbols.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+        let mut keys: List = { let __d = &(marketSymbols); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_580: bool = true;
-            while { if !__for_first_580 { i += 1; } __for_first_580 = false; i < (keys.len() as i64) } {
-            let mut symbol: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-            let mut innerMessageHash: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", messageHash, Value::Str(":".into())).into()), symbol).into());
-            client.resolve(&[stored.clone(), innerMessageHash]);
+            let mut i: i64 = 0i64;
+            let __end_4: i64 = ((keys).len() as i64);
+            let __step_5: i64 = 1i64;
+            let mut __first_6 = true;
+            while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                let mut symbol: String = { let __v: &Value = { let __i = i; if __i >= 0 { (keys).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                let mut innerMessageHash: String = format!("{}{}{}", messageHash, ":", symbol);
+                { (client).resolve((if let Some(__x) = (stored).as_ref() { Value::from(__x) } else { Value::Null }), Some((innerMessageHash).as_str())); };
+            }
         }
-        }
-        client.resolve(&[stored, Value::from(messageHash.clone())]);
-}
+        { (client).resolve(Value::from(stored), Some((messageHash).as_str())); };
+    }
 
-    pub fn handle_error_message(&self, mut client: Value, mut message: Value) -> Value {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
-        let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
+    pub fn handle_error_message(&mut self, client: &ClientHandle, message: &Dict) -> bool {
         //
         // 'rl' key is present only when a rate-limited API key is used
         // {"id":"64107e37-a999-4b90-a3cf-b4322ae110d9","type":"cancel_order","code":420,"err":"Failed to cancel order","t":1769474703073,"rl":{"r":1245,"q":1250,"t":56}}
         //
-        let mut error: Value = (match __pro_message.get("err").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) });
-        let mut postType: Value = (match __pro_message.get("type").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) });
-        let mut data: Value = (match __pro_message.get("data").cloned() { Some(__v) if matches!(__v, Value::Dict(_)) => __v, _ => Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}) });
-        let mut id: Value = (match __pro_message.get("id").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null });
-        if (id == Value::Null) {
-            id = self.safe_string_k(data.clone(), "id", &[]);
+        let mut error: String = self.safe_string_k_opt(message, "err", &[]).unwrap_or_default();
+        let mut postType: String = self.safe_string_k_opt(message, "type", &[]).unwrap_or_default();
+        let mut data: Dict = self.safe_dict_k_t(message, "data");
+        let mut id: Option<String> = self.safe_string_k_opt(message, "id", &[]);
+        if (id).is_none() {
+            id = self.safe_string_k_opt(&(data), "id", &[]);
         }
-        let mut wsOptions: Value = self.safe_dict_k(self.options.clone(), "ws", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsHeaders: Value = self.safe_dict_k(wsOptions, "options", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut wsHeadersFinal: Value = self.safe_dict_k(wsHeaders, "headers", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.handle_errors(Value::Int(0), error.clone(), Value::Str("".into()), postType.clone(), wsHeadersFinal.clone(), json_stringify(&data), message.clone(), Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                m
-            }), Value::Str("".into()));
-         #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            client.reject(&[e, id]);
-            return Value::Bool(true);
+        let mut wsOptions: Dict = self.safe_dict_k_t(&(self.options), "ws");
+        let mut wsHeaders: Dict = self.safe_dict_k_t(&(wsOptions), "options");
+        let mut wsHeadersFinal: Dict = self.safe_dict_k_t(&(wsHeaders), "headers");
+        let __try_1: std::result::Result<Option<bool>, String> = ('__try_blk_2: {
+            { let __ca5 = { let __v = &(self.json(data)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }; let __ca6: Value = Value::from(message); let __ca7: Option<Dict> = Some(Dict::default()); if let Err(__e) = self.parent.try_handle_errors(0i64, (error).as_str(), "", (postType).as_str(), &(wsHeadersFinal), __ca5.as_str(), &(__ca6), (__ca7).as_ref(), None) { break '__try_blk_2 Err(__e); } };
+            #[allow(unreachable_code)]
+            Ok(None)
+        });
+        if let Ok(Some(__ret)) = __try_1 {
+            return __ret;
+        } else if let Err(__try_err) = __try_1 {
+            let e = CaughtError::from_panic(Box::new(__try_err));
+            { (client).reject(e.message(), (id).as_deref()); };
+            return true;
         }
-        return Value::Bool(false);
+        return false;
+    }
 
-    Value::Null
-}
-
-    pub fn handle_order_book_unsubscription(&mut self, mut client: Value, mut subscription: Value) {
-        let mut marketId: Option<String> = self.safe_string2_opt(subscription, Value::Str("symbol".into()), Value::Str("s".into()), &[]);
-        let mut market: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null)]);
-        let mut symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut subMessageHash: Value = Value::Str(format!("{}{}", Value::Str("orderbook:".into()), symbol).into());
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        self.clean_unsubscription(client, subMessageHash, messageHash, &[]);
-        if (matches!((&self.orderbooks, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.orderbooks, &symbol) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
+    pub fn handle_order_book_unsubscription(&mut self, client: &ClientHandle, subscription: &Dict) {
+        let mut marketId: Option<String> = self.safe_string2_opt(subscription, Value::from("symbol"), Value::from("s"), &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+        let symbol: &str = ((market).symbol).as_str();
+        let mut subMessageHash: String = format!("{}{}", "orderbook:", symbol);
+        let mut messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+        { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subMessageHash), Value::from(messageHash), &[]) };
+        if self.orderbooks.has(&(symbol)) {
+            CacheStore::forget(&mut self.orderbooks, &(symbol));
         }
-}
+    }
 
-    pub fn handle_trades_unsubscription(&mut self, mut client: Value, mut subscription: Value) {
-        let mut marketId: Option<String> = self.safe_string2_opt(subscription, Value::Str("symbol".into()), Value::Str("s".into()), &[]);
-        let mut market: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null)]);
-        let mut symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut subMessageHash: Value = Value::Str(format!("{}{}", Value::Str("trade:".into()), symbol).into());
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        self.clean_unsubscription(client, subMessageHash, messageHash, &[]);
-        if (matches!((&self.trades, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.trades, &symbol) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
+    pub fn handle_trades_unsubscription(&mut self, client: &ClientHandle, subscription: &Dict) {
+        let mut marketId: Option<String> = self.safe_string2_opt(subscription, Value::from("symbol"), Value::from("s"), &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+        let symbol: &str = ((market).symbol).as_str();
+        let mut subMessageHash: String = format!("{}{}", "trade:", symbol);
+        let mut messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+        { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subMessageHash), Value::from(messageHash), &[]) };
+        if self.trades.has(&(symbol)) {
+            CacheStore::forget(&mut self.trades, &(symbol));
         }
-}
+    }
 
-    pub fn handle_tickers_unsubscription(&mut self, mut client: Value, mut subscription: Value) {
-        let mut subMessageHash: String = "tickers".to_string();
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        self.clean_unsubscription(client, Value::from(subMessageHash.clone()), messageHash, &[]);
-        let mut symbols: Vec<Value> = Value::Array(self.tickers.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
+    pub fn handle_tickers_unsubscription(&mut self, client: &ClientHandle, subscription: &Dict) {
+        let mut subMessageHash: String = ("tickers").to_string();
+        let mut messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+        { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subMessageHash), Value::from(messageHash), &[]) };
+        let mut tickers: Dict = self.extend_t(Dict::default(), &[&(self.tickers)]);
+        let mut symbols: List = { let __d = &(tickers); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_581: bool = true;
-            while { if !__for_first_581 { i += 1; } __for_first_581 = false; i < (symbols.len() as i64) } {
-            if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.tickers, &symbols.get(i as usize).cloned().unwrap_or(Value::Null)) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
-        }
-        }
-}
-
-    pub fn handle_ohlcv_unsubscription(&mut self, mut client: Value, mut subscription: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &subscription { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
-        let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
-        let mut marketId: Option<String> = self.safe_string2_opt(subscription, Value::Str("symbol".into()), Value::Str("s".into()), &[]);
-        let mut market: Value = self.safe_market(&[marketId.map(Value::from).unwrap_or(Value::Null)]);
-        let mut symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
-        let mut interval: Option<String> = match __pro_message.get("interval").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None };
-        let mut timeframe: Value = self.find_timeframe(interval.map(Value::from).unwrap_or(Value::Null), &[]);
-        if (timeframe == Value::Null) {
-            return;
-        }
-        let mut subMessageHash: Value = Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("candles:".into()), timeframe).into()), Value::Str(":".into())).into()), symbol).into());
-        let mut messageHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subMessageHash).into());
-        self.clean_unsubscription(client, subMessageHash, messageHash, &[]);
-        if (symbol != Value::Null) && (matches!((&self.ohlcvs, &symbol), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
-            if ((if let (Some(__m), Some(__k)) = (self.ohlcvs.as_map(), symbol.as_str()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null }).as_map().is_some_and(|__m| timeframe.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-                remove(&mut get_value(&self.ohlcvs, &symbol), &timeframe);
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((symbols).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                Arc::make_mut(&mut self.tickers).shift_remove(({ let __i = i; if __i >= 0 { (symbols).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).as_str().unwrap_or(""));
             }
         }
-}
+    }
 
-    pub fn handle_order_unsubscription(&mut self, mut client: Value, mut subscription: Value) {
-        let mut subHash: String = "order".to_string();
-        let mut unSubHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subHash).into());
-        self.clean_unsubscription(client, Value::from(subHash), unSubHash, &[Value::Bool(true)]);
-        let mut topicStructure: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("topic".to_string(), Value::Str("orders".into()));
-            m
-        });
+    pub fn handle_ohlcv_unsubscription(&mut self, client: &ClientHandle, subscription: &Dict) {
+        let mut marketId: Option<String> = self.safe_string2_opt(subscription, Value::from("symbol"), Value::from("s"), &[]);
+        let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
+        let symbol: &str = ((market).symbol).as_str();
+        let mut interval: Option<String> = self.safe_string_k_opt(subscription, "interval", &[]);
+        let mut timeframe: Option<String> = self.find_timeframe(Value::from(interval), &[]);
+        if (timeframe).is_none() {
+            return;
+        }
+        let mut subMessageHash: String = format!("{}{}{}{}", "candles:", (timeframe).as_deref().unwrap_or(""), ":", symbol);
+        let mut messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
+        { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subMessageHash), Value::from(messageHash), &[]) };
+        if true {
+            self.clean_cache(Value::Dict({ let mut __m = IndexMap::new(); __m.insert("topic".to_string(), Value::from("ohlcv")); __m.insert("symbolsAndTimeframes".to_string(), Value::Arr(Arc::new(vec![Value::Arr(Arc::new(vec![Value::from(symbol), Value::from(timeframe)]))]))); Arc::new(__m) }));
+        }
+    }
+
+    pub fn handle_order_unsubscription(&mut self, client: &ClientHandle, subscription: &Dict) {
+        let mut subHash: String = ("order").to_string();
+        let mut unSubHash: String = format!("{}{}", "unsubscribe:", subHash);
+        { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subHash), Value::from(unSubHash), &[Value::from(true)]) };
+        let mut topicStructure: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("topic".to_string(), Value::from("orders")); __m };
         self.clean_cache(Value::Map(topicStructure));
-}
+    }
 
-    pub fn handle_my_trades_unsubscription(&mut self, mut client: Value, mut subscription: Value) {
-        let mut subHash: String = "myTrades".to_string();
-        let mut unSubHash: Value = Value::Str(format!("{}{}", Value::Str("unsubscribe:".into()), subHash).into());
-        self.clean_unsubscription(client, Value::from(subHash), unSubHash, &[Value::Bool(true)]);
-        let mut topicStructure: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("topic".to_string(), Value::Str("myTrades".into()));
-            m
-        });
+    pub fn handle_my_trades_unsubscription(&mut self, client: &ClientHandle, subscription: &Dict) {
+        let mut subHash: String = ("myTrades").to_string();
+        let mut unSubHash: String = format!("{}{}", "unsubscribe:", subHash);
+        { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subHash), Value::from(unSubHash), &[Value::from(true)]) };
+        let mut topicStructure: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("topic".to_string(), Value::from("myTrades")); __m };
         self.clean_cache(Value::Map(topicStructure));
-}
+    }
 
-    pub fn handle_subscription_response(&mut self, mut client: Value, mut message: Value) {
-        let __message_empty = indexmap::IndexMap::new();
-        let message = message.as_map().unwrap_or(&__message_empty);
+    pub fn handle_subscription_response(&mut self, client: &ClientHandle, message: &Dict) {
         //  {
         //      "channel": "subscribe",
         //      "data": {
@@ -2210,36 +1403,28 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         //      }
         //  }
         //
-        let mut data: Value = (match message.get("data") { Some(__v) if matches!(__v, Value::Dict(_)) => __v.clone(), _ => Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}) });
-        let mut method: Option<String> = (match message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
-        if (method.as_deref() == Some("unsubscribe")) {
-            let mut subscription: Value = self.safe_dict_k(data.clone(), "data", &[Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                m
-            })]);
-            let mut type_var: Option<String> = self.safe_string_k(subscription.clone(), "source", &[]).as_str().map(str::to_owned);
-            if (type_var.as_deref() == Some("book")) {
-                self.handle_order_book_unsubscription(client.clone(), subscription.clone());
-            }  else if (type_var.as_deref() == Some("trades")) {
-                self.handle_trades_unsubscription(client.clone(), subscription.clone());
-            }  else if (type_var.as_deref() == Some("prices")) {
-                self.handle_tickers_unsubscription(client.clone(), subscription.clone());
-            }  else if (type_var.as_deref() == Some("candle")) {
-                self.handle_ohlcv_unsubscription(client.clone(), subscription.clone());
-            }  else if (type_var.as_deref() == Some("account_order_updates")) {
-                self.handle_order_unsubscription(client.clone(), subscription.clone());
-            }  else if (type_var.as_deref() == Some("account_trades")) {
-                self.handle_my_trades_unsubscription(client, subscription);
+        let mut data: Dict = self.safe_dict_k_t(message, "data");
+        let mut method: Option<String> = self.safe_string_k_opt(message, "channel", &[]);
+        if (((method).as_deref()) == Some("unsubscribe")) {
+            let mut subscription: Dict = self.safe_dict_k_t(&(data), "data");
+            let mut type_var: Option<String> = self.safe_string_k_opt(&(subscription), "source", &[]);
+            if (((type_var).as_deref()) == Some("book")) {
+                self.handle_order_book_unsubscription(client, &(subscription));
+            } else if (((type_var).as_deref()) == Some("trades")) {
+                self.handle_trades_unsubscription(client, &(subscription));
+            } else if (((type_var).as_deref()) == Some("prices")) {
+                self.handle_tickers_unsubscription(client, &(subscription));
+            } else if (((type_var).as_deref()) == Some("candle")) {
+                self.handle_ohlcv_unsubscription(client, &(subscription));
+            } else if (((type_var).as_deref()) == Some("account_order_updates")) {
+                self.handle_order_unsubscription(client, &(subscription));
+            } else if (((type_var).as_deref()) == Some("account_trades")) {
+                self.handle_my_trades_unsubscription(client, &(subscription));
             }
         }
-}
+    }
 
-    pub fn handle_message(&mut self, mut client: Value, mut message: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
-        let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
+    pub fn handle_message(&mut self, client: &ClientHandle, message: &Dict) {
         //
         // {
         //     "channel":"subscribe",
@@ -2254,102 +1439,72 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         //     }
         // }
         //
-        if (self.handle_error_message(client.clone(), message.clone()).as_bool() == Some(true)) {
+        if ((self.handle_error_message(client, message)) == (true)) {
             return;
         }
-        let mut postType: Option<String> = (match __pro_message.get("type").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
-        let mut topic: Value = (match __pro_message.get("channel").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) });
-        let mut methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("pong".to_string(), Value::Str("handle_pong".into()).clone());
-                m.insert("trades".to_string(), Value::Str("handle_trades".into()).clone());
-                m.insert("book".to_string(), Value::Str("handle_order_book".into()).clone());
-                m.insert("candle".to_string(), Value::Str("handle_ohlcv".into()).clone());
-                m.insert("account_order_updates".to_string(), Value::Str("handle_order".into()).clone());
-                m.insert("account_trades".to_string(), Value::Str("handle_my_trades".into()).clone());
-                m.insert("prices".to_string(), Value::Str("handle_ws_tickers".into()).clone());
-                m.insert("subscribe".to_string(), Value::Str("handle_subscription_response".into()).clone());
-                m.insert("unsubscribe".to_string(), Value::Str("handle_subscription_response".into()).clone());
-            m
-        });
-        let mut exacMethod: Value = self.safe_value(Value::Map(methods.clone()), topic.clone(), &[]);
-        if (exacMethod != Value::Null) {
-            self.dispatch_ws_handler(&exacMethod, &[client.clone(), message.clone()]);
+        let mut postType: Option<String> = self.safe_string_k_opt(message, "type", &[]);
+        let mut topic: String = self.safe_string_k_opt(message, "channel", &[]).unwrap_or_default();
+        let mut methods: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(9); __m.insert("pong".to_string(), Value::from("handle_pong")); __m.insert("trades".to_string(), Value::from("handle_trades")); __m.insert("book".to_string(), Value::from("handle_order_book")); __m.insert("candle".to_string(), Value::from("handle_ohlcv")); __m.insert("account_order_updates".to_string(), Value::from("handle_order")); __m.insert("account_trades".to_string(), Value::from("handle_my_trades")); __m.insert("prices".to_string(), Value::from("handle_ws_tickers")); __m.insert("subscribe".to_string(), Value::from("handle_subscription_response")); __m.insert("unsubscribe".to_string(), Value::from("handle_subscription_response")); __m };
+        if (methods).contains_key((topic).as_str()) {
+            let exactMethod: &Value = (methods).get((topic).as_str()).unwrap_or(&NULL);
+            { let __da0 = (client).as_value(); let __da1 = Value::from(message); self.dispatch_ws_handler(exactMethod, &[&__da0, &__da1]); };
             return;
         }
-        if (postType.is_some()) {
-            self.handle_ws_post(client.clone(), message.clone());
+        if (postType).is_some() {
+            self.handle_ws_post(client, message);
             return;
         }
-        let mut keys: Vec<Value> = Value::Array(methods.keys().map(|__k| Value::Str(__k.clone().into())).collect()).as_array().cloned().unwrap_or_default();
+        let mut keys: List = { let __d = &(methods); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
         {
-                        let mut i: i64 = 0;
-            let mut __for_first_582: bool = true;
-            while { if !__for_first_582 { i += 1; } __for_first_582 = false; i < (keys.len() as i64) } {
-            let mut key: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);
-            if (match (&(topic), &(keys.get(i as usize).cloned().unwrap_or(Value::Null))) { (Value::Arr(__a), __nd) => Value::Int(__a.iter().position(|__it| match (__it, __nd) { (Value::Null, Value::Null) => true, (Value::Bool(__x), Value::Bool(__y)) => __x == __y, (Value::Str(__x), Value::Str(__y)) => __x == __y, (Value::Int(__x),
-                Value::Int(__y)) => __x == __y, (Value::Float(__x), Value::Float(__y)) => __x == __y, (__p, __q) => match ((match __p { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }),
-                (match __q { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })) { (Some(__x), Some(__y)) => __x == __y, _ => false } }).map(|__i| __i as i64).unwrap_or(-1)), (Value::Str(__s),
-                Value::Str(__nd)) => Value::Int(__s.find(&**__nd).map(|__i| __i as i64).unwrap_or(-1)), _ => Value::Int(-1) }).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64) {
-                let mut method: Value = methods.get(key.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null);
-                self.dispatch_ws_handler(&method, &[client.clone(), message.clone()]);
-                return;
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((keys).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut key: String = { let __v: &Value = { let __i = i; if __i >= 0 { (keys).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                if (({ let __so = { let __v: &Value = { let __i = i; if __i >= 0 { (keys).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }; let __t: &str = (topic).as_str(); let __s: &str = __so.as_str(); if let Some(__b) = __t.find(__s) { __t[..__b].chars().count() as i64 } else { -1i64 } }) >= (0i64)) {
+                    let method: &Value = (methods).get((key).as_str()).unwrap_or(&NULL);
+                    { let __da0 = (client).as_value(); let __da1 = Value::from(message); self.dispatch_ws_handler(method, &[&__da0, &__da1]); };
+                    return;
+                }
             }
         }
-        }
-}
+    }
 
-    pub fn ping(&self, mut client: Value) -> Value {
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("method".to_string(), Value::Str("ping".into()));
-    m
-});
+    pub fn ping(&self, client: &ClientHandle) -> Dict {
+        return { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("ping")); Arc::new(__m) };
+    }
 
-    Value::Null
-}
-
-    pub fn handle_pong(&self, mut client: Value, mut message: Value) -> Value {
+    pub fn handle_pong(&self, client: &ClientHandle, message: &Dict) -> Dict {
         //
         //   {
         //       "channel": "pong"
         //   }
         //
-        let __ws_arg_2 = self.milliseconds();
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), self.safe_integer_k(message.clone(), "pong", &[__ws_arg_2]));
-        return message;
+        let _ = self.safe_integer_k(message, "pong", &[]).as_i64().unwrap_or(self.milliseconds());
+        return Arc::clone(message);
+    }
 
-    Value::Null
-}
+    pub fn request_id(&self) -> i64 {
+        // millisecond timestamp plus 3 random digits stays a safe integer
+        let mut ts: String = (self.milliseconds()).to_string();
+        let mut randomPart: String = (self.rand_number(Value::from(3i64))).to_string();
+        return (self.parse_to_int(&(format!("{}{}", ts, randomPart)))).unwrap_or(0);
+    }
 
-    pub fn request_id(&self) -> Option<String> {
-        return self.uuid(&[]).as_str().map(str::to_owned);
-}
-
-    pub fn wrap_as_post_action(&self, mut operationType: Value, mut request: Value) -> Value {
-        if (operationType == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), Value::Str("postAction() requires a \"operationType\" argument!".into()))));
+    pub fn wrap_as_post_action(&self, operationType: &str, request: &Dict) -> Dict {
+        if ((operationType) == ("")) {
+            panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, "postAction() requires a \"operationType\" argument!")));
         }
-        let mut requestId: Value = self.request_id().map(Value::from).unwrap_or(Value::Null);
-        let mut postParams: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        postParams.insert(crate::runtime::stringify_param(&operationType), request);
-        let mut payload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("id".to_string(), requestId);
-                m.insert("params".to_string(), Value::Map(postParams));
-            m
-        });
-        return Value::Map(payload);
+        // the venue requires a full uuid v4 request id
+        let mut requestId: String = self.uuid(&[]);
+        let mut postParams: IndexMap<String, Value> = IndexMap::new();
+        { let __key = (operationType).to_string(); let __item = Value::Dict(self.extend_t(Dict::default(), &[request])); postParams.insert(__key, __item); }
+        let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("params".to_string(), Value::Map(postParams)); __m };
+        return Arc::new(payload);
+    }
 
-    Value::Null
-}
-
-    pub fn handle_ws_post(&self, mut client: Value, mut message: Value) {
-        let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &message { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
-        let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
+    pub fn handle_ws_post(&self, client: &ClientHandle, message: &Dict) {
         //
         // market order
         // {
@@ -2377,7 +1532,9 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         //   "type": "create_order"
         // }
         //
-        let mut id: Option<String> = match __pro_message.get("id").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None };
-        client.resolve(&[message.clone(), id.map(Value::from).unwrap_or(Value::Null)]);
+        let mut id: Option<String> = self.safe_string_k_opt(message, "id", &[]);
+        { (client).resolve(message, (id).as_deref()); };
+    }
+
 }
-}
+

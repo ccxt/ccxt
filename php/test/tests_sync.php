@@ -3,7 +3,6 @@
 namespace ccxt;
 
 use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
 use ccxt\InvalidProxySettings;
 use ccxt\OperationFailed;
@@ -11,33 +10,56 @@ use ccxt\ExchangeNotAvailable;
 use ccxt\OnMaintenance;
 
 
-
 #[\AllowDynamicProperties]
 class testMainClass {
     public $id_tests = false;
+
     public $request_tests_failed = false;
+
     public $response_tests_failed = false;
+
     public $static_ws_tests_failed = false;
+
     public $request_tests = false;
+
     public $ws_tests = false;
+
     public $static_ws_tests = false;
+
     public $response_tests = false;
+
     public $prediction_tests = false;
+
     public $info = false;
+
     public $verbose = false;
+
     public $debug = false;
+
     public $private_test = false;
+
     public $private_test_only = false;
+
     public $load_keys = false;
+
     public $sandbox = false;
-    public $only_specific_tests = [];
+
+    public $only_specific_tests = array();
+
     public $skipped_settings_for_exchange = array();
+
     public $skipped_methods = array();
+
     public $checked_public_tests = array();
+
     public $test_files = array();
+
     public $public_tests = array();
+
     public $ext = '';
+
     public $lang = '';
+
     public $proxy_test_file_name = 'proxies';
 
     public function parse_cli_args_and_props() {
@@ -62,7 +84,7 @@ class testMainClass {
     public function init($exchange_id, $symbol_argv, $method_argv) {
         try {
             $this->init_inner($exchange_id, $symbol_argv, $method_argv);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             dump('[TEST_FAILURE]'); // tell run-tests.js this is failure
             throw $e;
         }
@@ -92,7 +114,7 @@ class testMainClass {
             $this->run_broker_id_tests();
             return true;
         }
-        $new_line = '\n';
+        $new_line = "\n";
         dump($new_line . '' . $new_line . '' . '[INFO] TESTING ', $this->ext, array(
             'exchange' => $exchange_id,
             'symbol' => $symbol_argv,
@@ -114,16 +136,17 @@ class testMainClass {
         }
         $this->import_files($exchange);
         // ensure test files are found & filled
-        assert(count(is_array($this->test_files) ? array_keys($this->test_files) : array()) > 0, 'Test files were not loaded');
+        assert((is_array($this->test_files) ? count($this->test_files) : 0) > 0, 'Test files were not loaded');
         $this->expand_settings($exchange);
         $this->check_if_specific_test_is_chosen($method_argv);
         $this->start_test($exchange, $symbol_argv);
         exit_script(0); // needed to be explicitly finished for WS tests
+        return true; // required for c#
     }
 
     public function check_if_specific_test_is_chosen($method_argv) {
         if ($method_argv !== null) {
-            $test_file_names = is_array($this->test_files) ? array_keys($this->test_files) : array();
+            $test_file_names = (is_array($this->test_files) ? array_keys($this->test_files) : array());
             $possible_method_names = explode(',', $method_argv); // i.e. `test.ts binance fetchBalance,fetchDeposits`
             if (count($possible_method_names) >= 1) {
                 for ($i = 0; $i < count($test_file_names); $i++) {
@@ -141,7 +164,7 @@ class testMainClass {
     }
 
     public function import_files($exchange) {
-        $properties = is_array($exchange->has) ? array_keys($exchange->has) : array();
+        $properties = (is_array($exchange->has) ? array_keys($exchange->has) : array());
         $properties[] = 'loadMarkets';
         $properties[] = 'afterConstruct';
         if (is_sync()) {
@@ -154,8 +177,8 @@ class testMainClass {
 
     public function load_credentials_from_env($exchange) {
         $exchange_id = $exchange->id;
-        $req_creds = get_exchange_prop($exchange, 're' . 'quiredCredentials'); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
-        $objkeys = is_array($req_creds) ? array_keys($req_creds) : array();
+        $req_creds = $exchange->extend(get_exchange_prop($exchange, 're' . 'quiredCredentials'), array()); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
+        $objkeys = (is_array($req_creds) ? array_keys($req_creds) : array());
         for ($i = 0; $i < count($objkeys); $i++) {
             $credential = $objkeys[$i];
             $is_required = $req_creds[$credential];
@@ -163,7 +186,7 @@ class testMainClass {
                 $full_key = $exchange_id . '_' . $credential;
                 $credential_env_name = strtoupper($full_key); // example: KRAKEN_APIKEY
                 $env_vars = get_env_vars();
-                $credential_value = (is_array($env_vars) && array_key_exists($credential_env_name, $env_vars)) ? $env_vars[$credential_env_name] : null;
+                $credential_value = $exchange->safe_string_2($env_vars, 'CCXT_' . $credential_env_name, $credential_env_name);
                 if ($credential_value !== null && $credential_value !== '') {
                     set_exchange_prop($exchange, $credential, $credential_value);
                 }
@@ -186,9 +209,9 @@ class testMainClass {
             $local_settings = io_file_read($keys_local);
         }
         $all_settings = $exchange->deep_extend($global_settings, $local_settings);
-        $exchange_settings = $exchange->safe_value($all_settings, $exchange_id, array());
+        $exchange_settings = $exchange->safe_dict($all_settings, $exchange_id, array());
         if ($exchange_settings !== null) {
-            $setting_keys = is_array($exchange_settings) ? array_keys($exchange_settings) : array();
+            $setting_keys = (is_array($exchange_settings) ? array_keys($exchange_settings) : array());
             for ($i = 0; $i < count($setting_keys); $i++) {
                 $key = $setting_keys[$i];
                 $setting_value = $exchange_settings[$key];
@@ -225,7 +248,7 @@ class testMainClass {
             $exchange->ws_proxy = $exchange->safe_string($skipped_settings_for_exchange, 'wsProxy');
             $exchange->wss_proxy = $exchange->safe_string($skipped_settings_for_exchange, 'wssProxy');
         }
-        $this->skipped_methods = $exchange->safe_value($skipped_settings_for_exchange, 'skipMethods', array());
+        $this->skipped_methods = $exchange->safe_dict($skipped_settings_for_exchange, 'skipMethods', array());
         $this->checked_public_tests = array();
     }
 
@@ -258,18 +281,18 @@ class testMainClass {
         $is_constructor_test = ($method_name === 'afterConstruct');
         $is_feature_test = ($method_name === 'features');
         // if this is a private test, and the implementation was already tested in public, then no need to re-test it in private test (exception is fetchCurrencies, because our approach in base exchange)
-        if (!$is_public && (is_array($this->checked_public_tests) && array_key_exists($method_name, $this->checked_public_tests)) && !$is_fetch_currencies) {
+        if (!$is_public && (is_array($this->checked_public_tests) && array_key_exists($method_name ?? '', $this->checked_public_tests)) && !$is_fetch_currencies) {
             return true;
         }
         $skip_message = null;
-        $supported_by_exchange = (is_array($exchange->has) && array_key_exists($method_name, $exchange->has)) && ($exchange->has[$method_name] !== null) && ($exchange->has[$method_name] !== false);
-        if (!$is_load_markets && ((count($this->only_specific_tests) > 0) && ($exchange->in_array($method_name, $this->only_specific_tests) !== true))) {
+        $supported_by_exchange = (is_array($exchange->has) && array_key_exists($method_name ?? '', $exchange->has)) && ($exchange->has[$method_name] !== null) && ($exchange->has[$method_name] !== false);
+        if (!$is_load_markets && ((count($this->only_specific_tests) > 0) && !$exchange->in_array($method_name, $this->only_specific_tests))) {
             $skip_message = '[INFO] IGNORED_TEST';
         } elseif (!$is_load_markets && !$supported_by_exchange && !$is_proxy_test && !$is_feature_test && !$is_constructor_test) {
             $skip_message = '[INFO] UNSUPPORTED_TEST'; // keep it aligned with the longest message
         } elseif (is_string($skipped_properties_for_method)) {
             $skip_message = '[INFO] SKIPPED_TEST';
-        } elseif (!(is_array($this->test_files) && array_key_exists($method_name, $this->test_files))) {
+        } elseif (!(is_array($this->test_files) && array_key_exists($method_name ?? '', $this->test_files))) {
             $skip_message = '[INFO] UNIMPLEMENTED_TEST';
         }
         $name = $exchange->id;
@@ -306,10 +329,10 @@ class testMainClass {
     public function get_skips($exchange, $method_name) {
         $final_skips = array();
         // check the exact method (i.e. `fetchTrades`) and language-specific (i.e. `fetchTrades.php`)
-        $method_names = [$method_name, $method_name . '.' . $this->ext];
+        $method_names = array($method_name, $method_name . '.' . $this->ext);
         for ($i = 0; $i < count($method_names); $i++) {
             $m_name = $method_names[$i];
-            if (is_array($this->skipped_methods) && array_key_exists($m_name, $this->skipped_methods)) {
+            if (is_array($this->skipped_methods) && array_key_exists($m_name ?? '', $this->skipped_methods)) {
                 // if whole method is skipped, by assigning a string to it, i.e. "fetchOrders":"blabla"
                 if (is_string($this->skipped_methods[$m_name])) {
                     return $this->skipped_methods[$m_name];
@@ -320,21 +343,27 @@ class testMainClass {
         }
         // get "object-specific" skips
         $object_skips = array(
-            'orderBook' => ['fetchOrderBook', 'fetchOrderBooks', 'fetchL2OrderBook', 'watchOrderBook', 'watchOrderBookForSymbols'],
-            'ticker' => ['fetchTicker', 'fetchTickers', 'watchTicker', 'watchTickers'],
-            'trade' => ['fetchTrades', 'watchTrades', 'watchTradesForSymbols'],
-            'ohlcv' => ['fetchOHLCV', 'watchOHLCV', 'watchOHLCVForSymbols'],
-            'ledger' => ['fetchLedger', 'fetchLedgerEntry'],
-            'depositWithdraw' => ['fetchDepositsWithdrawals', 'fetchDeposits', 'fetchWithdrawals'],
-            'depositWithdrawFee' => ['fetchDepositWithdrawFee', 'fetchDepositWithdrawFees'],
+            'orderBook' => array(
+                'fetchOrderBook',
+                'fetchOrderBooks',
+                'fetchL2OrderBook',
+                'watchOrderBook',
+                'watchOrderBookForSymbols',
+            ),
+            'ticker' => array('fetchTicker', 'fetchTickers', 'watchTicker', 'watchTickers'),
+            'trade' => array('fetchTrades', 'watchTrades', 'watchTradesForSymbols'),
+            'ohlcv' => array('fetchOHLCV', 'watchOHLCV', 'watchOHLCVForSymbols'),
+            'ledger' => array('fetchLedger', 'fetchLedgerEntry'),
+            'depositWithdraw' => array('fetchDepositsWithdrawals', 'fetchDeposits', 'fetchWithdrawals'),
+            'depositWithdrawFee' => array('fetchDepositWithdrawFee', 'fetchDepositWithdrawFees'),
         );
-        $object_names = is_array($object_skips) ? array_keys($object_skips) : array();
+        $object_names = (is_array($object_skips) ? array_keys($object_skips) : array());
         for ($i = 0; $i < count($object_names); $i++) {
             $object_name = $object_names[$i];
             $object_methods = $object_skips[$object_name];
             if ($exchange->in_array($method_name, $object_methods)) {
                 // if whole object is skipped, by assigning a string to it, i.e. "orderBook":"blabla"
-                if ((is_array($this->skipped_methods) && array_key_exists($object_name, $this->skipped_methods)) && (is_string($this->skipped_methods[$object_name]))) {
+                if ((is_array($this->skipped_methods) && array_key_exists($object_name ?? '', $this->skipped_methods)) && (is_string($this->skipped_methods[$object_name]))) {
                     return $this->skipped_methods[$object_name];
                 }
                 $extra_skips = $exchange->safe_dict($this->skipped_methods, $object_name, array());
@@ -356,7 +385,7 @@ class testMainClass {
         return $final_skips;
     }
 
-    public function test_safe($method_name, $exchange, $args = [], $is_public = false) {
+    public function test_safe($method_name, $exchange, $args, $is_public) {
         // `testSafe` method does not throw an exception, instead mutes it. The reason we
         // mute the thrown exceptions here is because we don't want to stop the whole
         // tests queue if any single test-method fails. Instead, they are echoed with
@@ -368,7 +397,7 @@ class testMainClass {
             try {
                 $this->test_method($method_name, $exchange, $args, $is_public);
                 return true;
-            } catch(\Throwable $ex) {
+            } catch (\Throwable $ex) {
                 // close the TESTING marker (pairs with the dump in `testMethod`), so on a
                 // RUNTEST_TIMED_OUT run-tests.js doesn't misreport a failed method as hung
                 dump($this->add_padding('[INFO] TESTING FAILED', 25), $exchange->id, $method_name);
@@ -460,47 +489,49 @@ class testMainClass {
     }
 
     public function run_public_tests($exchange, $symbols) {
-        $primary_symbol = $symbols[0];
+        $primary_symbol = $exchange->safe_string($symbols, 0);
         $tests = array(
-            'features' => [],
-            'afterConstruct' => [],
-            'fetchCurrencies' => [],
-            'fetchTicker' => [$primary_symbol],
-            'fetchTickers' => [$primary_symbol],
-            'fetchLastPrices' => [$primary_symbol],
-            'fetchOHLCV' => [$primary_symbol],
-            'fetchTrades' => [$primary_symbol],
-            'fetchOrderBook' => [$primary_symbol],
-            'fetchOrderBooks' => [],
-            'fetchBidsAsks' => [],
-            'fetchStatus' => [],
-            'fetchTime' => [],
+            'features' => array(),
+            'afterConstruct' => array(),
+            'fetchCurrencies' => array(),
+            'fetchTicker' => array($primary_symbol),
+            'fetchTickers' => array($primary_symbol),
+            'fetchLastPrices' => array($primary_symbol),
+            'fetchOHLCV' => array($primary_symbol),
+            'fetchTrades' => array($primary_symbol),
+            'fetchOrderBook' => array($primary_symbol),
+            // 'fetchL2OrderBook': [ symbol ],
+            'fetchOrderBooks' => array(),
+            'fetchBidsAsks' => array(),
+            'fetchStatus' => array(),
+            'fetchTime' => array(),
         );
         if ($this->ws_tests) {
             $tests = array(
-                'watchOHLCV' => [$primary_symbol],
-                'watchOHLCVForSymbols' => [$primary_symbol],
-                'watchTicker' => [$primary_symbol],
-                'watchTickers' => [$primary_symbol],
-                'watchBidsAsks' => [$primary_symbol],
-                'watchOrderBook' => [$primary_symbol],
-                'watchOrderBookForSymbols' => [$symbols],
-                'watchTrades' => [$primary_symbol],
-                'watchTradesForSymbols' => [$symbols],
+                // @ts-ignore
+                'watchOHLCV' => array($primary_symbol),
+                'watchOHLCVForSymbols' => array($primary_symbol),
+                'watchTicker' => array($primary_symbol),
+                'watchTickers' => array($primary_symbol),
+                'watchBidsAsks' => array($primary_symbol),
+                'watchOrderBook' => array($primary_symbol),
+                'watchOrderBookForSymbols' => array($symbols),
+                'watchTrades' => array($primary_symbol),
+                'watchTradesForSymbols' => array($symbols),
             );
         }
         $market = $exchange->market($primary_symbol);
         $is_spot = $market['spot'];
         if (!$this->ws_tests) {
             if ($is_spot === true) {
-                $tests['fetchCurrencies'] = [];
+                $tests['fetchCurrencies'] = array();
             } else {
-                $tests['fetchFundingRates'] = [$primary_symbol];
-                $tests['fetchFundingRate'] = [$primary_symbol];
-                $tests['fetchFundingRateHistory'] = [$primary_symbol];
-                $tests['fetchIndexOHLCV'] = [$primary_symbol];
-                $tests['fetchMarkOHLCV'] = [$primary_symbol];
-                $tests['fetchPremiumIndexOHLCV'] = [$primary_symbol];
+                $tests['fetchFundingRates'] = array($primary_symbol);
+                $tests['fetchFundingRate'] = array($primary_symbol);
+                $tests['fetchFundingRateHistory'] = array($primary_symbol);
+                $tests['fetchIndexOHLCV'] = array($primary_symbol);
+                $tests['fetchMarkOHLCV'] = array($primary_symbol);
+                $tests['fetchPremiumIndexOHLCV'] = array($primary_symbol);
             }
         }
         $this->public_tests = $tests;
@@ -509,8 +540,8 @@ class testMainClass {
     }
 
     public function run_tests($exchange, $tests, $is_public_test) {
-        $test_names = is_array($tests) ? array_keys($tests) : array();
-        $promises = [];
+        $test_names = (is_array($tests) ? array_keys($tests) : array());
+        $promises = array();
         for ($i = 0; $i < count($test_names); $i++) {
             $test_name = $test_names[$i];
             $test_args = $tests[$test_name];
@@ -518,9 +549,9 @@ class testMainClass {
         }
         // todo - not yet ready in other langs too
         // promises.push (testThrottle ());
-        $results = ($promises);
+        $results = $promises;
         // now count which test-methods retuned `false` from "testSafe" and dump that info below
-        $failed_methods = [];
+        $failed_methods = array();
         for ($i = 0; $i < count($test_names); $i++) {
             $test_name = $test_names[$i];
             $test_returned_value = $results[$i];
@@ -540,7 +571,7 @@ class testMainClass {
     }
 
     public function load_exchange($exchange) {
-        $result = $this->test_safe('loadMarkets', $exchange, [], true);
+        $result = $this->test_safe('loadMarkets', $exchange, array(), true);
         if (!$result) {
             return false;
         }
@@ -559,7 +590,7 @@ class testMainClass {
             return $preferred_swap_symbol;
         }
         for ($i = 0; $i < count($symbols); $i++) {
-            $s = $symbols[$i];
+            $s = $exchange->safe_string($symbols, $i);
             $market = $exchange->safe_value($exchange->markets, $s);
             if ($market !== null) {
                 $active = $exchange->safe_value($market, 'active');
@@ -574,11 +605,21 @@ class testMainClass {
 
     public function get_exchange_code($exchange, $codes = null) {
         if ($codes === null) {
-            $codes = ['BTC', 'ETH', 'XRP', 'LTC', 'BCH', 'EOS', 'BNB', 'BSV', 'USDT'];
+            $codes = array(
+                'BTC',
+                'ETH',
+                'XRP',
+                'LTC',
+                'BCH',
+                'EOS',
+                'BNB',
+                'BSV',
+                'USDT',
+            );
         }
         $code = $codes[0];
         for ($i = 0; $i < count($codes); $i++) {
-            if (is_array($exchange->currencies) && array_key_exists($codes[$i], $exchange->currencies)) {
+            if (is_array($exchange->currencies) && array_key_exists($codes[$i] ?? '', $exchange->currencies)) {
                 return $codes[$i];
             }
         }
@@ -588,10 +629,10 @@ class testMainClass {
     public function get_markets_from_exchange($exchange, $spot = true) {
         $res = array();
         $markets = $exchange->markets;
-        $keys = is_array($markets) ? array_keys($markets) : array();
+        $keys = (is_array($markets) ? array_keys($markets) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $market = $markets[$key];
+            $market = $exchange->safe_dict($markets, $key, array());
             if ($spot && ($market['spot'] === true)) {
                 $res[$market['symbol']] = $market;
             } elseif (!$spot && ($market['spot'] !== true)) {
@@ -603,9 +644,71 @@ class testMainClass {
 
     public function get_valid_symbol($exchange, $spot = true) {
         $current_type_markets = $this->get_markets_from_exchange($exchange, $spot);
-        $codes = ['BTC', 'ETH', 'XRP', 'LTC', 'BNB', 'DASH', 'DOGE', 'ETC', 'TRX', 'USDT', 'USDC', 'USD', 'GUSD', 'EUR', 'TUSD', 'CNY', 'JPY', 'BRL'];
-        $spot_symbols = ['BTC/USDT', 'BTC/USDC', 'BTC/USD', 'BTC/CNY', 'BTC/EUR', 'BTC/AUD', 'BTC/BRL', 'BTC/JPY', 'ETH/USDT', 'ETH/USDC', 'ETH/USD', 'ETH/CNY', 'ETH/EUR', 'ETH/AUD', 'ETH/BRL', 'ETH/JPY', 'EUR/USDT', 'EUR/USD', 'EUR/USDC', 'USDT/EUR', 'USD/EUR', 'USDC/EUR', 'BTC/ETH', 'ETH/BTC'];
-        $swap_symbols = ['BTC/USDT:USDT', 'BTC/USD:USDT', 'BTC/USDC:USDC', 'BTC/USD:USDC', 'BTC/USD:USD', 'ETH/USDT:USDT', 'ETH/USD:USDT', 'ETH/USDC:USDC', 'ETH/USD:USDC', 'ETH/USD:USD', 'BTC/USD:BTC', 'ETH/USD:ETH'];
+        $codes = array(
+            'BTC',
+            'ETH',
+            'XRP',
+            'LTC',
+            'BNB',
+            'DASH',
+            'DOGE',
+            'ETC',
+            'TRX',
+            // fiats
+            'USDT',
+            'USDC',
+            'USD',
+            'GUSD',
+            'EUR',
+            'TUSD',
+            'CNY',
+            'JPY',
+            'BRL',
+        );
+        $spot_symbols = array(
+            'BTC/USDT',
+            'BTC/USDC',
+            'BTC/USD',
+            'BTC/CNY',
+            'BTC/EUR',
+            'BTC/AUD',
+            'BTC/BRL',
+            'BTC/JPY',
+            'ETH/USDT',
+            'ETH/USDC',
+            'ETH/USD',
+            'ETH/CNY',
+            'ETH/EUR',
+            'ETH/AUD',
+            'ETH/BRL',
+            'ETH/JPY',
+            // fiats
+            'EUR/USDT',
+            'EUR/USD',
+            'EUR/USDC',
+            'USDT/EUR',
+            'USD/EUR',
+            'USDC/EUR',
+            // non-fiats
+            'BTC/ETH',
+            'ETH/BTC',
+        );
+        $swap_symbols = array(
+            // linear
+            'BTC/USDT:USDT',
+            'BTC/USD:USDT',
+            'BTC/USDC:USDC',
+            'BTC/USD:USDC',
+            'BTC/USD:USD',
+            'ETH/USDT:USDT',
+            'ETH/USD:USDT',
+            'ETH/USDC:USDC',
+            'ETH/USD:USDC',
+            'ETH/USD:USD',
+            // inverse
+            'BTC/USD:BTC',
+            'ETH/USD:ETH',
+        );
         $target_symbols = $spot ? $spot_symbols : $swap_symbols;
         $symbol = $this->get_test_symbol($exchange, $spot, $target_symbols);
         // if symbols wasn't found from above hardcoded list, then try to locate any symbol which has our target hardcoded 'base' code
@@ -614,7 +717,7 @@ class testMainClass {
                 $current_code = $codes[$i];
                 $markets_array_for_current_code = $exchange->filter_by($current_type_markets, 'base', $current_code);
                 $indexed_mkts = $exchange->index_by($markets_array_for_current_code, 'symbol');
-                $symbols_array_for_current_code = is_array($indexed_mkts) ? array_keys($indexed_mkts) : array();
+                $symbols_array_for_current_code = (is_array($indexed_mkts) ? array_keys($indexed_mkts) : array());
                 $symbols_length = count($symbols_array_for_current_code);
                 if ($symbols_length > 0) {
                     $symbol = $this->get_test_symbol($exchange, $spot, $symbols_array_for_current_code);
@@ -625,19 +728,22 @@ class testMainClass {
         // if there wasn't found any symbol with our hardcoded 'base' code, then just try to find symbols that are 'active'
         if ($symbol === null) {
             $active_markets = $exchange->filter_by($current_type_markets, 'active', true);
-            $active_symbols = [];
+            $active_symbols = array();
             for ($i = 0; $i < count($active_markets); $i++) {
-                $active_symbols[] = $active_markets[$i]['symbol'];
+                $active_symbol = $exchange->safe_string($active_markets[$i], 'symbol');
+                if ($active_symbol !== null) {
+                    $active_symbols[] = $active_symbol;
+                }
             }
             $symbol = $this->get_test_symbol($exchange, $spot, $active_symbols);
         }
         if ($symbol === null) {
-            $values = is_array($current_type_markets) ? array_values($current_type_markets) : array();
+            $values = (is_array($current_type_markets) ? array_values($current_type_markets) : array());
             $values_length = count($values);
             if ($values_length > 0) {
                 $first = $values[0];
                 if ($first !== null) {
-                    $symbol = $first['symbol'];
+                    $symbol = $exchange->safe_string($first, 'symbol');
                 }
             }
         }
@@ -693,8 +799,8 @@ class testMainClass {
         try {
             // dynamic dispatch: `fetchTickers` is not on the base exchange type in
             // the statically typed ports (c#/go/java), same as the other call sites
-            $tickers = call_exchange_method_dynamically($exchange, 'fetchTickers', []);
-        } catch(\Throwable $e) {
+            $tickers = call_exchange_method_dynamically($exchange, 'fetchTickers', array());
+        } catch (\Throwable $e) {
             // choosing a symbol must never fail the run, keep the static choice
             $tickers = null;
         }
@@ -704,8 +810,9 @@ class testMainClass {
         $market_type = $exchange->safe_string($default_market, 'type');
         $quote = $exchange->safe_string($default_market, 'quote');
         $settle = $exchange->safe_string($default_market, 'settle');
-        $candidates = [];
-        $ticker_symbols = is_array($tickers) ? array_keys($tickers) : array();
+        $candidates = array();
+        $tickers_dict = $exchange->extend($tickers, array());
+        $ticker_symbols = (is_array($tickers_dict) ? array_keys($tickers_dict) : array());
         for ($i = 0; $i < count($ticker_symbols); $i++) {
             $ticker_symbol = $ticker_symbols[$i];
             $market = $exchange->safe_dict($exchange->markets, $ticker_symbol);
@@ -733,7 +840,7 @@ class testMainClass {
         if ($ranked_length === 0) {
             return $default_symbols;
         }
-        $result = [$exchange->safe_string($ranked[0], 'symbol')];
+        $result = array($exchange->safe_string($ranked[0], 'symbol'));
         if ($ranked_length > 1) {
             $result[] = $exchange->safe_string($ranked[1], 'symbol');
         }
@@ -755,16 +862,16 @@ class testMainClass {
         if ($provided_symbol !== null) {
             $market = $exchange->market($provided_symbol);
             if ($market['spot'] === true) {
-                $spot_symbols = [$provided_symbol];
+                $spot_symbols = array($provided_symbol);
             } else {
-                $swap_symbols = [$provided_symbol];
+                $swap_symbols = array($provided_symbol);
             }
         } else {
             if ($has_spot) {
                 $primary_symbol = $this->get_valid_symbol($exchange, true);
                 if ($primary_symbol !== null) {
                     $secondary_symbol = str_replace('BTC', 'ETH', $primary_symbol); // this should work any exchange
-                    $spot_symbols = [$primary_symbol, $secondary_symbol];
+                    $spot_symbols = array($primary_symbol, $secondary_symbol);
                 }
             }
             if ($has_swap) {
@@ -776,7 +883,7 @@ class testMainClass {
                 // tests rather than crashing on `undefined.replace(...)`.
                 if ($primary_symbol !== null) {
                     $secondary_symbol = str_replace('BTC', 'ETH', $primary_symbol); // this should work any exchange
-                    $swap_symbols = [$primary_symbol, $secondary_symbol];
+                    $swap_symbols = array($primary_symbol, $secondary_symbol);
                 }
             }
             // ws tests subscribe with `watch*`, which only resolves on an update,
@@ -839,10 +946,10 @@ class testMainClass {
             // validate the pin against the live listing - venues can rotate ids/handles
             // (hyperliquid re-assigns outcome ids), which would strand a stale pin
             $pin_found = false;
-            $pinned_keys = is_array($exchange->markets) ? array_keys($exchange->markets) : array();
+            $pinned_keys = (is_array($exchange->markets) ? array_keys($exchange->markets) : array());
             for ($i = 0; $i < count($pinned_keys); $i++) {
                 $pinned_market = $exchange->markets[$pinned_keys[$i]];
-                $pinned_outcomes = $exchange->safe_list($pinned_market, 'outcomes', []);
+                $pinned_outcomes = $exchange->safe_list($pinned_market, 'outcomes', array());
                 for ($j = 0; $j < count($pinned_outcomes); $j++) {
                     if ($exchange->safe_string($pinned_outcomes[$j], 'outcome') === $outcome_symbol) {
                         $pin_found = true;
@@ -859,10 +966,10 @@ class testMainClass {
             }
         }
         if ($outcome_symbol === null) {
-            $market_keys = is_array($exchange->markets) ? array_keys($exchange->markets) : array();
+            $market_keys = (is_array($exchange->markets) ? array_keys($exchange->markets) : array());
             for ($i = 0; $i < count($market_keys); $i++) {
                 $market = $exchange->markets[$market_keys[$i]];
-                $outcomes_list = $exchange->safe_list($market, 'outcomes', []);
+                $outcomes_list = $exchange->safe_list($market, 'outcomes', array());
                 $outcomes_list_length = count($outcomes_list);
                 if ($outcomes_list_length > 0) {
                     $outcome_symbol = $exchange->safe_string($outcomes_list[0], 'outcome');
@@ -881,6 +988,8 @@ class testMainClass {
         // inline rather than through a per-method test file
         $event_id = null;
         if (!$this->ws_tests) {
+            // try/catch is required: callExchangeMethodDynamically is a checked-throwing call in
+            // Java and its async lambda can't propagate (or re-throw) a checked exception
             try {
                 // the scoping contract: an unscoped fetchEvents must throw ArgumentsRequired on
                 // every prediction venue — assert it so the contract can't silently regress.
@@ -890,18 +999,22 @@ class testMainClass {
                 if ($allow_unscoped_fetch_events !== true) {
                     $unscoped_error = '';
                     try {
-                        call_exchange_method_dynamically($exchange, 'fetchEvents', [array()]);
-                    } catch(\Throwable $e) {
+                        call_exchange_method_dynamically($exchange, 'fetchEvents', array(
+                            array(),
+                        ));
+                    } catch (\Throwable $e) {
                         $unscoped_error = exception_message($e);
                     }
+                    assert(mb_strpos($unscoped_error, 'requires at least one of') !== false, $exchange->id . ' fetchEvents () without a scope must throw ArgumentsRequired, got: ' . $unscoped_error);
                 }
+                // every venue requires fetchEvents to be scoped; a skip-tests.json
                 // preferredEventQuery supplies a query known to match the venue's markets
                 $event_query = $exchange->safe_string($this->skipped_settings_for_exchange, 'preferredEventQuery');
                 if ($event_query === null) {
                     // derive one from the selected outcome handle (the market words with
                     // separators as spaces) so the scoped contract holds even without a pin
                     $handle_parts = explode(':', $outcome_symbol);
-                    $market_part = $handle_parts[0];
+                    $market_part = $exchange->safe_string($handle_parts, 0, '');
                     $lower_part = strtolower($market_part);
                     $dedashed = str_replace('-', ' ', $lower_part);
                     $event_query = str_replace('_', ' ', $dedashed);
@@ -910,19 +1023,19 @@ class testMainClass {
                 if ($event_query !== null) {
                     $event_params['query'] = $event_query;
                 }
-                $events = call_exchange_method_dynamically($exchange, 'fetchEvents', [$event_params]);
+                $events = call_exchange_method_dynamically($exchange, 'fetchEvents', array($event_params));
                 assert($events !== null, $exchange->id . ' fetchEvents returned undefined');
                 // coerce the dynamic (any) result to a typed list via safeList (on the core interface)
                 $events_list = $exchange->safe_list(array(
                     'events' => $events,
-                ), 'events', []);
+                ), 'events', array());
                 $this->assert_prediction_events($exchange, $events_list);
                 $events_length = count($events_list);
                 if ($events_length > 0) {
                     $event_id = $exchange->safe_string($events_list[0], 'id');
                 }
                 if (($event_id !== null) && ($exchange->safe_bool($exchange->has, 'fetchEvent', false) === true)) {
-                    $event = call_exchange_method_dynamically($exchange, 'fetchEvent', [$event_id]);
+                    $event = call_exchange_method_dynamically($exchange, 'fetchEvent', array($event_id));
                     $this->assert_prediction_event($exchange, $event);
                 }
                 // exercise EACH scoping parameter path, not just the initial query. a scope that
@@ -930,7 +1043,7 @@ class testMainClass {
                 // series filter) is a real bug that only surfaces if the path is actually asserted.
                 // build the scope list here (inline, not via a helper) so the callExchangeMethodDynamically
                 // calls stay inside this try/catch — Java can't propagate their checked exception otherwise
-                $scopes_to_test = [];
+                $scopes_to_test = array();
                 if ($event_id !== null) {
                     // copy to a const so the dict capture is effectively-final (Java inner-class rule),
                     // since eventId is reassigned above. every venue must refetch an event by its own id
@@ -941,7 +1054,7 @@ class testMainClass {
                 }
                 // optional exchange-specific server-side scopes (e.g. kalshi series_ticker / tags /
                 // category) declared in skip-tests.json preferredEventScopes as an array of param dicts
-                $extra_scopes = $exchange->safe_list($this->skipped_settings_for_exchange, 'preferredEventScopes', []);
+                $extra_scopes = $exchange->safe_list($this->skipped_settings_for_exchange, 'preferredEventScopes', array());
                 $extra_scopes_length = count($extra_scopes);
                 for ($si = 0; $si < $extra_scopes_length; $si++) {
                     $scopes_to_test[] = $extra_scopes[$si];
@@ -950,27 +1063,29 @@ class testMainClass {
                 for ($sj = 0; $sj < $scopes_to_test_length; $sj++) {
                     $scope = $scopes_to_test[$sj];
                     // fetchEvents scoped by a single parameter must return a non-empty, valid list
-                    $scoped_events = call_exchange_method_dynamically($exchange, 'fetchEvents', [$scope]);
+                    $scoped_events = call_exchange_method_dynamically($exchange, 'fetchEvents', array($scope));
                     $scoped_list = $exchange->safe_list(array(
                         'events' => $scoped_events,
-                    ), 'events', []);
+                    ), 'events', array());
                     $scoped_list_length = count($scoped_list);
                     assert($scoped_list_length > 0, $exchange->id . ' fetchEvents scoped by ' . $exchange->json($scope) . ' returned no events - the parameter path may be broken');
                     $this->assert_prediction_events($exchange, $scoped_list);
                 }
                 if ($event_query !== null) {
                     // limit must bound the number of events returned (applied by applyEventFetchParams)
-                    $limited = call_exchange_method_dynamically($exchange, 'fetchEvents', [array(
-    'query' => $event_query,
-    'limit' => 1,
-)]);
+                    $limited = call_exchange_method_dynamically($exchange, 'fetchEvents', array(
+                        array(
+                            'query' => $event_query,
+                            'limit' => 1,
+                        ),
+                    ));
                     $limited_list = $exchange->safe_list(array(
                         'events' => $limited,
-                    ), 'events', []);
+                    ), 'events', array());
                     $limited_list_length = count($limited_list);
                     assert($limited_list_length <= 1, $exchange->id . ' fetchEvents did not honour limit=1');
                 }
-            } catch(\Throwable $e) {
+            } catch (\Throwable $e) {
                 dump('[TEST_FAILURE]', $exchange->id, 'fetchEvents/fetchEvent failed:', exception_message($e));
                 return false;
             }
@@ -981,29 +1096,31 @@ class testMainClass {
             if (($can_serve_all_tickers !== true) && ($exchange->safe_bool($exchange->has, 'fetchTickers', false) === true)) {
                 $tickers_error = '';
                 try {
-                    call_exchange_method_dynamically($exchange, 'fetchTickers', []);
-                } catch(\Throwable $e) {
+                    call_exchange_method_dynamically($exchange, 'fetchTickers', array());
+                } catch (\Throwable $e) {
                     $tickers_error = exception_message($e);
                 }
+                assert(mb_strpos($tickers_error, 'requires an outcomes argument') !== false, $exchange->id . ' fetchTickers () without outcomes must throw ArgumentsRequired, got: ' . $tickers_error);
             }
         }
         dump('[INFO:MAIN] Selected prediction OUTCOME:', $outcome_symbol, '| EVENT:', $exchange->json($event_id));
         $public_tests = array(
-            'fetchStatus' => [],
-            'fetchTime' => [],
-            'fetchTradingFee' => [$outcome_symbol],
-            'fetchOpenInterest' => [$outcome_symbol],
-            'fetchTicker' => [$outcome_symbol],
-            'fetchTickers' => [$outcome_symbol],
-            'fetchOrderBook' => [$outcome_symbol],
-            'fetchOHLCV' => [$outcome_symbol],
-            'fetchTrades' => [$outcome_symbol],
+            'fetchStatus' => array(),
+            'fetchTime' => array(),
+            'fetchTradingFee' => array($outcome_symbol),
+            'fetchOpenInterest' => array($outcome_symbol),
+            'fetchTicker' => array($outcome_symbol),
+            'fetchTickers' => array($outcome_symbol),
+            'fetchOrderBook' => array($outcome_symbol),
+            'fetchOHLCV' => array($outcome_symbol),
+            'fetchTrades' => array($outcome_symbol),
         );
         if ($this->ws_tests) {
             $public_tests = array(
-                'watchTicker' => [$outcome_symbol],
-                'watchOrderBook' => [$outcome_symbol],
-                'watchTrades' => [$outcome_symbol],
+                // @ts-ignore
+                'watchTicker' => array($outcome_symbol),
+                'watchOrderBook' => array($outcome_symbol),
+                'watchTrades' => array($outcome_symbol),
             );
         }
         if (!$this->private_test_only) {
@@ -1011,13 +1128,13 @@ class testMainClass {
         }
         if (($this->private_test || $this->private_test_only) && !$this->ws_tests) {
             $private_tests = array(
-                'fetchBalance' => [],
-                'fetchPositions' => [$outcome_symbol],
-                'fetchMyTrades' => [$outcome_symbol],
-                'fetchOrders' => [$outcome_symbol],
-                'fetchOpenOrders' => [$outcome_symbol],
-                'fetchClosedOrders' => [$outcome_symbol],
-                'fetchOrder' => [$outcome_symbol],
+                'fetchBalance' => array(),
+                'fetchPositions' => array($outcome_symbol),
+                'fetchMyTrades' => array($outcome_symbol),
+                'fetchOrders' => array($outcome_symbol),
+                'fetchOpenOrders' => array($outcome_symbol),
+                'fetchClosedOrders' => array($outcome_symbol),
+                'fetchOrder' => array($outcome_symbol),
             );
             $this->run_tests($exchange, $private_tests, false);
             // order placement is real money — gated behind --fundedTests, like crypto createOrder
@@ -1029,7 +1146,7 @@ class testMainClass {
     }
 
     public function assert_prediction_events($exchange, $events) {
-        assert(gettype($events) === 'array' && array_is_list($events), $exchange->id . ' fetchEvents/fetchEvent should return a list');
+        assert((gettype($events) === 'array' && array_is_list($events)), $exchange->id . ' fetchEvents/fetchEvent should return a list');
         $events_length = count($events);
         for ($i = 0; $i < $events_length; $i++) {
             $this->assert_prediction_event($exchange, $events[$i]);
@@ -1070,7 +1187,7 @@ class testMainClass {
         }
         $tags = $exchange->safe_value($event, 'tags');
         if ($tags !== null) {
-            assert(gettype($tags) === 'array' && array_is_list($tags), $exchange->id . ' event tags must be a list' . $log_text);
+            assert((gettype($tags) === 'array' && array_is_list($tags)), $exchange->id . ' event tags must be a list' . $log_text);
         }
         $info = $exchange->safe_value($event, 'info');
         assert($info !== null, $exchange->id . ' event missing info' . $log_text);
@@ -1122,14 +1239,14 @@ class testMainClass {
         $placed_id = null;
         $failure = null;
         try {
-            $order = call_exchange_method_dynamically($exchange, 'createOrder', [$outcome, 'limit', 'buy', $amount, $price]);
+            $order = call_exchange_method_dynamically($exchange, 'createOrder', array($outcome, 'limit', 'buy', $amount, $price));
             assert($order !== null, 'createOrder returned undefined for ' . $exchange->id);
             assert($exchange->is_dictionary($order) === true, 'createOrder did not return an order structure for ' . $exchange->id);
             $placed_id = $exchange->safe_string($order, 'id');
             assert($placed_id !== null, 'createOrder returned no order id for ' . $exchange->id);
             $returned_outcome = $exchange->safe_string($order, 'outcome');
             assert(($returned_outcome === null) || ($returned_outcome === $outcome), 'createOrder outcome "' . $exchange->json($returned_outcome) . '" should match requested "' . $outcome . '" for ' . $exchange->id);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $failure = exception_message($e);
         }
         // always cancel any placed order (cancelPredictionOrder swallows its own errors)
@@ -1147,12 +1264,12 @@ class testMainClass {
         }
         try {
             if ($exchange->safe_bool($exchange->has, 'cancelOrder', false) === true) {
-                call_exchange_method_dynamically($exchange, 'cancelOrder', [$order_id, $outcome]);
+                call_exchange_method_dynamically($exchange, 'cancelOrder', array($order_id, $outcome));
             } else {
-                call_exchange_method_dynamically($exchange, 'cancelAllOrders', [$outcome]);
+                call_exchange_method_dynamically($exchange, 'cancelAllOrders', array($outcome));
             }
             dump('[INFO:MAIN] prediction order cancelled', $exchange->id, $order_id);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             dump('[WARN] prediction order cancel failed', $exchange->id, $order_id, exception_message($e));
         }
         return true;
@@ -1162,7 +1279,7 @@ class testMainClass {
         // mirrors runPublicTests: the caller always passes the selected symbols as an array
         // (even a CLI-provided symbol arrives as a one-element array), and private tests run
         // on the primary symbol per market type
-        $symbol = $symbols[0];
+        $symbol = $exchange->safe_string($symbols, 0);
         if ($exchange->check_required_credentials(false) !== true) {
             dump('[INFO] Skipping private tests', 'Keys not found');
             return true;
@@ -1175,66 +1292,82 @@ class testMainClass {
         //     await test ('InsufficientFunds', exchange, symbol, balance); // danger zone - won't execute with non-empty balance
         // }
         $tests = array(
-            'signIn' => [],
-            'fetchBalance' => [],
-            'fetchAccounts' => [],
-            'fetchTransactionFees' => [],
-            'fetchTradingFees' => [],
-            'fetchStatus' => [],
-            'fetchOrders' => [$symbol],
-            'fetchOpenOrders' => [$symbol],
-            'fetchClosedOrders' => [$symbol],
-            'fetchMyTrades' => [$symbol],
-            'fetchLeverageTiers' => [[$symbol]],
-            'fetchLedger' => [$code],
-            'fetchTransactions' => [$code],
-            'fetchDeposits' => [$code],
-            'fetchWithdrawals' => [$code],
-            'fetchTransfers' => [$code],
-            'fetchBorrowInterest' => [$code, $symbol],
-            'cancelAllOrders' => [$symbol],
-            'fetchCanceledOrders' => [$symbol],
-            'fetchMarginModes' => [$symbol],
-            'fetchPosition' => [$symbol],
-            'fetchDeposit' => [$code],
-            'createDepositAddress' => [$code],
-            'fetchDepositAddress' => [$code],
-            'fetchDepositAddresses' => [$code],
-            'fetchDepositAddressesByNetwork' => [$code],
-            'fetchBorrowRateHistory' => [$code],
-            'fetchLedgerEntry' => [$code],
+            'signIn' => array(),
+            'fetchBalance' => array(),
+            'fetchAccounts' => array(),
+            'fetchTransactionFees' => array(),
+            'fetchTradingFees' => array(),
+            'fetchStatus' => array(),
+            'fetchOrders' => array($symbol),
+            'fetchOpenOrders' => array($symbol),
+            'fetchClosedOrders' => array($symbol),
+            'fetchMyTrades' => array($symbol),
+            'fetchLeverageTiers' => array(
+                array($symbol),
+            ),
+            'fetchLedger' => array($code),
+            'fetchTransactions' => array($code),
+            'fetchDeposits' => array($code),
+            'fetchWithdrawals' => array($code),
+            'fetchTransfers' => array($code),
+            'fetchBorrowInterest' => array($code, $symbol),
+            // 'addMargin': [ ],
+            // 'reduceMargin': [ ],
+            // 'setMargin': [ ],
+            // 'setMarginMode': [ ],
+            // 'setLeverage': [ ],
+            'cancelAllOrders' => array($symbol),
+            // 'cancelOrder': [ ],
+            // 'cancelOrders': [ ],
+            'fetchCanceledOrders' => array($symbol),
+            'fetchMarginModes' => array($symbol),
+            // 'fetchClosedOrder': [ ],
+            // 'fetchOpenOrder': [ ],
+            // 'fetchOrder': [ ],
+            // 'fetchOrderTrades': [ ],
+            'fetchPosition' => array($symbol),
+            'fetchDeposit' => array($code),
+            'createDepositAddress' => array($code),
+            'fetchDepositAddress' => array($code),
+            'fetchDepositAddresses' => array($code),
+            'fetchDepositAddressesByNetwork' => array($code),
+            // 'editOrder': [ ],
+            'fetchBorrowRateHistory' => array($code),
+            'fetchLedgerEntry' => array($code),
         );
         if (get_cli_arg_value('--fundedTests')) {
-            $tests['createOrder'] = [$symbol];
+            $tests['createOrder'] = array($symbol);
         }
         if ($this->ws_tests) {
             $tests = array(
-                'watchBalance' => [$code],
-                'watchMyTrades' => [$symbol],
-                'watchOrders' => [$symbol],
-                'watchPosition' => [$symbol],
-                'watchPositions' => [$symbol],
+                // @ts-ignore
+                'watchBalance' => array($code),
+                'watchMyTrades' => array($symbol),
+                'watchOrders' => array($symbol),
+                'watchPosition' => array($symbol),
+                'watchPositions' => array($symbol),
             );
         }
         $market = $exchange->market($symbol);
         $is_spot = $market['spot'];
         if (!$this->ws_tests) {
             if ($is_spot === true) {
-                $tests['fetchCurrencies'] = [];
+                $tests['fetchCurrencies'] = array();
             } else {
                 // derivatives only
-                $tests['fetchPositions'] = [$symbol]; // this test fetches all positions for 1 symbol
-                $tests['fetchPosition'] = [$symbol];
-                $tests['fetchPositionRisk'] = [$symbol];
-                $tests['setPositionMode'] = [false, $symbol];
-                $tests['setMarginMode'] = [$symbol];
-                $tests['fetchOpenInterestHistory'] = [$symbol];
-                $tests['fetchFundingRateHistory'] = [$symbol];
-                $tests['fetchFundingHistory'] = [$symbol];
+                $tests['fetchPositions'] = array($symbol); // this test fetches all positions for 1 symbol
+                $tests['fetchPosition'] = array($symbol);
+                $tests['fetchPositionRisk'] = array($symbol);
+                $tests['setPositionMode'] = array(false, $symbol);
+                $tests['setMarginMode'] = array($symbol);
+                $tests['fetchOpenInterestHistory'] = array($symbol);
+                $tests['fetchFundingRateHistory'] = array($symbol);
+                $tests['fetchFundingHistory'] = array($symbol);
             }
         }
         // const combinedTests = exchange.deepExtend (this.publicTests, privateTests);
         $this->run_tests($exchange, $tests, false);
+        return true; // required in c#
     }
 
     public function test_proxies($exchange) {
@@ -1249,9 +1382,9 @@ class testMainClass {
         $exception_message_string = null;
         for ($j = 0; $j < $max_retries; $j++) {
             try {
-                $this->test_method($proxy_test_name, $exchange, [], true);
-                return true;  // if successfull, then end the test
-            } catch(\Throwable $e) {
+                $this->test_method($proxy_test_name, $exchange, array(), true);
+                return true; // if successfull, then end the test
+            } catch (\Throwable $e) {
                 $exception_message_string = exception_message($e);
                 $exchange->sleep($j * 1000);
             }
@@ -1270,25 +1403,29 @@ class testMainClass {
         // todo: this might be moved in base tests later
         if ($exchange->id === 'binance') {
             assert($exchange->hostname === null || $exchange->hostname === '', 'binance.com hostname should be empty');
-            assert($exchange->urls['api']['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' . $exchange->urls['api']['public']);
-            assert((is_array($exchange->api['sapi']['get']) && array_key_exists('lending/union/account', $exchange->api['sapi']['get'])), 'SAPI should contain the endpoint lending/union/account, ' . json_stringify($exchange->api['sapi']['get']));
+            $api_urls = $exchange->safe_dict($exchange->urls, 'api', array());
+            assert($api_urls['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' . $api_urls['public']);
+            $sapi_api = $exchange->safe_dict($exchange->api, 'sapi', array());
+            $sapi_get = $exchange->safe_dict($sapi_api, 'get', array());
+            assert((is_array($sapi_get) && array_key_exists('lending/union/account', $sapi_get)), 'SAPI should contain the endpoint lending/union/account, ' . json_stringify($sapi_get));
         } elseif ($exchange->id === 'binanceus') {
             assert($exchange->hostname === 'binance.us', 'binance.us hostname does not match ' . $exchange->hostname);
-            assert($exchange->urls['api']['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' . $exchange->urls['api']['public']);
+            $api_urls_us = $exchange->safe_dict($exchange->urls, 'api', array());
+            assert($api_urls_us['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' . $api_urls_us['public']);
         }
     }
 
     public function test_return_response_headers($exchange) {
         if ($exchange->id !== 'binance') {
-            return false;  // this test is only for binance exchange for now
+            return false; // this test is only for binance exchange for now
         }
         $exchange->return_response_headers = true;
         $ticker = $exchange->fetch_ticker('BTC/USDT');
         $info = $ticker['info'];
-        $headers = $info['responseHeaders'];
-        $headers_keys = is_array($headers) ? array_keys($headers) : array();
+        $headers = $exchange->safe_dict($info, 'responseHeaders', array());
+        $headers_keys = (is_array($headers) ? array_keys($headers) : array());
         assert(count($headers_keys) > 0, 'Response headers should not be empty');
-        $header_values = is_array($headers) ? array_values($headers) : array();
+        $header_values = (is_array($headers) ? array_values($headers) : array());
         assert(count($header_values) > 0, 'Response headers values should not be empty');
         $exchange->return_response_headers = false;
         return true;
@@ -1305,6 +1442,7 @@ class testMainClass {
             $exchange->set_sandbox_mode(true);
         }
         $this->test_has_props($exchange);
+        // because of python-async, we need proper `.close()` handling
         try {
             $result = $this->load_exchange($exchange);
             if (!$result) {
@@ -1321,17 +1459,19 @@ class testMainClass {
             if (!is_sync()) {
                 close($exchange);
             }
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             if (!is_sync()) {
                 close($exchange);
             }
             throw $e;
         }
+        return true; // required in c#
     }
 
     public function test_has_props($exchange) {
         $watch_order_book_skips = $this->get_skips($exchange, 'watchOrderBook');
         $fetch_order_book_skips = $this->get_skips($exchange, 'fetchOrderBook');
+        // ensure with hardcoded list of required methods
         if ($this->ws_tests && (!$exchange->safe_bool($exchange->has, 'watchOrderBook', false)) && !is_string($watch_order_book_skips)) {
             dump('[TEST_FAILURE] Method "watchOrderBook" is not set in "has", please check the "has" property of exchange');
             exit_script(1);
@@ -1428,7 +1568,7 @@ class testMainClass {
         for ($i = 0; $i < count($url_parts); $i++) {
             if ($i > 2) {
                 $current = $url_parts[$i];
-                if (mb_strpos($current, '?') > -1) {
+                if (mb_strpos($current, '?') !== false) {
                     // handle urls like this: /v1/account/accounts?AccessK
                     $current_parts = explode('?', $current);
                     $res .= '/';
@@ -1444,6 +1584,9 @@ class testMainClass {
 
     public function urlencoded_to_dict($url) {
         $result = array();
+        if ($url === null) {
+            return $result;
+        }
         $parts = explode('&', $url);
         for ($i = 0; $i < count($parts); $i++) {
             $part = $parts[$i];
@@ -1467,18 +1610,19 @@ class testMainClass {
     // note: a plain `value === 0` is not enough, php's strict comparison says `0.0 !== 0`, so a
     // computed float zero would not be treated as empty and would mismatch a stored null (#30082)
     public function is_empty_output_value($exchange, $value) {
-        if (($value === null) || ($value === false) || ($value === '')) {
+        if (($value === null) || is_null_value($value) || ($value === false) || ($value === '')) {
             return true;
         }
-        if ($exchange->is_dictionary($value) || gettype($value) === 'array' && array_is_list($value)) {
-            return false;  // a non-empty container, `!value` is false for containers in js
+        if ($exchange->is_dictionary($value) || (gettype($value) === 'array' && array_is_list($value))) {
+            return false; // a non-empty container, `!value` is false for containers in js
         }
         if ((is_string($value)) || (is_bool($value))) {
-            return false;  // non-empty string / true, both handled above
+            return false; // non-empty string / true, both handled above
         }
         // whatever is left is numeric - compare with inequalities so that int and float zero
         // are both detected in every language
-        return ($value <= 0) && ($value >= 0);
+        $numeric_value = $exchange->parse_number($exchange->number_to_string($value));
+        return ($numeric_value !== null) && ($numeric_value <= 0) && ($numeric_value >= 0);
     }
 
     public function is_vacant_value($exchange, $value) {
@@ -1503,9 +1647,10 @@ class testMainClass {
             return true;
         }
         if ($exchange->is_dictionary($value)) {
-            $keys = is_array($value) ? array_keys($value) : array();
+            $value_dict = $exchange->extend($value, array());
+            $keys = (is_array($value_dict) ? array_keys($value_dict) : array());
             for ($i = 0; $i < count($keys); $i++) {
-                if (!$this->is_vacant_value($exchange, $value[$keys[$i]])) {
+                if (!$this->is_vacant_value($exchange, $exchange->safe_value($value_dict, $keys[$i]))) {
                     return false;
                 }
             }
@@ -1517,11 +1662,11 @@ class testMainClass {
     public function count_significant_keys($exchange, $target, $other_keys) {
         // count the keys of `target`, skipping those the other side does not have at
         // all and which carry no data here (see isVacantValue)
-        $keys = is_array($target) ? array_keys($target) : array();
+        $keys = (is_array($target) ? array_keys($target) : array());
         $count = 0;
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if (!($exchange->in_array($key, $other_keys)) && $this->is_vacant_value($exchange, $target[$key])) {
+            if (!($exchange->in_array($key, $other_keys)) && $this->is_vacant_value($exchange, $exchange->safe_value($target, $key))) {
                 continue;
             }
             $count = $count + 1;
@@ -1532,9 +1677,9 @@ class testMainClass {
     public function effective_skip_keys($exchange, $exchange_data, $entry) {
         // 'forceCheckKeys' re-enables the full comparison (both presence and value)
         // for the listed keys in this one entry, overriding the file-level 'skipKeys'
-        $raw_skip_keys = $exchange->safe_list($exchange_data, 'skipKeys', []);
-        $force_check_keys = $exchange->safe_list($entry, 'forceCheckKeys', []);
-        $skip_keys = [];
+        $raw_skip_keys = $exchange->safe_list($exchange_data, 'skipKeys', array());
+        $force_check_keys = $exchange->safe_list($entry, 'forceCheckKeys', array());
+        $skip_keys = array();
         for ($i = 0; $i < count($raw_skip_keys); $i++) {
             $key = $raw_skip_keys[$i];
             if (!($exchange->in_array($key, $force_check_keys))) {
@@ -1568,32 +1713,34 @@ class testMainClass {
             $new_output = json_parse($new_output);
         }
         if ($exchange->is_dictionary($stored_output) && $exchange->is_dictionary($new_output)) {
-            $stored_output_keys = is_array($stored_output) ? array_keys($stored_output) : array();
-            $new_output_keys = is_array($new_output) ? array_keys($new_output) : array();
+            $stored_output_dict = $exchange->extend($stored_output, array());
+            $new_output_dict = $exchange->extend($new_output, array());
+            $stored_output_keys = (is_array($stored_output_dict) ? array_keys($stored_output_dict) : array());
+            $new_output_keys = (is_array($new_output_dict) ? array_keys($new_output_dict) : array());
             $stored_keys_length = count($stored_output_keys);
             $new_keys_length = count($new_output_keys);
             if (($this->lang === 'C#') || ($this->lang === 'GO')) {
                 // the unified types are structs there, so an unpopulated field still
                 // comes back (as an explicit null) and a unified key with no struct
                 // field cannot come back at all; count only the keys that carry data
-                $stored_keys_length = $this->count_significant_keys($exchange, $stored_output, $new_output_keys);
-                $new_keys_length = $this->count_significant_keys($exchange, $new_output, $stored_output_keys);
+                $stored_keys_length = $this->count_significant_keys($exchange, $stored_output_dict, $new_output_keys);
+                $new_keys_length = $this->count_significant_keys($exchange, $new_output_dict, $stored_output_keys);
             }
             $this->assert_static_error($stored_keys_length === $new_keys_length, 'output length mismatch', $stored_output, $new_output);
             // iterate over the keys
             for ($i = 0; $i < count($stored_output_keys); $i++) {
                 $key = $stored_output_keys[$i];
                 if (!($exchange->in_array($key, $new_output_keys))) {
-                    if ((($this->lang === 'C#') || ($this->lang === 'GO')) && $this->is_vacant_value($exchange, $stored_output[$key])) {
-                        continue;
+                    if ((($this->lang === 'C#') || ($this->lang === 'GO')) && $this->is_vacant_value($exchange, $exchange->safe_value($stored_output, $key))) {
+                        continue; // the struct has no field for it and it carries no data
                     }
                     $this->assert_static_error(false, 'output key missing: ' . $key, $stored_output, $new_output);
                 }
                 if ($exchange->in_array($key, $skip_keys)) {
-                    continue;
+                    continue; // the key must be present (asserted above), but its value is not compared
                 }
-                $stored_value = $stored_output[$key];
-                $new_value = $new_output[$key];
+                $stored_value = $exchange->safe_value($stored_output, $key);
+                $new_value = $exchange->safe_value($new_output, $key);
                 // Recurse into the *inner* (non-try/catch) variant: the
                 // wrapper's try/catch is only for top-level failure
                 // reporting, and in the Rust port it transpiles to a
@@ -1603,7 +1750,7 @@ class testMainClass {
                 // top-level wrapper.
                 $this->assert_new_and_stored_output_inner($exchange, $skip_keys, $new_value, $stored_value, $strict_type_check, $key);
             }
-        } elseif (($stored_output !== null) && ($new_output !== null) && gettype($stored_output) === 'array' && array_is_list($stored_output) && (gettype($new_output) === 'array' && array_is_list($new_output))) {
+        } elseif (($stored_output !== null) && ($new_output !== null) && (gettype($stored_output) === 'array' && array_is_list($stored_output)) && ((gettype($new_output) === 'array' && array_is_list($new_output)))) {
             $stored_array_length = count($stored_output);
             $new_array_length = count($new_output);
             $this->assert_static_error($stored_array_length === $new_array_length, 'output length mismatch', $stored_output, $new_output);
@@ -1656,7 +1803,7 @@ class testMainClass {
                             $stored_numeric = $exchange->parse_to_numeric($sanitized_stored_output);
                         }
                         $is_number = true;
-                    } catch(\Throwable $e) {
+                    } catch (\Throwable $e) {
                         $is_number = false;
                     }
                     if ($is_number) {
@@ -1675,7 +1822,7 @@ class testMainClass {
                         try {
                             $exchange->parse_to_numeric($sanitized_new_output);
                             $is_number = true;
-                        } catch(\Throwable $e) {
+                        } catch (\Throwable $e) {
                             // if we can't parse it to number, then it's not a number
                             $is_number = false;
                         }
@@ -1690,27 +1837,25 @@ class testMainClass {
                         $this->assert_static_error(convert_ascii($new_output_string) === convert_ascii($stored_output_string), $message_error, $stored_output, $new_output, $asserting_key);
                         return true;
                     }
+                } elseif ($this->lang === 'C#') {
+                    $stringified_new_output = $exchange->number_to_string($sanitized_new_output);
+                    $stringified_stored_output = $exchange->number_to_string($sanitized_stored_output);
+                    $this->assert_static_error(((string) $stringified_new_output) === ((string) $stringified_stored_output), $message_error, $stored_output, $new_output, $asserting_key);
                 } else {
-                    if ($this->lang === 'C#') {
-                        $stringified_new_output = $exchange->number_to_string($sanitized_new_output);
-                        $stringified_stored_output = $exchange->number_to_string($sanitized_stored_output);
-                        $this->assert_static_error(((string) $stringified_new_output) === ((string) $stringified_stored_output), $message_error, $stored_output, $new_output, $asserting_key);
-                    } else {
-                        $numeric_new_output = $exchange->parse_to_numeric($new_output_string);
-                        $numeric_stored_output = $exchange->parse_to_numeric($stored_output_string);
-                        $this->assert_static_error($numeric_new_output === $numeric_stored_output, $message_error, $stored_output, $new_output, $asserting_key);
-                    }
+                    $numeric_new_output = $exchange->parse_to_numeric($new_output_string);
+                    $numeric_stored_output = $exchange->parse_to_numeric($stored_output_string);
+                    $this->assert_static_error($numeric_new_output === $numeric_stored_output, $message_error, $stored_output, $new_output, $asserting_key);
                 }
             }
         }
-        return true;  // c# requ
+        return true; // c# requ
     }
 
     public function assert_new_and_stored_output($exchange, $skip_keys, $new_output, $stored_output, $strict_type_check = true, $asserting_key = null) {
         $res = true;
         try {
             $res = $this->assert_new_and_stored_output_inner($exchange, $skip_keys, $new_output, $stored_output, $strict_type_check, $asserting_key);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             if ($this->info) {
                 $error_message = $this->var_to_string($new_output) . '(calculated)' . ' != ' . $this->var_to_string($stored_output) . '(stored)';
                 dump('[TEST_FAILURE_DETAIL]' . $error_message);
@@ -1732,7 +1877,7 @@ class testMainClass {
         return $new_string;
     }
 
-    public function assert_static_request_output($exchange, $type, $skip_keys, $stored_url, $request_url, $stored_output, $new_output) {
+    public function assert_static_request_output($exchange, $type, $skip_keys, $stored_url, $request_url, $stored_output, $new_output, $stored_output_str) {
         if ($stored_url !== $request_url) {
             // remove the host part from the url
             $first_path = $this->remove_hostnamefrom_url($stored_url);
@@ -1745,8 +1890,8 @@ class testMainClass {
             if (($stored_url !== null) && ($request_url !== null)) {
                 $stored_url_parts = explode('?', $stored_url);
                 $new_url_parts = explode('?', $request_url);
-                $stored_url_query = $exchange->safe_value($stored_url_parts, 1);
-                $new_url_query = $exchange->safe_value($new_url_parts, 1);
+                $stored_url_query = $exchange->safe_string($stored_url_parts, 1);
+                $new_url_query = $exchange->safe_string($new_url_parts, 1);
                 if (($stored_url_query === null) && ($new_url_query === null)) {
                     // might be a get request without any query parameters
                     // example: https://api.gateio.ws/api/v4/delivery/usdt/positions
@@ -1758,26 +1903,30 @@ class testMainClass {
                 return true;
             }
         }
+        $new_output_val = null;
+        if ($new_output !== null) {
+            $new_output_val = $new_output;
+        }
         if ($type === 'json' && ($stored_output !== null) && ($new_output !== null)) {
             if (is_string($stored_output)) {
                 $stored_output = json_parse($stored_output);
             }
             if (is_string($new_output)) {
-                $new_output = json_parse($new_output);
+                $new_output_val = json_parse($new_output);
             }
         } elseif ($type === 'urlencoded' && ($stored_output !== null) && ($new_output !== null)) {
-            $stored_output = $this->urlencoded_to_dict($stored_output);
-            $new_output = $this->urlencoded_to_dict($new_output);
+            $stored_output = $this->urlencoded_to_dict($stored_output_str);
+            $new_output_val = $this->urlencoded_to_dict($new_output);
         } elseif ($type === 'both') {
-            if ((str_starts_with($stored_output, '{') === true) || (str_starts_with($stored_output, '[') === true)) {
+            if (($stored_output_str !== null) && ((str_starts_with($stored_output_str, '{') === true) || (str_starts_with($stored_output_str, '[') === true))) {
                 $stored_output = json_parse($stored_output);
-                $new_output = json_parse($new_output);
+                $new_output_val = json_parse($new_output);
             } else {
-                $stored_output = $this->urlencoded_to_dict($stored_output);
-                $new_output = $this->urlencoded_to_dict($new_output);
+                $stored_output = $this->urlencoded_to_dict($stored_output_str);
+                $new_output_val = $this->urlencoded_to_dict($new_output);
             }
         }
-        $this->assert_new_and_stored_output($exchange, $skip_keys, $new_output, $stored_output);
+        $this->assert_new_and_stored_output($exchange, $skip_keys, $new_output_val, $stored_output);
         return true;
     }
 
@@ -1862,7 +2011,7 @@ class testMainClass {
         if ($input === null) {
             return null;
         }
-        $new_input = [];
+        $new_input = array();
         for ($i = 0; $i < count($input); $i++) {
             $current = $input[$i];
             if (is_null_value($current)) {
@@ -1881,13 +2030,16 @@ class testMainClass {
             dump('[INFO] STATIC REQUEST TEST:', $method, ':', $data['description']);
         }
         try {
+            $input_args = $exchange->safe_list($data, 'input');
             if (!is_sync()) {
-                call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($data['input']));
+                call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($input_args));
             } else {
-                call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($data['input']));
+                call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($input_args));
             }
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             if (!($e instanceof InvalidProxySettings)) {
+                // if it's not a BadRequest, it means our request was not created succesfully
+                // so we might have an error in the request creation
                 throw $e;
             }
             $output = $exchange->last_request_body;
@@ -1895,7 +2047,9 @@ class testMainClass {
         }
         try {
             $call_output = $exchange->safe_value($data, 'output');
-            $this->assert_static_request_output($exchange, $type, $skip_keys, $data['url'], $request_url, $call_output, $output);
+            $call_output_str = $exchange->safe_string($data, 'output');
+            $stored_url = $exchange->safe_string($data, 'url');
+            $this->assert_static_request_output($exchange, $type, $skip_keys, $stored_url, $request_url, $call_output, $output, $call_output_str);
             // optional per-test header pinning. only the keys the fixture lists are compared, so a
             // fixture can pin one auth header without freezing the whole header set. this is the
             // only cross-language assertion on header *names*, which the php transpiler can
@@ -1903,7 +2057,7 @@ class testMainClass {
             $stored_headers = $exchange->safe_dict($data, 'headers');
             if ($stored_headers !== null) {
                 $sent_headers = ($exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
-                $stored_header_keys = is_array($stored_headers) ? array_keys($stored_headers) : array();
+                $stored_header_keys = (is_array($stored_headers) ? array_keys($stored_headers) : array());
                 for ($i = 0; $i < count($stored_header_keys); $i++) {
                     $header_key = $stored_header_keys[$i];
                     $stored_header_value = $stored_headers[$header_key];
@@ -1911,7 +2065,7 @@ class testMainClass {
                     $this->assert_static_error($sent_header_value === $stored_header_value, 'header mismatch for ' . $header_key, $stored_header_value, $sent_header_value);
                 }
             }
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->request_tests_failed = true;
             $error_message = '[' . $this->lang . '][STATIC_REQUEST]' . '[' . $exchange->id . ']' . '[' . $method . ']' . '[' . $data['description'] . ']' . exception_message($e);
             dump('[TEST_FAILURE]' . $error_message);
@@ -1935,16 +2089,17 @@ class testMainClass {
             dump('[INFO] STATIC RESPONSE TEST:', $method, ':', $data['description']);
         }
         try {
+            $input_args = $exchange->safe_list($data, 'input');
             if (!is_sync()) {
-                $unified_result = call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($data['input']));
+                $unified_result = call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($input_args));
                 $this->assert_static_response_output($mocked_exchange, $skip_keys, $unified_result, $expected_result);
                 $this->assert_static_isolated_positions($mocked_exchange, $method, $expected_result);
             } else {
-                $unified_result_sync = call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($data['input']));
+                $unified_result_sync = call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($input_args));
                 $this->assert_static_response_output($mocked_exchange, $skip_keys, $unified_result_sync, $expected_result);
                 $this->assert_static_isolated_positions($mocked_exchange, $method, $expected_result);
             }
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->response_tests_failed = true;
             $error_message = '[' . $this->lang . '][STATIC_RESPONSE]' . '[' . $exchange->id . ']' . '[' . $method . ']' . '[' . $data['description'] . ']' . exception_message($e);
             dump('[TEST_FAILURE]' . $error_message);
@@ -2017,10 +2172,13 @@ class testMainClass {
         // reject anything still pending so a wrong fixture fails fast
         // instead of hanging the test run forever
         reject_pending_ws_futures($exchange, $url);
-        return true;  // c# methods used with promiseAll need to return something
+        return true; // c# methods used with promiseAll need to return something
     }
 
     public function watch_and_assert_sequence($exchange, $url, $method, $input, $skip_keys, $expected_results) {
+        // await the watch method once per expected result: each injected frame
+        // resolves the pending future, so successive awaits observe the
+        // successive states (e.g. an order going from open to closed)
         try {
             for ($i = 0; $i < count($expected_results); $i++) {
                 $result = call_exchange_method_dynamically($exchange, $method, $input);
@@ -2030,7 +2188,7 @@ class testMainClass {
                 $unified_result = json_parse(json_stringify($result));
                 $this->assert_static_response_output($exchange, $skip_keys, $unified_result, $expected_results[$i]);
             }
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // let the injector's rejection loop exit before the caller reports
             // — the explicit try/catch also keeps the java transpilation
             // compilable (checked exceptions)
@@ -2038,7 +2196,7 @@ class testMainClass {
             throw $e;
         }
         mark_ws_test_completed($exchange, $url);
-        return true;  // c# methods used with promiseAll need to return something
+        return true; // c# methods used with promiseAll need to return something
     }
 
     public function assert_ws_sent_messages($exchange, $url, $data) {
@@ -2050,7 +2208,7 @@ class testMainClass {
         }
         // ids/signatures/timestamps inside outgoing frames can be volatile —
         // exclude them per entry without touching the response skipKeys
-        $sent_skip_keys = $exchange->safe_list($data, 'sentSkipKeys', []);
+        $sent_skip_keys = $exchange->safe_list($data, 'sentSkipKeys', array());
         $sent_messages = get_ws_sent_messages($exchange, $url);
         $sent_length = count($sent_messages);
         $expected_length = count($expected_sent);
@@ -2073,8 +2231,8 @@ class testMainClass {
             dump('[INFO] STATIC WS TEST:', $method, ':', $data['description']);
         }
         try {
-            $messages = $exchange->safe_list($data, 'messages', []);
-            $input = $this->sanitize_data_input($data['input']);
+            $messages = $exchange->safe_list($data, 'messages', array());
+            $input = $this->sanitize_data_input($exchange->safe_list($data, 'input'));
             $expected_results = $exchange->safe_list($data, 'parsedResponses');
             if ($expected_results !== null) {
                 // 'parsedResponses' asserts one result per successive watch
@@ -2084,20 +2242,26 @@ class testMainClass {
                 // worker could execute it inline on the blocked stack and the
                 // rejection loop would then wait on the very watch side it is
                 // buried on top of
-                $promises = [$this->inject_ws_messages($exchange, $url, $messages, true), $this->watch_and_assert_sequence($exchange, $url, $method, $input, $skip_keys, $expected_results)];
-                ($promises);
+                $promises = array(
+                    $this->inject_ws_messages($exchange, $url, $messages, true),
+                    $this->watch_and_assert_sequence($exchange, $url, $method, $input, $skip_keys, $expected_results),
+                );
+                $promises;
                 $this->assert_ws_sent_messages($exchange, $url, $data);
             } else {
                 // 'parsedResponse' asserts the final state after every frame
                 // was replayed — live structures like orderbooks keep updating
                 // after the first resolution, so serialize only at the end
-                $promises = [call_exchange_method_dynamically($exchange, $method, $input), $this->inject_ws_messages($exchange, $url, $messages)];
-                $results = ($promises);
+                $promises = array(
+                    call_exchange_method_dynamically($exchange, $method, $input),
+                    $this->inject_ws_messages($exchange, $url, $messages),
+                );
+                $results = $promises;
                 $unified_result = json_parse(json_stringify($results[0]));
                 $this->assert_static_response_output($exchange, $skip_keys, $unified_result, $data['parsedResponse']);
                 $this->assert_ws_sent_messages($exchange, $url, $data);
             }
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->static_ws_tests_failed = true;
             $error_message = '[' . $this->lang . '][STATIC_WS]' . '[' . $exchange->id . ']' . '[' . $method . ']' . '[' . $data['description'] . ']' . exception_message($e);
             dump('[TEST_FAILURE]' . $error_message);
@@ -2107,14 +2271,15 @@ class testMainClass {
     }
 
     public function test_exchange_ws_statically($exchange_name, $exchange_data, $test_name = null) {
-        $global_options = $exchange_data['options'] === null ? array() : $exchange_data['options'];
-        $methods = $exchange_data['methods'] === null ? array() : $exchange_data['methods'];
-        $methods_names = is_array($methods) ? array_keys($methods) : array();
+        $exchange = $this->init_offline_exchange($exchange_name, true);
+        $global_options = $exchange->safe_dict($exchange_data, 'options', array());
+        $methods = $exchange->safe_dict($exchange_data, 'methods', array());
+        $methods_names = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($methods_names); $i++) {
             $method = $methods_names[$i];
-            $results = $methods[$method];
+            $results = $exchange->safe_list($methods, $method, array());
             for ($j = 0; $j < count($results); $j++) {
-                $result = $results[$j];
+                $result = $exchange->safe_dict($results, $j, array());
                 $description = $result['description'];
                 if (($test_name !== null) && ($test_name !== $description)) {
                     continue;
@@ -2156,11 +2321,11 @@ class testMainClass {
                 $exchange->extend_exchange_options($test_exchange_options);
                 $api_key = $exchange->safe_string($result, 'apiKey');
                 if (!$exchange->is_empty_string($api_key)) {
-                    $exchange->apiKey = ((string) $api_key);
+                    $exchange->apiKey = ((string) ($api_key));
                 }
                 $secret = $exchange->safe_string($result, 'secret');
                 if (!$exchange->is_empty_string($secret)) {
-                    $exchange->secret = ((string) $secret);
+                    $exchange->secret = ((string) ($secret));
                 }
                 $skip_keys = $this->effective_skip_keys($exchange, $exchange_data, $result);
                 $this->test_ws_statically($exchange, $method, $skip_keys, $result);
@@ -2169,13 +2334,14 @@ class testMainClass {
                 }
             }
         }
-        return true;  // in c# methods that will be used with promiseAll need to return something
+        return true; // in c# methods that will be used with promiseAll need to return something
     }
 
     public function init_offline_exchange($exchange_name, $is_ws = false) {
         // prediction exchanges load their outcome markets from an event -> markets -> outcomes
         // fixture (static/events/<id>.json) instead of the markets/currencies fixtures. this is the
         // standard prediction path (kalshi/limitless/myriad/polymarket/hyperliquid all ship one) and
+        // is required for ids present in both namespaces (e.g. hyperliquid), whose markets/<id>.json
         // holds the crypto markets. when a fixture is present, skip markets/currencies entirely so
         // setMarkets rebuilds cleanly from the outcome markets
         $prediction_events = null;
@@ -2199,22 +2365,18 @@ class testMainClass {
             if ($this->lang === 'JS') {
                 $wasm_exec_path = $base_path . 'wasm_exec.js';
                 $library_path = $base_path . 'lighter-signer.wasm';
-            } else {
-                if (is_windows()) {
-                    $library_path = $base_path . 'lighter-signer-windows-amd64.dll';
-                } elseif (is_linux()) {
-                    if (is_amd64()) {
-                        $library_path = $base_path . 'lighter-signer-linux-amd64.so';
-                    } else {
-                        $library_path = $base_path . 'lighter-signer-linux-arm64.so';
-                    }
+            } elseif (is_windows()) {
+                $library_path = $base_path . 'lighter-signer-windows-amd64.dll';
+            } elseif (is_linux()) {
+                if (is_amd64()) {
+                    $library_path = $base_path . 'lighter-signer-linux-amd64.so';
                 } else {
-                    if (is_amd64()) {
-                        $library_path = $base_path . 'lighter-signer-darwin-x86.dylib';
-                    } else {
-                        $library_path = $base_path . 'lighter-signer-darwin-arm64.dylib';
-                    }
+                    $library_path = $base_path . 'lighter-signer-linux-arm64.so';
                 }
+            } elseif (is_amd64()) {
+                $library_path = $base_path . 'lighter-signer-darwin-x86.dylib';
+            } else {
+                $library_path = $base_path . 'lighter-signer-darwin-arm64.dylib';
             }
         }
         $options = array(
@@ -2222,6 +2384,7 @@ class testMainClass {
             'currencies' => $currencies,
             'enableRateLimit' => false,
             'rateLimit' => 1,
+            // we add "proxy" 2 times to intentionally trigger InvalidProxySettings
             'httpProxy' => 'http://fake:8080',
             'httpsProxy' => 'http://fake:8080',
             'apiKey' => 'key',
@@ -2233,13 +2396,16 @@ class testMainClass {
             'token' => 'token',
             'login' => 'login',
             'accountId' => '12345',
-            'accounts' => [array(
-    'id' => 'myAccount',
-    'code' => 'USDT',
-), array(
-    'id' => 'myAccount',
-    'code' => 'USDC',
-)],
+            'accounts' => array(
+                array(
+                    'id' => 'myAccount',
+                    'code' => 'USDT',
+                ),
+                array(
+                    'id' => 'myAccount',
+                    'code' => 'USDC',
+                ),
+            ),
             'options' => array(
                 'enableUnifiedAccount' => true,
                 'enableUnifiedMargin' => false,
@@ -2255,6 +2421,7 @@ class testMainClass {
             $options['secret'] = '';
         }
         if ($exchange_name === 'backpack') {
+            // Ed25519 requires a base64-encoded 32-byte seed, not the generic dummy secret.
             $options['secret'] = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
         }
         $exchange = init_exchange($exchange_name, $options, $is_ws);
@@ -2264,12 +2431,13 @@ class testMainClass {
         // rebuild this.markets from the events' nested markets (event -> markets -> outcomes) so
         // outcome-addressed methods (fetchOrderBook/fetchTrades/createOrder/...) resolve offline
         if ($prediction_events !== null) {
-            $event_markets = [];
+            $event_markets = array();
             for ($i = 0; $i < count($prediction_events); $i++) {
-                $ev_markets = $exchange->safe_list($prediction_events[$i], 'markets', []);
+                $ev_markets = $exchange->safe_list($prediction_events[$i], 'markets', array());
                 for ($j = 0; $j < count($ev_markets); $j++) {
                     $ev_market = $ev_markets[$j];
                     // every market row must carry the unified market handle (PredictionMarket
+                    // declares it required) — enforce it on the fixtures so a venue that stops
                     // setting it fails offline, not just in live tests. 'symbol' is deprecated
                     // on prediction structures and must be absent
                     assert($exchange->safe_string($ev_market, 'market') !== null, $exchange_name . ' static events fixture: market row missing the unified market handle');
@@ -2292,19 +2460,23 @@ class testMainClass {
         // read apiKey/secret from the test file
         $api_key = $exchange->safe_string($exchange_data, 'apiKey');
         if (!$exchange->is_empty_string($api_key)) {
-            $exchange->apiKey = ((string) $api_key);
+            // c# to string requirement
+            $exchange->apiKey = ((string) ($api_key));
         }
         $secret = $exchange->safe_string($exchange_data, 'secret');
         if (!$exchange->is_empty_string($secret)) {
-            $exchange->secret = ((string) $secret);
+            // c# to string requirement
+            $exchange->secret = ((string) ($secret));
         }
         $private_key = $exchange->safe_string($exchange_data, 'privateKey');
         if (!$exchange->is_empty_string($private_key)) {
-            $exchange->privateKey = ((string) $private_key);
+            // c# to string requirement
+            $exchange->privateKey = ((string) ($private_key));
         }
         $wallet_address = $exchange->safe_string($exchange_data, 'walletAddress');
         if (!$exchange->is_empty_string($wallet_address)) {
-            $exchange->walletAddress = ((string) $wallet_address);
+            // c# to string requirement
+            $exchange->walletAddress = ((string) ($wallet_address));
         }
         $accounts = $exchange->safe_list($exchange_data, 'accounts');
         if ($accounts !== null && $accounts !== null) {
@@ -2313,13 +2485,13 @@ class testMainClass {
         }
         // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
         $exchange->extend_exchange_options($global_options);
-        $methods = $exchange->safe_value($exchange_data, 'methods', array());
-        $methods_names = is_array($methods) ? array_keys($methods) : array();
+        $methods = $exchange->safe_dict($exchange_data, 'methods', array());
+        $methods_names = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($methods_names); $i++) {
             $method = $methods_names[$i];
-            $results = $methods[$method];
+            $results = $exchange->safe_list($methods, $method, array());
             for ($j = 0; $j < count($results); $j++) {
-                $result = $results[$j];
+                $result = $exchange->safe_dict($results, $j, array());
                 $old_exchange_options = $exchange->options; // snapshot options;
                 $test_exchange_options = $exchange->safe_value($result, 'options', array());
                 // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
@@ -2362,7 +2534,7 @@ class testMainClass {
         if (!is_sync()) {
             close($exchange);
         }
-        return true;  // in c# methods that will be used with promiseAll need to return something
+        return true; // in c# methods that will be used with promiseAll need to return something
     }
 
     public function test_exchange_response_statically($exchange_name, $exchange_data, $test_name = null) {
@@ -2370,30 +2542,34 @@ class testMainClass {
         // read apiKey/secret from the test file
         $api_key = $exchange->safe_string($exchange_data, 'apiKey');
         if (!$exchange->is_empty_string($api_key)) {
-            $exchange->apiKey = ((string) $api_key);
+            // c# to string requirement
+            $exchange->apiKey = ((string) ($api_key));
         }
         $secret = $exchange->safe_string($exchange_data, 'secret');
         if (!$exchange->is_empty_string($secret)) {
-            $exchange->secret = ((string) $secret);
+            // c# to string requirement
+            $exchange->secret = ((string) ($secret));
         }
         $private_key = $exchange->safe_string($exchange_data, 'privateKey');
         if (!$exchange->is_empty_string($private_key)) {
-            $exchange->privateKey = ((string) $private_key);
+            // c# to string requirement
+            $exchange->privateKey = ((string) ($private_key));
         }
         $wallet_address = $exchange->safe_string($exchange_data, 'walletAddress');
         if (!$exchange->is_empty_string($wallet_address)) {
-            $exchange->walletAddress = ((string) $wallet_address);
+            // c# to string requirement
+            $exchange->walletAddress = ((string) ($wallet_address));
         }
-        $methods = $exchange->safe_value($exchange_data, 'methods', array());
+        $methods = $exchange->safe_dict($exchange_data, 'methods', array());
         $options = $exchange->safe_value($exchange_data, 'options', array());
         // exchange.options = exchange.deepExtend (exchange.options, options); // custom options to be used in the tests
         $exchange->extend_exchange_options($options);
-        $methods_names = is_array($methods) ? array_keys($methods) : array();
+        $methods_names = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($methods_names); $i++) {
             $method = $methods_names[$i];
-            $results = $methods[$method];
+            $results = $exchange->safe_list($methods, $method, array());
             for ($j = 0; $j < count($results); $j++) {
-                $result = $results[$j];
+                $result = $exchange->safe_dict($results, $j, array());
                 $description = $exchange->safe_value($result, 'description');
                 $old_exchange_options = $exchange->options; // snapshot options;
                 $test_exchange_options = $exchange->safe_value($result, 'options', array());
@@ -2436,7 +2612,7 @@ class testMainClass {
         if (!is_sync()) {
             close($exchange);
         }
-        return true;  // in c# methods that will be used with promiseAll need to return something
+        return true; // in c# methods that will be used with promiseAll need to return something
     }
 
     public function get_number_of_tests_from_exchange($exchange, $exchange_data, $test_name = null) {
@@ -2444,11 +2620,11 @@ class testMainClass {
             return 1;
         }
         $sum = 0;
-        $methods = $exchange_data['methods'];
-        $methods_names = is_array($methods) ? array_keys($methods) : array();
+        $methods = $exchange->safe_dict($exchange_data, 'methods', array());
+        $methods_names = (is_array($methods) ? array_keys($methods) : array());
         for ($i = 0; $i < count($methods_names); $i++) {
             $method = $methods_names[$i];
-            $results = $methods[$method];
+            $results = $exchange->safe_list($methods, $method, array());
             $results_length = count($results);
             $sum = $exchange->sum($sum, $results_length);
         }
@@ -2513,9 +2689,9 @@ class testMainClass {
         if ($static_data === null) {
             return true;
         }
-        $exchanges = is_array($static_data) ? array_keys($static_data) : array();
+        $exchanges = (is_array($static_data) ? array_keys($static_data) : array());
         $exchange = init_exchange('Exchange', array()); // tmp to do the calculations until we have the ast-transpiler transpiling this code
-        $promises = [];
+        $promises = array();
         $sum = 0;
         if ($target_exchange !== null && $target_exchange !== '') {
             dump('[INFO:MAIN] Exchange to test: ' . $target_exchange);
@@ -2541,8 +2717,8 @@ class testMainClass {
             }
         }
         try {
-            ($promises);
-        } catch(\Throwable $e) {
+            $promises;
+        } catch (\Throwable $e) {
             if ($type === 'request') {
                 $this->request_tests_failed = true;
             } elseif ($type === 'ws') {
@@ -2560,6 +2736,7 @@ class testMainClass {
             $success_message = '[' . $this->lang . ']' . $prefix . '[TEST_SUCCESS] ' . ((string) $sum) . ' static ' . $type . ' tests passed.';
             dump('[INFO]' . $success_message);
         }
+        return true; // required in c#
     }
 
     public function run_static_response_tests($exchange_name = null, $test = null) {
@@ -2587,11 +2764,70 @@ class testMainClass {
         //  -----------------------------------------------------------------------------
         //  --- Init of brokerId tests functions-----------------------------------------
         //  -----------------------------------------------------------------------------
-        $promises = [$this->test_binance(), $this->test_okx(), $this->test_cryptocom(), $this->test_bybit(), $this->test_kucoin(), $this->test_kucoinfutures(), $this->test_bitget(), $this->test_mexc(), $this->test_htx(), $this->test_woo(), $this->test_bingx(), $this->test_phemex(), $this->test_blofin(), $this->test_coinbaseinternational(), $this->test_coinbase_advanced(), $this->test_woofi_pro(), $this->test_xt(), $this->test_paradex(), $this->test_hashkey(), $this->test_cryptomus(), $this->test_derive(), $this->test_mode_trade(), $this->test_backpack(), $this->test_toobit(), $this->test_weex(), $this->test_foxbit(), $this->test_bithumb(), $this->test_extended()];
-        ($promises);
+        $promises = array(
+            $this->test_binance(),
+            $this->test_okx(),
+            $this->test_cryptocom(),
+            $this->test_bybit(),
+            $this->test_kucoin(),
+            $this->test_kucoinfutures(),
+            $this->test_bitget(),
+            $this->test_mexc(),
+            $this->test_htx(),
+            $this->test_woo(),
+            $this->test_bingx(),
+            $this->test_phemex(),
+            $this->test_blofin(),
+            $this->test_hyperliquid(),
+            $this->test_coinbaseinternational(),
+            $this->test_coinbase_advanced(),
+            $this->test_woofi_pro(),
+            $this->test_xt(),
+            $this->test_paradex(),
+            $this->test_hashkey(),
+            $this->test_cryptomus(),
+            $this->test_derive(),
+            $this->test_mode_trade(),
+            $this->test_backpack(),
+            $this->test_toobit(),
+            $this->test_weex(),
+            $this->test_foxbit(),
+            $this->test_bithumb(),
+            $this->test_extended(),
+            $this->test_bit2me(),
+        );
+        $promises;
         $success_message = '[' . $this->lang . '][TEST_SUCCESS] brokerId tests passed.';
         dump('[INFO]' . $success_message);
         exit_script(0);
+        return true;
+    }
+
+    public function test_bit2me() {
+        $exchange = $this->init_offline_exchange('bit2me');
+        $id = 'CCXT';
+        $exchange->load_markets();
+        assert($exchange->options['brokerId'] === $id, 'bit2me - brokerId not in options');
+        $request = array();
+        try {
+            $exchange->create_order('BTC/USDC', 'limit', 'buy', 0.0001, 36000);
+        } catch (\Throwable $e) {
+            $request = json_parse($exchange->last_request_body);
+        }
+        $client_order_id = $request['clientOrderId'];
+        assert(str_starts_with($client_order_id, $id . '-'), 'bit2me - clientOrderId: ' . $client_order_id . ' does not start with the broker id ' . $id);
+        try {
+            $exchange->create_order('BTC/USDC', 'limit', 'buy', 0.0001, 36000, array(
+                'clientOrderId' => 'my-order',
+            ));
+        } catch (\Throwable $e) {
+            $request = json_parse($exchange->last_request_body);
+        }
+        $custom_client_order_id = $request['clientOrderId'];
+        assert($custom_client_order_id === 'my-order', 'bit2me - custom clientOrderId: ' . $custom_client_order_id . ' should be sent as given, the broker id is only added when none is provided');
+        if (!is_sync()) {
+            close($exchange);
+        }
         return true;
     }
 
@@ -2603,7 +2839,7 @@ class testMainClass {
         $spot_order_request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $spot_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $client_order_id = $spot_order_request['newClientOrderId'];
@@ -2611,13 +2847,13 @@ class testMainClass {
         $swap_order_request = array();
         try {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $swap_inverse_order_request = array();
         try {
             $exchange->create_order('BTC/USD:BTC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_inverse_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         // linear swap
@@ -2633,7 +2869,7 @@ class testMainClass {
         $swap_no_sub_type_request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_no_sub_type_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $swap_no_sub_type_id = $swap_no_sub_type_request['newClientOrderId'];
@@ -2644,7 +2880,7 @@ class testMainClass {
         $swap_linear_request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_linear_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $swap_linear_id = $swap_linear_request['newClientOrderId'];
@@ -2655,7 +2891,7 @@ class testMainClass {
         $swap_inverse_request = array();
         try {
             $exchange->create_order('BTC/USD', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_inverse_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $swap_inverse_id = $swap_inverse_request['newClientOrderId'];
@@ -2672,7 +2908,7 @@ class testMainClass {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 0.002, 102000, array(
                 'triggerPrice' => 101000,
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_algo_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $client_algo_id_swap = $swap_algo_order_request['clientAlgoId'];
@@ -2684,7 +2920,7 @@ class testMainClass {
             $exchange->create_order('BTC/USD:BTC', 'limit', 'buy', 1, 20000, array(
                 'triggerPrice' => 21000,
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $inverse_algo_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $client_algo_id_inverse = $inverse_algo_order_request['clientAlgoId'];
@@ -2692,43 +2928,48 @@ class testMainClass {
         assert(str_starts_with($client_algo_id_inverse, $inverse_swap_id) === true, 'binance - inverse swap clientAlgoId: ' . $client_algo_id_inverse . ' does not start with inverseSwapId' . $inverse_swap_id);
         $create_orders_request = array();
         try {
-            $orders = [array(
-    'symbol' => 'BTC/USDT:USDT',
-    'type' => 'limit',
-    'side' => 'sell',
-    'amount' => 1,
-    'price' => 100000,
-), array(
-    'symbol' => 'BTC/USDT:USDT',
-    'type' => 'market',
-    'side' => 'buy',
-    'amount' => 1,
-)];
+            $orders = array(
+                array(
+                    'symbol' => 'BTC/USDT:USDT',
+                    'type' => 'limit',
+                    'side' => 'sell',
+                    'amount' => 1,
+                    'price' => 100000,
+                ),
+                array(
+                    'symbol' => 'BTC/USDT:USDT',
+                    'type' => 'market',
+                    'side' => 'buy',
+                    'amount' => 1,
+                ),
+            );
             $exchange->create_orders($orders);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $create_orders_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
-        $batch_orders = $create_orders_request['batchOrders'];
+        $batch_orders = $exchange->safe_list($create_orders_request, 'batchOrders', array());
         for ($i = 0; $i < count($batch_orders); $i++) {
-            $current = $batch_orders[$i];
+            $current = $exchange->safe_dict($batch_orders, $i, array());
             $current_client_order_id = $current['newClientOrderId'];
             assert(str_starts_with($current_client_order_id, $swap_id) === true, 'binance createOrders - clientOrderId: ' . $current_client_order_id . ' does not start with swapId' . $swap_id);
         }
         // linear conditional orders cannot be batched
         $linear_conditional_batch_not_supported = false;
         try {
-            $linear_conditional_orders = [array(
-    'symbol' => 'BTC/USDT:USDT',
-    'type' => 'limit',
-    'side' => 'buy',
-    'amount' => 1,
-    'price' => 20000,
-    'params' => array(
-        'triggerPrice' => 21000,
-    ),
-)];
+            $linear_conditional_orders = array(
+                array(
+                    'symbol' => 'BTC/USDT:USDT',
+                    'type' => 'limit',
+                    'side' => 'buy',
+                    'amount' => 1,
+                    'price' => 20000,
+                    'params' => array(
+                        'triggerPrice' => 21000,
+                    ),
+                ),
+            );
             $exchange->create_orders($linear_conditional_orders);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $linear_conditional_batch_not_supported = ($e instanceof NotSupported);
         }
         assert($linear_conditional_batch_not_supported, 'binance createOrders - linear conditional order must throw NotSupported');
@@ -2736,23 +2977,25 @@ class testMainClass {
         $inverse_conditional_batch_request = array();
         $inverse_conditional_batch_not_supported = false;
         try {
-            $inverse_conditional_orders = [array(
-    'symbol' => 'BTC/USD:BTC',
-    'type' => 'limit',
-    'side' => 'buy',
-    'amount' => 1,
-    'price' => 20000,
-    'params' => array(
-        'triggerPrice' => 21000,
-    ),
-)];
+            $inverse_conditional_orders = array(
+                array(
+                    'symbol' => 'BTC/USD:BTC',
+                    'type' => 'limit',
+                    'side' => 'buy',
+                    'amount' => 1,
+                    'price' => 20000,
+                    'params' => array(
+                        'triggerPrice' => 21000,
+                    ),
+                ),
+            );
             $exchange->create_orders($inverse_conditional_orders);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $inverse_conditional_batch_not_supported = ($e instanceof NotSupported);
             $inverse_conditional_batch_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         assert(!$inverse_conditional_batch_not_supported, 'binance createOrders - inverse conditional order must not throw NotSupported');
-        $inverse_conditional_batch_orders = $exchange->safe_list($inverse_conditional_batch_request, 'batchOrders', []);
+        $inverse_conditional_batch_orders = $exchange->safe_list($inverse_conditional_batch_request, 'batchOrders', array());
         $inverse_conditional_batch_order = $exchange->safe_dict($inverse_conditional_batch_orders, 0, array());
         $inverse_conditional_client_order_id = $exchange->safe_string($inverse_conditional_batch_order, 'newClientOrderId');
         assert($inverse_conditional_client_order_id !== null, 'binance createOrders - inverse conditional order must send newClientOrderId');
@@ -2761,7 +3004,7 @@ class testMainClass {
         $linear_future_order_request = array();
         try {
             $exchange->create_order('ETH/USDT:USDT-261225', 'limit', 'buy', 1, 2000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $linear_future_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $client_order_id_linear_future = $linear_future_order_request['newClientOrderId'];
@@ -2769,7 +3012,7 @@ class testMainClass {
         $inverse_future_order_request = array();
         try {
             $exchange->create_order('ETH/USD:ETH-261225', 'limit', 'buy', 1, 2000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $inverse_future_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $client_order_id_inverse_future = $inverse_future_order_request['newClientOrderId'];
@@ -2778,7 +3021,7 @@ class testMainClass {
         $option_order_request = array();
         try {
             $exchange->create_order('ETH/USDT:USDT-231229-800-C', 'limit', 'buy', 1, 100);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $option_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
         }
         $option_client_order_id = $exchange->safe_string($option_order_request, 'clientOrderId');
@@ -2789,35 +3032,41 @@ class testMainClass {
         if (!is_sync()) {
             $implicit_dapi_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'dapiPrivatePostOrder', [array(
-    'symbol' => 'ETHUSD_PERP',
-    'side' => 'SELL',
-    'type' => 'LIMIT',
-    'quantity' => '1',
-    'price' => '4100',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'dapiPrivatePostOrder', array(
+                    array(
+                        'symbol' => 'ETHUSD_PERP',
+                        'side' => 'SELL',
+                        'type' => 'LIMIT',
+                        'quantity' => '1',
+                        'price' => '4100',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_dapi_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_dapi_client_order_id = $implicit_dapi_order_request['newClientOrderId'];
             assert(str_starts_with($implicit_dapi_client_order_id, $inverse_swap_id) === true, 'binance - implicit dapi clientOrderId: ' . $implicit_dapi_client_order_id . ' does not start with inverseSwapId' . $inverse_swap_id);
             $implicit_dapi_batch_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'dapiPrivatePostBatchOrders', [array(
-    'batchOrders' => [array(
-    'symbol' => 'ETHUSD_PERP',
-    'side' => 'SELL',
-    'type' => 'LIMIT',
-    'quantity' => '1',
-    'price' => '4100',
-    'timeInForce' => 'GTC',
-)],
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'dapiPrivatePostBatchOrders', array(
+                    array(
+                        'batchOrders' => array(
+                            array(
+                                'symbol' => 'ETHUSD_PERP',
+                                'side' => 'SELL',
+                                'type' => 'LIMIT',
+                                'quantity' => '1',
+                                'price' => '4100',
+                                'timeInForce' => 'GTC',
+                            ),
+                        ),
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_dapi_batch_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
-            $implicit_dapi_batch_orders = $exchange->safe_list($implicit_dapi_batch_request, 'batchOrders', []);
+            $implicit_dapi_batch_orders = $exchange->safe_list($implicit_dapi_batch_request, 'batchOrders', array());
             $implicit_dapi_batch_order = $exchange->safe_dict($implicit_dapi_batch_orders, 0, array());
             $implicit_dapi_batch_client_order_id = $exchange->safe_string($implicit_dapi_batch_order, 'newClientOrderId');
             assert($implicit_dapi_batch_client_order_id !== null, 'binance - implicit dapi batch order must inject newClientOrderId');
@@ -2825,17 +3074,19 @@ class testMainClass {
             // the implicit algo order endpoints take clientAlgoId instead of newClientOrderId
             $implicit_fapi_algo_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'fapiPrivatePostAlgoOrder', [array(
-    'symbol' => 'ETHUSDT',
-    'side' => 'SELL',
-    'type' => 'STOP',
-    'algoType' => 'CONDITIONAL',
-    'quantity' => '1',
-    'price' => '4100',
-    'triggerPrice' => '4200',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'fapiPrivatePostAlgoOrder', array(
+                    array(
+                        'symbol' => 'ETHUSDT',
+                        'side' => 'SELL',
+                        'type' => 'STOP',
+                        'algoType' => 'CONDITIONAL',
+                        'quantity' => '1',
+                        'price' => '4100',
+                        'triggerPrice' => '4200',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_fapi_algo_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_fapi_client_algo_id = $exchange->safe_string($implicit_fapi_algo_order_request, 'clientAlgoId');
@@ -2844,15 +3095,17 @@ class testMainClass {
             // the papi order endpoints resolve the broker id from the path, not from the api section
             $implicit_papi_um_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'papiPostUmOrder', [array(
-    'symbol' => 'ETHUSDT',
-    'side' => 'SELL',
-    'type' => 'LIMIT',
-    'quantity' => '1',
-    'price' => '4100',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'papiPostUmOrder', array(
+                    array(
+                        'symbol' => 'ETHUSDT',
+                        'side' => 'SELL',
+                        'type' => 'LIMIT',
+                        'quantity' => '1',
+                        'price' => '4100',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_papi_um_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_papi_um_client_order_id = $exchange->safe_string($implicit_papi_um_order_request, 'newClientOrderId');
@@ -2860,15 +3113,17 @@ class testMainClass {
             assert(str_starts_with($implicit_papi_um_client_order_id, $swap_id), 'binance - implicit papi um clientOrderId: ' . $implicit_papi_um_client_order_id . ' does not start with swapId' . $swap_id);
             $implicit_papi_cm_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'papiPostCmOrder', [array(
-    'symbol' => 'ETHUSD_PERP',
-    'side' => 'SELL',
-    'type' => 'LIMIT',
-    'quantity' => '1',
-    'price' => '4100',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'papiPostCmOrder', array(
+                    array(
+                        'symbol' => 'ETHUSD_PERP',
+                        'side' => 'SELL',
+                        'type' => 'LIMIT',
+                        'quantity' => '1',
+                        'price' => '4100',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_papi_cm_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_papi_cm_client_order_id = $exchange->safe_string($implicit_papi_cm_order_request, 'newClientOrderId');
@@ -2876,15 +3131,17 @@ class testMainClass {
             assert(str_starts_with($implicit_papi_cm_client_order_id, $inverse_swap_id), 'binance - implicit papi cm clientOrderId: ' . $implicit_papi_cm_client_order_id . ' does not start with inverseSwapId' . $inverse_swap_id);
             $implicit_papi_margin_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'papiPostMarginOrder', [array(
-    'symbol' => 'BTCUSDT',
-    'side' => 'BUY',
-    'type' => 'LIMIT',
-    'quantity' => '0.001',
-    'price' => '20000',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'papiPostMarginOrder', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'side' => 'BUY',
+                        'type' => 'LIMIT',
+                        'quantity' => '0.001',
+                        'price' => '20000',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_papi_margin_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_papi_margin_client_order_id = $exchange->safe_string($implicit_papi_margin_order_request, 'newClientOrderId');
@@ -2892,15 +3149,17 @@ class testMainClass {
             assert(str_starts_with($implicit_papi_margin_client_order_id, $spot_id), 'binance - implicit papi margin clientOrderId: ' . $implicit_papi_margin_client_order_id . ' does not start with spotId' . $spot_id);
             $implicit_sapi_margin_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'sapiPostMarginOrder', [array(
-    'symbol' => 'BTCUSDT',
-    'side' => 'BUY',
-    'type' => 'LIMIT',
-    'quantity' => '0.001',
-    'price' => '20000',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'sapiPostMarginOrder', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'side' => 'BUY',
+                        'type' => 'LIMIT',
+                        'quantity' => '0.001',
+                        'price' => '20000',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_sapi_margin_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_sapi_margin_client_order_id = $exchange->safe_string($implicit_sapi_margin_order_request, 'newClientOrderId');
@@ -2909,17 +3168,19 @@ class testMainClass {
             // the papi um algo order endpoint takes clientAlgoId
             $implicit_papi_um_algo_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'papiPostUmAlgoOrder', [array(
-    'symbol' => 'ETHUSDT',
-    'side' => 'SELL',
-    'algoType' => 'CONDITIONAL',
-    'type' => 'STOP',
-    'quantity' => '1',
-    'price' => '4100',
-    'triggerPrice' => '4200',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'papiPostUmAlgoOrder', array(
+                    array(
+                        'symbol' => 'ETHUSDT',
+                        'side' => 'SELL',
+                        'algoType' => 'CONDITIONAL',
+                        'type' => 'STOP',
+                        'quantity' => '1',
+                        'price' => '4100',
+                        'triggerPrice' => '4200',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_papi_um_algo_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_papi_um_client_algo_id = $exchange->safe_string($implicit_papi_um_algo_order_request, 'clientAlgoId');
@@ -2928,16 +3189,18 @@ class testMainClass {
             // the papi cm conditional order endpoint takes newClientStrategyId
             $implicit_papi_cm_conditional_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'papiPostCmConditionalOrder', [array(
-    'symbol' => 'ETHUSD_PERP',
-    'side' => 'SELL',
-    'strategyType' => 'STOP',
-    'quantity' => '1',
-    'price' => '4100',
-    'stopPrice' => '4200',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'papiPostCmConditionalOrder', array(
+                    array(
+                        'symbol' => 'ETHUSD_PERP',
+                        'side' => 'SELL',
+                        'strategyType' => 'STOP',
+                        'quantity' => '1',
+                        'price' => '4100',
+                        'stopPrice' => '4200',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_papi_cm_conditional_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_papi_cm_strategy_id = $exchange->safe_string($implicit_papi_cm_conditional_order_request, 'newClientStrategyId');
@@ -2945,16 +3208,18 @@ class testMainClass {
             assert(str_starts_with($implicit_papi_cm_strategy_id, $inverse_swap_id), 'binance - implicit papi cm newClientStrategyId: ' . $implicit_papi_cm_strategy_id . ' does not start with inverseSwapId' . $inverse_swap_id);
             $implicit_papi_um_conditional_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'papiPostUmConditionalOrder', [array(
-    'symbol' => 'ETHUSDT',
-    'side' => 'SELL',
-    'strategyType' => 'STOP',
-    'quantity' => '1',
-    'price' => '4100',
-    'stopPrice' => '4200',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'papiPostUmConditionalOrder', array(
+                    array(
+                        'symbol' => 'ETHUSDT',
+                        'side' => 'SELL',
+                        'strategyType' => 'STOP',
+                        'quantity' => '1',
+                        'price' => '4100',
+                        'stopPrice' => '4200',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_papi_um_conditional_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_papi_um_strategy_id = $exchange->safe_string($implicit_papi_um_conditional_order_request, 'newClientStrategyId');
@@ -2963,14 +3228,16 @@ class testMainClass {
             // the eapi order endpoints take clientOrderId
             $implicit_eapi_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'eapiPrivatePostOrder', [array(
-    'symbol' => 'ETH-231229-800-C',
-    'side' => 'BUY',
-    'type' => 'LIMIT',
-    'quantity' => '1',
-    'price' => '100',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'eapiPrivatePostOrder', array(
+                    array(
+                        'symbol' => 'ETH-231229-800-C',
+                        'side' => 'BUY',
+                        'type' => 'LIMIT',
+                        'quantity' => '1',
+                        'price' => '100',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_eapi_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_eapi_client_order_id = $exchange->safe_string($implicit_eapi_order_request, 'clientOrderId');
@@ -2978,19 +3245,23 @@ class testMainClass {
             assert(str_starts_with($implicit_eapi_client_order_id, $inverse_swap_id), 'binance - implicit eapi clientOrderId: ' . $implicit_eapi_client_order_id . ' does not start with the option broker id ' . $inverse_swap_id);
             $implicit_eapi_batch_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'eapiPrivatePostBatchOrders', [array(
-    'batchOrders' => [array(
-    'symbol' => 'ETH-231229-800-C',
-    'side' => 'BUY',
-    'type' => 'LIMIT',
-    'quantity' => '1',
-    'price' => '100',
-)],
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'eapiPrivatePostBatchOrders', array(
+                    array(
+                        'batchOrders' => array(
+                            array(
+                                'symbol' => 'ETH-231229-800-C',
+                                'side' => 'BUY',
+                                'type' => 'LIMIT',
+                                'quantity' => '1',
+                                'price' => '100',
+                            ),
+                        ),
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_eapi_batch_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
-            $implicit_eapi_batch_orders = $exchange->safe_list($implicit_eapi_batch_request, 'batchOrders', []);
+            $implicit_eapi_batch_orders = $exchange->safe_list($implicit_eapi_batch_request, 'batchOrders', array());
             $implicit_eapi_batch_order = $exchange->safe_dict($implicit_eapi_batch_orders, 0, array());
             $implicit_eapi_batch_client_order_id = $exchange->safe_string($implicit_eapi_batch_order, 'clientOrderId');
             assert($implicit_eapi_batch_client_order_id !== null, 'binance - implicit eapi batch order must inject clientOrderId');
@@ -2998,15 +3269,17 @@ class testMainClass {
             // the equity order endpoint takes clientOrderId
             $implicit_equity_order_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'sapiPostEquityOrderPlace', [array(
-    'symbol' => 'AAPLUSDC',
-    'side' => 'BUY',
-    'orderType' => 'LIMIT',
-    'quantity' => '1',
-    'price' => '100',
-    'timeInForce' => 'GTC',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'sapiPostEquityOrderPlace', array(
+                    array(
+                        'symbol' => 'AAPLUSDC',
+                        'side' => 'BUY',
+                        'orderType' => 'LIMIT',
+                        'quantity' => '1',
+                        'price' => '100',
+                        'timeInForce' => 'GTC',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_equity_order_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $implicit_equity_client_order_id = $exchange->safe_string($implicit_equity_order_request, 'clientOrderId');
@@ -3015,16 +3288,18 @@ class testMainClass {
             // the order list endpoints inject a listClientOrderId and one client order id per leg
             $implicit_oco_list_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'privatePostOrderListOco', [array(
-    'symbol' => 'BTCUSDT',
-    'side' => 'SELL',
-    'quantity' => '0.001',
-    'abovePrice' => '110000',
-    'aboveType' => 'LIMIT_MAKER',
-    'belowType' => 'STOP_LOSS',
-    'belowStopPrice' => '95000',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'privatePostOrderListOco', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'side' => 'SELL',
+                        'quantity' => '0.001',
+                        'abovePrice' => '110000',
+                        'aboveType' => 'LIMIT_MAKER',
+                        'belowType' => 'STOP_LOSS',
+                        'belowStopPrice' => '95000',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_oco_list_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $oco_list_client_order_id = $exchange->safe_string($implicit_oco_list_request, 'listClientOrderId');
@@ -3036,20 +3311,22 @@ class testMainClass {
             assert(($oco_below_client_order_id !== null) && (str_starts_with($oco_below_client_order_id, $spot_id)), 'binance - implicit oco belowClientOrderId must inject the spot broker id');
             $implicit_otoco_list_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'privatePostOrderListOtoco', [array(
-    'symbol' => 'BTCUSDT',
-    'workingType' => 'LIMIT',
-    'workingSide' => 'BUY',
-    'workingPrice' => '100000',
-    'workingQuantity' => '0.001',
-    'pendingSide' => 'SELL',
-    'pendingQuantity' => '0.001',
-    'pendingAboveType' => 'LIMIT_MAKER',
-    'pendingAbovePrice' => '110000',
-    'pendingBelowType' => 'STOP_LOSS',
-    'pendingBelowStopPrice' => '95000',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'privatePostOrderListOtoco', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'workingType' => 'LIMIT',
+                        'workingSide' => 'BUY',
+                        'workingPrice' => '100000',
+                        'workingQuantity' => '0.001',
+                        'pendingSide' => 'SELL',
+                        'pendingQuantity' => '0.001',
+                        'pendingAboveType' => 'LIMIT_MAKER',
+                        'pendingAbovePrice' => '110000',
+                        'pendingBelowType' => 'STOP_LOSS',
+                        'pendingBelowStopPrice' => '95000',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_otoco_list_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $otoco_working_client_order_id = $exchange->safe_string($implicit_otoco_list_request, 'workingClientOrderId');
@@ -3060,14 +3337,16 @@ class testMainClass {
             assert(($otoco_pending_below_client_order_id !== null) && (str_starts_with($otoco_pending_below_client_order_id, $spot_id)), 'binance - implicit otoco pendingBelowClientOrderId must inject the spot broker id');
             $implicit_sapi_margin_oco_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'sapiPostMarginOrderOco', [array(
-    'symbol' => 'BTCUSDT',
-    'side' => 'SELL',
-    'quantity' => '0.001',
-    'price' => '110000',
-    'stopPrice' => '95000',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'sapiPostMarginOrderOco', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'side' => 'SELL',
+                        'quantity' => '0.001',
+                        'price' => '110000',
+                        'stopPrice' => '95000',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_sapi_margin_oco_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $sapi_margin_oco_limit_client_order_id = $exchange->safe_string($implicit_sapi_margin_oco_request, 'limitClientOrderId');
@@ -3076,14 +3355,16 @@ class testMainClass {
             assert(($sapi_margin_oco_stop_client_order_id !== null) && (str_starts_with($sapi_margin_oco_stop_client_order_id, $spot_id)), 'binance - implicit sapi margin oco stopClientOrderId must inject the spot broker id');
             $implicit_papi_margin_oco_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'papiPostMarginOrderOco', [array(
-    'symbol' => 'BTCUSDT',
-    'side' => 'SELL',
-    'quantity' => '0.001',
-    'price' => '110000',
-    'stopPrice' => '95000',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'papiPostMarginOrderOco', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'side' => 'SELL',
+                        'quantity' => '0.001',
+                        'price' => '110000',
+                        'stopPrice' => '95000',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_papi_margin_oco_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $papi_margin_oco_list_client_order_id = $exchange->safe_string($implicit_papi_margin_oco_request, 'listClientOrderId');
@@ -3094,14 +3375,16 @@ class testMainClass {
             assert(($papi_margin_oco_stop_client_order_id !== null) && (str_starts_with($papi_margin_oco_stop_client_order_id, $spot_id)), 'binance - implicit papi margin oco stopClientOrderId must inject the spot broker id');
             $implicit_legacy_oco_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'privatePostOrderOco', [array(
-    'symbol' => 'BTCUSDT',
-    'side' => 'SELL',
-    'quantity' => '0.001',
-    'price' => '110000',
-    'stopPrice' => '95000',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'privatePostOrderOco', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'side' => 'SELL',
+                        'quantity' => '0.001',
+                        'price' => '110000',
+                        'stopPrice' => '95000',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_legacy_oco_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $legacy_oco_list_client_order_id = $exchange->safe_string($implicit_legacy_oco_request, 'listClientOrderId');
@@ -3112,17 +3395,19 @@ class testMainClass {
             assert(($legacy_oco_stop_client_order_id !== null) && (str_starts_with($legacy_oco_stop_client_order_id, $spot_id)), 'binance - implicit legacy oco stopClientOrderId must inject the spot broker id');
             $implicit_oto_list_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'privatePostOrderListOto', [array(
-    'symbol' => 'BTCUSDT',
-    'workingType' => 'LIMIT',
-    'workingSide' => 'BUY',
-    'workingPrice' => '100000',
-    'workingQuantity' => '0.001',
-    'pendingType' => 'MARKET',
-    'pendingSide' => 'SELL',
-    'pendingQuantity' => '0.001',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'privatePostOrderListOto', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'workingType' => 'LIMIT',
+                        'workingSide' => 'BUY',
+                        'workingPrice' => '100000',
+                        'workingQuantity' => '0.001',
+                        'pendingType' => 'MARKET',
+                        'pendingSide' => 'SELL',
+                        'pendingQuantity' => '0.001',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_oto_list_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $oto_list_client_order_id = $exchange->safe_string($implicit_oto_list_request, 'listClientOrderId');
@@ -3133,17 +3418,19 @@ class testMainClass {
             assert(($oto_pending_client_order_id !== null) && (str_starts_with($oto_pending_client_order_id, $spot_id)), 'binance - implicit oto pendingClientOrderId must inject the spot broker id');
             $implicit_opo_list_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'privatePostOrderListOpo', [array(
-    'symbol' => 'BTCUSDT',
-    'workingType' => 'LIMIT',
-    'workingSide' => 'BUY',
-    'workingPrice' => '100000',
-    'workingQuantity' => '0.001',
-    'pendingType' => 'MARKET',
-    'pendingSide' => 'SELL',
-    'pendingQuantity' => '0.001',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'privatePostOrderListOpo', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'workingType' => 'LIMIT',
+                        'workingSide' => 'BUY',
+                        'workingPrice' => '100000',
+                        'workingQuantity' => '0.001',
+                        'pendingType' => 'MARKET',
+                        'pendingSide' => 'SELL',
+                        'pendingQuantity' => '0.001',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_opo_list_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $opo_list_client_order_id = $exchange->safe_string($implicit_opo_list_request, 'listClientOrderId');
@@ -3154,20 +3441,22 @@ class testMainClass {
             assert(($opo_pending_client_order_id !== null) && (str_starts_with($opo_pending_client_order_id, $spot_id)), 'binance - implicit opo pendingClientOrderId must inject the spot broker id');
             $implicit_opoco_list_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'privatePostOrderListOpoco', [array(
-    'symbol' => 'BTCUSDT',
-    'workingType' => 'LIMIT',
-    'workingSide' => 'BUY',
-    'workingPrice' => '100000',
-    'workingQuantity' => '0.001',
-    'pendingSide' => 'SELL',
-    'pendingQuantity' => '0.001',
-    'pendingAboveType' => 'LIMIT_MAKER',
-    'pendingAbovePrice' => '110000',
-    'pendingBelowType' => 'STOP_LOSS',
-    'pendingBelowStopPrice' => '95000',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'privatePostOrderListOpoco', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'workingType' => 'LIMIT',
+                        'workingSide' => 'BUY',
+                        'workingPrice' => '100000',
+                        'workingQuantity' => '0.001',
+                        'pendingSide' => 'SELL',
+                        'pendingQuantity' => '0.001',
+                        'pendingAboveType' => 'LIMIT_MAKER',
+                        'pendingAbovePrice' => '110000',
+                        'pendingBelowType' => 'STOP_LOSS',
+                        'pendingBelowStopPrice' => '95000',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_opoco_list_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $opoco_list_client_order_id = $exchange->safe_string($implicit_opoco_list_request, 'listClientOrderId');
@@ -3181,17 +3470,19 @@ class testMainClass {
             // the cancel-replace endpoint creates a new order and takes newClientOrderId for it
             $implicit_cancel_replace_request = array();
             try {
-                call_exchange_method_dynamically($exchange, 'privatePostOrderCancelReplace', [array(
-    'symbol' => 'BTCUSDT',
-    'side' => 'BUY',
-    'type' => 'LIMIT',
-    'quantity' => '0.001',
-    'price' => '20000',
-    'timeInForce' => 'GTC',
-    'cancelReplaceMode' => 'STOP_ON_FAILURE',
-    'cancelOrderId' => '12345',
-)]);
-            } catch(\Throwable $e) {
+                call_exchange_method_dynamically($exchange, 'privatePostOrderCancelReplace', array(
+                    array(
+                        'symbol' => 'BTCUSDT',
+                        'side' => 'BUY',
+                        'type' => 'LIMIT',
+                        'quantity' => '0.001',
+                        'price' => '20000',
+                        'timeInForce' => 'GTC',
+                        'cancelReplaceMode' => 'STOP_ON_FAILURE',
+                        'cancelOrderId' => '12345',
+                    ),
+                ));
+            } catch (\Throwable $e) {
                 $implicit_cancel_replace_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
             $cancel_replace_client_order_id = $exchange->safe_string($implicit_cancel_replace_request, 'newClientOrderId');
@@ -3210,23 +3501,25 @@ class testMainClass {
         $spot_order_request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $spot_order_request = json_parse($exchange->last_request_body);
         }
-        $client_order_id = $spot_order_request[0]['clOrdId']; // returns order inside array
+        $spot_order = $exchange->safe_dict($spot_order_request, 0, array());
+        $client_order_id = $spot_order['clOrdId']; // returns order inside array
         $id_string = ((string) $id);
         assert(str_starts_with($client_order_id, $id_string) === true, 'okx - spot clientOrderId: ' . $client_order_id . ' does not start with id: ' . $id_string);
-        $spot_tag = $spot_order_request[0]['tag'];
+        $spot_tag = $spot_order['tag'];
         assert($spot_tag === $id, 'okx - id: ' . $id . ' different from spot tag: ' . $spot_tag);
         $swap_order_request = array();
         try {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_order_request = json_parse($exchange->last_request_body);
         }
-        $client_order_id_swap = $swap_order_request[0]['clOrdId'];
+        $swap_order = $exchange->safe_dict($swap_order_request, 0, array());
+        $client_order_id_swap = $swap_order['clOrdId'];
         assert(str_starts_with($client_order_id_swap, $id_string) === true, 'okx - swap clientOrderId: ' . $client_order_id_swap . ' does not start with id: ' . $id_string);
-        $swap_tag = $swap_order_request[0]['tag'];
+        $swap_tag = $swap_order['tag'];
         assert($swap_tag === $id, 'okx - id: ' . $id . ' different from swap tag: ' . $swap_tag);
         if (!is_sync()) {
             close($exchange);
@@ -3241,10 +3534,11 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
-        $broker_id = $request['params']['broker_id'];
+        $request_params = $exchange->safe_dict($request, 'params', array());
+        $broker_id = $request_params['broker_id'];
         assert($broker_id === $id, 'cryptocom - id: ' . $id . ' different from  broker_id: ' . $broker_id);
         if (!is_sync()) {
             close($exchange);
@@ -3259,7 +3553,7 @@ class testMainClass {
         assert($exchange->options['brokerId'] === $id, 'id not in options');
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
@@ -3277,7 +3571,7 @@ class testMainClass {
         try {
             // default path: generation 2, the versioned (jwt-signed) endpoints
             $exchange->create_order('BTC/KRW', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
@@ -3288,7 +3582,7 @@ class testMainClass {
             $exchange->create_order('BTC/KRW', 'limit', 'buy', 1, 20000, array(
                 'generation' => 1,
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['OPEN-API-PARTNER'] === $id, 'bithumb - id: ' . $id . ' not in headers (legacy endpoints).');
@@ -3296,7 +3590,7 @@ class testMainClass {
         try {
             // public endpoints carry the partner header as well
             $exchange->fetch_ticker('BTC/KRW');
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['OPEN-API-PARTNER'] === $id, 'bithumb - id: ' . $id . ' not in headers (public endpoints).');
@@ -3308,7 +3602,7 @@ class testMainClass {
 
     public function test_extended() {
         if ($this->lang === 'RUST') {
-            return false;  // the extended static request suite is disabledRS as well
+            return false; // the extended static request suite is disabledRS as well
         }
         $exchange = $this->init_offline_exchange('extended');
         $exchange->privateKey = '0x12345';
@@ -3325,7 +3619,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDC:USDC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         assert($request['builderId'] === $builder_id, 'extended - builderId: ' . $request['builderId'] . ' different from options: ' . $builder_id);
@@ -3337,7 +3631,7 @@ class testMainClass {
             $exchange->create_order('BTC/USDC:USDC', 'limit', 'buy', 1, 20000, array(
                 'builderFeeRate' => '0.0002',
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         assert($request['builderFee'] === '0.0002', 'extended - builderFee: ' . $request['builderFee'] . ' does not take the params value 0.0002');
@@ -3348,7 +3642,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDC:USDC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         assert(!(is_array($request) && array_key_exists('builderId', $request)), 'extended - sandbox attached builderId from options');
@@ -3358,7 +3652,7 @@ class testMainClass {
                 'builderId' => '999',
                 'builderFeeRate' => '0.0003',
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         assert($request['builderId'] === '999', 'extended - sandbox builderId: ' . $request['builderId'] . ' does not take the params value 999');
@@ -3373,17 +3667,20 @@ class testMainClass {
         $exchange = $this->init_offline_exchange('kucoin');
         $exchange->options['uta'] = false; // prevents fetching account mode inside createOrder
         $req_headers = array();
-        $spot_id = $exchange->options['partner']['spot']['id'];
-        $spot_key = $exchange->options['partner']['spot']['key'];
+        $partner = $exchange->safe_dict($exchange->options, 'partner', array());
+        $partner_spot = $exchange->safe_dict($partner, 'spot', array());
+        $partner_future = $exchange->safe_dict($partner, 'future', array());
+        $spot_id = $partner_spot['id'];
+        $spot_key = $partner_spot['key'];
         assert($spot_id === 'ccxt', 'kucoin - id: ' . $spot_id . ' not in options');
         assert($spot_key === '9e58cc35-5b5e-4133-92ec-166e3f077cb8', 'kucoin - key: ' . $spot_key . ' not in options.');
-        $future_id = $exchange->options['partner']['future']['id'];
-        $future_key = $exchange->options['partner']['future']['key'];
+        $future_id = $partner_future['id'];
+        $future_key = $partner_future['key'];
         assert($future_id === 'ccxtfutures', 'kucoin - id: ' . $future_id . ' not in options.');
         assert($future_key === '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoin - key: ' . $future_key . ' not in options.');
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
@@ -3393,14 +3690,14 @@ class testMainClass {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000, array(
                 'uta' => true,
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['KC-API-PARTNER'] === $id, 'kucoin - id: ' . $id . ' not in headers for spot uta orders.');
         $id = 'ccxtfutures';
         try {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['KC-API-PARTNER'] === $id, 'kucoin - id: ' . $id . ' not in headers for swap orders.');
@@ -3408,7 +3705,7 @@ class testMainClass {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000, array(
                 'uta' => true,
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['KC-API-PARTNER'] === $id, 'kucoin - id: ' . $id . ' not in headers for swap uta orders.');
@@ -3422,21 +3719,23 @@ class testMainClass {
         $exchange = $this->init_offline_exchange('kucoinfutures');
         $req_headers = array();
         $id = 'ccxtfutures';
-        $future_id = $exchange->options['partner']['future']['id'];
-        $future_key = $exchange->options['partner']['future']['key'];
+        $partner = $exchange->safe_dict($exchange->options, 'partner', array());
+        $partner_future = $exchange->safe_dict($partner, 'future', array());
+        $future_id = $partner_future['id'];
+        $future_key = $partner_future['key'];
         assert($future_id === $id, 'kucoinfutures - id: ' . $future_id . ' not in options.');
         assert($future_key === '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoinfutures - key: ' . $future_key . ' not in options.');
         try {
             $exchange->options['uta'] = false;
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['KC-API-PARTNER'] === $id, 'kucoinfutures - id: ' . $id . ' not in headers.');
         try {
             $exchange->options['uta'] = true;
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['KC-API-PARTNER'] === $id, 'kucoinfutures - id: ' . $id . ' not in headers for uta orders.');
@@ -3453,7 +3752,7 @@ class testMainClass {
         assert($exchange->options['broker'] === $id, 'bitget - id: ' . $id . ' not in options');
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['X-CHANNEL-API-CODE'] === $id, 'bitget - id: ' . $id . ' not in headers.');
@@ -3471,7 +3770,7 @@ class testMainClass {
         $exchange->load_markets();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['source'] === $id, 'mexc - id: ' . $id . ' not in headers.');
@@ -3488,7 +3787,7 @@ class testMainClass {
         $spot_order_request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $spot_order_request = json_parse($exchange->last_request_body);
         }
         $client_order_id = $spot_order_request['client-order-id'];
@@ -3498,13 +3797,13 @@ class testMainClass {
         $swap_order_request = array();
         try {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_order_request = json_parse($exchange->last_request_body);
         }
         $swap_inverse_order_request = array();
         try {
             $exchange->create_order('BTC/USD:BTC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_inverse_order_request = json_parse($exchange->last_request_body);
         }
         $client_order_id_swap = $swap_order_request['channel_code'];
@@ -3524,7 +3823,7 @@ class testMainClass {
         $spot_order_request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $spot_order_request = json_parse($exchange->last_request_body);
         }
         $broker_id = $spot_order_request['broker_id'];
@@ -3536,7 +3835,7 @@ class testMainClass {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000, array(
                 'stopPrice' => 30000,
             ));
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $stop_order_request = json_parse($exchange->last_request_body);
         }
         $client_order_id_stop = $stop_order_request['brokerId'];
@@ -3554,7 +3853,7 @@ class testMainClass {
         assert($exchange->options['broker'] === $id, 'bingx - id: ' . $id . ' not in options');
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
@@ -3571,7 +3870,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $client_order_id = $request['clOrdID'];
@@ -3589,7 +3888,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('LTC/USDT:USDT', 'market', 'buy', 1);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $broker_id = $request['brokerId'];
@@ -3601,22 +3900,26 @@ class testMainClass {
         return true;
     }
 
-    // async testHyperliquid () {
-    //     const exchange = this.initOfflineExchange ('hyperliquid');
-    //     const id = '1';
-    //     let request: NullableDict = undefined;
-    //     try {
-    //         await exchange.createOrder ('SOL/USDC:USDC', 'limit', 'buy', 1, 100);
-    //     } catch (e) {
-    //         request = jsonParse (exchange.last_request_body);
-    //     }
-    //     const brokerId = (request['action']['brokerCode']).toString ();
-    //     assert (brokerId === id, 'hyperliquid - brokerId: ' + brokerId + ' does not start with id: ' + id);
-    //     if (!isSync ()) {
-    //         await close (exchange);
-    //     }
-    //     return true;
-    // }
+    public function test_hyperliquid() {
+        $exchange = $this->init_offline_exchange('hyperliquid');
+        $exchange->options['approvedBuilderFee'] = true;
+        $id = strtolower('0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6');
+        $request = array();
+        try {
+            $exchange->create_order('SOL/USDC:USDC', 'limit', 'buy', 1, 100);
+        } catch (\Throwable $e) {
+            $request = json_parse($exchange->last_request_body);
+        }
+        $action = $exchange->safe_dict($request, 'action', array());
+        $builder = $exchange->safe_dict($action, 'builder', array());
+        $broker_id = ((string) ($builder['b']));
+        assert($broker_id === $id, 'hyperliquid - brokerId: ' . $broker_id . ' does not start with id: ' . $id);
+        if (!is_sync()) {
+            close($exchange);
+        }
+        return true;
+    }
+
     public function test_coinbaseinternational() {
         $exchange = $this->init_offline_exchange('coinbaseinternational');
         // ECDSA (P-256) auth-token signing needs a hex-encoded secret, unlike the generic dummy one
@@ -3632,12 +3935,13 @@ class testMainClass {
         $client_order_id = null;
         try {
             $exchange->create_order('BTC/USDC:USDC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // buy/sell are GET endpoints, so the label is in the query string, not a JSON body
             $url = $exchange->last_request_url;
             $url_parts = explode('?', $url);
             assert(count($url_parts) > 1, 'last_request_url has no query string: ' . $url);
-            $query = $this->urlencoded_to_dict($url_parts[1]);
+            $query_str = $exchange->safe_string($url_parts, 1);
+            $query = $this->urlencoded_to_dict($query_str);
             $client_order_id = $query['label'];
         }
         // the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
@@ -3655,7 +3959,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $client_order_id = $request['client_order_id'];
@@ -3677,7 +3981,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDC:USDC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $broker_id = $request['order_tag'];
@@ -3694,7 +3998,7 @@ class testMainClass {
         $spot_order_request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $spot_order_request = json_parse($exchange->last_request_body);
         }
         $spot_media = $spot_order_request['media'];
@@ -3702,7 +4006,7 @@ class testMainClass {
         $swap_order_request = array();
         try {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $swap_order_request = json_parse($exchange->last_request_body);
         }
         $swap_media = $swap_order_request['clientMedia'];
@@ -3731,15 +4035,17 @@ class testMainClass {
             'paraclear_account_proxy_hash' => '0x3530cc4759d78042f1b543bf797f5f3d647cde0388c33734cf91b7f7b9314a9',
             'paraclear_account_hash' => '0x41cb0280ebadaa75f996d8d92c6f265f6d040bb3ba442e5f86a554f1765244e',
             'oracle_address' => '0x2c6a867917ef858d6b193a0ff9e62b46d0dc760366920d631715d58baeaca1f',
-            'bridged_tokens' => [array(
-    'name' => 'TEST USDC',
-    'symbol' => 'USDC',
-    'decimals' => 6,
-    'l1_token_address' => '0x29A873159D5e14AcBd63913D4A7E2df04570c666',
-    'l1_bridge_address' => '0x8586e05adc0C35aa11609023d4Ae6075Cb813b4C',
-    'l2_token_address' => '0x6f373b346561036d98ea10fb3e60d2f459c872b1933b50b21fe6ef4fda3b75e',
-    'l2_bridge_address' => '0x46e9237f5408b5f899e72125dd69bd55485a287aaf24663d3ebe00d237fc7ef',
-)],
+            'bridged_tokens' => array(
+                array(
+                    'name' => 'TEST USDC',
+                    'symbol' => 'USDC',
+                    'decimals' => 6,
+                    'l1_token_address' => '0x29A873159D5e14AcBd63913D4A7E2df04570c666',
+                    'l1_bridge_address' => '0x8586e05adc0C35aa11609023d4Ae6075Cb813b4C',
+                    'l2_token_address' => '0x6f373b346561036d98ea10fb3e60d2f459c872b1933b50b21fe6ef4fda3b75e',
+                    'l2_bridge_address' => '0x46e9237f5408b5f899e72125dd69bd55485a287aaf24663d3ebe00d237fc7ef',
+                ),
+            ),
             'l1_core_contract_address' => '0x582CC5d9b509391232cd544cDF9da036e55833Af',
             'l1_operator_address' => '0x11bACdFbBcd3Febe5e8CEAa75E0Ef6444d9B45FB',
             'l1_chain_id' => '11155111',
@@ -3751,7 +4057,7 @@ class testMainClass {
         $exchange->load_markets();
         try {
             $exchange->create_order('BTC/USD:USDC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
         assert($req_headers['PARADEX-PARTNER'] === $id, 'paradex - id: ' . $id . ' not in headers');
@@ -3767,7 +4073,7 @@ class testMainClass {
         $id = '10000700011';
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
@@ -3783,7 +4089,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'sell', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $tag = 'ccxt';
@@ -3811,7 +4117,7 @@ class testMainClass {
             $exchange->walletAddress = '0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749';
             $exchange->privateKey = '0x7b77bb7b20e92bbb85f2a22b330b896959229a5790e35f2f290922de3fb22ad5';
             $exchange->create_order('LBTC/USDC', 'limit', 'sell', 0.01, 3000, $params);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         assert($request['referral_code'] === $id, 'derive - referral_code: ' . $id . ' not in request.');
@@ -3832,7 +4138,7 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDC:USDC', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $broker_id = $request['order_tag'];
@@ -3851,7 +4157,7 @@ class testMainClass {
         $id = '1400';
         try {
             $exchange->create_order('ETH/USDC', 'limit', 'buy', 1, 5000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
@@ -3868,7 +4174,7 @@ class testMainClass {
         $id = '177321641268789';
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }
@@ -3886,14 +4192,14 @@ class testMainClass {
         $request = array();
         try {
             $exchange->create_order('BTC/USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $client_order_id = $request['newClientOrderId'];
         assert(str_starts_with($client_order_id, $id) === true, 'weex - newClientOrderId: ' . $client_order_id . ' for spot order does not start with id: ' . $id);
         try {
             $exchange->create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             $request = json_parse($exchange->last_request_body);
         }
         $client_order_id = $request['newClientOrderId'];
@@ -3906,7 +4212,7 @@ class testMainClass {
         $id = 'ccxt';
         try {
             $exchange->create_order('BTC/BRL', 'limit', 'buy', 1, 20000);
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             // we expect an error here, we're only interested in the headers
             $req_headers = ($exchange->last_request_headers !== null && $exchange->last_request_headers !== null) ? $exchange->last_request_headers : array();
         }

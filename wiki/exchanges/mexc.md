@@ -38,6 +38,7 @@
 * [fetchFundingHistory](#fetchfundinghistory)
 * [fetchFundingInterval](#fetchfundinginterval)
 * [fetchFundingRate](#fetchfundingrate)
+* [fetchFundingRates](#fetchfundingrates)
 * [fetchFundingRateHistory](#fetchfundingratehistory)
 * [fetchLeverageTiers](#fetchleveragetiers)
 * [fetchDepositAddressesByNetwork](#fetchdepositaddressesbynetwork)
@@ -910,6 +911,27 @@ fetch the current funding rate
 
 ```javascript
 mexc.fetchFundingRate (symbol, params?)
+```
+
+
+<a name="fetchFundingRates" id="fetchfundingrates"></a>
+
+### fetchFundingRates{docsify-ignore}
+fetch the current funding rates of multiple swap markets
+
+**Kind**: instance method of [<code>mexc</code>](#mexc)  
+**Returns**: <code>object</code> - a dictionary of [funding rate structures](https://docs.ccxt.com/?id=funding-rates-structure), indexed by market symbols
+
+**See**: https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | No | unified market symbols, all swap markets are returned if not assigned |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+mexc.fetchFundingRates (symbols?, params?)
 ```
 
 

@@ -89,4 +89,28 @@ class TruncationOverloadTest {
         assertEquals(50L, args[2]);
         assertSame(params, args[3]);
     }
+
+    @Test
+    void syncTruncationUnwrapsCompletionExceptionToBaseError() {
+        Okx ex = new Okx(new HashMap<String, Object>()) {
+            @Override
+            public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+                return CompletableFuture.failedFuture(new io.github.ccxt.errors.BadSymbol("bad symbol"));
+            }
+        };
+        io.github.ccxt.errors.BadSymbol thrown = assertThrows(io.github.ccxt.errors.BadSymbol.class, () -> ex.fetchTrades("BAD/PAIR"));
+        assertEquals("bad symbol", thrown.getMessage());
+    }
+
+    @Test
+    void syncTruncationPeelsRawRuntimeExceptionBridgeOverBaseError() {
+        Okx ex = new Okx(new HashMap<String, Object>()) {
+            @Override
+            public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+                return CompletableFuture.failedFuture(new RuntimeException(new io.github.ccxt.errors.AuthenticationError("no key")));
+            }
+        };
+        io.github.ccxt.errors.AuthenticationError thrown = assertThrows(io.github.ccxt.errors.AuthenticationError.class, () -> ex.fetchTrades("BTC/USDT"));
+        assertEquals("no key", thrown.getMessage());
+    }
 }

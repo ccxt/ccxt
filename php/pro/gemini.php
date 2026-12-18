@@ -6,8 +6,8 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use ccxt\NotSupported;
 use ccxt\Precise;
 use React\Async;
@@ -50,21 +50,21 @@ class gemini extends \ccxt\async\gemini {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watch the list of most recent $trades for a particular $symbol
+         * watch the list of most recent trades for a particular symbol
          *
-         * @see https://docs.gemini.com/websocket-api/#$market-data-version-2
+         * @see https://docs.gemini.com/websocket-api/#market-data-version-2
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'trades:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trades:' . $market['symbol'];
         $marketId = $market['id'];
         if ($marketId === null) {
             throw new ArgumentsRequired($this->id . ' watchTrades() marketId is required');
@@ -74,14 +74,12 @@ class gemini extends \ccxt\async\gemini {
             'subscriptions' => array(
                 array(
                     'name' => 'l2',
-                    'symbols' => array(
-                        strtoupper($marketId),
-                    ),
+                    'symbols' => array(strtoupper($marketId)),
                 ),
             ),
         );
-        $subscribeHash = 'l2:' . $this->safe_string($market, 'symbol', '');
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $subscribeHash = 'l2:' . $market['symbol'];
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchTrades() has no websocket url');
         }
@@ -100,15 +98,14 @@ class gemini extends \ccxt\async\gemini {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.gemini.com/websocket-api/#multi-market-data
          *
-         * get the list of most recent $trades for a list of $symbols
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * get the list of most recent trades for a list of symbols
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $trades = Async\await($this->helper_for_watch_multiple_construct('trades', $symbols, $params));
         $first = $this->safe_dict($trades, 0);
@@ -177,7 +174,7 @@ class gemini extends \ccxt\async\gemini {
         ), $market);
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         //
         //     {
         //         "type": "trade",
@@ -190,12 +187,14 @@ class gemini extends \ccxt\async\gemini {
         //     }
         //
         $trade = $this->parse_ws_trade($message);
-        $symbol = $trade['symbol'];
+        $symbol = $this->safe_string($trade, 'symbol', '');
         $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-        $stored = $this->safe_value($this->trades, $symbol);
-        if ($stored === null) {
+        $stored = null;
+        if (is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades)) {
+            $stored = $this->trades[$symbol];
+        } else {
             $stored = new ArrayCache($tradesLimit);
-            if ($symbol !== null) {
+            if ($symbol !== '') {
                 $this->trades[$symbol] = $stored;
             }
         }
@@ -204,7 +203,7 @@ class gemini extends \ccxt\async\gemini {
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "type": "l2_updates",
@@ -248,13 +247,12 @@ class gemini extends \ccxt\async\gemini {
         if ($trades !== null) {
             $symbol = $this->safe_string($market, 'symbol', '');
             $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = $this->safe_value($this->trades, $symbol);
-            if ($stored === null) {
-                $stored = new ArrayCache($tradesLimit);
-                $this->trades[$symbol] = $stored;
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+                $this->trades[$symbol] = new ArrayCache($tradesLimit);
             }
+            $stored = $this->trades[$symbol];
             for ($i = 0; $i < count($trades); $i++) {
-                $trade = $this->parse_ws_trade($this->safe_value($trades, $i), $market);
+                $trade = $this->parse_ws_trade($this->safe_dict($trades, $i, array()), $market);
                 $stored->append($trade);
             }
             $messageHash = 'trades:' . $symbol;
@@ -262,31 +260,30 @@ class gemini extends \ccxt\async\gemini {
         }
     }
 
-    public function handle_trades_for_multidata(Client $client, array $trades, ?int $timestamp) {
+    public function handle_trades_for_multidata(Client $client, array $trades, ?int $timestamp): void {
         $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
         $storesForSymbols = array();
         for ($i = 0; $i < count($trades); $i++) {
-            $rawTrade = $this->safe_value($trades, $i);
+            $rawTrade = $this->safe_dict($trades, $i, array());
             $marketId = strtolower($this->safe_string($rawTrade, 'symbol', ''));
             $market = $this->safe_market($marketId);
             $symbol = $this->safe_string($market, 'symbol', '');
             $trade = $this->parse_ws_trade($rawTrade, $market);
             $trade['timestamp'] = $timestamp;
             $trade['datetime'] = $this->iso8601($timestamp);
-            $stored = $this->safe_value($this->trades, $symbol);
-            if ($stored === null) {
-                $stored = new ArrayCache($tradesLimit);
-                $this->trades[$symbol] = $stored;
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+                $this->trades[$symbol] = new ArrayCache($tradesLimit);
             }
+            $stored = $this->trades[$symbol];
             $stored->append($trade);
             $storesForSymbols[$symbol] = $stored;
         }
-        $symbols = is_array($storesForSymbols) ? array_keys($storesForSymbols) : array();
+        $symbols = (is_array($storesForSymbols) ? array_keys($storesForSymbols) : array());
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
-            $stored = $storesForSymbols[$symbol];
+            $symbolStore = $storesForSymbols[$symbol];
             $messageHash = 'trades:' . $symbol;
-            $client->resolve($stored, $messageHash);
+            $client->resolve($symbolStore, $messageHash);
         }
     }
 
@@ -296,11 +293,11 @@ class gemini extends \ccxt\async\gemini {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://docs.gemini.com/websocket-api/#candles-data-feed
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -317,14 +314,12 @@ class gemini extends \ccxt\async\gemini {
             'subscriptions' => array(
                 array(
                     'name' => 'candles_' . $timeframeId,
-                    'symbols' => array(
-                        $this->safe_string_upper($market, 'id'),
-                    ),
+                    'symbols' => array($this->safe_string_upper($market, 'id')),
                 ),
             ),
         );
-        $messageHash = 'ohlcv:' . $this->safe_string($market, 'symbol', '') . ':' . $timeframeId;
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $messageHash = 'ohlcv:' . $market['symbol'] . ':' . $timeframeId;
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchOHLCV() has no websocket url');
         }
@@ -366,30 +361,26 @@ class gemini extends \ccxt\async\gemini {
         $type = $this->safe_string($message, 'type', '');
         $timeframeIdFull = mb_substr($type, 8);
         $timeframeEndIndex = mb_strpos($timeframeIdFull, '_');
-        $timeframeId = mb_substr($timeframeIdFull, 0, $timeframeEndIndex - 0);
+        $timeframeId = mb_substr($timeframeIdFull, 0, $timeframeEndIndex);
         $marketId = strtolower($this->safe_string($message, 'symbol', ''));
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_symbol($marketId, $market);
         $changes = $this->safe_list($message, 'changes', array());
         $timeframe = $this->find_timeframe($timeframeId);
-        $ohlcvsBySymbol = $this->safe_dict($this->ohlcvs, $symbol);
-        if ($ohlcvsBySymbol === null) {
-            $this->ohlcvs[$symbol] = array();
+        if (($symbol === null) || ($timeframe === null)) {
+            return $message;
         }
-        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            if ($symbol !== null && $timeframe !== null) {
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
-            }
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $changesLength = count($changes);
         // reverse order of array to store candles in ascending order
         for ($i = 0; $i < $changesLength; $i++) {
-            $index = $changesLength - $i - 1;
-            $parsed = $this->parse_ohlcv($this->safe_value($changes, $index), $market);
-            $stored->append($parsed);
+            $stored->append($this->parse_ohlcv($this->safe_list($changes, $changesLength - $i - 1), $market));
         }
         $messageHash = 'ohlcv:' . $symbol . ':' . $timeframeId;
         $client->resolve($stored, $messageHash);
@@ -404,18 +395,18 @@ class gemini extends \ccxt\async\gemini {
         /**
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.gemini.com/websocket-api/#$market-data-version-2
+         * @see https://docs.gemini.com/websocket-api/#market-data-version-2
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $messageHash = 'orderbook:' . $this->safe_string($market, 'symbol', '');
+        $messageHash = 'orderbook:' . $market['symbol'];
         $marketId = $market['id'];
         if ($marketId === null) {
             throw new ArgumentsRequired($this->id . ' watchOrderBook() marketId is required');
@@ -425,14 +416,12 @@ class gemini extends \ccxt\async\gemini {
             'subscriptions' => array(
                 array(
                     'name' => 'l2',
-                    'symbols' => array(
-                        strtoupper($marketId),
-                    ),
+                    'symbols' => array(strtoupper($marketId)),
                 ),
             ),
         );
-        $subscribeHash = 'l2:' . $this->safe_string($market, 'symbol', '');
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $subscribeHash = 'l2:' . $market['symbol'];
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchOrderBook() has no websocket url');
         }
@@ -441,8 +430,8 @@ class gemini extends \ccxt\async\gemini {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
-        $isInitial = (is_array($message) && array_key_exists('auction_events' ?? '', $message)) && (is_array($message) && array_key_exists('trades' ?? '', $message)) && (is_array($message) && array_key_exists('changes' ?? '', $message));
+    public function handle_order_book(Client $client, array $message): void {
+        $isInitial = (is_array($message) && array_key_exists('auction_events', $message)) && (is_array($message) && array_key_exists('trades', $message)) && (is_array($message) && array_key_exists('changes', $message));
         $changes = $this->safe_list($message, 'changes', array());
         $marketId = $this->safe_string_lower($message, 'symbol');
         $market = $this->safe_market($marketId);
@@ -458,15 +447,18 @@ class gemini extends \ccxt\async\gemini {
             $asksSnapshot = array();
             for ($i = 0; $i < count($changes); $i++) {
                 $delta = $changes[$i];
-                $bidAsk = array( $this->safe_number($delta, 1), $this->safe_number($delta, 2) );
+                $bidAsk = array($this->safe_number($delta, 1), $this->safe_number($delta, 2));
                 if ($this->safe_string($delta, 0) === 'buy') {
                     $bidsSnapshot[] = $bidAsk;
                 } else {
                     $asksSnapshot[] = $bidAsk;
                 }
             }
-            $snapshot = $this->parse_order_book(array( 'bids' => $bidsSnapshot, 'asks' => $asksSnapshot ), $symbol);
-            $orderbook->reset($snapshot);
+            $snapshot = $this->parse_order_book(array(
+                'bids' => $bidsSnapshot,
+                'asks' => $asksSnapshot,
+            ), $symbol);
+            ($orderbook)->reset($snapshot);
             $client->resolve($orderbook, $messageHash);
             return;
         }
@@ -497,29 +489,33 @@ class gemini extends \ccxt\async\gemini {
          *
          * @see https://docs.gemini.com/websocket-api/#multi-market-data
          *
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $orderbook = Async\await($this->helper_for_watch_multiple_construct('orderbook', $symbols, $params));
         return $orderbook->limit();
     }
 
     public function watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_bids_asks(...))($symbols, $params);
+    }
+
+    private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          *
          * @see https://docs.gemini.com/websocket-api/#multi-market-data
          *
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return $this->helper_for_watch_multiple_construct('bidsasks', $symbols, $params);
+        return Async\await($this->helper_for_watch_multiple_construct('bidsasks', $symbols, $params));
     }
 
-    public function handle_bids_asks_for_multidata(Client $client, array $rawBidAskChanges, ?int $timestamp, ?int $nonce) {
+    public function handle_bids_asks_for_multidata(Client $client, array $rawBidAskChanges, ?int $timestamp, ?int $nonce): void {
         //
         // {
         //     eventId: '1683002916916153',
@@ -554,7 +550,7 @@ class gemini extends \ccxt\async\gemini {
         // read-modify-write: the cached entry is copied out, updated, and stored back whole
         $currentBidAsk = array();
         if (is_array($this->bidsasks) && array_key_exists($symbol ?? '', $this->bidsasks)) {
-            $cachedBidAsk = $this->bidsasks[$symbol];
+            $cachedBidAsk = $this->safe_dict($this->bidsasks, $symbol, array());
             $currentBidAsk = $this->extend(array(), $cachedBidAsk);
         } else {
             $currentBidAsk = $this->extend($this->parse_ticker(array()));
@@ -588,7 +584,7 @@ class gemini extends \ccxt\async\gemini {
         $client->resolve($bidsAsksDict, $messageHash);
     }
 
-    public function helper_for_watch_multiple_construct(string $itemHashName, ?array $symbols = null, $params = array()) {
+    public function helper_for_watch_multiple_construct(string $itemHashName, ?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_helper_for_watch_multiple_construct(...))($itemHashName, $symbols, $params);
     }
 
@@ -601,7 +597,7 @@ class gemini extends \ccxt\async\gemini {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true, true);
         $firstMarket = $this->market($symbolsNormalized[0]);
-        if ((!$this->safe_bool($firstMarket, 'spot', false)) && (!$this->safe_bool($firstMarket, 'linear', false))) {
+        if ((!$firstMarket['spot']) && (!$firstMarket['linear'])) {
             throw new NotSupported($this->id . ' watchMultiple supports only spot or linear-swap symbols');
         }
         $messageHashes = array();
@@ -611,10 +607,11 @@ class gemini extends \ccxt\async\gemini {
             $messageHash = $itemHashName . ':' . $symbol;
             $messageHashes[] = $messageHash;
             $market = $this->market($symbol);
-            $marketIds[] = $market['id'];
+            $marketId = $this->safe_string($market, 'id', '');
+            $marketIds[] = $marketId;
         }
         $queryStr = implode(',', $marketIds);
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' helperForWatchMultipleConstruct() has no websocket url');
         }
@@ -629,7 +626,7 @@ class gemini extends \ccxt\async\gemini {
         return Async\await($this->watch_multiple($url, $messageHashes, null));
     }
 
-    public function handle_order_book_for_multidata(Client $client, array $rawOrderBookChanges, ?int $timestamp, ?int $nonce) {
+    public function handle_order_book_for_multidata(Client $client, array $rawOrderBookChanges, ?int $timestamp, ?int $nonce): void {
         //
         // rawOrderBookChanges
         //
@@ -676,7 +673,7 @@ class gemini extends \ccxt\async\gemini {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_l2_updates(Client $client, array $message) {
+    public function handle_l2_updates(Client $client, array $message): void {
         //
         //     {
         //         "type": "l2_updates",
@@ -724,17 +721,17 @@ class gemini extends \ccxt\async\gemini {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://docs.gemini.com/websocket-api/#order-events
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
-        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        $wsUrl = $this->urls['api']['ws'];
         if ($wsUrl === null) {
             throw new ExchangeError($this->id . ' watchOrders() has no websocket url');
         }
@@ -745,12 +742,12 @@ class gemini extends \ccxt\async\gemini {
         $authParams = array(
             'url' => $url,
         );
-        Async\await($this->authenticate($authParams));
+        $this->authenticate($authParams);
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
+        $symbolResolved = ($market !== null) ? $market['symbol'] : null;
         $messageHash = 'orders';
         $orders = Async\await($this->watch($url, $messageHash, null, $messageHash));
         $limitResolved = $limit;
@@ -788,7 +785,7 @@ class gemini extends \ccxt\async\gemini {
         return $message;
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     [
         //         {
@@ -819,7 +816,7 @@ class gemini extends \ccxt\async\gemini {
         }
         $orders = $this->orders;
         for ($i = 0; $i < count($message); $i++) {
-            $order = $this->parse_ws_order($this->safe_value($message, $i));
+            $order = $this->parse_ws_order($this->safe_dict($message, $i, array()));
             $orders->append($order);
         }
         $client->resolve($this->orders, $messageHash);
@@ -908,7 +905,7 @@ class gemini extends \ccxt\async\gemini {
         return $this->safe_string($types, $type, $type);
     }
 
-    public function handle_error(Client $client, array $message) {
+    public function handle_error(Client $client, array $message): void {
         //
         //     {
         //         "reason": "NoValidTradingPairs",
@@ -918,11 +915,11 @@ class gemini extends \ccxt\async\gemini {
         throw new ExchangeError($this->json($message));
     }
 
-    public function handle_list_message(Client $client, array $message) {
+    public function handle_list_message(Client $client, array $message): void {
         $this->handle_order($client, $message);
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         //  public
         //     {
@@ -973,8 +970,8 @@ class gemini extends \ccxt\async\gemini {
             $this->handle_ohlcv($client, $message);
             return;
         }
-        $method = $this->safe_value($methods, $type);
-        if ($method !== null) {
+        if (is_array($methods) && array_key_exists($type ?? '', $methods)) {
+            $method = $methods[$type];
             $method($client, $message);
         }
         // handle multimarketdata
@@ -990,10 +987,10 @@ class gemini extends \ccxt\async\gemini {
             $collectedEventsOfTrades = array();
             $eventsLength = count($events);
             for ($i = 0; $i < count($events); $i++) {
-                $event = $this->safe_value($events, $i);
+                $event = $this->safe_dict($events, $i, array());
                 $eventType = $this->safe_string($event, 'type');
                 $side = $this->safe_string($event, 'side');
-                $isOrderBook = ($eventType === 'change') && ($side !== null) && $this->in_array($side, array( 'ask', 'bid' ));
+                $isOrderBook = ($eventType === 'change') && ($side !== null) && in_array($side, array('ask', 'bid'), true);
                 $eventReason = $this->safe_string($event, 'reason');
                 $isBidAsk = ($eventReason === 'top-of-book') || ($isOrderBook && ($eventReason === 'initial') && $eventsLength === 2);
                 if ($isBidAsk) {
@@ -1019,7 +1016,7 @@ class gemini extends \ccxt\async\gemini {
         }
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): void {
         $url = $this->safe_string($params, 'url');
         if ($url === null) {
             return;
@@ -1028,15 +1025,15 @@ class gemini extends \ccxt\async\gemini {
             return;
         }
         $this->check_required_credentials();
-        $wsBaseUrl = $this->safe_string($this->urls['api'], 'ws', '');
-        $startIndex = count($wsBaseUrl);
+        $wsBaseUrl = $this->urls['api']['ws'];
+        $startIndex = strlen($wsBaseUrl) - 0;
         $urlParamsIndex = mb_strpos($url, '?');
-        $urlLength = count($url);
+        $urlLength = strlen($url) - 0;
         $endIndex = ($urlParamsIndex >= 0) ? $urlParamsIndex : $urlLength;
         $request = mb_substr($url, $startIndex, $endIndex - $startIndex);
         $payload = array(
             'request' => $request,
-            'nonce' => $this->incrementing_nonce(), // must be greater than the previously used nonce, shared with the REST counter
+            'nonce' => $this->incrementing_nonce(),
         );
         $b64 = base64_encode($this->json($payload));
         $signature = $this->hmac($this->encode($b64), $this->encode($this->secret), 'sha384', 'hex');
@@ -1050,15 +1047,17 @@ class gemini extends \ccxt\async\gemini {
         // this.options = this.extend (defaultOptions, this.options);
         $this->extend_exchange_options($defaultOptions);
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
-        $wsSubOptions = $this->safe_dict($wsOptions, 'options', array());
-        $originalHeaders = $this->safe_dict($wsSubOptions, 'headers', array());
         $headers = array(
             'X-GEMINI-APIKEY' => $this->apiKey,
             'X-GEMINI-PAYLOAD' => $b64,
             'X-GEMINI-SIGNATURE' => $signature,
         );
-        $this->options['ws']['options']['headers'] = $headers;
+        $this->options['ws'] = $this->extend($wsOptions, array(
+            'options' => $this->extend($this->safe_dict($wsOptions, 'options'), array(
+                'headers' => $headers,
+            )),
+        ));
         $this->client($url);
-        $this->options['ws']['options']['headers'] = $originalHeaders;
+        $this->options['ws'] = $wsOptions;
     }
 }

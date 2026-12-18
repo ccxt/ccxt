@@ -7,10 +7,10 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\InvalidOrder;
+use ccxt\BadRequest;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -57,17 +57,17 @@ class poloniex extends \ccxt\async\poloniex {
             'options' => array(
                 'createMarketBuyOrderRequiresPrice' => true,
                 'watchBalance' => array(
-                    'fetchBalanceSnapshot' => true, // or false
-                    'awaitBalanceSnapshot' => true, // whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot' => true,
+                    'awaitBalanceSnapshot' => true,
                 ),
                 'tradesLimit' => 1000,
                 'ordersLimit' => 1000,
                 'OHLCVLimit' => 1000,
                 'watchOrderBook' => array(
-                    'name' => 'book_lv2', // can also be 'book'
+                    'name' => 'book_lv2',
                 ),
-                'connectionsLimit' => 2000, // 2000 public, 2000 private, 4000 total, only for subscribe events, unsubscribe not restricted
-                'requestsLimit' => 500, // per second, only for subscribe events, unsubscribe not restricted
+                'connectionsLimit' => 2000,
+                'requestsLimit' => 500,
                 'timeframes' => array(
                     '1m' => 'candles_minute_1',
                     '5m' => 'candles_minute_5',
@@ -92,7 +92,7 @@ class poloniex extends \ccxt\async\poloniex {
         ));
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -107,23 +107,26 @@ class poloniex extends \ccxt\async\poloniex {
          */
         $this->check_required_credentials();
         $timestamp = $this->number_to_string($this->milliseconds());
-        $url = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $url = $this->urls['api']['ws']['private'];
         $messageHash = 'authenticated';
         $client = $this->client($url);
-        $future = $this->safe_value($client->subscriptions, $messageHash);
-        if ($future === null) {
+        $subscribed = (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions));
+        $future = $subscribed ? $client->subscriptions[$messageHash] : null;
+        if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+            $future = Async\await($client->future($messageHash));
+        } elseif (!$subscribed) {
             $accessPath = '/ws';
-            $requestString = 'GET\n' . $accessPath . '\nsignTimestamp=' . $timestamp;
+            $requestString = "GET\n" . $accessPath . "\nsignTimestamp=" . $timestamp;
             $signature = $this->hmac($this->encode($requestString), $this->encode($this->secret), 'sha256', 'base64');
             $request = array(
                 'event' => 'subscribe',
-                'channel' => array( 'auth' ),
+                'channel' => array('auth'),
                 'params' => array(
                     'key' => $this->apiKey,
                     'signTimestamp' => $timestamp,
                     'signature' => $signature,
-                    'signatureMethod' => 'HmacSHA256',  // optional
-                    'signatureVersion' => '2',          // optional
+                    'signatureMethod' => 'HmacSHA256',
+                    'signatureVersion' => '2',
                 ),
             );
             $message = $this->extend($request, $params);
@@ -153,7 +156,7 @@ class poloniex extends \ccxt\async\poloniex {
         return $future;
     }
 
-    public function subscribe(string $name, string $messageHash, bool $isPrivate, ?array $symbols = null, $params = array()) {
+    public function subscribe(string $name, string $messageHash, bool $isPrivate, ?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe(...))($name, $messageHash, $isPrivate, $symbols, $params);
     }
 
@@ -163,8 +166,8 @@ class poloniex extends \ccxt\async\poloniex {
          * Connects to a websocket channel
          * @param {string} $name name of the channel
          * @param {string} $messageHash unique identifier for the message
-         * @param {boolean} $isPrivate true for the authenticated $url, false for the public $url
-         * @param {string[]} [$symbols] CCXT market $symbols
+         * @param {boolean} $isPrivate true for the authenticated url, false for the public url
+         * @param {string[]} [$symbols] CCXT market symbols
          * @param {array} [$params] extra parameters specific to the poloniex api
          * @return {array} data from the websocket stream
          */
@@ -178,24 +181,18 @@ class poloniex extends \ccxt\async\poloniex {
         }
         $subscribe = array(
             'event' => 'subscribe',
-            'channel' => array(
-                $name,
-            ),
+            'channel' => array($name),
         );
-        $marketIds = array();
-        if ($this->is_empty($symbols)) {
-            $marketIds[] = 'all';
-        } else {
+        $marketIds = array('all');
+        if (!$this->is_empty($symbols)) {
             if ($symbols === null) {
                 throw new ArgumentsRequired($this->id . ' subscribe() symbols is required');
             }
             $marketIds = $this->market_ids($symbols);
         }
         $symbolsSuffix = ($symbols === null) ? '' : implode(',', $symbols);
-        $symbolsHash = null;
-        if ($this->is_empty($symbols)) {
-            $symbolsHash = $messageHash;
-        } else {
+        $symbolsHash = $messageHash;
+        if (!$this->is_empty($symbols)) {
             $symbolsHash = $messageHash . '::' . $symbolsSuffix;
         }
         if ($name !== 'balances') {
@@ -205,7 +202,7 @@ class poloniex extends \ccxt\async\poloniex {
         return Async\await($this->watch($url, $symbolsHash, $request, $symbolsHash));
     }
 
-    public function un_subscribe(string $name, array $symbols, array $messageHashes, $params = array()) {
+    public function un_subscribe(string $name, array $symbols, array $messageHashes, $params = array()): PromiseInterface {
         return Async\async(self::do_un_subscribe(...))($name, $symbols, $messageHashes, $params);
     }
 
@@ -214,7 +211,7 @@ class poloniex extends \ccxt\async\poloniex {
          * @ignore
          * unsubscribes from a public websocket channel
          * @param {string} $name name of the channel
-         * @param {string[]} $symbols CCXT market $symbols
+         * @param {string[]} $symbols CCXT market symbols
          * @param {string[]} $messageHashes unique identifiers resolved once the exchange acknowledges the unsubscribe
          * @param {array} [$params] extra parameters specific to the poloniex api
          * @return {array} true once the exchange acknowledges the unsubscribe
@@ -222,15 +219,13 @@ class poloniex extends \ccxt\async\poloniex {
         $url = $this->urls['api']['ws']['public'];
         $request = array(
             'event' => 'unsubscribe',
-            'channel' => array(
-                $name,
-            ),
+            'channel' => array($name),
             'symbols' => $this->market_ids($symbols),
         );
         return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes));
     }
 
-    public function trade_request(string $name, $params = array()) {
+    public function trade_request(string $name, $params = array()): PromiseInterface {
         return Async\async(self::do_trade_request(...))($name, $params);
     }
 
@@ -242,7 +237,7 @@ class poloniex extends \ccxt\async\poloniex {
          * @param {array} [$params] extra parameters specific to the poloniex api
          * @return {array} data from the websocket stream
          */
-        $url = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $url = $this->urls['api']['ws']['private'];
         $messageHash = $this->number_to_string($this->nonce());
         $subscribe = array(
             'id' => $messageHash,
@@ -258,32 +253,32 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
+         * @see https://api-docs.poloniex.com/spot/websocket/trade-request#create-order
          *
-         * @see https://api-docs.poloniex.com/spot/websocket/trade-$request#create-$order
-         *
-         * create a trade $order
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * create a trade order
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market $orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] GTC (default), IOC, FOK
-         * @param {string} [$params->clientOrderId] Maximum 64-character length.*
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
+         * @param {string} [$params.timeInForce] GTC (default), IOC, FOK
+         * @param {string} [$params.clientOrderId] Maximum 64-character length.*
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} [$params->amount] quote units for the $order
-         * @param {boolean} [$params->allowBorrow] allow $order to be placed by borrowing funds (Default => false)
-         * @param {string} [$params->stpMode] self-trade prevention, defaults to expire_taker, none => enable self-trade; expire_taker => taker $order will be canceled when self-trade happens
-         * @param {string} [$params->slippageTolerance] used to control the maximum slippage ratio, the value range is greater than 0 and less than 1
-         * @return {array} an {@link https://github.com/ccxt/ccxt/wiki/Manual#$order-structure $order structure}
+         * @param {string} [$params.amount] quote units for the order
+         * @param {boolean} [$params.allowBorrow] allow order to be placed by borrowing funds (Default: false)
+         * @param {string} [$params.stpMode] self-trade prevention, defaults to expire_taker, none: enable self-trade; expire_taker: taker order will be canceled when self-trade happens
+         * @param {string} [$params.slippageTolerance] used to control the maximum slippage ratio, the value range is greater than 0 and less than 1
+         * @return {array} an {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
         $market = $this->market($symbol);
+        $precisionSymbol = $market['symbol'];
         $uppercaseType = strtoupper($type);
         if ($side === null) {
             throw new ArgumentsRequired($this->id . ' createOrderWs() side is required');
@@ -321,7 +316,7 @@ class poloniex extends \ccxt\async\poloniex {
             }
             $request['amount'] = $quoteAmount;
         } else {
-            $request['quantity'] = $this->amount_to_precision($market['symbol'], $amount);
+            $request['quantity'] = $this->amount_to_precision($precisionSymbol, $amount);
             if ($price !== null) {
                 $request['price'] = $this->price_to_precision($symbol, $price);
             }
@@ -337,22 +332,21 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_cancel_order_ws(string $id, ?string $symbol = null, $params = array()) {
         /**
+         * @see https://api-docs.poloniex.com/spot/websocket/trade-request#cancel-multiple-orders
          *
-         * @see https://api-docs.poloniex.com/spot/websocket/trade-request#cancel-multiple-$orders
-         *
-         * cancel multiple $orders
-         * @param {string} $id $order $id
-         * @param {string} [$symbol] unified market $symbol
+         * cancel multiple orders
+         * @param {string} $id order id
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] client $order $id
-         * @return {array} an list of {@link https://github.com/ccxt/ccxt/wiki/Manual#$order-structure $order structures}
+         * @param {string} [$params.clientOrderId] client order id
+         * @return {array} an list of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structures}
          */
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         if ($clientOrderId !== null) {
             $clientOrderIds = $this->safe_list($params, 'clientOrderId', array());
-            $params['clientOrderIds'] = $this->array_concat($clientOrderIds, array( $clientOrderId ));
+            $params['clientOrderIds'] = array_merge($clientOrderIds, array($clientOrderId));
         }
-        $orders = Async\await($this->cancel_orders_ws(array( $id ), $symbol, $params));
+        $orders = Async\await($this->cancel_orders_ws(array($id), $symbol, $params));
         $order = $this->safe_dict($orders, 0);
         return $order;
     }
@@ -363,14 +357,13 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_cancel_orders_ws(array $ids, ?string $symbol = null, $params = array()) {
         /**
-         *
-         * @see https://api-docs.poloniex.com/spot/websocket/trade-$request#cancel-multiple-orders
+         * @see https://api-docs.poloniex.com/spot/websocket/trade-request#cancel-multiple-orders
          *
          * cancel multiple orders
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified market $symbol, default is null
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->clientOrderIds] client order $ids
+         * @param {string[]} [$params.clientOrderIds] client order ids
          * @return {array} an list of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structures}
          */
         if ($this->markets === null) {
@@ -389,11 +382,10 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_cancel_all_orders_ws(?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://api-docs.poloniex.com/spot/websocket/trade-request#cancel-all-orders
          *
          * cancel all open orders of a type. Only applicable to Option in Portfolio Margin mode, and MMP privilege is required.
-         * @param {string} $symbol unified market $symbol, only orders in the market of this $symbol are cancelled when $symbol is not null
+         * @param {string} $symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structures}
          */
@@ -404,7 +396,7 @@ class poloniex extends \ccxt\async\poloniex {
         return Async\await($this->trade_request('cancelAllOrders', $params));
     }
 
-    public function handle_order_request(Client $client, array $message) {
+    public function handle_order_request(Client $client, array $message): void {
         //
         //    {
         //        "id": "1234567",
@@ -437,7 +429,7 @@ class poloniex extends \ccxt\async\poloniex {
          *
          * @see https://api-docs.poloniex.com/spot/websocket/market-data#candlesticks
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -447,12 +439,12 @@ class poloniex extends \ccxt\async\poloniex {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $timeframes = $this->options['timeframes'];
         $channel = $this->safe_string($timeframes, $timeframe, $timeframe);
         if ($channel === null) {
             throw new BadRequest($this->id . ' watchOHLCV cannot take a timeframe of ' . $timeframe);
         }
-        $ohlcv = Async\await($this->subscribe($channel, $channel, false, array( $symbol ), $params));
+        $ohlcv = Async\await($this->subscribe($channel, $channel, false, array($symbol), $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $ohlcv->getLimit($symbol, $limit);
@@ -466,11 +458,11 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://api-docs.poloniex.com/spot/websocket/market-data#candlesticks
          *
-         * @param {string} $symbol unified $symbol of the $market to unwatch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to unwatch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
@@ -478,14 +470,14 @@ class poloniex extends \ccxt\async\poloniex {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $timeframes = $this->options['timeframes'];
         $channel = $this->safe_string($timeframes, $timeframe, $timeframe);
         if ($channel === null) {
             throw new BadRequest($this->id . ' unWatchOHLCV cannot take a timeframe of ' . $timeframe);
         }
         $market = $this->market($symbol);
         $messageHash = 'unsubscribe:' . $channel . '::' . $market['symbol'];
-        return Async\await($this->un_subscribe($channel, array( $market['symbol'] ), array( $messageHash ), $params));
+        return Async\await($this->un_subscribe($channel, array($market['symbol']), array($messageHash), $params));
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -498,16 +490,16 @@ class poloniex extends \ccxt\async\poloniex {
          *
          * @see https://api-docs.poloniex.com/spot/websocket/market-data#ticker
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $params));
-        return $this->safe_value($tickers, $symbolValue);
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $params));
+        return $this->safe_dict($tickers, $symbolValue);
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -522,7 +514,7 @@ class poloniex extends \ccxt\async\poloniex {
          *
          * @param {string[]} $symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -537,18 +529,22 @@ class poloniex extends \ccxt\async\poloniex {
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://api-docs.poloniex.com/spot/websocket/market-data#trades
          *
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return $this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params);
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -557,28 +553,26 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a list of $symbols
+         * get the list of most recent trades for a list of symbols
          *
-         * @see https://api-docs.poloniex.com/spot/websocket/market-data#$trades
+         * @see https://api-docs.poloniex.com/spot/websocket/market-data#trades
          *
-         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * @param {string[]} $symbols unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true, true);
         $name = 'trades';
-        $url = $this->safe_string($this->urls['api']['ws'], 'public', '');
+        $url = $this->urls['api']['ws']['public'];
         $marketIds = $this->market_ids($symbolsNormalized);
         $subscribe = array(
             'event' => 'subscribe',
-            'channel' => array(
-                $name,
-            ),
+            'channel' => array($name),
             'symbols' => $marketIds,
         );
         $request = $this->extend($subscribe, $params);
@@ -604,15 +598,15 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * unWatches the list of most recent trades for a particular $symbol
+         * unWatches the list of most recent trades for a particular symbol
          *
          * @see https://api-docs.poloniex.com/spot/websocket/market-data#trades
          *
-         * @param {string} $symbol unified $symbol of the market to unwatch trades for
+         * @param {string} $symbol unified symbol of the market to unwatch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -621,11 +615,11 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * unWatches the list of most recent trades for a list of $symbols
+         * unWatches the list of most recent trades for a list of symbols
          *
          * @see https://api-docs.poloniex.com/spot/websocket/market-data#trades
          *
-         * @param {string[]} $symbols unified $symbols of the markets to unwatch trades for
+         * @param {string[]} $symbols unified symbols of the markets to unwatch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} status of the unwatch request
          */
@@ -651,18 +645,18 @@ class poloniex extends \ccxt\async\poloniex {
          *
          * @see https://api-docs.poloniex.com/spot/websocket/market-data#book-level-2
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] not used by poloniex watchOrderBook
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $watchOrderBookOptions = $this->safe_dict($this->options, 'watchOrderBook');
+        $watchOrderBookOptions = $this->options['watchOrderBook'];
         $name = $this->safe_string($watchOrderBookOptions, 'name', 'book_lv2');
         list($nameOption, $paramsName) = $this->handle_option_string_and_params($params, 'watchOrderBook', 'name', $name);
-        $orderbook = Async\await($this->subscribe($nameOption, $nameOption, false, array( $symbol ), $paramsName));
+        $orderbook = Async\await($this->subscribe($nameOption, $nameOption, false, array($symbol), $paramsName));
         return $orderbook->limit();
     }
 
@@ -672,15 +666,15 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://api-docs.poloniex.com/spot/websocket/order
          *
-         * @param {string} $symbol unified market $symbol of the market $orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] not used by poloniex watchOrders
          * @param {int} [$limit] not used by poloniex watchOrders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -688,7 +682,7 @@ class poloniex extends \ccxt\async\poloniex {
         $name = 'orders';
         Async\await($this->authenticate());
         $symbolResolved = ($symbol === null) ? null : $this->symbol($symbol);
-        $symbols = ($symbolResolved === null) ? null : array( $symbolResolved );
+        $symbols = ($symbolResolved === null) ? null : array($symbolResolved);
         $orders = Async\await($this->subscribe($name, $name, true, $symbols, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -703,15 +697,15 @@ class poloniex extends \ccxt\async\poloniex {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user using orders stream
+         * watches information on multiple trades made by the user using orders stream
          *
          * @see https://api-docs.poloniex.com/spot/websocket/order
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] not used by poloniex watchMyTrades
          * @param {int} [$limit] not used by poloniex watchMyTrades
          * @param {array} [$params] extra parameters specific to the poloniex strean
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -720,7 +714,7 @@ class poloniex extends \ccxt\async\poloniex {
         $messageHash = 'myTrades';
         Async\await($this->authenticate());
         $symbolResolved = ($symbol === null) ? null : $this->symbol($symbol);
-        $symbols = ($symbolResolved === null) ? null : array( $symbolResolved );
+        $symbols = ($symbolResolved === null) ? null : array($symbolResolved);
         $trades = Async\await($this->subscribe($name, $messageHash, true, $symbols, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -740,7 +734,7 @@ class poloniex extends \ccxt\async\poloniex {
          * @see https://api-docs.poloniex.com/spot/websocket/balance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -751,10 +745,10 @@ class poloniex extends \ccxt\async\poloniex {
         // balance from a rest snapshot once per subscription - otherwise the
         // first resolves would only list the currencies that changed since
         // subscribing
-        $url = $this->safe_string($this->urls['api']['ws'], 'private', '');
+        $url = $this->urls['api']['ws']['private'];
         $client = $this->client($url);
         $this->set_balance_cache($client, $name);
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         $awaitBalanceSnapshot = $this->safe_bool($options, 'awaitBalanceSnapshot', true);
         if (($fetchBalanceSnapshot) && ($awaitBalanceSnapshot)) {
@@ -763,11 +757,11 @@ class poloniex extends \ccxt\async\poloniex {
         return Async\await($this->subscribe($name, $name, true, null, $params));
     }
 
-    public function set_balance_cache(Client $client, string $type) {
+    public function set_balance_cache(Client $client, string $type): void {
         if (is_array($client->subscriptions) && array_key_exists($type ?? '', $client->subscriptions)) {
             return;
         }
-        $options = $this->safe_dict($this->options, 'watchBalance');
+        $options = $this->options['watchBalance'];
         $fetchBalanceSnapshot = $this->safe_bool($options, 'fetchBalanceSnapshot', false);
         if ($fetchBalanceSnapshot) {
             $messageHash = $type . ':fetchBalanceSnapshot';
@@ -778,7 +772,7 @@ class poloniex extends \ccxt\async\poloniex {
         }
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, string $type) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type): PromiseInterface {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type);
     }
 
@@ -788,21 +782,27 @@ class poloniex extends \ccxt\async\poloniex {
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
-        $reserved = array( 'info', 'timestamp', 'datetime', 'free', 'used', 'total' );
-        $keys = is_array($response) ? array_keys($response) : array();
+        $hadInfo = (is_array($this->balance) && array_key_exists('info', $this->balance));
+        $reserved = array('timestamp', 'datetime', 'free', 'used', 'total');
+        $keys = (is_array($response) ? array_keys($response) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($this->in_array($key, $reserved)) {
+            if (in_array($key, $reserved, true)) {
                 continue;
             }
             if (!(is_array($this->balance) && array_key_exists($key ?? '', $this->balance))) {
                 $this->balance[$key] = $response[$key];
             }
         }
-        if (!(is_array($this->balance) && array_key_exists('info' ?? '', $this->balance))) {
-            $this->balance['info'] = $response['info'];
-            $this->balance['timestamp'] = $response['timestamp'];
-            $this->balance['datetime'] = $response['datetime'];
+        if (!$hadInfo) {
+            $snapshotTimestamp = $this->safe_integer($response, 'timestamp');
+            if ($snapshotTimestamp !== null) {
+                $this->balance['timestamp'] = $snapshotTimestamp;
+            }
+            $snapshotDatetime = $this->safe_string($response, 'datetime');
+            if ($snapshotDatetime !== null) {
+                $this->balance['datetime'] = $snapshotDatetime;
+            }
         }
         $this->balance = $this->safe_balance($this->balance);
         // don't remove the future from the .futures cache
@@ -861,24 +861,22 @@ class poloniex extends \ccxt\async\poloniex {
         //    }
         //
         $dataList = $this->safe_list($message, 'data');
-        $data = $this->safe_dict($dataList, 0);
+        $data = $this->safe_dict($dataList, 0, array());
         $channel = $this->safe_string($message, 'channel');
         $marketId = $this->safe_string($data, 'symbol');
         $symbol = $this->safe_symbol($marketId);
         $market = $this->safe_market($symbol);
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $timeframes = $this->options['timeframes'];
         $timeframe = $this->find_timeframe($channel, $timeframes);
         $parsed = $this->parse_ws_ohlcv($data, $market);
-        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = ($timeframe === null) ? null : $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-        if ($symbol !== null) {
-            if ($stored === null) {
+        if (($symbol !== null) && ($timeframe !== null)) {
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+            if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
                 $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                if ($symbol !== null && $timeframe !== null) {
-                    $this->ohlcvs[$symbol][$timeframe] = $stored;
-                }
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
             }
+            $stored = $this->ohlcvs[$symbol][$timeframe];
             $stored->append($parsed);
             if ($channel !== null) {
                 $messageHash = $channel . '::' . $symbol;
@@ -908,21 +906,21 @@ class poloniex extends \ccxt\async\poloniex {
         //
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
-            $item = $this->safe_dict($data, $i);
+            $item = $this->safe_dict($data, $i, array());
             $marketId = $this->safe_string($item, 'symbol');
             if ($marketId !== null) {
                 $trade = $this->parse_ws_trade($item);
-                $symbol = $this->safe_string($trade, 'symbol');
-                $type = 'trades';
-                $messageHash = $type . '::' . $this->safe_string($trade, 'symbol', '');
-                $tradesArray = ($symbol === null) ? null : $this->safe_value($this->trades, $symbol);
-                if ($tradesArray === null) {
-                    $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-                    $tradesArray = new ArrayCache($tradesLimit);
-                    if ($symbol !== null) {
-                        $this->trades[$symbol] = $tradesArray;
-                    }
+                $symbol = $trade['symbol'];
+                if ($symbol === null) {
+                    continue;
                 }
+                $type = 'trades';
+                $messageHash = $type . '::' . $symbol;
+                if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+                    $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
+                    $this->trades[$symbol] = new ArrayCache($tradesLimit);
+                }
+                $tradesArray = $this->trades[$symbol];
                 $tradesArray->append($trade);
                 $client->resolve($tradesArray, $messageHash);
             }
@@ -930,7 +928,7 @@ class poloniex extends \ccxt\async\poloniex {
         return $message;
     }
 
-    public function parse_ws_trade(mixed $trade, ?array $market = null): array {
+    public function parse_ws_trade(array $trade, ?array $market = null): array {
         //
         // handleTrade
         //
@@ -1006,12 +1004,11 @@ class poloniex extends \ccxt\async\poloniex {
             'PENDING_CANCEL' => 'open',
             'PARTIALLY_CANCELED' => 'open',
             'CANCELED' => 'canceled',
-            // FAILED
         );
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_ws_order_trade(array $trade, ?array $market = null) {
+    public function parse_ws_order_trade(array $trade, ?array $market = null): array {
         //
         //    {
         //        "symbol": "BTC_USDT",
@@ -1107,7 +1104,7 @@ class poloniex extends \ccxt\async\poloniex {
         $orders = $this->orders;
         $marketIds = array();
         for ($i = 0; $i < count($data); $i++) {
-            $order = $this->safe_dict($data, $i);
+            $order = $this->safe_dict($data, $i, array());
             $marketId = $this->safe_string($order, 'symbol');
             $eventType = $this->safe_string($order, 'eventType');
             if ($marketId !== null) {
@@ -1129,11 +1126,9 @@ class poloniex extends \ccxt\async\poloniex {
                         $marketIds[] = $marketId;
                         continue;
                     }
-                    if ($previousOrder['trades'] === null) {
-                        $previousOrder['trades'] = array();
-                    }
+                    $previousOrder['trades'] = $this->safe_list($previousOrder, 'trades', array());
                     $previousOrder['trades'][] = $trade;
-                    $previousOrder['lastTradeTimestamp'] = $trade['timestamp'];
+                    $previousOrder['lastTradeTimestamp'] = $this->safe_integer($trade, 'timestamp');
                     $totalCost = '0';
                     $totalAmount = '0';
                     $previousOrderTrades = $this->safe_list($previousOrder, 'trades', array());
@@ -1148,27 +1143,29 @@ class poloniex extends \ccxt\async\poloniex {
                         $previousOrder['average'] = $this->parse_number(Precise::string_div($totalCost, $totalAmount));
                     }
                     $previousOrder['cost'] = $this->parse_number($totalCost);
-                    if ($previousOrder['filled'] !== null) {
+                    $previousOrderFilledRaw = $this->safe_string($previousOrder, 'filled');
+                    if ($previousOrderFilledRaw !== null) {
                         $tradeAmount = $this->number_to_string($trade['amount']);
                         $previousOrderFilled = $this->number_to_string($previousOrder['filled']);
                         $previousOrderFilled = Precise::string_add($previousOrderFilled, $tradeAmount);
                         $previousOrder['filled'] = $previousOrderFilled;
-                        if ($previousOrder['amount'] !== null) {
+                        $previousOrderAmountRaw = $this->safe_string($previousOrder, 'amount');
+                        if ($previousOrderAmountRaw !== null) {
                             $previousOrderAmount = $this->number_to_string($previousOrder['amount']);
                             $previousOrder['remaining'] = $this->parse_number(Precise::string_sub($previousOrderAmount, $previousOrderFilled));
                         }
                     }
-                    if ($previousOrder['fee'] === null) {
-                        $previousOrder['fee'] = array(
-                            'rate' => null,
-                            'cost' => 0,
-                            'currency' => $this->safe_string($trade['fee'], 'currency'),
-                        );
-                    }
-                    if (($previousOrder['fee']['cost'] !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
-                        $stringOrderCost = $this->number_to_string($previousOrder['fee']['cost']);
+                    $previousOrder['fee'] = $this->safe_dict($previousOrder, 'fee', array(
+                        'rate' => null,
+                        'cost' => 0,
+                        'currency' => $this->safe_string($trade['fee'], 'currency'),
+                    ));
+                    if (($this->safe_string($previousOrder['fee'], 'cost') !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
+                        $stringOrderCost = $this->safe_string($previousOrder['fee'], 'cost');
                         $stringTradeCost = $this->number_to_string($this->safe_number($trade['fee'], 'cost'));
-                        $previousOrder['fee']['cost'] = Precise::string_add($stringOrderCost, $stringTradeCost);
+                        $previousOrder['fee'] = $this->extend($this->safe_dict($previousOrder, 'fee', array()), array(
+                            'cost' => Precise::string_add($stringOrderCost, $stringTradeCost),
+                        ));
                     }
                     $rawState = $this->safe_string($order, 'state');
                     $state = $this->parse_status($rawState);
@@ -1182,7 +1179,7 @@ class poloniex extends \ccxt\async\poloniex {
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->market($marketId);
-            $symbol = $this->safe_string($market, 'symbol', '');
+            $symbol = $market['symbol'];
             $messageHash = 'orders::' . $symbol;
             $client->resolve($orders, $messageHash);
         }
@@ -1190,7 +1187,7 @@ class poloniex extends \ccxt\async\poloniex {
         return $message;
     }
 
-    public function parse_ws_order(mixed $order, ?array $market = null) {
+    public function parse_ws_order(array $order, ?array $market = null): array {
         //
         //    {
         //        "symbol": "BTC_USDT",
@@ -1287,11 +1284,10 @@ class poloniex extends \ccxt\async\poloniex {
         $data = $this->safe_list($message, 'data', array());
         $newTickers = array();
         for ($i = 0; $i < count($data); $i++) {
-            $item = $data[$i];
-            $marketId = $this->safe_string($item, 'symbol');
+            $marketId = $this->safe_string($data[$i], 'symbol');
             if ($marketId !== null) {
-                $ticker = $this->parse_ticker($item);
-                $symbol = $this->safe_string($ticker, 'symbol');
+                $ticker = $this->parse_ticker($this->safe_dict($data, $i, array()));
+                $symbol = $ticker['symbol'];
                 if ($symbol !== null) {
                     $this->tickers[$symbol] = $ticker;
                 }
@@ -1315,7 +1311,7 @@ class poloniex extends \ccxt\async\poloniex {
         return $message;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // snapshot
         //
@@ -1377,24 +1373,25 @@ class poloniex extends \ccxt\async\poloniex {
             $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
             $limit = $this->safe_integer($subscription, 'limit');
             $timestamp = $this->safe_integer($item, 'ts');
-            $asks = $this->safe_list($item, 'asks');
-            $bids = $this->safe_list($item, 'bids');
+            $asks = $this->safe_list($item, 'asks', array());
+            $bids = $this->safe_list($item, 'bids', array());
             if ($snapshot || $update) {
-                $orderbook = $this->safe_value($this->orderbooks, $symbol);
-                if ($snapshot && ($orderbook === null)) {
-                    $orderbook = $this->order_book(array(), $limit);
-                    $this->orderbooks[$symbol] = $orderbook;
+                if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                    if (!$snapshot) {
+                        // a delta before the snapshot (or after the book was dropped) cannot be applied
+                        continue;
+                    }
+                    $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
                 }
-                if ($orderbook === null) {
-                    // a delta before the snapshot (or after the book was dropped) cannot be applied
-                    continue;
-                }
+                $orderbook = $this->orderbooks[$symbol];
                 if ($snapshot) {
                     // reset the existing orderbook in place instead of
                     // replacing it: a consumer awakened earlier keeps a
                     // reference to the old object and would be orphaned
                     // from later updates on a resync/reconnect otherwise
-                    $orderbook->reset(array());
+                    $orderbook->reset(array(
+                        'symbol' => $symbol,
+                    ));
                 }
                 if ($bids !== null) {
                     for ($j = 0; $j < count($bids); $j++) {
@@ -1414,15 +1411,15 @@ class poloniex extends \ccxt\async\poloniex {
                         $asksSide->store($price, $amount);
                     }
                 }
-                $orderbook['symbol'] = $symbol;
-                $orderbook['timestamp'] = $timestamp;
-                $orderbook['datetime'] = $this->iso8601($timestamp);
+                $book = $orderbook;
+                $book['timestamp'] = $timestamp;
+                $book['datetime'] = $this->iso8601($timestamp);
                 $client->resolve($orderbook, $messageHash);
             }
         }
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //    {
         //       "channel": "balances",
@@ -1474,7 +1471,7 @@ class poloniex extends \ccxt\async\poloniex {
         $client->resolve($this->balance, $messageHash);
     }
 
-    public function handle_my_trades(Client $client, array $parsedTrade) {
+    public function handle_my_trades(Client $client, array $parsedTrade): void {
         // emulated using the orders' stream
         $messageHash = 'myTrades';
         $symbol = $this->safe_string($parsedTrade, 'symbol', '');
@@ -1489,11 +1486,11 @@ class poloniex extends \ccxt\async\poloniex {
         $client->resolve($trades, $symbolMessageHash);
     }
 
-    public function handle_pong(Client $client) {
+    public function handle_pong(Client $client): void {
         $client->lastPong = $this->milliseconds();
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -1532,21 +1529,21 @@ class poloniex extends \ccxt\async\poloniex {
             'cancelAllOrders' => array($this, 'handle_order_request'),
             'auth' => array($this, 'handle_authenticate'),
         );
-        $method = $this->safe_value($methods, $type);
         if ($type === 'auth') {
             $this->handle_authenticate($client, $message);
         } elseif ($type === null) {
             $this->handle_order_request($client, $message);
-        } elseif ($method !== null) {
+        } elseif (is_array($methods) && array_key_exists($type ?? '', $methods)) {
             $data = $this->safe_list($message, 'data', array());
             $dataLength = count($data);
             if ($dataLength > 0) {
+                $method = $methods[$type];
                 $method($client, $message);
             }
         }
     }
 
-    public function handle_unsubscription(Client $client, array $message) {
+    public function handle_unsubscription(Client $client, array $message): void {
         //
         //    {
         //        "event": "unsubscribe",
@@ -1556,22 +1553,32 @@ class poloniex extends \ccxt\async\poloniex {
         //
         $channel = $this->safe_string($message, 'channel', '');
         $marketIds = $this->safe_list($message, 'symbols', array());
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
+        $timeframes = $this->options['timeframes'];
         $timeframe = $this->find_timeframe($channel, $timeframes);
         for ($i = 0; $i < count($marketIds); $i++) {
             $symbol = $this->safe_symbol($this->safe_string($marketIds, $i));
             $subMessageHash = $channel . '::' . $symbol;
             if ($channel === 'trades') {
-                $this->clean_cache(array( 'topic' => 'trades', 'symbols' => array( $symbol ) ));
-                $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
+                $this->clean_cache(array(
+                    'topic' => 'trades',
+                    'symbols' => array($symbol),
+                ));
+                $unsubHash = 'unsubscribe:' . $subMessageHash;
+                $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
             } elseif ($timeframe !== null) {
-                $this->clean_cache(array( 'topic' => 'ohlcv', 'symbolsAndTimeframes' => array( array( $symbol, $timeframe ) ) ));
-                $this->clean_unsubscription($client, $subMessageHash, 'unsubscribe:' . $subMessageHash);
+                $this->clean_cache(array(
+                    'topic' => 'ohlcv',
+                    'symbolsAndTimeframes' => array(
+                        array($symbol, $timeframe),
+                    ),
+                ));
+                $unsubHash = 'unsubscribe:' . $subMessageHash;
+                $this->clean_unsubscription($client, $subMessageHash, $unsubHash);
             }
         }
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        message: 'Invalid channel value ["ordersss"]',

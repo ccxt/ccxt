@@ -93,11 +93,15 @@ class poloniex extends poloniex$1["default"] {
     async authenticate(params = {}) {
         this.checkRequiredCredentials();
         const timestamp = this.numberToString(this.milliseconds());
-        const url = this.safeString(this.urls['api']['ws'], 'private', '');
+        const url = this.urls['api']['ws']['private'];
         const messageHash = 'authenticated';
         const client = this.client(url);
-        let future = this.safeValue(client.subscriptions, messageHash);
-        if (future === undefined) {
+        const subscribed = (messageHash in client.subscriptions);
+        let future = subscribed ? client.subscriptions[messageHash] : undefined;
+        if (messageHash in client.futures) {
+            future = await client.future(messageHash);
+        }
+        else if (!subscribed) {
             const accessPath = '/ws';
             const requestString = 'GET\n' + accessPath + '\nsignTimestamp=' + timestamp;
             const signature = this.hmac(this.encode(requestString), this.encode(this.secret), sha2_js.sha256, 'base64');
@@ -164,22 +168,16 @@ class poloniex extends poloniex$1["default"] {
                 name,
             ],
         };
-        let marketIds = [];
-        if (this.isEmpty(symbols)) {
-            marketIds.push('all');
-        }
-        else {
+        let marketIds = ['all'];
+        if (!this.isEmpty(symbols)) {
             if (symbols === undefined) {
                 throw new errors.ArgumentsRequired(this.id + ' subscribe() symbols is required');
             }
             marketIds = this.marketIds(symbols);
         }
         const symbolsSuffix = (symbols === undefined) ? '' : symbols.join(',');
-        let symbolsHash = undefined;
-        if (this.isEmpty(symbols)) {
-            symbolsHash = messageHash;
-        }
-        else {
+        let symbolsHash = messageHash;
+        if (!this.isEmpty(symbols)) {
             symbolsHash = messageHash + '::' + symbolsSuffix;
         }
         if (name !== 'balances') {
@@ -218,7 +216,7 @@ class poloniex extends poloniex$1["default"] {
      * @returns {object} data from the websocket stream
      */
     async tradeRequest(name, params = {}) {
-        const url = this.safeString(this.urls['api']['ws'], 'private', '');
+        const url = this.urls['api']['ws']['private'];
         const messageHash = this.numberToString(this.nonce());
         const subscribe = {
             'id': messageHash,
@@ -255,6 +253,7 @@ class poloniex extends poloniex$1["default"] {
         }
         await this.authenticate();
         const market = this.market(symbol);
+        const precisionSymbol = market['symbol'];
         let uppercaseType = type.toUpperCase();
         if (side === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' createOrderWs() side is required');
@@ -296,7 +295,7 @@ class poloniex extends poloniex$1["default"] {
             request['amount'] = quoteAmount;
         }
         else {
-            request['quantity'] = this.amountToPrecision(market['symbol'], amount);
+            request['quantity'] = this.amountToPrecision(precisionSymbol, amount);
             if (price !== undefined) {
                 request['price'] = this.priceToPrecision(symbol, price);
             }
@@ -401,7 +400,7 @@ class poloniex extends poloniex$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
+        const timeframes = this.options['timeframes'];
         const channel = this.safeString(timeframes, timeframe, timeframe);
         if (channel === undefined) {
             throw new errors.BadRequest(this.id + ' watchOHLCV cannot take a timeframe of ' + timeframe);
@@ -427,7 +426,7 @@ class poloniex extends poloniex$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
+        const timeframes = this.options['timeframes'];
         const channel = this.safeString(timeframes, timeframe, timeframe);
         if (channel === undefined) {
             throw new errors.BadRequest(this.id + ' unWatchOHLCV cannot take a timeframe of ' + timeframe);
@@ -451,7 +450,7 @@ class poloniex extends poloniex$1["default"] {
         }
         const symbolValue = this.symbol(symbol);
         const tickers = await this.watchTickers([symbolValue], params);
-        return this.safeValue(tickers, symbolValue);
+        return this.safeDict(tickers, symbolValue);
     }
     /**
      * @method
@@ -485,8 +484,8 @@ class poloniex extends poloniex$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -505,7 +504,7 @@ class poloniex extends poloniex$1["default"] {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, true);
         const name = 'trades';
-        const url = this.safeString(this.urls['api']['ws'], 'public', '');
+        const url = this.urls['api']['ws']['public'];
         const marketIds = this.marketIds(symbolsNormalized);
         const subscribe = {
             'event': 'subscribe',
@@ -577,7 +576,7 @@ class poloniex extends poloniex$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const watchOrderBookOptions = this.safeDict(this.options, 'watchOrderBook');
+        const watchOrderBookOptions = this.options['watchOrderBook'];
         const name = this.safeString(watchOrderBookOptions, 'name', 'book_lv2');
         const [nameOption, paramsName] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'name', name);
         const orderbook = await this.subscribe(nameOption, nameOption, false, [symbol], paramsName);
@@ -654,10 +653,10 @@ class poloniex extends poloniex$1["default"] {
         // balance from a rest snapshot once per subscription - otherwise the
         // first resolves would only list the currencies that changed since
         // subscribing
-        const url = this.safeString(this.urls['api']['ws'], 'private', '');
+        const url = this.urls['api']['ws']['private'];
         const client = this.client(url);
         this.setBalanceCache(client, name);
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool(options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -669,7 +668,7 @@ class poloniex extends poloniex$1["default"] {
         if (type in client.subscriptions) {
             return;
         }
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -685,7 +684,8 @@ class poloniex extends poloniex$1["default"] {
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
         // aggregates are rebuilt from the merged currencies by safeBalance
-        const reserved = ['info', 'timestamp', 'datetime', 'free', 'used', 'total'];
+        const hadInfo = ('info' in this.balance);
+        const reserved = ['timestamp', 'datetime', 'free', 'used', 'total'];
         const keys = Object.keys(response);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -696,10 +696,15 @@ class poloniex extends poloniex$1["default"] {
                 this.balance[key] = response[key];
             }
         }
-        if (!('info' in this.balance)) {
-            this.balance['info'] = response['info'];
-            this.balance['timestamp'] = response['timestamp'];
-            this.balance['datetime'] = response['datetime'];
+        if (!hadInfo) {
+            const snapshotTimestamp = this.safeInteger(response, 'timestamp');
+            if (snapshotTimestamp !== undefined) {
+                this.balance['timestamp'] = snapshotTimestamp;
+            }
+            const snapshotDatetime = this.safeString(response, 'datetime');
+            if (snapshotDatetime !== undefined) {
+                this.balance['datetime'] = snapshotDatetime;
+            }
         }
         this.balance = this.safeBalance(this.balance);
         // don't remove the future from the .futures cache
@@ -756,24 +761,22 @@ class poloniex extends poloniex$1["default"] {
         //    }
         //
         const dataList = this.safeList(message, 'data');
-        const data = this.safeDict(dataList, 0);
+        const data = this.safeDict(dataList, 0, {});
         const channel = this.safeString(message, 'channel');
         const marketId = this.safeString(data, 'symbol');
         const symbol = this.safeSymbol(marketId);
         const market = this.safeMarket(symbol);
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
+        const timeframes = this.options['timeframes'];
         const timeframe = this.findTimeframe(channel, timeframes);
         const parsed = this.parseWsOHLCV(data, market);
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = (timeframe === undefined) ? undefined : this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (symbol !== undefined) {
-            if (stored === undefined) {
+        if ((symbol !== undefined) && (timeframe !== undefined)) {
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
                 const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                stored = new Cache.ArrayCacheByTimestamp(limit);
-                if (symbol !== undefined && timeframe !== undefined) {
-                    this.ohlcvs[symbol][timeframe] = stored;
-                }
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
             }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append(parsed);
             if (channel !== undefined) {
                 const messageHash = channel + '::' + symbol;
@@ -802,21 +805,21 @@ class poloniex extends poloniex$1["default"] {
         //
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const item = this.safeDict(data, i);
+            const item = this.safeDict(data, i, {});
             const marketId = this.safeString(item, 'symbol');
             if (marketId !== undefined) {
                 const trade = this.parseWsTrade(item);
-                const symbol = this.safeString(trade, 'symbol');
-                const type = 'trades';
-                const messageHash = type + '::' + this.safeString(trade, 'symbol', '');
-                let tradesArray = (symbol === undefined) ? undefined : this.safeValue(this.trades, symbol);
-                if (tradesArray === undefined) {
-                    const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
-                    tradesArray = new Cache.ArrayCache(tradesLimit);
-                    if (symbol !== undefined) {
-                        this.trades[symbol] = tradesArray;
-                    }
+                const symbol = trade['symbol'];
+                if (symbol === undefined) {
+                    continue;
                 }
+                const type = 'trades';
+                const messageHash = type + '::' + symbol;
+                if (!(symbol in this.trades)) {
+                    const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
+                    this.trades[symbol] = new Cache.ArrayCache(tradesLimit);
+                }
+                const tradesArray = this.trades[symbol];
                 tradesArray.append(trade);
                 client.resolve(tradesArray, messageHash);
             }
@@ -997,7 +1000,7 @@ class poloniex extends poloniex$1["default"] {
         const orders = this.orders;
         const marketIds = [];
         for (let i = 0; i < data.length; i++) {
-            const order = this.safeDict(data, i);
+            const order = this.safeDict(data, i, {});
             const marketId = this.safeString(order, 'symbol');
             const eventType = this.safeString(order, 'eventType');
             if (marketId !== undefined) {
@@ -1020,11 +1023,9 @@ class poloniex extends poloniex$1["default"] {
                         marketIds.push(marketId);
                         continue;
                     }
-                    if (previousOrder['trades'] === undefined) {
-                        previousOrder['trades'] = [];
-                    }
+                    previousOrder['trades'] = this.safeList(previousOrder, 'trades', []);
                     previousOrder['trades'].push(trade);
-                    previousOrder['lastTradeTimestamp'] = trade['timestamp'];
+                    previousOrder['lastTradeTimestamp'] = this.safeInteger(trade, 'timestamp');
                     let totalCost = '0';
                     let totalAmount = '0';
                     const previousOrderTrades = this.safeList(previousOrder, 'trades', []);
@@ -1039,27 +1040,29 @@ class poloniex extends poloniex$1["default"] {
                         previousOrder['average'] = this.parseNumber(Precise["default"].stringDiv(totalCost, totalAmount));
                     }
                     previousOrder['cost'] = this.parseNumber(totalCost);
-                    if (previousOrder['filled'] !== undefined) {
+                    const previousOrderFilledRaw = this.safeString(previousOrder, 'filled');
+                    if (previousOrderFilledRaw !== undefined) {
                         const tradeAmount = this.numberToString(trade['amount']);
                         let previousOrderFilled = this.numberToString(previousOrder['filled']);
                         previousOrderFilled = Precise["default"].stringAdd(previousOrderFilled, tradeAmount);
                         previousOrder['filled'] = previousOrderFilled;
-                        if (previousOrder['amount'] !== undefined) {
+                        const previousOrderAmountRaw = this.safeString(previousOrder, 'amount');
+                        if (previousOrderAmountRaw !== undefined) {
                             const previousOrderAmount = this.numberToString(previousOrder['amount']);
                             previousOrder['remaining'] = this.parseNumber(Precise["default"].stringSub(previousOrderAmount, previousOrderFilled));
                         }
                     }
-                    if (previousOrder['fee'] === undefined) {
-                        previousOrder['fee'] = {
-                            'rate': undefined,
-                            'cost': 0,
-                            'currency': this.safeString(trade['fee'], 'currency'),
-                        };
-                    }
-                    if ((previousOrder['fee']['cost'] !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
-                        const stringOrderCost = this.numberToString(previousOrder['fee']['cost']);
+                    previousOrder['fee'] = this.safeDict(previousOrder, 'fee', {
+                        'rate': undefined,
+                        'cost': 0,
+                        'currency': this.safeString(trade['fee'], 'currency'),
+                    });
+                    if ((this.safeString(previousOrder['fee'], 'cost') !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
+                        const stringOrderCost = this.safeString(previousOrder['fee'], 'cost');
                         const stringTradeCost = this.numberToString(this.safeNumber(trade['fee'], 'cost'));
-                        previousOrder['fee']['cost'] = Precise["default"].stringAdd(stringOrderCost, stringTradeCost);
+                        previousOrder['fee'] = this.extend(this.safeDict(previousOrder, 'fee', {}), {
+                            'cost': Precise["default"].stringAdd(stringOrderCost, stringTradeCost),
+                        });
                     }
                     const rawState = this.safeString(order, 'state');
                     const state = this.parseStatus(rawState);
@@ -1073,7 +1076,7 @@ class poloniex extends poloniex$1["default"] {
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.market(marketId);
-            const symbol = this.safeString(market, 'symbol', '');
+            const symbol = market['symbol'];
             const messageHash = 'orders::' + symbol;
             client.resolve(orders, messageHash);
         }
@@ -1176,11 +1179,10 @@ class poloniex extends poloniex$1["default"] {
         const data = this.safeList(message, 'data', []);
         const newTickers = {};
         for (let i = 0; i < data.length; i++) {
-            const item = data[i];
-            const marketId = this.safeString(item, 'symbol');
+            const marketId = this.safeString(data[i], 'symbol');
             if (marketId !== undefined) {
-                const ticker = this.parseTicker(item);
-                const symbol = this.safeString(ticker, 'symbol');
+                const ticker = this.parseTicker(this.safeDict(data, i, {}));
+                const symbol = ticker['symbol'];
                 if (symbol !== undefined) {
                     this.tickers[symbol] = ticker;
                 }
@@ -1265,24 +1267,23 @@ class poloniex extends poloniex$1["default"] {
             const subscription = this.safeDict(client.subscriptions, messageHash, {});
             const limit = this.safeInteger(subscription, 'limit');
             const timestamp = this.safeInteger(item, 'ts');
-            const asks = this.safeList(item, 'asks');
-            const bids = this.safeList(item, 'bids');
+            const asks = this.safeList(item, 'asks', []);
+            const bids = this.safeList(item, 'bids', []);
             if (snapshot || update) {
-                let orderbook = this.safeValue(this.orderbooks, symbol);
-                if (snapshot && (orderbook === undefined)) {
-                    orderbook = this.orderBook({}, limit);
-                    this.orderbooks[symbol] = orderbook;
+                if (!(symbol in this.orderbooks)) {
+                    if (!snapshot) {
+                        // a delta before the snapshot (or after the book was dropped) cannot be applied
+                        continue;
+                    }
+                    this.orderbooks[symbol] = this.orderBook({}, limit);
                 }
-                if (orderbook === undefined) {
-                    // a delta before the snapshot (or after the book was dropped) cannot be applied
-                    continue;
-                }
+                const orderbook = this.orderbooks[symbol];
                 if (snapshot) {
                     // reset the existing orderbook in place instead of
                     // replacing it: a consumer awakened earlier keeps a
                     // reference to the old object and would be orphaned
                     // from later updates on a resync/reconnect otherwise
-                    orderbook.reset({});
+                    orderbook.reset({ 'symbol': symbol });
                 }
                 if (bids !== undefined) {
                     for (let j = 0; j < bids.length; j++) {
@@ -1302,9 +1303,9 @@ class poloniex extends poloniex$1["default"] {
                         asksSide.store(price, amount);
                     }
                 }
-                orderbook['symbol'] = symbol;
-                orderbook['timestamp'] = timestamp;
-                orderbook['datetime'] = this.iso8601(timestamp);
+                const book = orderbook;
+                book['timestamp'] = timestamp;
+                book['datetime'] = this.iso8601(timestamp);
                 client.resolve(orderbook, messageHash);
             }
         }
@@ -1416,17 +1417,17 @@ class poloniex extends poloniex$1["default"] {
             'cancelAllOrders': this.handleOrderRequest,
             'auth': this.handleAuthenticate,
         };
-        const method = this.safeValue(methods, type);
         if (type === 'auth') {
             this.handleAuthenticate(client, message);
         }
         else if (type === undefined) {
             this.handleOrderRequest(client, message);
         }
-        else if (method !== undefined) {
+        else if (type in methods) {
             const data = this.safeList(message, 'data', []);
             const dataLength = data.length;
             if (dataLength > 0) {
+                const method = methods[type];
                 method.call(this, client, message);
             }
         }
@@ -1441,18 +1442,20 @@ class poloniex extends poloniex$1["default"] {
         //
         const channel = this.safeString(message, 'channel', '');
         const marketIds = this.safeList(message, 'symbols', []);
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
+        const timeframes = this.options['timeframes'];
         const timeframe = this.findTimeframe(channel, timeframes);
         for (let i = 0; i < marketIds.length; i++) {
             const symbol = this.safeSymbol(this.safeString(marketIds, i));
             const subMessageHash = channel + '::' + symbol;
             if (channel === 'trades') {
                 this.cleanCache({ 'topic': 'trades', 'symbols': [symbol] });
-                this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+                const unsubHash = 'unsubscribe:' + subMessageHash;
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             }
             else if (timeframe !== undefined) {
                 this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
-                this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+                const unsubHash = 'unsubscribe:' + subMessageHash;
+                this.cleanUnsubscription(client, subMessageHash, unsubHash);
             }
         }
     }

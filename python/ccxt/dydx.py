@@ -6,12 +6,12 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.dydx import ImplicitAPI
 import math
-from ccxt.base.types import Account, Balances, Currency, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Trade, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Account, Balances, Bool, Currency, FundingRateHistory, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Trade, Transaction, TransferEntry
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
@@ -144,90 +144,206 @@ class dydx(Exchange, ImplicitAPI):
                     'nodeRest': 'https://test-dydx-rest.kingnodes.com',
                 },
                 'www': 'https://www.dydx.xyz',
-                'doc': [
-                    'https://docs.dydx.xyz',
-                ],
-                'fees': [
-                    'https://docs.dydx.exchange/introduction-trading_fees',
-                ],
+                'doc': ['https://docs.dydx.xyz'],
+                'fees': ['https://docs.dydx.exchange/introduction-trading_fees'],
                 'referral': 'https://dydx.trade?ref=ccxt',
             },
             'api': {
                 'indexer': {
                     'get': {
-                        'addresses/{address}': {'cost': 1},
-                        'addresses/{address}/parentSubaccountNumber/{number}': {'cost': 1},
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}': {'cost': 1},
-                        'assetPositions': {'cost': 1},
-                        'assetPositions/parentSubaccountNumber': {'cost': 1},
-                        'candles/perpetualMarkets/{market}': {'cost': 1},
-                        'compliance/screen/{address}': {'cost': 1},
-                        'fills': {'cost': 1},
-                        'fills/parentSubaccountNumber': {'cost': 1},
-                        'fundingPayments': {'cost': 1},
-                        'fundingPayments/parentSubaccount': {'cost': 1},
-                        'height': {'cost': 0.1},
-                        'historical-pnl': {'cost': 1},
-                        'historical-pnl/parentSubaccountNumber': {'cost': 1},
-                        'historicalBlockTradingRewards/{address}': {'cost': 1},
-                        'historicalFunding/{market}': {'cost': 1},
-                        'historicalTradingRewardAggregations/{address}': {'cost': 1},
-                        'orderbooks/perpetualMarket/{market}': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'orders/parentSubaccountNumber': {'cost': 1},
-                        'orders/{orderId}': {'cost': 1},
-                        'perpetualMarkets': {'cost': 1},
-                        'perpetualPositions': {'cost': 1},
-                        'perpetualPositions/parentSubaccountNumber': {'cost': 1},
-                        'screen': {'cost': 1},
-                        'sparklines': {'cost': 1},
-                        'time': {'cost': 1},
-                        'trades/perpetualMarket/{market}': {'cost': 1},
-                        'transfers': {'cost': 1},
-                        'transfers/between': {'cost': 1},
-                        'transfers/parentSubaccountNumber': {'cost': 1},
-                        'vault/v1/megavault/historicalPnl': {'cost': 1},
-                        'vault/v1/megavault/positions': {'cost': 1},
-                        'vault/v1/vaults/historicalPnl': {'cost': 1},
+                        'addresses/{address}': {
+                            'cost': 1,
+                        },
+                        'addresses/{address}/parentSubaccountNumber/{number}': {
+                            'cost': 1,
+                        },
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}': {
+                            'cost': 1,
+                        },
+                        'assetPositions': {
+                            'cost': 1,
+                        },
+                        'assetPositions/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
+                        'candles/perpetualMarkets/{market}': {
+                            'cost': 1,
+                        },
+                        'compliance/screen/{address}': {
+                            'cost': 1,
+                        },
+                        'fills': {
+                            'cost': 1,
+                        },
+                        'fills/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
+                        'fundingPayments': {
+                            'cost': 1,
+                        },
+                        'fundingPayments/parentSubaccount': {
+                            'cost': 1,
+                        },
+                        'height': {
+                            'cost': 0.1,
+                        },
+                        'historical-pnl': {
+                            'cost': 1,
+                        },
+                        'historical-pnl/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
+                        'historicalBlockTradingRewards/{address}': {
+                            'cost': 1,
+                        },
+                        'historicalFunding/{market}': {
+                            'cost': 1,
+                        },
+                        'historicalTradingRewardAggregations/{address}': {
+                            'cost': 1,
+                        },
+                        'orderbooks/perpetualMarket/{market}': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'orders/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
+                        'orders/{orderId}': {
+                            'cost': 1,
+                        },
+                        'perpetualMarkets': {
+                            'cost': 1,
+                        },
+                        'perpetualPositions': {
+                            'cost': 1,
+                        },
+                        'perpetualPositions/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
+                        'screen': {
+                            'cost': 1,
+                        },
+                        'sparklines': {
+                            'cost': 1,
+                        },
+                        'time': {
+                            'cost': 1,
+                        },
+                        'trades/perpetualMarket/{market}': {
+                            'cost': 1,
+                        },
+                        'transfers': {
+                            'cost': 1,
+                        },
+                        'transfers/between': {
+                            'cost': 1,
+                        },
+                        'transfers/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
+                        'vault/v1/megavault/historicalPnl': {
+                            'cost': 1,
+                        },
+                        'vault/v1/megavault/positions': {
+                            'cost': 1,
+                        },
+                        'vault/v1/vaults/historicalPnl': {
+                            'cost': 1,
+                        },
                         #
-                        'perpetualMarketSparklines': {'cost': 1},
-                        'perpetualMarkets/{ticker}': {'cost': 1},
-                        'perpetualMarkets/{ticker}/orderbook': {'cost': 1},
-                        'trades/perpetualMarket/{ticker}': {'cost': 1},
-                        'historicalFunding/{ticker}': {'cost': 1},
-                        'candles/{ticker}/{resolution}': {'cost': 1},
-                        'addresses/{address}/subaccounts': {'cost': 1},
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}/assetPositions': {'cost': 1},
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}/perpetualPositions': {'cost': 1},
-                        'addresses/{address}/subaccountNumber/{subaccountNumber}/orders': {'cost': 1},
-                        'fills/parentSubaccount': {'cost': 1},
-                        'historical-pnl/parentSubaccount': {'cost': 1},
-                        'pnl': {'cost': 1},
-                        'pnl/parentSubaccountNumber': {'cost': 1},
-                        'tradeHistory': {'cost': 1},
-                        'tradeHistory/parentSubaccountNumber': {'cost': 1},
+                        'perpetualMarketSparklines': {
+                            'cost': 1,
+                        },
+                        'perpetualMarkets/{ticker}': {
+                            'cost': 1,
+                        },
+                        'perpetualMarkets/{ticker}/orderbook': {
+                            'cost': 1,
+                        },
+                        'trades/perpetualMarket/{ticker}': {
+                            'cost': 1,
+                        },
+                        'historicalFunding/{ticker}': {
+                            'cost': 1,
+                        },
+                        'candles/{ticker}/{resolution}': {
+                            'cost': 1,
+                        },
+                        'addresses/{address}/subaccounts': {
+                            'cost': 1,
+                        },
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}/assetPositions': {
+                            'cost': 1,
+                        },
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}/perpetualPositions': {
+                            'cost': 1,
+                        },
+                        'addresses/{address}/subaccountNumber/{subaccountNumber}/orders': {
+                            'cost': 1,
+                        },
+                        'fills/parentSubaccount': {
+                            'cost': 1,
+                        },
+                        'historical-pnl/parentSubaccount': {
+                            'cost': 1,
+                        },
+                        'pnl': {
+                            'cost': 1,
+                        },
+                        'pnl/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
+                        'tradeHistory': {
+                            'cost': 1,
+                        },
+                        'tradeHistory/parentSubaccountNumber': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'turnkey/signin': {'cost': 1},
-                        'turnkey/uploadAddress': {'cost': 1},
+                        'turnkey/signin': {
+                            'cost': 1,
+                        },
+                        'turnkey/uploadAddress': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'nodeRpc': {
                     'get': {
-                        'abci_info': {'cost': 1},
-                        'block': {'cost': 1},
-                        'broadcast_tx_async': {'cost': 1},
-                        'broadcast_tx_sync': {'cost': 1},
-                        'tx': {'cost': 1},
+                        'abci_info': {
+                            'cost': 1,
+                        },
+                        'block': {
+                            'cost': 1,
+                        },
+                        'broadcast_tx_async': {
+                            'cost': 1,
+                        },
+                        'broadcast_tx_sync': {
+                            'cost': 1,
+                        },
+                        'tx': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'nodeRest': {
                     'get': {
-                        'cosmos/auth/v1beta1/account_info/{dydxAddress}': {'cost': 1},
+                        'cosmos/auth/v1beta1/account_info/{dydxAddress}': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'cosmos/tx/v1beta1/encode': {'cost': 1},
-                        'cosmos/tx/v1beta1/simulate': {'cost': 1},
+                        'cosmos/tx/v1beta1/encode': {
+                            'cost': 1,
+                        },
+                        'cosmos/tx/v1beta1/simulate': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -245,7 +361,7 @@ class dydx(Exchange, ImplicitAPI):
                 'privateKey': False,
             },
             'options': {
-                'privateKey': None,  # specify a hex-encoded secp256k1 private key
+                'privateKey': None,
                 'chainName': 'dydx-mainnet-1',
                 'chainId': 1,
                 'sandboxMode': False,
@@ -273,8 +389,8 @@ class dydx(Exchange, ImplicitAPI):
                             'index': False,
                         },
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo by triggerPrice
-                        'takeProfitPrice': False,  # todo by triggerPrice
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -357,107 +473,107 @@ class dydx(Exchange, ImplicitAPI):
                     # error collision for clob and sending modules from 2 - 8
                     # https://github.com/dydxprotocol/v4-chain/blob/5f9f6c9b95cc87d732e23de764909703b81a6e8b/protocol/x/clob/types/errors.go#L320
                     # https://github.com/dydxprotocol/v4-chain/blob/5f9f6c9b95cc87d732e23de764909703b81a6e8b/protocol/x/sending/types/errors.go
-                    '9': InvalidOrder,  # A cancel already exists in the memclob for this order with a greater than or equal GoodTilBlock
-                    '10': InvalidOrder,  # The next block height is greater than the GoodTilBlock of the message
-                    '11': InvalidOrder,  # The GoodTilBlock of the message is further than ShortBlockWindow blocks into the future
-                    '12': InvalidOrder,  # MsgPlaceOrder is invalid
-                    '13': InvalidOrder,  # MsgProposedMatchOrders is invalid
-                    '14': InvalidOrder,  # State filled amount cannot be unchanged
-                    '15': InvalidOrder,  # State filled amount cannot decrease
-                    '16': InvalidOrder,  # Cannot prune state fill amount that does not exist
-                    '17': InvalidOrder,  # Subaccount cannot open more than 20 orders on a given CLOB and side
-                    '18': InvalidOrder,  # `FillAmount` is not divisible by `StepBaseQuantums` of the specified `ClobPairId`
-                    '19': InvalidOrder,  # The provided perpetual ID does not have any associated CLOB pairs
-                    '20': InvalidOrder,  # Replacing an existing order failed
-                    '21': InvalidOrder,  # Clob pair and perpetual ids do not match
-                    '22': InvalidOrder,  # Matched order has negative fee
-                    '23': InvalidOrder,  # Subaccounts updated for a matched order, but fee transfer to fee-collector failed
-                    '24': InvalidOrder,  # Order is fully filled
-                    '25': InvalidOrder,  # Attempting to get price premium with a non-perpetual CLOB pair
-                    '26': InvalidOrder,  # Index price is zero when calculating price premium
-                    '27': InvalidOrder,  # Invalid ClobPair parameter
-                    '28': InvalidOrder,  # Oracle price must be > 0.
-                    '29': InvalidOrder,  # Invalid stateful order cancellation
-                    '30': InvalidOrder,  # An order with the same `OrderId` and `OrderHash` has already been processed for this CLOB
-                    '31': InvalidOrder,  # Missing mid price for ClobPair
-                    '32': InvalidOrder,  # Existing stateful order cancellation has higher-or-equal priority than the new one
-                    '33': InvalidOrder,  # ClobPair with id already exists
-                    '34': InvalidOrder,  # Order conflicts with ClobPair status
-                    '35': InvalidOrder,  # Invalid ClobPair status transition
-                    '36': InvalidOrder,  # Operation conflicts with ClobPair status
-                    '37': InvalidOrder,  # Perpetual does not exist in state
-                    '39': InvalidOrder,  # ClobPair update is invalid
-                    '40': InvalidOrder,  # Authority is invalid
-                    '41': InvalidOrder,  # perpetual ID is already associated with an existing CLOB pair
-                    '42': InvalidOrder,  # Unexpected time in force
-                    '43': InvalidOrder,  # Order has remaining size
-                    '44': InvalidOrder,  # invalid time in force
-                    '45': InvalidOrder,  # Invalid batch cancel message
-                    '46': InvalidOrder,  # Batch cancel has failed
-                    '47': InvalidOrder,  # CLOB has not been initialized
-                    '48': InvalidOrder,  # This field has been deprecated
-                    '49': InvalidOrder,  # Invalid TWAP order placement
-                    '50': InvalidOrder,  # Invalid builder code
-                    '1000': BadRequest,  # Proposed LiquidationsConfig is invalid
-                    '1001': BadRequest,  # Subaccount has no perpetual positions to liquidate
-                    '1002': BadRequest,  # Subaccount is not liquidatable
-                    '1003': InvalidOrder,  # Subaccount does not have an open position for perpetual
-                    '1004': InvalidOrder,  # Liquidation order has invalid size
-                    '1005': InvalidOrder,  # Liquidation order is on the wrong side
-                    '1006': InvalidOrder,  # Total fills amount exceeds size of liquidation order
-                    '1007': InvalidOrder,  # Liquidation order does not contain any fills
-                    '1008': InvalidOrder,  # Subaccount has previously liquidated this perpetual in the current block
-                    '1009': InvalidOrder,  # Liquidation order has size smaller than min position notional specified in the liquidation config
-                    '1010': InvalidOrder,  # Liquidation order has size greater than max position notional specified in the liquidation config
-                    '1011': InvalidOrder,  # Liquidation exceeds the maximum notional amount that a single subaccount can have liquidated per block
-                    '1012': InvalidOrder,  # Liquidation exceeds the maximum insurance fund payout amount for a given subaccount per block
-                    '1013': InvalidOrder,  # Insurance fund does not have sufficient funds to cover liquidation losses
-                    '1014': InvalidOrder,  # Invalid perpetual position size delta
-                    '1015': InvalidOrder,  # Invalid delta base and/or quote quantums for insurance fund delta calculation
-                    '1017': InvalidOrder,  # Cannot deleverage subaccount against itself
-                    '1018': InvalidOrder,  # Deleveraging match cannot have fills with same id
-                    '1019': InvalidOrder,  # Deleveraging match cannot have fills with zero amount
-                    '1020': InvalidOrder,  # Position cannot be fully offset
-                    '1021': InvalidOrder,  # Deleveraging match has incorrect value for isFinalSettlement flag
-                    '1022': InvalidOrder,  # Liquidation conflicts with ClobPair status
-                    '2000': InvalidOrder,  # FillOrKill order could not be fully filled
-                    '2001': InvalidOrder,  # Reduce-only orders cannot increase the position size
-                    '2002': InvalidOrder,  # Reduce-only orders cannot change the position side
-                    '2003': InvalidOrder,  # Post-only order would cross one or more maker orders
-                    '2004': InvalidOrder,  # IOC order is already filled, remaining size is cancelled.
-                    '2005': InvalidOrder,  # Order would violate isolated subaccount constraints.
-                    '3000': InvalidOrder,  # Invalid order flags
-                    '3001': InvalidOrder,  # Invalid order goodTilBlockTime
-                    '3002': InvalidOrder,  # Stateful orders cannot require immediate execution
-                    '3003': InvalidOrder,  # The block time is greater than the GoodTilBlockTime of the message
-                    '3004': InvalidOrder,  # The GoodTilBlockTime of the message is further than StatefulOrderTimeWindow into the future
-                    '3005': InvalidOrder,  # Existing stateful order has higher-or-equal priority than the new one
-                    '3006': InvalidOrder,  # Stateful order does not exist
-                    '3007': InvalidOrder,  # Stateful order collateralization check failed
-                    '3008': InvalidOrder,  # Stateful order was previously cancelled and therefore cannot be placed
-                    '3009': InvalidOrder,  # Stateful order was previously removed and therefore cannot be placed
-                    '3010': InvalidOrder,  # Stateful order cancellation failed because the order was already removed from state
-                    '4000': InvalidOrder,  # MsgProposedOperations is invalid
-                    '4001': InvalidOrder,  # Match Order is invalid
-                    '4002': InvalidOrder,  # Order was not previously placed in operations queue
-                    '4003': InvalidOrder,  # Fill amount cannot be zero
-                    '4004': InvalidOrder,  # Deleveraging fill is invalid
-                    '4005': InvalidOrder,  # Deleveraged subaccount in proposed deleveraged operation failed deleveraging validation
-                    '4006': InvalidOrder,  # Order Removal is invalid
-                    '4007': InvalidOrder,  # Order Removal reason is invalid
-                    '4008': InvalidOrder,  # Zero-fill deleveraging operation included in block for non-negative TNC subaccount
-                    '5000': InvalidOrder,  # Proposed BlockRateLimitConfig is invalid
-                    '5001': InvalidOrder,  # Block rate limit exceeded
-                    '6000': InvalidOrder,  # Conditional type is invalid
-                    '6001': InvalidOrder,  # Conditional order trigger subticks is invalid
-                    '6002': InvalidOrder,  # Conditional order is untriggered
-                    '9000': InvalidOrder,  # Asset orders are not implemented
-                    '9001': InvalidOrder,  # Updates for assets other than USDC are not implemented
-                    '9002': InvalidOrder,  # This function is not implemented
-                    '9003': InvalidOrder,  # Reduce-only is currently disabled for non-IOC orders
-                    '10000': InvalidOrder,  # Proposed EquityTierLimitConfig is invalid
-                    '10001': InvalidOrder,  # Subaccount cannot open more orders due to equity tier limit.
-                    '11000': InvalidOrder,  # Invalid order router address
+                    '9': InvalidOrder,
+                    '10': InvalidOrder,
+                    '11': InvalidOrder,
+                    '12': InvalidOrder,
+                    '13': InvalidOrder,
+                    '14': InvalidOrder,
+                    '15': InvalidOrder,
+                    '16': InvalidOrder,
+                    '17': InvalidOrder,
+                    '18': InvalidOrder,
+                    '19': InvalidOrder,
+                    '20': InvalidOrder,
+                    '21': InvalidOrder,
+                    '22': InvalidOrder,
+                    '23': InvalidOrder,
+                    '24': InvalidOrder,
+                    '25': InvalidOrder,
+                    '26': InvalidOrder,
+                    '27': InvalidOrder,
+                    '28': InvalidOrder,
+                    '29': InvalidOrder,
+                    '30': InvalidOrder,
+                    '31': InvalidOrder,
+                    '32': InvalidOrder,
+                    '33': InvalidOrder,
+                    '34': InvalidOrder,
+                    '35': InvalidOrder,
+                    '36': InvalidOrder,
+                    '37': InvalidOrder,
+                    '39': InvalidOrder,
+                    '40': InvalidOrder,
+                    '41': InvalidOrder,
+                    '42': InvalidOrder,
+                    '43': InvalidOrder,
+                    '44': InvalidOrder,
+                    '45': InvalidOrder,
+                    '46': InvalidOrder,
+                    '47': InvalidOrder,
+                    '48': InvalidOrder,
+                    '49': InvalidOrder,
+                    '50': InvalidOrder,
+                    '1000': BadRequest,
+                    '1001': BadRequest,
+                    '1002': BadRequest,
+                    '1003': InvalidOrder,
+                    '1004': InvalidOrder,
+                    '1005': InvalidOrder,
+                    '1006': InvalidOrder,
+                    '1007': InvalidOrder,
+                    '1008': InvalidOrder,
+                    '1009': InvalidOrder,
+                    '1010': InvalidOrder,
+                    '1011': InvalidOrder,
+                    '1012': InvalidOrder,
+                    '1013': InvalidOrder,
+                    '1014': InvalidOrder,
+                    '1015': InvalidOrder,
+                    '1017': InvalidOrder,
+                    '1018': InvalidOrder,
+                    '1019': InvalidOrder,
+                    '1020': InvalidOrder,
+                    '1021': InvalidOrder,
+                    '1022': InvalidOrder,
+                    '2000': InvalidOrder,
+                    '2001': InvalidOrder,
+                    '2002': InvalidOrder,
+                    '2003': InvalidOrder,
+                    '2004': InvalidOrder,
+                    '2005': InvalidOrder,
+                    '3000': InvalidOrder,
+                    '3001': InvalidOrder,
+                    '3002': InvalidOrder,
+                    '3003': InvalidOrder,
+                    '3004': InvalidOrder,
+                    '3005': InvalidOrder,
+                    '3006': InvalidOrder,
+                    '3007': InvalidOrder,
+                    '3008': InvalidOrder,
+                    '3009': InvalidOrder,
+                    '3010': InvalidOrder,
+                    '4000': InvalidOrder,
+                    '4001': InvalidOrder,
+                    '4002': InvalidOrder,
+                    '4003': InvalidOrder,
+                    '4004': InvalidOrder,
+                    '4005': InvalidOrder,
+                    '4006': InvalidOrder,
+                    '4007': InvalidOrder,
+                    '4008': InvalidOrder,
+                    '5000': InvalidOrder,
+                    '5001': InvalidOrder,
+                    '6000': InvalidOrder,
+                    '6001': InvalidOrder,
+                    '6002': InvalidOrder,
+                    '9000': InvalidOrder,
+                    '9001': InvalidOrder,
+                    '9002': InvalidOrder,
+                    '9003': InvalidOrder,
+                    '10000': InvalidOrder,
+                    '10001': InvalidOrder,
+                    '11000': InvalidOrder,
                 },
                 'broad': {
                     'insufficient funds': InsufficientFunds,
@@ -553,7 +669,7 @@ class dydx(Exchange, ImplicitAPI):
             'option': False,
             'active': active,
             'contract': contract,
-            'contractSize': self.parse_number('1'),  # trades seem in absolute size
+            'contractSize': self.parse_number('1'),
             'linear': True,
             'inverse': False,
             'taker': None,
@@ -597,9 +713,7 @@ class dydx(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        request = {
-            # 'limit': 1000,
-        }
+        request = {}
         response = self.indexerGetPerpetualMarkets(self.extend(request, params))
         #
         # {
@@ -708,7 +822,7 @@ class dydx(Exchange, ImplicitAPI):
         rows = self.safe_list(response, 'trades', [])
         return self.parse_trades(rows, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         # {
         #     "startedAt": "2025-07-25T09:47:00.000Z",
@@ -737,7 +851,6 @@ class dydx(Exchange, ImplicitAPI):
 
     def fetch_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://docs.dydx.xyz/indexer-client/http#get-candles
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -759,11 +872,16 @@ class dydx(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = min(limit, 1000)
         if since is not None:
-            request['fromIso'] = self.iso8601(since)
+            request['fromISO'] = self.iso8601(since)
         until = self.safe_integer(params, 'until')
         paramsOmitted = self.omit(params, 'until')
         if until is not None:
-            request['toIso'] = self.iso8601(until)
+            request['toISO'] = self.iso8601(until)
+        elif since is not None:
+            # the indexer returns the newest candles in the range, so the range ends where the limit does
+            duration = self.parse_timeframe(timeframe) * 1000
+            count = min(limit, 1000) if (limit is not None) else 1000
+            request['toISO'] = self.iso8601((since + (duration * count)))
         response = self.indexerGetCandlesPerpetualMarketsMarket(self.extend(request, paramsOmitted))
         #
         # {
@@ -1030,7 +1148,7 @@ class dydx(Exchange, ImplicitAPI):
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
-            'status': 'OPEN',  # ['OPEN', 'FILLED', 'CANCELED', 'BEST_EFFORT_CANCELED', 'UNTRIGGERED', 'BEST_EFFORT_OPENED']
+            'status': 'OPEN',
         }
         return self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
@@ -1049,7 +1167,7 @@ class dydx(Exchange, ImplicitAPI):
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
-            'status': 'FILLED',  # ['OPEN', 'FILLED', 'CANCELED', 'BEST_EFFORT_CANCELED', 'UNTRIGGERED', 'BEST_EFFORT_OPENED']
+            'status': 'FILLED',
         }
         return self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
@@ -1141,7 +1259,7 @@ class dydx(Exchange, ImplicitAPI):
         request = {
             'address': userAddress,
             'subaccountNumber': subAccountNumber,
-            'status': 'OPEN',  # ['OPEN', 'CLOSED', 'LIQUIDATED']
+            'status': 'OPEN',
         }
         response = self.indexerGetPerpetualPositions(self.extend(request, paramsSubAccountNumber))
         #
@@ -1171,24 +1289,26 @@ class dydx(Exchange, ImplicitAPI):
         rows = self.safe_list(response, 'positions', [])
         return self.parse_positions(rows, symbols)
 
-    def hash_message(self, message: object):
+    def hash_message(self, message: str | bytes) -> str:
         return self.hash(message, 'keccak', 'hex')
 
-    def sign_hash(self, hash: object, privateKey: object) -> dict:
+    def sign_hash(self, hash: str, privateKey: str) -> dict:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
         return {
             'r': r.rjust(64, '0'),
             's': s.rjust(64, '0'),
-            'v': self.sum(27, signature['v']),
+            'v': (27 + (self.safe_integer(signature, 'v') or 0)),
         }
 
-    def sign_message(self, message: object, privateKey: object) -> dict:
+    def sign_message(self, message: str | bytes, privateKey: str) -> dict:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
     def sign_onboarding_action(self) -> object:
-        message = {'action': 'dYdX Chain Onboarding'}
+        message = {
+            'action': 'dYdX Chain Onboarding',
+        }
         chainId = self.safe_integer(self.options, 'chainId')
         domain = {
             'chainId': chainId,
@@ -1196,7 +1316,10 @@ class dydx(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'dYdX': [
-                {'name': 'action', 'type': 'string'},
+                {
+                    'name': 'action',
+                    'type': 'string',
+                },
             ],
         }
         msg = self.eth_encode_structured_data(domain, messageTypes, message)
@@ -1205,7 +1328,7 @@ class dydx(Exchange, ImplicitAPI):
         signature = self.sign_message(msg, self.privateKey)
         return signature
 
-    def sign_dydx_tx(self, privateKey: Str, message: object, memo: Str, chainId: Str, account: object, authenticators: object, fee: object = None) -> str:
+    def sign_dydx_tx(self, privateKey: str, message: dict, memo: Str, chainId: Str, account: dict, authenticators: list, fee: dict = None) -> str:
         encodedTx, signDoc = self.encode_dydx_tx_for_signing(message, memo, chainId, account, authenticators, fee)
         signature = self.sign_hash(encodedTx, privateKey)
         signatureR = self.safe_string(signature, 'r', '')
@@ -1215,19 +1338,22 @@ class dydx(Exchange, ImplicitAPI):
     def retrieve_credentials(self) -> dict:
         credentials = self.safe_dict(self.options, 'dydxCredentials')
         if credentials is not None:
-            return credentials
+            return self.safe_dict(self.options, 'dydxCredentials', {})
         privateKeyOption = self.safe_string(self.options, 'privateKey')
         if privateKeyOption is not None:
             credentials = self.retrieve_dydx_credentials(privateKeyOption)
         else:
             signature = self.sign_onboarding_action()
             credentials = self.retrieve_dydx_credentials(self.hash_message(self.base16_to_binary(self.safe_string(signature, 'r', '') + self.safe_string(signature, 's', ''))))
+        derived = self.extend({}, credentials)
         credentials = {
-            'privateKey': self.binary_to_base16(credentials['privateKey']),
-            'publicKey': self.binary_to_base16(credentials['publicKey']),
+            'privateKey': self.binary_to_base16(derived['privateKey']),
+            'publicKey': self.binary_to_base16(derived['publicKey']),
         }
-        self.options['dydxCredentials'] = credentials
-        return credentials
+        self.extend_exchange_options({
+            'dydxCredentials': credentials,
+        })
+        return self.safe_dict(self.options, 'dydxCredentials', {})
 
     def fetch_dydx_account(self) -> dict:
         # required in js
@@ -1256,13 +1382,17 @@ class dydx(Exchange, ImplicitAPI):
         # }
         #
         response = self.nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress(request)
-        account = self.safe_dict(response, 'info', {})
-        pubKey = self.safe_dict(account, 'pub_key', {})
-        account['pub_key'] = {
-            # encode with binary key would fail in python
-            'key': pubKey['key'],
-        }
-        self.options['dydxAccount'] = account
+        rawAccount = self.safe_dict(response, 'info', {})
+        pubKey = self.safe_dict(rawAccount, 'pub_key', {})
+        account = self.extend(rawAccount, {
+            'pub_key': {
+                # encode with binary key would fail in python
+                'key': pubKey['key'],
+            },
+        })
+        self.extend_exchange_options({
+            'dydxAccount': account,
+        })
         return self.safe_dict(self.options, 'dydxAccount', {})
 
     def pow(self, n: str, m: Str) -> Str:
@@ -1292,7 +1422,7 @@ class dydx(Exchange, ImplicitAPI):
         isConditional = triggerPrice is not None or stopLossPrice is not None or takeProfitPrice is not None
         isMarket = orderType == 'MARKET'
         timeInForce = self.safe_string_upper(paramsSubAccountId, 'timeInForce', 'GTT')
-        postOnly = self.is_post_only(isMarket, None, paramsSubAccountId)
+        postOnly = self.is_post_only(isMarket, False, paramsSubAccountId)
         amountStr = self.amount_to_precision(symbol, amount)
         priceStr = self.price_to_precision(symbol, price)
         marketInfo = self.safe_dict(market, 'info', {})
@@ -1306,12 +1436,14 @@ class dydx(Exchange, ImplicitAPI):
         conditionalType = 0
         conditionalOrderTriggerSubticks = '0'
         orderFlag = None
+        isShortTerm = False
         timeInForceNumber = None
         if timeInForce == 'FOK':
             raise InvalidOrder(self.id + ' timeInForce fok has been deprecated')
         if orderType == 'MARKET':
             # short-term
             orderFlag = 0
+            isShortTerm = True
             clientMetadata = 1  # STOP_MARKET / TAKE_PROFIT_MARKET
             if timeInForce is not None:
                 # default is ioc
@@ -1320,12 +1452,14 @@ class dydx(Exchange, ImplicitAPI):
             if timeInForce == 'GTT':
                 # long-term
                 orderFlag = 64
+                isShortTerm = False
                 if postOnly:
                     timeInForceNumber = 2
                 else:
                     timeInForceNumber = 0
             else:
                 orderFlag = 0
+                isShortTerm = True
                 if timeInForce == 'IOC':
                     timeInForceNumber = 1
                 else:
@@ -1333,6 +1467,7 @@ class dydx(Exchange, ImplicitAPI):
         if isConditional:
             # conditional
             orderFlag = 32
+            isShortTerm = False
             if stopLossPrice is not None:
                 conditionalType = 1
                 conditionalOrderTriggerSubticks = self.price_to_precision(symbol, stopLossPrice)
@@ -1346,7 +1481,7 @@ class dydx(Exchange, ImplicitAPI):
         goodTillBlockTimeInSeconds = 2592000
         # default is 30 days
         goodTillBlockTimeInSecondsOption, paramsGoodTillBlockTimeInSeconds = self.handle_option_integer_and_params(paramsSubAccountId, 'createOrder', 'goodTillBlockTimeInSeconds', goodTillBlockTimeInSeconds)
-        if orderFlag == 0:
+        if isShortTerm:
             if goodTillBlock is None:
                 # short term order
                 if latestBlockHeight is None:
@@ -1387,12 +1522,30 @@ class dydx(Exchange, ImplicitAPI):
             'typeUrl': '/dydxprotocol.clob.MsgPlaceOrder',
             'value': orderPayload,
         }
-        paramsOmitted = self.omit(paramsGoodTillBlockTimeInSeconds, ['reduceOnly', 'reduce_only', 'clientOrderId', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'latestBlockHeight', 'goodTillBlock', 'goodTillBlockTimeInSeconds', 'subaccountId'])
+        paramsOmitted = self.omit(paramsGoodTillBlockTimeInSeconds, [
+            'reduceOnly',
+            'reduce_only',
+            'clientOrderId',
+            'postOnly',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLoss',
+            'takeProfit',
+            'latestBlockHeight',
+            'goodTillBlock',
+            'goodTillBlockTimeInSeconds',
+            'subaccountId',
+        ])
         walletAddress = self.get_wallet_address()
         clobPairId = self.safe_integer(marketInfo, 'clobPairId', 0)
-        subaccountIdValue = 0 if (subaccountIdOption is None) else subaccountIdOption
+        subaccountIdValue = 0
+        if subaccountIdOption is not None:
+            subaccountIdValue = subaccountIdOption
         clientOrderIdValue = 0 if (clientOrderId is None) else clientOrderId
-        orderFlagValue = 0 if (orderFlag is None) else orderFlag
+        orderFlagValue = 0
+        if orderFlag is not None:
+            orderFlagValue = orderFlag
         clobPairIdValue = 0 if (clobPairId is None) else clobPairId
         orderId = self.create_order_id_from_parts(walletAddress, subaccountIdValue, clientOrderIdValue, orderFlagValue, clobPairIdValue)
         return [orderId, self.extend(signingPayload, paramsOmitted)]
@@ -1402,7 +1555,8 @@ class dydx(Exchange, ImplicitAPI):
         clientOrderIdString = self.number_to_string(clientOrderId)
         clobPairIdString = self.number_to_string(clobPairId)
         orderFlagsString = self.number_to_string(orderFlags)
-        return self.uuid5(nameSp, self.uuid5(nameSp, address + '-' + self.number_to_string(subAccountNumber)) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString)
+        subAccountString = self.number_to_string(subAccountNumber)
+        return self.uuid5(nameSp, self.uuid5(nameSp, address + '-' + subAccountString) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString)
 
     def fetch_latest_block_height(self, params: dict = {}) -> int:
         response = self.nodeRpcGetAbciInfo(params)
@@ -1429,7 +1583,6 @@ class dydx(Exchange, ImplicitAPI):
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
-
         https://docs.dydx.xyz/interaction/trading#place-an-order
 
         create a trade order
@@ -1456,12 +1609,13 @@ class dydx(Exchange, ImplicitAPI):
         account = self.fetch_dydx_account()
         lastBlockHeight = self.fetch_latest_block_height()
         # params['latestBlockHeight'] = lastBlockHeight;
-        newParams = self.extend(params, {'latestBlockHeight': lastBlockHeight})
-        orderRequestRes = self.create_order_request(symbol, type, side, amount, price, newParams)
-        orderId = orderRequestRes[0]
-        orderRequest = orderRequestRes[1]
+        newParams = self.extend(params, {
+            'latestBlockHeight': lastBlockHeight,
+        })
+        orderId, orderRequest = self.create_order_request(symbol, type, side, amount, price, newParams)
         chainName = self.safe_string(self.options, 'chainName')
-        signedTx = self.sign_dydx_tx(self.safe_string(credentials, 'privateKey'), orderRequest, '', chainName, account, None)
+        privateKey = self.safe_string(credentials, 'privateKey', '')
+        signedTx = self.sign_dydx_tx(privateKey, orderRequest, '', chainName, account, None)
         request = {
             'tx': signedTx,
         }
@@ -1496,14 +1650,14 @@ class dydx(Exchange, ImplicitAPI):
 
         https://docs.dydx.xyz/interaction/trading/#cancel-an-order
 
-        :param str id: it should be the hasattr(self, clientOrderId) case
+        :param str id: it should be the clientOrderId in this case
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: client order id used when creating the order
         :param boolean [params.trigger]: whether the order is a trigger/algo order
         :param float [params.orderFlags]: default is 64, orderFlags for the order, market order and non limit GTT order is 0, limit GTT order is 64 and conditional order is 32
-        :param float [params.goodTillBlock]: expired block number for the order, required for market order and non limit GTT order(orderFlags = 0), default value is latestBlockHeight + 20
-        :param int [params.goodTillBlockTimeInSeconds]: expired time elapsed for the order, required for limit GTT order and conditional(orderFlagss > 0), default value is 30 days
+        :param float [params.goodTillBlock]: expired block number for the order, required for market order and non limit GTT order (orderFlags = 0), default value is latestBlockHeight + 20
+        :param int [params.goodTillBlockTimeInSeconds]: expired time elapsed for the order, required for limit GTT order and conditional (orderFlagss > 0), default value is 30 days
         :param int [params.subAccountId]: sub account id, default is 0
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1528,8 +1682,7 @@ class dydx(Exchange, ImplicitAPI):
         goodTillBlockTime = None
         defaultOrderFlags = 32 if (isTrigger) else 64
         orderFlags = self.safe_integer(paramsGoodTillBlockTimeInSeconds, 'orderFlags', defaultOrderFlags)
-        subAccountId = 0
-        subAccountIdOption = self.handle_option_integer_and_params(paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', subAccountId)[0]
+        subAccountIdOption = self.handle_option_integer_and_params(paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', 0)[0]
         if orderFlags != 0 and orderFlags != 64 and orderFlags != 32:
             raise InvalidOrder(self.id + ' invalid orderFlags, allowed values are (0, 64, 32).')
         if orderFlags > 0:
@@ -1538,10 +1691,9 @@ class dydx(Exchange, ImplicitAPI):
             if goodTillBlockOption is not None and goodTillBlockOption > 0:
                 raise InvalidOrder(self.id + ' goodTillBlock should be 0 for long term or conditional order.')
             goodTillBlockTime = self.seconds() + goodTillBlockTimeInSecondsOption
-        else:
-            if goodTillBlock is None:
-                latestBlockHeight = self.fetch_latest_block_height()
-                goodTillBlock = latestBlockHeight + 20
+        elif goodTillBlock is None:
+            latestBlockHeight = self.fetch_latest_block_height()
+            goodTillBlock = latestBlockHeight + 20
         credentials = self.retrieve_credentials()
         account = self.fetch_dydx_account()
         marketInfo = self.safe_dict(market, 'info', {})
@@ -1563,7 +1715,8 @@ class dydx(Exchange, ImplicitAPI):
             'value': cancelPayload,
         }
         chainName = self.safe_string(self.options, 'chainName')
-        signedTx = self.sign_dydx_tx(self.safe_string(credentials, 'privateKey'), signingPayload, '', chainName, account, None)
+        privateKey = self.safe_string(credentials, 'privateKey', '')
+        signedTx = self.sign_dydx_tx(privateKey, signingPayload, '', chainName, account, None)
         request = {
             'tx': signedTx,
         }
@@ -1603,8 +1756,7 @@ class dydx(Exchange, ImplicitAPI):
         clientOrderIds = self.safe_list(params, 'clientOrderIds')
         if clientOrderIds is None:
             raise NotSupported(self.id + ' cancelOrders only support clientOrderIds.')
-        subAccountId = 0
-        subAccountIdOption, paramsSubAccountId = self.handle_option_integer_and_params(params, 'cancelOrders', 'subAccountId', subAccountId)
+        subAccountIdOption, paramsSubAccountId = self.handle_option_integer_and_params(params, 'cancelOrders', 'subAccountId', 0)
         goodTillBlock = self.safe_integer(paramsSubAccountId, 'goodTillBlock')
         if goodTillBlock is None:
             latestBlockHeight = self.fetch_latest_block_height()
@@ -1629,7 +1781,8 @@ class dydx(Exchange, ImplicitAPI):
             'value': cancelPayload,
         }
         chainName = self.safe_string(self.options, 'chainName')
-        signedTx = self.sign_dydx_tx(self.safe_string(credentials, 'privateKey'), signingPayload, '', chainName, account, None)
+        privateKey = self.safe_string(credentials, 'privateKey', '')
+        signedTx = self.sign_dydx_tx(privateKey, signingPayload, '', chainName, account, None)
         request = {
             'tx': signedTx,
         }
@@ -1649,13 +1802,15 @@ class dydx(Exchange, ImplicitAPI):
         # }
         #
         result = self.safe_dict(response, 'result')
-        return [self.safe_order({
-            'info': result,
-        })]
+        return [
+            self.safe_order({
+                'info': result,
+            }),
+        ]
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://docs.dydx.xyz/indexer-client/http#get-perpetual-market-orderbook
 
@@ -1748,7 +1903,7 @@ class dydx(Exchange, ImplicitAPI):
             'DEPOSIT': 'deposit',
             'WITHDRAWAL': 'withdrawal',
         }
-        return self.safe_string(ledgerType, type, type)
+        return self.safe_string(ledgerType, (type), type)
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -1769,8 +1924,8 @@ class dydx(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-        response = self.fetch_transactions_helper('fetchLedger', code, since, limit, self.omit(params, 'methodName'))
-        return self.parse_ledger(response, currency, since, limit)
+        rows = self.fetch_transactions_helper('fetchLedger', code, since, limit, self.omit(params, 'methodName'))
+        return self.parse_ledger(rows, currency, since, limit)
 
     def estimate_tx_fee(self, message: dict, memo: Str, account: dict) -> dict:
         txBytes = self.encode_dydx_tx_for_simulation(message, memo, self.safe_string(account, 'sequence'), self.safe_dict(account, 'pub_key', {}))
@@ -1794,7 +1949,7 @@ class dydx(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' failed to simulate transaction.')
         defaultFeeDenom = self.safe_string(self.options, 'defaultFeeDenom')
         defaultFeeMultiplier = self.safe_string(self.options, 'defaultFeeMultiplier')
-        feeDenom = self.safe_dict(self.options, 'feeDenom', {})
+        feeDenom = self.options['feeDenom']
         gasPrice = None
         denom = None
         if defaultFeeDenom == 'uusdc':
@@ -1803,12 +1958,17 @@ class dydx(Exchange, ImplicitAPI):
         else:
             gasPrice = self.safe_string(feeDenom, 'CHAINTOKEN_GAS_PRICE')
             denom = self.safe_string(feeDenom, 'CHAINTOKEN_DENOM')
-        gasLimit = int(math.ceil(self.parse_to_numeric(Precise.string_mul(gasUsed, defaultFeeMultiplier))))
+        gasLimitNum = self.parse_number(Precise.string_mul(gasUsed, defaultFeeMultiplier))
+        if gasLimitNum is None:
+            raise ExchangeError(self.id + ' estimateTxFee() missing gasLimit')
+        gasLimit = int(math.ceil(gasLimitNum))
         feeAmount = Precise.string_mul(self.number_to_string(gasLimit), gasPrice)
         if feeAmount is None:
             raise ExchangeError(self.id + ' estimateTxFee() missing feeAmount')
         if feeAmount.find('.') >= 0:
-            feeAmount = self.number_to_string(int(math.ceil(self.parse_to_numeric(feeAmount))))
+            feeAmountNum = self.parse_number(feeAmount)
+            if feeAmountNum is not None:
+                feeAmount = self.number_to_string(int(math.ceil(feeAmountNum)))
         feeObj = {
             'amount': feeAmount,
             'denom': denom,
@@ -1845,7 +2005,7 @@ class dydx(Exchange, ImplicitAPI):
         account = self.fetch_dydx_account()
         usd = self.parse_to_int(Precise.string_mul(self.number_to_string(amount), '1000000'))
         payload = None
-        signingPayload = None
+        signingPayload = {}
         if fromAccount == 'main':
             # deposit to subaccount
             if toSubaccountId is None:
@@ -1884,7 +2044,8 @@ class dydx(Exchange, ImplicitAPI):
             }
         txFee = self.estimate_tx_fee(signingPayload, '', account)
         chainName = self.safe_string(self.options, 'chainName')
-        signedTx = self.sign_dydx_tx(self.safe_string(credentials, 'privateKey'), signingPayload, '', chainName, account, None, txFee)
+        privateKey = self.safe_string(credentials, 'privateKey', '')
+        signedTx = self.sign_dydx_tx(privateKey, signingPayload, '', chainName, account, None, txFee)
         request = {
             'tx': signedTx,
         }
@@ -1968,7 +2129,7 @@ class dydx(Exchange, ImplicitAPI):
         response = self.fetch_transactions_helper('fetchTransfers', code, since, limit, self.omit(params, 'methodName'))
         transferIn = self.filter_by(response, 'type', 'TRANSFER_IN')
         transferOut = self.filter_by(response, 'type', 'TRANSFER_OUT')
-        rows = self.array_concat(transferIn, transferOut)
+        rows = (transferIn + transferOut)
         return self.parse_transfers(rows, currency, since, limit)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
@@ -2014,7 +2175,7 @@ class dydx(Exchange, ImplicitAPI):
             'tag': None,
             'tagTo': None,
             'tagFrom': None,
-            'type': self.safe_string_lower(transaction, 'type'),  # 'deposit', 'withdrawal'
+            'type': self.safe_string_lower(transaction, 'type'),
             'amount': amount,
             'currency': code,
             'status': None,
@@ -2034,7 +2195,8 @@ class dydx(Exchange, ImplicitAPI):
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        tag = self.safe_string(params, 'tag')
+        paramsWithdrawTag = self.omit(params, 'tag')
         if code != 'USDC':
             raise NotSupported(self.id + ' withdraw() only support USDC')
         if self.markets is None:
@@ -2062,7 +2224,8 @@ class dydx(Exchange, ImplicitAPI):
         }
         txFee = self.estimate_tx_fee(signingPayload, tag, account)
         chainName = self.safe_string(self.options, 'chainName')
-        signedTx = self.sign_dydx_tx(self.safe_string(credentials, 'privateKey'), signingPayload, tag, chainName, account, None, txFee)
+        privateKey = self.safe_string(credentials, 'privateKey', '')
+        signedTx = self.sign_dydx_tx(privateKey, signingPayload, tag, chainName, account, None, txFee)
         request = {
             'tx': signedTx,
         }
@@ -2152,7 +2315,7 @@ class dydx(Exchange, ImplicitAPI):
         response = self.fetch_transactions_helper('fetchDepositsWithdrawals', code, since, limit, self.omit(params, 'methodName'))
         withdrawals = self.filter_by(response, 'type', 'WITHDRAWAL')
         deposits = self.filter_by(response, 'type', 'DEPOSIT')
-        rows = self.array_concat(withdrawals, deposits)
+        rows = (withdrawals + deposits)
         return self.parse_transactions(rows, currency, since, limit)
 
     def fetch_transactions_helper(self, methodName: str, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
@@ -2364,8 +2527,8 @@ class dydx(Exchange, ImplicitAPI):
         dydxAccount = self.safe_dict(self.options, 'dydxAccount')
         if dydxAccount is not None:
             # return dydxAccount;
-            wallet = self.safe_string(dydxAccount, 'address')
-            if wallet is not None:
+            wallet = self.safe_string(dydxAccount, 'address', '')
+            if wallet != '':
                 return wallet
         raise ArgumentsRequired(self.id + ' getWalletAddress() requires a wallet address. Set `walletAddress` or `dydxAccount` in exchange options.')
 
@@ -2375,7 +2538,7 @@ class dydx(Exchange, ImplicitAPI):
         pathWithParams = self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], section[0])
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + pathWithParams
         paramsOmitted = self.omit(params, self.extract_params(path))
         paramsSorted = self.keysort(paramsOmitted)
@@ -2389,9 +2552,14 @@ class dydx(Exchange, ImplicitAPI):
             }
         headersResult = requestHeaders
         bodyResult = requestBody
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #
@@ -2417,6 +2585,11 @@ class dydx(Exchange, ImplicitAPI):
     def set_sandbox_mode(self, enable: bool):
         super(dydx, self).set_sandbox_mode(enable)
         # rewrite testnet parameters
-        self.options['chainName'] = 'dydx-testnet-4'
-        self.options['chainId'] = 11155111
-        self.options['feeDenom']['CHAINTOKEN_DENOM'] = 'adv4tnt'
+        feeDenomDict = self.extend(self.safe_dict(self.options, 'feeDenom', {}), {
+            'CHAINTOKEN_DENOM': 'adv4tnt',
+        })
+        self.extend_exchange_options({
+            'chainName': 'dydx-testnet-4',
+            'chainId': 11155111,
+            'feeDenom': feeDenomDict,
+        })

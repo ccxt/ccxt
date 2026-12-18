@@ -486,7 +486,7 @@ class toobit extends toobit$1["default"] {
                     'sandbox': false,
                     'createOrder': {
                         'marginMode': false,
-                        'triggerPrice': true,
+                        'triggerPrice': false,
                         'triggerPriceType': undefined,
                         'triggerDirection': false,
                         'stopLossPrice': false,
@@ -521,7 +521,7 @@ class toobit extends toobit$1["default"] {
                         'marginMode': false,
                         'trigger': false,
                         'trailing': false,
-                        'symbolRequired': false,
+                        'symbolRequired': true,
                     },
                     'fetchOpenOrders': {
                         'marginMode': false,
@@ -542,10 +542,76 @@ class toobit extends toobit$1["default"] {
                     'fetchClosedOrders': undefined,
                 },
                 'forDerivatives': {
+                    'sandbox': false,
+                    'createOrder': {
+                        'marginMode': false,
+                        'triggerPrice': false,
+                        'triggerPriceType': undefined,
+                        'triggerDirection': false,
+                        'stopLossPrice': false,
+                        'takeProfitPrice': false,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': true,
+                                'mark': true,
+                                'index': false,
+                            },
+                            'price': true,
+                        },
+                        'timeInForce': {
+                            'IOC': true,
+                            'FOK': true,
+                            'PO': false,
+                            'GTD': false,
+                        },
+                        'hedged': false,
+                        'trailing': false,
+                        'leverage': false,
+                        'marketBuyRequiresPrice': false,
+                        'marketBuyByCost': false,
+                        'selfTradePrevention': false,
+                        'iceberg': false,
+                    },
                     'createOrders': undefined,
+                    'fetchOHLCV': {
+                        'limit': 1000,
+                    },
+                    'fetchMyTrades': {
+                        'marginMode': false,
+                        'limit': undefined,
+                        'daysBack': undefined,
+                        'untilDays': undefined,
+                        'symbolRequired': true,
+                    },
+                    'fetchOrder': {
+                        'marginMode': false,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': false,
+                        'limit': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrders': undefined,
+                    'fetchClosedOrders': {
+                        'marginMode': false,
+                        'limit': undefined,
+                        'daysBack': undefined,
+                        'daysBackCanceled': undefined,
+                        'untilDays': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
                 },
                 'swap': {
-                    'linear': undefined,
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
                     'inverse': undefined,
                 },
                 'future': {
@@ -734,7 +800,7 @@ class toobit extends toobit$1["default"] {
             const coin = coins[i];
             const parsed = this.parseCurrency(coin);
             if (parsed !== undefined) {
-                const code = parsed['code'];
+                const code = this.safeString(parsed, 'code', '');
                 result[code] = parsed;
             }
         }
@@ -948,8 +1014,7 @@ class toobit extends toobit$1["default"] {
         const all = this.arrayConcat(symbols, contracts);
         const result = [];
         for (let i = 0; i < all.length; i++) {
-            const market = this.safeDict(all, i, {});
-            const parsed = this.parseMarket(market);
+            const parsed = this.parseMarket(this.safeDict(all, i, {}));
             if (parsed !== undefined) {
                 result.push(parsed);
             }
@@ -979,10 +1044,11 @@ class toobit extends toobit$1["default"] {
         let symbol = base + '/' + quote;
         const isContract = (this.safeString(market, 'contractMultiplier') !== undefined);
         const inverse = this.safeBool2(market, 'isInverse', 'inverse');
-        if (isContract) {
+        if (isContract && (settle !== undefined)) {
             symbol = base + '/' + quote + ':' + settle;
         }
-        return this.safeMarketStructure({
+        const marketType = isContract ? 'swap' : 'spot';
+        const result = {
             'id': id,
             'symbol': symbol,
             'base': base,
@@ -991,7 +1057,7 @@ class toobit extends toobit$1["default"] {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': isContract ? 'swap' : 'spot',
+            'type': marketType,
             'spot': !isContract,
             'margin': false,
             'swap': isContract,
@@ -999,8 +1065,8 @@ class toobit extends toobit$1["default"] {
             'option': false,
             'active': active,
             'contract': isContract,
-            'linear': isContract ? (inverse !== true) : undefined,
-            'inverse': isContract ? inverse : undefined,
+            'linear': undefined,
+            'inverse': undefined,
             'contractSize': this.safeNumber(market, 'contractMultiplier'),
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -1030,7 +1096,12 @@ class toobit extends toobit$1["default"] {
             },
             'created': undefined,
             'info': market,
-        });
+        };
+        if (isContract) {
+            result['linear'] = (inverse !== true);
+            result['inverse'] = inverse;
+        }
+        return this.safeMarketStructure(result);
     }
     /**
      * @method
@@ -1199,7 +1270,7 @@ class toobit extends toobit$1["default"] {
             takerOrMaker = isMaker ? 'maker' : 'taker';
         }
         const marketResolved = this.safeMarket(undefined, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         return this.safeTrade({
             'info': trade,
             'timestamp': timestamp,
@@ -1268,13 +1339,18 @@ class toobit extends toobit$1["default"] {
                 request['to'] = this.sum(since, duration * limit * 1000);
             }
         }
+        else if ((since !== undefined) && (limit !== undefined)) {
+            // without an end time the exchange returns the latest candles, not the ones starting at since
+            const durationMs = this.parseTimeframe(timeframe) * 1000;
+            // last ms of the window: since + durationMs * limit - 1 (no `+`: PHP would print string concat)
+            request['endTime'] = Math.min(since - (1 - durationMs * limit), this.milliseconds());
+        }
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = [];
         if (endpoint === 'index') {
             request['symbol'] = this.safeString(market['info'], 'indexToken'); // index klines take the index id instead of the market id
-            response = await this.commonGetQuoteV1IndexKlines(this.extend(request, paramsPrice));
+            const indexResponse = await this.commonGetQuoteV1IndexKlines(this.extend(request, paramsPrice));
             //
             //     {
             //         "code": 200,
@@ -1302,9 +1378,10 @@ class toobit extends toobit$1["default"] {
             //         ]
             //     }
             //
+            return this.parseOHLCVs(this.safeList(indexResponse, 'data', []), market, timeframe, since, limit);
         }
         else if (endpoint === 'mark') {
-            response = await this.commonGetQuoteV1MarkPriceKlines(this.extend(request, paramsPrice));
+            const markResponse = await this.commonGetQuoteV1MarkPriceKlines(this.extend(request, paramsPrice));
             //
             //     {
             //         "code": 200,
@@ -1322,9 +1399,10 @@ class toobit extends toobit$1["default"] {
             //         ]
             //     }
             //
+            return this.parseOHLCVs(this.safeList(markResponse, 'data', []), market, timeframe, since, limit);
         }
         else {
-            response = await this.commonGetQuoteV1Klines(this.extend(request, paramsPrice));
+            const candles = await this.commonGetQuoteV1Klines(this.extend(request, paramsPrice));
             //
             //    [
             //        [
@@ -1342,15 +1420,8 @@ class toobit extends toobit$1["default"] {
             //        ],
             //        ...
             //
+            return this.parseOHLCVs(candles, market, timeframe, since, limit);
         }
-        let candles = [];
-        if (Array.isArray(response)) {
-            candles = response;
-        }
-        else {
-            candles = this.safeList(response, 'data', []);
-        }
-        return this.parseOHLCVs(candles, market, timeframe, since, limit);
     }
     parseOHLCV(ohlcv, market = undefined) {
         return [
@@ -1390,13 +1461,8 @@ class toobit extends toobit$1["default"] {
             }
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchTickers', market, params);
-        let response = undefined;
-        if (type === 'spot') {
-            response = await this.commonGetQuoteV1Ticker24hr(this.extend(request, paramsMarketType));
-        }
-        else {
-            response = await this.commonGetQuoteV1ContractTicker24hr(this.extend(request, paramsMarketType));
-        }
+        const query = this.extend(request, paramsMarketType);
+        const response = (type === 'spot') ? await this.commonGetQuoteV1Ticker24hr(query) : await this.commonGetQuoteV1ContractTicker24hr(query);
         //
         //    [
         //        {
@@ -1430,7 +1496,7 @@ class toobit extends toobit$1["default"] {
         const last = this.safeString(ticker, 'c');
         let baseVolume = this.safeString(ticker, 'v');
         const contractSize = this.safeNumber(marketResolved, 'contractSize');
-        if ((this.safeBool(marketResolved, 'contract', false)) && (contractSize !== undefined)) {
+        if ((marketResolved['contract']) && (contractSize !== undefined)) {
             // 'v' counts contracts, and a ticker reports base volume
             baseVolume = Precise["default"].stringMul(baseVolume, this.numberToString(contractSize));
         }
@@ -1694,10 +1760,9 @@ class toobit extends toobit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let response = undefined;
         const marketType = this.handleMarketTypeAndParams('fetchBalance', undefined, params)[0];
         if (this.inArray(marketType, ['swap', 'future'])) {
-            response = await this.privateGetApiV1FuturesBalance();
+            const response = await this.privateGetApiV1FuturesBalance();
             //
             //     [
             //         {
@@ -1710,9 +1775,10 @@ class toobit extends toobit$1["default"] {
             //         }
             //     ]
             //
+            return this.parseBalanceList(response);
         }
         else {
-            response = await this.privateGetApiV1Account();
+            const response = await this.privateGetApiV1Account();
             //
             //    {
             //        "userId": "912902020",
@@ -1728,8 +1794,8 @@ class toobit extends toobit$1["default"] {
             //        ]
             //    }
             //
+            return this.parseBalanceList(response);
         }
-        return this.parseBalanceList(response);
     }
     parseBalanceList(response) {
         const result = {
@@ -1737,7 +1803,7 @@ class toobit extends toobit$1["default"] {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        const balances = this.safeList(response, 'balances', response);
+        const balances = Array.isArray(response) ? response : this.safeList(response, 'balances', []);
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict(balances, i);
             const code = this.safeCurrencyCode(this.safeString(balance, 'asset'));
@@ -1771,15 +1837,13 @@ class toobit extends toobit$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let response = {};
-        if (this.safeBool(market, 'spot', false)) {
-            const [request, paramsRequest] = this.createOrderRequest(symbol, type, side, amount, price, params);
-            response = await this.privatePostApiV1SpotOrder(this.extend(request, paramsRequest));
+        if (market['spot']) {
+            const [spotRequest, spotParams] = this.createOrderRequest(symbol, type, side, amount, price, params);
+            const spotResponse = await this.privatePostApiV1SpotOrder(this.extend(spotRequest, spotParams));
+            return this.parseOrder(this.extend({}, spotResponse), market);
         }
-        else {
-            const [request, paramsRequest] = this.createContractOrderRequest(symbol, type, side, amount, price, params);
-            response = await this.privatePostApiV1FuturesOrder(this.extend(request, paramsRequest));
-        }
+        const [request, paramsRequest] = this.createContractOrderRequest(symbol, type, side, amount, price, params);
+        const response = await this.privatePostApiV1FuturesOrder(this.extend(request, paramsRequest));
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1803,7 +1867,7 @@ class toobit extends toobit$1["default"] {
         //         "priceType": "INPUT"                   // only in contract
         //     }
         //
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     createOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
         if (type === undefined) {
@@ -1892,7 +1956,10 @@ class toobit extends toobit$1["default"] {
             'last': 'CONTRACT_PRICE',
         };
         if (hasStopLoss) {
-            request['stopLoss'] = this.safeValue(stopLoss, 'triggerPrice');
+            request['stopLoss'] = undefined;
+            if (this.safeString(stopLoss, 'triggerPrice') !== undefined) {
+                request['stopLoss'] = stopLoss['triggerPrice'];
+            }
             const limitPrice = this.safeString(stopLoss, 'price');
             if (limitPrice !== undefined) {
                 request['slOrderType'] = 'LIMIT';
@@ -1904,7 +1971,10 @@ class toobit extends toobit$1["default"] {
             }
         }
         if (hasTakeProfit) {
-            request['takeProfit'] = this.safeValue(takeProfit, 'triggerPrice');
+            request['takeProfit'] = undefined;
+            if (this.safeString(takeProfit, 'triggerPrice') !== undefined) {
+                request['takeProfit'] = takeProfit['triggerPrice'];
+            }
             const limitPrice = this.safeString(takeProfit, 'price');
             if (limitPrice !== undefined) {
                 request['tpOrderType'] = 'LIMIT';
@@ -2066,6 +2136,9 @@ class toobit extends toobit$1["default"] {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async cancelOrder(id, symbol = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         if (this.safeString(params, 'clientOrderId') === undefined) {
             request['orderId'] = id;
@@ -2079,19 +2152,14 @@ class toobit extends toobit$1["default"] {
         if (marketType === 'none') {
             throw new errors.ArgumentsRequired(this.id + ' cancelOrder() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        let response = {};
-        if (marketType === 'spot') {
-            response = await this.privateDeleteApiV1SpotOrder(this.extend(request, paramsMarketType));
-        }
-        else {
-            response = await this.privateDeleteApiV1FuturesOrder(this.extend(request, paramsMarketType));
-        }
+        const query = this.extend(request, paramsMarketType);
+        const response = (marketType === 'spot') ? await this.privateDeleteApiV1SpotOrder(query) : await this.privateDeleteApiV1FuturesOrder(query);
         // response same as in `createOrder`
         const status = this.parseOrderStatus(this.safeString(response, 'status'));
         if (status !== 'open') {
             throw new errors.OrderNotFound(this.id + ' order ' + id + ' can not be canceled, ' + this.json(response));
         }
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     /**
      * @method
@@ -2117,19 +2185,12 @@ class toobit extends toobit$1["default"] {
         if (marketType === 'none') {
             throw new errors.ArgumentsRequired(this.id + ' cancelAllOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        let response = undefined;
-        if (marketType === 'spot') {
-            response = await this.privateDeleteApiV1SpotOpenOrders(this.extend(request, paramsMarketType));
-            //
-            // {"success":true}  // always same response
-            //
-        }
-        else {
-            response = await this.privateDeleteApiV1FuturesBatchOrders(this.extend(request, paramsMarketType));
-            //
-            // { "code": 200, "message":"success", "timestamp":1541161088303 }
-            //
-        }
+        const query = this.extend(request, paramsMarketType);
+        const response = (marketType === 'spot') ? await this.privateDeleteApiV1SpotOpenOrders(query) : await this.privateDeleteApiV1FuturesBatchOrders(query);
+        //
+        // spot: {"success":true}
+        // futures: { "code": 200, "message":"success", "timestamp":1541161088303 }
+        //
         return [
             this.safeOrder({
                 'info': response,
@@ -2162,32 +2223,26 @@ class toobit extends toobit$1["default"] {
         if (marketType === 'none') {
             throw new errors.ArgumentsRequired(this.id + ' cancelOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        let response = undefined;
-        if (marketType === 'spot') {
-            response = await this.privateDeleteApiV1SpotCancelOrderByIds(this.extend(request, paramsMarketType));
-            //
-            // {"success":true}  // always same response
-            //
-        }
-        else {
-            response = await this.privateDeleteApiV1FuturesCancelOrderByIds(this.extend(request, paramsMarketType));
-            //
-            // {
-            //     "code":200,
-            //     "result":[
-            //         {
-            //             "orderId":"1327047813809448704",
-            //             "code":-2013
-            //         },
-            //         {
-            //             "orderId":"1327047814212101888",
-            //             "code":-2013
-            //         }
-            //     ]
-            // }
-            //
-            // or empty array if no orders were canceled
-        }
+        const query = this.extend(request, paramsMarketType);
+        const response = (marketType === 'spot') ? await this.privateDeleteApiV1SpotCancelOrderByIds(query) : await this.privateDeleteApiV1FuturesCancelOrderByIds(query);
+        //
+        // spot: {"success":true}
+        // futures:
+        // {
+        //     "code":200,
+        //     "result":[
+        //         {
+        //             "orderId":"1327047813809448704",
+        //             "code":-2013
+        //         },
+        //         {
+        //             "orderId":"1327047814212101888",
+        //             "code":-2013
+        //         }
+        //     ]
+        // }
+        //
+        // or empty array if no orders were canceled
         const result = this.safeList(response, 'result', []);
         return this.parseOrders(result, market);
     }
@@ -2213,13 +2268,8 @@ class toobit extends toobit$1["default"] {
             'orderId': id,
         };
         const market = this.market(symbol);
-        let response = {};
-        if (this.safeBool(market, 'spot', false)) {
-            response = await this.privateGetApiV1SpotOrder(this.extend(request, params));
-        }
-        else {
-            response = await this.privateGetApiV1FuturesOrder(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (market['spot']) ? await this.privateGetApiV1SpotOrder(query) : await this.privateGetApiV1FuturesOrder(query);
         //
         //    {
         //        "time": "1756140208069",
@@ -2248,7 +2298,7 @@ class toobit extends toobit$1["default"] {
         //        "priceType": "INPUT"                 // only in CONTRACT
         //    }
         //
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     /**
      * @method
@@ -2276,9 +2326,8 @@ class toobit extends toobit$1["default"] {
             request['limit'] = limit;
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOpenOrders', market, params);
-        let response = [];
         if (marketType === 'spot') {
-            response = await this.privateGetApiV1SpotOpenOrders(this.extend(request, paramsMarketType));
+            const spotResponse = await this.privateGetApiV1SpotOpenOrders(this.extend(request, paramsMarketType));
             //
             //    [
             //        {
@@ -2306,10 +2355,9 @@ class toobit extends toobit$1["default"] {
             //        }, ...
             //    ]
             //
+            return this.parseOrders(spotResponse, market, since, limit);
         }
-        else {
-            response = await this.privateGetApiV1FuturesOpenOrders(this.extend(request, paramsMarketType));
-        }
+        const response = await this.privateGetApiV1FuturesOpenOrders(this.extend(request, paramsMarketType));
         return this.parseOrders(response, market, since, limit);
     }
     /**
@@ -2341,9 +2389,8 @@ class toobit extends toobit$1["default"] {
             requestUntil['symbol'] = market['id'];
         }
         const marketType = this.handleMarketTypeAndParams('fetchOrders', market, paramsUntil)[0];
-        let response = [];
         if (marketType === 'spot') {
-            response = await this.privateGetApiV1SpotTradeOrders(requestUntil);
+            const response = await this.privateGetApiV1SpotTradeOrders(requestUntil);
             //
             //    [
             //        {
@@ -2371,11 +2418,9 @@ class toobit extends toobit$1["default"] {
             //        }, ...
             //    ]
             //
+            return this.parseOrders(response, market, since, limit);
         }
-        else {
-            throw new errors.NotSupported(this.id + ' fetchOrders() is not supported for ' + marketType + ' markets');
-        }
-        return this.parseOrders(response, market, since, limit);
+        throw new errors.NotSupported(this.id + ' fetchOrders() is not supported for ' + marketType + ' markets');
     }
     /**
      * @method
@@ -2404,12 +2449,11 @@ class toobit extends toobit$1["default"] {
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
         const marketType = this.handleMarketTypeAndParams('fetchClosedOrders', market, paramsUntil)[0];
-        let response = [];
         if (marketType === 'spot') {
-            throw new errors.NotSupported(this.id + ' fetchOrders() is not supported for ' + marketType + ' markets');
+            throw new errors.NotSupported(this.id + ' fetchClosedOrders() is not supported for ' + marketType + ' markets');
         }
         else {
-            response = await this.privateGetApiV1FuturesHistoryOrders(requestUntil);
+            const response = await this.privateGetApiV1FuturesHistoryOrders(requestUntil);
             //
             //    [
             //        {
@@ -2436,16 +2480,19 @@ class toobit extends toobit$1["default"] {
             //        }
             //    ]
             //
+            const ordersList = this.parseClosedOrderRows(response);
+            return this.parseOrders(ordersList, market, since, limit);
         }
+    }
+    parseClosedOrderRows(response) {
         const ordersList = [];
-        let responseList = [];
         if (Array.isArray(response)) {
-            responseList = response;
+            const responseList = response;
+            for (let i = 0; i < responseList.length; i++) {
+                ordersList.push({ 'result': responseList[i] });
+            }
         }
-        for (let i = 0; i < responseList.length; i++) {
-            ordersList.push({ 'result': responseList[i] });
-        }
-        return this.parseOrders(ordersList, market, since, limit);
+        return ordersList;
     }
     /**
      * @method
@@ -2478,9 +2525,8 @@ class toobit extends toobit$1["default"] {
         request['symbol'] = market['id'];
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchMyTrades', market, params);
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, paramsMarketType);
-        let response = [];
         if (marketType === 'spot') {
-            response = await this.privateGetApiV1AccountTrades(this.extend(requestUntil, paramsUntil));
+            const response = await this.privateGetApiV1AccountTrades(this.extend(requestUntil, paramsUntil));
             //
             //    [
             //        {
@@ -2506,9 +2552,10 @@ class toobit extends toobit$1["default"] {
             //            "ticketId": "4864450547563401875"
             //        }, ...
             //
+            return this.parseTrades(response, market, since, limit);
         }
         else {
-            response = await this.privateGetApiV1FuturesUserTrades(requestUntil);
+            const response = await this.privateGetApiV1FuturesUserTrades(requestUntil);
             //
             //    [
             //        {
@@ -2529,8 +2576,8 @@ class toobit extends toobit$1["default"] {
             //        }
             //    ]
             //
+            return this.parseTrades(response, market, since, limit);
         }
-        return this.parseTrades(response, market, since, limit);
     }
     /**
      * @method
@@ -2549,7 +2596,7 @@ class toobit extends toobit$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        const accountsByType = this.safeDict(this.options, 'accountsByType', {});
+        const accountsByType = this.options['accountsByType'];
         const fromId = this.safeString(accountsByType, fromAccount, fromAccount);
         const toId = this.safeString(accountsByType, toAccount, toAccount);
         const request = {
@@ -2617,13 +2664,8 @@ class toobit extends toobit$1["default"] {
             requestUntil['limit'] = limit;
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchLedger', undefined, paramsUntil);
-        let response = undefined;
-        if (marketType === 'spot') {
-            response = await this.privateGetApiV1AccountBalanceFlow(this.extend(requestUntil, paramsMarketType));
-        }
-        else {
-            response = await this.privateGetApiV1FuturesBalanceFlow(this.extend(requestUntil, paramsMarketType));
-        }
+        const query = this.extend(requestUntil, paramsMarketType);
+        const response = (marketType === 'spot') ? await this.privateGetApiV1AccountBalanceFlow(query) : await this.privateGetApiV1FuturesBalanceFlow(query);
         //
         // both answers are same format
         //
@@ -2692,8 +2734,6 @@ class toobit extends toobit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let response = undefined;
-        let market = undefined;
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchTradingFees', undefined, params);
         if (marketType === 'spot') {
             throw new errors.NotSupported(this.id + ' fetchTradingFees(): does not support ' + marketType + ' markets');
@@ -2703,13 +2743,16 @@ class toobit extends toobit$1["default"] {
             if (symbol === undefined) {
                 throw new errors.BadRequest(this.id + ' fetchTradingFees requires a params["symbol"]');
             }
-            const symbolMarket = this.market(symbol);
-            market = symbolMarket;
+            const market = this.market(symbol);
             const request = {
-                'symbol': symbolMarket['id'],
+                'symbol': market['id'],
             };
-            response = await this.privateGetApiV1FuturesCommissionRate(this.extend(request, paramsSymbol));
+            const response = await this.privateGetApiV1FuturesCommissionRate(this.extend(request, paramsSymbol));
+            return this.parseTradingFeesResponse(response, market);
         }
+        return this.parseTradingFeesResponse(undefined, undefined);
+    }
+    parseTradingFeesResponse(response, market) {
         //
         // {
         //     "openMakerFee": "0.000006", // The trade fee rate for opening pending orders
@@ -2719,10 +2762,10 @@ class toobit extends toobit$1["default"] {
         // }
         //
         const result = {};
-        const entry = response;
-        const marketResolved = this.safeMarket(this.safeString(entry, 'symbol'), market);
-        const fee = this.parseTradingFee(entry, marketResolved);
-        result[marketResolved['symbol']] = fee;
+        const marketResolved = this.safeMarket(this.safeString(response, 'symbol'), market);
+        const fee = this.parseTradingFee(response, marketResolved);
+        const feeSymbol = this.safeString(marketResolved, 'symbol', '');
+        result[feeSymbol] = fee;
         return result;
     }
     parseTradingFee(data, market = undefined) {
@@ -2781,9 +2824,19 @@ class toobit extends toobit$1["default"] {
             request['limit'] = limit;
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
-        let response = [];
+        const response = await this.fetchTransactionOrders(type, requestUntil, paramsUntil);
+        const transactType = (type === 'deposits') ? 'deposit' : 'withdrawal';
+        const results = [];
+        for (let i = 0; i < response.length; i++) {
+            results.push(this.extend(this.parseTransactionWithType(this.safeDict(response, i, {}), currency, transactType), paramsUntil));
+        }
+        const sorted = this.sortBy(results, 'timestamp');
+        const currencyCode = (currency !== undefined) ? currency['code'] : undefined;
+        return this.filterByCurrencySinceLimit(sorted, currencyCode, since, limit);
+    }
+    async fetchTransactionOrders(type, request, params = {}) {
         if (type === 'deposits') {
-            response = await this.privateGetApiV1AccountDepositOrders(this.extend(requestUntil, paramsUntil));
+            return await this.privateGetApiV1AccountDepositOrders(this.extend(request, params));
             //
             // [
             //     {
@@ -2807,7 +2860,7 @@ class toobit extends toobit$1["default"] {
             //
         }
         else if (type === 'withdrawals') {
-            response = await this.privateGetApiV1AccountWithdrawOrders(this.extend(requestUntil, paramsUntil));
+            return await this.privateGetApiV1AccountWithdrawOrders(this.extend(request, params));
             //
             // [
             //     {
@@ -2836,14 +2889,7 @@ class toobit extends toobit$1["default"] {
             // ]
             //
         }
-        const transactType = (type === 'deposits') ? 'deposit' : 'withdrawal';
-        const results = [];
-        for (let i = 0; i < response.length; i++) {
-            results.push(this.extend(this.parseTransactionWithType(response[i], currency, transactType), paramsUntil));
-        }
-        const sorted = this.sortBy(results, 'timestamp');
-        const currencyCode = (currency !== undefined) ? currency['code'] : undefined;
-        return this.filterByCurrencySinceLimit(sorted, currencyCode, since, limit);
+        return [];
     }
     parseTransactionWithType(transaction, currency = undefined, transactType = undefined) {
         const result = this.parseTransaction(transaction, currency);
@@ -2910,7 +2956,9 @@ class toobit extends toobit$1["default"] {
         const tagFrom = this.safeString(transaction, 'fromAddressTag');
         const addressTo = this.safeString(transaction, 'address');
         const addressFrom = this.safeString(transaction, 'fromAddress');
-        const isWithdraw = ('arriveQuantity' in transaction) || ('success' in transaction);
+        const arriveQuantity = this.safeString(transaction, 'arriveQuantity');
+        const success = this.safeBool(transaction, 'success');
+        const isWithdraw = (arriveQuantity !== undefined) || (success !== undefined);
         const type = isWithdraw ? 'withdrawal' : 'deposit';
         return {
             'info': transaction,

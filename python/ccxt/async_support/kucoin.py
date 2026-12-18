@@ -7,27 +7,26 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.kucoin import ImplicitAPI
 import asyncio
 import hashlib
-import math
 import json
-from ccxt.base.types import Account, ADL, Balances, BorrowInterest, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFee, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
+import math
+from ccxt.base.types import ADL, Account, BalanceAccount, Balances, Bool, BorrowInterest, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFee, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginLoan, MarginMode, MarginModification, Market, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import RestrictedLocation
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import InvalidAddress
 from ccxt.base.errors import InvalidNonce
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import RestrictedLocation
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -38,7 +37,7 @@ class kucoin(Exchange, ImplicitAPI):
             'id': 'kucoin',
             'name': 'KuCoin',
             'countries': ['SC'],
-            'rateLimit': 7.5,  # 4000 requests per 30 seconds (VIP0 for spot)
+            'rateLimit': 7.5,
             'version': 'v2',
             'certified': True,
             'pro': True,
@@ -94,7 +93,7 @@ class kucoin(Exchange, ImplicitAPI):
                 'fetchFundingRate': True,
                 'fetchFundingRateHistory': True,
                 'fetchFundingRates': True,
-                'fetchIndexOHLCV': True,  # uta only
+                'fetchIndexOHLCV': True,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
                 'fetchL3OrderBook': True,
@@ -105,7 +104,7 @@ class kucoin(Exchange, ImplicitAPI):
                 'fetchMarginMode': True,
                 'fetchMarketLeverageTiers': True,
                 'fetchMarkets': True,
-                'fetchMarkOHLCV': True,  # uta only
+                'fetchMarkOHLCV': True,
                 'fetchMarkPrice': True,
                 'fetchMarkPrices': True,
                 'fetchMyTrades': True,
@@ -126,7 +125,7 @@ class kucoin(Exchange, ImplicitAPI):
                 'fetchPositions': True,
                 'fetchPositionsADLRank': True,
                 'fetchPositionsHistory': True,
-                'fetchPremiumIndexOHLCV': True,  # uta only
+                'fetchPremiumIndexOHLCV': True,
                 'fetchStatus': True,
                 'fetchTicker': True,
                 'fetchTickers': True,
@@ -163,9 +162,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'utaPrivate': 'https://api.kucoin.com',
                 },
                 'www': 'https://www.kucoin.com',
-                'doc': [
-                    'https://docs.kucoin.com',
-                ],
+                'doc': ['https://docs.kucoin.com'],
             },
             'requiredCredentials': {
                 'apiKey': True,
@@ -181,460 +178,1184 @@ class kucoin(Exchange, ImplicitAPI):
                 'public': {
                     'get': {
                         # spot trading
-                        'currencies': {'cost': 3},
-                        'currencies/{currency}': {'cost': 3},
-                        'symbols': {'cost': 4},
-                        'market/orderbook/level1': {'cost': 2},
-                        'market/allTickers': {'cost': 15},
-                        'market/stats': {'cost': 15},
-                        'markets': {'cost': 3},
-                        'market/orderbook/level{level}_{limit}': {'cost': 4},
-                        'market/orderbook/level2_20': {'cost': 2},
-                        'market/orderbook/level2_100': {'cost': 4},
-                        'market/histories': {'cost': 3},
-                        'market/candles': {'cost': 3},
-                        'prices': {'cost': 3},
-                        'timestamp': {'cost': 3},
-                        'status': {'cost': 3},
+                        'currencies': {
+                            'cost': 3,
+                        },
+                        'currencies/{currency}': {
+                            'cost': 3,
+                        },
+                        'symbols': {
+                            'cost': 4,
+                        },
+                        'market/orderbook/level1': {
+                            'cost': 2,
+                        },
+                        'market/allTickers': {
+                            'cost': 15,
+                        },
+                        'market/stats': {
+                            'cost': 15,
+                        },
+                        'markets': {
+                            'cost': 3,
+                        },
+                        'market/orderbook/level{level}_{limit}': {
+                            'cost': 4,
+                        },
+                        'market/orderbook/level2_20': {
+                            'cost': 2,
+                        },
+                        'market/orderbook/level2_100': {
+                            'cost': 4,
+                        },
+                        'market/histories': {
+                            'cost': 3,
+                        },
+                        'market/candles': {
+                            'cost': 3,
+                        },
+                        'prices': {
+                            'cost': 3,
+                        },
+                        'timestamp': {
+                            'cost': 3,
+                        },
+                        'status': {
+                            'cost': 3,
+                        },
                         # margin trading
-                        'mark-price/{symbol}/current': {'cost': 2},
-                        'mark-price/all-symbols': {'cost': 10},
-                        'margin/config': {'cost': 25},
-                        'announcements': {'cost': 20},
-                        'margin/collateralRatio': {'cost': 10},
-                        'margin/available-inventory': {'cost': 10},
+                        'mark-price/{symbol}/current': {
+                            'cost': 2,
+                        },
+                        'mark-price/all-symbols': {
+                            'cost': 10,
+                        },
+                        'margin/config': {
+                            'cost': 25,
+                        },
+                        'announcements': {
+                            'cost': 20,
+                        },
+                        'margin/collateralRatio': {
+                            'cost': 10,
+                        },
+                        'margin/available-inventory': {
+                            'cost': 10,
+                        },
                         # convert
-                        'convert/symbol': {'cost': 5},
-                        'convert/currencies': {'cost': 5},
+                        'convert/symbol': {
+                            'cost': 5,
+                        },
+                        'convert/currencies': {
+                            'cost': 5,
+                        },
                     },
                     'post': {
                         # ws
-                        'bullet-public': {'cost': 10},
+                        'bullet-public': {
+                            'cost': 10,
+                        },
                     },
                 },
                 'private': {
                     'get': {
                         # account
-                        'user-info': {'cost': 20},
-                        'user/api-key': {'cost': 20},
-                        'accounts': {'cost': 5},
-                        'accounts/{accountId}': {'cost': 5},
-                        'accounts/ledgers': {'cost': 2},
-                        'hf/accounts/ledgers': {'cost': 2},
-                        'hf/margin/account/ledgers': {'cost': 2},
-                        'transaction-history': {'cost': 2},
-                        'sub/user': {'cost': 20},
-                        'sub-accounts/{subUserId}': {'cost': 15},
-                        'sub-accounts': {'cost': 20},
-                        'sub/api-key': {'cost': 20},
+                        'user-info': {
+                            'cost': 20,
+                        },
+                        'user/api-key': {
+                            'cost': 20,
+                        },
+                        'accounts': {
+                            'cost': 5,
+                        },
+                        'accounts/{accountId}': {
+                            'cost': 5,
+                        },
+                        'accounts/ledgers': {
+                            'cost': 2,
+                        },
+                        'hf/accounts/ledgers': {
+                            'cost': 2,
+                        },
+                        'hf/margin/account/ledgers': {
+                            'cost': 2,
+                        },
+                        'transaction-history': {
+                            'cost': 2,
+                        },
+                        'sub/user': {
+                            'cost': 20,
+                        },
+                        'sub-accounts/{subUserId}': {
+                            'cost': 15,
+                        },
+                        'sub-accounts': {
+                            'cost': 20,
+                        },
+                        'sub/api-key': {
+                            'cost': 20,
+                        },
                         # funding
-                        'margin/account': {'cost': 40},
-                        'margin/accounts': {'cost': 15},
-                        'isolated/accounts': {'cost': 15},
-                        'deposit-addresses': {'cost': 5},
-                        'deposits': {'cost': 5},
-                        'hist-deposits': {'cost': 5},
-                        'withdrawals': {'cost': 20},
-                        'hist-withdrawals': {'cost': 20},
-                        'withdrawals/quotas': {'cost': 20},
-                        'accounts/transferable': {'cost': 20},
-                        'transfer-list': {'cost': 20},
-                        'base-fee': {'cost': 3},
-                        'trade-fees': {'cost': 3},
+                        'margin/account': {
+                            'cost': 40,
+                        },
+                        'margin/accounts': {
+                            'cost': 15,
+                        },
+                        'isolated/accounts': {
+                            'cost': 15,
+                        },
+                        'deposit-addresses': {
+                            'cost': 5,
+                        },
+                        'deposits': {
+                            'cost': 5,
+                        },
+                        'hist-deposits': {
+                            'cost': 5,
+                        },
+                        'withdrawals': {
+                            'cost': 20,
+                        },
+                        'hist-withdrawals': {
+                            'cost': 20,
+                        },
+                        'withdrawals/quotas': {
+                            'cost': 20,
+                        },
+                        'accounts/transferable': {
+                            'cost': 20,
+                        },
+                        'transfer-list': {
+                            'cost': 20,
+                        },
+                        'base-fee': {
+                            'cost': 3,
+                        },
+                        'trade-fees': {
+                            'cost': 3,
+                        },
                         # spot trading
-                        'market/orderbook/level{level}': {'cost': 3},
-                        'market/orderbook/level2': {'cost': 3},
-                        'market/orderbook/level3': {'cost': 3},
-                        'hf/accounts/opened': {'cost': 2},
-                        'hf/orders/active': {'cost': 2},
-                        'hf/orders/active/symbols': {'cost': 2},
-                        'hf/margin/order/active/symbols': {'cost': 2},
-                        'hf/orders/done': {'cost': 2},
-                        'hf/orders/{orderId}': {'cost': 2},
-                        'hf/orders/client-order/{clientOid}': {'cost': 2},
-                        'hf/orders/dead-cancel-all/query': {'cost': 2},
-                        'hf/fills': {'cost': 2},
-                        'orders': {'cost': 2},
-                        'limit/orders': {'cost': 3},
-                        'orders/{orderId}': {'cost': 2},
-                        'order/client-order/{clientOid}': {'cost': 2},
-                        'fills': {'cost': 10},
-                        'limit/fills': {'cost': 20},
-                        'stop-order': {'cost': 8},
-                        'stop-order/{orderId}': {'cost': 3},
-                        'stop-order/queryOrderByClientOid': {'cost': 3},
-                        'oco/order/{orderId}': {'cost': 2},
-                        'oco/order/details/{orderId}': {'cost': 2},
-                        'oco/client-order/{clientOid}': {'cost': 2},
-                        'oco/orders': {'cost': 2},
+                        'market/orderbook/level{level}': {
+                            'cost': 3,
+                        },
+                        'market/orderbook/level2': {
+                            'cost': 3,
+                        },
+                        'market/orderbook/level3': {
+                            'cost': 3,
+                        },
+                        'hf/accounts/opened': {
+                            'cost': 2,
+                        },
+                        'hf/orders/active': {
+                            'cost': 2,
+                        },
+                        'hf/orders/active/symbols': {
+                            'cost': 2,
+                        },
+                        'hf/margin/order/active/symbols': {
+                            'cost': 2,
+                        },
+                        'hf/orders/done': {
+                            'cost': 2,
+                        },
+                        'hf/orders/{orderId}': {
+                            'cost': 2,
+                        },
+                        'hf/orders/client-order/{clientOid}': {
+                            'cost': 2,
+                        },
+                        'hf/orders/dead-cancel-all/query': {
+                            'cost': 2,
+                        },
+                        'hf/fills': {
+                            'cost': 2,
+                        },
+                        'orders': {
+                            'cost': 2,
+                        },
+                        'limit/orders': {
+                            'cost': 3,
+                        },
+                        'orders/{orderId}': {
+                            'cost': 2,
+                        },
+                        'order/client-order/{clientOid}': {
+                            'cost': 2,
+                        },
+                        'fills': {
+                            'cost': 10,
+                        },
+                        'limit/fills': {
+                            'cost': 20,
+                        },
+                        'stop-order': {
+                            'cost': 8,
+                        },
+                        'stop-order/{orderId}': {
+                            'cost': 3,
+                        },
+                        'stop-order/queryOrderByClientOid': {
+                            'cost': 3,
+                        },
+                        'oco/order/{orderId}': {
+                            'cost': 2,
+                        },
+                        'oco/order/details/{orderId}': {
+                            'cost': 2,
+                        },
+                        'oco/client-order/{clientOid}': {
+                            'cost': 2,
+                        },
+                        'oco/orders': {
+                            'cost': 2,
+                        },
                         # margin trading
-                        'hf/margin/orders/active': {'cost': 4},
-                        'hf/margin/orders/done': {'cost': 10},
-                        'hf/margin/orders/{orderId}': {'cost': 4},
-                        'hf/margin/orders/client-order/{clientOid}': {'cost': 5},
-                        'hf/margin/fills': {'cost': 5},
-                        'hf/margin/stop-orders': {'cost': 8},
-                        'hf/margin/stop-order/orderId': {'cost': 3},
-                        'hf/margin/stop-order/clientOid': {'cost': 3},
-                        'hf/margin/oco-order/orderId': {'cost': 2},
-                        'hf/margin/oco-order/clientOid': {'cost': 2},
-                        'hf/margin/oco-order/detail/orderId': {'cost': 2},
-                        'hf/margin/oco-orders': {'cost': 2},
-                        'etf/info': {'cost': 25},
-                        'margin/currencies': {'cost': 20},
-                        'risk/limit/strategy': {'cost': 20},  # Deprecate
-                        'isolated/symbols': {'cost': 3},
-                        'margin/symbols': {'cost': 3},
-                        'isolated/account/{symbol}': {'cost': 50},
-                        'margin/borrow': {'cost': 15},
-                        'margin/repay': {'cost': 15},
-                        'margin/interest': {'cost': 20},
-                        'margin/borrowRate': {'cost': 20},
-                        'project/list': {'cost': 10},
-                        'project/marketInterestRate': {'cost': 5},
-                        'redeem/orders': {'cost': 10},
-                        'purchase/orders': {'cost': 10},
+                        'hf/margin/orders/active': {
+                            'cost': 4,
+                        },
+                        'hf/margin/orders/done': {
+                            'cost': 10,
+                        },
+                        'hf/margin/orders/{orderId}': {
+                            'cost': 4,
+                        },
+                        'hf/margin/orders/client-order/{clientOid}': {
+                            'cost': 5,
+                        },
+                        'hf/margin/fills': {
+                            'cost': 5,
+                        },
+                        'hf/margin/stop-orders': {
+                            'cost': 8,
+                        },
+                        'hf/margin/stop-order/orderId': {
+                            'cost': 3,
+                        },
+                        'hf/margin/stop-order/clientOid': {
+                            'cost': 3,
+                        },
+                        'hf/margin/oco-order/orderId': {
+                            'cost': 2,
+                        },
+                        'hf/margin/oco-order/clientOid': {
+                            'cost': 2,
+                        },
+                        'hf/margin/oco-order/detail/orderId': {
+                            'cost': 2,
+                        },
+                        'hf/margin/oco-orders': {
+                            'cost': 2,
+                        },
+                        'etf/info': {
+                            'cost': 25,
+                        },
+                        'margin/currencies': {
+                            'cost': 20,
+                        },
+                        'risk/limit/strategy': {
+                            'cost': 20,
+                        },
+                        'isolated/symbols': {
+                            'cost': 3,
+                        },
+                        'margin/symbols': {
+                            'cost': 3,
+                        },
+                        'isolated/account/{symbol}': {
+                            'cost': 50,
+                        },
+                        'margin/borrow': {
+                            'cost': 15,
+                        },
+                        'margin/repay': {
+                            'cost': 15,
+                        },
+                        'margin/interest': {
+                            'cost': 20,
+                        },
+                        'margin/borrowRate': {
+                            'cost': 20,
+                        },
+                        'project/list': {
+                            'cost': 10,
+                        },
+                        'project/marketInterestRate': {
+                            'cost': 5,
+                        },
+                        'redeem/orders': {
+                            'cost': 10,
+                        },
+                        'purchase/orders': {
+                            'cost': 10,
+                        },
                         # broker
-                        'broker/api/rebase/download': {'cost': 3},
-                        'broker/queryMyCommission': {'cost': 3},
-                        'broker/queryUser': {'cost': 3},
-                        'broker/queryDetailByUid': {'cost': 3},
-                        'migrate/user/account/status': {'cost': 3},
+                        'broker/api/rebase/download': {
+                            'cost': 3,
+                        },
+                        'broker/queryMyCommission': {
+                            'cost': 3,
+                        },
+                        'broker/queryUser': {
+                            'cost': 3,
+                        },
+                        'broker/queryDetailByUid': {
+                            'cost': 3,
+                        },
+                        'migrate/user/account/status': {
+                            'cost': 3,
+                        },
                         # convert
-                        'convert/quote': {'cost': 20},
-                        'convert/order/detail': {'cost': 5},
-                        'convert/order/history': {'cost': 5},
-                        'convert/limit/quote': {'cost': 20},
-                        'convert/limit/order/detail': {'cost': 5},
-                        'convert/limit/orders': {'cost': 5},
+                        'convert/quote': {
+                            'cost': 20,
+                        },
+                        'convert/order/detail': {
+                            'cost': 5,
+                        },
+                        'convert/order/history': {
+                            'cost': 5,
+                        },
+                        'convert/limit/quote': {
+                            'cost': 20,
+                        },
+                        'convert/limit/order/detail': {
+                            'cost': 5,
+                        },
+                        'convert/limit/orders': {
+                            'cost': 5,
+                        },
                         # affiliate
-                        'affiliate/inviter/statistics': {'cost': 30},
-                        'affiliate/queryInvitees': {'cost': 30},
-                        'affiliate/queryMyCommission': {'cost': 30},
-                        'affiliate/queryTransactionByUid': {'cost': 30},
-                        'affiliate/queryTransactionByTime': {'cost': 30},
-                        'affiliate/queryKumining': {'cost': 30},
+                        'affiliate/inviter/statistics': {
+                            'cost': 30,
+                        },
+                        'affiliate/queryInvitees': {
+                            'cost': 30,
+                        },
+                        'affiliate/queryMyCommission': {
+                            'cost': 30,
+                        },
+                        'affiliate/queryTransactionByUid': {
+                            'cost': 30,
+                        },
+                        'affiliate/queryTransactionByTime': {
+                            'cost': 30,
+                        },
+                        'affiliate/queryKumining': {
+                            'cost': 30,
+                        },
                     },
                     'post': {
                         # account
-                        'sub/user/created': {'cost': 15},
-                        'sub/api-key': {'cost': 20},
-                        'sub/api-key/update': {'cost': 30},
+                        'sub/user/created': {
+                            'cost': 15,
+                        },
+                        'sub/api-key': {
+                            'cost': 20,
+                        },
+                        'sub/api-key/update': {
+                            'cost': 30,
+                        },
                         # funding
-                        'deposit-addresses': {'cost': 20},
-                        'withdrawals': {'cost': 5},
-                        'accounts/universal-transfer': {'cost': 4},
-                        'accounts/sub-transfer': {'cost': 30},
-                        'accounts/inner-transfer': {'cost': 15},
-                        'transfer-out': {'cost': 20},
-                        'transfer-in': {'cost': 20},
+                        'deposit-addresses': {
+                            'cost': 20,
+                        },
+                        'withdrawals': {
+                            'cost': 5,
+                        },
+                        'accounts/universal-transfer': {
+                            'cost': 4,
+                        },
+                        'accounts/sub-transfer': {
+                            'cost': 30,
+                        },
+                        'accounts/inner-transfer': {
+                            'cost': 15,
+                        },
+                        'transfer-out': {
+                            'cost': 20,
+                        },
+                        'transfer-in': {
+                            'cost': 20,
+                        },
                         # spot trading
-                        'hf/orders': {'cost': 1},
-                        'hf/orders/test': {'cost': 1},
-                        'hf/orders/sync': {'cost': 1},
-                        'hf/orders/multi': {'cost': 1},
-                        'hf/orders/multi/sync': {'cost': 1},
-                        'hf/orders/alter': {'cost': 1},
-                        'hf/orders/dead-cancel-all': {'cost': 2},
-                        'orders': {'cost': 2},
-                        'orders/test': {'cost': 2},
-                        'orders/multi': {'cost': 3},
-                        'stop-order': {'cost': 2},
-                        'oco/order': {'cost': 2},
+                        'hf/orders': {
+                            'cost': 1,
+                        },
+                        'hf/orders/test': {
+                            'cost': 1,
+                        },
+                        'hf/orders/sync': {
+                            'cost': 1,
+                        },
+                        'hf/orders/multi': {
+                            'cost': 1,
+                        },
+                        'hf/orders/multi/sync': {
+                            'cost': 1,
+                        },
+                        'hf/orders/alter': {
+                            'cost': 1,
+                        },
+                        'hf/orders/dead-cancel-all': {
+                            'cost': 2,
+                        },
+                        'orders': {
+                            'cost': 2,
+                        },
+                        'orders/test': {
+                            'cost': 2,
+                        },
+                        'orders/multi': {
+                            'cost': 3,
+                        },
+                        'stop-order': {
+                            'cost': 2,
+                        },
+                        'oco/order': {
+                            'cost': 2,
+                        },
                         # margin trading
-                        'hf/margin/order': {'cost': 2},
-                        'hf/margin/order/test': {'cost': 2},
-                        'hf/margin/stop-order': {'cost': 3},
-                        'margin/order': {'cost': 5},
-                        'margin/order/test': {'cost': 5},
-                        'hf/margin/oco-order': {'cost': 2},
-                        'margin/borrow': {'cost': 15},
-                        'margin/repay': {'cost': 10},
-                        'purchase': {'cost': 15},
-                        'redeem': {'cost': 15},
-                        'lend/purchase/update': {'cost': 10},
+                        'hf/margin/order': {
+                            'cost': 2,
+                        },
+                        'hf/margin/order/test': {
+                            'cost': 2,
+                        },
+                        'hf/margin/stop-order': {
+                            'cost': 3,
+                        },
+                        'margin/order': {
+                            'cost': 5,
+                        },
+                        'margin/order/test': {
+                            'cost': 5,
+                        },
+                        'hf/margin/oco-order': {
+                            'cost': 2,
+                        },
+                        'margin/borrow': {
+                            'cost': 15,
+                        },
+                        'margin/repay': {
+                            'cost': 10,
+                        },
+                        'purchase': {
+                            'cost': 15,
+                        },
+                        'redeem': {
+                            'cost': 15,
+                        },
+                        'lend/purchase/update': {
+                            'cost': 10,
+                        },
                         # convert
-                        'convert/order': {'cost': 20},
-                        'convert/limit/order': {'cost': 20},
+                        'convert/order': {
+                            'cost': 20,
+                        },
+                        'convert/limit/order': {
+                            'cost': 20,
+                        },
                         # ws
-                        'bullet-private': {'cost': 10},
-                        'position/update-user-leverage': {'cost': 5},
-                        'deposit-address/create': {'cost': 20},
+                        'bullet-private': {
+                            'cost': 10,
+                        },
+                        'position/update-user-leverage': {
+                            'cost': 5,
+                        },
+                        'deposit-address/create': {
+                            'cost': 20,
+                        },
                     },
                     'delete': {
                         # account
-                        'sub/api-key': {'cost': 30},
+                        'sub/api-key': {
+                            'cost': 30,
+                        },
                         # funding
-                        'withdrawals/{withdrawalId}': {'cost': 20},
+                        'withdrawals/{withdrawalId}': {
+                            'cost': 20,
+                        },
                         # spot trading
-                        'hf/orders/{orderId}': {'cost': 1},
-                        'hf/orders/sync/{orderId}': {'cost': 1},
-                        'hf/orders/client-order/{clientOid}': {'cost': 1},
-                        'hf/orders/sync/client-order/{clientOid}': {'cost': 1},
-                        'hf/orders/cancel/{orderId}': {'cost': 1},
-                        'hf/orders': {'cost': 2},
-                        'hf/orders/cancelAll': {'cost': 30},
-                        'orders/{orderId}': {'cost': 3},
-                        'order/client-order/{clientOid}': {'cost': 5},
-                        'orders': {'cost': 20},
-                        'stop-order/{orderId}': {'cost': 3},
-                        'stop-order/cancelOrderByClientOid': {'cost': 5},
-                        'stop-order/cancel': {'cost': 3},
-                        'oco/order/{orderId}': {'cost': 3},
-                        'oco/client-order/{clientOid}': {'cost': 3},
-                        'oco/orders': {'cost': 3},
+                        'hf/orders/{orderId}': {
+                            'cost': 1,
+                        },
+                        'hf/orders/sync/{orderId}': {
+                            'cost': 1,
+                        },
+                        'hf/orders/client-order/{clientOid}': {
+                            'cost': 1,
+                        },
+                        'hf/orders/sync/client-order/{clientOid}': {
+                            'cost': 1,
+                        },
+                        'hf/orders/cancel/{orderId}': {
+                            'cost': 1,
+                        },
+                        'hf/orders': {
+                            'cost': 2,
+                        },
+                        'hf/orders/cancelAll': {
+                            'cost': 30,
+                        },
+                        'orders/{orderId}': {
+                            'cost': 3,
+                        },
+                        'order/client-order/{clientOid}': {
+                            'cost': 5,
+                        },
+                        'orders': {
+                            'cost': 20,
+                        },
+                        'stop-order/{orderId}': {
+                            'cost': 3,
+                        },
+                        'stop-order/cancelOrderByClientOid': {
+                            'cost': 5,
+                        },
+                        'stop-order/cancel': {
+                            'cost': 3,
+                        },
+                        'oco/order/{orderId}': {
+                            'cost': 3,
+                        },
+                        'oco/client-order/{clientOid}': {
+                            'cost': 3,
+                        },
+                        'oco/orders': {
+                            'cost': 3,
+                        },
                         # margin trading
-                        'hf/margin/orders/{orderId}': {'cost': 2},
-                        'hf/margin/orders/client-order/{clientOid}': {'cost': 2},
-                        'hf/margin/orders': {'cost': 5},
-                        'hf/margin/stop-order/cancel-by-id': {'cost': 3},
-                        'hf/margin/stop-order/cancel-by-clientOid': {'cost': 5},
-                        'hf/margin/stop-order/cancel': {'cost': 3},
-                        'hf/margin/oco-order/cancel-by-id': {'cost': 3},
-                        'hf/margin/oco-order/cancel-by-clientOid': {'cost': 3},
-                        'hf/margin/oco-order/cancel': {'cost': 3},
+                        'hf/margin/orders/{orderId}': {
+                            'cost': 2,
+                        },
+                        'hf/margin/orders/client-order/{clientOid}': {
+                            'cost': 2,
+                        },
+                        'hf/margin/orders': {
+                            'cost': 5,
+                        },
+                        'hf/margin/stop-order/cancel-by-id': {
+                            'cost': 3,
+                        },
+                        'hf/margin/stop-order/cancel-by-clientOid': {
+                            'cost': 5,
+                        },
+                        'hf/margin/stop-order/cancel': {
+                            'cost': 3,
+                        },
+                        'hf/margin/oco-order/cancel-by-id': {
+                            'cost': 3,
+                        },
+                        'hf/margin/oco-order/cancel-by-clientOid': {
+                            'cost': 3,
+                        },
+                        'hf/margin/oco-order/cancel': {
+                            'cost': 3,
+                        },
                         # convert
-                        'convert/limit/order/cancel': {'cost': 5},
+                        'convert/limit/order/cancel': {
+                            'cost': 5,
+                        },
                     },
                 },
                 'futuresPublic': {
                     'get': {
-                        'contracts/active': {'cost': 6},
-                        'contracts/{symbol}': {'cost': 6},  # 3PW
-                        'ticker': {'cost': 4},  # 2PW
-                        'allTickers': {'cost': 10},  # 5PW
-                        'level2/snapshot': {'cost': 6},  # 3PW
-                        'level2/depth20': {'cost': 10},  # 5PW
-                        'level2/depth100': {'cost': 20},  # 10PW
-                        'trade/history': {'cost': 10},  # 5PW
-                        'kline/query': {'cost': 6},  # 3PW
-                        'interest/query': {'cost': 10},  # 5PW
-                        'index/query': {'cost': 4},  # 2PW
-                        'mark-price/{symbol}/current': {'cost': 6},  # 3PW
-                        'premium/query': {'cost': 6},  # 3PW
-                        'trade-statistics': {'cost': 6},  # 3PW
-                        'funding-rate/{symbol}/current': {'cost': 4},  # 2PW
-                        'contract/funding-rates': {'cost': 10},  # 5PW
-                        'timestamp': {'cost': 4},  # 2PW
-                        'status': {'cost': 8},  # 4PW
+                        'contracts/active': {
+                            'cost': 6,
+                        },
+                        'contracts/{symbol}': {
+                            'cost': 6,
+                        },
+                        'ticker': {
+                            'cost': 4,
+                        },
+                        'allTickers': {
+                            'cost': 10,
+                        },
+                        'level2/snapshot': {
+                            'cost': 6,
+                        },
+                        'level2/depth20': {
+                            'cost': 10,
+                        },
+                        'level2/depth100': {
+                            'cost': 20,
+                        },
+                        'trade/history': {
+                            'cost': 10,
+                        },
+                        'kline/query': {
+                            'cost': 6,
+                        },
+                        'interest/query': {
+                            'cost': 10,
+                        },
+                        'index/query': {
+                            'cost': 4,
+                        },
+                        'mark-price/{symbol}/current': {
+                            'cost': 6,
+                        },
+                        'premium/query': {
+                            'cost': 6,
+                        },
+                        'trade-statistics': {
+                            'cost': 6,
+                        },
+                        'funding-rate/{symbol}/current': {
+                            'cost': 4,
+                        },
+                        'contract/funding-rates': {
+                            'cost': 10,
+                        },
+                        'timestamp': {
+                            'cost': 4,
+                        },
+                        'status': {
+                            'cost': 8,
+                        },
                         # ?
-                        'level2/message/query': {'cost': 1.3953},
-                        'contracts/risk-limit/{symbol}': {'cost': 3},
-                        'level3/message/query': {'cost': 3},  # deprecated，level3/snapshot is suggested
-                        'level3/snapshot': {'cost': 3},  # v2
+                        'level2/message/query': {
+                            'cost': 1.3953,
+                        },
+                        'contracts/risk-limit/{symbol}': {
+                            'cost': 3,
+                        },
+                        'level3/message/query': {
+                            'cost': 3,
+                        },
+                        'level3/snapshot': {
+                            'cost': 3,
+                        },
                     },
                     'post': {
                         # ws
-                        'bullet-public': {'cost': 20},  # 10PW
+                        'bullet-public': {
+                            'cost': 20,
+                        },
                     },
                 },
                 'futuresPrivate': {
                     'get': {
                         # account
-                        'transaction-history': {'cost': 4},  # 2MW
+                        'transaction-history': {
+                            'cost': 4,
+                        },
                         # funding
-                        'account-overview': {'cost': 10},  # 5FW
-                        'account-overview-all': {'cost': 12},  # 6FW
-                        'transfer-list': {'cost': 20},
+                        'account-overview': {
+                            'cost': 10,
+                        },
+                        'account-overview-all': {
+                            'cost': 12,
+                        },
+                        'transfer-list': {
+                            'cost': 20,
+                        },
                         # futures
-                        'orders': {'cost': 4},  # 2FW
-                        'stopOrders': {'cost': 12},  # 6FW
-                        'recentDoneOrders': {'cost': 10},  # 5FW
-                        'orders/{orderId}': {'cost': 10},  # 5FW
-                        'orders/byClientOid': {'cost': 10},  # 5FW
-                        'fills': {'cost': 10},  # 5FW
-                        'recentFills': {'cost': 6},  # 3FW
-                        'trade-fees': {'cost': 6},
-                        'openOrderStatistics': {'cost': 20},  # 10FW
-                        'position': {'cost': 4},  # 2FW
-                        'positions': {'cost': 4},  # 2FW
-                        'margin/maxWithdrawMargin': {'cost': 20},  # 10FW
-                        'contracts/risk-limit/{symbol}': {'cost': 10},  # 5FW
-                        'funding-history': {'cost': 10},  # 5FW
-                        'copy-trade/futures/get-max-open-size': {'cost': 8},  # 4FW
-                        'copy-trade/futures/position/margin/max-withdraw-margin': {'cost': 20},  # 10FW
-                        'history-positions': {'cost': 4},
-                        'position/getMarginMode': {'cost': 4},
-                        'position/getPositionMode': {'cost': 4},
-                        'deposit-address': {'cost': 4},
-                        'deposit-list': {'cost': 4},
-                        'withdrawals/quotas': {'cost': 4},
-                        'withdrawal-list': {'cost': 4},
-                        'sub/api-key': {'cost': 4},
-                        'trade-statistics': {'cost': 4},
-                        'getMaxOpenSize': {'cost': 4},
-                        'getCrossUserLeverage': {'cost': 4},
+                        'orders': {
+                            'cost': 4,
+                        },
+                        'stopOrders': {
+                            'cost': 12,
+                        },
+                        'recentDoneOrders': {
+                            'cost': 10,
+                        },
+                        'orders/{orderId}': {
+                            'cost': 10,
+                        },
+                        'orders/byClientOid': {
+                            'cost': 10,
+                        },
+                        'fills': {
+                            'cost': 10,
+                        },
+                        'recentFills': {
+                            'cost': 6,
+                        },
+                        'trade-fees': {
+                            'cost': 6,
+                        },
+                        'openOrderStatistics': {
+                            'cost': 20,
+                        },
+                        'position': {
+                            'cost': 4,
+                        },
+                        'positions': {
+                            'cost': 4,
+                        },
+                        'margin/maxWithdrawMargin': {
+                            'cost': 20,
+                        },
+                        'contracts/risk-limit/{symbol}': {
+                            'cost': 10,
+                        },
+                        'funding-history': {
+                            'cost': 10,
+                        },
+                        'copy-trade/futures/get-max-open-size': {
+                            'cost': 8,
+                        },
+                        'copy-trade/futures/position/margin/max-withdraw-margin': {
+                            'cost': 20,
+                        },
+                        'history-positions': {
+                            'cost': 4,
+                        },
+                        'position/getMarginMode': {
+                            'cost': 4,
+                        },
+                        'position/getPositionMode': {
+                            'cost': 4,
+                        },
+                        'deposit-address': {
+                            'cost': 4,
+                        },
+                        'deposit-list': {
+                            'cost': 4,
+                        },
+                        'withdrawals/quotas': {
+                            'cost': 4,
+                        },
+                        'withdrawal-list': {
+                            'cost': 4,
+                        },
+                        'sub/api-key': {
+                            'cost': 4,
+                        },
+                        'trade-statistics': {
+                            'cost': 4,
+                        },
+                        'getMaxOpenSize': {
+                            'cost': 4,
+                        },
+                        'getCrossUserLeverage': {
+                            'cost': 4,
+                        },
                     },
                     'post': {
                         # funding
-                        'transfer-out': {'cost': 20},
-                        'transfer-in': {'cost': 20},
+                        'transfer-out': {
+                            'cost': 20,
+                        },
+                        'transfer-in': {
+                            'cost': 20,
+                        },
                         # futures
-                        'orders': {'cost': 4},  # 2FW
-                        'st-orders': {'cost': 4},
-                        'orders/test': {'cost': 4},  # 2FW
-                        'orders/multi': {'cost': 6},  # 3FW
-                        'position/margin/auto-deposit-status': {'cost': 8},  # 4FW
-                        'margin/withdrawMargin': {'cost': 10},  # 10FW
-                        'position/margin/deposit-margin': {'cost': 8},  # 4FW
-                        'position/risk-limit-level/change': {'cost': 8},  # 4FW
-                        'copy-trade/futures/orders': {'cost': 4},  # 2FW
-                        'copy-trade/futures/orders/test': {'cost': 4},  # 2FW
-                        'copy-trade/futures/st-orders': {'cost': 4},  # 2FW
-                        'copy-trade/futures/position/margin/deposit-margin': {'cost': 8},  # 4FW
-                        'copy-trade/futures/position/margin/withdraw-margin': {'cost': 20},  # 10FW
-                        'copy-trade/futures/position/risk-limit-level/change': {'cost': 4},  # 2FW
-                        'copy-trade/futures/position/margin/auto-deposit-status': {'cost': 8},  # 4FW
-                        'copy-trade/futures/position/changeMarginMode': {'cost': 4},  # 2FW
-                        'copy-trade/futures/position/changeCrossUserLeverage': {'cost': 4},  # 2FW
-                        'copy-trade/getCrossModeMarginRequirement': {'cost': 6},  # 3FW
-                        'copy-trade/position/switchPositionMode': {'cost': 4},  # 2FW
-                        'changeCrossUserLeverage': {'cost': 4},
-                        'withdrawals': {'cost': 4},
-                        'sub/api-key': {'cost': 4},
-                        'sub/api-key/update': {'cost': 4},
-                        'position/changeMarginMode': {'cost': 4},
-                        'position/switchPositionMode': {'cost': 4},
+                        'orders': {
+                            'cost': 4,
+                        },
+                        'st-orders': {
+                            'cost': 4,
+                        },
+                        'orders/test': {
+                            'cost': 4,
+                        },
+                        'orders/multi': {
+                            'cost': 6,
+                        },
+                        'position/margin/auto-deposit-status': {
+                            'cost': 8,
+                        },
+                        'margin/withdrawMargin': {
+                            'cost': 10,
+                        },
+                        'position/margin/deposit-margin': {
+                            'cost': 8,
+                        },
+                        'position/risk-limit-level/change': {
+                            'cost': 8,
+                        },
+                        'copy-trade/futures/orders': {
+                            'cost': 4,
+                        },
+                        'copy-trade/futures/orders/test': {
+                            'cost': 4,
+                        },
+                        'copy-trade/futures/st-orders': {
+                            'cost': 4,
+                        },
+                        'copy-trade/futures/position/margin/deposit-margin': {
+                            'cost': 8,
+                        },
+                        'copy-trade/futures/position/margin/withdraw-margin': {
+                            'cost': 20,
+                        },
+                        'copy-trade/futures/position/risk-limit-level/change': {
+                            'cost': 4,
+                        },
+                        'copy-trade/futures/position/margin/auto-deposit-status': {
+                            'cost': 8,
+                        },
+                        'copy-trade/futures/position/changeMarginMode': {
+                            'cost': 4,
+                        },
+                        'copy-trade/futures/position/changeCrossUserLeverage': {
+                            'cost': 4,
+                        },
+                        'copy-trade/getCrossModeMarginRequirement': {
+                            'cost': 6,
+                        },
+                        'copy-trade/position/switchPositionMode': {
+                            'cost': 4,
+                        },
+                        'changeCrossUserLeverage': {
+                            'cost': 4,
+                        },
+                        'withdrawals': {
+                            'cost': 4,
+                        },
+                        'sub/api-key': {
+                            'cost': 4,
+                        },
+                        'sub/api-key/update': {
+                            'cost': 4,
+                        },
+                        'position/changeMarginMode': {
+                            'cost': 4,
+                        },
+                        'position/switchPositionMode': {
+                            'cost': 4,
+                        },
                         # ws
-                        'bullet-private': {'cost': 20},  # 10FW
+                        'bullet-private': {
+                            'cost': 20,
+                        },
                     },
                     'delete': {
-                        'orders/{orderId}': {'cost': 2},  # 1FW
-                        'orders/client-order/{clientOid}': {'cost': 2},  # 1FW
-                        'orders': {'cost': 20},  # 10FW
-                        'stopOrders': {'cost': 30},  # 15FW
-                        'copy-trade/futures/orders': {'cost': 1.5},  # 1FW
-                        'copy-trade/futures/orders/client-order': {'cost': 1.5},  # 1FW
-                        'orders/multi-cancel': {'cost': 40},  # 20FW
-                        'withdrawals/{withdrawalId}': {'cost': 10},
-                        'cancel/transfer-out': {'cost': 10},
-                        'sub/api-key': {'cost': 10},
+                        'orders/{orderId}': {
+                            'cost': 2,
+                        },
+                        'orders/client-order/{clientOid}': {
+                            'cost': 2,
+                        },
+                        'orders': {
+                            'cost': 20,
+                        },
+                        'stopOrders': {
+                            'cost': 30,
+                        },
+                        'copy-trade/futures/orders': {
+                            'cost': 1.5,
+                        },
+                        'copy-trade/futures/orders/client-order': {
+                            'cost': 1.5,
+                        },
+                        'orders/multi-cancel': {
+                            'cost': 40,
+                        },
+                        'withdrawals/{withdrawalId}': {
+                            'cost': 10,
+                        },
+                        'cancel/transfer-out': {
+                            'cost': 10,
+                        },
+                        'sub/api-key': {
+                            'cost': 10,
+                        },
                     },
                 },
                 'webExchange': {
                     'get': {
-                        'currency/currency/chain-info': {'cost': 1},  # this is temporary from webApi
-                        'contract/{symbol}/funding-rates': {'cost': 2},
+                        'currency/currency/chain-info': {
+                            'cost': 1,
+                        },
+                        'contract/{symbol}/funding-rates': {
+                            'cost': 2,
+                        },
                     },
                 },
                 'broker': {
                     'get': {
-                        'broker/nd/info': {'cost': 4},
-                        'broker/nd/account': {'cost': 4},
-                        'broker/nd/account/apikey': {'cost': 4},
-                        'broker/nd/rebase/download': {'cost': 4},
-                        'broker/nd/mark-up': {'cost': 4},
-                        'asset/ndbroker/deposit/list': {'cost': 2},
-                        'broker/nd/transfer/detail': {'cost': 2},
-                        'broker/nd/deposit/detail': {'cost': 2},
-                        'broker/nd/withdraw/detail': {'cost': 2},
+                        'broker/nd/info': {
+                            'cost': 4,
+                        },
+                        'broker/nd/account': {
+                            'cost': 4,
+                        },
+                        'broker/nd/account/apikey': {
+                            'cost': 4,
+                        },
+                        'broker/nd/rebase/download': {
+                            'cost': 4,
+                        },
+                        'broker/nd/mark-up': {
+                            'cost': 4,
+                        },
+                        'asset/ndbroker/deposit/list': {
+                            'cost': 2,
+                        },
+                        'broker/nd/transfer/detail': {
+                            'cost': 2,
+                        },
+                        'broker/nd/deposit/detail': {
+                            'cost': 2,
+                        },
+                        'broker/nd/withdraw/detail': {
+                            'cost': 2,
+                        },
                     },
                     'post': {
-                        'broker/nd/transfer': {'cost': 2},
-                        'broker/nd/account': {'cost': 6},
-                        'broker/nd/account/apikey': {'cost': 6},
-                        'broker/nd/account/update-apikey': {'cost': 6},
-                        'broker/nd/mark-up': {'cost': 6},
+                        'broker/nd/transfer': {
+                            'cost': 2,
+                        },
+                        'broker/nd/account': {
+                            'cost': 6,
+                        },
+                        'broker/nd/account/apikey': {
+                            'cost': 6,
+                        },
+                        'broker/nd/account/update-apikey': {
+                            'cost': 6,
+                        },
+                        'broker/nd/mark-up': {
+                            'cost': 6,
+                        },
                     },
                     'delete': {
-                        'broker/nd/account/apikey': {'cost': 6},
+                        'broker/nd/account/apikey': {
+                            'cost': 6,
+                        },
                     },
                 },
                 'earn': {
                     'get': {
-                        'otc-loan/discount-rate-configs': {'cost': 20},
-                        'otc-loan/loan': {'cost': 2},
-                        'otc-loan/accounts': {'cost': 2},
-                        'earn/redeem-preview': {'cost': 10},  # 5EW
-                        'earn/saving/products': {'cost': 10},  # 5EW
-                        'earn/hold-assets': {'cost': 10},  # 5EW
-                        'earn/promotion/products': {'cost': 10},  # 5EW
-                        'earn/kcs-staking/products': {'cost': 10},  # 5EW
-                        'earn/staking/products': {'cost': 10},  # 5EW
-                        'earn/eth-staking/products': {'cost': 10},  # 5EW
-                        'struct-earn/dual/products': {'cost': 6},
-                        'struct-earn/orders': {'cost': 10},
+                        'otc-loan/discount-rate-configs': {
+                            'cost': 20,
+                        },
+                        'otc-loan/loan': {
+                            'cost': 2,
+                        },
+                        'otc-loan/accounts': {
+                            'cost': 2,
+                        },
+                        'earn/redeem-preview': {
+                            'cost': 10,
+                        },
+                        'earn/saving/products': {
+                            'cost': 10,
+                        },
+                        'earn/hold-assets': {
+                            'cost': 10,
+                        },
+                        'earn/promotion/products': {
+                            'cost': 10,
+                        },
+                        'earn/kcs-staking/products': {
+                            'cost': 10,
+                        },
+                        'earn/staking/products': {
+                            'cost': 10,
+                        },
+                        'earn/eth-staking/products': {
+                            'cost': 10,
+                        },
+                        'struct-earn/dual/products': {
+                            'cost': 6,
+                        },
+                        'struct-earn/orders': {
+                            'cost': 10,
+                        },
                     },
                     'post': {
-                        'earn/orders': {'cost': 10},  # 5EW
-                        'struct-earn/orders': {'cost': 10},
+                        'earn/orders': {
+                            'cost': 10,
+                        },
+                        'struct-earn/orders': {
+                            'cost': 10,
+                        },
                     },
                     'delete': {
-                        'earn/orders': {'cost': 10},  # 5EW
+                        'earn/orders': {
+                            'cost': 10,
+                        },
                     },
                 },
                 'uta': {
                     'get': {
-                        'market/announcement': {'cost': 40},
-                        'market/currency': {'cost': 6},
-                        'asset/currencies': {'cost': 6},
-                        'market/instrument': {'cost': 8},
-                        'market/ticker': {'cost': 30},
-                        'market/trade': {'cost': 6},
-                        'market/kline': {'cost': 6},
-                        'market/funding-rate': {'cost': 4},
-                        'market/funding-rate-history': {'cost': 10},
-                        'market/cross-config': {'cost': 50},
-                        'market/collateral-discount-ratio': {'cost': 20},
-                        'market/index-price': {'cost': 20},
-                        'market/position-tiers': {'cost': 40},
-                        'market/open-interest': {'cost': 20},
-                        'server/status': {'cost': 6},
-                        'market/borrowable-currency': {'cost': 30},
-                        'user/my-ip': {'cost': 20},
-                        'market/fiat-price': {'cost': 6},
+                        'market/announcement': {
+                            'cost': 40,
+                        },
+                        'market/currency': {
+                            'cost': 6,
+                        },
+                        'asset/currencies': {
+                            'cost': 6,
+                        },
+                        'market/instrument': {
+                            'cost': 8,
+                        },
+                        'market/ticker': {
+                            'cost': 30,
+                        },
+                        'market/trade': {
+                            'cost': 6,
+                        },
+                        'market/kline': {
+                            'cost': 6,
+                        },
+                        'market/funding-rate': {
+                            'cost': 4,
+                        },
+                        'market/funding-rate-history': {
+                            'cost': 10,
+                        },
+                        'market/cross-config': {
+                            'cost': 50,
+                        },
+                        'market/collateral-discount-ratio': {
+                            'cost': 20,
+                        },
+                        'market/index-price': {
+                            'cost': 20,
+                        },
+                        'market/position-tiers': {
+                            'cost': 40,
+                        },
+                        'market/open-interest': {
+                            'cost': 20,
+                        },
+                        'server/status': {
+                            'cost': 6,
+                        },
+                        'market/borrowable-currency': {
+                            'cost': 30,
+                        },
+                        'user/my-ip': {
+                            'cost': 20,
+                        },
+                        'market/fiat-price': {
+                            'cost': 6,
+                        },
                     },
                 },
                 'utaV2': {
                     'get': {
-                        'market/funding-rate': {'cost': 6},  # 3PW
-                        'market/orderbook': {'cost': 10},  # 5PW for depth <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, see calculateRateLimiterCost
+                        'market/funding-rate': {
+                            'cost': 6,
+                        },
+                        'market/orderbook': {
+                            'cost': 10,
+                        },
                     },
                 },
                 'utaPrivate': {
                     'get': {
-                        'market/orderbook': {'cost': 6},
-                        'account/balance': {'cost': 10},
-                        'account/transfer-quota': {'cost': 40},
-                        'account/mode': {'cost': 60},
-                        'account/ledger': {'cost': 4},
-                        'account/interest-history': {'cost': 30},
-                        'asset/deposit/address': {'cost': 10},
-                        'account/deposit/address': {'cost': 5},
-                        '{accountMode}/account/balance': {'cost': 10},
-                        '{accountMode}/account/overview': {'cost': 10},
-                        '{accountMode}/order/detail': {'cost': 8},
-                        '{accountMode}/order/open-list': {'cost': 8},
-                        '{accountMode}/order/history': {'cost': 8},
-                        '{accountMode}/order/execution': {'cost': 8},
-                        '{accountMode}/position/open-list': {'cost': 6},
-                        '{accountMode}/position/history': {'cost': 4},
-                        'position/history': {'cost': 4},
-                        '{accountMode}/position/tiers': {'cost': 40},
-                        'sub-account/balance': {'cost': 10},
-                        'user/fee-rate': {'cost': 6},
-                        'dcp/query': {'cost': 4},
-                        'unified/account/leverage': {'cost': 20},  # returns {"code":"404","msg":"Not Found","retry":false,"success":false}
-                        'position/funding-history': {'cost': 30},
-                        'account/interest-limits': {'cost': 20},
+                        'market/orderbook': {
+                            'cost': 6,
+                        },
+                        'account/balance': {
+                            'cost': 10,
+                        },
+                        'account/transfer-quota': {
+                            'cost': 40,
+                        },
+                        'account/mode': {
+                            'cost': 60,
+                        },
+                        'account/ledger': {
+                            'cost': 4,
+                        },
+                        'account/interest-history': {
+                            'cost': 30,
+                        },
+                        'asset/deposit/address': {
+                            'cost': 10,
+                        },
+                        'account/deposit/address': {
+                            'cost': 5,
+                        },
+                        '{accountMode}/account/balance': {
+                            'cost': 10,
+                        },
+                        '{accountMode}/account/overview': {
+                            'cost': 10,
+                        },
+                        '{accountMode}/order/detail': {
+                            'cost': 8,
+                        },
+                        '{accountMode}/order/open-list': {
+                            'cost': 8,
+                        },
+                        '{accountMode}/order/history': {
+                            'cost': 8,
+                        },
+                        '{accountMode}/order/execution': {
+                            'cost': 8,
+                        },
+                        '{accountMode}/position/open-list': {
+                            'cost': 6,
+                        },
+                        '{accountMode}/position/history': {
+                            'cost': 4,
+                        },
+                        'position/history': {
+                            'cost': 4,
+                        },
+                        '{accountMode}/position/tiers': {
+                            'cost': 40,
+                        },
+                        'sub-account/balance': {
+                            'cost': 10,
+                        },
+                        'user/fee-rate': {
+                            'cost': 6,
+                        },
+                        'dcp/query': {
+                            'cost': 4,
+                        },
+                        'unified/account/leverage': {
+                            'cost': 20,
+                        },
+                        'position/funding-history': {
+                            'cost': 30,
+                        },
+                        'account/interest-limits': {
+                            'cost': 20,
+                        },
                     },
                     'post': {
-                        'account/transfer': {'cost': 8},
-                        'account/mode': {'cost': 60},
-                        '{accountMode}/account/modify-leverage': {'cost': 40},
-                        '{accountMode}/order/place': {'cost': 2},
-                        '{accountMode}/order/place-batch': {'cost': 8},
-                        '{accountMode}/order/cancel': {'cost': 2},
-                        '{accountMode}/order/cancel-batch': {'cost': 8},
-                        '{accountMode}/order/cancel-all': {'cost': 40},
-                        'sub-account/canTransferOut': {'cost': 10},
-                        'dcp/set': {'cost': 4},
-                        '{accountMode}/account/modify-leverage-margin-cross': {'cost': 40},
+                        'account/transfer': {
+                            'cost': 8,
+                        },
+                        'account/mode': {
+                            'cost': 60,
+                        },
+                        '{accountMode}/account/modify-leverage': {
+                            'cost': 40,
+                        },
+                        '{accountMode}/order/place': {
+                            'cost': 2,
+                        },
+                        '{accountMode}/order/place-batch': {
+                            'cost': 8,
+                        },
+                        '{accountMode}/order/cancel': {
+                            'cost': 2,
+                        },
+                        '{accountMode}/order/cancel-batch': {
+                            'cost': 8,
+                        },
+                        '{accountMode}/order/cancel-all': {
+                            'cost': 40,
+                        },
+                        'sub-account/canTransferOut': {
+                            'cost': 10,
+                        },
+                        'dcp/set': {
+                            'cost': 4,
+                        },
+                        '{accountMode}/account/modify-leverage-margin-cross': {
+                            'cost': 40,
+                        },
                     },
                 },
             },
             'timeframes': {
-                '1m': '1min',  # spot and uta
+                '1m': '1min',
                 '3m': '3min',
                 '5m': '5min',
                 '15m': '15min',
@@ -655,18 +1376,18 @@ class kucoin(Exchange, ImplicitAPI):
                     'Order not exist or not allow to be cancelled': OrderNotFound,
                     'The order does not exist.': OrderNotFound,
                     'order not exist': OrderNotFound,
-                    'order not exist.': OrderNotFound,  # duplicated error temporarily
-                    'order_not_exist': OrderNotFound,  # {"code":"order_not_exist","msg":"order_not_exist"} ¯\_(ツ)_/¯
-                    'order_not_exist_or_not_allow_to_cancel': OrderNotFound,  # {"code":"400100","msg":"order_not_exist_or_not_allow_to_cancel"}, same condition as the spaced variant above, see https://github.com/ccxt/ccxt/issues/24154
-                    'Order size below the minimum requirement.': InvalidOrder,  # {"code":"400100","msg":"Order size below the minimum requirement."}
-                    'Order size increment invalid.': InvalidOrder,  # {"msg":"Order size increment invalid.","code":"600100"}
-                    'The withdrawal amount is below the minimum requirement.': ExchangeError,  # {"code":"400100","msg":"The withdrawal amount is below the minimum requirement."}
-                    'Unsuccessful! Exceeded the max. funds out-transfer limit': InsufficientFunds,  # {"code":"200000","msg":"Unsuccessful! Exceeded the max. funds out-transfer limit"}
+                    'order not exist.': OrderNotFound,
+                    'order_not_exist': OrderNotFound,
+                    'order_not_exist_or_not_allow_to_cancel': OrderNotFound,
+                    'Order size below the minimum requirement.': InvalidOrder,
+                    'Order size increment invalid.': InvalidOrder,
+                    'The withdrawal amount is below the minimum requirement.': ExchangeError,
+                    'Unsuccessful! Exceeded the max. funds out-transfer limit': InsufficientFunds,
                     'The amount increment is invalid.': BadRequest,
-                    'The quantity is below the minimum requirement.': InvalidOrder,  # {"msg":"The quantity is below the minimum requirement.","code":"400100"}
-                    'not in the given range!': BadRequest,  # {"msg":"price not in the given range!","code":"400100"}
-                    'recAccountType not in the given range': BadRequest,  # {"msg":"recAccountType not in the given range","code":"400100"}
-                    'Unsupported trading pair.': BadSymbol,  # {"msg":"Unsupported trading pair.","code":"400100"}
+                    'The quantity is below the minimum requirement.': InvalidOrder,
+                    'not in the given range!': BadRequest,
+                    'recAccountType not in the given range': BadRequest,
+                    'Unsupported trading pair.': BadSymbol,
                     '400': BadRequest,
                     '401': AuthenticationError,
                     '403': NotSupported,
@@ -674,80 +1395,80 @@ class kucoin(Exchange, ImplicitAPI):
                     '405': NotSupported,
                     '415': NotSupported,
                     '429': RateLimitExceeded,
-                    '429000': RateLimitExceeded,  # {"code":"429000","msg":"Too many requests. System-level rate limit exceeded."}
-                    '500': ExchangeNotAvailable,  # Internal Server Error -- We had a problem with our server. Try again later.
+                    '429000': RateLimitExceeded,
+                    '500': ExchangeNotAvailable,
                     '503': ExchangeNotAvailable,
-                    '101030': PermissionDenied,  # {"code":"101030","msg":"You haven't yet enabled the margin trading"}
-                    '103000': InvalidOrder,  # {"code":"103000","msg":"Exceed the borrowing limit, the remaining borrowable amount is: 0USDT"}
-                    '112010': PermissionDenied,  # {"msg":"Invalid Unified Account user.","code":"112010"}
-                    '130101': BadRequest,  # Parameter error
-                    '130102': ExchangeError,  # Maximum subscription amount has been exceeded.
-                    '130103': OrderNotFound,  # Subscription order does not exist.
-                    '130104': ExchangeError,  # Maximum number of subscription orders has been exceeded.
-                    '130105': InsufficientFunds,  # Insufficient balance.
-                    '130106': NotSupported,  # The currency does not support redemption.
-                    '130107': ExchangeError,  # Redemption amount exceeds subscription amount.
-                    '130108': OrderNotFound,  # Redemption order does not exist.
-                    '130201': PermissionDenied,  # Your account has restricted access to certain features. Please contact customer service for further assistance
-                    '130202': ExchangeError,  # The system is renewing the loan automatically. Please try again later
-                    '130203': InsufficientFunds,  # Insufficient account balance
-                    '130204': BadRequest,  # As the total lending amount for platform leverage reaches the platform's maximum position limit, the system suspends the borrowing function of leverage
-                    '130301': InsufficientFunds,  # Insufficient account balance
-                    '130302': PermissionDenied,  # Your relevant permission rights have been restricted, you can contact customer service for processing
-                    '130303': NotSupported,  # The current trading pair does not support isolated positions
-                    '130304': NotSupported,  # The trading function of the current trading pair is not enabled
-                    '130305': NotSupported,  # The current trading pair does not support cross position
-                    '130306': NotSupported,  # The account has not opened leveraged trading
-                    '130307': NotSupported,  # Please reopen the leverage agreement
-                    '130308': InvalidOrder,  # Position renewal freeze
-                    '130309': InvalidOrder,  # Position forced liquidation freeze
-                    '130310': ExchangeError,  # Abnormal leverage account status
-                    '130311': InvalidOrder,  # Failed to place an order, triggering buy limit
-                    '130312': InvalidOrder,  # Trigger global position limit, suspend buying
-                    '130313': InvalidOrder,  # Trigger global position limit, suspend selling
-                    '130314': InvalidOrder,  # Trigger the global position limit and prompt the remaining quantity available for purchase
-                    '130315': NotSupported,  # This feature has been suspended due to country restrictions
-                    '126000': ExchangeError,  # Abnormal margin trading
-                    '126001': NotSupported,  # Users currently do not support high frequency
-                    '126002': ExchangeError,  # There is a risk problem in your account and transactions are temporarily not allowed!
-                    '126003': InvalidOrder,  # The commission amount is less than the minimum transaction amount for a single commission
-                    '126004': ExchangeError,  # Trading pair does not exist or is prohibited
-                    '126005': PermissionDenied,  # This trading pair requires advanced KYC certification before trading
-                    '126006': ExchangeError,  # Trading pair is not available
-                    '126007': ExchangeError,  # Trading pair suspended
-                    '126009': ExchangeError,  # Trading pair is suspended from creating orders
-                    '126010': ExchangeError,  # Trading pair suspended order cancellation
-                    '126011': ExchangeError,  # There are too many orders in the order
-                    '126013': InsufficientFunds,  # Insufficient account balance
-                    '126015': ExchangeError,  # It is prohibited to place orders on this trading pair
-                    '126021': NotSupported,  # This digital asset does not support user participation in your region, thank you for your understanding!
-                    '126022': InvalidOrder,  # The final transaction price of your order will trigger the price protection strategy. To protect the price from deviating too much, please place an order again.
-                    '126027': InvalidOrder,  # Only limit orders are supported
-                    '126028': InvalidOrder,  # Only limit orders are supported before the specified time
-                    '126029': InvalidOrder,  # The maximum order price is: xxx
-                    '126030': InvalidOrder,  # The minimum order price is: xxx
-                    '126033': InvalidOrder,  # Duplicate order
-                    '126034': InvalidOrder,  # Failed to create take profit and stop loss order
-                    '126036': InvalidOrder,  # Failed to create margin order
-                    '126037': ExchangeError,  # Due to country and region restrictions, this function has been suspended!
-                    '126038': ExchangeError,  # Third-party service call failed (internal exception)
-                    '126039': ExchangeError,  # Third-party service call failed, reason: xxx
-                    '126041': ExchangeError,  # clientTimestamp parameter error
-                    '126042': ExchangeError,  # Exceeded maximum position limit
-                    '126043': OrderNotFound,  # Order does not exist
-                    '126044': InvalidOrder,  # clientOid duplicate
-                    '126045': NotSupported,  # This digital asset does not support user participation in your region, thank you for your understanding!
-                    '126046': NotSupported,  # This digital asset does not support your IP region, thank you for your understanding!
-                    '126047': PermissionDenied,  # Please complete identity verification
-                    '126048': PermissionDenied,  # Please complete authentication for the master account
-                    '135005': ExchangeError,  # Margin order query business abnormality
-                    '135018': ExchangeError,  # Margin order query service abnormality
+                    '101030': PermissionDenied,
+                    '103000': InvalidOrder,
+                    '112010': PermissionDenied,
+                    '130101': BadRequest,
+                    '130102': ExchangeError,
+                    '130103': OrderNotFound,
+                    '130104': ExchangeError,
+                    '130105': InsufficientFunds,
+                    '130106': NotSupported,
+                    '130107': ExchangeError,
+                    '130108': OrderNotFound,
+                    '130201': PermissionDenied,
+                    '130202': ExchangeError,
+                    '130203': InsufficientFunds,
+                    '130204': BadRequest,
+                    '130301': InsufficientFunds,
+                    '130302': PermissionDenied,
+                    '130303': NotSupported,
+                    '130304': NotSupported,
+                    '130305': NotSupported,
+                    '130306': NotSupported,
+                    '130307': NotSupported,
+                    '130308': InvalidOrder,
+                    '130309': InvalidOrder,
+                    '130310': ExchangeError,
+                    '130311': InvalidOrder,
+                    '130312': InvalidOrder,
+                    '130313': InvalidOrder,
+                    '130314': InvalidOrder,
+                    '130315': NotSupported,
+                    '126000': ExchangeError,
+                    '126001': NotSupported,
+                    '126002': ExchangeError,
+                    '126003': InvalidOrder,
+                    '126004': ExchangeError,
+                    '126005': PermissionDenied,
+                    '126006': ExchangeError,
+                    '126007': ExchangeError,
+                    '126009': ExchangeError,
+                    '126010': ExchangeError,
+                    '126011': ExchangeError,
+                    '126013': InsufficientFunds,
+                    '126015': ExchangeError,
+                    '126021': NotSupported,
+                    '126022': InvalidOrder,
+                    '126027': InvalidOrder,
+                    '126028': InvalidOrder,
+                    '126029': InvalidOrder,
+                    '126030': InvalidOrder,
+                    '126033': InvalidOrder,
+                    '126034': InvalidOrder,
+                    '126036': InvalidOrder,
+                    '126037': ExchangeError,
+                    '126038': ExchangeError,
+                    '126039': ExchangeError,
+                    '126041': ExchangeError,
+                    '126042': ExchangeError,
+                    '126043': OrderNotFound,
+                    '126044': InvalidOrder,
+                    '126045': NotSupported,
+                    '126046': NotSupported,
+                    '126047': PermissionDenied,
+                    '126048': PermissionDenied,
+                    '135005': ExchangeError,
+                    '135018': ExchangeError,
                     '200004': InsufficientFunds,
-                    '210014': InvalidOrder,  # {"code":"210014","msg":"Exceeds the max. borrowing amount, the remaining amount you can borrow: 0USDT"}
-                    '210021': InsufficientFunds,  # {"code":"210021","msg":"Balance not enough"}
-                    '230003': InsufficientFunds,  # {"code":"230003","msg":"Balance insufficient!"}
-                    '260000': InvalidAddress,  # {"code":"260000","msg":"Deposit address already exists."}
-                    '260100': InsufficientFunds,  # {"code":"260100","msg":"account.noBalance"}
+                    '210014': InvalidOrder,
+                    '210021': InsufficientFunds,
+                    '230003': InsufficientFunds,
+                    '260000': InvalidAddress,
+                    '260100': InsufficientFunds,
                     '300000': InvalidOrder,
                     '400000': BadSymbol,
                     '400001': AuthenticationError,
@@ -758,44 +1479,45 @@ class kucoin(Exchange, ImplicitAPI):
                     '400006': AuthenticationError,
                     '400007': AuthenticationError,
                     '400008': NotSupported,
-                    '400100': BadRequest,  # {"msg":"account.available.amount","code":"400100"} or {"msg":"Withdrawal amount is below the minimum requirement.","code":"400100"} or  {"msg":"pageSize should not greater than 500","code":"400100"}
-                    '400200': InvalidOrder,  # {"code":"400200","msg":"Forbidden to place an order"}
-                    '400330': InvalidOrder,  # {"msg":"Order price can't deviate from NAV by 50%","code":"400330"}
-                    '400350': InvalidOrder,  # {"code":"400350","msg":"Upper limit for holding: 10,000USDT, you can still buy 10,000USDT worth of coin."}
-                    '400370': InvalidOrder,  # {"code":"400370","msg":"Max. price: 0.02500000000000000000"}
-                    '400400': BadRequest,  # Parameter error
-                    '400401': AuthenticationError,  # User is not logged in
-                    '400500': RestrictedLocation,  # {"code":"400500","msg":"Your located country/region is currently not supported for the trading of this token"}
-                    '400600': BadSymbol,  # {"code":"400600","msg":"validation.createOrder.symbolNotAvailable"}
-                    '400760': InvalidOrder,  # {"code":"400760","msg":"order price should be more than XX"}
-                    '401000': BadRequest,  # {"code":"401000","msg":"The interface has been deprecated"}
-                    '408000': BadRequest,  # Network timeout, please try again later
+                    '400100': BadRequest,
+                    '400200': InvalidOrder,
+                    '400330': InvalidOrder,
+                    '400350': InvalidOrder,
+                    '400370': InvalidOrder,
+                    '400400': BadRequest,
+                    '400401': AuthenticationError,
+                    '400500': RestrictedLocation,
+                    '400600': BadSymbol,
+                    '400760': InvalidOrder,
+                    '401000': BadRequest,
+                    '408000': BadRequest,
                     '411100': AccountSuspended,
-                    '415000': BadRequest,  # {"code":"415000","msg":"Unsupported Media Type"}
-                    '400303': PermissionDenied,  # {"msg":"To enjoy the full range of our products and services, we kindly request you complete the identity verification process.","code":"400303"}
-                    '500000': ExchangeNotAvailable,  # {"code":"500000","msg":"Internal Server Error"}
-                    '260220': InvalidAddress,  # { "code": "260220", "msg": "deposit.address.not.exists" }
-                    '600100': InsufficientFunds,  # {"msg":"Funds below the minimum requirement.","code":"600100"}
-                    '600101': InvalidOrder,  # {"msg":"The order funds should more then 0.1 USDT.","code":"600101"}
-                    '900014': BadRequest,  # {"code":"900014","msg":"Invalid chainId"}
+                    '415000': BadRequest,
+                    '400303': PermissionDenied,
+                    '400304': PermissionDenied,
+                    '500000': ExchangeNotAvailable,
+                    '260220': InvalidAddress,
+                    '600100': InsufficientFunds,
+                    '600101': InvalidOrder,
+                    '900014': BadRequest,
                     # futures errors
-                    '330012': InvalidOrder,  # {"msg":"Your order is in One-Way Mode, while your account is set to Hedge Mode. Update your settings so they match and try again.","code":"330012"}
-                    '330005': InvalidOrder,  # {"msg":"The order's margin mode does not match the selected one. Please switch and try again.","code":"330005"}
-                    '100001': OrderNotFound,  # {"msg":"error.getOrder.orderNotExist","code":"100001"}
-                    '100004': BadRequest,  # {"code":"100004","msg":"Order is in not cancelable state"}
+                    '330012': InvalidOrder,
+                    '330005': InvalidOrder,
+                    '100001': OrderNotFound,
+                    '100004': BadRequest,
                     '300003': InsufficientFunds,
                     '300012': InvalidOrder,
-                    '404000': NotSupported,  # URL Not Found -- The requested resource could not be found
+                    '404000': NotSupported,
                     '300011': InvalidOrder,
-                    '300009': InvalidOrder,  # {"msg":"No open positions to close.","code":"300009"}
-                    '330008': InsufficientFunds,  # {"msg":"Your current margin and leverage have reached the maximum open limit. Please increase your margin or raise your leverage to open larger positions.","code":"330008"}
+                    '300009': InvalidOrder,
+                    '330008': InsufficientFunds,
                 },
                 'broad': {
                     'pageSize should not greater than 500': BadRequest,
                     'Exceeded the access frequency': RateLimitExceeded,
                     'require more permission': PermissionDenied,
                     # futures errors
-                    'Position does not exist': OrderNotFound,  # { "code":"200000", "msg":"Position does not exist" }
+                    'Position does not exist': OrderNotFound,
                 },
             },
             'fees': {
@@ -925,19 +1647,19 @@ class kucoin(Exchange, ImplicitAPI):
                 'VAI': 'VAIOT',
                 'WAX': 'WAXP',
                 'ALT': 'APTOSLAUNCHTOKEN',
-                'KALT': 'ALT',  # ALTLAYER
+                'KALT': 'ALT',
                 'FUD': 'FTX Users\' Debt',
             },
             'options': {
-                'hf': None,  # would be auto set to `true/false` after first load
+                'hf': None,
                 'uta': None,
                 'version': 'v1',
                 'symbolSeparator': '-',
                 'fetchMyTradesMethod': 'privateGetFills',
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'fetchCurrencies': {
-                    'brokenCurrencies': ['00', 'OPEN_ERROR', 'HUF', 'BDT'],  # skip buggy entries: https://t.me/KuCoin_API/217798
+                    'brokenCurrencies': ['00', 'OPEN_ERROR', 'HUF', 'BDT'],
                 },
                 'fetchMarkets': {
                     'types': ['spot', 'swap', 'future', 'contract'],
@@ -950,10 +1672,10 @@ class kucoin(Exchange, ImplicitAPI):
                     'fillResponseFromRequest': True,
                 },
                 'fetchBalance': {
-                    'code': 'USDT',  # for contract endpoint
+                    'code': 'USDT',
                 },
                 'setLeverage': {
-                    'code': 'USDT',  # for uta margin endpoint
+                    'code': 'USDT',
                 },
                 'timeInForce': {
                     'IOC': 'IOC',
@@ -995,7 +1717,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'private': {
                         'GET': {
                             # account
-                            'user-info': 'v3',  # https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-summary-info-v3
+                            'user-info': 'v3',
                             'hf/margin/account/ledgers': 'v3',
                             'sub/user': 'v2',
                             'sub-accounts': 'v2',
@@ -1003,7 +1725,7 @@ class kucoin(Exchange, ImplicitAPI):
                             'margin/accounts': 'v3',
                             'isolated/accounts': 'v3',
                             # 'deposit-addresses': 'v2',
-                            'deposit-addresses': 'v1',  # 'v1' for fetchDepositAddress, 'v2' for fetchDepositAddressesByNetwork
+                            'deposit-addresses': 'v1',
                             # spot trading
                             'market/orderbook/level2': 'v3',
                             'market/orderbook/level3': 'v3',
@@ -1115,9 +1837,6 @@ class kucoin(Exchange, ImplicitAPI):
                         'id': 'ccxtfutures',
                         'key': '1b327198-f30c-4f14-a0ac-918871282f15',
                     },
-                    # exchange-wide settings are also supported
-                    # 'id': 'ccxt'
-                    # 'key': '9e58cc35-5b5e-4133-92ec-166e3f077cb8',
                 },
                 'accountsByType': {
                     'spot': 'trade',
@@ -1158,7 +1877,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'HECO': 'heco',
                     'HRC20': 'heco',
                     'MATIC': 'matic',
-                    'KCC': 'kcc',  # kucoin community chain
+                    'KCC': 'kcc',
                     'SOL': 'sol',
                     'ALGO': 'algo',
                     'EOS': 'eos',
@@ -1167,7 +1886,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'ARBITRUM': 'arbitrum',
                     'AVAXX': 'avax',
                     'AVAXC': 'avaxc',
-                    'TLOS': 'tlos',  # tlosevm is different
+                    'TLOS': 'tlos',
                     'CFX': 'cfx',
                     'ACA': 'aca',
                     'OP': 'optimism',
@@ -1239,7 +1958,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'ZEC': 'zec',
                     'POKT': 'pokt',
                     'OASYS': 'oas',
-                    'OASIS': 'oasis',  # a.k.a. ROSE
+                    'OASIS': 'oasis',
                     'ETC': 'etc',
                     'AKT': 'akt',
                     'FSN': 'fsn',
@@ -1251,12 +1970,12 @@ class kucoin(Exchange, ImplicitAPI):
                     'STX': 'stx',
                     'DGB': 'dgb',
                     'DCR': 'dcr',
-                    'CKB': 'ckb',  # ckb2 is just odd entry
-                    'ELA': 'ela',  # esc might be another chain elastos smart chain
+                    'CKB': 'ckb',
+                    'ELA': 'ela',
                     'HYDRA': 'hydra',
                     'BTM': 'btm',
                     'KARDIA': 'kai',
-                    'SXP': 'sxp',  # a.k.a. solar swipe
+                    'SXP': 'sxp',
                     'NEBL': 'nebl',
                     'ZEN': 'zen',
                     'SDN': 'sdn',
@@ -1275,7 +1994,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'PIVX': 'pivx',
                     'SERO': 'sero',
                     'METER': 'meter',
-                    'STATEMINE': 'statemine',  # a.k.a. RMRK
+                    'STATEMINE': 'statemine',
                     'DVPN': 'dvpn',
                     'XPRT': 'xprt',
                     'MOVR': 'movr',
@@ -1292,74 +2011,6 @@ class kucoin(Exchange, ImplicitAPI):
                     'ORAI': 'orai',
                     'BASE': 'base',
                     'TARA': 'tara',
-                    # below will be uncommented after consensus
-                    # 'BITCOINDIAMON': 'bcd',
-                    # 'BITCOINGOLD': 'btg',
-                    # 'HTR': 'htr',
-                    # 'DEROHE': 'derohe',
-                    # 'NDAU': 'ndau',
-                    # 'HPB': 'hpb',
-                    # 'AXE': 'axe',
-                    # 'BITCOINPRIVATE': 'btcp',
-                    # 'EDGEWARE': 'edg',
-                    # 'JUPITER': 'jup',
-                    # 'VELAS': 'vlx', // vlxevm is different
-                    # // 'terra' luna lunc TBD
-                    # 'DIGITALBITS': 'xdb',
-                    # // fra is fra-emv on kucoin
-                    # 'PASTEL': 'psl',
-                    # // sysevm
-                    # 'CONCORDIUM': 'ccd',
-                    # 'AURORA': 'aurora',
-                    # 'PHA': 'pha', // a.k.a. khala
-                    # 'PAL': 'pal',
-                    # 'RSK': 'rbtc',
-                    # 'NIX': 'nix',
-                    # 'NIM': 'nim',
-                    # 'NRG': 'nrg',
-                    # 'RFOX': 'rfox',
-                    # 'PIONEER': 'neer',
-                    # 'PIXIE': 'pix',
-                    # 'ALEPHZERO': 'azero',
-                    # 'ACHAIN': 'act', // actevm is different
-                    # 'BOSCOIN': 'bos',
-                    # 'ELECTRONEUM': 'etn',
-                    # 'GOCHAIN': 'go',
-                    # 'SOPHIATX': 'sphtx',
-                    # 'WANCHAIN': 'wan',
-                    # 'ZEEPIN': 'zpt',
-                    # 'MATRIXAI': 'man',
-                    # 'METADIUM': 'meta',
-                    # 'METAHASH': 'mhc',
-                    # // eosc --"eosforce" tbd
-                    # 'IOTCHAIN': 'itc',
-                    # 'CONTENTOS': 'cos',
-                    # 'CPCHAIN': 'cpc',
-                    # 'INTCHAIN': 'int',
-                    # // 'DASH': 'dash', tbd digita-cash
-                    # 'WALTONCHAIN': 'wtc',
-                    # 'CONSTELLATION': 'dag',
-                    # 'ONELEDGER': 'olt',
-                    # 'AIRDAO': 'amb', // a.k.a. AMBROSUS
-                    # 'ENERGYWEB': 'ewt',
-                    # 'WAVESENTERPRISE': 'west',
-                    # 'HYPERCASH': 'hc',
-                    # 'ENECUUM': 'enq',
-                    # 'HAVEN': 'xhv',
-                    # 'CHAINX': 'pcx',
-                    # // 'FLUXOLD': 'zel', // zel seems old chain (with uppercase FLUX in kucoin UI and with id 'zel')
-                    # 'BUMO': 'bu',
-                    # 'DEEPONION': 'onion',
-                    # 'ULORD': 'ut',
-                    # 'ASCH': 'xas',
-                    # 'SOLARIS': 'xlr',
-                    # 'APOLLO': 'apl',
-                    # 'PIRATECHAIN': 'arrr',
-                    # 'ULTRA': 'uos',
-                    # 'EMONEY': 'ngm',
-                    # 'AURORACHAIN': 'aoa',
-                    # 'KLEVER': 'klv',
-                    # undetermined: xns(insolar), rhoc, luk (luniverse), kts (klimatas), bchn (bitcoin cash node), god (shallow entry), lit (litmus),
                 },
                 'networksById': {
                     'btc': 'BTC',
@@ -1382,10 +2033,10 @@ class kucoin(Exchange, ImplicitAPI):
                         'marginMode': True,
                         'triggerPrice': True,
                         'triggerPriceType': None,
-                        'triggerDirection': False,  # true for uta
+                        'triggerDirection': False,
                         'stopLossPrice': True,
                         'takeProfitPrice': True,
-                        'attachedStopLossTakeProfit': None,  # not supported
+                        'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
                             'FOK': True,
@@ -1397,8 +2048,8 @@ class kucoin(Exchange, ImplicitAPI):
                         'leverage': False,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
-                        'selfTradePrevention': True,  # todo implement
-                        'iceberg': True,  # todo implement
+                        'selfTradePrevention': True,
+                        'iceberg': True,
                     },
                     'createOrders': {
                         'max': 5,
@@ -1407,7 +2058,7 @@ class kucoin(Exchange, ImplicitAPI):
                         'marginMode': True,
                         'limit': None,
                         'daysBack': None,
-                        'untilDays': 7,  # per  implementation comments
+                        'untilDays': 7,
                         'symbolRequired': True,
                     },
                     'fetchOrder': {
@@ -1465,12 +2116,12 @@ class kucoin(Exchange, ImplicitAPI):
                             'PO': True,
                             'GTD': False,
                         },
-                        'hedged': False,  # true for uta
+                        'hedged': False,
                         'trailing': False,
-                        'leverage': True,  # todo implement
+                        'leverage': True,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
-                        'selfTradePrevention': True,  # todo implement
+                        'selfTradePrevention': True,
                         'iceberg': True,
                     },
                     'createOrders': {
@@ -1528,7 +2179,7 @@ class kucoin(Exchange, ImplicitAPI):
                     },
                 },
             },
-            'rollingWindowSize': 30000.0,  # https://www.kucoin.com/docs-new/rate-limit
+            'rollingWindowSize': 30000,
         })
 
     def nonce(self) -> int:
@@ -1545,7 +2196,6 @@ class kucoin(Exchange, ImplicitAPI):
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
         type, paramsMarketType = self.handle_market_type_and_params('fetchTime', None, params)
-        response: dict
         if (type != 'spot') and (type != 'margin'):
             #
             #    {
@@ -1554,6 +2204,7 @@ class kucoin(Exchange, ImplicitAPI):
             #    }
             #
             response = await self.futuresPublicGetTimestamp(paramsMarketType)
+            return self.safe_integer(response, 'data')
         else:
             #
             #     {
@@ -1563,7 +2214,7 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             response = await self.publicGetTimestamp(paramsMarketType)
-        return self.safe_integer(response, 'data')
+            return self.safe_integer(response, 'data')
 
     async def fetch_status(self, params: dict = {}) -> Status:
         """
@@ -1575,14 +2226,13 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: spot or swap
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :param str [params.tradeType]: *uta only* set to SPOT or FUTURES
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
         uta = False
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchStatus', 'uta', uta)
         type, paramsMarketType = self.handle_market_type_and_params('fetchStatus', None, paramsUta)
-        response: dict
         if utaOption:
             defaultType = self.safe_string(self.options, 'defaultType', 'spot')
             defaultTradeType = 'FUTURES'
@@ -1603,6 +2253,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_server_status(response)
         elif (type != 'spot') and (type != 'margin'):
             response = await self.futuresPublicGetStatus(paramsMarketType)
             #
@@ -1614,6 +2265,7 @@ class kucoin(Exchange, ImplicitAPI):
             #        }
             #    }
             #
+            return self.parse_server_status(response)
         else:
             response = await self.publicGetStatus(paramsMarketType)
             #
@@ -1625,10 +2277,14 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_server_status(response)
+
+    def parse_server_status(self, response: dict) -> Status:
         data = self.safe_dict(response, 'data', {})
         status = self.safe_string_2(data, 'status', 'serverStatus')
+        statusValue = 'ok' if (status == 'open') else 'maintenance'
         return {
-            'status': 'ok' if (status == 'open') else 'maintenance',
+            'status': statusValue,
             'updated': None,
             'eta': None,
             'url': None,
@@ -1644,10 +2300,10 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: an array of objects representing market data
         """
-        fetchTickersFees = None
+        fetchTickersFees = True
         paramsRequest = None
         fetchTickersFees, paramsRequest = self.handle_option_bool_and_params(params, 'fetchMarkets', 'fetchTickersFees', True)
         uta = False
@@ -1655,42 +2311,19 @@ class kucoin(Exchange, ImplicitAPI):
         if uta:
             return await self.fetch_uta_markets(paramsRequest)
         defaultTypes = ['spot', 'swap', 'future', 'contract']
-        fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
+        fetchMarketsOptions = self.options['fetchMarkets']
         types = self.safe_list(fetchMarketsOptions, 'types', defaultTypes)
         credentialsSet = self.check_required_credentials(False)
         requestMarginables = credentialsSet and self.safe_bool(paramsRequest, 'marginables', True)
         paramsRequest = self.omit(paramsRequest, 'marginables')
         fetchContractMarkets = False
-        if self.in_array('swap', types) or self.in_array('future', types) or self.in_array('contract', types):
+        if ('swap' in types) or ('future' in types) or ('contract' in types):
             fetchContractMarkets = True
-        fetchSpotMarkets = self.in_array('spot', types)
+        fetchSpotMarkets = ('spot' in types)
         fetchTickersFees = fetchTickersFees and fetchSpotMarkets  # tickers and fees are only fetched for spot markets
         promises = []
         if fetchSpotMarkets:
             promises.append(self.publicGetSymbols(paramsRequest))
-            #
-            #     {
-            #         "code": "200000",
-            #         "data": [
-            #             {
-            #                 "symbol": "XLM-USDT",
-            #                 "name": "XLM-USDT",
-            #                 "baseCurrency": "XLM",
-            #                 "quoteCurrency": "USDT",
-            #                 "feeCurrency": "USDT",
-            #                 "market": "USDS",
-            #                 "baseMinSize": "0.1",
-            #                 "quoteMinSize": "0.01",
-            #                 "baseMaxSize": "10000000000",
-            #                 "quoteMaxSize": "99999999",
-            #                 "baseIncrement": "0.0001",
-            #                 "quoteIncrement": "0.000001",
-            #                 "priceIncrement": "0.000001",
-            #                 "priceLimitRate": "0.1",
-            #                 "isMarginEnabled": true,
-            #                 "enableTrading": true
-            #             },
-            #
         if requestMarginables:
             promises.append(self.privateGetMarginSymbols(paramsRequest))  # cross margin symbols
             #
@@ -1705,27 +2338,6 @@ class kucoin(Exchange, ImplicitAPI):
             #                },
             #
             promises.append(self.privateGetIsolatedSymbols(paramsRequest))  # isolated margin symbols
-            #
-            #    {
-            #        "code": "200000",
-            #        "data": [
-            #            {
-            #                "symbol": "NKN-USDT",
-            #                "symbolName": "NKN-USDT",
-            #                "baseCurrency": "NKN",
-            #                "quoteCurrency": "USDT",
-            #                "maxLeverage": 5,
-            #                "flDebtRatio": "0.97",
-            #                "tradeEnable": true,
-            #                "autoRenewMaxDebtRatio": "0.96",
-            #                "baseBorrowEnable": true,
-            #                "quoteBorrowEnable": true,
-            #                "baseTransferInEnable": true,
-            #                "quoteTransferInEnable": true,
-            #                "baseBorrowCoefficient": "1",
-            #                "quoteBorrowCoefficient": "1"
-            #            },
-            #
         if fetchTickersFees:
             #
             #     {
@@ -1761,7 +2373,7 @@ class kucoin(Exchange, ImplicitAPI):
         responses = await asyncio.gather(*promises)
         symbolsData = []
         if fetchSpotMarkets:
-            symbolsData = self.safe_list(responses[0], 'data', [])
+            symbolsData = self.safe_list(self.safe_dict(responses, 0, {}), 'data', [])
         crossIndex = 0
         isolatedIndex = 0
         tickersIndex = 0
@@ -1771,17 +2383,18 @@ class kucoin(Exchange, ImplicitAPI):
             nextIndex = 1
         if requestMarginables:
             crossIndex = nextIndex
-            nextIndex = self.sum(nextIndex, 2)
-            isolatedIndex = self.sum(crossIndex, 1)
+            nextIndex = nextIndex + 1
+            isolatedIndex = nextIndex
+            nextIndex = nextIndex + 1
         if fetchTickersFees:
             tickersIndex = nextIndex
-            nextIndex = self.sum(nextIndex, 1)
+            nextIndex = nextIndex + 1
         if fetchContractMarkets:
             contractIndex = nextIndex
-        crossData = self.safe_dict(responses[crossIndex], 'data', {}) if (requestMarginables) else {}
+        crossData = self.safe_dict(self.safe_dict(responses, crossIndex, {}), 'data', {}) if (requestMarginables) else {}
         crossItems = self.safe_list(crossData, 'items', [])
         crossById = self.index_by(crossItems, 'symbol')
-        isolatedData = responses[isolatedIndex] if (requestMarginables) else {}
+        isolatedData = self.safe_dict(responses, isolatedIndex, {}) if (requestMarginables) else {}
         isolatedItems = self.safe_list(isolatedData, 'data', [])
         isolatedById = self.index_by(isolatedItems, 'symbol')
         tickersResponse = self.safe_dict(responses, tickersIndex, {}) if fetchTickersFees else {}
@@ -1865,7 +2478,7 @@ class kucoin(Exchange, ImplicitAPI):
                 'info': market,
             })
         if fetchContractMarkets:
-            result = self.array_concat(result, self.safe_list(responses, contractIndex, []))
+            result = (result + self.safe_list(responses, contractIndex, []))
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             await self.load_time_difference()
         return result
@@ -1947,13 +2560,13 @@ class kucoin(Exchange, ImplicitAPI):
             settleId = self.safe_string(market, 'settleCurrency')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
-            if (base is None) or (quote is None):
-                continue
             settle = self.safe_currency_code(settleId)
+            if (base is None) or (quote is None) or (settle is None):
+                continue
             symbol = base + '/' + quote + ':' + settle
             type = 'swap'
             if future:
-                symbol = symbol + '-' + self.yymmdd(expiry, '')
+                symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry, '')
                 type = 'future'
             inverse = self.safe_bool(market, 'isInverse')
             status = self.safe_string(market, 'status')
@@ -2026,7 +2639,9 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_uta_markets(self, params: dict = {}) -> list[Market]:
         promises = []
-        promises.append(self.utaGetMarketInstrument(self.extend(params, {'tradeType': 'SPOT'})))
+        promises.append(self.utaGetMarketInstrument(self.extend(params, {
+            'tradeType': 'SPOT',
+        })))
         #
         #     {
         #         "code": "200000",
@@ -2059,7 +2674,9 @@ class kucoin(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        promises.append(self.utaGetMarketInstrument(self.extend(params, {'tradeType': 'FUTURES'})))
+        promises.append(self.utaGetMarketInstrument(self.extend(params, {
+            'tradeType': 'FUTURES',
+        })))
         #
         #     {
         #         "code": "200000",
@@ -2102,7 +2719,7 @@ class kucoin(Exchange, ImplicitAPI):
         contractData = self.safe_dict(responses[1], 'data', {})
         spotData = self.safe_list(data, 'list', [])
         contractSymbolsData = self.safe_list(contractData, 'list', [])
-        symbolsData = self.array_concat(spotData, contractSymbolsData)
+        symbolsData = (spotData + contractSymbolsData)
         result = []
         for i in range(0, len(symbolsData)):
             market = symbolsData[i]
@@ -2205,13 +2822,13 @@ class kucoin(Exchange, ImplicitAPI):
     async def load_migration_status(self, force: bool = False) -> bool:
         """
         :param boolean force: load account state for non hf
-        loads the migration status for the account(hf or not)
+        loads the migration status for the account (hf or not)
 
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-type-spot
 
         :returns any: ignore
         """
-        if not ('hf' in self.options) or (self.options['hf'] is None) or force:
+        if not ('hf' in self.options) or (self.safe_bool(self.options, 'hf') is None) or force:
             result = await self.privateGetHfAccountsOpened()
             self.options['hf'] = self.safe_bool(result, 'data')
         return True
@@ -2221,10 +2838,9 @@ class kucoin(Exchange, ImplicitAPI):
         hf = False
         if migrated:
             hf = True
-        hfParam = self.safe_bool(params, 'hf')
+        hfParam, paramsOmitted = self.handle_param_bool(params, 'hf')
         if hfParam is not None:
             hf = (hfParam is True)
-        paramsOmitted = self.omit(params, 'hf')
         return [hf, paramsOmitted]
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
@@ -2235,50 +2851,17 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/ua/get-currencies
 
         :param dict params: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: an associative dictionary of currencies
         """
         uta = False
         if self.check_required_credentials(False):
             uta = await self.is_uta_enabled()
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchCurrencies', 'uta', uta)
-        response = None
+        currencies = []
         if utaOption:
             response = await self.utaGetAssetCurrencies(paramsUta)
-            #
-            #     {
-            #         "code": "200000",
-            #         "data": [
-            #             {
-            #                 "currency": "CSP",
-            #                 "name": "CSP",
-            #                 "fullName": "Caspian",
-            #                 "precision": 8,
-            #                 "isMarginEnabled": false,
-            #                 "isDebitEnabled": false,
-            #                 "items": [
-            #                     {
-            #                         "chainName": "ERC20",
-            #                         "minWithdrawSize": "2999",
-            #                         "minDepositSize": null,
-            #                         "withdrawFeeRate": "0",
-            #                         "minWithdrawFee": "2999",
-            #                         "isWithdrawEnabled": false,
-            #                         "isDepositEnabled": false,
-            #                         "confirms": 96,
-            #                         "preConfirms": 32,
-            #                         "contractAddress": "0xa6446d655a0c34bc4f05042ee88170d056cbaf45",
-            #                         "withdrawPrecision": 8,
-            #                         "maxWithdrawSize": null,
-            #                         "maxDepositSize": null,
-            #                         "isMemoRequired": false,
-            #                         "chainId": "eth"
-            #                     }
-            #                 ]
-            #             }
-            #         ]
-            #     }
-            #
+            currencies = self.safe_list(response, 'data', [])
         else:
             #
             #    {
@@ -2318,19 +2901,19 @@ class kucoin(Exchange, ImplicitAPI):
             #    }
             #
             response = await self.publicGetCurrencies(paramsUta)
+            currencies = self.safe_list(response, 'data', [])
         brokenCurrencies = self.handle_option('fetchCurrencies', 'brokenCurrencies', [])
-        filteredCurrencies = self.filter_out_by_array(self.safe_list(response, 'data', []), 'currency', brokenCurrencies)  # remove broken entries
+        filteredCurrencies = self.filter_out_by_array(currencies, 'currency', brokenCurrencies)  # remove broken entries
         return self.parse_currencies(filteredCurrencies)
 
     def parse_currency(self, currency: dict) -> CurrencyInterface:
-        entry = currency
-        id = self.safe_string(entry, 'currency')
+        id = self.safe_string(currency, 'currency')
         code = self.safe_currency_code(id)
         networks = {}
-        chains = self.safe_list_2(entry, 'chains', 'items', [])
+        chains = self.safe_list_2(currency, 'chains', 'items', [])
         chainsLength = len(chains)
         for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             chainId = self.safe_string(chain, 'chainId')
             networkCode = self.network_id_to_code(chainId, code)
             if networkCode is not None:
@@ -2356,16 +2939,17 @@ class kucoin(Exchange, ImplicitAPI):
                     },
                 }
         # kucoin has determined 'fiat' currencies with below logic
-        rawPrecision = self.safe_string(entry, 'precision')
+        rawPrecision = self.safe_string(currency, 'precision')
         precision = self.parse_number(self.parse_precision(rawPrecision))
         isFiat = chainsLength == 0
+        currencyType = 'fiat' if isFiat else 'crypto'
         return self.safe_currency_structure({
             'id': id,
-            'name': self.safe_string(entry, 'fullName'),
+            'name': self.safe_string(currency, 'fullName'),
             'code': code,
-            'type': 'fiat' if isFiat else 'crypto',
+            'type': currencyType,
             'precision': precision,
-            'info': entry,
+            'info': currency,
             'networks': networks,
             'deposit': None,
             'withdraw': None,
@@ -2381,15 +2965,16 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-list-spot
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a dictionary of `account structures <https://docs.ccxt.com/?id=account-structure>` indexed by the account type
         """
         uta = await self.is_uta_enabled()
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchAccounts', 'uta', uta)
-        response: dict
         data = []
         if utaOption:
-            response = await self.utaPrivateGetAccountModeAccountOverview(self.extend(paramsUta, {'accountMode': 'unified'}))
+            response = await self.utaPrivateGetAccountModeAccountOverview(self.extend(paramsUta, {
+                'accountMode': 'unified',
+            }))
             #
             #     {
             #         "code": "200000",
@@ -2448,7 +3033,7 @@ class kucoin(Exchange, ImplicitAPI):
             })
         return result
 
-    async def fetch_transaction_fee(self, code: str, params: dict = {}):
+    async def fetch_transaction_fee(self, code: str, params: dict = {}) -> dict:
         """
         *DEPRECATED* please use fetchDepositWithdrawFee instead
 
@@ -2466,7 +3051,7 @@ class kucoin(Exchange, ImplicitAPI):
         }
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
         response = await self.privateGetWithdrawalsQuotas(self.extend(request, paramsNetworkCode))
@@ -2498,7 +3083,7 @@ class kucoin(Exchange, ImplicitAPI):
         }
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
         response = await self.privateGetWithdrawalsQuotas(self.extend(request, paramsNetworkCode))
@@ -2523,7 +3108,7 @@ class kucoin(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data')
         return self.parse_deposit_withdraw_fee(data, currency)
 
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> DepositWithdrawFee:
         #
         #    {
         #        "currency": "USDT",
@@ -2539,7 +3124,7 @@ class kucoin(Exchange, ImplicitAPI):
         #        "chain": "ERC20"
         #    }
         #
-        if 'chains' in fee:
+        if (fee is not None) and ('chains' in fee):
             # if data obtained through `currencies` endpoint
             resultNew = {
                 'info': fee,
@@ -2554,12 +3139,13 @@ class kucoin(Exchange, ImplicitAPI):
                 'networks': {},
             }
             chains = self.safe_list(fee, 'chains', [])
+            networksNew = {}
             for i in range(0, len(chains)):
                 chain = self.safe_dict(chains, i)
                 chainId = self.safe_string(chain, 'chainId')
                 networkCodeNew = self.network_id_to_code(chainId, self.safe_string(currency, 'code'))
                 if networkCodeNew is not None:
-                    resultNew['networks'][networkCodeNew] = {
+                    networksNew[networkCodeNew] = {
                         'withdraw': {
                             'fee': self.safe_number_2(chain, 'withdrawalMinFee', 'withdrawMinFee'),
                             'percentage': False,
@@ -2569,6 +3155,7 @@ class kucoin(Exchange, ImplicitAPI):
                             'percentage': None,
                         },
                     }
+            resultNew['networks'] = networksNew
             return resultNew
         minWithdrawFee = self.safe_number(fee, 'withdrawMinFee')
         result = {
@@ -2588,7 +3175,8 @@ class kucoin(Exchange, ImplicitAPI):
         currencyResolved = self.safe_currency(currencyId, currency)
         networkCode = self.network_id_to_code(networkId, self.safe_string(currencyResolved, 'code'))
         if networkCode is not None:
-            result['networks'][networkCode] = {
+            networks = {}
+            networks[networkCode] = {
                 'withdraw': {
                     'fee': minWithdrawFee,
                     'percentage': False,
@@ -2598,6 +3186,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'percentage': None,
                 },
             }
+            result['networks'] = networks
         return result
 
     def is_futures_method(self, methodName: str, params: dict) -> bool:
@@ -2609,12 +3198,12 @@ class kucoin(Exchange, ImplicitAPI):
         #
         defaultType = self.safe_string_2(self.options, methodName, 'defaultType', 'trade')
         requestedType = self.safe_string(params, 'type', defaultType)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         type = self.safe_string(accountsByType, requestedType)
         if type is None:
             keys = list(accountsByType.keys())
             raise ExchangeError(self.id + ' isFuturesMethod() type must be one of ' + ', '.join(keys))
-        return(type == 'contract') or (type == 'future') or (type == 'futures')  # * (type === 'futures') deprecated, use (type === 'future')
+        return (type == 'contract') or (type == 'future') or (type == 'futures')  # * (type === 'futures') deprecated, use (type === 'future')
 
     def parse_spot_or_uta_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -2725,7 +3314,7 @@ class kucoin(Exchange, ImplicitAPI):
             # uta spot sends a ratio under this name and uta swap sends a percentage.
             # An unresolved market has no `spot` key at all, so read it the way okx
             # does and leave the value alone rather than scaling on a guess.
-            if self.safe_bool(marketResolved, 'spot', False):
+            if marketResolved['spot']:
                 percentage = Precise.string_mul(percentage, '100')
         baseVolume = self.safe_string_2(ticker, 'vol', 'baseVolume')
         quoteVolume = self.safe_string_2(ticker, 'volValue', 'quoteVolume')
@@ -2899,9 +3488,9 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param str[]|None [symbols]: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param str [params.type]: spot or swap(default is spot)
-        :param str [params.method]: *swap only* the method to use, futuresPublicGetContractsActive or futuresPublicGetAllTickers(default is futuresPublicGetContractsActive)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param str [params.type]: spot or swap (default is spot)
+        :param str [params.method]: *swap only* the method to use, futuresPublicGetContractsActive or futuresPublicGetAllTickers (default is futuresPublicGetContractsActive)
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -2917,7 +3506,6 @@ class kucoin(Exchange, ImplicitAPI):
             if firstSymbol is not None:
                 firstMarket = self.market(firstSymbol)
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', firstMarket, paramsUta)
-        response: dict
         if (tradeType is not None) or utaOption:
             if tradeType is None:
                 request['tradeType'] = self.type_to_trade_type(type)
@@ -2948,6 +3536,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_spot_or_uta_tickers(response, symbolsNormalized)
         elif (type != 'spot') and (type != 'margin'):
             return await self.fetch_contract_tickers(symbolsNormalized, paramsMarketType)
         else:
@@ -2980,25 +3569,25 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_spot_or_uta_tickers(response, symbolsNormalized)
+
+    def parse_spot_or_uta_tickers(self, response: dict, symbolsNormalized: Strings) -> Tickers:
         data = self.safe_dict(response, 'data', {})
         tickers = self.safe_list_2(data, 'ticker', 'list', [])
         time = self.safe_integer_2(data, 'time', 'ts')
         result = {}
         for i in range(0, len(tickers)):
-            tickers[i]['time'] = time
-            ticker = self.parse_spot_or_uta_ticker(tickers[i])
-            symbol = self.safe_string(ticker, 'symbol')
+            ticker = self.parse_spot_or_uta_ticker(self.extend(tickers[i], {
+                'time': time,
+            }))
+            symbol = ticker['symbol']
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     async def fetch_contract_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         method, paramsMethod = self.handle_option_string_and_params(params, 'fetchTickers', 'method', 'futuresPublicGetContractsActive')
-        response: dict
-        if method == 'futuresPublicGetAllTickers':
-            response = await self.futuresPublicGetAllTickers(paramsMethod)
-        else:
-            response = await self.futuresPublicGetContractsActive(paramsMethod)
+        response = await self.futuresPublicGetAllTickers(paramsMethod) if (method == 'futuresPublicGetAllTickers') else await self.futuresPublicGetContractsActive(paramsMethod)
         #
         #    {
         #        "code": "200000",
@@ -3092,7 +3681,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -3103,7 +3692,6 @@ class kucoin(Exchange, ImplicitAPI):
         }
         uta = False
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchTicker', 'uta', uta)
-        response: dict
         result = None
         type, paramsMarketType = self.handle_market_type_and_params('fetchTicker', market, paramsUta)
         if utaOption:
@@ -3141,7 +3729,7 @@ class kucoin(Exchange, ImplicitAPI):
             data = self.safe_dict(response, 'data', {})
             resultList = self.safe_list(data, 'list', [])
             result = self.safe_dict(resultList, 0, {})
-        elif self.safe_bool(market, 'contract', False):
+        elif market['contract']:
             response = await self.futuresPublicGetTicker(self.extend(request, paramsMarketType))
             #
             #    {
@@ -3208,8 +3796,7 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if self.safe_bool(market, 'contract', False):
+        if market['contract']:
             response = await self.futuresPublicGetMarkPriceSymbolCurrent(self.extend(request, params))
             data = self.safe_dict(response, 'data', {})
             return self.parse_ticker(data, market)
@@ -3218,7 +3805,7 @@ class kucoin(Exchange, ImplicitAPI):
             data = self.safe_dict(response, 'data', {})
             return self.parse_spot_or_uta_ticker(data, market)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         "1545904980",             // Start time of the candle cycle
@@ -3265,29 +3852,26 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        uta = False
-        paramsRequest = None
-        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'uta', uta)
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'uta', False)
         priceType = self.safe_string(paramsRequest, 'price')
-        if (priceType is not None) and (not uta):
-            uta = True  # mark, index, premiumIndex price types are only available for UTA
-        if uta:
+        # mark, index, premiumIndex price types are only available for UTA
+        if uta or (priceType is not None):
             return await self.fetch_utaohlcv(symbol, timeframe, since, limit, paramsRequest)
-        elif self.safe_bool(market, 'contract', False):
+        elif market['contract']:
             return await self.fetch_contract_ohlcv(symbol, timeframe, since, limit, paramsRequest)
         else:
             return await self.fetch_spot_ohlcv(symbol, timeframe, since, limit, paramsRequest)
 
     async def fetch_utaohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
- @ignore
+        @ignore
         helper method for fetchOHLCV
 
         https://www.kucoin.com/docs-new/rest/ua/get-klines
@@ -3320,11 +3904,11 @@ class kucoin(Exchange, ImplicitAPI):
         sinceResolved = since
         if (since is None) and (limit is not None):
             sinceResolved = now - limit * duration
-        endAt = self.parse_to_int(self.sum(since, windowLimit * duration)) if (since is not None) else now
+        endAt = self.parse_to_int((since + (windowLimit * duration))) if (since is not None) else now
         if since is not None:
             request['startAt'] = self.parse_to_int(int(math.floor(since / denominator)))
         elif limit is not None:
-            request['startAt'] = self.parse_to_int(int(math.floor((now - limit * duration)) / denominator))
+            request['startAt'] = self.parse_to_int(int(math.floor((now - limit * duration) / denominator)))
         request['endAt'] = self.parse_to_int(int(math.floor(endAt / denominator)))
         type, paramsMarketType = self.handle_market_type_and_params('fetchOHLCV', market, paramsPaginate)
         if (type == 'spot') or (type == 'margin'):
@@ -3364,7 +3948,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_spot_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
- @ignore
+        @ignore
         helper method for fetchOHLCV
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
@@ -3397,11 +3981,11 @@ class kucoin(Exchange, ImplicitAPI):
         sinceResolved = since
         if (since is None) and (limit is not None):
             sinceResolved = now - limit * duration
-        endAt = self.parse_to_int(self.sum(since, windowLimit * duration)) if (since is not None) else now
+        endAt = self.parse_to_int((since + (windowLimit * duration))) if (since is not None) else now
         if since is not None:
             request['startAt'] = self.parse_to_int(int(math.floor(since / denominator)))
         elif limit is not None:
-            request['startAt'] = self.parse_to_int(int(math.floor((now - limit * duration)) / denominator))
+            request['startAt'] = self.parse_to_int(int(math.floor((now - limit * duration) / denominator)))
         request['endAt'] = self.parse_to_int(int(math.floor(endAt / denominator)))
         response = await self.publicGetMarketCandles(self.extend(request, paramsPaginate))
         #
@@ -3419,7 +4003,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_contract_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
- @ignore
+        @ignore
         helper method for fetchOHLCV
 
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
@@ -3441,7 +4025,7 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        timeframeOptions = self.safe_dict(self.options, 'timeframes', {})
+        timeframeOptions = self.options['timeframes']
         swapTimeframes = self.safe_dict(timeframeOptions, 'swap', {})
         parsedTimeframe = self.safe_integer(swapTimeframes, timeframe)
         if parsedTimeframe is not None:
@@ -3460,7 +4044,7 @@ class kucoin(Exchange, ImplicitAPI):
         endAt = now
         if since is not None:
             request['from'] = since
-            endAt = self.sum(since, windowLimit * duration)
+            endAt = (since + (windowLimit * duration))
         elif limit is not None:
             request['from'] = sinceResolved
         request['to'] = endAt
@@ -3480,7 +4064,6 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-
         https://www.kucoin.com/docs-new/rest/account-info/deposit/add-deposit-address-v3
 
         create a currency deposit address
@@ -3497,7 +4080,7 @@ class kucoin(Exchange, ImplicitAPI):
         }
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         if networkCode is not None:
-            request['chain'] = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))  # docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
+            request['chain'] = self.network_code_to_id(networkCode, currency['code'])  # docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
         response = await self.privatePostDepositAddressCreate(self.extend(request, paramsNetworkCode))
         # {"code":"260000","msg":"Deposit address already exists."}
         #
@@ -3519,7 +4102,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
         https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
@@ -3527,34 +4110,33 @@ class kucoin(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.network]: the blockchain network name
-        :param str [params.accountType]: 'main', 'contract' or 'uta'(default is 'main')
-        :param boolean [params.uta]: set to True for the unified trading account(uta) endpoint, defaults to False
+        :param str [params.accountType]: 'main', 'contract' or 'uta' (default is 'main')
+        :param boolean [params.uta]: set to True for the unified trading account (uta) endpoint, defaults to False
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         accountType = 'main'
-        paramsRequest: dict
+        paramsRequest = None
         accountType, paramsRequest = self.handle_option_string_and_params(params, 'fetchDepositAddress', 'accountType', accountType)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
-        accountType = self.safe_string(accountsByType, accountType, accountType)
+        accountsByType = self.options['accountsByType']
+        accountId = self.safe_string(accountsByType, accountType, accountType)
         uta = await self.is_uta_enabled()
         uta, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchDepositAddress', 'uta', uta)
-        if accountType == 'contract':
+        if accountId == 'contract':
             return await self.fetch_contract_deposit_address(code, paramsRequest)
-        elif uta or (accountType == 'uta') or (accountType == 'unified'):
-            return await super(kucoin, self).fetch_deposit_address(code, self.extend(paramsRequest, {'uta': True}))
+        elif uta or (accountId == 'uta') or (accountId == 'unified'):
+            return await super(kucoin, self).fetch_deposit_address(code, self.extend(paramsRequest, {
+                'uta': True,
+            }))
         currency = self.currency(code)
         request = {
             'currency': currency['id'],
-            # for USDT - OMNI, ERC20, TRC20, default is ERC20
-            # for BTC - Native, Segwit, TRC20, the parameters are bech32, btc, trx, default is Native
-            # 'chain': 'ERC20', // optional
         }
         networkCode = None
         networkCode, paramsRequest = self.handle_network_code_and_params(paramsRequest)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
         version = self.get_deposit_addresses_version()
@@ -3570,7 +4152,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_contract_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.kucoin.com/docs/rest/funding/deposit/get-deposit-address
 
@@ -3583,7 +4165,7 @@ class kucoin(Exchange, ImplicitAPI):
         currency = self.currency(code)
         currencyId = currency['id']
         request = {
-            'currency': currencyId,  # Currency,including XBT,USDT
+            'currency': currencyId,
         }
         response = await self.futuresPrivateGetDepositAddress(self.extend(request, params))
         #
@@ -3615,7 +4197,8 @@ class kucoin(Exchange, ImplicitAPI):
             address = address.replace('bitcoincash:', '')
         code = None
         if currency is not None:
-            code = self.safe_currency_code(currency['id'])
+            currencyId = self.safe_string(currency, 'id')
+            code = self.safe_currency_code(currencyId)
             if code != 'NIM':
                 # contains spaces
                 self.check_address(address)
@@ -3630,14 +4213,13 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
-
         https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
         https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
 
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta) endpoint, defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta) endpoint, defaults to False
         :returns dict: a dictionary of `address structures <https://docs.ccxt.com/?id=address-structure>` indexed by the network
         """
         if self.markets is None:
@@ -3647,9 +4229,9 @@ class kucoin(Exchange, ImplicitAPI):
             'currency': currency['id'],
         }
         uta = await self.is_uta_enabled()
-        paramsRequest: dict
+        paramsRequest = None
         uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchDepositAddressesByNetwork', 'uta', uta)
-        response: dict
+        chains = []
         if uta:
             networkCode = None
             networkCode, paramsRequest = self.handle_network_code_and_params(paramsRequest)
@@ -3676,6 +4258,7 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             response = await self.utaPrivateGetAssetDepositAddress(self.extend(request, paramsRequest))
+            chains = self.safe_list(response, 'data', [])
         else:
             version = self.get_deposit_addresses_version()
             self.set_deposit_addresses_version('v2')
@@ -3696,7 +4279,7 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             self.set_deposit_addresses_version(version)
-        chains = self.safe_list(response, 'data', [])
+            chains = self.safe_list(response, 'data', [])
         parsed = self.parse_deposit_addresses(chains, [currency['code']], False, {
             'currency': currency['code'],
         })
@@ -3704,7 +4287,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-part-orderbook
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-full-orderbook
@@ -3714,18 +4297,19 @@ class kucoin(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return, for uta any depth is accepted and the full book is returned when omitted
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False, the uta orderbook endpoint is public
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False, the uta orderbook endpoint is public
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
         level = self.safe_integer(params, 'level', 2)
-        request = {'symbol': market['id']}
+        request = {
+            'symbol': market['id'],
+        }
         isAuthenticated = self.check_required_credentials(False)
         uta = False
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchOrderBook', 'uta', uta)
-        response: dict
         type, paramsMarketType = self.handle_market_type_and_params('fetchOrderBook', market, paramsUta)
         if utaOption:
             # the endpoint returns a single level when limit is omitted and rejects values above 1000, so request the full book instead
@@ -3758,6 +4342,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
+            return self.parse_kucoin_order_book(response, market['symbol'], level)
         elif (type != 'spot') and (type != 'margin'):
             if level != 2 and level is not None:
                 raise BadRequest(self.id + ' fetchOrderBook() can only return level 2')
@@ -3766,6 +4351,7 @@ class kucoin(Exchange, ImplicitAPI):
                 # stream covers the whole book while depth20/depth100 truncate the snapshot,
                 # see https://github.com/ccxt/ccxt/issues/22063
                 response = await self.futuresPublicGetLevel2Snapshot(self.extend(request, paramsMarketType))
+                return self.parse_kucoin_order_book(response, market['symbol'], level)
             elif limit == 20:
                 #
                 #     {
@@ -3786,8 +4372,10 @@ class kucoin(Exchange, ImplicitAPI):
                 #     }
                 #
                 response = await self.futuresPublicGetLevel2Depth20(self.extend(request, paramsMarketType))
+                return self.parse_kucoin_order_book(response, market['symbol'], level)
             elif limit == 100:
                 response = await self.futuresPublicGetLevel2Depth100(self.extend(request, paramsMarketType))
+                return self.parse_kucoin_order_book(response, market['symbol'], level)
             else:
                 raise BadRequest(self.id + ' fetchOrderBook() limit argument must be 20 or 100')
         elif not isAuthenticated or limit is not None:
@@ -3800,8 +4388,12 @@ class kucoin(Exchange, ImplicitAPI):
                         raise ExchangeError(self.id + ' fetchOrderBook() limit argument must be 20 or 100')
                 request['limit'] = limit if (limit is not None) else 100
             response = await self.publicGetMarketOrderbookLevelLevelLimit(self.extend(request, paramsMarketType))
+            return self.parse_kucoin_order_book(response, market['symbol'], level)
         else:
             response = await self.privateGetMarketOrderbookLevel2(self.extend(request, paramsMarketType))
+            return self.parse_kucoin_order_book(response, market['symbol'], level)
+
+    def parse_kucoin_order_book(self, response: dict, symbol: str, level: int) -> OrderBook:
         #
         # public (v1) market/orderbook/level2_20 and market/orderbook/level2_100
         #
@@ -3839,7 +4431,7 @@ class kucoin(Exchange, ImplicitAPI):
             nanoseconds = self.safe_integer(data, 'ts')
             if nanoseconds is not None:
                 timestamp = self.parse_to_int(nanoseconds / 1000000)
-        orderbook = self.parse_order_book(data, market['symbol'], timestamp, 'bids', 'asks', level - 2, level - 1)
+        orderbook = self.parse_order_book(data, symbol, timestamp, 'bids', 'asks', level - 2, level - 1)
         orderbook['nonce'] = self.safe_integer(data, 'sequence')
         return orderbook
 
@@ -3873,9 +4465,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta) endpoint, defaults to False
- Check createSpotOrder(), createContractOrder() and createUtaOrder() for more details on the extra parameters that can be used in params
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account (uta) endpoint, defaults to False
+        Check createSpotOrder(), createContractOrder() and createUtaOrder () for more details on the extra parameters that can be used in params
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -3885,12 +4477,12 @@ class kucoin(Exchange, ImplicitAPI):
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'createOrder', 'uta', uta)
         if utaOption:
             return await self.create_uta_order(symbol, type, side, amount, price, paramsUta)
-        elif self.safe_bool(market, 'spot', False):
+        elif market['spot']:
             return await self.create_spot_order(symbol, type, side, amount, price, paramsUta)
-        elif self.safe_bool(market, 'contract', False):
+        elif market['contract']:
             return await self.create_contract_order(symbol, type, side, amount, price, paramsUta)
         else:
-            raise NotSupported(self.id + ' createOrder() does not support market ' + self.safe_string(market, 'type', ''))
+            raise NotSupported(self.id + ' createOrder() does not support market ' + market['type'])
 
     async def create_spot_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3909,30 +4501,30 @@ class kucoin(Exchange, ImplicitAPI):
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
+        :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: The price at which a trigger order is triggered at
-        :param str [params.marginMode]: 'cross',  # cross (cross mode) and isolated (isolated mode), set to cross by default, the isolated mode will be released soon, stay tuned
+        :param str [params.marginMode]: 'cross', // cross (cross mode) and isolated (isolated mode), set to cross by default, the isolated mode will be released soon, stay tuned
         :param str [params.timeInForce]: GTC, GTT, IOC, or FOK, default is GTC, limit orders only
         :param bool [params.postOnly]: Post only flag, invalid when timeInForce is IOC or FOK
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str [params.clientOid]: client order id, defaults to uuid if not passed
         :param str [params.remark]: remark for the order, length cannot exceed 100 utf8 characters
-        :param str [params.tradeType]: 'TRADE',  # TRADE, MARGIN_TRADE // not used with margin orders
- limit orders ---------------------------------------------------
-        :param float [params.cancelAfter]: long,  # cancel after n seconds, requires timeInForce to be GTT
-        :param bool [params.hidden]: False,  # Order will not be displayed in the order book
-        :param bool [params.iceberg]: False,  # Only a portion of the order is displayed in the order book
-        :param str [params.visibleSize]: self.amount_to_precision(symbol, visibleSize),  # The maximum visible size of an iceberg order
- market orders --------------------------------------------------
-        :param str [params.funds]:  # Amount of quote currency to use
- stop orders ----------------------------------------------------
-        :param str [params.stop]:  Either loss or entry, the default is loss. Requires triggerPrice to be defined
- margin orders --------------------------------------------------
+        :param str [params.tradeType]: 'TRADE', // TRADE, MARGIN_TRADE // not used with margin orders
+        limit orders ---------------------------------------------------
+        :param float [params.cancelAfter]: long, // cancel after n seconds, requires timeInForce to be GTT
+        :param bool [params.hidden]: False, // Order will not be displayed in the order book
+        :param bool [params.iceberg]: False, // Only a portion of the order is displayed in the order book
+        :param str [params.visibleSize]: this.amountToPrecision (symbol, visibleSize), // The maximum visible size of an iceberg order
+        market orders --------------------------------------------------
+        :param str [params.funds]: // Amount of quote currency to use
+        stop orders ----------------------------------------------------
+        :param str [params.stop]: Either loss or entry, the default is loss. Requires triggerPrice to be defined
+        margin orders --------------------------------------------------
         :param float [params.leverage]: Leverage size of the order
-        :param str [params.stp]: '',  # self trade prevention, CN, CO, CB or DC
-        :param bool [params.autoBorrow]: False,  # The system will first borrow you funds at the optimal interest rate and then place an order for you
-        :param bool [params.hf]: False,  # true for hf order
+        :param str [params.stp]: '', // self trade prevention, CN, CO, CB or DC
+        :param bool [params.autoBorrow]: False, // The system will first borrow you funds at the optimal interest rate and then place an order for you
+        :param bool [params.hf]: False, // True for hf order
         :param bool [params.test]: set to True to test an order, no order will be created but the request will be validated
         :param bool [params.sync]: set to True to use the hf sync call
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -3954,28 +4546,7 @@ class kucoin(Exchange, ImplicitAPI):
         isMarginOrder = tradeType == 'MARGIN_TRADE' or marginMode is not None
         # don't omit anything before calling createOrderRequest
         orderRequest = self.create_spot_order_request(symbol, type, side, amount, price, paramsSync)
-        response: dict
-        if testOrder:
-            if isMarginOrder:
-                # the classic margin order endpoints are deprecated
-                response = await self.privatePostHfMarginOrderTest(orderRequest)
-            elif hf is True:
-                response = await self.privatePostHfOrdersTest(orderRequest)
-            else:
-                response = await self.privatePostOrdersTest(orderRequest)
-        elif isTriggerOrder:
-            if isMarginOrder:
-                response = await self.privatePostHfMarginStopOrder(orderRequest)
-            else:
-                response = await self.privatePostStopOrder(orderRequest)
-        elif isMarginOrder:
-            response = await self.privatePostHfMarginOrder(orderRequest)
-        elif useSync:
-            response = await self.privatePostHfOrdersSync(orderRequest)
-        elif hf is True:
-            response = await self.privatePostHfOrders(orderRequest)
-        else:
-            response = await self.privatePostOrders(orderRequest)
+        response = await self.submit_spot_order(orderRequest, testOrder, isMarginOrder, isTriggerOrder, useSync, hf is True)
         #
         #     {
         #         "code": "200000",
@@ -3985,7 +4556,27 @@ class kucoin(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
+
+    async def submit_spot_order(self, orderRequest: dict, testOrder: bool, isMarginOrder: bool, isTriggerOrder: bool, useSync: bool, hf: bool) -> dict:
+        if testOrder:
+            if isMarginOrder:
+                # the classic margin order endpoints are deprecated
+                return await self.privatePostHfMarginOrderTest(orderRequest)
+            if hf:
+                return await self.privatePostHfOrdersTest(orderRequest)
+            return await self.privatePostOrdersTest(orderRequest)
+        if isTriggerOrder:
+            if isMarginOrder:
+                return await self.privatePostHfMarginStopOrder(orderRequest)
+            return await self.privatePostStopOrder(orderRequest)
+        if isMarginOrder:
+            return await self.privatePostHfMarginOrder(orderRequest)
+        if useSync:
+            return await self.privatePostHfOrdersSync(orderRequest)
+        if hf:
+            return await self.privatePostHfOrders(orderRequest)
+        return await self.privatePostOrders(orderRequest)
 
     def create_spot_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -4000,7 +4591,7 @@ class kucoin(Exchange, ImplicitAPI):
             'clientOid': clientOrderId,
             'side': side,
             'symbol': market['id'],
-            'type': type,  # limit or market
+            'type': type,
         }
         quoteAmount = self.safe_number_2(paramsOmitted, 'cost', 'funds')
         amountString = None
@@ -4041,8 +4632,8 @@ class kucoin(Exchange, ImplicitAPI):
             if marginMode == 'isolated':
                 raise BadRequest(self.id + ' createOrder does not support isolated margin for stop orders')
             elif marginMode == 'cross':
-                marginModes = self.safe_dict(self.options, 'marginModes', {})
-                request['tradeType'] = marginModes[marginMode]
+                marginModes = self.options['marginModes']
+                request['tradeType'] = self.safe_string(marginModes, marginMode)
         elif isMarginOrder:
             if marginMode == 'isolated':
                 request['isIsolated'] = True
@@ -4052,13 +4643,14 @@ class kucoin(Exchange, ImplicitAPI):
             request['postOnly'] = True
         return self.extend(request, paramsOmitted)
 
-    def market_order_amount_to_precision(self, symbol: Str, amount: object) -> str:
+    def market_order_amount_to_precision(self, symbol: Str, amount: str | float) -> str:
         market = self.market(symbol)
         marketInfo = self.safe_dict(market, 'info', {})
         marketPrecision = self.safe_dict(market, 'precision', {})
         result = self.decimal_to_precision(amount, TRUNCATE, marketInfo['quoteIncrement'], self.precisionMode, self.paddingMode)
         if result == '0':
-            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + self.number_to_string(marketPrecision['amount']))
+            minPrecision = self.safe_string(marketPrecision, 'amount', '')
+            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision)
         return result
 
     async def create_contract_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -4074,7 +4666,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
+        :param dict [params]: extra parameters specific to the exchange API endpoint
         :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered and the triggerPriceType
         :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered and the triggerPriceType
         :param float [params.triggerPrice]: The price a trigger order is triggered at
@@ -4086,15 +4678,15 @@ class kucoin(Exchange, ImplicitAPI):
         :param float [params.cost]: the cost of the order in units of USDT
         :param str [params.marginMode]: 'cross' or 'isolated', default is 'isolated'
         :param bool [params.hedged]: *swap and future only* True for hedged mode, False for one way mode, default is False
- ----------------- Exchange Specific Parameters -----------------
-        :param float [params.leverage]: Leverage size of the order(mandatory param in request, default is 1)
+        ----------------- Exchange Specific Parameters -----------------
+        :param float [params.leverage]: Leverage size of the order (mandatory param in request, default is 1)
         :param str [params.clientOid]: client order id, defaults to uuid if not passed
         :param str [params.remark]: remark for the order, length cannot exceed 100 utf8 characters
         :param str [params.stop]: 'up' or 'down', the direction the triggerPrice is triggered from, requires triggerPrice. down: Triggers when the price reaches or goes below the triggerPrice. up: Triggers when the price reaches or goes above the triggerPrice.
         :param str [params.triggerPriceType]: "last", "mark", "index" - defaults to "mark"
         :param str [params.stopPriceType]: exchange-specific alternative for triggerPriceType: TP, IP or MP
         :param bool [params.closeOrder]: set to True to close position
-        :param bool [params.test]: set to True to use the test order endpoint(does not submit order, use to validate params)
+        :param bool [params.test]: set to True to use the test order endpoint (does not submit order, use to validate params)
         :param bool [params.forceHold]: A mark to forcely hold the funds for an order, even though it's an order to reduce the position size. This helps the order stay on the order book and not get canceled when the position size changes. Set to False by default.\
         :param str [params.positionSide]: *swap and future only* hedged two-way position side, LONG or SHORT
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -4106,14 +4698,7 @@ class kucoin(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(params, 'test')
         hasTpOrSlOrder = (self.safe_dict(paramsOmitted, 'stopLoss') is not None) or (self.safe_dict(paramsOmitted, 'takeProfit') is not None)
         orderRequest = self.create_contract_order_request(symbol, type, side, amount, price, paramsOmitted)
-        response: dict
-        if testOrder:
-            response = await self.futuresPrivatePostOrdersTest(orderRequest)
-        else:
-            if hasTpOrSlOrder:
-                response = await self.futuresPrivatePostStOrders(orderRequest)
-            else:
-                response = await self.futuresPrivatePostOrders(orderRequest)
+        response = await self.submit_contract_order(orderRequest, testOrder, hasTpOrSlOrder)
         #
         #    {
         #        "code": "200000",
@@ -4123,7 +4708,14 @@ class kucoin(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
+
+    async def submit_contract_order(self, orderRequest: dict, testOrder: bool, hasTpOrSlOrder: bool) -> dict:
+        if testOrder:
+            return await self.futuresPrivatePostOrdersTest(orderRequest)
+        if hasTpOrSlOrder:
+            return await self.futuresPrivatePostStOrders(orderRequest)
+        return await self.futuresPrivatePostOrders(orderRequest)
 
     def create_contract_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -4138,7 +4730,7 @@ class kucoin(Exchange, ImplicitAPI):
             'clientOid': clientOrderId,
             'side': side,
             'symbol': market['id'],
-            'type': type,  # limit or market
+            'type': type,
             'leverage': 1,
         }
         marginModeUpper = self.safe_string_upper(paramsOmitted2, 'marginMode')
@@ -4152,11 +4744,12 @@ class kucoin(Exchange, ImplicitAPI):
         else:
             if amount is None:
                 raise ArgumentsRequired(self.id + ' requires an amount argument')
-            if amount < 1:
+            amountInt = self.parse_to_int(amount)
+            if amountInt < 1:
                 raise InvalidOrder(self.id + ' createOrder() minimum contract order amount is 1')
             sizeString = self.amount_to_precision(symbol, amount)
             if sizeString is not None:
-                request['size'] = int(sizeString)
+                request['size'] = self.parse_to_int(sizeString)
         self.check_trigger_prices(paramsOmitted)
         triggerPrice = self.safe_number_2(paramsOmitted, 'triggerPrice', 'stopPrice')
         stopLossPrice = self.safe_number(paramsOmitted, 'stopLossPrice')
@@ -4213,11 +4806,11 @@ class kucoin(Exchange, ImplicitAPI):
         postOnly, paramsOmitted = self.handle_post_only(type == 'market', False, paramsOmitted)
         if postOnly:
             request['postOnly'] = True
-        hidden = self.safe_value(paramsOmitted, 'hidden')
+        hidden = self.safe_bool(paramsOmitted, 'hidden')
         if (postOnly) and (hidden is not None):
             raise BadRequest(self.id + ' createOrder() does not support the postOnly parameter together with a hidden parameter')
-        iceberg = self.safe_value(paramsOmitted, 'iceberg')
-        if (iceberg is not None) and (iceberg is not False):
+        iceberg = self.safe_bool(paramsOmitted, 'iceberg', False)
+        if iceberg:
             visibleSize = self.safe_string(paramsOmitted, 'visibleSize')
             if visibleSize is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a visibleSize parameter for iceberg orders')
@@ -4231,13 +4824,20 @@ class kucoin(Exchange, ImplicitAPI):
                 if side == 'sell':
                     reduceOnlyPosSide = 'LONG'
                 request['positionSide'] = reduceOnlyPosSide
-        else:
-            if hedged is True:
-                posSide = 'SHORT'
-                if side == 'buy':
-                    posSide = 'LONG'
-                request['positionSide'] = posSide
-        paramsOmitted = self.omit(paramsOmitted, ['timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'hedged'])  # Time in force only valid for limit orders, exchange error when gtc for market orders
+        elif hedged is True:
+            posSide = 'SHORT'
+            if side == 'buy':
+                posSide = 'LONG'
+            request['positionSide'] = posSide
+        paramsOmitted = self.omit(paramsOmitted, [
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'reduceOnly',
+            'hedged',
+        ])  # Time in force only valid for limit orders, exchange error when gtc for market orders
         return self.extend(request, paramsOmitted)
 
     async def create_uta_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -4251,26 +4851,26 @@ class kucoin(Exchange, ImplicitAPI):
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
+        :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: client order id, defaults to uuid if not passed
         :param float [params.cost]: the cost of the order in units of quote currency
         :param str [params.timeInForce]: GTC, GTD, IOC, FOK or PO
-        :param bool [params.postOnly]: Post only flag, invalid when timeInForce is IOC or FOK(default is False)
+        :param bool [params.postOnly]: Post only flag, invalid when timeInForce is IOC or FOK (default is False)
         :param bool [params.reduceOnly]: *contract markets only* A mark to reduce the position size only. Set to False by default
         :param float [params.triggerPrice]: The price a trigger order is triggered at
         :param str [params.triggerDirection]: 'ascending' or 'descending', the direction the triggerPrice is triggered from, requires triggerPrice
         :param str [params.triggerPriceType]: *contract markets only* "last", "mark", "index" - defaults to "mark"
         :param float [params.stopLossPrice]: price to trigger stop-loss orders
         :param float [params.takeProfitPrice]: price to trigger take-profit orders
-        :param str [params.marginMode]: 'cross' or 'isolated',(default is 'cross' for margin orders, default is 'isolated' for contract orders)
+        :param str [params.marginMode]: 'cross' or 'isolated', (default is 'cross' for margin orders, default is 'isolated' for contract orders)
 
- Exchange-specific parameters -------------------------------------------------
+        Exchange-specific parameters -------------------------------------------------
         :param str [params.accountMode]: 'unified' or 'classic', default is 'unified'
-        :param str [params.stp]: '',  # self trade prevention, CN, CO, CB or DC
-        :param int [params.cancelAfter]: - Cancel After N Seconds(Calculated from the time of entering the matching engine), only effective when timeInForce is GTD
-        :param str [params.sizeUnit]: *contracts only* 'BASECCY'(amount of base currency) or 'UNIT'(number of contracts), default is 'UNIT'
+        :param str [params.stp]: '', // self trade prevention, CN, CO, CB or DC
+        :param int [params.cancelAfter]: - Cancel After N Seconds (Calculated from the time of entering the matching engine), only effective when timeInForce is GTD
+        :param str [params.sizeUnit]: *contracts only* 'BASECCY' (amount of base currency) or 'UNIT' (number of contracts), default is 'UNIT'
 
- Classic account parameters
+        Classic account parameters
         :param bool [params.autoBorrow]: *classic margin orders only*
         :param bool [params.autoRepay]: *classic margin orders only*
         :param str [params.hedged]: *classic contract orders only* True for hedged mode, False for one way mode, default is False
@@ -4294,7 +4894,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def create_uta_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -4314,8 +4914,8 @@ class kucoin(Exchange, ImplicitAPI):
         clientOrderId = self.safe_string_2(paramsRequest, 'clientOid', 'clientOrderId', self.uuid())
         paramsRequest = self.omit(paramsRequest, ['clientOid', 'clientOrderId'])
         request = {
-            'accountMode': accountMode,  # 'unified' or 'classic',
-            'tradeType': tradeType,  # 'SPOT', 'FUTURES', 'MARGIN', 'ISOLATED' or 'CROSS'
+            'accountMode': accountMode,
+            'tradeType': tradeType,
             'clientOid': clientOrderId,
             'symbol': market['id'],
             # 'triggerDirection'- 'UP' or 'DOWN (required for trigger orders, supported for classic-FUTURES and unified-SPOT and unified-FUTURES)
@@ -4323,24 +4923,6 @@ class kucoin(Exchange, ImplicitAPI):
             # 'triggerPrice' (required for trigger orders)
             'side': side.upper(),
             'orderType': type.upper(),
-            # 'size'
-            # 'sizeUnit' - 'BASECCY', 'QUOTECCY' (for market SPOT) or 'UNIT' (for unified-FUTURES)
-            # 'price'
-            # 'timeInForce' - 'GTC', 'IOC', 'FOK', 'GTT' or 'RPI' (GTT is not supported for FUTURES)
-            # 'postOnly'
-            # 'reduceOnly' (only for FUTURES)
-            # 'stp' - 'CN', 'CO', 'CB' or 'DC' (DC is not supported for FUTURES)
-            # 'cancelAfter' - time in seconds (only valid when timeInForce is GTT, not supported for FUTURES)
-            # 'tags'
-            # 'autoBorrow' (only for classic-CROSS and classic-ISOLATED)
-            # 'autoRepay' (only for classic-CROSS and classic-ISOLATED)
-            # 'positionSide' - 'BOTH', 'LONG' or 'SHORT' (only for classic-FUTURES)
-            # 'marginMode' - 'ISOLATED' or 'CROSS' (only for classic-FUTURES, default is 'ISOLATED')
-            # 'leverage' (only for classic-FUTURES-ISOLATED, required)
-            # 'tpTriggerPriceType' - 'TP', 'IP', 'MP' (only for unified-FUTURES and classic-FUTURES)
-            # 'tpTriggerPrice' (only for unified-FUTURES and classic-FUTURES)
-            # 'slTriggerPriceType' - 'TP', 'IP', 'MP' (only for unified-FUTURES and classic-FUTURES)
-            # 'slTriggerPrice' (only for unified-FUTURES and classic-FUTURES)
         }
         if tradeType is not None:
             request['tradeType'] = tradeType
@@ -4380,7 +4962,7 @@ class kucoin(Exchange, ImplicitAPI):
                             request['leverage'] = 1
                 reduceOnly = self.safe_bool(paramsOmitted, 'reduceOnly', False)
                 hedged = False
-                hedged, paramsOmitted = self.handle_param_bool(paramsOmitted, 'hedged', hedged)
+                hedged, paramsOmitted = self.handle_param_bool(paramsOmitted, 'hedged', False)
                 if hedged is True:
                     positionSide = 'SHORT'
                     if side == 'buy':
@@ -4434,7 +5016,19 @@ class kucoin(Exchange, ImplicitAPI):
                 if isContract is True:
                     takeProfitPriceType = self.safe_string_2(paramsOmitted, 'takeProfitPriceType', 'triggerPriceType', 'mark')
                     request['triggerPriceType'] = self.safe_string(triggerPriceTypes, takeProfitPriceType, takeProfitPriceType)
-        paramsOmitted = self.omit(paramsOmitted, ['triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'triggerPriceType', 'triggerDirection', 'stopLoss', 'takeProfit', 'hedged'])
+        paramsOmitted = self.omit(paramsOmitted, [
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopPriceType',
+            'stopLossPriceType',
+            'takeProfitPriceType',
+            'triggerPriceType',
+            'triggerDirection',
+            'stopLoss',
+            'takeProfit',
+            'hedged',
+        ])
         return self.extend(request, paramsOmitted)
 
     async def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}) -> Order:
@@ -4497,24 +5091,23 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/spot-trading/orders/batch-add-orders-sync
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
- Check createSpotOrders() and createContractOrders() for more details on the extra parameters that can be used in params
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        Check createSpotOrders() and createContractOrders() for more details on the extra parameters that can be used in params
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         isSpot = False
         isContract = False
-        ordersList = self.to_array(orders)
-        for i in range(0, len(ordersList)):
-            order = self.safe_dict(ordersList, i)
+        for i in range(0, len(orders)):
+            order = self.safe_dict(orders, i)
             symbol = self.safe_string(order, 'symbol')
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             market = self.market(symbol)
-            if self.safe_bool(market, 'spot', False):
+            if market['spot']:
                 isSpot = True
-            elif self.safe_bool(market, 'contract', False):
+            elif market['contract']:
                 isContract = True
         if isSpot and isContract:
             raise BadRequest(self.id + ' createOrders() requires all orders to be either spot or contract')
@@ -4534,32 +5127,30 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/batch-add-orders
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
-        :param bool [params.hf]: False,  # true for hf orders
-        :param bool [params.sync]: False,  # true to use the hf sync call
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.hf]: False, // True for hf orders
+        :param bool [params.sync]: False, // True to use the hf sync call
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         ordersRequests = []
         symbol = None
-        ordersList = self.to_array(orders)
-        for i in range(0, len(ordersList)):
-            rawOrder = self.safe_dict(ordersList, i)
+        for i in range(0, len(orders)):
+            rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             if marketId is None:
                 raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             if symbol is None:
                 symbol = marketId
-            else:
-                if symbol != marketId:
-                    raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
+            elif symbol != marketId:
+                raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
             type = self.safe_string(rawOrder, 'type')
             if type != 'limit':
                 raise BadRequest(self.id + ' createOrders() only supports limit orders')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_spot_order_request(marketId, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
@@ -4572,13 +5163,7 @@ class kucoin(Exchange, ImplicitAPI):
         }
         hf, paramsHf = self.handle_hf_and_params(params)
         useSync, paramsSync = self.handle_option_bool_and_params(paramsHf, 'createOrders', 'sync', False)
-        response: dict
-        if useSync:
-            response = await self.privatePostHfOrdersMultiSync(self.extend(request, paramsSync))
-        elif hf is True:
-            response = await self.privatePostHfOrdersMulti(self.extend(request, paramsSync))
-        else:
-            response = await self.privatePostOrdersMulti(self.extend(request, paramsSync))
+        response = await self.submit_spot_orders(self.extend(request, paramsSync), useSync, hf is True)
         #
         # {
         #     "code": "200000",
@@ -4609,9 +5194,15 @@ class kucoin(Exchange, ImplicitAPI):
         #           },
         # }
         #
-        data = self.safe_dict(response, 'data', {})
-        data = self.safe_list(data, 'data', [])
+        data = self.safe_list(self.safe_dict(response, 'data', {}), 'data', [])
         return self.parse_orders(data)
+
+    async def submit_spot_orders(self, request: dict, useSync: bool, hf: bool) -> dict:
+        if useSync:
+            return await self.privatePostHfOrdersMultiSync(request)
+        if hf:
+            return await self.privatePostHfOrdersMulti(request)
+        return await self.privatePostOrdersMulti(request)
 
     async def create_contract_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -4620,22 +5211,21 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/batch-add-orders
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-        :param dict [params]:  extra parameters specific to the exchange API endpoint
+        :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         ordersRequests = []
-        ordersList = self.to_array(orders)
-        for i in range(0, len(ordersList)):
-            rawOrder = self.safe_dict(ordersList, i)
+        for i in range(0, len(orders)):
+            rawOrder = self.safe_dict(orders, i)
             symbol = self.safe_string(rawOrder, 'symbol')
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             type = self.safe_string(rawOrder, 'type', '')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_contract_order_request(symbol, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
@@ -4683,7 +5273,7 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if self.safe_bool(market, 'contract', False):
+        if market['contract']:
             raise NotSupported(self.id + ' editOrder() supports spot markets only')
         request = {
             'symbol': market['id'],
@@ -4707,7 +5297,7 @@ class kucoin(Exchange, ImplicitAPI):
         # }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -4730,10 +5320,10 @@ class kucoin(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :param str [params.marginMode]: *spot only* 'cross' or 'isolated'
-        :param boolean [params.uta]: True for cancelling order with unified account endpoint(default is False)
- Check cancelSpotOrder() and cancelContractOrder() for more details on the extra parameters that can be used in params
+        :param boolean [params.uta]: True for cancelling order with unified account endpoint (default is False)
+        Check cancelSpotOrder() and cancelContractOrder() for more details on the extra parameters that can be used in params
         :returns: Response from the exchange
         """
         if self.markets is None:
@@ -4770,8 +5360,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.trigger]: True if cancelling a stop order
-        :param bool [params.hf]: False,  # true for hf order
-        :param bool [params.sync]: False,  # true to use the hf sync call
+        :param bool [params.hf]: False, // True for hf order
+        :param bool [params.sync]: False, // True to use the hf sync call
         :param str [params.marginMode]: 'cross' or 'isolated'
         :returns: Response from the exchange
         """
@@ -4791,7 +5381,6 @@ class kucoin(Exchange, ImplicitAPI):
                     raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol parameter for hf orders')
                 market = self.market(symbol)
                 request['symbol'] = market['id']
-        response = None
         paramsOmitted = self.omit(paramsMarginMode, ['clientOid', 'clientOrderId', 'stop', 'trigger', 'tradeType'])
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
@@ -4816,10 +5405,13 @@ class kucoin(Exchange, ImplicitAPI):
                     #    }
                     #
                     response = await self.privateDeleteStopOrderCancelOrderByClientOid(self.extend(request, paramsOmitted))
+                    return self.parse_order(self.safe_dict(response, 'data', {}))
             elif isMarginOrder:
                 response = await self.privateDeleteHfMarginOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
+                return self.parse_order(self.safe_dict(response, 'data', {}))
             elif useSync:
                 response = await self.privateDeleteHfOrdersSyncClientOrderClientOid(self.extend(request, paramsOmitted))
+                return self.parse_order(self.safe_dict(response, 'data', {}))
             elif hf is True:
                 response = await self.privateDeleteHfOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
                 #
@@ -4830,6 +5422,7 @@ class kucoin(Exchange, ImplicitAPI):
                 #        }
                 #    }
                 #
+                return self.parse_order(self.safe_dict(response, 'data', {}))
             else:
                 response = await self.privateDeleteOrderClientOrderClientOid(self.extend(request, paramsOmitted))
                 #
@@ -4842,13 +5435,13 @@ class kucoin(Exchange, ImplicitAPI):
                 #        }
                 #    }
                 #
-            response = self.safe_dict(response, 'data')
-            return self.parse_order(response)
+                return self.parse_order(self.safe_dict(response, 'data', {}))
         else:
             request['orderId'] = id
             if trigger:
                 if isMarginOrder:
                     response = await self.privateDeleteHfMarginStopOrderCancelById(self.extend(request, paramsOmitted))
+                    return self.parse_spot_order_cancellation(response)
                 else:
                     #
                     #    {
@@ -4857,10 +5450,13 @@ class kucoin(Exchange, ImplicitAPI):
                     #    }
                     #
                     response = await self.privateDeleteStopOrderOrderId(self.extend(request, paramsOmitted))
+                    return self.parse_spot_order_cancellation(response)
             elif isMarginOrder:
                 response = await self.privateDeleteHfMarginOrdersOrderId(self.extend(request, paramsOmitted))
+                return self.parse_spot_order_cancellation(response)
             elif useSync:
                 response = await self.privateDeleteHfOrdersSyncOrderId(self.extend(request, paramsOmitted))
+                return self.parse_spot_order_cancellation(response)
             elif hf is True:
                 response = await self.privateDeleteHfOrdersOrderId(self.extend(request, paramsOmitted))
                 #
@@ -4871,8 +5467,7 @@ class kucoin(Exchange, ImplicitAPI):
                 #        }
                 #    }
                 #
-                response = self.safe_dict(response, 'data', {})
-                return self.parse_order(response)
+                return self.parse_order(self.safe_dict(response, 'data', {}))
             else:
                 response = await self.privateDeleteOrdersOrderId(self.extend(request, paramsOmitted))
                 #
@@ -4881,14 +5476,17 @@ class kucoin(Exchange, ImplicitAPI):
                 #        data: { cancelledOrderIds: [ '665e4fbe28051a0007245c41' ] }
                 #    }
                 #
-            data = self.safe_dict(response, 'data')
-            orderId = self.safe_string(data, 'orderId')
-            orderIds = self.safe_list(data, 'cancelledOrderIds', [])
-            orderId = self.safe_string(orderIds, 0, orderId)
-            return self.safe_order({
-                'info': data,
-                'id': orderId,
-            })
+                return self.parse_spot_order_cancellation(response)
+
+    def parse_spot_order_cancellation(self, response: dict) -> Order:
+        data = self.safe_dict(response, 'data')
+        orderId = self.safe_string(data, 'orderId')
+        orderIds = self.safe_list(data, 'cancelledOrderIds', [])
+        orderId = self.safe_string(orderIds, 0, orderId)
+        return self.safe_order({
+            'info': data,
+            'id': orderId,
+        })
 
     async def cancel_contract_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -4908,17 +5506,16 @@ class kucoin(Exchange, ImplicitAPI):
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
         paramsOmitted = self.omit(params, ['clientOrderId'])
         request = {}
-        response: dict
         if clientOrderId is not None:
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument when cancelling by clientOrderId')
             market = self.market(symbol)
             request['symbol'] = market['id']
             request['clientOid'] = clientOrderId
-            response = await self.futuresPrivateDeleteOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
         else:
             request['orderId'] = id
-            response = await self.futuresPrivateDeleteOrdersOrderId(self.extend(request, paramsOmitted))
+        orderRequest = self.extend(request, paramsOmitted)
+        response = await self.futuresPrivateDeleteOrdersClientOrderClientOid(orderRequest) if (clientOrderId is not None) else await self.futuresPrivateDeleteOrdersOrderId(orderRequest)
         #
         #   {
         #       "code": "200000",
@@ -4929,7 +5526,9 @@ class kucoin(Exchange, ImplicitAPI):
         #       },
         #   }
         #
-        return self.safe_order({'info': response})
+        return self.safe_order({
+            'info': response,
+        })
 
     async def cancel_uta_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -4940,9 +5539,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.accountMode]: 'unified' or 'classic'(default is 'unified')
+        :param str [params.accountMode]: 'unified' or 'classic' (default is 'unified')
         :param str [params.clientOrderId]: client order id, required if id is not provided
-        :param str [params.marginMode]: 'cross' or 'isolated', required if fetching a margin order(unified accountMode supports only cross margin)
+        :param str [params.marginMode]: 'cross' or 'isolated', required if fetching a margin order (unified accountMode supports only cross margin)
         :returns: Response from the exchange
         """
         if symbol is None:
@@ -4983,7 +5582,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -4998,12 +5597,12 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
         https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :param str [params.marginMode]: *spot only* 'cross' or 'isolated'
-        :param boolean [params.uta]: True for cancelling orders with unified account endpoint(default is False)
- Check cancelAllSpotOrders(), cancelAllContractOrders() and cancelAllUtaOrders() for more details on the extra parameters that can be used in params
+        :param boolean [params.uta]: True for cancelling orders with unified account endpoint (default is False)
+        Check cancelAllSpotOrders(), cancelAllContractOrders() and cancelAllUtaOrders() for more details on the extra parameters that can be used in params
         :returns: Response from the exchange
         """
         if self.markets is None:
@@ -5031,12 +5630,12 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-all-orders-by-symbol
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.trigger]: *invalid for isolated margin* True if cancelling all stop orders
         :param str [params.marginMode]: 'cross' or 'isolated'
         :param str [params.orderIds]: *stop orders only* Comma separated order IDs
-        :param bool [params.hf]: False,  # true for hf order
+        :param bool [params.hf]: False, // True for hf order
         :returns: Response from the exchange
         """
         if self.markets is None:
@@ -5052,26 +5651,29 @@ class kucoin(Exchange, ImplicitAPI):
         elif (not trigger) and isMarginOrders:
             raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument for margin non-trigger orders')
         if marginMode is not None:
-            marginModes = self.safe_dict(self.options, 'marginModes', {})
-            request['tradeType'] = marginModes[marginMode]
+            marginModes = self.options['marginModes']
+            request['tradeType'] = self.safe_string(marginModes, marginMode)
             if marginMode == 'isolated' and (trigger):
                 raise BadRequest(self.id + ' cancelAllOrders does not support isolated margin for stop orders')
-        response = None
+        response = await self.cancel_all_spot_orders_request(self.extend(request, query), trigger, isMarginOrders, hf is True, symbol is not None)
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
+
+    async def cancel_all_spot_orders_request(self, request: dict, trigger: bool, isMarginOrders: bool, hf: bool, hasSymbol: bool) -> dict:
         if trigger:
             if isMarginOrders:
-                response = await self.privateDeleteHfMarginStopOrderCancel(self.extend(request, query))
-            else:
-                response = await self.privateDeleteStopOrderCancel(self.extend(request, query))
-        elif isMarginOrders:
-            response = await self.privateDeleteHfMarginOrders(self.extend(request, query))
-        elif hf is True:
-            if symbol is None:
-                response = await self.privateDeleteHfOrdersCancelAll(self.extend(request, query))
-            else:
-                response = await self.privateDeleteHfOrders(self.extend(request, query))
-        else:
-            response = await self.privateDeleteOrders(self.extend(request, query))
-        return [self.safe_order({'info': response})]
+                return await self.privateDeleteHfMarginStopOrderCancel(request)
+            return await self.privateDeleteStopOrderCancel(request)
+        if isMarginOrders:
+            return await self.privateDeleteHfMarginOrders(request)
+        if hf:
+            if not hasSymbol:
+                return await self.privateDeleteHfOrdersCancelAll(request)
+            return await self.privateDeleteHfOrders(request)
+        return await self.privateDeleteOrders(request)
 
     async def cancel_all_contract_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -5080,7 +5682,7 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param dict [params.trigger]: When True, all the trigger orders will be cancelled
         :returns: Response from the exchange
@@ -5090,13 +5692,10 @@ class kucoin(Exchange, ImplicitAPI):
         request = {}
         if symbol is not None:
             request['symbol'] = self.market_id(symbol)
-        trigger = self.safe_value_2(params, 'stop', 'trigger')
+        trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
-        response: dict
-        if (trigger is not None) and (trigger is not False):
-            response = await self.futuresPrivateDeleteStopOrders(self.extend(request, paramsOmitted))
-        else:
-            response = await self.futuresPrivateDeleteOrders(self.extend(request, paramsOmitted))
+        orderRequest = self.extend(request, paramsOmitted)
+        response = await self.futuresPrivateDeleteStopOrders(orderRequest) if (trigger) else await self.futuresPrivateDeleteOrders(orderRequest)
         #
         #   {
         #       "code": "200000",
@@ -5108,7 +5707,11 @@ class kucoin(Exchange, ImplicitAPI):
         #   }
         #
         data = self.safe_dict(response, 'data')
-        return [self.safe_order({'info': data})]
+        return [
+            self.safe_order({
+                'info': data,
+            }),
+        ]
 
     async def cancel_all_uta_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -5116,7 +5719,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str symbol: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.trigger]: True if cancelling all stop orders
         :param str [params.marginMode]: 'CROSS' or 'ISOLATED'
@@ -5137,7 +5740,7 @@ class kucoin(Exchange, ImplicitAPI):
         if triggerOption is True:
             orderFilter = 'ADVANCED'
         request = {
-            'accountMode': 'unified',  # only unified account is supported for batch cancelling orders
+            'accountMode': 'unified',
             'symbol': market['id'],
             'tradeType': tradeType,
             'orderFilter': orderFilter,
@@ -5159,9 +5762,11 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'items', [])
-        return self.parse_orders(orders, market, None, None, {'status': 'canceled'})
+        return self.parse_orders(orders, market, None, None, {
+            'status': 'canceled',
+        })
 
-    async def fetch_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches a list of orders placed on the exchange
 
@@ -5181,8 +5786,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest order to retrieve
         :param int [limit]: The maximum number of orders to retrieve
         :param dict [params]: exchange specific parameters
-        :param boolean [params.uta]: True for fetch orders with uta endpoint(default is False)
- Check fetchSpotOrdersByStatus(), fetchContractOrdersByStatus() and fetchUtaOrdersByStatus() for more details on the extra parameters that can be used in params
+        :param boolean [params.uta]: True for fetch orders with uta endpoint (default is False)
+        Check fetchSpotOrdersByStatus(), fetchContractOrdersByStatus() and fetchUtaOrdersByStatus() for more details on the extra parameters that can be used in params
         :returns: An `array of order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -5209,14 +5814,16 @@ class kucoin(Exchange, ImplicitAPI):
             marketType = market['type']
         if uta:
             paramsRequest = self.omit(paramsRequest, 'uta')
-            paramsRequest = self.extend(paramsRequest, {'marketType': marketType})
+            paramsRequest = self.extend(paramsRequest, {
+                'marketType': marketType,
+            })
             return await self.fetch_uta_orders_by_status(status, symbol, since, limit, paramsRequest)
-        elif self.in_array(marketType, ['spot', 'margin']):
+        elif (marketType in ['spot', 'margin']):
             return await self.fetch_spot_orders_by_status(status, symbol, since, limit, paramsRequest)
         else:
             return await self.fetch_contract_orders_by_status(status, symbol, since, limit, paramsRequest)
 
-    async def fetch_spot_orders_by_status(self, status: object, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_spot_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch a list of spot orders
 
@@ -5239,7 +5846,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [params.currentPage]: *trigger orders only* current page
         :param str [params.orderIds]: *trigger orders only* comma separated order ID list
         :param bool [params.trigger]: True if fetching a trigger order
-        :param bool [params.hf]: False,  # true for hf order
+        :param bool [params.hf]: False, // True for hf order
         :param str [params.marginMode]: 'cross' or 'isolated', only for margin orders
         :returns: An `array of order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -5264,10 +5871,10 @@ class kucoin(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['symbol'] = market['id']
         request['tradeType'] = self.safe_string(self.options['marginModes'], marginMode, 'TRADE')
-        response = None
         if isMarginOrder and lowercaseStatus == 'active' and (not trigger):
             # hf margin open non-trigger orders require only symbol and tradeType params
             response = await self.privateGetHfMarginOrdersActive(self.extend(request, query))
+            return self.parse_spot_orders_by_status(response, market, since, limit)
         else:
             if not isMarginOrder:
                 request['status'] = lowercaseStatus
@@ -5280,20 +5887,19 @@ class kucoin(Exchange, ImplicitAPI):
                     request['pageSize'] = limit
             if (until is not None) and (until != 0):
                 request['endAt'] = until
+            orderRequest = self.extend(request, query)
             if trigger:
-                if isMarginOrder:
-                    response = await self.privateGetHfMarginStopOrders(self.extend(request, query))
-                else:
-                    response = await self.privateGetStopOrder(self.extend(request, query))
+                response = await self.privateGetHfMarginStopOrders(orderRequest) if (isMarginOrder) else await self.privateGetStopOrder(orderRequest)
+                return self.parse_spot_orders_by_status(response, market, since, limit)
             elif isMarginOrder:
-                response = await self.privateGetHfMarginOrdersDone(self.extend(request, query))
+                response = await self.privateGetHfMarginOrdersDone(orderRequest)
+                return self.parse_spot_orders_by_status(response, market, since, limit)
             elif hf is True:
-                if lowercaseStatus == 'active':
-                    response = await self.privateGetHfOrdersActive(self.extend(request, query))
-                elif lowercaseStatus == 'done':
-                    response = await self.privateGetHfOrdersDone(self.extend(request, query))
-            else:
-                response = await self.privateGetOrders(self.extend(request, query))
+                if (lowercaseStatus != 'active') and (lowercaseStatus != 'done'):
+                    return self.parse_orders([], market, since, limit)
+                response = await self.privateGetHfOrdersActive(orderRequest) if (lowercaseStatus == 'active') else await self.privateGetHfOrdersDone(orderRequest)
+                return self.parse_spot_orders_by_status(response, market, since, limit)
+            ordersResponse = await self.privateGetOrders(orderRequest)
             #
             #     {
             #         "code": "200000",
@@ -5337,6 +5943,9 @@ class kucoin(Exchange, ImplicitAPI):
             #             ]
             #         }
             #    }
+            return self.parse_spot_orders_by_status(ordersResponse, market, since, limit)
+
+    def parse_spot_orders_by_status(self, response: dict, market: Market, since: Int, limit: Int) -> list[Order]:
         listData = self.safe_list(response, 'data')
         if listData is not None:
             return self.parse_orders(listData, market, since, limit)
@@ -5344,7 +5953,7 @@ class kucoin(Exchange, ImplicitAPI):
         orders = self.safe_list(responseData, 'items', [])
         return self.parse_orders(orders, market, since, limit)
 
-    async def fetch_contract_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_contract_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches a list of contract orders placed on the exchange
 
@@ -5360,14 +5969,25 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [params.until]: End time in ms
         :param str [params.side]: buy or sell
         :param str [params.type]: limit or market
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns: An `array of order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrdersByStatus', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOrdersByStatus', symbol, since, limit, paramsPaginate)
+            # paginate a (symbol, since, limit, params) method pinned to the contract endpoint
+            paramsContract = self.extend(paramsPaginate, {
+                'paginate': False,
+                'uta': False,
+            })
+            if symbol is None:
+                paramsContract = self.extend(paramsContract, {
+                    'type': 'contract',
+                })
+            if (status == 'active') or (status == 'open'):
+                return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsContract)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsContract)
         trigger = self.safe_bool_2(paramsPaginate, 'stop', 'trigger')
         until = self.safe_integer(paramsPaginate, 'until')
         paramsOmitted = self.omit(paramsPaginate, ['stop', 'until', 'trigger'])
@@ -5389,11 +6009,8 @@ class kucoin(Exchange, ImplicitAPI):
             request['startAt'] = since
         if until is not None:
             request['endAt'] = until
-        response: dict
-        if trigger is True:
-            response = await self.futuresPrivateGetStopOrders(self.extend(request, paramsOmitted))
-        else:
-            response = await self.futuresPrivateGetOrders(self.extend(request, paramsOmitted))
+        orderRequest = self.extend(request, paramsOmitted)
+        response = await self.futuresPrivateGetStopOrders(orderRequest) if (trigger is True) else await self.futuresPrivateGetOrders(orderRequest)
         #
         #     {
         #         "code": "200000",
@@ -5449,7 +6066,7 @@ class kucoin(Exchange, ImplicitAPI):
         orders = self.safe_list(responseData, 'items', [])
         return self.parse_orders(orders, market, since, limit)
 
-    async def fetch_uta_orders_by_status(self, status: object, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_uta_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         helper method for fetching orders by status with uta endpoint
 
@@ -5463,9 +6080,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param dict [params]: exchange specific parameters
         :param int [params.until]: End time in ms
         :param str [params.side]: *closed orders only* 'BUY' or 'SELL'
-        :param str [params.accountMode]: 'unified' or 'classic'(default is unified)
-        :param str [params.marginMode]: 'cross' or 'isolated', only for margin orders(unified accountMode supports only cross margin)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.accountMode]: 'unified' or 'classic' (default is unified)
+        :param str [params.marginMode]: 'cross' or 'isolated', only for margin orders (unified accountMode supports only cross margin)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns: An `array of order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -5473,7 +6090,18 @@ class kucoin(Exchange, ImplicitAPI):
         maxLimit = 200
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrdersByStatus', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOrdersByStatus', symbol, since, limit, paramsPaginate, maxLimit)
+            # paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            paramsUtaPaginate = self.extend(paramsPaginate, {
+                'paginate': False,
+                'uta': True,
+            })
+            if symbol is None:
+                paramsUtaPaginate = self.extend(paramsUtaPaginate, {
+                    'type': self.safe_string(paramsPaginate, 'marketType'),
+                })
+            if (status == 'active') or (status == 'open'):
+                return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsUtaPaginate, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsUtaPaginate, maxLimit)
         accountMode = 'unified'
         accountModeOption, paramsAccountMode = self.handle_option_string_and_params(paramsPaginate, 'fetchUtaOrdersByStatus', 'accountMode', accountMode)
         request = {
@@ -5483,7 +6111,7 @@ class kucoin(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            marketType = self.safe_string(market, 'type')
+            marketType = market['type']
             request['symbol'] = market['id']
         else:
             marketType = self.safe_string(paramsAccountMode, 'marketType')
@@ -5494,10 +6122,12 @@ class kucoin(Exchange, ImplicitAPI):
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrdersByStatus', paramsOmitted)
         isUnified = (accountModeOption == 'unified')
         tradeType = self.handle_trade_type(isContract, marginMode, isUnified, paramsMarginMode)
-        paramsMarginMode['tradeType'] = tradeType
+        paramsTradeType = self.extend(paramsMarginMode, {
+            'tradeType': tradeType,
+        })
         if since is not None:
             request['startAt'] = since
-        requestUntil, paramsUntil = self.handle_until_option('endAt', request, paramsMarginMode)
+        requestUntil, paramsUntil = self.handle_until_option('endAt', request, paramsTradeType)
         if limit is not None:
             requestUntil['pageSize'] = limit
         lowercaseStatus = status.lower()
@@ -5505,7 +6135,7 @@ class kucoin(Exchange, ImplicitAPI):
             lowercaseStatus = 'active'
         elif lowercaseStatus == 'closed':
             lowercaseStatus = 'done'
-        response: dict
+        data = {}
         if lowercaseStatus == 'active':
             #
             #     {
@@ -5556,9 +6186,10 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             response = await self.utaPrivateGetAccountModeOrderOpenList(self.extend(requestUntil, paramsUntil))
+            data = self.safe_dict(response, 'data', {})
         else:
             response = await self.utaPrivateGetAccountModeOrderHistory(self.extend(requestUntil, paramsUntil))
-        data = self.safe_dict(response, 'data', {})
+            data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'items', [])
         return self.parse_orders(orders, market, since, limit)
 
@@ -5583,8 +6214,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param str [params.type]: limit, market, limit_stop or market_stop
         :param str [params.tradeType]: TRADE for spot trading, MARGIN_TRADE for Margin Trading
         :param bool [params.trigger]: True if fetching a trigger order
-        :param bool [params.hf]: False,  # true for hf order
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param bool [params.hf]: False, // True for hf order
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -5618,8 +6249,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param str [params.tradeType]: TRADE for spot trading, MARGIN_TRADE for Margin Trading
         :param int [params.currentPage]: *trigger orders only* current page
         :param str [params.orderIds]: *trigger orders only* comma separated order ID list
-        :param bool [params.hf]: False,  # true for hf order
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param bool [params.hf]: False, // True for hf order
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -5648,9 +6279,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
-        :param bool [params.uta]: True if fetching an order with uta endpoint(default is False)
- Check fetchSpotOrder(), fetchContractOrder() and fetchUtaOrder() for more details on the extra parameters that can be used in params
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
+        :param bool [params.uta]: True if fetching an order with uta endpoint (default is False)
+        Check fetchSpotOrder(), fetchContractOrder() and fetchUtaOrder() for more details on the extra parameters that can be used in params
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -5658,20 +6289,18 @@ class kucoin(Exchange, ImplicitAPI):
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clientOid')
         if (id is None) and (clientOrderId is None):
             raise ArgumentsRequired(self.id + ' fetchOrder() requires an id argument or a clientOrderId parameter')
-        uta = await self.is_uta_enabled()
-        paramsRequest = None
-        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchOrder', 'uta', uta)
+        utaEnabled = await self.is_uta_enabled()
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchOrder', 'uta', utaEnabled)
         paramsOmitted = paramsRequest
         if uta:
             paramsOmitted = self.omit(paramsRequest, 'uta')
-        if uta:
             return await self.fetch_uta_order(id, symbol, paramsOmitted)
         marketType = None
         if symbol is None:
             marketType, paramsOmitted = self.handle_market_type_and_params('fetchOrder', None, paramsOmitted)
         else:
             market = self.market(symbol)
-            marketType = self.safe_string(market, 'type')
+            marketType = market['type']
         if (marketType == 'spot') or (marketType == 'margin'):
             return await self.fetch_spot_order(id, symbol, paramsOmitted)
         else:
@@ -5694,7 +6323,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param str symbol: not sent to exchange except for trigger orders with clientOid, but used internally by CCXT to filter
         :param dict [params]: exchange specific parameters
         :param bool [params.trigger]: True if fetching a trigger order
-        :param bool [params.hf]: False,  # true for hf order
+        :param bool [params.hf]: False, // True for hf order
         :param bool [params.clientOid]: unique order id created by users to identify their orders
         :param dict [params.marginMode]: 'cross' or 'isolated'
         :returns: An `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -5716,22 +6345,10 @@ class kucoin(Exchange, ImplicitAPI):
                     raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol parameter for hf and margin orders')
                 request['symbol'] = self.safe_string(market, 'id')
         paramsOmitted = self.omit(paramsMarginMode, ['stop', 'clientOid', 'clientOrderId', 'trigger'])
-        response: dict
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
-            if trigger:
-                if isMarginOrder:
-                    response = await self.privateGetHfMarginStopOrderClientOid(self.extend(request, paramsOmitted))
-                else:
-                    if symbol is not None:
-                        request['symbol'] = self.safe_string(market, 'id')
-                    response = await self.privateGetStopOrderQueryOrderByClientOid(self.extend(request, paramsOmitted))
-            elif isMarginOrder:
-                response = await self.privateGetHfMarginOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
-            elif hf is True:
-                response = await self.privateGetHfOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privateGetOrderClientOrderClientOid(self.extend(request, paramsOmitted))
+            if trigger and not isMarginOrder and (symbol is not None):
+                request['symbol'] = self.safe_string(market, 'id')
         else:
             # a special case for undefined ids
             # otherwise a wrong endpoint for all orders will be triggered
@@ -5739,21 +6356,32 @@ class kucoin(Exchange, ImplicitAPI):
             if id is None:
                 raise InvalidOrder(self.id + ' fetchOrder() requires an order id')
             request['orderId'] = id
+        response = await self.fetch_spot_order_response(self.extend(request, paramsOmitted), clientOrderId is not None, trigger, isMarginOrder, hf is True)
+        responseData = self.safe_dict(response, 'data')
+        if responseData is None:
+            responseData = self.safe_dict(self.safe_list(response, 'data', []), 0, {})
+        return self.parse_order(self.extend({}, responseData), market)
+
+    async def fetch_spot_order_response(self, request: dict, byClientOrderId: bool, trigger: bool, isMarginOrder: bool, hf: bool) -> dict:
+        if byClientOrderId:
             if trigger:
                 if isMarginOrder:
-                    response = await self.privateGetHfMarginStopOrderOrderId(self.extend(request, paramsOmitted))
-                else:
-                    response = await self.privateGetStopOrderOrderId(self.extend(request, paramsOmitted))
-            elif isMarginOrder:
-                response = await self.privateGetHfMarginOrdersOrderId(self.extend(request, paramsOmitted))
-            elif hf is True:
-                response = await self.privateGetHfOrdersOrderId(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privateGetOrdersOrderId(self.extend(request, paramsOmitted))
-        responseData = self.safe_value(response, 'data', {})
-        if isinstance(responseData, list):
-            responseData = self.safe_dict(responseData, 0, {})
-        return self.parse_order(responseData, market)
+                    return await self.privateGetHfMarginStopOrderClientOid(request)
+                return await self.privateGetStopOrderQueryOrderByClientOid(request)
+            if isMarginOrder:
+                return await self.privateGetHfMarginOrdersClientOrderClientOid(request)
+            if hf:
+                return await self.privateGetHfOrdersClientOrderClientOid(request)
+            return await self.privateGetOrderClientOrderClientOid(request)
+        if trigger:
+            if isMarginOrder:
+                return await self.privateGetHfMarginStopOrderOrderId(request)
+            return await self.privateGetStopOrderOrderId(request)
+        if isMarginOrder:
+            return await self.privateGetHfMarginOrdersOrderId(request)
+        if hf:
+            return await self.privateGetHfOrdersOrderId(request)
+        return await self.privateGetOrdersOrderId(request)
 
     async def fetch_contract_order(self, id: Str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -5770,16 +6398,16 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {}
-        response: dict
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
-            response = await self.futuresPrivateGetOrdersByClientOid(self.extend(request, self.omit(params, ['clientOid', 'clientOrderId'])))
         else:
             if id is None:
                 raise ArgumentsRequired(self.id + ' fetchOrder() requires an order id argument or clientOrderId in params')
             request['orderId'] = id
-            response = await self.futuresPrivateGetOrdersOrderId(self.extend(request, params))
+        orderParams = self.omit(params, ['clientOid', 'clientOrderId']) if (clientOrderId is not None) else params
+        orderRequest = self.extend(request, orderParams)
+        response = await self.futuresPrivateGetOrdersByClientOid(orderRequest) if (clientOrderId is not None) else await self.futuresPrivateGetOrdersOrderId(orderRequest)
         #
         #     {
         #         "code": "200000",
@@ -5825,7 +6453,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         market = self.market(symbol) if (symbol is not None) else None
         responseData = self.safe_dict(response, 'data', {})
-        return self.parse_order(responseData, market)
+        return self.parse_order(self.extend({}, responseData), market)
 
     async def fetch_uta_order(self, id: Str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -5836,9 +6464,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.accountMode]: 'unified' or 'classic'(default is 'unified')
+        :param str [params.accountMode]: 'unified' or 'classic' (default is 'unified')
         :param str [params.clientOrderId]: client order id, required if id is not provided
-        :param str [params.marginMode]: 'cross' or 'isolated', required if fetching a margin order(unified accountMode supports only cross margin)
+        :param str [params.marginMode]: 'cross' or 'isolated', required if fetching a margin order (unified accountMode supports only cross margin)
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if symbol is None:
@@ -5907,7 +6535,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def handle_trade_type(self, isContractMarket: bool = False, marginMode: Str = None, isUnified: bool = False, params: dict = {}) -> Str:
         tradeType = self.safe_string(params, 'tradeType')
@@ -5928,14 +6556,14 @@ class kucoin(Exchange, ImplicitAPI):
     def parse_order(self, order: dict, market: Market = None) -> Order:
         tradeType = self.safe_string(order, 'tradeType')
         utaTradeTypes = ['SPOT', 'CROSS', 'ISOLATED', 'FUTURES']  # tradeType specific for uta endpoint
-        isUtaOrder = self.in_array(tradeType, utaTradeTypes)
-        if 'sizeUnit' in order:  # property specific for uta endpoint
+        isUtaOrder = (tradeType in utaTradeTypes)
+        if self.safe_string(order, 'sizeUnit') is not None:
             isUtaOrder = True
         if isUtaOrder:
             return self.parse_uta_order(order, market)
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        if (marketResolved is not None) and (self.safe_bool(marketResolved, 'contract', False)):
+        if (marketResolved is not None) and (marketResolved['contract']):
             return self.parse_contract_order(order, marketResolved)
         else:
             return self.parse_spot_order(order, marketResolved)
@@ -6019,7 +6647,7 @@ class kucoin(Exchange, ImplicitAPI):
         average = self.safe_string(order, 'avgDealPrice')
         if (average is None) and Precise.string_gt(filled, '0'):
             contractSize = self.safe_string(marketResolved, 'contractSize')
-            if self.safe_bool(marketResolved, 'linear', False):
+            if marketResolved['linear']:
                 average = Precise.string_div(cost, Precise.string_mul(contractSize, filled))
             else:
                 average = Precise.string_div(Precise.string_mul(contractSize, filled), cost)
@@ -6225,7 +6853,7 @@ class kucoin(Exchange, ImplicitAPI):
             'postOnly': self.safe_bool(order, 'postOnly'),
             'side': self.safe_string(order, 'side'),
             'amount': self.safe_string(order, 'size'),
-            'price': self.safe_string(order, 'price'),  # price is zero for market order, omitZero is called in safeOrder2
+            'price': self.safe_string(order, 'price'),
             'triggerPrice': self.safe_number(order, 'stopPrice'),
             'cost': self.safe_string(order, 'dealFunds'),
             'filled': self.safe_string(order, 'dealSize'),
@@ -6326,7 +6954,7 @@ class kucoin(Exchange, ImplicitAPI):
             'price': self.safe_string(order, 'price'),
             'triggerPrice': self.safe_string_2(order, 'stopPrice', 'triggerPrice'),
             'cost': cost,
-            'filled': filled,  # todo check if filledSize is in base or quote
+            'filled': filled,
             'remaining': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -6354,13 +6982,13 @@ class kucoin(Exchange, ImplicitAPI):
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
-            '0': 'open',  # notTriggered
-            '1': 'open',  # triggered
-            '2': 'open',  # live
-            '3': 'closed',  # filled
-            '4': 'open',  # partial filled
-            '5': 'canceled',  # canceled
-            '6': 'closed',  # partial canceled
+            '0': 'open',
+            '1': 'open',
+            '2': 'open',
+            '3': 'closed',
+            '4': 'open',
+            '5': 'canceled',
+            '6': 'closed',
         }
         if status is None:
             return None
@@ -6380,7 +7008,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
         :param boolean [params.uta]: set to True if fetching trades from uta endpoint, default is False.
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -6391,7 +7019,6 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
         https://www.kucoin.com/docs-new/rest/ua/get-trade-history
@@ -6401,9 +7028,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided(default is 'spot')
- Check fetchMySpotTrades() and fetchMyContractTrades() for more details on the extra parameters that can be used in params
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.type]: 'spot' or 'swap', used if symbol is not provided (default is 'spot')
+        Check fetchMySpotTrades() and fetchMyContractTrades() for more details on the extra parameters that can be used in params
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -6417,7 +7044,9 @@ class kucoin(Exchange, ImplicitAPI):
         uta = await self.is_uta_enabled()
         uta, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchMyTrades', 'uta', uta)
         if uta:
-            paramsRequest = self.extend(paramsRequest, {'marketType': marketType})
+            paramsRequest = self.extend(paramsRequest, {
+                'marketType': marketType,
+            })
             return await self.fetch_my_uta_trades(symbol, since, limit, paramsRequest)
         if (marketType == 'spot') or (marketType == 'margin'):
             return await self.fetch_my_spot_trades(symbol, since, limit, paramsRequest)
@@ -6426,7 +7055,6 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_my_spot_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
         https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
 
@@ -6436,9 +7064,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param bool [params.hf]: False,  # true for hf order
+        :param bool [params.hf]: False, // True for hf order
         :param str [params.marginMode]: 'cross' or 'isolated', only for margin trades
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -6456,7 +7084,7 @@ class kucoin(Exchange, ImplicitAPI):
         isMargin = marginMode is not None
         if isMargin:
             hf = True
-            request['tradeType'] = None if (marginMode is None) else self.safe_string(self.options['marginModes'], marginMode, marginMode)
+            request['tradeType'] = self.safe_string(self.options['marginModes'], marginMode, marginMode)
         if (hf is True) and symbol is None:
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol parameter for hf or margin orders')
         market = None
@@ -6464,8 +7092,7 @@ class kucoin(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['symbol'] = market['id']
         method = self.safe_string(self.options, 'fetchMyTradesMethod')
-        parseResponseData = False
-        response = None
+        tradesList = []
         request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
         if hf is True:
             # does not return trades earlier than 2019-02-18T00:00:00Z
@@ -6474,22 +7101,25 @@ class kucoin(Exchange, ImplicitAPI):
             if since is not None:
                 # only returns trades up to one week after the since param
                 request['startAt'] = since
-            if isMargin:
-                response = await self.privateGetHfMarginFills(self.extend(request, paramsRequest))
-            else:
-                response = await self.privateGetHfFills(self.extend(request, paramsRequest))
+            fillsRequest = self.extend(request, paramsRequest)
+            response = await self.privateGetHfMarginFills(fillsRequest) if (isMargin) else await self.privateGetHfFills(fillsRequest)
+            data = self.safe_dict(response, 'data', {})
+            tradesList = self.safe_list(data, 'items', [])
         elif (method == 'privateGetFills') or (method == 'private_get_fills'):
             # does not return trades earlier than 2019-02-18T00:00:00Z
             if since is not None:
                 # only returns trades up to one week after the since param
                 request['startAt'] = since
             response = await self.privateGetFills(self.extend(request, paramsRequest))
+            data = self.safe_dict(response, 'data', {})
+            tradesList = self.safe_list(data, 'items', [])
         elif (method == 'privateGetLimitFills') or (method == 'private_get_limit_fills'):
             # does not return trades earlier than 2019-02-18T00:00:00Z
             # takes no params
             # only returns first 1000 trades (not only "in the last 24 hours" as stated in the docs)
-            parseResponseData = True
+            # v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
             response = await self.privateGetLimitFills(self.extend(request, paramsRequest))
+            tradesList = self.safe_list(response, 'data', [])
         else:
             raise ExchangeError(self.id + ' fetchMyTradesMethod() invalid method')
         #
@@ -6532,22 +7162,10 @@ class kucoin(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_dict(response, 'data', {})
-        # v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
-        trades = None
-        if parseResponseData:
-            trades = data
-        else:
-            trades = self.safe_list(data, 'items', [])
-        # v1 may put a bare list or dict under data; normalize once for parseTrades
-        tradesList = []
-        if trades is not None:
-            tradesList = self.to_array(trades)
         return self.parse_trades(tradesList, market, since, limit)
 
     async def fetch_my_contract_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
 
         fetch all contract trades made by the user
@@ -6556,7 +7174,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: End time in ms
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -6564,14 +7182,7 @@ class kucoin(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
             return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
-        request = {
-            # orderId (String) [optional] Fills for a specific order (other parameters can be ignored if specified)
-            # symbol (String) [optional] Symbol of the contract
-            # side (String) [optional] buy or sell
-            # type (String) [optional] limit, market, limit_stop or market_stop
-            # startAt (long) [optional] Start time (millisecond)
-            # endAt (long) [optional] End time (millisecond)
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -6624,19 +7235,18 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_my_uta_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.kucoin.com/docs-new/rest/ua/get-trade-history
 
         fetch all trades made by the user
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
-        :param int [limit]: the maximum number of trades structures to retrieve(default is 50, max is 200)
+        :param int [limit]: the maximum number of trades structures to retrieve (default is 50, max is 200)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
         :param str [params.accountMode]: 'unified' or 'classic', defaults to 'unified'
-        :param str [params.marginMode]: 'cross' or 'isolated', only for margin trades(unified accountMode support only cross margin)
-        :param str [params.side]: 'BUY' or 'SELL'(both if not provided)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.marginMode]: 'cross' or 'isolated', only for margin trades (unified accountMode support only cross margin)
+        :param str [params.side]: 'BUY' or 'SELL' (both if not provided)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -6717,7 +7327,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -6735,7 +7345,6 @@ class kucoin(Exchange, ImplicitAPI):
         # }
         uta = False
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchTrades', 'uta', uta)
-        response: dict
         trades = None
         type, paramsMarketType = self.handle_market_type_and_params('fetchTrades', market, paramsUta)
         if utaOption:
@@ -6807,11 +7416,11 @@ class kucoin(Exchange, ImplicitAPI):
         return self.parse_trades(tradesList, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
-        if 'liquidityRole' in trade:  # property specific to myTrades from uta endpoint
+        if self.safe_string(trade, 'liquidityRole') is not None:
             return self.parse_my_uta_trade(trade, market)
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        if (marketResolved is None) or (self.safe_bool(marketResolved, 'spot', False)):
+        if (marketResolved is None) or (marketResolved['spot']):
             return self.parse_spot_or_uta_trade(trade, marketResolved)
         else:
             return self.parse_contract_trade(trade, marketResolved)
@@ -6913,7 +7522,7 @@ class kucoin(Exchange, ImplicitAPI):
         createdAt = self.safe_integer(trade, 'createdAt')
         # if it's a historical v1 trade, the exchange returns timestamp in seconds
         timestamp = createdAt
-        if ('dealValue' in trade) and (createdAt is not None):
+        if (self.safe_string(trade, 'dealValue') is not None) and (createdAt is not None):
             timestamp = createdAt * 1000
         if nanoseconds is not None:
             timestamp = self.parse_to_int(nanoseconds / 1000000)
@@ -7037,7 +7646,7 @@ class kucoin(Exchange, ImplicitAPI):
         createdAt = self.safe_integer(trade, 'createdAt')
         # if it's a historical v1 trade, the exchange returns timestamp in seconds
         timestamp = createdAt
-        if ('dealValue' in trade) and (createdAt is not None):
+        if (self.safe_string(trade, 'dealValue') is not None) and (createdAt is not None):
             timestamp = createdAt * 1000
         if nanoseconds is not None:
             timestamp = self.parse_to_int(nanoseconds / 1000000)
@@ -7132,7 +7741,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta) endpoint, defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta) endpoint, defaults to False
         :returns dict: a `fee structure <https://docs.ccxt.com/?id=fee-structure>`
         """
         if self.markets is None:
@@ -7141,10 +7750,8 @@ class kucoin(Exchange, ImplicitAPI):
         uta = await self.is_uta_enabled()
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchTradingFee', 'uta', uta)
         request = {}
-        response: dict
-        entry = None
         if utaOption:
-            if self.safe_bool(market, 'spot', False):
+            if market['spot']:
                 request['tradeType'] = 'SPOT'
             else:
                 request['tradeType'] = 'FUTURES'
@@ -7168,7 +7775,8 @@ class kucoin(Exchange, ImplicitAPI):
             data = self.safe_dict(response, 'data', {})
             dataList = self.safe_list(data, 'list', [])
             entry = self.safe_dict(dataList, 0)
-        elif self.safe_bool(market, 'spot', False):
+            return self.parse_trading_fee_response(response, entry, market)
+        elif market['spot']:
             request['symbols'] = market['id']
             response = await self.privateGetTradeFees(self.extend(request, paramsUta))
             #
@@ -7185,6 +7793,7 @@ class kucoin(Exchange, ImplicitAPI):
             #
             data = self.safe_list(response, 'data', [])
             entry = self.safe_dict(data, 0)
+            return self.parse_trading_fee_response(response, entry, market)
         else:
             request['symbol'] = market['id']
             response = await self.futuresPrivateGetTradeFees(self.extend(request, paramsUta))
@@ -7200,6 +7809,9 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             entry = self.safe_dict(response, 'data')
+            return self.parse_trading_fee_response(response, entry, market)
+
+    def parse_trading_fee_response(self, response: dict, entry: dict, market: Market) -> TradingFeeInterface:
         marketId = self.safe_string(entry, 'symbol')
         return {
             'info': response,
@@ -7232,16 +7844,12 @@ class kucoin(Exchange, ImplicitAPI):
             'currency': currency['id'],
             'toAddress': address,
             'withdrawType': 'ADDRESS',
-            # 'memo': tag,
-            # 'isInner': false, // internal transfer or external withdrawal
-            # 'remark': 'optional',
-            # 'chain': 'OMNI', // 'ERC20', 'TRC20', default is ERC20, This only apply for multi-chain currency, and there is no need for single chain currency.
         }
         if tagWithdrawTag is not None:
             request['memo'] = tagWithdrawTag
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
+            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
         amountString = self.currency_to_precision(code, amount, networkCode)
@@ -7330,15 +7938,17 @@ class kucoin(Exchange, ImplicitAPI):
         code = self.safe_currency_code(currencyId, currency)
         address = self.safe_string(transaction, 'address')
         amount = self.safe_string(transaction, 'amount')
-        txid = self.safe_string(transaction, 'walletTxId')
-        if txid is not None:
-            txidParts = txid.split('@')
+        walletTxId = self.safe_string(transaction, 'walletTxId')
+        txid = None
+        if walletTxId is not None:
+            txidParts = walletTxId.split('@')
             numTxidParts = len(txidParts)
             if numTxidParts > 1:
+                txidAddress = txidParts[1]
                 if address is None:
-                    if len(txidParts[1]) > 1:
-                        address = txidParts[1]
-            txid = txidParts[0]
+                    if len(txidAddress) > 1:
+                        address = txidAddress
+            txid = self.safe_string(txidParts, 0)
         type = 'deposit'
         if txid is None:
             type = 'withdrawal'
@@ -7356,10 +7966,13 @@ class kucoin(Exchange, ImplicitAPI):
             }
         createdAt = self.safe_integer_2(transaction, 'createdAt', 'createAt')
         updatedAt = self.safe_integer(transaction, 'updatedAt')
-        isV1 = not ('createdAt' in transaction)
+        isV1 = (self.safe_integer(transaction, 'createdAt') is None)
         # if it's a v1 structure
         if isV1:
-            type = 'withdrawal' if ('address' in transaction) else 'deposit'
+            if self.safe_string(transaction, 'address') is not None:
+                type = 'withdrawal'
+            else:
+                type = 'deposit'
         createdAtMs = None if (createdAt is None) else createdAt * 1000
         updatedAtMs = None if (updatedAt is None) else updatedAt * 1000
         timestamp = createdAtMs if isV1 else createdAt
@@ -7402,8 +8015,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: *main account only* default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param str [params.accountType]: 'main' or 'contract'(default is 'main')
+        :param boolean [params.paginate]: *main account only* default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.accountType]: 'main' or 'contract' (default is 'main')
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -7411,9 +8024,9 @@ class kucoin(Exchange, ImplicitAPI):
         accountType = 'main'
         paramsRequest = None
         accountType, paramsRequest = self.handle_option_string_and_params(params, 'fetchDeposits', 'accountType', accountType)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
-        accountType = self.safe_string(accountsByType, accountType, accountType)
-        if accountType == 'contract':
+        accountsByType = self.options['accountsByType']
+        accountId = self.safe_string(accountsByType, accountType, accountType)
+        if accountId == 'contract':
             return await self.fetch_contract_deposits(code, since, limit, paramsRequest)
         paginate = False
         paginate, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchDeposits', 'paginate', False)
@@ -7430,15 +8043,14 @@ class kucoin(Exchange, ImplicitAPI):
             else:
                 request['pageSize'] = limit
         request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
-        response = None
-        if since is not None and since < 1550448000000:
+        historical = (since is not None) and (since < 1550448000000)
+        if historical:
             # if since is earlier than 2019-02-18T00:00:00Z
             request['startAt'] = self.parse_to_int(since / 1000)
-            response = await self.privateGetHistDeposits(self.extend(request, paramsRequest))
-        else:
-            if since is not None:
-                request['startAt'] = since
-            response = await self.privateGetDeposits(self.extend(request, paramsRequest))
+        elif since is not None:
+            request['startAt'] = since
+        depositRequest = self.extend(request, paramsRequest)
+        response = await self.privateGetHistDeposits(depositRequest) if (historical) else await self.privateGetDeposits(depositRequest)
         #
         #     {
         #         "code": "200000",
@@ -7479,7 +8091,9 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         items = self.safe_list(data, 'items', [])
-        return self.parse_transactions(items, currency, since, limit, {'type': 'deposit'})
+        return self.parse_transactions(items, currency, since, limit, {
+            'type': 'deposit',
+        })
 
     async def fetch_contract_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -7531,7 +8145,9 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         responseData = self.safe_list(data, 'items', [])
-        return self.parse_transactions(responseData, currency, since, limit, {'type': 'deposit'})
+        return self.parse_transactions(responseData, currency, since, limit, {
+            'type': 'deposit',
+        })
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -7545,8 +8161,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: *main account only* default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param str [params.accountType]: 'main' or 'contract'(default is 'main')
+        :param boolean [params.paginate]: *main account only* default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.accountType]: 'main' or 'contract' (default is 'main')
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -7554,9 +8170,9 @@ class kucoin(Exchange, ImplicitAPI):
         accountType = 'main'
         paramsRequest = None
         accountType, paramsRequest = self.handle_option_string_and_params(params, 'fetchWithdrawals', 'accountType', accountType)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
-        accountType = self.safe_string(accountsByType, accountType, accountType)
-        if accountType == 'contract':
+        accountsByType = self.options['accountsByType']
+        accountId = self.safe_string(accountsByType, accountType, accountType)
+        if accountId == 'contract':
             return await self.fetch_contract_withdrawals(code, since, limit, paramsRequest)
         maxLimit = 500
         paginate = False
@@ -7574,15 +8190,14 @@ class kucoin(Exchange, ImplicitAPI):
             else:
                 request['pageSize'] = limit
         request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
-        response = None
-        if since is not None and since < 1550448000000:
+        historical = (since is not None) and (since < 1550448000000)
+        if historical:
             # if since is earlier than 2019-02-18T00:00:00Z
             request['startAt'] = self.parse_to_int(since / 1000)
-            response = await self.privateGetHistWithdrawals(self.extend(request, paramsRequest))
-        else:
-            if since is not None:
-                request['startAt'] = since
-            response = await self.privateGetWithdrawals(self.extend(request, paramsRequest))
+        elif since is not None:
+            request['startAt'] = since
+        withdrawalRequest = self.extend(request, paramsRequest)
+        response = await self.privateGetHistWithdrawals(withdrawalRequest) if (historical) else await self.privateGetWithdrawals(withdrawalRequest)
         #
         #     {
         #         "code": "200000",
@@ -7624,7 +8239,9 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         items = self.safe_list(data, 'items', [])
-        return self.parse_transactions(items, currency, since, limit, {'type': 'withdrawal'})
+        return self.parse_transactions(items, currency, since, limit, {
+            'type': 'withdrawal',
+        })
 
     async def fetch_contract_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -7676,9 +8293,11 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         responseData = self.safe_list(data, 'items', [])
-        return self.parse_transactions(responseData, currency, since, limit, {'type': 'withdrawal'})
+        return self.parse_transactions(responseData, currency, since, limit, {
+            'type': 'withdrawal',
+        })
 
-    def parse_balance_helper(self, entry: dict):
+    def parse_balance_helper(self, entry: dict) -> BalanceAccount:
         account = self.account()
         account['used'] = self.safe_string_2(entry, 'holdBalance', 'hold')
         account['free'] = self.safe_string_2(entry, 'availableBalance', 'available')
@@ -7703,7 +8322,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param dict [params.marginMode]: 'cross' or 'isolated', margin type for fetching margin balance
         :param dict [params.type]: extra parameters specific to the exchange API endpoint
         :param dict [params.hf]: *default if False* if True, the result includes the balance of the high frequency account
-        :param boolean [params.uta]: set to True for the unified trading account(uta) endpoint, defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta) endpoint, defaults to False
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
@@ -7712,14 +8331,13 @@ class kucoin(Exchange, ImplicitAPI):
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchBalance', 'uta', uta)
         if utaOption:
             return await self.fetch_uta_balance(paramsUta)
-        response = None
         request = {}
         code = self.safe_string(paramsUta, 'code')
         currency = None
         if code is not None:
             currency = self.currency(code)
         requestedType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, paramsUta)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         type = self.safe_string(accountsByType, requestedType, requestedType)
         paramsOmitted = self.omit(paramsMarketType, 'type')
         if type == 'contract':
@@ -7733,14 +8351,11 @@ class kucoin(Exchange, ImplicitAPI):
         if isolated:
             if currency is not None:
                 request['balanceCurrency'] = currency['id']
-            response = await self.privateGetIsolatedAccounts(self.extend(request, paramsMarginMode))
-        elif cross:
-            response = await self.privateGetMarginAccount(self.extend(request, paramsMarginMode))
-        else:
+        elif not cross:
             if currency is not None:
                 request['currency'] = currency['id']
             request['type'] = type
-            response = await self.privateGetAccounts(self.extend(request, paramsMarginMode))
+        response = await self.fetch_classic_balance_response(self.extend(request, paramsMarginMode), isolated, cross)
         #
         # Spot
         #
@@ -7861,6 +8476,13 @@ class kucoin(Exchange, ImplicitAPI):
                         result[codeInner2] = account
         return self.safe_balance(result)
 
+    async def fetch_classic_balance_response(self, request: dict, isolated: bool, cross: bool) -> dict:
+        if isolated:
+            return await self.privateGetIsolatedAccounts(request)
+        if cross:
+            return await self.privateGetMarginAccount(request)
+        return await self.privateGetAccounts(request)
+
     async def fetch_contract_balance(self, params: dict = {}) -> Balances:
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
@@ -7875,7 +8497,7 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         # only fetches one balance at a time
         defaultCode = self.safe_string(self.options, 'code')
-        fetchBalanceOptions = self.safe_dict(self.options, 'fetchBalance', {})
+        fetchBalanceOptions = self.options['fetchBalance']
         defaultCode = self.safe_string(fetchBalanceOptions, 'code', defaultCode)
         code = self.safe_string(params, 'code', defaultCode)
         if code is None:
@@ -7917,101 +8539,37 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_uta_balance(self, params: dict = {}) -> Balances:
         """
-        helper method for fetching balance with unified trading account(uta) endpoint
+        helper method for fetching balance with unified trading account (uta) endpoint
 
         https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
         https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'unified', 'spot', 'funding', 'cross', 'isolated' or 'swap'(default is 'unified')
-        :param str [params.marginMode]: 'cross' or 'isolated', margin type for fetching margin balance, only applicable if type is margin(default is cross)
+        :param str [params.type]: 'unified', 'spot', 'funding', 'cross', 'isolated' or 'swap' (default is 'unified')
+        :param str [params.marginMode]: 'cross' or 'isolated', margin type for fetching margin balance, only applicable if type is margin (default is cross)
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         requestedType = 'unified'
-        paramsRequest: dict
+        paramsRequest = None
         requestedType, paramsRequest = self.handle_market_type_and_params('fetchUtaBalance', None, params, requestedType)
         if requestedType == 'margin':
             # assume cross margin if margin is specified but marginMode is not specified
             marginMode = 'cross'
             marginMode, paramsRequest = self.handle_option_string_and_params(paramsRequest, 'fetchUtaBalance', 'marginMode', marginMode)
             requestedType = marginMode
-        utaAccountsByType = self.safe_dict(self.options, 'utaAccountsByType', {})
+        utaAccountsByType = self.options['utaAccountsByType']
         type = None
         type = self.safe_string(utaAccountsByType, requestedType, requestedType)
         isIsolated = (type == 'ISOLATED')
         request = {}
-        response: dict
         if type == 'unified':
             request['accountMode'] = type
-            # uta
-            #     {
-            #         "code": "200000",
-            #         "data": {
-            #             "accountType": "UNIFIED",
-            #             "ts": 1764731696945,
-            #             "accounts": [
-            #                 {
-            #                     "currencies": [
-            #                         {
-            #                             "currency": "USDT",
-            #                             "equity": "97.9936711985",
-            #                             "hold": "0.0000000000",
-            #                             "balance": "97.9936711985",
-            #                             "available": "97.9936711985",
-            #                             "liability": "0.0000000000"
-            #                         },
-            #                         {
-            #                             "currency": "BTC",
-            #                             "equity": "0.0000216000",
-            #                             "hold": "0.0000000000",
-            #                             "balance": "0.0000216000",
-            #                             "available": "0.0000216000",
-            #                             "liability": "0.0000000000"
-            #                         }
-            #                     ]
-            #                 }
-            #             ]
-            #         }
-            #     }
-            #
-            response = await self.utaPrivateGetAccountModeAccountBalance(self.extend(request, paramsRequest))
         else:
             request['accountType'] = type
-            #
-            # isolated
-            #     {
-            #         "code": "200000",
-            #         "data": {
-            #             "accountType": "ISOLATED",
-            #             "ts": 1774244660519,
-            #             "accounts": [
-            #                 {
-            #                     "accountSubtype": "LTC-USDT",
-            #                     "riskRatio": "0",
-            #                     "currencies": [
-            #                         {
-            #                             "currency": "LTC",
-            #                             "hold": "0",
-            #                             "available": "0",
-            #                             "liability": "0",
-            #                             "balance": "0",
-            #                             "equity": "0"},{
-            #                             "currency": "USDT",
-            #                             "hold": "0",
-            #                             "available": "6",
-            #                             "liability": "0",
-            #                             "balance": "6",
-            #                             "equity": "6"
-            #                         }
-            #                     ]
-            #                 }
-            #             ]
-            #         }
-            #     }
-            #
-            response = await self.utaPrivateGetAccountBalance(self.extend(request, paramsRequest))
+        balanceRequest = self.extend(request, paramsRequest)
+        response = await self.utaPrivateGetAccountModeAccountBalance(balanceRequest) if (type == 'unified') else await self.utaPrivateGetAccountBalance(balanceRequest)
         data = self.safe_dict(response, 'data', {})
         timestamp = self.safe_integer(data, 'ts')
         result = {
@@ -8053,8 +8611,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param str fromAccount: account to transfer from
         :param str toAccount: account to transfer to
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta) endpoint, defaults to False
- Check transferClassic() and transferUta() for more details on params
+        :param boolean [params.uta]: set to True for the unified trading account (uta) endpoint, defaults to False
+        Check transferClassic() and transferUta() for more details on params
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
         if self.markets is None:
@@ -8076,7 +8634,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param str fromAccount: account to transfer from
         :param str toAccount: account to transfer to
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.transferType]: INTERNAL, PARENT_TO_SUB, SUB_TO_PARENT, SUB_TO_SUB(default is INTERNAL)
+        :param str [params.transferType]: INTERNAL, PARENT_TO_SUB, SUB_TO_PARENT, SUB_TO_SUB (default is INTERNAL)
         :param str [params.fromUserId]: required if transferType is SUB_TO_PARENT or SUB_TO_SUB
         :param str [params.toUserId]: required if transferType is PARENT_TO_SUB or SUB_TO_SUB
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
@@ -8111,15 +8669,15 @@ class kucoin(Exchange, ImplicitAPI):
         fromId = self.convert_type_to_account(fromAccount)
         toId = self.convert_type_to_account(toAccount)
         exchangeIds = [] if (self.ids is None) else self.ids
-        fromIsolated = self.in_array(fromId, exchangeIds)
-        toIsolated = self.in_array(toId, exchangeIds)
+        fromIsolated = (fromId in exchangeIds)
+        toIsolated = (toId in exchangeIds)
         if fromIsolated:
             request['fromAccountSymbol'] = fromId
             fromId = 'ISOLATED'
         if toIsolated:
             request['toAccountSymbol'] = toId
             toId = 'ISOLATED'
-        utaAccountsByType = self.safe_dict(self.options, 'utaAccountsByType', {})
+        utaAccountsByType = self.options['utaAccountsByType']
         fromId = self.safe_string(utaAccountsByType, fromId, fromId)
         toId = self.safe_string(utaAccountsByType, toId, toId)
         request['fromAccountType'] = fromId.upper()
@@ -8136,7 +8694,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         transfer = self.parse_transfer(data, currency)
-        transferOptions = self.safe_dict(self.options, 'transfer', {})
+        transferOptions = self.options['transfer']
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
         if fillResponseFromRequest:
             transfer['amount'] = amount
@@ -8156,7 +8714,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param str fromAccount: account to transfer from
         :param str toAccount: account to transfer to
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.transferType]: INTERNAL, PARENT_TO_SUB, SUB_TO_PARENT(default is INTERNAL)
+        :param str [params.transferType]: INTERNAL, PARENT_TO_SUB, SUB_TO_PARENT (default is INTERNAL)
         :param str [params.fromUserId]: required if transferType is SUB_TO_PARENT
         :param str [params.toUserId]: required if transferType is PARENT_TO_SUB
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
@@ -8182,8 +8740,8 @@ class kucoin(Exchange, ImplicitAPI):
         fromId = self.convert_type_to_account(fromAccount)
         toId = self.convert_type_to_account(toAccount)
         exchangeIds = [] if (self.ids is None) else self.ids
-        fromIsolated = self.in_array(fromId, exchangeIds)
-        toIsolated = self.in_array(toId, exchangeIds)
+        fromIsolated = (fromId in exchangeIds)
+        toIsolated = (toId in exchangeIds)
         if fromIsolated:
             request['fromAccountTag'] = fromId
             fromId = 'isolated'
@@ -8191,29 +8749,20 @@ class kucoin(Exchange, ImplicitAPI):
             request['toAccountTag'] = toId
             toId = 'isolated'
         hfOrMining = self.is_hf_or_mining(fromId, toId)
-        response: dict
         if hfOrMining:
             # new endpoint does not support hf and mining transfers
             # use old endpoint for hf and mining transfers
             request['from'] = fromId
             request['to'] = toId
-            response = await self.privatePostAccountsInnerTransfer(self.extend(request, paramsTransferType))
         else:
             request['type'] = transferTypeOption
             request['fromAccountType'] = fromId.upper()
             request['toAccountType'] = toId.upper()
-            #
-            #     {
-            #         "code": "200000",
-            #         "data": {
-            #             "orderId": "694fcb5b08bb1600015cda75"
-            #         }
-            #     }
-            #
-            response = await self.privatePostAccountsUniversalTransfer(self.extend(request, paramsTransferType))
+        transferRequest = self.extend(request, paramsTransferType)
+        response = await self.privatePostAccountsInnerTransfer(transferRequest) if (hfOrMining) else await self.privatePostAccountsUniversalTransfer(transferRequest)
         data = self.safe_dict(response, 'data', {})
         transfer = self.parse_transfer(data, currency)
-        transferOptions = self.safe_dict(self.options, 'transfer', {})
+        transferOptions = self.options['transfer']
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
         if fillResponseFromRequest:
             transfer['amount'] = amount
@@ -8223,7 +8772,7 @@ class kucoin(Exchange, ImplicitAPI):
         return transfer
 
     def is_hf_or_mining(self, fromId: Str, toId: Str) -> bool:
-        return self.in_array(fromId, ['trade_hf', 'pool']) or self.in_array(toId, ['trade_hf', 'pool'])
+        return (fromId in ['trade_hf', 'pool']) or (toId in ['trade_hf', 'pool'])
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
@@ -8306,7 +8855,7 @@ class kucoin(Exchange, ImplicitAPI):
             # Transfer API format: uses payAccountType/recAccountType
             accountFromRaw = self.safe_string_lower(transfer, 'payAccountType')
             accountToRaw = self.safe_string_lower(transfer, 'recAccountType')
-        accountsByType = self.safe_dict(self.options, 'accountsByType')
+        accountsByType = self.options['accountsByType']
         accountFrom = None if (accountFromRaw is None) else self.safe_string(accountsByType, accountFromRaw, accountFromRaw)
         accountTo = None if (accountToRaw is None) else self.safe_string(accountsByType, accountToRaw, accountToRaw)
         return {
@@ -8331,40 +8880,40 @@ class kucoin(Exchange, ImplicitAPI):
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
-            'Assets Transferred in After Upgrading': 'transfer',  # Assets Transferred in After V1 to V2 Upgrading
-            'Deposit': 'transaction',  # Deposit
-            'Withdrawal': 'transaction',  # Withdrawal
-            'Transfer': 'transfer',  # Transfer
-            'Trade_Exchange': 'trade',  # Trade
+            'Assets Transferred in After Upgrading': 'transfer',
+            'Deposit': 'transaction',
+            'Withdrawal': 'transaction',
+            'Transfer': 'transfer',
+            'Trade_Exchange': 'trade',
             # 'Vote for Coin': 'Vote for Coin', // Vote for Coin
-            'KuCoin Bonus': 'bonus',  # KuCoin Bonus
-            'Referral Bonus': 'referral',  # Referral Bonus
-            'Rewards': 'bonus',  # Activities Rewards
+            'KuCoin Bonus': 'bonus',
+            'Referral Bonus': 'referral',
+            'Rewards': 'bonus',
             # 'Distribution': 'Distribution', // Distribution, such as get GAS by holding NEO
-            'Airdrop/Fork': 'airdrop',  # Airdrop/Fork
-            'Other rewards': 'bonus',  # Other rewards, except Vote, Airdrop, Fork
-            'Fee Rebate': 'rebate',  # Fee Rebate
-            'Buy Crypto': 'trade',  # Use credit card to buy crypto
-            'Sell Crypto': 'sell',  # Use credit card to sell crypto
-            'Public Offering Purchase': 'trade',  # Public Offering Purchase for Spotlight
+            'Airdrop/Fork': 'airdrop',
+            'Other rewards': 'bonus',
+            'Fee Rebate': 'rebate',
+            'Buy Crypto': 'trade',
+            'Sell Crypto': 'sell',
+            'Public Offering Purchase': 'trade',
             # 'Send red envelope': 'Send red envelope', // Send red envelope
             # 'Open red envelope': 'Open red envelope', // Open red envelope
             # 'Staking': 'Staking', // Staking
             # 'LockDrop Vesting': 'LockDrop Vesting', // LockDrop Vesting
             # 'Staking Profits': 'Staking Profits', // Staking Profits
             # 'Redemption': 'Redemption', // Redemption
-            'Refunded Fees': 'fee',  # Refunded Fees
-            'KCS Pay Fees': 'fee',  # KCS Pay Fees
-            'Margin Trade': 'trade',  # Margin Trade
-            'Loans': 'Loans',  # Loans
+            'Refunded Fees': 'fee',
+            'KCS Pay Fees': 'fee',
+            'Margin Trade': 'trade',
+            'Loans': 'Loans',
             # 'Borrowings': 'Borrowings', // Borrowings
             # 'Debt Repayment': 'Debt Repayment', // Debt Repayment
             # 'Loans Repaid': 'Loans Repaid', // Loans Repaid
             # 'Lendings': 'Lendings', // Lendings
             # 'Pool transactions': 'Pool transactions', // Pool-X transactions
-            'Instant Exchange': 'trade',  # Instant Exchange
-            'Sub-account transfer': 'transfer',  # Sub-account transfer
-            'Liquidation Fees': 'fee',  # Liquidation Fees
+            'Instant Exchange': 'trade',
+            'Sub-account transfer': 'transfer',
+            'Liquidation Fees': 'fee',
             # 'Soft Staking Profits': 'Soft Staking Profits', // Soft Staking Profits
             # 'Voting Earnings': 'Voting Earnings', // Voting Earnings on Pool-X
             # 'Redemption of Voting': 'Redemption of Voting', // Redemption of Voting on Pool-X
@@ -8391,7 +8940,7 @@ class kucoin(Exchange, ImplicitAPI):
             'KCS_RETURNED_FEES': 'fee',
             'AUTO_EXCHANGE_USER': 'trade',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_direction(self, direction: Str) -> Str:
         directions = {
@@ -8505,7 +9054,10 @@ class kucoin(Exchange, ImplicitAPI):
         feeCurrency = None
         if feeCost is not None:
             feeCurrency = code
-            fee = {'cost': self.parse_number(feeCost), 'currency': feeCurrency}
+            fee = {
+                'cost': self.parse_number(feeCost),
+                'currency': feeCurrency,
+            }
         status = self.safe_string(item, 'status')
         return self.safe_ledger_entry({
             'info': item,
@@ -8542,8 +9094,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param dict [params.type]: extra parameters specific to the exchange API endpoint
         :param boolean [params.hf]: default False, when True will fetch ledger entries for the high frequency trading account
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.uta]: default False, when True will fetch ledger entries for the unified trading account(UTA) instead of the regular accounts endpoint
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.uta]: default False, when True will fetch ledger entries for the unified trading account (UTA) instead of the regular accounts endpoint
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -8560,11 +9112,12 @@ class kucoin(Exchange, ImplicitAPI):
         marginMode = None
         marginMode, paramsRequest = self.handle_margin_mode_and_params('fetchLedger', paramsRequest)
         if uta and (requestedType == 'margin'):
-            marginMode = 'cross' if (marginMode is None) else marginMode  # default to cross margin for UTA if margin is requested but marginMode is not specified
+            if marginMode is None:
+                marginMode = 'cross'  # default to cross margin for UTA if margin is requested but marginMode is not specified
             requestedType = marginMode
         accountsByType = self.safe_dict(self.options, 'accountsByType')
         if uta:
-            accountsByType = self.safe_dict(self.options, 'utaAccountsByType')
+            accountsByType = self.options['utaAccountsByType']
         type = None
         type = self.safe_string(accountsByType, requestedType, requestedType)
         maxLimit = 500  # for spot non-uta and margin
@@ -8581,13 +9134,7 @@ class kucoin(Exchange, ImplicitAPI):
         paginate, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchLedger', 'paginate', False)
         if paginate:
             return await self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsRequest, maxLimit)
-        request = {
-            # 'currency': currency['id'], // can choose up to 10, if not provided returns for all currencies by default
-            # 'direction': 'in', // 'out'
-            # 'bizType': 'DEPOSIT', // DEPOSIT, WITHDRAW, TRANSFER, SUB_TRANSFER,TRADE_EXCHANGE, MARGIN_EXCHANGE, KUCOIN_BONUS (optional)
-            # 'startAt': since,
-            # 'endAt': exchange.milliseconds (),
-        }
+        request = {}
         if since is not None:
             request['startAt'] = since
         # atm only single currency retrieval is supported
@@ -8601,45 +9148,13 @@ class kucoin(Exchange, ImplicitAPI):
                 request['maxCount'] = limit
             elif hf is True:
                 request['limit'] = limit
+            elif limit < 10:
+                request['pageSize'] = 10  # minimum page size, the result is trimmed to the limit
             else:
-                if limit < 10:
-                    request['pageSize'] = 10  # minimum page size, the result is trimmed to the limit
-                else:
-                    request['pageSize'] = limit
-        response: dict
+                request['pageSize'] = limit
         if uta:
             request['accountType'] = type
-            response = await self.utaPrivateGetAccountLedger(self.extend(request, paramsRequest))
-        elif hf is True:
-            if marginMode is not None:
-                response = await self.privateGetHfMarginAccountLedgers(self.extend(request, paramsRequest))
-            else:
-                response = await self.privateGetHfAccountsLedgers(self.extend(request, paramsRequest))
-        elif type == 'contract':
-            #
-            #     {
-            #         "code": "200000",
-            #         "data": {
-            #             "dataList": [
-            #                 {
-            #                     "time": 1771765696000,
-            #                     "type": "TransferIn",
-            #                     "amount": 10.0,
-            #                     "fee": 0.0,
-            #                     "accountEquity": 54.53821148,
-            #                     "status": "Completed",
-            #                     "remark": "Transferred from Trading Account",
-            #                     "offset": 71904927,
-            #                     "currency": "USDT"
-            #                 }
-            #             ],
-            #             "hasMore": false
-            #         }
-            #     }
-            #
-            response = await self.futuresPrivateGetTransactionHistory(self.extend(request, paramsRequest))
-        else:
-            response = await self.privateGetAccountsLedgers(self.extend(request, paramsRequest))
+        response = await self.fetch_ledger_response(self.extend(request, paramsRequest), uta, hf is True, marginMode is not None, type == 'contract')
         #
         #     {
         #         "code":"200000",
@@ -8684,13 +9199,45 @@ class kucoin(Exchange, ImplicitAPI):
         items = self.safe_list_2(data, 'items', 'dataList', [])
         return self.parse_ledger(items, currency, since, limit)
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
+    async def fetch_ledger_response(self, request: dict, uta: bool, hf: bool, isMargin: bool, isContract: bool) -> dict:
+        if uta:
+            return await self.utaPrivateGetAccountLedger(request)
+        if hf:
+            if isMargin:
+                return await self.privateGetHfMarginAccountLedgers(request)
+            return await self.privateGetHfAccountsLedgers(request)
+        if isContract:
+            #
+            #     {
+            #         "code": "200000",
+            #         "data": {
+            #             "dataList": [
+            #                 {
+            #                     "time": 1771765696000,
+            #                     "type": "TransferIn",
+            #                     "amount": 10.0,
+            #                     "fee": 0.0,
+            #                     "accountEquity": 54.53821148,
+            #                     "status": "Completed",
+            #                     "remark": "Transferred from Trading Account",
+            #                     "offset": 71904927,
+            #                     "currency": "USDT"
+            #                 }
+            #             ],
+            #             "hasMore": false
+            #         }
+            #     }
+            #
+            return await self.futuresPrivateGetTransactionHistory(request)
+        return await self.privateGetAccountsLedgers(request)
+
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}) -> Num:
         versions = self.safe_dict(self.options, 'versions', {})
-        apiVersions = self.safe_dict(versions, api[0], {})
+        apiVersions = self.safe_dict(versions, self.safe_string(api, 0), {})
         methodVersions = self.safe_dict(apiVersions, method, {})
         defaultVersion = self.safe_string(methodVersions, path, self.options['version'])
         version = self.safe_string(params, 'version', defaultVersion)
-        if (api[0] == 'utaV2') and (path == 'market/orderbook'):
+        if (self.safe_string(api, 0) == 'utaV2') and (path == 'market/orderbook'):
             # https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
             # 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
             depth = self.safe_integer(params, 'limit')  # undefined for 'FULL'
@@ -8709,9 +9256,9 @@ class kucoin(Exchange, ImplicitAPI):
             return config['v2']
         elif version == 'v1' and ('v1' in config):
             return config['v1']
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_number(config, 'cost', 1)
 
-    def parse_borrow_rate(self, info: object, currency: Currency = None):
+    def parse_borrow_rate(self, info: object, currency: Currency = None) -> CrossBorrowRate:
         #
         #     {
         #         "tradeId": "62db2dcaff219600012b56cd",
@@ -8786,11 +9333,8 @@ class kucoin(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        response: dict
-        if marginMode == 'isolated':
-            response = await self.privateGetIsolatedAccounts(self.extend(request, paramsMarginMode))
-        else:
-            response = await self.privateGetMarginAccounts(self.extend(request, paramsMarginMode))
+        accountRequest = self.extend(request, paramsMarginMode)
+        response = await self.privateGetIsolatedAccounts(accountRequest) if (marginMode == 'isolated') else await self.privateGetMarginAccounts(accountRequest)
         #
         # Cross
         #
@@ -8856,11 +9400,8 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        assets = None
-        if marginMode == 'isolated':
-            assets = self.safe_list(data, 'assets', [])
-        else:
-            assets = self.safe_list(data, 'accounts', [])
+        assetsKey = 'assets' if (marginMode == 'isolated') else 'accounts'
+        assets = self.safe_list(data, assetsKey, [])
         interest = self.parse_borrow_interests(assets, market)
         filteredByCurrency = self.filter_by_currency_since_limit(interest, code, since, limit)
         return self.filter_by_symbol_since_limit(filteredByCurrency, symbol, since, limit)
@@ -8967,9 +9508,9 @@ class kucoin(Exchange, ImplicitAPI):
         }
         if since is not None:
             request['startTime'] = since
-        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         if limit is not None:
-            requestUntil['pageSize'] = limit  # default:50, min:10, max:500
+            request['pageSize'] = limit  # default:50, min:10, max:500
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         response = await self.privateGetMarginInterest(self.extend(requestUntil, paramsUntil))
         #
         #     {
@@ -9020,9 +9561,9 @@ class kucoin(Exchange, ImplicitAPI):
         }
         if since is not None:
             request['startTime'] = since
-        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         if limit is not None:
-            requestUntil['pageSize'] = limit  # default:50, min:10, max:500
+            request['pageSize'] = limit  # default:50, min:10, max:500
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         response = await self.privateGetMarginInterest(self.extend(requestUntil, paramsUntil))
         #
         #     {
@@ -9048,7 +9589,7 @@ class kucoin(Exchange, ImplicitAPI):
         rows = self.safe_list(data, 'items', [])
         return self.parse_borrow_rate_history(rows, code, since, limit)
 
-    def parse_borrow_rate_histories(self, response: list[object], codes: Strings, since: Int, limit: Int) -> dict:
+    def parse_borrow_rate_histories(self, response: list[dict], codes: Strings, since: Int, limit: Int) -> dict:
         #
         #     [
         #         {
@@ -9063,7 +9604,7 @@ class kucoin(Exchange, ImplicitAPI):
         for i in range(0, len(response)):
             item = self.safe_dict(response, i)
             code = self.safe_currency_code(self.safe_string(item, 'currency'))
-            if (code is not None) and (codes is None or self.in_array(code, codes)):
+            if (code is not None) and (codes is None or (code in codes)):
                 if not (code in borrowRateHistories):
                     borrowRateHistories[code] = []
                 borrowRateStructure = self.parse_borrow_rate(item)
@@ -9091,9 +9632,8 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        uta = await self.is_uta_enabled()
-        paramsRequest = None
-        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchCrossBorrowRate', 'uta', uta)
+        utaEnabled = await self.is_uta_enabled()
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchCrossBorrowRate', 'uta', utaEnabled)
         if not uta:
             responseClassic = await self.privateGetMarginBorrowRate(self.extend(request, paramsRequest))
             #
@@ -9342,7 +9882,7 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise NotSupported(self.id + ' fetchLeverage() supports contract markets only')
         request = {
             'symbol': market['id'],
@@ -9374,19 +9914,19 @@ class kucoin(Exchange, ImplicitAPI):
             'shortLeverage': leverageValue,
         }
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
-        https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage  # margin
-        https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage  # contract
-        https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta  # margin uta
-        https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta  # contract uta
+        https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
+        https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
+        https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
+        https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
 
-        :param int [leverage]: New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
+        :param int  [leverage]: New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta)
+        :param boolean [params.uta]: set to True for the unified trading account (uta)
         :param str [params.marginMode]: *spot non-uta only* 'cross' or 'isolated' default is 'cross'
         :param str [params.code]: *uta margin only* the unified currency code for the margin to set the leverage for
         :returns dict: response from the exchange
@@ -9395,13 +9935,13 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = None
         marketType = None
-        paramsRequest: dict
+        paramsRequest = None
         marketType, paramsRequest = self.handle_market_type_and_params('setLeverage', None, params)
         if (symbol is not None) or ((marketType != 'spot') and (marketType != 'margin')):
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' setLeverage requires a symbol argument for contract markets')
             market = self.market(symbol)
-            if self.safe_bool(market, 'contract', False):
+            if market['contract']:
                 return await self.set_contract_leverage(leverage, symbol, paramsRequest)
         request = {
             'leverage': self.number_to_string(leverage),
@@ -9410,7 +9950,6 @@ class kucoin(Exchange, ImplicitAPI):
         marginMode, paramsRequest = self.handle_margin_mode_and_params('setLeverage', paramsRequest)
         uta = await self.is_uta_enabled()
         uta, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'setLeverage', 'uta', uta)
-        response = {}
         if uta:
             if marginMode == 'isolated':
                 raise NotSupported(self.id + ' unified trading account does not support isolated margin')
@@ -9420,7 +9959,7 @@ class kucoin(Exchange, ImplicitAPI):
             if code is None:
                 raise ArgumentsRequired(self.id + ' setLeverage requires a currency code in the params["code"] for unified trading account')
             request['currency'] = self.currency_id(code)
-            response = await self.utaPrivatePostAccountModeAccountModifyLeverageMarginCross(self.extend(request, paramsRequest))
+            return await self.utaPrivatePostAccountModeAccountModifyLeverageMarginCross(self.extend(request, paramsRequest))
         else:
             if marginMode is None:
                 raise ArgumentsRequired(self.id + ' setLeverage requires a marginMode parameter')
@@ -9429,8 +9968,7 @@ class kucoin(Exchange, ImplicitAPI):
             if symbol is not None:
                 request['symbol'] = self.safe_string(market, 'id')
             request['isIsolated'] = (marginMode == 'isolated')
-            response = await self.privatePostPositionUpdateUserLeverage(self.extend(request, paramsRequest))
-        return response
+            return await self.privatePostPositionUpdateUserLeverage(self.extend(request, paramsRequest))
 
     async def set_contract_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> Leverage:
         """
@@ -9442,7 +9980,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta)
+        :param boolean [params.uta]: set to True for the unified trading account (uta)
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -9455,22 +9993,20 @@ class kucoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            'leverage': str(leverage),
+            'leverage': self.number_to_string(leverage),
         }
         uta = await self.is_uta_enabled()
         utaOption, paramsUta = self.handle_option_bool_and_params(paramsMarginMode, 'setLeverage', 'uta', uta)
-        response: dict
         if utaOption:
             request['accountMode'] = 'unified'
-            response = await self.utaPrivatePostAccountModeAccountModifyLeverage(self.extend(request, paramsUta))
-        else:
-            #
-            #    {
-            #        "code": "200000",
-            #        "data": true
-            #    }
-            #
-            response = await self.futuresPrivatePostChangeCrossUserLeverage(self.extend(request, paramsUta))
+        leverageRequest = self.extend(request, paramsUta)
+        response = await self.utaPrivatePostAccountModeAccountModifyLeverage(leverageRequest) if (utaOption) else await self.futuresPrivatePostChangeCrossUserLeverage(leverageRequest)
+        #
+        #    {
+        #        "code": "200000",
+        #        "data": true
+        #    }
+        #
         data = self.safe_dict(response, 'data', {})
         # the classic endpoint returns data: true, fall back to the requested leverage
         leverageNum = self.safe_number(data, 'leverage', leverage)
@@ -9504,7 +10040,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta)
+        :param boolean [params.uta]: set to True for the unified trading account (uta)
         :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
         if self.markets is None:
@@ -9515,7 +10051,6 @@ class kucoin(Exchange, ImplicitAPI):
         }
         uta = False
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchFundingRate', 'uta', uta)
-        response: dict
         if utaOption:
             #
             #     {
@@ -9533,6 +10068,8 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             response = await self.utaGetMarketFundingRate(self.extend(request, paramsUta))
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_funding_rate(data, market)
         else:
             #
             #     {
@@ -9551,8 +10088,8 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             response = await self.futuresPublicGetFundingRateSymbolCurrent(self.extend(request, paramsUta))
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_funding_rate(data, market)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_funding_rate(data, market)
 
     async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -9563,7 +10100,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param str[] [symbols]: unified market symbols, all markets are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.productType]: filter by USDT-FUTURES, USDC-FUTURES or COIN-FUTURES
-        :param str [params.symbol]: exchange-specific contract id(e.g. XBTUSDTM), overrides productType when provided
+        :param str [params.symbol]: exchange-specific contract id (e.g. XBTUSDTM), overrides productType when provided
         :returns dict: a dictionary of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-structure>`, indexed by market symbols
         """
         if self.markets is None:
@@ -9598,7 +10135,7 @@ class kucoin(Exchange, ImplicitAPI):
                 rates.append(entry)
         return self.parse_funding_rates(rates, symbolsNormalized)
 
-    def parse_funding_rate(self, data: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, data: dict, market: Market = None) -> FundingRate:
         # uta
         #     {
         #         "symbol": ".ETHUSDTMFPI8H",
@@ -9672,7 +10209,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: end time in ms
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to True
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to True
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -9693,8 +10230,6 @@ class kucoin(Exchange, ImplicitAPI):
             start = 0
         if until is None:
             end = self.milliseconds()
-        response = None
-        resultKey = 'data'
         if utaOption:
             request['startAt'] = start
             request['endAt'] = end
@@ -9712,9 +10247,10 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            utaResponse = await self.utaGetMarketFundingRateHistory(self.extend(request, paramsOmitted))
-            response = self.safe_dict(utaResponse, 'data', {})
-            resultKey = 'list'
+            response = await self.utaGetMarketFundingRateHistory(self.extend(request, paramsOmitted))
+            data = self.safe_dict(response, 'data', {})
+            result = self.safe_list(data, 'list', [])
+            return self.parse_funding_rate_histories(result, market, since, limit)
         else:
             request['from'] = start
             request['to'] = end
@@ -9731,10 +10267,10 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             response = await self.futuresPublicGetContractFundingRates(self.extend(request, paramsOmitted))
-        result = self.safe_list(response, resultKey, [])
-        return self.parse_funding_rate_histories(result, market, since, limit)
+            result = self.safe_list(response, 'data', [])
+            return self.parse_funding_rate_histories(result, market, since, limit)
 
-    def parse_funding_rate_history(self, info: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, info: dict, market: Market = None) -> FundingRateHistory:
         #
         # uta
         #     {
@@ -9761,7 +10297,7 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-private-funding-history
 
@@ -9769,7 +10305,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch funding history for
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -9866,16 +10402,15 @@ class kucoin(Exchange, ImplicitAPI):
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
-
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
         https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
 
         fetch data on an open position
         :param str symbol: unified market symbol of the market the position is held in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param integer [params.pageSize]: *uta only* page size for the uta endpoint(default 50, max 200)
-        :param integer [params.pageNumber]: *uta only* page number for the uta endpoint(default 1)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param integer [params.pageSize]: *uta only* page size for the uta endpoint (default 50, max 200)
+        :param integer [params.pageNumber]: *uta only* page number for the uta endpoint (default 1)
         :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
@@ -9886,8 +10421,6 @@ class kucoin(Exchange, ImplicitAPI):
         }
         uta = await self.is_uta_enabled()
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchPosition', 'uta', uta)
-        response: dict
-        position = None
         if utaOption:
             request['accountMode'] = 'unified'
             response = await self.utaPrivateGetAccountModePositionOpenList(self.extend(request, paramsUta))
@@ -9916,7 +10449,7 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             data = self.safe_list(response, 'data', [])
-            position = self.safe_dict(data, 0, {})
+            return self.parse_position(self.safe_dict(data, 0, {}), market)
         else:
             response = await self.futuresPrivateGetPosition(self.extend(request, paramsUta))
             #
@@ -9964,7 +10497,7 @@ class kucoin(Exchange, ImplicitAPI):
             #    }
             #
             position = self.safe_dict(response, 'data', {})
-        return self.parse_position(position, market)
+            return self.parse_position(position, market)
 
     async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -9975,18 +10508,22 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param str[]|None symbols: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
-        :param integer [params.pageSize]: *uta only* page size for the uta endpoint(default 50, max 200)
-        :param integer [params.pageNumber]: *uta only* page number for the uta endpoint(default 1)
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
+        :param integer [params.pageSize]: *uta only* page size for the uta endpoint (default 50, max 200)
+        :param integer [params.pageNumber]: *uta only* page number for the uta endpoint (default 1)
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchPositions', 'uta', uta)
-        response: dict
         if utaOption:
-            response = await self.utaPrivateGetAccountModePositionOpenList(self.extend({'accountMode': 'unified', 'limit': 200}, paramsUta))
+            response = await self.utaPrivateGetAccountModePositionOpenList(self.extend({
+                'accountMode': 'unified',
+                'limit': 200,
+            }, paramsUta))
+            data = self.safe_list(response, 'data', [])
+            return self.parse_positions(data, symbols)
         else:
             response = await self.futuresPrivateGetPositions(paramsUta)
             #
@@ -10035,8 +10572,8 @@ class kucoin(Exchange, ImplicitAPI):
             #        ]
             #    }
             #
-        data = self.safe_list(response, 'data', [])
-        return self.parse_positions(data, symbols)
+            data = self.safe_list(response, 'data', [])
+            return self.parse_positions(data, symbols)
 
     async def fetch_positions_history(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
@@ -10051,7 +10588,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: closing end time
         :param int [params.pageId]: page id
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account (uta), defaults to False
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
@@ -10059,7 +10596,6 @@ class kucoin(Exchange, ImplicitAPI):
         uta = await self.is_uta_enabled()
         paramsRequest = None
         uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchPositionsHistory', 'uta', uta)
-        response: dict
         request = {}
         symbolsNormalized = self.market_symbols(symbols)
         if symbolsNormalized is not None:
@@ -10073,34 +10609,6 @@ class kucoin(Exchange, ImplicitAPI):
             if limit is not None:
                 request['pageSize'] = limit
             request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
-            #
-            #     {
-            #         "code": "200000",
-            #         "data": {
-            #             "items": [
-            #                 {
-            #                     "symbol": "DOGEUSDTM",
-            #                     "closeId": "30000000000162175",
-            #                     "marginMode": "CROSS",
-            #                     "side": "LONG",
-            #                     "entryPrice": "0.09641",
-            #                     "closePrice": "0.09613",
-            #                     "maxSize": "1",
-            #                     "avgClosePrice": "0.09613",
-            #                     "leverage": "3",
-            #                     "realizedPnL": "-0.0395524",
-            #                     "fee": "0.0115524",
-            #                     "tax": "0",
-            #                     "fundingFee": "0",
-            #                     "closingTime": 1774469647311000000,
-            #                     "creationTime": 1774468501294000000
-            #                 }
-            #             ],
-            #             "lastId": 30000000000162175
-            #         }
-            #     }
-            #
-            response = await self.utaPrivateGetPositionHistory(self.extend(request, paramsRequest))
         else:
             request['limit'] = 200 if (limit is None) else limit
             if since is not None:
@@ -10109,45 +10617,8 @@ class kucoin(Exchange, ImplicitAPI):
             if until is not None:
                 paramsRequest = self.omit(paramsRequest, 'until')
                 request['to'] = until
-            #
-            # {
-            #     "success": true,
-            #     "code": "200",
-            #     "msg": "success",
-            #     "retry": false,
-            #     "data": {
-            #         "currentPage": 1,
-            #         "pageSize": 10,
-            #         "totalNum": 25,
-            #         "totalPage": 3,
-            #         "items": [
-            #             {
-            #                 "closeId": "300000000000000030",
-            #                 "positionId": "300000000000000009",
-            #                 "uid": 99996908309485,
-            #                 "userId": "6527d4fc8c7f3d0001f40f5f",
-            #                 "symbol": "XBTUSDM",
-            #                 "settleCurrency": "XBT",
-            #                 "leverage": "0.0",
-            #                 "type": "LIQUID_LONG",
-            #                 "side": null,
-            #                 "closeSize": null,
-            #                 "pnl": "-1.0000003793999999",
-            #                 "realisedGrossCost": "0.9993849748999999",
-            #                 "withdrawPnl": "0.0",
-            #                 "roe": null,
-            #                 "tradeFee": "0.0006154045",
-            #                 "fundingFee": "0.0",
-            #                 "openTime": 1713785751181,
-            #                 "closeTime": 1713785752784,
-            #                 "openPrice": null,
-            #                 "closePrice": null
-            #             }
-            #         ]
-            #     }
-            # }
-            #
-            response = await self.futuresPrivateGetHistoryPositions(self.extend(request, paramsRequest))
+        historyRequest = self.extend(request, paramsRequest)
+        response = await self.utaPrivateGetPositionHistory(historyRequest) if (uta) else await self.futuresPrivateGetHistoryPositions(historyRequest)
         data = self.safe_dict(response, 'data')
         items = self.safe_list(data, 'items', [])
         return self.parse_positions(items, symbolsNormalized)
@@ -10305,9 +10776,9 @@ class kucoin(Exchange, ImplicitAPI):
                 collateralString = Precise.string_add(posMargin, unrealisedPnl) if (unrealisedPnl is not None) else posMargin
         lastUpdateTimestamp = self.safe_integer(position, 'closeTime')
         if lastUpdateTimestamp is None:
-            if 'closingTime' in position:
+            if self.safe_string(position, 'closingTime') is not None:
                 lastUpdateTimestamp = self.safe_integer_product(position, 'closingTime', 0.000001)
-            elif 'updateTime' in position:
+            elif self.safe_string(position, 'updateTime') is not None:
                 lastUpdateTimestamp = self.safe_integer_product(position, 'updateTime', 0.000001)
         return self.safe_position({
             'info': position,
@@ -10351,9 +10822,9 @@ class kucoin(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str[] [params.clientOrderIds]: client order ids
-        :param boolean [params.uta]: set to True to use the unified trading account(uta) endpoint, defaults to False for the contract orders
-        :param str [params.accountMode]: *for uta endpoint only* 'unified' or 'classic'(default is 'unified')
-        :param str [params.marginMode]: *for margin orders only* 'cross' or 'isolated'(unified accountMode supports cross margin only)
+        :param boolean [params.uta]: set to True to use the unified trading account (uta) endpoint, defaults to False for the contract orders
+        :param str [params.accountMode]: *for uta endpoint only* 'unified' or 'classic' (default is 'unified')
+        :param str [params.marginMode]: *for margin orders only* 'cross' or 'isolated' (unified accountMode supports cross margin only)
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -10383,9 +10854,8 @@ class kucoin(Exchange, ImplicitAPI):
                 'symbol': self.safe_string(market, 'id'),
                 'clientOid': self.safe_string(clientOrderIds, i),
             })
-        idsList = self.to_array(ids)
-        for i in range(0, len(idsList)):
-            orderId = self.safe_string(idsList, i)
+        for i in range(0, len(ids)):
+            orderId = self.safe_string(ids, i)
             if uta:
                 ordersRequests.append({
                     'orderId': orderId,
@@ -10394,7 +10864,6 @@ class kucoin(Exchange, ImplicitAPI):
             else:
                 ordersRequests.append(orderId)
         request = {}
-        response: dict
         orders = []
         if uta:
             accountMode = 'unified'
@@ -10447,7 +10916,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param float amount: amount of margin to add
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.positionSide]: *required for hedged position* 'BOTH', 'LONG' or 'SHORT'(default is 'BOTH')
+        :param str [params.positionSide]: *required for hedged position* 'BOTH', 'LONG' or 'SHORT' (default is 'BOTH')
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         if self.markets is None:
@@ -10524,7 +10993,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param float amount: the amount of margin to remove
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.positionSide]: *required for hedged position* 'BOTH', 'LONG' or 'SHORT'(default is 'BOTH')
+        :param str [params.positionSide]: *required for hedged position* 'BOTH', 'LONG' or 'SHORT' (default is 'BOTH')
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         if self.markets is None:
@@ -10544,6 +11013,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         currencyId = self.safe_string(market, 'settle')
         responseCode = self.safe_string(response, 'code')
+        status = 'ok' if (responseCode == '200000') else None
         return {
             'info': response,
             'symbol': market['symbol'],
@@ -10552,7 +11022,7 @@ class kucoin(Exchange, ImplicitAPI):
             'amount': self.parse_number(amountString),
             'total': None,
             'code': self.safe_currency_code(currencyId),
-            'status': 'ok' if (responseCode == '200000') else None,
+            'status': status,
             'timestamp': None,
             'datetime': None,
         }
@@ -10661,7 +11131,7 @@ class kucoin(Exchange, ImplicitAPI):
             'marginMode': marginType,
         }
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -10678,7 +11148,7 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise NotSupported(self.id + ' setMarginMode() supports contract markets only')
         request = {
             'symbol': market['id'],
@@ -10697,14 +11167,14 @@ class kucoin(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_margin_mode(data, market)  # widened to Dict to match the base setMarginMode return ({}) — narrowing it to MarginMode breaks the Go IExchange interface
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/switch-position-mode
 
         :param bool hedged: set to True to use two way position
-        :param str [symbol]: not used by setPositionMode()
+        :param str [symbol]: not used by setPositionMode ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a response from the exchange
         """
@@ -10733,7 +11203,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-mode
 
-        :param str [symbol]: unified symbol of the market to fetch the position mode for(not used in blofin fetchPositionMode)
+        :param str [symbol]: unified symbol of the market to fetch the position mode for (not used in blofin fetchPositionMode)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an object detailing whether the market is in hedged or one-way mode
         """
@@ -10775,12 +11245,9 @@ class kucoin(Exchange, ImplicitAPI):
         }
         if marginMode is not None:
             request['marginMode'] = marginMode
-        response = None
-        if testOrder:
-            response = await self.futuresPrivatePostOrdersTest(self.extend(request, paramsOmitted))
-        else:
-            response = await self.futuresPrivatePostOrders(self.extend(request, paramsOmitted))
-        return self.parse_order(response, market)
+        orderRequest = self.extend(request, paramsOmitted)
+        response = await self.futuresPrivatePostOrdersTest(orderRequest) if (testOrder) else await self.futuresPrivatePostOrders(orderRequest)
+        return self.parse_order(self.extend({}, response), market)
 
     async def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
         """
@@ -10790,13 +11257,13 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True to fetch leverage tiers for unified trading account instead of futures account(default is False)
+        :param boolean [params.uta]: set to True to fetch leverage tiers for unified trading account instead of futures account (default is False)
         :returns dict: a `leverage tiers structure <https://docs.ccxt.com/?id=leverage-tiers-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() supports contract markets only')
         uta = False
         utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchMarketLeverageTiers', 'uta', uta)
@@ -10828,9 +11295,9 @@ class kucoin(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_market_leverage_tiers(data, market)
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: list, market: Market = None) -> list[LeverageTier]:
         """
- @ignore
+        @ignore
         :param dict info: Exchange market response for 1 market
         :param dict market: CCXT market
         """
@@ -10861,8 +11328,7 @@ class kucoin(Exchange, ImplicitAPI):
         tiers = []
         for i in range(0, len(info)):
             tier = self.safe_dict(info, i, {})
-            marketId = self.safe_string(tier, 'symbol')
-            tierMarket = self.safe_market(marketId, marketCursor)
+            tierMarket = self.safe_market(self.safe_string(tier, 'symbol'), marketCursor)
             marketCursor = tierMarket
             tiers.append({
                 'tier': self.safe_number_2(tier, 'level', 'tier'),
@@ -10891,16 +11357,13 @@ class kucoin(Exchange, ImplicitAPI):
         if symbols is None:
             raise ArgumentsRequired(self.id + ' fetchLeverageTiers() requires a symbols argument')
         symbolsNormalized = self.market_symbols(symbols, 'swap', False, True)
-        marginMode = 'cross'
-        paramsRequest = None
-        marginMode, paramsRequest = self.handle_option_string_and_params(params, 'fetchLeverageTiers', 'marginMode', marginMode)
-        marginMode = marginMode.upper()
-        if marginMode != 'CROSS':
+        marginMode, paramsRequest = self.handle_option_string_and_params(params, 'fetchLeverageTiers', 'marginMode', 'cross')
+        if marginMode.upper() != 'CROSS':
             raise BadRequest(self.id + ' fetchLeverageTiers() supports cross margin only')
         marketIds = self.market_ids(symbolsNormalized)
         request = {
             'tradeType': 'FUTURES',
-            'marginMode': marginMode,
+            'marginMode': 'CROSS',
             'data': 'RISK_LIMIT',
             'accountType': 'UNIFIED',
             'symbol': ','.join(marketIds),
@@ -10951,7 +11414,7 @@ class kucoin(Exchange, ImplicitAPI):
 
         :param str[] [symbols]: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             await self.load_markets()
@@ -11000,7 +11463,7 @@ class kucoin(Exchange, ImplicitAPI):
             'info': interest,
         }, marketResolved)
 
-    async def fetch_open_interest_history(self, symbol: str, timeframe='5m', since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_open_interest_history(self, symbol: str, timeframe='5m', since: Int = None, limit: Int = None, params: dict = {}) -> list[OpenInterest]:
         """
         Retrieves the open interest history of a currency
 
@@ -11012,7 +11475,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [limit]: default 30，max 200
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: an array of `open interest structures <https://docs.ccxt.com/?id=open-interest-structure>`
         """
         timeframes = {
@@ -11050,13 +11513,12 @@ class kucoin(Exchange, ImplicitAPI):
             request['pageSize'] = limit
         requestUntil, paramsUntil = self.handle_until_option('endAt', request, paramsPaginate)
         response = await self.utaGetMarketOpenInterest(self.extend(requestUntil, paramsUntil))
-        data = self.safe_list(response, 'data')
+        data = self.safe_list(response, 'data', [])
         return self.parse_open_interests_history(data, market, since, limit)
 
     async def is_uta_enabled(self, params: dict = {}) -> bool:
         """
-
-        https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
 
         returns True or False so the user can check if unified account is enabled
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -11075,7 +11537,13 @@ class kucoin(Exchange, ImplicitAPI):
         return self.safe_string(getVersions, 'deposit-addresses', 'v1')
 
     def set_deposit_addresses_version(self, version: str):
-        self.options['versions']['private']['GET']['deposit-addresses'] = version
+        versions = self.safe_dict(self.options, 'versions', {})
+        privateVersions = self.safe_dict(versions, 'private', {})
+        getVersions = self.safe_dict(privateVersions, 'GET', {})
+        getVersions['deposit-addresses'] = version
+        privateVersions['GET'] = getVersions
+        versions['private'] = privateVersions
+        self.options['versions'] = versions
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
@@ -11099,7 +11567,8 @@ class kucoin(Exchange, ImplicitAPI):
             endpoint = '/api/v1/' + self.implode_params(path, paramsOmitted)
         isUtaPrivate = False
         if (apiName == 'uta') or (apiName == 'utaPrivate'):
-            endpoint = '/api/ua/v1/' + self.implode_params(path, paramsOmitted)
+            utaVersion = 'v2' if ((apiName == 'utaPrivate') and (path == 'account/mode')) else 'v1'
+            endpoint = '/api/ua/' + utaVersion + '/' + self.implode_params(path, paramsOmitted)
             if apiName == 'utaPrivate':
                 isUtaPrivate = True
         query = self.omit(paramsOmitted, self.extract_params(path))
@@ -11108,16 +11577,16 @@ class kucoin(Exchange, ImplicitAPI):
         bodyJson = None
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        tradeType = self.safe_string(query, 'tradeType')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
+        tradeType = self.safe_string(query, 'tradeType', '')
         if not self.is_empty(query):
             if ((method == 'GET') or (method == 'DELETE')) and (path != 'orders/multi-cancel'):
                 endpoint += '?' + self.rawencode(query)
             else:
                 if (endpoint == '/api/ua/v1/classic/order/place') or (endpoint == '/api/ua/v1/classic/order/place/batch') or (endpoint == '/api/ua/v1/classic/order/cancel') or (endpoint == '/api/ua/v1/classic/order/cancel/batch'):
                     endpoint += '?tradeType=' + tradeType
-                bodyJson = self.json(query)
-                endpart = bodyJson
+                endpart = self.json(query)
+                bodyJson = endpart
                 headersBase['Content-Type'] = 'application/json'
         headersResult = headersBase
         isFuturePrivate = (apiName == 'futuresPrivate')
@@ -11144,7 +11613,7 @@ class kucoin(Exchange, ImplicitAPI):
             partner = self.safe_dict(self.options, 'partner', {})
             isUtaFuturePrivate = isUtaPrivate and (tradeType == 'FUTURES')
             isFuturePartner = isFuturePrivate or isUtaFuturePrivate
-            partner = self.safe_value(partner, 'future', partner) if isFuturePartner else self.safe_value(partner, 'spot', partner)
+            partner = self.safe_dict(partner, 'future', partner) if isFuturePartner else self.safe_dict(partner, 'spot', partner)
             partnerId = self.safe_string(partner, 'id')
             partnerSecret = self.safe_string_2(partner, 'secret', 'key')
             if (partnerId is not None) and (partnerSecret is not None):
@@ -11158,9 +11627,14 @@ class kucoin(Exchange, ImplicitAPI):
                 if brokerName is not None:
                     headersSigned['KC-BROKER-NAME'] = brokerName
             headersResult = headersSigned
-        return {'url': apiUrl + endpoint, 'method': method, 'body': bodyJson, 'headers': headersResult}
+        return {
+            'url': apiUrl + endpoint,
+            'method': method,
+            'body': bodyJson,
+            'headers': headersResult,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, body)
             return None
@@ -11190,7 +11664,7 @@ class kucoin(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of transfer structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch transfers for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
         if self.markets is None:

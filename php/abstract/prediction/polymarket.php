@@ -746,10 +746,52 @@ abstract class polymarket extends \ccxt\prediction\PredictionExchange {
         return $this->request('v1/positions/combos', array('data', 'public'), 'GET', $params, array("cost" => 1));
     }
     /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function data_public_get_v2_positions($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('v2/positions', array('data', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
     public function data_public_get_value($params = array()): \React\Promise\PromiseInterface {
         return $this->request('value', array('data', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function perps_public_post_account_internal_transfer($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('account/internal-transfer', array('perps', 'public'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function rpc_public_post_call($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('call', array('rpc', 'public'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayer_public_get_deployed($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('deployed', array('relayer', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayer_public_get_v1_account_transactions_params($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('v1/account/transactions/params', array('relayer', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayer_private_get_v1_account_transactions_id($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('v1/account/transactions/{id}', array('relayer', 'private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayer_private_post_submit($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('submit', array('relayer', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
@@ -1514,10 +1556,52 @@ abstract class polymarket extends \ccxt\prediction\PredictionExchange {
         return $this->request('v1/positions/combos', array('data', 'public'), 'GET', $params, array("cost" => 1));
     }
     /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function dataPublicGetV2Positions($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('v2/positions', array('data', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
     public function dataPublicGetValue($params = array()): \React\Promise\PromiseInterface {
         return $this->request('value', array('data', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function perpsPublicPostAccountInternalTransfer($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('account/internal-transfer', array('perps', 'public'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function rpcPublicPostCall($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('call', array('rpc', 'public'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayerPublicGetDeployed($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('deployed', array('relayer', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayerPublicGetV1AccountTransactionsParams($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('v1/account/transactions/params', array('relayer', 'public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayerPrivateGetV1AccountTransactionsId($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('v1/account/transactions/{id}', array('relayer', 'private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function relayerPrivatePostSubmit($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('submit', array('relayer', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>

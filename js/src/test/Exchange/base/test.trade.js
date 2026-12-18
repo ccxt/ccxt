@@ -48,9 +48,10 @@ function testTrade(exchange, skippedProperties, method, entry, symbol, now, isPu
     testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, entry, 'fee');
     if (!('fees' in skippedProperties)) {
         // todo: remove undefined check and probably non-empty array check later
-        if (entry['fees'] !== undefined) {
-            for (let i = 0; i < entry['fees'].length; i++) {
-                testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, entry['fees'], i);
+        const fees = exchange.safeList(entry, 'fees');
+        if (fees !== undefined) {
+            for (let i = 0; i < fees.length; i++) {
+                testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, fees, i);
             }
         }
     }

@@ -1,10 +1,10 @@
 import modetradeRest from '../modetrade.js';
-import type { Balances, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict } from '../base/types.js';
+import type { Balances, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class modetrade extends modetradeRest {
     describe(): Dict;
-    requestId(url: string): number;
-    watchPublic(messageHash: string, message: Dict): Promise<any>;
+    requestId(url: string): int;
+    watchPublic(messageHash: string, message: Dict): Promise<unknown>;
     /**
      * @method
      * @name modetrade#watchOrderBook
@@ -81,9 +81,9 @@ export default class modetrade extends modetradeRest {
     handleTrade(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     handleAuth(client: Client, message: Dict): void;
-    authenticate(params?: Dict): Promise<any>;
-    watchPrivate(messageHash: string, message: Dict, params?: Dict): Promise<any>;
-    watchPrivateMultiple(messageHashes: string[], message: Dict, params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
+    watchPrivate(messageHash: string, message: Dict, params?: Dict): Promise<unknown>;
+    watchPrivateMultiple(messageHashes: string[], message: Dict, params?: Dict): Promise<Position[]>;
     /**
      * @method
      * @name modetrade#watchOrders
@@ -114,7 +114,7 @@ export default class modetrade extends modetradeRest {
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     parseWsOrder(order: Dict, market?: Market): Order;
     handleOrderUpdate(client: Client, message: Dict): void;
-    handleOrder(client: Client, message: Dict, topic: Str): void;
+    handleOrder(client: Client, message: Dict, topic: string): void;
     handleMyTrade(client: Client, message: Dict): void;
     /**
      * @method

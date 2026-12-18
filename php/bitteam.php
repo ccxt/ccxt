@@ -13,9 +13,9 @@ class bitteam extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitteam',
             'name' => 'BIT.TEAM',
-            'countries' => array( 'UK' ),
+            'countries' => array('UK'),
             'version' => 'v2.0.6',
-            'rateLimit' => 1, // the exchange has no rate limit
+            'rateLimit' => 1,
             'certified' => false,
             'pro' => false,
             'has' => array(
@@ -164,49 +164,99 @@ class bitteam extends Exchange {
                 ),
                 'www' => 'https://bit.team/',
                 'referral' => 'https://bit.team/auth/sign-up?ref=bitboy2023',
-                'doc' => array(
-                    'https://bit.team/trade/api/documentation',
-                ),
+                'doc' => array('https://bit.team/trade/api/documentation'),
             ),
             'api' => array(
                 'history' => array(
                     'get' => array(
-                        'api/tw/history/{pairName}/{resolution}' => array( 'cost' => 1 ),
+                        'api/tw/history/{pairName}/{resolution}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'public' => array(
                     'get' => array(
-                        'trade/api/asset' => array( 'cost' => 1 ), // not unified
-                        'trade/api/currencies' => array( 'cost' => 1 ),
-                        'trade/api/orderbooks/{symbol}' => array( 'cost' => 1 ), // not unified
-                        'trade/api/orders' => array( 'cost' => 1 ), // not unified
-                        'trade/api/pair/{name}' => array( 'cost' => 1 ),
-                        'trade/api/pairs' => array( 'cost' => 1 ), // not unified
-                        'trade/api/pairs/precisions' => array( 'cost' => 1 ), // not unified
-                        'trade/api/rates' => array( 'cost' => 1 ), // not unified
-                        'trade/api/stats' => array( 'cost' => 1 ), // not unified
-                        'trade/api/trade/{id}' => array( 'cost' => 1 ), // not unified
-                        'trade/api/trades' => array( 'cost' => 1 ), // not unified
-                        'trade/api/ccxt/pairs' => array( 'cost' => 1 ),
-                        'trade/api/cmc/assets' => array( 'cost' => 1 ),
-                        'trade/api/cmc/orderbook/{pair}' => array( 'cost' => 1 ),
-                        'trade/api/cmc/summary' => array( 'cost' => 1 ),
-                        'trade/api/cmc/ticker' => array( 'cost' => 1 ), // not unified
-                        'trade/api/cmc/trades/{pair}' => array( 'cost' => 1 ),
+                        'trade/api/asset' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/currencies' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/orderbooks/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/pair/{name}' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/pairs/precisions' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/rates' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/stats' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/trade/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/ccxt/pairs' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/cmc/assets' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/cmc/orderbook/{pair}' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/cmc/summary' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/cmc/ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/cmc/trades/{pair}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'trade/api/ccxt/balance' => array( 'cost' => 1 ),
-                        'trade/api/ccxt/order/{id}' => array( 'cost' => 1 ),
-                        'trade/api/ccxt/ordersOfUser' => array( 'cost' => 1 ),
-                        'trade/api/ccxt/tradesOfUser' => array( 'cost' => 1 ),
-                        'trade/api/transactionsOfUser' => array( 'cost' => 1 ),
+                        'trade/api/ccxt/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/ccxt/order/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/ccxt/ordersOfUser' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/ccxt/tradesOfUser' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/transactionsOfUser' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'trade/api/ccxt/cancel-all-order' => array( 'cost' => 1 ),
-                        'trade/api/ccxt/cancelorder' => array( 'cost' => 1 ),
-                        'trade/api/ccxt/ordercreate' => array( 'cost' => 1 ),
+                        'trade/api/ccxt/cancel-all-order' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/ccxt/cancelorder' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/api/ccxt/ordercreate' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -329,24 +379,24 @@ class bitteam extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '400002' => '\\ccxt\\BadSymbol', // {"ok":false,"code":400002,"message":"An order cannot be created on a deactivated pair"}
-                    '401000' => '\\ccxt\\AuthenticationError', // {"ok":false,"code":401000,"data": {},"message": "Missing authentication"}
-                    '403002' => '\\ccxt\\BadRequest', // {"ok":false,"code":403002,"data":{},"message":"Order cannot be deleted, status does not match"}
-                    '404200' => '\\ccxt\\BadSymbol', // {"ok":false,"code":404200,"data":{},"message":"Pair was not found"}
+                    '400002' => '\\ccxt\\BadSymbol',
+                    '401000' => '\\ccxt\\AuthenticationError',
+                    '403002' => '\\ccxt\\BadRequest',
+                    '404200' => '\\ccxt\\BadSymbol',
                 ),
                 'broad' => array(
-                    'is not allowed' => '\\ccxt\\BadRequest', // {"message":"\"createdAt\" is not allowed","path":["createdAt"],"type":"object.unknown","context":{"child":"createdAt","label":"createdAt","value":"DESC","key":"createdAt"}}
-                    'Insufficient funds' => '\\ccxt\\InsufficientFunds', // {"ok":false,"code":450000,"data":null,"message":"Insufficient funds"}
-                    'Invalid request params input' => '\\ccxt\\BadRequest', // {"ok":false,"code":400000,"data":{},"message":"Invalid request params input"}
-                    'must be a number' => '\\ccxt\\BadRequest', // [ExchangeError] bitteam {"message":"\"currency\" must be a number","path":["currency"],"type":"number.base","context":{"label":"currency","value":"adsf","key":"currency"}}
-                    'must be a string' => '\\ccxt\\BadRequest', // {"message":"\"pairId\" must be a string","path":["pairId"],"type":"string.base","context":{"label":"pairId","value":87,"key":"pairId"}}
-                    'must be of type' => '\\ccxt\\BadRequest', // {"message":"\"order\" must be of type object","path":["order"],"type":"object.base","context":{"type":"object","label":"order","value":"107218781","key":"order"}}
-                    'must be one of' => '\\ccxt\\BadRequest', // {"message":"\"resolution\" must be one of [1, 5, 15, 60, 1D]","path":["resolution"],"type":"any.only","context":{"valids":["1","5","15","60","1D"],"label":"resolution","value":"1d","key":"resolution"}}
-                    'Order not found' => '\\ccxt\\OrderNotFound', // {"ok":false,"code":404300,"data":{},"message":"Order not found"}
-                    'Pair with pair name' => '\\ccxt\\BadSymbol', // {"ok":false,"code":404000,"data":{"pairName":"ETH_USasdf"},"msg":"Pair with pair name ETH_USasdf was not found"}
-                    'pairName' => '\\ccxt\\BadSymbol', // {"message":"\"pairName\" length must be at least 7 characters long","path":["pairName"],"type":"string.min","context":{"limit":7,"value":"ETH_US","label":"pairName","key":"pairName"}}
-                    'Service Unavailable' => '\\ccxt\\ExchangeNotAvailable', // {"message":"Service Unavailable","code":403000,"ok":false}
-                    'Symbol ' => '\\ccxt\\BadSymbol', // {"ok":false,"code":404000,"data":{},"message":"Symbol asdfasdfas was not found"}
+                    'is not allowed' => '\\ccxt\\BadRequest',
+                    'Insufficient funds' => '\\ccxt\\InsufficientFunds',
+                    'Invalid request params input' => '\\ccxt\\BadRequest',
+                    'must be a number' => '\\ccxt\\BadRequest',
+                    'must be a string' => '\\ccxt\\BadRequest',
+                    'must be of type' => '\\ccxt\\BadRequest',
+                    'must be one of' => '\\ccxt\\BadRequest',
+                    'Order not found' => '\\ccxt\\OrderNotFound',
+                    'Pair with pair name' => '\\ccxt\\BadSymbol',
+                    'pairName' => '\\ccxt\\BadSymbol',
+                    'Service Unavailable' => '\\ccxt\\ExchangeNotAvailable',
+                    'Symbol ' => '\\ccxt\\BadSymbol',
                 ),
             ),
         ));
@@ -354,7 +404,7 @@ class bitteam extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         * retrieves data on all $markets for bitteam
+         * retrieves data on all markets for bitteam
          *
          * @see https://bit.team/trade/api/documentation#/CCXT/getTradeApiCcxtPairs
          *
@@ -453,10 +503,10 @@ class bitteam extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'name');
         $numericId = $this->safe_integer($market, 'id');
-        $parts = explode('_', $id);
+        $parts = explode('_', ($id));
         $baseId = $this->safe_string($parts, 0);
         $quoteId = $this->safe_string($parts, 1);
         $base = $this->safe_currency_code($baseId);
@@ -528,12 +578,12 @@ class bitteam extends Exchange {
 
     public function fetch_currencies($params = array()): array {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          *
          * @see https://bit.team/trade/api/documentation#/PUBLIC/getTradeApiCurrencies
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         $response = $this->publicGetTradeApiCurrencies($params);
         //
@@ -671,9 +721,9 @@ class bitteam extends Exchange {
         $fee = null;
         $withdrawCommissionFixed = $this->safe_dict($txLimits, 'withdrawCommissionFixed', array());
         $feesByNetworkId = array();
-        $blockChain = $this->safe_string($currency, 'blockChain');
+        $blockChain = $this->safe_string($currency, 'blockChain', '');
         // if only one blockChain
-        if (($blockChain !== null) && ($blockChain !== '')) {
+        if ($blockChain !== '') {
             $fee = $this->parse_number($withdrawCommissionFixed);
             $feesByNetworkId[$blockChain] = $fee;
         } else {
@@ -682,7 +732,7 @@ class bitteam extends Exchange {
         $statuses = $this->safe_dict($statusesResponse, $numericId, array());
         $deposit = $this->safe_bool($statuses, 'depositStatus');
         $withdraw = $this->safe_bool($statuses, 'withdrawStatus');
-        $networkIds = is_array($feesByNetworkId) ? array_keys($feesByNetworkId) : array();
+        $networkIds = (is_array($feesByNetworkId) ? array_keys($feesByNetworkId) : array());
         $networks = array();
         $networkPrecision = $this->parse_number($this->parse_precision($this->safe_string($currency, 'decimals')));
         $typeRaw = $this->safe_string($currency, 'type');
@@ -742,15 +792,15 @@ class bitteam extends Exchange {
                     'max' => null,
                 ),
             ),
-            'type' => $typeRaw, // 'crypto' or 'fiat'
+            'type' => $typeRaw,
             'networks' => $networks,
         ));
     }
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -826,10 +876,10 @@ class bitteam extends Exchange {
          *
          * @see https://bit.team/trade/api/documentation#/CMC/getTradeApiCmcOrderbookPair
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return (default 100, max 200)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -873,15 +923,15 @@ class bitteam extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtOrdersofuser
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of  orde structures to retrieve (default 10)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] the status of the order - 'active', 'closed', 'cancelled', 'all', 'history' (default 'all')
+         * @param {string} [$params.type] the status of the order - 'active', 'closed', 'cancelled', 'all', 'history' (default 'all')
          * @return {Order[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structures}
          */
         if ($this->markets === null) {
@@ -993,7 +1043,7 @@ class bitteam extends Exchange {
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtOrderId
          *
-         * @param {int|string} $id order $id
+         * @param {int|string} $id order id
          * @param {string} $symbol not used by fetchOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} An {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structure}
@@ -1047,7 +1097,7 @@ class bitteam extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1056,7 +1106,7 @@ class bitteam extends Exchange {
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtOrdersofuser
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve (default 10)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1077,7 +1127,7 @@ class bitteam extends Exchange {
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtOrdersofuser
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of closed order structures to retrieve (default 10)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1098,7 +1148,7 @@ class bitteam extends Exchange {
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtOrdersofuser
          *
-         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of canceled order structures to retrieve (default 10)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1115,17 +1165,17 @@ class bitteam extends Exchange {
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
-         * create a trade $order
+         * create a trade order
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/postTradeApiCcxtOrdercreate
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an {@link https://github.com/ccxt/ccxt/wiki/Manual#$order-structure $order structure}
+         * @return {array} an {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1169,7 +1219,7 @@ class bitteam extends Exchange {
         //     }
         //
         $order = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1178,7 +1228,7 @@ class bitteam extends Exchange {
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/postTradeApiCcxtCancelorder
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} An {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structure}
@@ -1199,16 +1249,16 @@ class bitteam extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel open $orders of $market
+         * cancel open orders of market
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/postTradeApiCcxtCancelallorder
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure order structures}
          */
@@ -1233,7 +1283,7 @@ class bitteam extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        $orders = array( $result );
+        $orders = array($result);
         return $this->parse_orders($orders, $market);
     }
 
@@ -1413,13 +1463,13 @@ class bitteam extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical calculations with the information calculated over the past 24 hours each market
+         * fetches price tickers for multiple markets, statistical calculations with the information calculated over the past 24 hours each market
          *
          * @see https://bit.team/trade/api/documentation#/CMC/getTradeApiCmcSummary
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of {@link https://github.com/ccxt/ccxt/wiki/Manual#$ticker-structure $ticker structures}
+         * @return {array} a dictionary of {@link https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1456,26 +1506,27 @@ class bitteam extends Exchange {
         //         ...
         //     ]
         //
+        return $this->parse_summary_tickers($response, $symbols);
+    }
+
+    public function parse_summary_tickers(mixed $response, ?array $symbols): array {
         $tickers = array();
-        $rawTickers = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $rawTickers = $response;
-        }
-        for ($i = 0; $i < count($rawTickers); $i++) {
-            $rawTicker = $rawTickers[$i];
-            $ticker = $this->parse_ticker($rawTicker);
-            $tickers[] = $ticker;
+        if (gettype($response) === 'array' && array_is_list($response)) {
+            for ($i = 0; $i < count($response); $i++) {
+                $ticker = $this->parse_ticker($this->safe_dict($response, $i, array()));
+                $tickers[] = $ticker;
+            }
         }
         return $this->filter_by_array_tickers($tickers, 'symbol', $symbols);
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://bit.team/trade/api/documentation#/PUBLIC/getTradeApiPairName
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure ticker structure}
          */
@@ -1805,11 +1856,11 @@ class bitteam extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://bit.team/trade/api/documentation#/CMC/getTradeApiCmcTradesPair
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1849,13 +1900,13 @@ class bitteam extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtTradesofuser
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve (default 10)
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve (default 10)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {Trade[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#trade-structure trade structures}
          */
@@ -2067,7 +2118,7 @@ class bitteam extends Exchange {
         //
         $marketId = $this->safe_string($trade, 'pair');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string_2($trade, 'id', 'trade_id');
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string_2($trade, 'quantity', 'base_volume');
@@ -2181,15 +2232,16 @@ class bitteam extends Exchange {
             'datetime' => null,
         );
         $result = $this->safe_dict($response, 'result', array());
-        $balanceByCurrencies = $this->omit($result, array( 'free', 'used', 'total' ));
-        $rawCurrencyIds = is_array($balanceByCurrencies) ? array_keys($balanceByCurrencies) : array();
+        $balanceByCurrencies = $this->omit($result, array('free', 'used', 'total'));
+        $rawCurrencyIds = (is_array($balanceByCurrencies) ? array_keys($balanceByCurrencies) : array());
         for ($i = 0; $i < count($rawCurrencyIds); $i++) {
             $rawCurrencyId = $rawCurrencyIds[$i];
             $currencyBalance = $this->safe_dict($result, $rawCurrencyId);
             $free = $this->safe_string($currencyBalance, 'free');
             $used = $this->safe_string($currencyBalance, 'used');
             $total = $this->safe_string($currencyBalance, 'total');
-            $currencyCode = $this->safe_currency_code(strtolower($rawCurrencyId));
+            $rawCurrencyIdLower = strtolower($rawCurrencyId);
+            $currencyCode = $this->safe_currency_code($rawCurrencyIdLower);
             if ($currencyCode !== null) {
                 $balance[$currencyCode] = array(
                     'free' => $free,
@@ -2207,7 +2259,7 @@ class bitteam extends Exchange {
          *
          * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiTransactionsofuser
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals
          * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal
          * @param {int} [$limit] max number of deposit/withdrawals to return (default 10)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -2415,7 +2467,7 @@ class bitteam extends Exchange {
             'deposit' => 'deposit',
             'withdraw' => 'withdrawal',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_transaction_status(?string $status): ?string {
@@ -2457,23 +2509,26 @@ class bitteam extends Exchange {
         }
         $bodyResolved = $requestBody;
         $headersResolved = $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResolved,
+            'headers' => $headersResolved,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
         if ($code !== 200) {
             if ($code === 404) {
                 if ((mb_strpos($url, '/ccxt/order/') !== false) && ($method === 'GET')) {
-                    $parts = explode('/order/', $url);
-                    $orderId = $this->safe_string($parts, 1, '');
+                    $orderId = $this->safe_string(explode('/order/', $url), 1, '');
                     throw new OrderNotFound($this->id . ' order ' . $orderId . ' not found');
                 }
                 if (mb_strpos($url, '/cmc/orderbook/') !== false) {
-                    $parts = explode('/cmc/orderbook/', $url);
-                    $symbolId = $this->safe_string($parts, 1, '');
+                    $symbolId = $this->safe_string(explode('/cmc/orderbook/', $url), 1, '');
                     throw new BadSymbol($this->id . ' symbolId ' . $symbolId . ' not found');
                 }
             }

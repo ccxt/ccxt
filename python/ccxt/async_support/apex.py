@@ -7,14 +7,14 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.apex import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, FundingHistory, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, OpenInterest, Trade, FundingRateHistory, MarketInterface, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, Market, MarketInterface, Num, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import BadResponse
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -26,7 +26,7 @@ class apex(Exchange, ImplicitAPI):
             'name': 'Apex',
             'countries': [],
             'version': 'v3',
-            'rateLimit': 20,  # 600 requests per minute, 10 request per second
+            'rateLimit': 20,
             'certified': False,
             'pro': True,
             'dex': True,
@@ -79,9 +79,9 @@ class apex(Exchange, ImplicitAPI):
                 'fetchDepositWithdrawFee': False,
                 'fetchDepositWithdrawFees': False,
                 'fetchFundingHistory': True,
-                'fetchFundingRate': False,
+                'fetchFundingRate': True,
                 'fetchFundingRateHistory': True,
-                'fetchFundingRates': False,
+                'fetchFundingRates': True,
                 'fetchGreeks': False,
                 'fetchIndexOHLCV': False,
                 'fetchIsolatedBorrowRate': False,
@@ -166,49 +166,113 @@ class apex(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'v3/symbols': {'cost': 1},
-                        'v3/history-funding': {'cost': 1},
-                        'v3/ticker': {'cost': 1},
-                        'v3/klines': {'cost': 1},
-                        'v3/trades': {'cost': 1},
-                        'v3/depth': {'cost': 1},
-                        'v3/time': {'cost': 1},
-                        'v3/data/all-ticker-info': {'cost': 1},
+                        'v3/symbols': {
+                            'cost': 1,
+                        },
+                        'v3/history-funding': {
+                            'cost': 1,
+                        },
+                        'v3/ticker': {
+                            'cost': 1,
+                        },
+                        'v3/klines': {
+                            'cost': 1,
+                        },
+                        'v3/trades': {
+                            'cost': 1,
+                        },
+                        'v3/depth': {
+                            'cost': 1,
+                        },
+                        'v3/time': {
+                            'cost': 1,
+                        },
+                        'v3/data/all-ticker-info': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'v3/account': {'cost': 1},
-                        'v3/account-balance': {'cost': 1},
-                        'v3/fills': {'cost': 1},
-                        'v3/order-fills': {'cost': 1},
-                        'v3/order': {'cost': 1},
-                        'v3/history-orders': {'cost': 1},
-                        'v3/order-by-client-order-id': {'cost': 1},
-                        'v3/funding': {'cost': 1},
-                        'v3/historical-pnl': {'cost': 1},
-                        'v3/open-orders': {'cost': 1},
-                        'v3/transfers': {'cost': 1},
-                        'v3/transfer': {'cost': 1},
-                        'v3/stock/account': {'cost': 1},
+                        'v3/account': {
+                            'cost': 1,
+                        },
+                        'v3/account-balance': {
+                            'cost': 1,
+                        },
+                        'v3/fills': {
+                            'cost': 1,
+                        },
+                        'v3/order-fills': {
+                            'cost': 1,
+                        },
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v3/history-orders': {
+                            'cost': 1,
+                        },
+                        'v3/order-by-client-order-id': {
+                            'cost': 1,
+                        },
+                        'v3/funding': {
+                            'cost': 1,
+                        },
+                        'v3/historical-pnl': {
+                            'cost': 1,
+                        },
+                        'v3/open-orders': {
+                            'cost': 1,
+                        },
+                        'v3/transfers': {
+                            'cost': 1,
+                        },
+                        'v3/transfer': {
+                            'cost': 1,
+                        },
+                        'v3/stock/account': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'v3/delete-open-orders': {'cost': 1},
-                        'v3/delete-client-order-id': {'cost': 1},
-                        'v3/delete-order': {'cost': 1},
-                        'v3/order': {'cost': 1},
-                        'v3/set-initial-margin-rate': {'cost': 1},
-                        'v3/transfer-out': {'cost': 1},
-                        'v3/contract-transfer-out': {'cost': 1},
-                        'v3/contract-transfer-to': {'cost': 1},
-                        'v3/submit-withdraw-claim': {'cost': 1},
-                        'v3/stock/register-account': {'cost': 1},
-                        'v3/stock/generate-api': {'cost': 1},
+                        'v3/delete-open-orders': {
+                            'cost': 1,
+                        },
+                        'v3/delete-client-order-id': {
+                            'cost': 1,
+                        },
+                        'v3/delete-order': {
+                            'cost': 1,
+                        },
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v3/set-initial-margin-rate': {
+                            'cost': 1,
+                        },
+                        'v3/transfer-out': {
+                            'cost': 1,
+                        },
+                        'v3/contract-transfer-out': {
+                            'cost': 1,
+                        },
+                        'v3/contract-transfer-to': {
+                            'cost': 1,
+                        },
+                        'v3/submit-withdraw-claim': {
+                            'cost': 1,
+                        },
+                        'v3/stock/register-account': {
+                            'cost': 1,
+                        },
+                        'v3/stock/generate-api': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
             'httpExceptions': {
-                '403': RateLimitExceeded,  # Forbidden -- You request too many times
+                '403': RateLimitExceeded,
             },
             'exceptions': {
                 # Uncodumented explanation of error strings:
@@ -217,8 +281,8 @@ class apex(Exchange, ImplicitAPI):
                 # - ob: order balance - the total cost of current open orders
                 # - ab: available balance
                 'exact': {
-                    '20006': 'apikey sign error',  # apikey sign error
-                    '20016': 'request para error',  # apikey sign error
+                    '20006': 'apikey sign error',
+                    '20016': 'request para error',
                     '10001': BadRequest,
                 },
                 'broad': {
@@ -254,8 +318,8 @@ class apex(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -265,7 +329,7 @@ class apex(Exchange, ImplicitAPI):
                         },
                         'hedged': False,
                         'selfTradePrevention': False,
-                        'trailing': True,  # todo unify
+                        'trailing': True,
                         'leverage': False,
                         'marketBuyByCost': False,
                         'marketBuyRequiresPrice': False,
@@ -516,7 +580,7 @@ class apex(Exchange, ImplicitAPI):
         networks = {}
         chains = self.safe_list(self.options, '_temp_currencies_chains', [])
         for j in range(0, len(chains)):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             tokens = self.safe_list(chain, 'tokens', [])
             for f in range(0, len(tokens)):
                 token = self.safe_dict(tokens, f)
@@ -661,6 +725,10 @@ class apex(Exchange, ImplicitAPI):
         expiry = 0
         takerFee = self.parse_number('0.0002')
         makerFee = self.parse_number('0.0005')
+        active = self.safe_bool(market, 'enableTrade')
+        contractSize = self.safe_number(market, 'minOrderSize')
+        expiryValue = None if (expiry == 0) else expiry
+        expiryDatetime = None if (expiry == 0) else self.iso8601(expiry)
         return self.safe_market_structure({
             'id': id,
             'id2': id2,
@@ -677,15 +745,15 @@ class apex(Exchange, ImplicitAPI):
             'swap': True,
             'future': False,
             'option': False,
-            'active': self.safe_bool(market, 'enableTrade'),
+            'active': active,
             'contract': True,
             'linear': True,
             'inverse': False,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': self.safe_number(market, 'minOrderSize'),
-            'expiry': None if (expiry == 0) else expiry,
-            'expiryDatetime': None if (expiry == 0) else self.iso8601(expiry),
+            'contractSize': contractSize,
+            'expiry': expiryValue,
+            'expiryDatetime': expiryDatetime,
             'strike': None,
             'optionType': None,
             'precision': {
@@ -836,7 +904,7 @@ class apex(Exchange, ImplicitAPI):
         OHLCVs = self.safe_list(data, self.safe_string(market, 'id2'), [])
         return self.parse_ohlcvs(OHLCVs, market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #  {
         #     "start": 1647511440000,
@@ -861,7 +929,7 @@ class apex(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-market-depth-v3
 
@@ -876,7 +944,9 @@ class apex(Exchange, ImplicitAPI):
         request = {
             'symbol': self.safe_string(market, 'id2'),
         }
-        request['limit'] = 100 if (limit is None) else limit  # max 100, default 100
+        request['limit'] = 100  # max 100, default 100
+        if limit is not None:
+            request['limit'] = limit
         response = await self.publicGetV3Depth(self.extend(request, params))
         #
         # {
@@ -921,7 +991,7 @@ class apex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -1002,7 +1072,7 @@ class apex(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             await self.load_markets()
@@ -1046,6 +1116,105 @@ class apex(Exchange, ImplicitAPI):
             'info': interest,
         }, marketResolved)
 
+    async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
+        """
+        fetches the current funding rate for a market
+
+        https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
+
+        :param str symbol: unified symbol of the market to fetch the funding rate for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'symbol': self.safe_string(market, 'id2'),
+        }
+        response = await self.publicGetV3Ticker(self.extend(request, params))
+        #
+        #     {
+        #         "data": [
+        #             {
+        #                 "symbol": "BTCUSDT",
+        #                 "oraclePrice": "97359.83490000976",
+        #                 "price": "97358.69511000479",
+        #                 "price24hPcnt": "0.025227663459253",
+        #                 "priceChange": "2386.4656100048",
+        #                 "markPrice": "97348.43100000975",
+        #                 "indexPrice": "97354.92100000469",
+        #                 "fundingRate": "0",
+        #                 "predictedFundingRate": "0",
+        #                 "nextFundingTime": "10:00:00",
+        #                 "turnover24h": "5126062036.262683868",
+        #                 "volume24h": "52429.97800000007",
+        #                 "openInterest": "44708.50649999985",
+        #                 "askPrice": "97346.8",
+        #                 "askSize": "0.05",
+        #                 "askVol": "4871.995",
+        #                 "bidPrice": "97329.9",
+        #                 "bidSize": "0.0397",
+        #                 "bidVol": "3861.227",
+        #                 "lastPrice": "97341.22950000488",
+        #                 "highPrice24h": "97492.40501000491",
+        #                 "lowPrice24h": "93419.04950000459",
+        #                 "change15m": "0.000035268322022",
+        #                 "change1h": "0.001633604768945",
+        #                 "change24h": "0.025227663459253",
+        #                 "volume5m": "163.43330000000053",
+        #                 "volume1h": "5662.860900000013"
+        #             }
+        #         ]
+        #     }
+        #
+        tickers = self.safe_list(response, 'data', [])
+        rawTicker = self.safe_dict(tickers, 0, {})
+        numTickers = len(tickers)
+        if numTickers == 0:
+            raise BadResponse(self.id + ' fetchFundingRate() returned no data for ' + symbol)
+        responseMarketId = self.safe_string(rawTicker, 'symbol', '')
+        if responseMarketId != self.safe_string(market, 'id2'):
+            raise BadResponse(self.id + ' fetchFundingRate() returned a ticker for ' + responseMarketId + ' while ' + symbol + ' was requested')
+        return self.parse_funding_rate(rawTicker, market)
+
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
+        #
+        #     {
+        #         "symbol": "BTCUSDT",
+        #         "oraclePrice": "97359.83490000976",
+        #         "price": "97358.69511000479",
+        #         "markPrice": "97348.43100000975",
+        #         "indexPrice": "97354.92100000469",
+        #         "fundingRate": "0",
+        #         "predictedFundingRate": "0",
+        #         "nextFundingTime": "10:00:00",
+        #         ...
+        #     }
+        #
+        marketId = self.safe_string(contract, 'symbol')
+        marketResolved = self.safe_market(marketId, market)
+        return {
+            'info': contract,
+            'symbol': self.safe_symbol(marketId, marketResolved),
+            'markPrice': self.safe_number(contract, 'markPrice'),
+            'indexPrice': self.safe_number(contract, 'indexPrice'),
+            'interestRate': None,
+            'estimatedSettlePrice': None,
+            'timestamp': None,
+            'datetime': None,
+            'fundingRate': self.safe_number(contract, 'fundingRate'),
+            'fundingTimestamp': None,
+            'fundingDatetime': None,
+            'nextFundingRate': None,
+            'nextFundingTimestamp': None,
+            'nextFundingDatetime': None,
+            'previousFundingRate': None,
+            'previousFundingTimestamp': None,
+            'previousFundingDatetime': None,
+            'interval': '1h',
+        }
+
     async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
         fetches historical funding rate prices
@@ -1057,7 +1226,7 @@ class apex(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -1108,6 +1277,23 @@ class apex(Exchange, ImplicitAPI):
             })
         sorted = self.sort_by(rates, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
+
+    async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
+        """
+        fetches the current funding rates for multiple markets
+
+        https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
+
+        :param str[] [symbols]: unified symbols of the markets to fetch the funding rates for, all markets are returned when not assigned
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: a dictionary of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-structure>`, indexed by market symbol
+        """
+        if self.markets is None:
+            await self.load_markets()
+        unifiedSymbols = self.market_symbols(symbols)
+        response = await self.publicGetV3DataAllTickerInfo(params)
+        data = self.safe_list(response, 'data', [])
+        return self.parse_funding_rates(data, unifiedSymbols)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1169,7 +1355,7 @@ class apex(Exchange, ImplicitAPI):
         clientOrderId = self.safe_string(order, 'clientId')
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string(order, 'price')
         amount = self.safe_string(order, 'size')
         orderType = self.safe_string(order, 'type')
@@ -1240,32 +1426,31 @@ class apex(Exchange, ImplicitAPI):
             'TAKE_PROFIT_LIMIT': 'limit',
             'TAKE_PROFIT_MARKET': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
         marketResolved = market
         if market is None and marketId is not None:
             if (self.markets is not None) and (marketId in self.markets):
-                marketResolved = self.markets[marketId]
+                marketResolved = self.safe_dict(self.markets, marketId)
             elif (self.markets_by_id is not None) and (marketId in self.markets_by_id):
-                marketResolved = self.markets_by_id[marketId]
+                marketResolved = self.safe_dict(self.safe_list(self.markets_by_id, marketId), 0)
             else:
                 newMarketId = self.add_hyphen_before_usdt(marketId)
                 if (self.markets_by_id is not None) and (newMarketId in self.markets_by_id):
-                    markets = self.markets_by_id[newMarketId]
+                    markets = self.safe_list(self.markets_by_id, newMarketId, [])
                     numMarkets = len(markets)
-                    if numMarkets > 0:
-                        if markets[0]['id2'] == marketId:
-                            marketResolved = markets[0]
+                    for i in range(0, numMarkets):
+                        secondId = self.safe_string(markets[i], 'id2')
+                        if (i == 0) and (marketId == secondId):
+                            marketResolved = markets[i]
         return super(apex, self).safe_market(marketId, marketResolved, delimiter, marketType)
 
     def generate_random_client_id_omni(self, _accountId: Str) -> str:
-        accountId = ''
+        suffix = '-' + str(self.milliseconds()) + '-' + str(self.rand_number(6))
         if (_accountId is not None) and (_accountId != ''):
-            accountId = _accountId
-        else:
-            accountId = str(self.rand_number(12))
-        return 'apexomni-' + accountId + '-' + str(self.milliseconds()) + '-' + str(self.rand_number(6))
+            return 'apexomni-' + _accountId + suffix
+        return 'apexomni-' + str(self.rand_number(12)) + suffix
 
     def add_hyphen_before_usdt(self, symbol: str) -> str:
         uppercaseSymbol = symbol.upper()
@@ -1319,10 +1504,10 @@ class apex(Exchange, ImplicitAPI):
         orderPrice = '0'
         if price is not None:
             orderPrice = self.price_to_precision(symbol, price)
-        fees = self.safe_dict(self.fees, 'swap', {})
+        fees = self.fees['swap']
         taker = self.safe_string(fees, 'taker', '0.0005')
         maker = self.safe_string(fees, 'maker', '0.0002')
-        pricePrecision = market['precision']['price']
+        pricePrecision = self.safe_number(market['precision'], 'price')
         limitFee = self.decimal_to_precision(Precise.string_add(Precise.string_mul(Precise.string_mul(orderPrice, orderSize), taker), self.number_to_string(pricePrecision)), TRUNCATE, pricePrecision, self.precisionMode, self.paddingMode)
         timeNow = self.milliseconds()
         triggerPrice = self.safe_string(params, 'triggerPrice')
@@ -1338,7 +1523,7 @@ class apex(Exchange, ImplicitAPI):
         if isMarket and (price is None):
             raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for market orders')
         timeInForce = self.safe_string_upper(params, 'timeInForce')
-        postOnly = self.is_post_only(isMarket, None, params)
+        postOnly = self.is_post_only(isMarket, False, params)
         if timeInForce is None:
             timeInForce = 'GOOD_TIL_CANCEL'
         if not isMarket:
@@ -1370,7 +1555,7 @@ class apex(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
             'side': orderSide,
-            'type': orderType,  # LIMIT/MARKET/STOP_LIMIT/STOP_MARKET
+            'type': orderType,
             'size': orderSize,
             'price': finalOrderPrice,
             'limitFee': limitFee,
@@ -1415,7 +1600,8 @@ class apex(Exchange, ImplicitAPI):
         subAccountId = self.safe_string(spotAccount, 'defaultSubAccountId', '0')
         subAccounts = self.safe_list(spotAccount, 'subAccounts', [])
         nonce = '0'
-        if len(subAccounts) > 0:
+        subAccountsLength = len(subAccounts)
+        if subAccountsLength > 0:
             nonce = self.safe_string(subAccounts[0], 'nonce', '0')
         finalNonce = nonce  # java req
         ethAddress = self.safe_string(accountData, 'ethereumAddress', '')
@@ -1569,13 +1755,13 @@ class apex(Exchange, ImplicitAPI):
         """
         request = {}
         clientOrderId = self.safe_string_n(params, ['clientId', 'clientOrderId', 'client_order_id'])
-        response = None
         if clientOrderId is not None:
             request['id'] = clientOrderId
-            response = await self.privatePostV3DeleteClientOrderId(self.extend(request, self.omit(params, ['clientId', 'clientOrderId', 'client_order_id'])))
         else:
             request['id'] = id
-            response = await self.privatePostV3DeleteOrder(self.extend(request, params))
+        query = self.omit(params, ['clientId', 'clientOrderId', 'client_order_id']) if (clientOrderId is not None) else params
+        requestParams = self.extend(request, query)
+        response = await self.privatePostV3DeleteClientOrderId(requestParams) if (clientOrderId is not None) else await self.privatePostV3DeleteOrder(requestParams)
         data = self.safe_dict(response, 'data', {})
         return self.safe_order(data)
 
@@ -1596,13 +1782,13 @@ class apex(Exchange, ImplicitAPI):
             await self.load_markets()
         request = {}
         clientOrderId = self.safe_string_n(params, ['clientId', 'clientOrderId', 'client_order_id'])
-        response = None
         if clientOrderId is not None:
             request['id'] = clientOrderId
-            response = await self.privateGetV3OrderByClientOrderId(self.extend(request, self.omit(params, ['clientId', 'clientOrderId', 'client_order_id'])))
         else:
             request['id'] = id
-            response = await self.privateGetV3Order(self.extend(request, params))
+        query = self.omit(params, ['clientId', 'clientOrderId', 'client_order_id']) if (clientOrderId is not None) else params
+        requestParams = self.extend(request, query)
+        response = await self.privateGetV3OrderByClientOrderId(requestParams) if (clientOrderId is not None) else await self.privateGetV3Order(requestParams)
         data = self.safe_dict(response, 'data', {})
         return self.parse_order(data)
 
@@ -1656,7 +1842,9 @@ class apex(Exchange, ImplicitAPI):
         endTimeExclusive = self.safe_integer_n(params, ['endTime', 'endTimeExclusive', 'until'])
         if endTimeExclusive is not None:
             request['endTimeExclusive'] = endTimeExclusive
-        paramsOmitted = self.omit(params, ['endTime', 'endTimeExclusive', 'until']) if (endTimeExclusive is not None) else params
+        paramsOmitted = self.omit(params, [])
+        if endTimeExclusive is not None:
+            paramsOmitted = self.omit(params, ['endTime', 'endTimeExclusive', 'until'])
         response = await self.privateGetV3HistoryOrders(self.extend(request, paramsOmitted))
         data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'orders', [])
@@ -1719,7 +1907,9 @@ class apex(Exchange, ImplicitAPI):
         endTimeExclusive = self.safe_integer_n(params, ['endTime', 'endTimeExclusive', 'until'])
         if endTimeExclusive is not None:
             request['endTimeExclusive'] = endTimeExclusive
-        paramsOmitted = self.omit(params, ['endTime', 'endTimeExclusive', 'until']) if (endTimeExclusive is not None) else params
+        paramsOmitted = self.omit(params, [])
+        if endTimeExclusive is not None:
+            paramsOmitted = self.omit(params, ['endTime', 'endTimeExclusive', 'until'])
         response = await self.privateGetV3Fills(self.extend(request, paramsOmitted))
         data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'orders', [])
@@ -1754,7 +1944,9 @@ class apex(Exchange, ImplicitAPI):
         endTimeExclusive = self.safe_integer_n(params, ['endTime', 'endTimeExclusive', 'until'])
         if endTimeExclusive is not None:
             request['endTimeExclusive'] = endTimeExclusive
-        paramsOmitted = self.omit(params, ['endTime', 'endTimeExclusive', 'until']) if (endTimeExclusive is not None) else params
+        paramsOmitted = self.omit(params, [])
+        if endTimeExclusive is not None:
+            paramsOmitted = self.omit(params, ['endTime', 'endTimeExclusive', 'until'])
         response = await self.privateGetV3Funding(self.extend(request, paramsOmitted))
         data = self.safe_dict(response, 'data', {})
         fundingValues = self.safe_list(data, 'fundingValues', [])
@@ -1790,7 +1982,7 @@ class apex(Exchange, ImplicitAPI):
             'rate': self.safe_number(income, 'rate'),
         }
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -1851,7 +2043,7 @@ class apex(Exchange, ImplicitAPI):
         # }
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         side = self.safe_string_lower(position, 'side')
         quantity = self.safe_string(position, 'size')
         timestamp = self.safe_integer(position, 'updatedTime')
@@ -1889,7 +2081,7 @@ class apex(Exchange, ImplicitAPI):
         apiName = api[0]
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_hostname(baseApiUrl) + '/' + path
         headersValue = {
             'User-Agent': 'apex-CCXT',
@@ -1916,9 +2108,14 @@ class apex(Exchange, ImplicitAPI):
             headersValue['APEX-API-KEY'] = self.apiKey
             headersValue['APEX-TIMESTAMP'] = timestamp
             headersValue['APEX-PASSPHRASE'] = self.password
-        return {'url': url, 'method': method, 'body': signBody, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': signBody,
+            'headers': headersValue,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         # {"code":3,"msg":"Order price must be greater than 0. Order price is 0.","key":"ORDER_PRICE_MUST_GREETER_ZERO","detail":{"price":"0"}}
         # {"code":400,"msg":"strconv.ParseInt: parsing \"dsfdfsd\": invalid syntax","timeCost":5320995}

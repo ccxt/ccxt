@@ -5,7 +5,7 @@ import Exchange from './abstract/tokocrypto.js';
 import { TRUNCATE, TICK_SIZE } from './base/functions/number.js';
 import { ExchangeError, ExchangeNotAvailable, InsufficientFunds, OrderNotFound, InvalidOrder, DDoSProtection, InvalidNonce, AuthenticationError, RateLimitExceeded, PermissionDenied, NotSupported, BadRequest, BadSymbol, AccountSuspended, OrderImmediatelyFillable, OnMaintenance, BadResponse, RequestTimeout, OrderNotFillable, MarginModeAlreadySet, ArgumentsRequired } from './base/errors.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Currency, Dict, Fee, FeeString, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, List, NullableDict, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dict, Fee, FeeString, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, List, NullableDict, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -779,122 +779,121 @@ export default class tokocrypto extends Exchange {
         }
         const data: Dict = this.safeDict (response, 'data', {});
         const list: Dict[] = this.safeList (data, 'list', []);
-        const result: List = [];
-        for (let i = 0; i < list.length; i++) {
-            const market = list[i];
-            const baseId = this.safeString (market, 'baseAsset');
-            const quoteId = this.safeString (market, 'quoteAsset');
-            const id = this.safeString (market, 'symbol');
-            const lowercaseId = this.safeStringLower (market, 'symbol');
-            const settleId = this.safeString (market, 'marginAsset');
-            const base = this.safeCurrencyCode (baseId);
-            const quote = this.safeCurrencyCode (quoteId);
-            if ((base === undefined) || (quote === undefined)) {
-                continue;
-            }
-            const settle = this.safeCurrencyCode (settleId);
-            const symbol = base + '/' + quote;
-            const filters = this.safeList (market, 'filters', []);
-            const filtersByType = this.indexBy (filters, 'filterType');
-            const status = this.safeString (market, 'spotTradingEnable');
-            let active = (status === '1');
-            const permissions = this.safeList (market, 'permissions', []);
-            for (let j = 0; j < permissions.length; j++) {
-                if (this.safeString (permissions, j) === 'TRD_GRP_003') {
-                    active = false;
-                    break;
-                }
-            }
-            const marginTradingEnable = this.safeString (market, 'marginTradingEnable');
-            let costMin: Num = undefined;
-            const precision: Dict = {
-                'amount': this.parseNumber (this.parsePrecision (this.safeString (market, 'quantityPrecision'))),
-                'price': this.parseNumber (this.parsePrecision (this.safeString (market, 'pricePrecision'))),
-                'base': this.parseNumber (this.parsePrecision (this.safeString (market, 'basePrecision'))),
-                'quote': this.parseNumber (this.parsePrecision (this.safeString (market, 'quotePrecision'))),
-            };
-            const limits: Dict = {
-                'leverage': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'amount': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'price': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'cost': {
-                    'min': costMin,
-                    'max': undefined,
-                },
-            };
-            if ('PRICE_FILTER' in filtersByType) {
-                const filter: Dict = this.safeDict (filtersByType, 'PRICE_FILTER', {});
-                // PRICE_FILTER reports zero values for maxPrice
-                // since they updated filter types in November 2018
-                // https://github.com/ccxt/ccxt/issues/4286
-                // therefore limits['price']['max'] doesn't have any meaningful value except undefined
-                limits['price'] = {
-                    'min': this.safeNumber (filter, 'minPrice'),
-                    'max': this.safeNumber (filter, 'maxPrice'),
-                };
-                precision['price'] = filter['tickSize'];
-            }
-            if ('LOT_SIZE' in filtersByType) {
-                const filter: Dict = this.safeDict (filtersByType, 'LOT_SIZE', {});
-                precision['amount'] = this.safeNumber (filter, 'stepSize');
-                limits['amount'] = {
-                    'min': this.safeNumber (filter, 'minQty'),
-                    'max': this.safeNumber (filter, 'maxQty'),
-                };
-            }
-            if ('MARKET_LOT_SIZE' in filtersByType) {
-                const filter: Dict = this.safeDict (filtersByType, 'MARKET_LOT_SIZE', {});
-                limits['market'] = {
-                    'min': this.safeNumber (filter, 'minQty'),
-                    'max': this.safeNumber (filter, 'maxQty'),
-                };
-            }
-            const entry: Dict = {
-                'id': id,
-                'lowercaseId': lowercaseId,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'settle': settle,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settleId': settleId,
-                'type': 'spot',
-                'spot': true,
-                'margin': (marginTradingEnable === '1'),
-                'swap': false,
-                'future': false,
-                'option': false,
-                'active': active,
-                'contract': false,
-                'linear': undefined,
-                'inverse': undefined,
-                'contractSize': undefined,
-                'expiry': undefined,
-                'expiryDatetime': undefined,
-                'strike': undefined,
-                'optionType': undefined,
-                'precision': precision,
-                'limits': limits,
-                'created': undefined,
-                'info': market,
-            };
-            if ('MIN_NOTIONAL' in filtersByType) {
-                const filter: Dict = this.safeDict (filtersByType, 'MIN_NOTIONAL', {});
-                costMin = this.safeNumber2 (filter, 'minNotional', 'notional');
-            }
-            result.push (entry);
+        return this.parseMarkets (list);
+    }
+
+    override parseMarket (market: Dict): Market {
+        const baseId = this.safeString (market, 'baseAsset');
+        const quoteId = this.safeString (market, 'quoteAsset');
+        const id = this.safeString (market, 'symbol');
+        const lowercaseId = this.safeStringLower (market, 'symbol');
+        const settleId = this.safeString (market, 'marginAsset');
+        const base = this.safeCurrencyCode (baseId);
+        const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
         }
-        return result;
+        const settle = this.safeCurrencyCode (settleId);
+        const symbol = base + '/' + quote;
+        const filters = this.safeList (market, 'filters', []);
+        const filtersByType = this.indexBy (filters, 'filterType');
+        const status = this.safeString (market, 'spotTradingEnable');
+        let active = (status === '1');
+        const permissions = this.safeList (market, 'permissions', []);
+        for (let j = 0; j < permissions.length; j++) {
+            if (this.safeString (permissions, j) === 'TRD_GRP_003') {
+                active = false;
+                break;
+            }
+        }
+        const marginTradingEnable = this.safeString (market, 'marginTradingEnable');
+        let costMin: Num = undefined;
+        const precision: Dict = {
+            'amount': this.parseNumber (this.parsePrecision (this.safeString (market, 'quantityPrecision'))),
+            'price': this.parseNumber (this.parsePrecision (this.safeString (market, 'pricePrecision'))),
+            'base': this.parseNumber (this.parsePrecision (this.safeString (market, 'basePrecision'))),
+            'quote': this.parseNumber (this.parsePrecision (this.safeString (market, 'quotePrecision'))),
+        };
+        const limits: Dict = {
+            'leverage': {
+                'min': undefined,
+                'max': undefined,
+            },
+            'amount': {
+                'min': undefined,
+                'max': undefined,
+            },
+            'price': {
+                'min': undefined,
+                'max': undefined,
+            },
+            'cost': {
+                'min': costMin,
+                'max': undefined,
+            },
+        };
+        if ('PRICE_FILTER' in filtersByType) {
+            const filter: Dict = this.safeDict (filtersByType, 'PRICE_FILTER', {});
+            // PRICE_FILTER reports zero values for maxPrice
+            // since they updated filter types in November 2018
+            // https://github.com/ccxt/ccxt/issues/4286
+            // therefore limits['price']['max'] doesn't have any meaningful value except undefined
+            limits['price'] = {
+                'min': this.safeNumber (filter, 'minPrice'),
+                'max': this.safeNumber (filter, 'maxPrice'),
+            };
+            precision['price'] = filter['tickSize'];
+        }
+        if ('LOT_SIZE' in filtersByType) {
+            const filter: Dict = this.safeDict (filtersByType, 'LOT_SIZE', {});
+            precision['amount'] = this.safeNumber (filter, 'stepSize');
+            limits['amount'] = {
+                'min': this.safeNumber (filter, 'minQty'),
+                'max': this.safeNumber (filter, 'maxQty'),
+            };
+        }
+        if ('MARKET_LOT_SIZE' in filtersByType) {
+            const filter: Dict = this.safeDict (filtersByType, 'MARKET_LOT_SIZE', {});
+            limits['market'] = {
+                'min': this.safeNumber (filter, 'minQty'),
+                'max': this.safeNumber (filter, 'maxQty'),
+            };
+        }
+        const entry: Dict = {
+            'id': id,
+            'lowercaseId': lowercaseId,
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': settleId,
+            'type': 'spot',
+            'spot': true,
+            'margin': (marginTradingEnable === '1'),
+            'swap': false,
+            'future': false,
+            'option': false,
+            'active': active,
+            'contract': false,
+            'linear': undefined,
+            'inverse': undefined,
+            'contractSize': undefined,
+            'expiry': undefined,
+            'expiryDatetime': undefined,
+            'strike': undefined,
+            'optionType': undefined,
+            'precision': precision,
+            'limits': limits,
+            'created': undefined,
+            'info': market,
+        };
+        if ('MIN_NOTIONAL' in filtersByType) {
+            const filter: Dict = this.safeDict (filtersByType, 'MIN_NOTIONAL', {});
+            costMin = this.safeNumber2 (filter, 'minNotional', 'notional');
+        }
+        return entry as Market;
     }
 
     /**
@@ -918,12 +917,8 @@ export default class tokocrypto extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
         }
-        let response: Dict;
-        if (this.isNativeMarket (market)) {
-            response = await this.publicGetOpenV1MarketDepth (this.extend (request, params));
-        } else {
-            response = await this.binanceGetDepth (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (this.isNativeMarket (market)) ? await this.publicGetOpenV1MarketDepth (query) : await this.binanceGetDepth (query);
         //
         // future
         //
@@ -1167,18 +1162,7 @@ export default class tokocrypto extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default = 500, maximum = 1000
         }
-        const defaultMethod = 'binanceGetTrades';
-        const method = this.safeString (this.options, 'fetchTradesMethod', defaultMethod);
-        let response = undefined;
-        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
-            request['startTime'] = since;
-            // https://github.com/ccxt/ccxt/issues/6400
-            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-            request['endTime'] = this.sum (since, 3600000);
-            response = await this.binanceGetAggTrades (this.extend (request, params));
-        } else {
-            response = await this.binanceGetTrades (this.extend (request, params));
-        }
+        const response = await this.fetchBinanceTrades (request, since, params);
         //
         // Caveats:
         // - default limit (500) applies only if no other parameters set, trades up
@@ -1219,6 +1203,21 @@ export default class tokocrypto extends Exchange {
         //
         const responseList = this.toArray (response);
         return this.parseTrades (responseList, market, since, limit);
+    }
+
+    async fetchBinanceTrades (request: Dict, since: Int, params: Dict = {}): Promise<List> {
+        const method = this.safeString (this.options, 'fetchTradesMethod', 'binanceGetTrades');
+        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
+            // https://github.com/ccxt/ccxt/issues/6400
+            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
+            const timeRange: Dict = {
+                'startTime': since,
+                'endTime': this.sum (since, 3600000),
+            };
+            const rangedRequest: Dict = this.extend (request, timeRange);
+            return await this.binanceGetAggTrades (this.extend (rangedRequest, params));
+        }
+        return await this.binanceGetTrades (this.extend (request, params));
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -1323,13 +1322,15 @@ export default class tokocrypto extends Exchange {
         // result omits the native markets instead of raising for them, unlike
         // the single symbol fetchTicker
         const response = await this.binanceGetTicker24hr (params);
-        if (!Array.isArray (response)) {
-            // a user-supplied symbol param makes the endpoint answer a single
-            // ticker object, the unified fetchTickers contract returns a
-            // symbol-keyed dict either way
-            return this.parseTickers ([ response ], symbols);
-        }
-        return this.parseTickers (response, symbols);
+        return this.parseTickers (this.parseTickerRows (response), symbols);
+    }
+
+    parseTickerRows (response: Dict | List): List {
+        // a user-supplied symbol param makes the endpoint answer a single
+        // ticker object, the unified fetchTickers contract returns a
+        // symbol-keyed dict either way
+        const rows: List = (Array.isArray (response)) ? response : [ response ];
+        return rows;
     }
 
     /**
@@ -1386,11 +1387,15 @@ export default class tokocrypto extends Exchange {
             'symbol': this.getMarketIdByType (market),
         };
         const response = await this.binanceGetTicker24hr (this.extend (request, params));
+        return this.parseTickerResponse (response, market);
+    }
+
+    parseTickerResponse (response: Dict | List, market: Market): Ticker {
         if (Array.isArray (response)) {
             const firstTicker: Dict = this.safeDict (response, 0, {});
             return this.parseTicker (firstTicker, market);
         }
-        return this.parseTicker (response, market);
+        return this.parseTicker (this.extend ({}, response), market);
     }
 
     /**
@@ -1410,7 +1415,7 @@ export default class tokocrypto extends Exchange {
         return this.parseTickers (response, symbols);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         // when api method = publicGetKlines || fapiPublicGetKlines || dapiPublicGetKlines
         //     [
         //         1591478520000, // open time
@@ -1501,12 +1506,6 @@ export default class tokocrypto extends Exchange {
         if (until !== undefined) {
             request['endTime'] = until;
         }
-        let response = undefined;
-        if (this.isNativeMarket (market)) {
-            response = await this.publicGetOpenV1MarketKlines (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.binanceGetKlines (this.extend (request, paramsOmitted));
-        }
         //
         // binanceGetKlines
         //
@@ -1540,19 +1539,21 @@ export default class tokocrypto extends Exchange {
         //         "timestamp": 1659492212507
         //     }
         //
-        let data: List = [];
-        if (Array.isArray (response)) {
-            data = response;
-        } else {
-            const dataList = this.safeList (response, 'data');
-            if (dataList !== undefined) {
-                data = dataList;
-            } else {
-                const dataDict: Dict = this.safeDict (response, 'data', {});
-                data = this.safeList (dataDict, 'list', []);
-            }
+        if (this.isNativeMarket (market)) {
+            const response = await this.publicGetOpenV1MarketKlines (this.extend (request, paramsOmitted));
+            return this.parseOHLCVs (this.parseMarketKlines (response), market, timeframe, since, limitValue);
         }
+        const data = await this.binanceGetKlines (this.extend (request, paramsOmitted));
         return this.parseOHLCVs (data, market, timeframe, since, limitValue);
+    }
+
+    parseMarketKlines (response: Dict): List {
+        const dataList = this.safeList (response, 'data');
+        if (dataList !== undefined) {
+            return dataList;
+        }
+        const dataDict: Dict = this.safeDict (response, 'data', {});
+        return this.safeList (dataDict, 'list', []);
     }
 
     /**
@@ -1616,7 +1617,7 @@ export default class tokocrypto extends Exchange {
             const balance = this.safeDict (balances, i);
             const currencyId = this.safeString (balance, 'asset');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'free');
             account['used'] = this.safeString (balance, 'locked');
             if (code !== undefined) {
@@ -1862,7 +1863,7 @@ export default class tokocrypto extends Exchange {
         }
         const initialUppercaseType = typeResolved.toUpperCase ();
         let uppercaseType = initialUppercaseType;
-        const triggerPrice = this.safeValue2 (params, 'triggerPrice', 'stopPrice');
+        const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
         let paramsRequest: Dict = this.omit (paramsPostOnly, [ 'clientId', 'clientOrderId', 'timeInForce' ]);
         if (triggerPrice !== undefined) {
             paramsRequest = this.omit (paramsRequest, [ 'triggerPrice', 'stopPrice' ]);
@@ -1875,7 +1876,7 @@ export default class tokocrypto extends Exchange {
                 uppercaseType = 'STOP_LOSS_LIMIT';
             }
         }
-        const validOrderTypes = this.safeValue (market['info'], 'orderTypes');
+        const validOrderTypes = this.safeList (market['info'], 'orderTypes', []);
         if (!this.inArray (uppercaseType, validOrderTypes)) {
             if (initialUppercaseType !== uppercaseType) {
                 throw new InvalidOrder (this.id + ' triggerPrice parameter is not allowed for ' + symbol + ' ' + typeResolved + ' orders');
@@ -1963,7 +1964,7 @@ export default class tokocrypto extends Exchange {
         } else if ((uppercaseType === 'STOP_LOSS') || (uppercaseType === 'TAKE_PROFIT')) {
             triggerPriceIsRequired = true;
             quantityIsRequired = true;
-            if ((this.safeBool (market, 'linear', false)) || (this.safeBool (market, 'inverse', false))) {
+            if ((market['linear']) || (market['inverse'])) {
                 priceIsRequired = true;
             }
         } else if ((uppercaseType === 'STOP_LOSS_LIMIT') || (uppercaseType === 'TAKE_PROFIT_LIMIT')) {
@@ -2336,7 +2337,7 @@ export default class tokocrypto extends Exchange {
             'asset': currency['id'],
             // 'network': 'ETH', // 'BSC', 'XMR', you can get network and isDefault in networkList in the response of sapiGetCapitalConfigDetail
         };
-        const networks: Dict = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         let network = this.safeStringUpper (params, 'network'); // this line allows the user to specify either ERC20 or ETH
         network = this.safeString (networks, network, network); // handle ERC20>ETH alias
         const paramsOmitted: Dict = (network !== undefined) ? this.omit (params, 'network') : params;
@@ -2567,7 +2568,7 @@ export default class tokocrypto extends Exchange {
         //     }
         //
         const address = this.safeString (transaction, 'address');
-        let tag = this.safeString (transaction, 'addressTag'); // set but unused
+        let tag: Str = this.safeString (transaction, 'addressTag'); // set but unused
         if (tag !== undefined) {
             if (tag.length < 1) {
                 tag = undefined;
@@ -2577,8 +2578,7 @@ export default class tokocrypto extends Exchange {
         if ((txid !== undefined) && (txid.indexOf ('Internal transfer ') >= 0)) {
             txid = txid.slice (18);
         }
-        const currencyId = this.safeString2 (transaction, 'coin', 'fiatCurrency');
-        const code = this.safeCurrencyCode (currencyId, currency);
+        const code = this.safeCurrencyCode (this.safeString2 (transaction, 'coin', 'fiatCurrency'), currency);
         let timestamp: Int = undefined;
         const insertTime = this.safeInteger (transaction, 'insertTime');
         const createTime = this.safeInteger2 (transaction, 'createTime', 'timestamp');
@@ -2609,8 +2609,7 @@ export default class tokocrypto extends Exchange {
         }
         let id = this.safeString (transaction, 'id');
         if (id === undefined) {
-            const data: Dict = this.safeDict (transaction, 'data', {});
-            id = this.safeString (data, 'withdrawId');
+            id = this.safeString (this.safeDict (transaction, 'data', {}), 'withdrawId');
             type = 'withdrawal';
         }
         return {
@@ -2756,7 +2755,7 @@ export default class tokocrypto extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 418) || (code === 429)) {
             throw new DDoSProtection (this.id + ' ' + code.toString () + ' ' + reason + ' ' + body);
         }
@@ -2829,7 +2828,7 @@ export default class tokocrypto extends Exchange {
         return undefined;
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: any, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict | List, config: Dict = {}): Int {
         const paramsDict: Dict = this.extend ({}, params);
         const byLimit: Num[][] = this.safeList (config, 'byLimit', []);
         if (('noCoin' in paramsDict) && !('coin' in paramsDict)) {

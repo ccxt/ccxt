@@ -5,9 +5,10 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import weexRest from '../weex.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, FeeString } from '../base/types.js';
+import type { BalanceAccount, Balances, Bool, Dict, Dictionary, Int, List, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, FeeString, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Precise from '../base/Precise.js';
 
 //  ---------------------------------------------------------------------------
@@ -83,15 +84,15 @@ export default class weex extends weexRest {
         });
     }
 
-    requestId (): Str {
+    requestId (): int {
         this.lockId ();
-        const requestId = this.sum (this.safeInteger (this.options, 'requestId', 0), 1);
+        const requestId: int = this.sum (this.safeInteger (this.options, 'requestId', 0), 1);
         this.options['requestId'] = requestId;
         this.unlockId ();
-        return this.numberToString (requestId);
+        return requestId;
     }
 
-    async subscribePublic (messageHashes: string[], channels: Strings, isContract: boolean = false, params: Dict = {}, subscription: Dict = {}) {
+    async subscribePublic (messageHashes: string[], channels: Strings, isContract: boolean = false, params: Dict = {}, subscription: Dict = {}): Promise<unknown> {
         const id = this.requestId ();
         let method = 'SUBSCRIBE';
         const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
@@ -103,7 +104,7 @@ export default class weex extends weexRest {
             'method': method,
             'params': channels,
         };
-        const subscriptionExtended: Dict = this.extend (subscription, { 'id': id });
+        const subscriptionExtended: Dict = this.extend (subscription, { 'id': id.toString () });
         let type: Str = 'spot';
         if (isContract) {
             type = 'contract';
@@ -112,7 +113,7 @@ export default class weex extends weexRest {
         return await this.watchMultiple (url, messageHashes, this.deepExtend (message, params), messageHashes, subscriptionExtended);
     }
 
-    async subscribePrivate (messageHash: string, subscribeHash: string, channel: Str, isContract: boolean = false, params: Dict = {}, subscription: Dict = {}) {
+    async subscribePrivate (messageHash: string, subscribeHash: string, channel: Str, isContract: boolean = false, params: Dict = {}, subscription: Dict = {}): Promise<unknown> {
         let type: Str = 'spot';
         if (isContract) {
             type = 'contract';
@@ -130,11 +131,11 @@ export default class weex extends weexRest {
             'method': method,
             'params': [ channel ],
         };
-        const subscriptionExtended: Dict = this.extend (subscription, { 'id': id });
+        const subscriptionExtended: Dict = this.extend (subscription, { 'id': id.toString () });
         return await this.watch (url, messageHash, this.deepExtend (message, params), subscribeHash, subscriptionExtended);
     }
 
-    authenticate (url: string) {
+    authenticate (url: string): void {
         this.checkRequiredCredentials ();
         if ((this.clients !== undefined) && (url in this.clients)) {
             return;
@@ -142,7 +143,9 @@ export default class weex extends weexRest {
         const timestamp = this.nonce ().toString ();
         const payload = timestamp + '/v3/ws/private';
         const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256, 'base64');
-        const originalHeaders = this.safeDict (this.options['ws']['options'], 'headers');
+        const wsOptions: Dict = this.options['ws'];
+        const wsInnerOptions = this.safeDict (wsOptions, 'options', {});
+        const originalHeaders = this.safeDict (wsInnerOptions, 'headers', {});
         const userAgent = this.safeString (originalHeaders, 'User-Agent', 'ccxt');
         const extendedOptions: Dict = {
             'ws': {
@@ -208,7 +211,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'ticker';
         const messageHashes: string[] = [];
@@ -244,8 +247,8 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override unWatchTicker (symbol: string, params = {}): Promise<any> {
-        return this.unWatchTickers ([ symbol ], params);
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
+        return await this.unWatchTickers ([ symbol ], params);
     }
 
     /**
@@ -258,12 +261,12 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'ticker';
         const subHashes: string[] = [];
@@ -290,7 +293,7 @@ export default class weex extends weexRest {
         return await this.subscribePublic (unSubHashes, channels, isContract, params, subscription);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "ticker",
@@ -351,10 +354,8 @@ export default class weex extends weexRest {
         const timestamp = this.safeInteger (ticker, 'C');
         const close = this.safeString (ticker, 'c');
         let symbol: Str = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        } else {
-            symbol = market['symbol'];
+        if (market !== undefined) {
+            symbol = this.safeString (market, 'symbol');
         }
         return this.safeTicker ({
             'symbol': symbol,
@@ -395,8 +396,8 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        return this.watchTradesForSymbols ([ symbol ], since, limit, params);
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        return await this.watchTradesForSymbols ([ symbol ], since, limit, params);
     }
 
     /**
@@ -416,7 +417,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'trade';
         const messageHashes: string[] = [];
@@ -430,7 +431,7 @@ export default class weex extends weexRest {
             messageHashes.push (messageHash);
             channels.push (channelName);
         }
-        const trades = await this.subscribePublic (messageHashes, channels, isContract, params);
+        const trades = await this.subscribePublic (messageHashes, channels, isContract, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -450,8 +451,8 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override unWatchTrades (symbol: string, params = {}): Promise<any> {
-        return this.unWatchTradesForSymbols ([ symbol ], params);
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
+        return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
     /**
@@ -464,12 +465,12 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'trade';
         const subHashes: string[] = [];
@@ -496,7 +497,7 @@ export default class weex extends weexRest {
         return await this.subscribePublic (unSubHashes, channels, isContract, params, subscription);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "trade",
@@ -554,10 +555,8 @@ export default class weex extends weexRest {
         //
         const timestamp = this.safeInteger (trade, 'T');
         let symbol: Str = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        } else {
-            symbol = market['symbol'];
+        if (market !== undefined) {
+            symbol = this.safeString (market, 'symbol');
         }
         const isBuyerMaker = this.safeBool (trade, 'm'); // m is the isBuyerMaker flag of the REST trades, true means the taker sold
         let side: Str = undefined;
@@ -600,8 +599,9 @@ export default class weex extends weexRest {
         const extendedParams = this.extend (params, {
             'callerMethodName': 'watchOHLCV',
         });
-        const result = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, extendedParams);
-        return result[symbol][timeframe];
+        const result: Dictionary<Dictionary<OHLCV[]>> = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, extendedParams);
+        const bySymbol: Dictionary<OHLCV[]> = result[symbol];
+        return bySymbol[timeframe];
     }
 
     /**
@@ -616,7 +616,7 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -628,7 +628,7 @@ export default class weex extends weexRest {
         const firstSymbol = this.safeString (firstEntry, 0);
         const firstMarket = this.market (firstSymbol);
         const isContract = firstMarket['contract'];
-        let priceType = 'LAST_PRICE';
+        let priceType: string = 'LAST_PRICE';
         let paramsPriceType: Dict = paramsOmitted;
         if (isContract === true) {
             [ priceType, paramsPriceType ] = this.handleOptionStringAndParams2 (paramsOmitted, callerMethodName, 'price', 'priceType', priceType);
@@ -640,7 +640,7 @@ export default class weex extends weexRest {
             if (market['type'] !== firstMarket['type']) {
                 throw new BadRequest (this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString (market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString (data, 1, '1');
             const interval = this.safeString (this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString (market, 'id', '');
@@ -649,7 +649,7 @@ export default class weex extends weexRest {
             channels.push (channel);
             messageHashes.push (messageHash);
         }
-        const [ symbol, timeframe, stored ] = await this.subscribePublic (messageHashes, channels, isContract, paramsPriceType);
+        const [ symbol, timeframe, stored ] = await this.subscribePublic (messageHashes, channels, isContract, paramsPriceType) as [ string, string, ArrayCacheByTimestamp ];
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit (symbol, limit);
@@ -669,7 +669,7 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe = '1m', params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchOHLCV';
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
     }
@@ -684,7 +684,7 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -697,7 +697,7 @@ export default class weex extends weexRest {
         const firstSymbol = this.safeString (firstEntry, 0);
         const firstMarket = this.market (firstSymbol);
         const isContract = firstMarket['contract'];
-        let priceType = 'LAST_PRICE';
+        let priceType: string = 'LAST_PRICE';
         let paramsPriceType: Dict = paramsOmitted;
         if (isContract === true) {
             [ priceType, paramsPriceType ] = this.handleOptionStringAndParams2 (paramsOmitted, callerMethodName, 'price', 'priceType', priceType);
@@ -709,7 +709,7 @@ export default class weex extends weexRest {
             if (market['type'] !== firstMarket['type']) {
                 throw new BadRequest (this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString (market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString (data, 1, '1');
             const interval = this.safeString (this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString (market, 'id', '');
@@ -730,7 +730,7 @@ export default class weex extends weexRest {
         return await this.subscribePublic (unSubHashes, channels, isContract, paramsPriceType, subscription);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         e: 'kline',
@@ -761,21 +761,20 @@ export default class weex extends weexRest {
             return;
         }
         const symbol = this.safeString (market, 'symbol', '');
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
         const data = this.safeList (message, 'd', []);
         const firstEntry = this.safeDict (data, 0, {});
         const interval = this.safeString (firstEntry, 'i');
         const timeframe = this.findTimeframe (interval);
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+        if (timeframe === undefined) {
+            return;
         }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict (data, i, {});
             const parsed = this.parseWsOHLCV (entry);
@@ -786,7 +785,7 @@ export default class weex extends weexRest {
         client.resolve (resolveData, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         t: 1776092400000,
@@ -848,7 +847,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const callerMethodName = this.safeString (params, 'callerMethodName', 'watchOrderBookForSymbols');
         const paramsOmitted: Dict = this.omit (params, 'callerMethodName');
@@ -868,7 +867,7 @@ export default class weex extends weexRest {
         const subscription: Dict = {
             'limit': limit,
         };
-        const orderbook: WsOrderBook = await this.subscribePublic (messageHashes, channels, isContract, paramsDepth, subscription);
+        const orderbook = await this.subscribePublic (messageHashes, channels, isContract, paramsDepth, subscription) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -882,7 +881,7 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         const paramsExtended = this.extend (params, {
             'callerMethodName': 'unWatchOrderBook',
         });
@@ -899,12 +898,12 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const callerMethodName = this.safeString (params, 'callerMethodName', 'unWatchOrderBookForSymbols');
         const paramsOmitted = this.omit (params, 'callerMethodName');
@@ -934,7 +933,7 @@ export default class weex extends weexRest {
         return await this.subscribePublic (unSubHashes, channels, isContract, paramsDepth, subscription);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "depth",
@@ -983,7 +982,7 @@ export default class weex extends weexRest {
         client.resolve (orderbook, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const bidAsk = this.parseOrderBookBidAsk (delta);
         bookside.storeArray (bidAsk);
     }
@@ -1038,7 +1037,7 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1071,7 +1070,7 @@ export default class weex extends weexRest {
         return await this.subscribePublic (unSubHashes, channels, false, params, subscription);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "bookTicker",
@@ -1089,21 +1088,19 @@ export default class weex extends weexRest {
             return;
         }
         const ticker = this.parseWsBidAsk (message, market);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol');
         if (symbol !== undefined) {
             this.bidsasks[symbol] = ticker;
+            const messageHash = 'bidask::' + symbol;
+            client.resolve (ticker, messageHash);
         }
-        const messageHash = 'bidask::' + symbol;
-        client.resolve (ticker, messageHash);
     }
 
     parseWsBidAsk (message: Dict, market: Market = undefined): Ticker {
         const timestamp = this.safeInteger (message, 'E');
         let symbol: Str = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        } else {
-            symbol = market['symbol'];
+        if (market !== undefined) {
+            symbol = this.safeString (market, 'symbol');
         }
         return this.safeTicker ({
             'symbol': symbol,
@@ -1150,7 +1147,7 @@ export default class weex extends weexRest {
             messageHash += '::' + symbolResolved;
         }
         const channel = 'fill';
-        const trades = await this.subscribePrivate (messageHash, subscriptionHash, channel, isContract, paramsMarketType);
+        const trades = await this.subscribePrivate (messageHash, subscriptionHash, channel, isContract, paramsMarketType) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -1169,7 +1166,7 @@ export default class weex extends weexRest {
      * @param {string} [params.type] spot or swap, default is spot
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (symbol !== undefined) {
             throw new NotSupported (this.id + ' unWatchMyTrades does not support a symbol argument. Unsubscribing from myTrades is global for all symbols.');
         }
@@ -1191,7 +1188,7 @@ export default class weex extends weexRest {
         return await this.subscribePrivate (unSubHash, unSubHash, channel, isContract, paramsMarketType, subscription);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         // spot
         //     {
@@ -1248,7 +1245,7 @@ export default class weex extends weexRest {
         for (let i = 0; i < data.length; i++) {
             const trade = this.safeDict (data, i, {});
             const parsed = this.parseWsMyTrade (trade);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1362,7 +1359,7 @@ export default class weex extends weexRest {
             messageHash += '::' + symbolResolved;
         }
         const channel = 'orders';
-        const orders = await this.subscribePrivate (messageHash, subscriptionHash, channel, isContract, paramsMarketType);
+        const orders = await this.subscribePrivate (messageHash, subscriptionHash, channel, isContract, paramsMarketType) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1380,7 +1377,7 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (symbol !== undefined) {
             throw new NotSupported (this.id + ' unWatchOrders does not support a symbol argument. Unsubscribing from orders is global for all symbols.');
         }
@@ -1402,7 +1399,7 @@ export default class weex extends weexRest {
         return await this.subscribePrivate (unSubHash, unSubHash, channel, isContract, paramsMarketType, subscription);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "orders",
@@ -1461,7 +1458,7 @@ export default class weex extends weexRest {
             const rawOrder = this.safeDict (data, i, {});
             const parsed = this.parseWsOrder (rawOrder);
             orders.append (parsed);
-            const symbol = this.safeString (parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1659,20 +1656,20 @@ export default class weex extends weexRest {
         this.authenticate (url);
         const client = this.client (url);
         this.setBalanceCache (client, type);
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
             await client.future (type + ':fetchBalanceSnapshot');
         }
-        return await this.subscribePrivate (type + ':balance', type, 'account', isContract, paramsMarketType);
+        return await this.subscribePrivate (type + ':balance', type, 'account', isContract, paramsMarketType) as Balances;
     }
 
-    setBalanceCache (client: Client, type: string) {
+    setBalanceCache (client: Client, type: string): void {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -1685,7 +1682,7 @@ export default class weex extends weexRest {
         }
     }
 
-    async loadBalanceSnapshot (client: Client, messageHash: string, type: string) {
+    async loadBalanceSnapshot (client: Client, messageHash: string, type: string): Promise<void> {
         const params: Dict = {
             'type': type,
         };
@@ -1699,7 +1696,7 @@ export default class weex extends weexRest {
         }
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // spot
         //     {
@@ -1763,27 +1760,25 @@ export default class weex extends weexRest {
             accountType = 'swap';
         }
         const messageHash = accountType + ':balance';
-        if (!(accountType in this.balance)) {
-            this.balance[accountType] = {};
-        }
-        this.balance[accountType]['info'] = message;
+        const balance = this.safeDict (this.balance, accountType, {});
+        balance['info'] = message;
         const balanceUpdates = this.safeList (message, 'd', []);
         for (let i = 0; i < balanceUpdates.length; i++) {
             const entry = this.safeDict (balanceUpdates, i);
             const currencyId = this.safeString (entry, 'coin');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString2 (entry, 'available', 'amount');
             account['used'] = this.safeString (entry, 'frozen');
             account['total'] = this.safeString2 (entry, 'equity', 'legacyAmount');
             if (code !== undefined) {
-                this.balance[accountType][code] = account;
+                balance[code] = account;
             }
         }
         const timestamp = this.safeInteger (message, 'E');
-        this.balance[accountType]['timestamp'] = timestamp;
-        this.balance[accountType]['datetime'] = this.iso8601 (timestamp);
-        this.balance[accountType] = this.safeBalance (this.balance[accountType]);
+        balance['timestamp'] = timestamp;
+        balance['datetime'] = this.iso8601 (timestamp);
+        this.balance[accountType] = this.safeBalance (balance);
         client.resolve (this.balance[accountType], messageHash);
     }
 
@@ -1803,7 +1798,7 @@ export default class weex extends weexRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api']['ws'], 'contract', '') + '/private';
+        const url = (this.urls['api']['ws']['contract'] as string) + '/private';
         this.authenticate (url);
         const client = this.client (url);
         const symbolsNormalized: Strings = this.marketSymbols (symbols, 'swap', true);
@@ -1814,21 +1809,21 @@ export default class weex extends weexRest {
         }
         const channel = 'positions';
         this.setPositionsCache (client, params);
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
-        const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
+        const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (this.positions === undefined)) {
             const snapshot = await client.future ('fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
-        const newPositions = await this.subscribePrivate (messageHash, subscriptionHash, channel, true, params);
+        const newPositions = await this.subscribePrivate (messageHash, subscriptionHash, channel, true, params) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, params: Dict = {}) {
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
+    setPositionsCache (client: Client, params: Dict = {}): void {
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
             if (!(messageHash in client.futures)) {
@@ -1840,10 +1835,10 @@ export default class weex extends weexRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string, params: Dict) {
-        const positions = await this.fetchPositions (undefined, params);
+    async loadPositionsSnapshot (client: Client, messageHash: string, params: Dict): Promise<void> {
+        const positions: Position[] = await this.fetchPositions (undefined, params);
         this.positions = new ArrayCacheBySymbolById ();
-        const cache: ArrayCacheBySymbolById = this.positions;
+        const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
             cache.append (position);
@@ -1863,7 +1858,7 @@ export default class weex extends weexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (symbols !== undefined) {
             throw new NotSupported (this.id + ' unWatchPositions does not support a symbols argument. Unsubscribing from positions is global for all symbols.');
         }
@@ -1880,7 +1875,7 @@ export default class weex extends weexRest {
         return await this.subscribePrivate (unSubHash, unSubHash, channel, true, params, subscription);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "positions",
@@ -1922,7 +1917,7 @@ export default class weex extends weexRest {
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolById ();
         }
-        const cache: ArrayCacheBySymbolById = this.positions;
+        const cache = this.positions;
         const newPositions: Position[] = [];
         const data = this.safeList (message, 'd', []);
         for (let i = 0; i < data.length; i++) {
@@ -1931,7 +1926,7 @@ export default class weex extends weexRest {
             cache.append (position);
             newPositions.push (position);
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -1961,7 +1956,7 @@ export default class weex extends weexRest {
         return market;
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         //
         //     { "event": "ping", "time": "1776078750000" } - public
         //
@@ -1974,7 +1969,7 @@ export default class weex extends weexRest {
         await client.send (response);
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         this.spawn (this.pong, client, message);
     }
 
@@ -1988,12 +1983,14 @@ export default class weex extends weexRest {
         const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
         if (unsubscribe) {
             const subHashIsPrefix = this.safeBool (subscription, 'subHashIsPrefix', false);
-            const messageHashes = this.safeList (subscription, 'messageHashes', []);
+            const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
             const subHashes = this.safeList (subscription, 'subMessageHashes', []);
-            for (let i = 0; i < messageHashes.length; i++) {
-                const unSubHash = this.safeString (messageHashes, i);
-                const subHash = this.safeString (subHashes, i);
-                this.cleanUnsubscription (client, subHash, unSubHash, subHashIsPrefix);
+            if (messageHashes !== undefined) {
+                for (let i = 0; i < messageHashes.length; i++) {
+                    const unSubHash = this.safeString (messageHashes, i);
+                    const subHash = this.safeString (subHashes, i);
+                    this.cleanUnsubscription (client, subHash, unSubHash, subHashIsPrefix);
+                }
             }
             this.cleanCache (subscription);
         }
@@ -2024,7 +2021,7 @@ export default class weex extends weexRest {
         return false;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         //     { "id": "5", "method": "PONG" }
         //

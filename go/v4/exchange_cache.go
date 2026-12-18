@@ -19,19 +19,20 @@ package ccxt
 
 import (
 	"fmt"
+	"strconv"
 )
 
 // ArrayCacheInterface is the value a ws list stream resolves: one of the caches, or a plain list.
 type ArrayCacheInterface interface {
 	ToArray() []any
-	GetLimit(symbol any, limit any) *int64
+	GetLimit(symbol any, limit *int64) *int64
 }
 
 // ListCache carries a plain resolved list; GetLimit answers the caller's limit like NoopLimit.
 type ListCache []any
 
-func (l ListCache) ToArray() []any                        { return []any(l) }
-func (l ListCache) GetLimit(symbol any, limit any) *int64 { return Int64PtrTyped(limit) }
+func (l ListCache) ToArray() []any                           { return []any(l) }
+func (l ListCache) GetLimit(symbol any, limit *int64) *int64 { return limit }
 
 // AsArrayCache types a received ws list: caches pass through, a list becomes ListCache, absent stays nil.
 func AsArrayCache(v any) ArrayCacheInterface {
@@ -43,9 +44,16 @@ func AsArrayCache(v any) ArrayCacheInterface {
 		return c
 	case []any:
 		return ListCache(c)
-	}
-	if list, ok := castToSlice(v); ok {
-		return ListCache(list)
+	case [][]any:
+		return ListCache(boxTypedSlice(c))
+	case []map[string]any:
+		return ListCache(boxTypedSlice(c))
+	case []string:
+		return ListCache(boxTypedSlice(c))
+	case IArrayCache:
+		return ListCache(c.ToArray())
+	case IOrderBookSide:
+		return ListCache(boxTypedSlice(c.GetData()))
 	}
 	panic(fmt.Sprintf("AsArrayCache: a ws list stream resolved %T", v))
 }
@@ -114,20 +122,25 @@ func (c *BaseCache) clearOwned() {
 // `m[field].(string)` assertion silently misses them and the update is appended
 // as a duplicate row instead of being merged in.
 func cacheKeyOf(m map[string]any, field string) string {
-	// a typed-nil *string id is absent, not the key "<nil>" shared by every id-less row
-	v, ok := m[field]
-	v = derefScalar(v)
-	if !ok || v == nil {
+	v := SafeValue(m, field, nil)
+	if v == nil {
 		return ""
 	}
-	return ToString(v)
+	switch s := v.(type) {
+	case string:
+		return s
+	case float64:
+		return strconv.FormatFloat(s, 'f', -1, 64)
+	default:
+		return fmt.Sprint(v)
+	}
 }
 
 // cacheTimestampOf extracts the leading timestamp of an OHLCV-like row.
 // The bool reports whether the row actually carries one, so a genuine timestamp
 // of 0 is not confused with "no timestamp".
 func cacheTimestampOf(item any) (int64, bool) {
-	arr, ok := derefScalar(item).([]any)
+	arr, ok := item.([]any)
 	if !ok || len(arr) == 0 {
 		return 0, false
 	}
@@ -178,18 +191,21 @@ type ArrayCache struct {
 	keyField                 string          `json:"-"`
 }
 
-func NewArrayCache(MaxSize any) *ArrayCache {
-	size := 0
-	switch v := derefScalar(MaxSize).(type) {
+func parseCacheMaxSize(maxSize any) int {
+	switch v := derefScalar(maxSize).(type) {
 	case int:
-		size = v
+		return v
 	case int64:
-		size = int(v)
+		return int(v)
 	case float64:
-		size = int(v)
+		return int(v)
 	}
+	return 0
+}
+
+func NewArrayCache(MaxSize any) *ArrayCache {
 	return &ArrayCache{
-		BaseCache:                NewBaseCache(size),
+		BaseCache:                NewBaseCache(parseCacheMaxSize(MaxSize)),
 		Hashmap:                  make(map[string]map[string]any),
 		newUpdatesBySymbol:       make(map[string]int),
 		seenUpdatesBySymbol:      make(map[string]*Set),
@@ -198,15 +214,6 @@ func NewArrayCache(MaxSize any) *ArrayCache {
 		nestedNewUpdatesBySymbol: false,
 		keyField:                 "symbol",
 	}
-}
-
-// resetUpdateTrackersLocked clears the getLimit counters. Runs on the cache owner.
-func (c *ArrayCache) resetUpdateTrackersLocked() {
-	c.clearUpdatesBySymbol = make(map[string]bool)
-	c.allNewUpdates = 0
-	c.newUpdatesBySymbol = make(map[string]int)
-	c.seenUpdatesBySymbol = make(map[string]*Set)
-	c.seenUpdatesAll = make(map[string]*Set)
 }
 
 // trackAppendLocked records one append against the getLimit counters.
@@ -358,7 +365,8 @@ func (c *ArrayCache) appendOwned(item any) {
 		// share an order id (binance uses per-symbol id sequences), and matching on
 		// id alone would move the wrong row, see ccxt/ccxt#26092
 		for i, v := range c.Data {
-			if (GetValue(v, "id") == GetValue(item, "id")) && (GetValue(v, keyField) == GetValue(item, keyField)) {
+			row, isRow := v.(map[string]any)
+			if isRow && cacheKeyOf(row, "id") == id && cacheKeyOf(row, keyField) == symbol {
 				// remove from current position
 				c.Data = append(c.Data[:i], c.Data[i+1:]...)
 				// append to the end
@@ -404,7 +412,7 @@ func (c *ArrayCache) toArrayOwned() []any {
 }
 
 // GetLimit mirrors Cache.ts getLimit (symbol: Str, limit: Int): Int - an absent result is a nil pointer.
-func (c *ArrayCache) GetLimit(symbol any, limit any) *int64 {
+func (c *ArrayCache) GetLimit(symbol any, limit *int64) *int64 {
 	var out *int64
 	c.submit(func() {
 		out = c.getLimitOwned(symbol, limit)
@@ -413,31 +421,32 @@ func (c *ArrayCache) GetLimit(symbol any, limit any) *int64 {
 }
 
 // getLimitOwned answers one poll on the owner: it reads the count and flags the deferred reset.
-func (c *ArrayCache) getLimitOwned(symbol any, limit any) *int64 {
-	var newUpdatesValue any = nil
+func (c *ArrayCache) getLimitOwned(symbol any, limit *int64) *int64 {
+	var newUpdatesValue *int
 
-	// a typed nil pointer is not == nil, so both arguments must be normalized
-	// or an absent symbol/limit reads as present and truncates the result
+	// a typed nil pointer is not == nil, so symbol must be normalized
+	// or an absent symbol reads as present and truncates the result
 	symbol = derefScalar(symbol)
-	limit = derefScalar(limit)
 	if symbol == nil {
-		newUpdatesValue = c.allNewUpdates
+		allNewUpdates := c.allNewUpdates
+		newUpdatesValue = &allNewUpdates
 		c.clearAllUpdates = true
 	} else {
-		sym := ToString(symbol)
+		sym := fmt.Sprint(symbol)
 		if count, found := c.newUpdatesBySymbol[sym]; found {
-			newUpdatesValue = count
+			newUpdatesValue = &count
 		}
 		c.clearUpdatesBySymbol[sym] = true
 	}
 
 	if newUpdatesValue == nil {
-		return Int64PtrTyped(limit)
-	} else if limit != nil {
-		return Int64PtrTyped(MathMin(newUpdatesValue, limit))
-	} else {
-		return Int64PtrTyped(newUpdatesValue)
+		return limit
 	}
+	count := int64(*newUpdatesValue)
+	if limit != nil && *limit < count {
+		count = *limit
+	}
+	return &count
 }
 
 // removes all items with the given symbol from the cache
@@ -481,17 +490,8 @@ type ArrayCacheByTimestamp struct {
 }
 
 func NewArrayCacheByTimestamp(MaxSize any) *ArrayCacheByTimestamp {
-	size := 0
-	switch v := derefScalar(MaxSize).(type) {
-	case int:
-		size = v
-	case int64:
-		size = int(v)
-	case float64:
-		size = int(v)
-	}
 	return &ArrayCacheByTimestamp{
-		BaseCache:   NewBaseCache(size),
+		BaseCache:   NewBaseCache(parseCacheMaxSize(MaxSize)),
 		Hashmap:     make(map[int64]any),
 		sizeTracker: NewSet(),
 	}
@@ -540,7 +540,7 @@ func (c *ArrayCacheByTimestamp) appendOwned(item any) {
 		c.clearUpdates = false
 		c.sizeTracker = NewSet()
 	}
-	c.sizeTracker.Add(ToString(ts))
+	c.sizeTracker.Add(strconv.FormatInt(ts, 10))
 	c.newUpdates = c.sizeTracker.Size()
 }
 
@@ -615,7 +615,7 @@ func (c *ArrayCacheByTimestamp) ToArray() []any {
 
 // GetLimit for timestamp cache ignores symbol because entries are not
 // symbol-segmented.  It mirrors the same precedence order as ArrayCache.
-func (c *ArrayCacheByTimestamp) GetLimit(symbol any, limit any) *int64 {
+func (c *ArrayCacheByTimestamp) GetLimit(symbol any, limit *int64) *int64 {
 	var out *int64
 	c.submit(func() {
 		out = c.getLimitOwned(symbol, limit)
@@ -624,12 +624,13 @@ func (c *ArrayCacheByTimestamp) GetLimit(symbol any, limit any) *int64 {
 }
 
 // getLimitOwned answers the poll on the owner and flags the deferred reset.
-func (c *ArrayCacheByTimestamp) getLimitOwned(symbol any, limit any) *int64 {
+func (c *ArrayCacheByTimestamp) getLimitOwned(symbol any, limit *int64) *int64 {
 	c.clearUpdates = true
-	if derefScalar(limit) == nil {
-		return Int64PtrTyped(c.newUpdates)
+	count := int64(c.newUpdates)
+	if limit != nil && *limit < count {
+		count = *limit
 	}
-	return Int64PtrTyped(MathMin(c.newUpdates, limit))
+	return &count
 }
 
 // Remove removes all items with the given symbol from the timestamp cache
@@ -667,7 +668,7 @@ func NewArrayCacheBySymbolById(optionalArgs ...any) *ArrayCacheBySymbolById {
 }
 
 // GetLimit for nested caches delegates to the inner ArrayCache.
-func (c *ArrayCacheBySymbolById) GetLimit(symbol any, limit any) *int64 {
+func (c *ArrayCacheBySymbolById) GetLimit(symbol any, limit *int64) *int64 {
 	return c.ArrayCache.GetLimit(symbol, limit)
 }
 
@@ -687,7 +688,7 @@ func NewArrayCacheByOutcomeById(optionalArgs ...any) *ArrayCacheByOutcomeById {
 	return cache
 }
 
-func (c *ArrayCacheByOutcomeById) GetLimit(symbol any, limit any) *int64 {
+func (c *ArrayCacheByOutcomeById) GetLimit(symbol any, limit *int64) *int64 {
 	return c.ArrayCache.GetLimit(symbol, limit)
 }
 
@@ -779,7 +780,7 @@ func (c *ArrayCacheBySymbolBySide) appendBySideOwned(item any) {
 	c.trackAppendLocked(symbol, side)
 }
 
-func (c *ArrayCacheBySymbolBySide) GetLimit(symbol any, limit any) *int64 {
+func (c *ArrayCacheBySymbolBySide) GetLimit(symbol any, limit *int64) *int64 {
 	return c.ArrayCache.GetLimit(symbol, limit)
 }
 

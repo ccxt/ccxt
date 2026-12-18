@@ -5,10 +5,15 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 import assert from 'assert';
+import { SIGNIFICANT_DIGITS, TICK_SIZE } from '../../base/functions/number.js';
 async function testAfterConstruct(exchange, skippedProperties) {
     if (!('networks' in skippedProperties)) {
         testOptionsNetworks(exchange, skippedProperties);
     }
+    // inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+    // call in java that the test package cannot resolve
+    const allowedModes = [SIGNIFICANT_DIGITS, TICK_SIZE];
+    assert(exchange.inArray(exchange.precisionMode, allowedModes), 'exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE');
     return true;
 }
 function testOptionsNetworks(exchange, skippedProperties) {
@@ -31,12 +36,12 @@ function testOptionsNetworks(exchange, skippedProperties) {
         assert('networksById' in exchange.options, 'exchange.options["networksById"] is not set');
         assert(exchange.isDictionary(exchange.options['networksById']), 'exchange.options["networksById"] is not a dict');
         //
-        const networkCodes = Object.keys(exchange.options['networks']);
+        const networkCodes = Object.keys(networks);
         // 3) ensure that the same network-id is not assigned to multiple networkCodes
         const collectedNetworkIds = [];
         for (let i = 0; i < networkCodes.length; i++) {
             const networkCode = networkCodes[i];
-            const networkId = exchange.options['networks'][networkCode];
+            const networkId = networks[networkCode];
             if (!exchange.inArray(networkCode, allowedUnifiedAliases)) {
                 assert(!exchange.inArray(networkId, collectedNetworkIds), 'exchange.options["networks"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: "' + networkId + '"');
             }
@@ -52,17 +57,18 @@ function testOptionsNetworks(exchange, skippedProperties) {
         // 5) test networkCodeToId & networkIdToCode
         for (let i = 0; i < networkCodes.length; i++) {
             const networkCode = networkCodes[i];
-            const networkId = exchange.options['networks'][networkCode];
+            const networkId = networks[networkCode];
             // check networkCodeToId
             const networkIdConverted = exchange.networkCodeToId(networkCode);
             assert(networkId === networkIdConverted, 'exchange.networkCodeToId ("' + networkCode + '")="' + networkIdConverted + '" does not match exchange.options["networks"]["' + networkCode + '"]="' + networkId + '"');
             // ensure it exists in networksById
-            assert(networkId in exchange.options['networksById'], 'exchange.options["networksById"] does not contain networkId "' + networkId + '"');
+            const networksById = exchange.safeDict(exchange.options, 'networksById', {});
+            assert(networkId in networksById, 'exchange.options["networksById"] does not contain networkId "' + networkId + '"');
             // ensure networkCode matches for networksById (however, it only works if one mapping is set)
             if (!exchange.inArray(networkCode, allowedUnifiedAliases)) {
-                assert(exchange.options['networksById'][networkId] === networkCode, 'exchange.options["networksById"]["' + networkId + '"] value is not expected "' + networkCode + '", but: "' + exchange.options['networksById'][networkId] + '"');
+                assert(networksById[networkId] === networkCode, 'exchange.options["networksById"]["' + networkId + '"] value is not expected "' + networkCode + '", but: "' + networksById[networkId] + '"');
                 // check networkIdToCode conversion back
-                const networkCodeConverted = exchange.networkIdToCode(networkId);
+                const networkCodeConverted = exchange.networkIdToCode(networkIdConverted);
                 assert(networkCode === networkCodeConverted, 'exchange.networkIdToCode ("' + networkId + '")="' + networkCodeConverted + '" does not match key "' + networkCode + '" of exchange.options["networks"]');
             }
         }

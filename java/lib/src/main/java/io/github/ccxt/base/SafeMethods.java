@@ -28,19 +28,6 @@ public final class SafeMethods {
 
     // ----------------------------
 
-    public static Object toStringOrNull(Object v) {
-        return (v == null) ? null : String.valueOf(v);
-    }
-
-    public static Object SafeNumberN(Object obj, Object keys, Object... defaultValue) {
-        return SafeFloatN(obj, keys, defaultValue);
-    }
-    public static Object safeNumberN(Object obj, Object keys, Object... defaultValue) {
-        return SafeNumberN(obj, keys, defaultValue);
-    }
-
-    // ----------------------------
-
     public static Long safeTimestampN(Object obj, List<Object> keys, Object... defaultValue2) {
         Object defaultValue = opt(defaultValue2);
         Object result = SafeValueN(obj, keys);
@@ -81,10 +68,6 @@ public final class SafeMethods {
         return SafeIntegerN(obj, Arrays.asList(key1, key2), defaultValue);
     }
 
-    public static Object safeIntegerN(Object obj, List<Object> keys, Object... defaultValue) {
-        return SafeIntegerN(obj, keys, defaultValue);
-    }
-
     public static Long SafeIntegerN(Object obj, Object keys, Object... defaultValue2) {
         Object defaultValue = opt(defaultValue2);
         Object result = SafeValueN(obj, keys, defaultValue);
@@ -119,10 +102,6 @@ public final class SafeMethods {
         return (res == null) ? null : res;
     }
 
-    public static Double safeFloat(Object obj, Object key, Object... defaultValue) {
-        return SafeFloat(obj, key, defaultValue);
-    }
-
     public static Double safeFloat2(Object obj, Object key1, Object key2, Object... defaultValue) {
         return SafeFloatN(obj, Arrays.asList(key1, key2), defaultValue);
     }
@@ -131,7 +110,7 @@ public final class SafeMethods {
         return SafeFloatN(obj, (List<Object>) keys, defaultValue);
     }
 
-    public static Double SafeFloatN(Object obj, Object keys, Object... defaultValue2) {
+    private static Double SafeFloatN(Object obj, Object keys, Object... defaultValue2) {
         Object defaultValue = opt(defaultValue2);
         Double convertedDefault = (defaultValue == null) ? null : toDoubleQuiet(defaultValue);
         Object result = SafeValueN(obj, keys, defaultValue);
@@ -160,9 +139,9 @@ public final class SafeMethods {
     //   prop2 / getValueFromKeysInArray  same skip rule for every extra key
     //
     // JS cannot tell `1` and `1.0` apart, so `String (1.0)` is "1". The Java JSON
-    // parser yields a Double for "1.0"; NumberHelpers.NumberToString collapses
-    // integral doubles the same way (PHP/C#/Go do too; python str (1.0) is "1.0" —
-    // we follow TS). Non-finite numbers are not coercible, per Number.isFinite.
+    // parser yields a Double for "1.0"; integral doubles collapse via Long.toString
+    // and non-integral doubles via BigDecimal.toPlainString (matching TS; python str
+    // (1.0) is "1.0"). Non-finite numbers are not coercible, per Number.isFinite.
 
     /** TS `String (x)` when the value is string-coercible, otherwise null (caller applies the default). */
     private static String stringValueOrNull(Object value) {
@@ -180,9 +159,8 @@ public final class SafeMethods {
 
     /** TS `String (x)` for numbers: integral doubles lose the fraction ("1.0" -> "1"). */
     private static String numberValueOrNull(Number number) {
-        if (number instanceof Double d) {
-            if (d.isNaN() || d.isInfinite()) return null;
-            return NumberHelpers.NumberToString(d);
+        if (number instanceof Integer || number instanceof Long || number instanceof Short || number instanceof Byte || number instanceof java.math.BigInteger) {
+            return number.toString();
         }
         if (number instanceof Float f) {
             if (f.isNaN() || f.isInfinite()) return null;
@@ -193,10 +171,13 @@ public final class SafeMethods {
         if (number instanceof java.math.BigDecimal bd) {
             return bd.toPlainString();
         }
-        if (number instanceof java.math.BigInteger) {
-            return number.toString();
+        double d = number.doubleValue();
+        if (Double.isNaN(d) || Double.isInfinite(d)) return null;
+        long asLong = (long) d;
+        if ((double) asLong == d && asLong < 9007199254740992L && asLong > -9007199254740992L) {
+            return Long.toString(asLong);
         }
-        return NumberHelpers.NumberToString(number);
+        return java.math.BigDecimal.valueOf(d).stripTrailingZeros().toPlainString();
     }
 
     /** TS `$default`: a String default is returned verbatim, other types are not representable. */
@@ -229,7 +210,7 @@ public final class SafeMethods {
         return SafeStringTyped(obj, key, defaultValue);
     }
 
-    public static String safeString(Object obj, Object key, Object... defaultValue) {
+    static String safeString(Object obj, Object key, Object... defaultValue) {
         return SafeStringTyped(obj, key, defaultValue);
     }
 
@@ -242,17 +223,13 @@ public final class SafeMethods {
         return coerceOrDefault(second, defaultValue);
     }
 
-    public static String safeStringN(Object obj, Object keys, Object... defaultValue) {
-        return SafeStringN(obj, (List<Object>) keys, defaultValue);
+    static String safeStringN(Object obj, Object keys, Object... defaultValue) {
+        return SafeStringN(obj, keys, defaultValue);
     }
 
     public static String SafeStringN(Object obj, Object keys, Object... defaultValue) {
-        return SafeStringN(obj, (List<Object>) keys, defaultValue);
-    }
-
-    public static String SafeStringN(Object obj, List<Object> keys, Object... defaultValue2) {
         Object result = SafeValueN(obj, keys);
-        return coerceOrDefault(result, defaultValue2);
+        return coerceOrDefault(result, defaultValue);
     }
 
     // ----------------------------
@@ -261,16 +238,8 @@ public final class SafeMethods {
         return SafeValueN(obj, Arrays.asList(key1), defaultValue);
     }
 
-    public static Object safeValue(Object obj, Object key1, Object... defaultValue) {
-        return SafeValueN(obj, Arrays.asList(key1), defaultValue);
-    }
-
     public static Object safeValue2(Object obj, Object key1, Object key2, Object... defaultValue) {
         return SafeValueN(obj, Arrays.asList(key1, key2), defaultValue);
-    }
-
-    public static Object safeValueN(Object obj, Object keys2, Object... defaultValue) {
-        return SafeValueN(obj, keys2, defaultValue);
     }
 
     public static Object SafeValueN(Object obj, Object keys2, Object... defaultValues) {
@@ -463,21 +432,5 @@ public final class SafeMethods {
         } catch (Exception ignored) {
         }
         return (parsedValue == null) ? convertedDefault : parsedValue;
-    }
-
-    // ----------------------------
-
-    public static Boolean SafeBool(Object obj, Object key1, Boolean defaultValue) {
-        Object value = SafeValue(obj, key1);
-        if (value instanceof Boolean b) return b;
-        return defaultValue;
-    }
-
-    // vararg overload (optional default)
-    public static Boolean SafeBool(Object obj, Object key1, Object... defaultValue) {
-        Boolean def = (Boolean) opt(defaultValue);
-        Object value = SafeValue(obj, key1);
-        if (value instanceof Boolean b) return b;
-        return def;
     }
 }

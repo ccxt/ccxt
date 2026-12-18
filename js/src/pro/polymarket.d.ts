@@ -1,9 +1,9 @@
 import polymarketRest from '../polymarket.js';
 import Client from '../base/ws/Client.js';
-import type { Int, Str, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances } from '../base/types.js';
+import type { Int, Str, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances, int } from '../base/types.js';
 export default class polymarket extends polymarketRest {
     describe(): Dict;
-    requestId(): number;
+    requestId(): int;
     /**
      * @method
      * @ignore
@@ -17,7 +17,7 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw request frame to send
      */
-    sendSubscription(action: string, channels: string[], messageHashes: string[], subMessageHashes: string[], context?: Dict, params?: Dict, checkHashes?: Strings): Dict;
+    sendSubscription(action: string, channels: string[], messageHashes: string[], subMessageHashes: string[], context?: Dict, params?: Dict, checkHashes?: string[]): Dict;
     /**
      * @method
      * @name polymarket#watchOrderBook
@@ -38,7 +38,7 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     handleOrderBook(client: Client, message: Dict): void;
     /**
      * @method
@@ -59,7 +59,7 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name polymarket#watchTickers
@@ -103,7 +103,7 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -129,7 +129,7 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
     /**
      * @method
@@ -139,7 +139,7 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} resolves once the connection is authenticated
      */
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name polymarket#watchOrders
@@ -192,13 +192,7 @@ export default class polymarket extends polymarketRest {
     setBalanceCache(client: Client): void;
     loadBalanceSnapshot(client: Client, messageHash: string): Promise<void>;
     handlePortfolio(client: Client, message: Dict): void;
-    handleAck(client: Client, message: any): void;
+    handleAck(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
-    ping(client: Client): {
-        id: number;
-        req: string;
-        op: {
-            type: string;
-        };
-    };
+    ping(client: Client): Dict;
 }

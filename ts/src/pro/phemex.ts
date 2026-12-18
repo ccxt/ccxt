@@ -5,10 +5,11 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import phemexRest from '../phemex.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Strings, Tickers, Num, Market, List } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, Strings, Tickers, Num, Market, List, int } from '../base/types.js';
 import { AuthenticationError, ExchangeError } from '../base/errors.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -51,41 +52,22 @@ export default class phemex extends phemexRest {
         });
     }
 
-    override fromEn (en: any, scale: any): Str {
+    override fromEn (en: Str, scale: Int): Str {
         if (en === undefined) {
             return undefined;
         }
         const precise = new Precise (en);
-        precise.decimals = this.sum (precise.decimals, scale);
+        precise.decimals = this.sum (precise.decimals, this.safeInteger ([ scale ], 0, 0));
         precise.reduce ();
         return precise.toString ();
     }
 
-    override fromEp (ep: any, market: Market = undefined): Str {
-        if ((ep === undefined) || (market === undefined)) {
-            return ep;
-        }
-        return this.fromEn (ep, this.safeInteger (market, 'priceScale'));
-    }
-
-    override fromEv (ev: any, market: Market = undefined): Str {
-        if ((ev === undefined) || (market === undefined)) {
-            return ev;
-        }
-        return this.fromEn (ev, this.safeInteger (market, 'valueScale'));
-    }
-
-    override fromEr (er: any, market: Market = undefined): Str {
-        if ((er === undefined) || (market === undefined)) {
-            return er;
-        }
-        return this.fromEn (er, this.safeInteger (market, 'ratioScale'));
-    }
-
-    requestId (): number {
+    requestId (): int {
         this.lockId ();
-        const requestId = this.sum (this.safeInteger (this.options, 'requestId', 0), 1);
-        this.options['requestId'] = requestId;
+        const options: Dict = this.options;
+        const requestId = this.sum (this.safeInteger (options, 'requestId', 0), 1);
+        options['requestId'] = requestId;
+        this.options = options;
         this.unlockId ();
         return requestId;
     }
@@ -110,7 +92,7 @@ export default class phemex extends phemexRest {
         const marketId = this.safeString (ticker, 'symbol');
         const marketResolved = this.safeMarket (marketId, market);
         const marketValue: Market = marketResolved;
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeIntegerProduct (ticker, 'timestamp', 0.000001);
         const lastString = this.fromEp (this.safeString (ticker, 'close'), marketValue);
         const last = this.parseNumber (lastString);
@@ -152,7 +134,7 @@ export default class phemex extends phemexRest {
         });
     }
 
-    parsePerpetualTicker (ticker: any[], market: Market = undefined): Ticker {
+    parsePerpetualTicker (ticker: List, market: Market = undefined): Ticker {
         //
         //    [
         //        "STXUSDT",
@@ -172,7 +154,7 @@ export default class phemex extends phemexRest {
         const marketId = this.safeString (ticker, 0);
         const marketResolved = this.safeMarket (marketId, market);
         const marketValue: Market = marketResolved;
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const lastString = this.fromEp (this.safeString (ticker, 4), marketValue);
         const last = this.parseNumber (lastString);
         const quoteVolume = this.parseNumber (this.fromEv (this.safeString (ticker, 6), marketValue));
@@ -211,7 +193,7 @@ export default class phemex extends phemexRest {
         });
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "spot_market24h": {
@@ -287,7 +269,7 @@ export default class phemex extends phemexRest {
         //        "type": "snapshot",
         //    }
         //
-        const tickers: List = [];
+        const tickers: Ticker[] = [];
         if ('market24h' in message) {
             const ticker = this.safeDict (message, 'market24h', {});
             tickers.push (this.parseSwapTicker (ticker));
@@ -297,17 +279,17 @@ export default class phemex extends phemexRest {
         } else if ('data' in message) {
             const data = this.safeList (message, 'data', []);
             for (let i = 0; i < data.length; i++) {
-                tickers.push (this.parsePerpetualTicker (data[i]));
+                tickers.push (this.parsePerpetualTicker (this.safeList (data, i, [])));
             }
         }
+        const tickersBySymbol: Dictionary<Ticker> = this.tickers;
         for (let i = 0; i < tickers.length; i++) {
-            const ticker = tickers[i];
-            const symbol = this.safeString (ticker, 'symbol', '');
+            const symbol = this.safeString (tickers[i], 'symbol', '');
             const messageHash = 'ticker:' + symbol;
             const timestamp = this.safeIntegerProduct (message, 'timestamp', 0.000001);
-            ticker['timestamp'] = timestamp;
-            ticker['datetime'] = this.iso8601 (timestamp);
-            this.tickers[symbol] = ticker;
+            const ticker = this.extend (tickers[i], { 'timestamp': timestamp, 'datetime': this.iso8601 (timestamp) }) as Ticker;
+            tickersBySymbol[symbol] = ticker;
+            this.tickers = tickersBySymbol;
             client.resolve (ticker, messageHash);
         }
     }
@@ -330,13 +312,13 @@ export default class phemex extends phemexRest {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('watchBalance', undefined, params);
         const usePerpetualApi = this.safeString (paramsMarketType, 'settle') === 'USDT';
         let messageHash = 'perpetual:balance';
-        if (!usePerpetualApi) {
+        if (!usePerpetualApi && (type !== undefined)) {
             messageHash = type + ':balance';
         }
-        return await this.subscribePrivate (type, messageHash, paramsMarketType);
+        return await this.subscribePrivate (type, messageHash, paramsMarketType) as Balances;
     }
 
-    handleBalance (type: string, client: Client, message: any[]) {
+    handleBalance (client: Client, message: List, type: string): void {
         // spot
         //    [
         //       {
@@ -379,16 +361,19 @@ export default class phemex extends phemexRest {
         //        }
         //    ]
         //
-        this.balance['info'] = message;
-        for (let i = 0; i < message.length; i++) {
+        const balanceState: Dict = this.balance;
+        balanceState['info'] = message;
+        const messageLength = message.length;
+        for (let i = 0; i < messageLength; i++) {
             const balance = this.safeDict (message, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
             const currency = this.safeDict (this.currencies, code, {});
             const scale = this.safeInteger (currency, 'valueScale', 8);
-            const account = this.account ();
-            let used = this.safeString (balance, 'totalUsedBalanceRv');
-            if (used === undefined) {
+            const account: Dict = this.account ();
+            const usedRv = this.safeString (balance, 'totalUsedBalanceRv');
+            let used: Str = usedRv;
+            if (usedRv === undefined) {
                 let usedEv = this.safeString (balance, 'totalUsedBalanceEv');
                 if (usedEv === undefined) {
                     const lockedTradingBalanceEv = this.safeString (balance, 'lockedTradingBalanceEv');
@@ -397,23 +382,28 @@ export default class phemex extends phemexRest {
                 }
                 used = this.fromEn (usedEv, scale);
             }
-            let total = this.safeString (balance, 'accountBalanceRv');
-            if (total === undefined) {
+            const totalRv = this.safeString (balance, 'accountBalanceRv');
+            let total: Str = totalRv;
+            if (totalRv === undefined) {
                 const totalEv = this.safeString2 (balance, 'accountBalanceEv', 'balanceEv');
                 total = this.fromEn (totalEv, scale);
             }
             account['used'] = used;
             account['total'] = total;
             if (code !== undefined) {
-                this.balance[code] = account;
+                balanceState[code] = account;
             }
-            this.balance = this.safeBalance (this.balance);
+        }
+        if (messageLength > 0) {
+            this.balance = this.safeBalance (balanceState);
+        } else {
+            this.balance = balanceState;
         }
         const messageHash = type + ':balance';
         client.resolve (this.balance, messageHash);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "sequence": 1795484727,
@@ -443,13 +433,18 @@ export default class phemex extends phemexRest {
         const name = 'trade';
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const messageHash = name + ':' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored: ArrayCache | undefined = undefined;
+        if (symbol in tradesBySymbol) {
+            stored = tradesBySymbol[symbol];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            tradesBySymbol[symbol] = stored;
+            this.trades = tradesBySymbol;
         }
         const trades = this.safeList2 (message, 'trades', 'trades_p', []);
         const parsed = this.parseTrades (trades, market);
@@ -459,7 +454,7 @@ export default class phemex extends phemexRest {
         client.resolve (stored, messageHash);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "kline": [
@@ -493,7 +488,7 @@ export default class phemex extends phemexRest {
         //
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const candles = this.safeList2 (message, 'kline', 'kline_p', []);
         const first = this.safeList (candles, 0, []);
         const interval = this.safeString (first, 1);
@@ -501,16 +496,21 @@ export default class phemex extends phemexRest {
         if (timeframe !== undefined) {
             const messageHash = 'kline:' + timeframe + ':' + symbol;
             const ohlcvs = this.parseOHLCVs (candles, market);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+            const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
+            const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
+            let stored: ArrayCacheByTimestamp | undefined = undefined;
+            if (timeframe in symbolOhlcvs) {
+                stored = symbolOhlcvs[timeframe];
+            }
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                 stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                symbolOhlcvs[timeframe] = stored;
             }
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
             for (let i = 0; i < ohlcvs.length; i++) {
-                const candle = ohlcvs[i];
-                stored.append (candle);
+                stored.append (ohlcvs[i]);
             }
             client.resolve (stored, messageHash);
         }
@@ -539,7 +539,7 @@ export default class phemex extends phemexRest {
         if (isSwap === true) {
             name = settleIsUSDT ? 'perp_market24h_pack_p' : 'market24h';
         }
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const subscriptionHash = name + '.subscribe';
         const messageHash = 'ticker:' + symbolValue;
@@ -577,7 +577,7 @@ export default class phemex extends phemexRest {
         if (isSwap === true) {
             name = settleIsUSDT ? 'perp_market24h_pack_p' : 'market24h';
         }
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const subscriptionHash = name + '.subscribe';
         const messageHashes: List = [];
@@ -621,7 +621,8 @@ export default class phemex extends phemexRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const url = this.urls['api']['ws'];
+        const marketId: string = this.safeString (market, 'id', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
         const settleIsUSDT = market['settle'] === 'USDT';
@@ -636,7 +637,7 @@ export default class phemex extends phemexRest {
             'method': method,
             'id': requestId,
             'params': [
-                market['id'],
+                marketId,
             ],
         };
         const request = this.deepExtend (subscribe, params);
@@ -667,7 +668,8 @@ export default class phemex extends phemexRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const url = this.urls['api']['ws'];
+        const marketId: string = this.safeString (market, 'id', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
         const settleIsUSDT = market['settle'] === 'USDT';
@@ -682,7 +684,7 @@ export default class phemex extends phemexRest {
             'method': method,
             'id': requestId,
             'params': [
-                market['id'],
+                marketId,
             ],
         };
         const request = this.deepExtend (subscribe, params);
@@ -710,7 +712,8 @@ export default class phemex extends phemexRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const url = this.urls['api']['ws'];
+        const marketId: string = this.safeString (market, 'id', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
         const settleIsUSDT = market['settle'] === 'USDT';
@@ -725,7 +728,7 @@ export default class phemex extends phemexRest {
             'method': method,
             'id': requestId,
             'params': [
-                market['id'],
+                marketId,
                 this.safeInteger (this.timeframes, timeframe),
             ],
         };
@@ -738,8 +741,8 @@ export default class phemex extends phemexRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    async unSubscribePublic (method: string, subMessageHash: string, marketParams: List, subscription: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws'];
+    async unSubscribePublic (method: string, subMessageHash: string, marketParams: List, subscription: Dict, params: Dict = {}): Promise<unknown> {
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const messageHash = 'unsubscribe:' + subMessageHash;
         const request: Dict = {
@@ -767,11 +770,13 @@ export default class phemex extends phemexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const isUsdtSwap = (market['swap'] === true) && (market['settle'] === 'USDT');
+        const marketId: string = this.safeString (market, 'id', '');
+        const isSwap = market['swap'];
+        const isUsdtSwap = (isSwap === true) && (market['settle'] === 'USDT');
         let name: Str = 'trade';
         if (isUsdtSwap) {
             name = 'trade_p';
@@ -780,7 +785,7 @@ export default class phemex extends phemexRest {
             'topic': 'trades',
             'symbols': [ symbolValue ],
         };
-        return await this.unSubscribePublic (name + '.unsubscribe', 'trade:' + symbolValue, [ market['id'] ], subscription, params);
+        return await this.unSubscribePublic (name + '.unsubscribe', 'trade:' + symbolValue, [ marketId ], subscription, params);
     }
 
     /**
@@ -795,11 +800,13 @@ export default class phemex extends phemexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const isUsdtSwap = (market['swap'] === true) && (market['settle'] === 'USDT');
+        const marketId: string = this.safeString (market, 'id', '');
+        const isSwap = market['swap'];
+        const isUsdtSwap = (isSwap === true) && (market['settle'] === 'USDT');
         let name: Str = 'kline';
         if (isUsdtSwap) {
             name = 'kline_p';
@@ -809,11 +816,11 @@ export default class phemex extends phemexRest {
             'symbolsAndTimeframes': [ [ symbolValue, timeframe ] ],
         };
         // phemex drops only the given interval when it is sent along with the symbol
-        const marketParams: List = [ market['id'], this.safeInteger (this.timeframes, timeframe) ];
+        const marketParams: List = [ marketId, this.safeInteger (this.timeframes, timeframe) ];
         return await this.unSubscribePublic (name + '.unsubscribe', 'kline:' + timeframe + ':' + symbolValue, marketParams, subscription, params);
     }
 
-    handleUnSubscription (client: Client, message: Dict) {
+    handleUnSubscription (client: Client, message: Dict): void {
         //
         // phemex answers subscribe and unsubscribe requests alike, so the answer is matched to a pending unsubscribe by id
         //
@@ -821,10 +828,11 @@ export default class phemex extends phemexRest {
         //     { "error": { "code": 6001, "message": "invalid argument" }, "id": 2, "result": null }
         //
         const id = this.safeString (message, 'id');
-        const subscriptionHashes = Object.keys (client.subscriptions);
+        const subscriptions: Dict = client.subscriptions;
+        const subscriptionHashes = Object.keys (subscriptions);
         for (let i = 0; i < subscriptionHashes.length; i++) {
             const subscriptionHash = subscriptionHashes[i];
-            const subscription = client.subscriptions[subscriptionHash];
+            const subscription = this.safeDict (subscriptions, subscriptionHash);
             const isUnSubscription = this.safeBool (subscription, 'unsubscribe', false);
             const subscriptionId = this.safeString (subscription, 'id');
             if (isUnSubscription && (subscriptionId !== undefined) && (subscriptionId === id)) {
@@ -833,7 +841,7 @@ export default class phemex extends phemexRest {
                 const error = this.safeDict (message, 'error');
                 if (error !== undefined) {
                     // the stream stays subscribed, so drop only the pending unsubscribe
-                    delete client.subscriptions[subscriptionHash];
+                    client.subscriptions = this.omit (subscriptions, subscriptionHash);
                     client.reject (new ExchangeError (this.id + ' ' + this.json (error)), subscriptionHash);
                     return;
                 }
@@ -844,18 +852,18 @@ export default class phemex extends phemexRest {
         }
     }
 
-    customHandleDelta (bookside: any, delta: any[], market: Market = undefined) {
+    customHandleDelta (bookside: OrderBookSide, delta: List, market: Market = undefined): void {
         const bidAsk = this.customParseBidAsk (delta, 0, 1, market);
         bookside.storeArray (bidAsk);
     }
 
-    customHandleDeltas (bookside: any, deltas: any[], market: Market = undefined) {
+    customHandleDeltas (bookside: OrderBookSide, deltas: List, market: Market = undefined): void {
         for (let i = 0; i < deltas.length; i++) {
-            this.customHandleDelta (bookside, deltas[i], market);
+            this.customHandleDelta (bookside, this.safeList (deltas, i, []), market);
         }
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "book": {
@@ -901,7 +909,7 @@ export default class phemex extends phemexRest {
         //
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const type = this.safeString (message, 'type');
         const depth = this.safeInteger (message, 'depth');
         const name = 'orderbook';
@@ -910,29 +918,34 @@ export default class phemex extends phemexRest {
         const timestamp = this.safeIntegerProduct (message, 'timestamp', 0.000001);
         if (type === 'snapshot') {
             const book = this.safeDict2 (message, 'book', 'orderbook_p', {});
-            const snapshot = this.customParseOrderBook (book, symbol, timestamp, 'bids', 'asks', 0, 1, market);
-            snapshot['nonce'] = nonce;
+            const parsedSnapshot = this.customParseOrderBook (book, symbol, timestamp, 'bids', 'asks', 0, 1, market);
+            const snapshot: Dict = this.extend (parsedSnapshot, { 'nonce': nonce });
             // reset the existing orderbook instead of replacing it: a consumer
             // holds a reference to the old object and would never see updates
             // after a re-subscription snapshot
-            if (!(symbol in this.orderbooks)) {
-                this.orderbooks[symbol] = this.orderBook ({}, depth);
+            const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+            if (!(symbol in orderbooks)) {
+                orderbooks[symbol] = this.orderBook ({}, depth);
+                this.orderbooks = orderbooks;
             }
-            const orderbook = this.orderbooks[symbol];
+            const orderbook = orderbooks[symbol];
             orderbook.reset (snapshot);
             client.resolve (orderbook, messageHash);
         } else {
-            if (symbol in this.orderbooks) {
-                const orderbook = this.orderbooks[symbol];
+            const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+            if (symbol in orderbooks) {
+                const orderbook = orderbooks[symbol];
+                const orderbookDict: Dict = orderbook;
                 const changes = this.safeDict2 (message, 'book', 'orderbook_p', {});
                 const asks = this.safeList (changes, 'asks', []);
                 const bids = this.safeList (changes, 'bids', []);
-                this.customHandleDeltas (orderbook['asks'], asks, market);
-                this.customHandleDeltas (orderbook['bids'], bids, market);
-                orderbook['nonce'] = nonce;
-                orderbook['timestamp'] = timestamp;
-                orderbook['datetime'] = this.iso8601 (timestamp);
-                this.orderbooks[symbol] = orderbook;
+                this.customHandleDeltas (orderbookDict['asks'], asks, market);
+                this.customHandleDeltas (orderbookDict['bids'], bids, market);
+                orderbookDict['nonce'] = nonce;
+                orderbookDict['timestamp'] = timestamp;
+                orderbookDict['datetime'] = this.iso8601 (timestamp);
+                orderbooks[symbol] = orderbook;
+                this.orderbooks = orderbooks;
                 client.resolve (orderbook, messageHash);
             }
         }
@@ -957,7 +970,7 @@ export default class phemex extends phemexRest {
         const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            messageHash = 'trades:' + this.safeString (market, 'symbol', '');
+            messageHash = 'trades:' + market['symbol'];
         }
         const isUsdtMarket = (market !== undefined) && (market['settle'] === 'USDT');
         let settleRequest: Dict = {};
@@ -969,11 +982,11 @@ export default class phemex extends phemexRest {
             const settle = this.safeString (paramsType, 'settle');
             if (settle === 'USDT') {
                 messageHash = 'trades:perpetual';
-            } else {
+            } else if (type !== undefined) {
                 messageHash = 'trades:' + type;
             }
         }
-        const trades = await this.subscribePrivate (type, messageHash, paramsType);
+        const trades = await this.subscribePrivate (type, messageHash, paramsType) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -981,7 +994,7 @@ export default class phemex extends phemexRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrades (client: Client, message: any[]) {
+    handleMyTrades (client: Client, message: List): void {
         //
         // swap
         //    [
@@ -1088,7 +1101,7 @@ export default class phemex extends phemexRest {
         const marketIds: Dict = {};
         let type: Str = undefined;
         for (let i = 0; i < tradesLength; i++) {
-            const rawTrade = message[i];
+            const rawTrade = this.safeDict (message, i, {});
             const marketId = this.safeString (rawTrade, 'symbol');
             const market = this.safeMarket (marketId);
             const parsed = this.parseTrade (rawTrade);
@@ -1096,7 +1109,11 @@ export default class phemex extends phemexRest {
             const symbol = parsed['symbol'];
             if (type === undefined) {
                 const marketSettle = this.safeString (market, 'settle');
-                type = (marketSettle === 'USDT') ? 'perpetual' : market['type'];
+                if (marketSettle === 'USDT') {
+                    type = 'perpetual';
+                } else {
+                    type = this.safeString (market, 'type');
+                }
             }
             if (symbol !== undefined) {
                 marketIds[symbol] = true;
@@ -1109,8 +1126,10 @@ export default class phemex extends phemexRest {
             client.resolve (cachedTrades, hash);
         }
         // generic subscription
-        const messageHash = channel + ':' + type;
-        client.resolve (cachedTrades, messageHash);
+        if (type !== undefined) {
+            const messageHash = channel + ':' + type;
+            client.resolve (cachedTrades, messageHash);
+        }
     }
 
     /**
@@ -1132,7 +1151,7 @@ export default class phemex extends phemexRest {
         const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            messageHash = 'orders:' + this.safeString (market, 'symbol', '');
+            messageHash = 'orders:' + market['symbol'];
         }
         const isUsdtMarket = (market !== undefined) && (market['settle'] === 'USDT');
         let settleRequest: Dict = {};
@@ -1144,11 +1163,11 @@ export default class phemex extends phemexRest {
         if (symbol === undefined) {
             if (isUSDTSettled) {
                 messageHash = 'orders:perpetual';
-            } else {
+            } else if (type !== undefined) {
                 messageHash = 'orders:' + type;
             }
         }
-        const orders = await this.subscribePrivate (type, messageHash, paramsType);
+        const orders = await this.subscribePrivate (type, messageHash, paramsType) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1156,7 +1175,7 @@ export default class phemex extends phemexRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: any) {
+    handleOrders (client: Client, message: Dict): void {
         // spot update
         // {
         //        "closed":[
@@ -1315,29 +1334,31 @@ export default class phemex extends phemexRest {
         //        ...
         //    ]
         //
+        // spot and swap send 'orders' / 'orders_p' as a dict, perpetual sends 'orders_p' as a list
         let trades: List = [];
         const parsedOrders: Dict[] = [];
-        if (('closed' in message) || ('fills' in message) || ('open' in message)) {
-            const closed = this.safeList (message, 'closed', []);
-            const open = this.safeList (message, 'open', []);
-            const orders = this.arrayConcat (open, closed);
+        const ordersDict: Dict = this.safeDict2 (message, 'orders', 'orders_p', {});
+        if (('closed' in ordersDict) || ('fills' in ordersDict) || ('open' in ordersDict)) {
+            const closed = this.safeList (ordersDict, 'closed', []);
+            const open = this.safeList (ordersDict, 'open', []);
+            const orders: Dict[] = this.arrayConcat (open, closed);
             const ordersLength = orders.length;
             if (ordersLength === 0) {
                 return;
             }
-            trades = this.safeList (message, 'fills', []);
+            trades = this.safeList (ordersDict, 'fills', []);
             for (let i = 0; i < orders.length; i++) {
-                const rawOrder = orders[i];
-                const parsedOrder = this.parseOrder (rawOrder);
+                const parsedOrder = this.parseOrder (this.safeDict (orders, i, {}));
                 parsedOrders.push (parsedOrder);
             }
         } else {
-            const messageLength = message.length;
-            if (messageLength === 0) {
+            const updates = this.safeList (message, 'orders_p', []);
+            const updatesLength = updates.length;
+            if (updatesLength === 0) {
                 return;
             }
-            for (let i = 0; i < messageLength; i++) {
-                const update = message[i];
+            for (let i = 0; i < updatesLength; i++) {
+                const update = updates[i];
                 const action = this.safeString (update, 'action');
                 if ((action !== undefined) && (action !== 'Cancel')) {
                     // order + trade info together
@@ -1358,11 +1379,15 @@ export default class phemex extends phemexRest {
         for (let i = 0; i < parsedOrders.length; i++) {
             const parsed = parsedOrders[i];
             stored.append (parsed);
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString (parsed, 'symbol', '');
             const market = this.market (symbol);
             if (type === undefined) {
                 const isUsdt = market['settle'] === 'USDT';
-                type = isUsdt ? 'perpetual' : market['type'];
+                if (isUsdt) {
+                    type = 'perpetual';
+                } else {
+                    type = market['type'];
+                }
             }
             marketIds[symbol] = true;
         }
@@ -1372,8 +1397,10 @@ export default class phemex extends phemexRest {
             client.resolve (this.orders, currentMessageHash);
         }
         // resolve generic subscription (spot or swap)
-        const messageHash = 'orders:' + type;
-        client.resolve (this.orders, messageHash);
+        if (type !== undefined) {
+            const messageHash = 'orders:' + type;
+            client.resolve (this.orders, messageHash);
+        }
     }
 
     parseWSSwapOrder (order: Dict, market: Market = undefined): Order {
@@ -1500,14 +1527,14 @@ export default class phemex extends phemexRest {
         //    }
         //
         const id = this.safeString (order, 'orderID');
-        let clientOrderId = this.safeString (order, 'clOrdID');
+        let clientOrderId: Str = this.safeString (order, 'clOrdID');
         if ((clientOrderId !== undefined) && (clientOrderId.length < 1)) {
             clientOrderId = undefined;
         }
         const marketId = this.safeString (order, 'symbol');
         const marketResolved = this.safeMarket (marketId, market);
         const marketValue: Market = marketResolved;
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const status = this.parseOrderStatus (this.safeString (order, 'ordStatus'));
         const side = this.safeStringLower (order, 'side');
         const type = this.parseOrderType (this.safeString (order, 'ordType'));
@@ -1550,7 +1577,7 @@ export default class phemex extends phemexRest {
         }, marketValue);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         // private spot update
         // {
         //     "orders": { closed: [ ], fills: [ ], open: [] },
@@ -1647,11 +1674,12 @@ export default class phemex extends phemexRest {
         //     ]
         // }
         const id = this.safeString (message, 'id', '');
-        if (id in client.subscriptions) {
-            const method = this.safeValue (client.subscriptions, id);
-            delete client.subscriptions[id];
+        const subscriptions: Dict = client.subscriptions;
+        if (id in subscriptions) {
+            const method = this.safeBool (subscriptions, id);
+            client.subscriptions = this.omit (subscriptions, id);
             if (method !== true) {
-                method.call (this, client, message);
+                this.handleAuthenticate (client, message);
                 return;
             }
         }
@@ -1674,11 +1702,10 @@ export default class phemex extends phemexRest {
             return;
         }
         if (('orders' in message) || ('orders_p' in message)) {
-            const orders = this.safeDict2 (message, 'orders', 'orders_p', {});
-            this.handleOrders (client, orders);
+            this.handleOrders (client, message);
         }
         if (('accounts' in message) || ('accounts_p' in message) || ('wallets' in message)) {
-            let type: Str = 'spot';
+            let type: string = 'spot';
             if ('accounts' in message) {
                 type = 'swap';
             }
@@ -1686,11 +1713,11 @@ export default class phemex extends phemexRest {
                 type = 'perpetual';
             }
             const accounts = this.safeListN (message, [ 'accounts', 'accounts_p', 'wallets' ], []);
-            this.handleBalance (type, client, accounts);
+            this.handleBalance (client, accounts, type);
         }
     }
 
-    handleAuthenticate (client: Client, message: Dict) {
+    handleAuthenticate (client: Client, message: Dict): void {
         //
         // {
         //     "error": null,
@@ -1708,18 +1735,19 @@ export default class phemex extends phemexRest {
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);
-            if (messageHash in client.subscriptions) {
-                delete client.subscriptions[messageHash];
+            const subscriptions: Dict = client.subscriptions;
+            if (messageHash in subscriptions) {
+                client.subscriptions = this.omit (subscriptions, messageHash);
             }
         }
     }
 
-    async subscribePrivate (type: Str, messageHash: string, params: Dict = {}) {
+    async subscribePrivate (type: Str, messageHash: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         await this.authenticate ();
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const requestId = this.seconds ();
         const settleIsUSDT = (this.safeString (params, 'settle', '') === 'USDT');
         const paramsOmitted: Dict = this.omit (params, 'settle');
@@ -1739,32 +1767,39 @@ export default class phemex extends phemexRest {
         return await this.watch (url, messageHash, request, channel);
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
-        const url = this.urls['api']['ws'];
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const requestId = this.requestId ();
         const messageHash = 'authenticated';
-        let future = this.safeValue (client.subscriptions, messageHash);
-        if (future === undefined) {
-            const expiryDelta = this.safeInteger (this.options, 'expires', 120);
-            const expiration = this.seconds () + expiryDelta;
-            const payload = this.apiKey + expiration.toString ();
-            const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
-            const method = 'user.auth';
-            const request: Dict = {
-                'method': method,
-                'params': [ 'API', this.apiKey, signature, expiration ],
-                'id': requestId,
-            };
-            const subscriptionHash = requestId.toString ();
-            const message = this.extend (request, params);
-            if (!(messageHash in client.subscriptions)) {
-                client.subscriptions[subscriptionHash] = this.handleAuthenticate;
+        const subscriptions: Dict = client.subscriptions;
+        if (messageHash in subscriptions) {
+            const existingFuture = subscriptions[messageHash];
+            if (existingFuture !== undefined) {
+                return existingFuture;
             }
-            future = await this.watch (url, messageHash, message, messageHash);
-            client.subscriptions[messageHash] = future;
         }
+        const expiryDelta = this.safeInteger (this.options, 'expires', 120);
+        const expiration: number = this.sum (this.seconds (), expiryDelta);
+        const payload = this.apiKey + expiration.toString ();
+        const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
+        const method = 'user.auth';
+        const request: Dict = {
+            'method': method,
+            'params': [ 'API', this.apiKey, signature, expiration ],
+            'id': requestId,
+        };
+        const subscriptionHash = requestId.toString ();
+        const message = this.extend (request, params);
+        if (!(messageHash in subscriptions)) {
+            subscriptions[subscriptionHash] = this.handleAuthenticate;
+            client.subscriptions = subscriptions;
+        }
+        const future = await this.watch (url, messageHash, message, messageHash);
+        const updatedSubscriptions: Dict = client.subscriptions;
+        updatedSubscriptions[messageHash] = future;
+        client.subscriptions = updatedSubscriptions;
         return future;
     }
 }

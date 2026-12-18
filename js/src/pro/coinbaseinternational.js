@@ -110,7 +110,9 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         if (isPrivate) {
             return this.urls['api']['wsPrivate'];
         }
-        return this.urls['api']['ws'];
+        else {
+            return this.urls['api']['ws'];
+        }
     }
     ping(client) {
         const refreshAt = this.safeInteger(this.options, 'wsAuthRefreshAt');
@@ -226,7 +228,9 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const client = this.client(url);
         this.watchMultiple(url, unWatchMessageHashes, this.deepExtend(request, paramsResolved), unWatchMessageHashes);
         for (let i = 0; i < channelsLength; i++) {
-            this.cleanUnsubscription(client, this.safeString(channels, i, ''), this.safeString(unWatchMessageHashes, i, ''));
+            const channel = this.safeString(channels, i, '');
+            const unWatchHash = this.safeString(unWatchMessageHashes, i, '');
+            this.cleanUnsubscription(client, channel, unWatchHash);
         }
         return true;
     }
@@ -250,7 +254,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
     handleBalance(client, message) {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
-        const parsed = this.parseBalanceList(data);
+        const parsed = this.parseBalanceList(data, [data]);
         this.balance = this.deepExtend(this.balance, parsed);
         client.resolve(this.balance, 'balance');
     }
@@ -419,12 +423,13 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
         const params = this.safeDict(message, 'params', {});
         const channel = this.safeString(params, 'channel');
-        const data = this.safeValue(params, 'data', {});
+        const dataList = this.safeList(params, 'data');
         let orders = [];
-        if (Array.isArray(data)) {
-            orders = this.parseOrders(data);
+        if (dataList !== undefined) {
+            orders = this.parseOrders(dataList);
         }
         else {
+            const data = this.safeDict(params, 'data', {});
             orders = [this.parseOrder(data)];
         }
         const ordersLength = orders.length;
@@ -469,6 +474,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
         const positions = await this.subscribe(channels, channels, true, paramsInterval);
         if (this.newUpdates) {
+            // The subscription resolves the live position cache, not a JSON list.
             return positions;
         }
         return this.filterBySymbolsSinceLimit(this.positions, symbolsResolved, since, limit, true);
@@ -517,7 +523,16 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const positions = this.parsePositions(rawPositions);
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {
-            this.positions.append(positions[i]);
+            const position = positions[i];
+            if (this.safeString(position, 'side') === undefined) {
+                // flat (direction: zero) position, the cache is keyed by side so reset both sides
+                const shortPosition = this.extend(position, { 'side': 'short' });
+                this.positions.append(shortPosition);
+                const longPosition = this.extend(position, { 'side': 'long' });
+                this.positions.append(longPosition);
+                continue;
+            }
+            this.positions.append(position);
         }
         client.resolve(this.positions, channel);
     }
@@ -535,7 +550,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
     async watchFundingRate(symbol, params = {}) {
         const paramsResolved = this.handleRouteAndParams('watchFundingRate', params);
         const ticker = await this.watchTicker(symbol, paramsResolved);
-        return this.parseFundingRate(ticker['info'], this.market(symbol));
+        return this.parseFundingRate(this.extend({}, this.safeDict(ticker, 'info', {})), this.market(symbol));
     }
     /**
      * @method
@@ -563,7 +578,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         for (let i = 0; i < tickerSymbolsLength; i++) {
             const symbol = tickerSymbols[i];
             const ticker = tickers[symbol];
-            result[symbol] = this.parseFundingRate(ticker['info'], this.market(symbol));
+            result[symbol] = this.parseFundingRate(this.extend({}, this.safeDict(ticker, 'info', {})), this.market(symbol));
         }
         return result;
     }
@@ -785,7 +800,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const ticker = await this.subscribe(channels, channels, false, paramsResolved);
         if (this.newUpdates) {
             const result = {};
-            result[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString(ticker, 'symbol');
+            if (tickerSymbol !== undefined) {
+                result[tickerSymbol] = ticker;
+            }
             return result;
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsResolved);
@@ -827,7 +845,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const ticker = this.parseWsBidAsk(data);
-        const symbol = this.safeString(ticker, 'symbol');
+        const symbol = ticker['symbol'];
         this.bidsasks[symbol] = ticker;
         const channel = this.safeString(params, 'channel');
         client.resolve(ticker, channel);
@@ -868,7 +886,8 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
         const symbolResolved = this.symbol(symbol);
         const ohlcvs = await this.watchOHLCVForSymbols([[symbolResolved, timeframe]], since, limit, paramsResolved);
-        return ohlcvs[symbolResolved][timeframe];
+        const bySymbol = ohlcvs[symbolResolved];
+        return bySymbol[timeframe];
     }
     /**
      * @method
@@ -895,15 +914,12 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const channels = [];
         for (let i = 0; i < symbolsAndTimeframesLength; i++) {
             const current = symbolsAndTimeframes[i];
-            const currentTimeframe = this.safeString(current, 1);
+            const currentTimeframe = this.safeString(current, 1, '');
             const resolution = this.safeString(this.timeframes, currentTimeframe, currentTimeframe);
             const market = this.market(this.safeString(current, 0));
             channels.push('chart.trades.' + this.safeString(market, 'id', '') + '.' + resolution);
         }
-        const resolved = await this.subscribe(channels, channels, false, paramsResolved);
-        const symbol = this.safeString(resolved, 0);
-        const timeframe = this.safeString(resolved, 1);
-        const ohlcv = this.safeValue(resolved, 2);
+        const [symbol, timeframe, ohlcv] = await this.subscribe(channels, channels, false, paramsResolved);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit(symbol, limit);
@@ -947,7 +963,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const symbolsAndTimeframesLength = symbolsAndTimeframes.length;
         for (let i = 0; i < symbolsAndTimeframesLength; i++) {
             const current = symbolsAndTimeframes[i];
-            const timeframe = this.safeString(current, 1);
+            const timeframe = this.safeString(current, 1, '');
             const resolution = this.safeString(this.timeframes, timeframe, timeframe);
             const market = this.market(this.safeString(current, 0));
             channels.push('chart.trades.' + this.safeString(market, 'id', '') + '.' + resolution);
@@ -962,11 +978,11 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
         const resolution = this.safeString(parts, 3);
-        const wsOptions = this.safeDict(this.options, 'ws', {});
+        const wsOptions = this.options['ws'];
         const timeframes = this.safeDict(wsOptions, 'timeframes', {});
         const timeframe = this.findTimeframe(resolution, timeframes);
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        if (this.safeValue(this.ohlcvs[symbol], timeframe) === undefined) {
+        if (!(timeframe in this.ohlcvs[symbol])) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
         }
@@ -1096,12 +1112,11 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const tradesArray = this.trades[symbol];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
-            const trade = this.parseTrade(data[i], market);
+            const trade = this.parseTrade(this.safeDict(data, i, {}), market);
             tradesArray.append(trade);
         }
         this.trades[symbol] = tradesArray;
         client.resolve(tradesArray, channel);
-        return message;
     }
     /**
      * @method
@@ -1214,12 +1229,20 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const symbol = this.safeSymbol(marketId);
         const timestamp = this.safeInteger(data, 'timestamp');
         const channel = this.safeString(params, 'channel');
+        if (channel === undefined) {
+            throw new ExchangeError(this.id + ' order book update has no channel');
+        }
         const channelParts = channel.split('.');
         const channelPartsLength = channelParts.length;
         const isGrouped = channelPartsLength === 5;
         if (!(symbol in this.orderbooks)) {
             const limit = this.safeInteger(this.options, 'watchOrderBookLimit', 1000);
-            this.orderbooks[symbol] = isGrouped ? this.orderBook({}, limit) : this.countedOrderBook({}, limit);
+            if (isGrouped) {
+                this.orderbooks[symbol] = this.orderBook({}, limit);
+            }
+            else {
+                this.orderbooks[symbol] = this.countedOrderBook({}, limit);
+            }
         }
         const orderbook = this.orderbooks[symbol];
         const nonce = this.safeInteger(orderbook, 'nonce');
@@ -1261,9 +1284,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         if (isPrivate) {
             await this.authenticate();
         }
+        const requestMethod = isPrivate ? 'private/unsubscribe' : 'public/unsubscribe';
         const request = {
             'jsonrpc': '2.0',
-            'method': isPrivate ? 'private/unsubscribe' : 'public/unsubscribe',
+            'method': requestMethod,
             'params': {
                 'channels': [channel],
             },
@@ -1290,7 +1314,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
     handleDeltas(bookside, deltas) {
         const deltasLength = deltas.length;
         for (let i = 0; i < deltasLength; i++) {
-            this.handleDelta(bookside, this.safeValue(deltas, i));
+            this.handleDelta(bookside, this.safeList(deltas, i));
         }
     }
     handleErrorMessage(client, message) {
@@ -1343,28 +1367,38 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const channel = this.safeString(params, 'channel');
         if (channel !== undefined) {
             const parts = channel.split('.');
-            const channelId = this.safeString(parts, 0);
-            const userChannel = this.safeString(parts, 1);
-            const userHandlers = {
-                'portfolio': this.handleBalance,
-                'trades': this.handleMyTrades,
-                'orders': this.handleOrders,
-                'changes': this.handlePositions,
-            };
-            const handlers = {
-                'ticker': this.handleTicker,
-                'incremental_ticker': this.handleTicker,
-                'quote': this.handleBidAsk,
-                'book': this.handleOrderBook,
-                'trades': this.handleTrades,
-                'chart': this.handleOHLCV,
-                'user': this.safeValue(userHandlers, userChannel),
-            };
-            const handler = this.safeValue(handlers, channelId);
-            if (handler === undefined) {
+            const topic = this.safeString(parts, 0, '');
+            const userChannel = (topic === 'user') ? this.safeString(parts, 1, '') : '';
+            if ((topic === 'ticker') || (topic === 'incremental_ticker')) {
+                this.handleTicker(client, message);
+            }
+            else if (topic === 'quote') {
+                this.handleBidAsk(client, message);
+            }
+            else if (topic === 'book') {
+                this.handleOrderBook(client, message);
+            }
+            else if (topic === 'trades') {
+                this.handleTrades(client, message);
+            }
+            else if (topic === 'chart') {
+                this.handleOHLCV(client, message);
+            }
+            else if (userChannel === 'portfolio') {
+                this.handleBalance(client, message);
+            }
+            else if (userChannel === 'trades') {
+                this.handleMyTrades(client, message);
+            }
+            else if (userChannel === 'orders') {
+                this.handleOrders(client, message);
+            }
+            else if (userChannel === 'changes') {
+                this.handlePositions(client, message);
+            }
+            else {
                 throw new NotSupported(this.id + ' no handler found for websocket channel ' + channel);
             }
-            handler.call(this, client, message);
             return;
         }
         const requestId = this.safeString(message, 'id');
@@ -1378,7 +1412,15 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
                 this.handleAuthenticationMessage(client, message);
                 return;
             }
-            client.resolve(this.safeValue(message, 'result', message), requestId);
+            if (!('result' in message)) {
+                client.resolve(message, requestId);
+            }
+            else if (this.isEmptyString(message['result'])) {
+                client.resolve(undefined, requestId);
+            }
+            else {
+                client.resolve(message['result'], requestId);
+            }
         }
     }
     handleAuthenticationMessage(client, message) {
@@ -1419,15 +1461,20 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const url = this.getWsUrl(true);
         const client = this.client(url);
         const messageHash = 'authenticated';
-        let future = this.safeValue(client.subscriptions, messageHash);
-        if (future !== undefined) {
+        const pending = (messageHash in client.futures);
+        let future = pending ? client.futures[messageHash] : undefined;
+        let subscribed = (messageHash in client.subscriptions);
+        if (subscribed && !pending) {
             const refreshAt = this.safeInteger(this.options, 'wsAuthRefreshAt');
-            if ((refreshAt !== undefined) && (this.milliseconds() >= refreshAt) && !(messageHash in client.futures)) {
+            if ((refreshAt !== undefined) && (this.milliseconds() >= refreshAt)) {
                 delete client.subscriptions[messageHash];
-                future = undefined;
+                subscribed = false;
+            }
+            else {
+                future = client.subscriptions[messageHash];
             }
         }
-        if (future === undefined) {
+        if (!subscribed) {
             this.checkRequiredCredentials();
             const requestId = this.requestId();
             this.options['wsAuthRequestId'] = requestId;
@@ -1492,7 +1539,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -1509,10 +1556,11 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             'amount': this.parseNumber(this.getOrderAmount(market, amount)),
             'type': type,
         };
-        const triggerPrice = this.safeNumberN(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price']);
+        const triggerPrice = this.safeNumberN(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price']);
         if (triggerPrice !== undefined) {
             request['type'] = (type === 'limit') ? 'stop_limit' : 'stop_market';
             request['trigger_price'] = triggerPrice;
+            request['trigger'] = this.safeString(paramsResolved, 'trigger', 'last_price');
         }
         if (type === 'limit') {
             if (price === undefined) {
@@ -1521,11 +1569,9 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             request['price'] = this.parseNumber(this.priceToPrecision(symbol, price));
         }
         const postOnly = this.safeBool2(paramsResolved, 'postOnly', 'post_only');
-        if (this.isNativeDeribitCredentials() === true) {
-            const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
-            if (reduceOnly !== undefined) {
-                request['reduce_only'] = reduceOnly;
-            }
+        const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
+        if (reduceOnly !== undefined) {
+            request['reduce_only'] = reduceOnly;
         }
         if (postOnly !== undefined) {
             request['post_only'] = postOnly;
@@ -1551,10 +1597,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
                 request['label'] = brokerId + '-' + this.uuid22();
             }
         }
-        let paramsRequest = this.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price']);
-        if (this.isNativeDeribitCredentials() === true) {
-            paramsRequest = this.omit(paramsRequest, ['reduceOnly', 'reduce_only']);
-        }
+        const paramsRequest = this.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only']);
         const result = await this.requestWs('private/' + side, this.extend(request, paramsRequest), true);
         const order = this.safeDict(result, 'order', {});
         order['trades'] = this.safeList(result, 'trades', []);
@@ -1570,7 +1613,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} symbol unified market symbol
      * @param {string} type not used by coinbaseinternational editOrderWs
      * @param {string} side not used by coinbaseinternational editOrderWs
-     * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+     * @param {float} [amount] new order amount, in contracts for derivatives
      * @param {float} [price] new order price
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -1621,7 +1664,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             market = this.market(symbol);
         }
         const result = await this.requestWs('private/cancel', this.extend({ 'order_id': id }, paramsResolved), true);
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend({}, result), market);
     }
     /**
      * @method
@@ -1673,7 +1716,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             market = this.market(symbol);
         }
         const result = await this.requestWs('private/get_order_state', this.extend({ 'order_id': id }, paramsResolved), true);
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend({}, result), market);
     }
     /**
      * @method
@@ -1731,8 +1774,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             request['count'] = limit;
         }
         const result = await this.requestWs('private/get_order_history_by_instrument', this.extend(request, paramsResolved), true);
-        const orders = this.safeList(result, 'orders', result);
-        return this.parseOrders(orders, market, since, limit);
+        // Both a bare order list and an envelope with an orders list are supported.
+        const orders = this.safeList(result, 'orders');
+        const rows = (orders === undefined) ? result : orders;
+        return this.parseOrders(rows, market, since, limit);
     }
     /**
      * @method
@@ -1752,7 +1797,8 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         let balance = { 'info': result };
         const summariesLength = summaries.length;
         for (let i = 0; i < summariesLength; i++) {
-            balance = this.deepExtend(balance, this.parseBalanceList(summaries[i]));
+            const summary = this.safeDict(summaries, i, {});
+            balance = this.deepExtend(balance, this.parseBalanceList(summary, [summary]));
         }
         return this.safeBalance(balance);
     }
@@ -1919,6 +1965,5 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             'params': paramsResolved,
         };
         await client.send(request);
-        return undefined;
     }
 }

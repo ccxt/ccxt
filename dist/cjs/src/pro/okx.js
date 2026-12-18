@@ -37,6 +37,8 @@ class okx extends okx$1["default"] {
                 'watchFundingRates': true,
                 'unWatchTicker': true,
                 'unWatchTickers': true,
+                'unWatchMarkPrice': true,
+                'unWatchMarkPrices': true,
                 'unWatchOHLCV': true,
                 'unWatchOHLCVForSymbols': true,
                 'unWatchOrderBook': true,
@@ -104,14 +106,14 @@ class okx extends okx$1["default"] {
     }
     getUrl(channel, access = 'public') {
         // for context: https://www.okx.com/help-center/changes-to-v5-api-websocket-subscription-parameter-and-url
-        const isSandbox = this.options['sandboxMode'];
+        const isSandbox = this.safeBool(this.options, 'sandboxMode', false);
         let sandboxSuffix = '';
         if (isSandbox === true) {
             sandboxSuffix = '?brokerId=9999';
         }
         const isBusiness = (access === 'business');
         const isPublic = (access === 'public');
-        const url = this.safeString(this.urls['api'], 'ws', '');
+        const url = this.urls['api']['ws'];
         if (isBusiness || (channel.indexOf('candle') > -1) || (channel === 'orders-algo')) {
             return url + '/business' + sandboxSuffix;
         }
@@ -121,14 +123,17 @@ class okx extends okx$1["default"] {
         return url + '/private' + sandboxSuffix;
     }
     async subscribeMultiple(access, channel, symbols = undefined, params = {}) {
+        if ((symbols === undefined) && (access === 'private') && (channel === 'positions')) {
+            // Account-wide positions use one channel hash, not one subscription per market.
+            return await this.subscribe(access, channel, channel, undefined, params);
+        }
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let symbolsRequested = symbols;
+        let symbolsNormalized = this.marketSymbols(symbols);
         if (symbols === undefined) {
-            symbolsRequested = this.symbols;
+            symbolsNormalized = this.marketSymbols(this.symbols);
         }
-        const symbolsNormalized = this.marketSymbols(symbolsRequested);
         const url = this.getUrl(channel, access);
         const messageHashes = [];
         const args = [];
@@ -190,8 +195,8 @@ class okx extends okx$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -294,8 +299,8 @@ class okx extends okx$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol, params = {}) {
-        return this.unWatchTradesForSymbols([symbol], params);
+    async unWatchTrades(symbol, params = {}) {
+        return await this.unWatchTradesForSymbols([symbol], params);
     }
     handleTrades(client, message) {
         //
@@ -337,12 +342,11 @@ class okx extends okx$1["default"] {
         const data = this.safeList(message, 'data', []);
         const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
         for (let i = 0; i < data.length; i++) {
-            const trade = this.parseTrade(data[i]);
-            let stored = this.safeValue(this.trades, symbol);
-            if (stored === undefined) {
-                stored = new Cache.ArrayCache(tradesLimit);
-                this.trades[symbol] = stored;
+            const trade = this.parseTrade(this.safeDict(data, i, {}));
+            if (!(symbol in this.trades)) {
+                this.trades[symbol] = new Cache.ArrayCache(tradesLimit);
             }
+            const stored = this.trades[symbol];
             stored.append(trade);
             if (channel !== undefined) {
                 const messageHash = channel + ':' + symbol;
@@ -365,7 +369,7 @@ class okx extends okx$1["default"] {
         }
         const symbolValue = this.symbol(symbol);
         const fr = await this.watchFundingRates([symbolValue], params);
-        return this.safeValue(fr, symbolValue);
+        return this.safeDict(fr, symbolValue);
     }
     /**
      * @method
@@ -404,10 +408,10 @@ class okx extends okx$1["default"] {
         const url = this.getUrl(channel, 'public');
         const fundingRate = await this.watchMultiple(url, messageHashes, request, messageHashes);
         if (this.newUpdates) {
-            const symbol = this.safeString(fundingRate, 'symbol');
+            const fundingSymbol = this.safeString(fundingRate, 'symbol');
             const result = {};
-            if (symbol !== undefined) {
-                result[symbol] = fundingRate;
+            if (fundingSymbol !== undefined) {
+                result[fundingSymbol] = fundingRate;
             }
             return result;
         }
@@ -459,11 +463,10 @@ class okx extends okx$1["default"] {
             await this.loadMarkets();
         }
         const [channel, paramsChannel] = this.handleOptionStringAndParams(params, 'watchTicker', 'channel', 'tickers');
-        paramsChannel['channel'] = channel;
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const ticker = await this.watchTickers([symbolValue], paramsChannel);
-        return this.safeValue(ticker, symbolValue);
+        const ticker = await this.watchTickers([symbolValue], this.extend(paramsChannel, { 'channel': channel }));
+        return this.safeDict(ticker, symbolValue);
     }
     /**
      * @method
@@ -475,8 +478,8 @@ class okx extends okx$1["default"] {
      * @param {string} [params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol, params = {}) {
-        return this.unWatchTickers([symbol], params);
+    async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchTickers([symbol], params);
     }
     /**
      * @method
@@ -515,11 +518,10 @@ class okx extends okx$1["default"] {
             await this.loadMarkets();
         }
         const [channel, paramsChannel] = this.handleOptionStringAndParams(params, 'watchMarkPrice', 'channel', 'mark-price');
-        paramsChannel['channel'] = channel;
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const ticker = await this.watchMarkPrices([symbolValue], paramsChannel);
-        return this.safeValue(ticker, symbolValue);
+        const ticker = await this.watchMarkPrices([symbolValue], this.extend(paramsChannel, { 'channel': channel }));
+        return this.safeDict(ticker, symbolValue);
     }
     /**
      * @method
@@ -542,6 +544,54 @@ class okx extends okx$1["default"] {
             return newTickers;
         }
         return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
+    }
+    /**
+     * @method
+     * @name okx#unWatchMarkPrice
+     * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
+     * @description unWatches a mark price
+     * @param {string} symbol unified symbol of the market to stop watching the mark price for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel to unsubscribe from, mark-price by default
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    async unWatchMarkPrice(symbol, params = {}) {
+        return await this.unWatchMarkPrices([symbol], params);
+    }
+    /**
+     * @method
+     * @name okx#unWatchMarkPrices
+     * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
+     * @description unWatches mark prices
+     * @param {string[]} [symbols] unified symbols of the markets to stop watching the mark price for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel to unsubscribe from, mark-price by default
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    async unWatchMarkPrices(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const channel = this.handleOptionStringAndParams(params, 'watchMarkPrices', 'channel', 'mark-price')[0];
+        const topics = [];
+        const messageHashes = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
+            messageHashes.push('unsubscribe:mark-price:' + symbol);
+            const marketId = this.marketId(symbol);
+            const topic = {
+                'channel': channel,
+                'instId': marketId,
+            };
+            topics.push(topic);
+        }
+        const request = {
+            'op': 'unsubscribe',
+            'args': topics,
+        };
+        const url = this.getUrl(channel, 'public');
+        return await this.watchMultiple(url, messageHashes, request, messageHashes);
     }
     /**
      * @method
@@ -617,7 +667,7 @@ class okx extends okx$1["default"] {
         const data = this.safeList(message, 'data', []);
         const newTickers = {};
         for (let i = 0; i < data.length; i++) {
-            const ticker = this.parseTicker(data[i]);
+            const ticker = this.parseTicker(this.safeDict(data, i, {}));
             this.tickers[symbol] = ticker;
             newTickers[symbol] = ticker;
         }
@@ -717,12 +767,12 @@ class okx extends okx$1["default"] {
         const data = this.safeList(message, 'data', []);
         const ticker = this.safeDict(data, 0, {});
         const parsedTicker = this.parseWsBidAsk(ticker, market);
-        const symbol = this.safeString(parsedTicker, 'symbol');
+        const symbol = parsedTicker['symbol'];
         if (symbol !== undefined) {
             this.bidsasks[symbol] = parsedTicker;
+            const messageHash = 'bidask::' + symbol;
+            client.resolve(parsedTicker, messageHash);
         }
-        const messageHash = 'bidask::' + symbol;
-        client.resolve(parsedTicker, messageHash);
     }
     parseWsBidAsk(ticker, market = undefined) {
         const marketId = this.safeString(ticker, 'instId');
@@ -784,7 +834,7 @@ class okx extends okx$1["default"] {
             messageHashes.push(messageHash);
         }
         const market = this.getMarketFromSymbols(symbolsNormalized);
-        const marketType = this.handleMarketTypeAndParams('watchLiquidationsForSymbols', market, params)[0];
+        const [marketType] = this.handleMarketTypeAndParams('watchLiquidationsForSymbols', market, params);
         const channel = 'liquidation-orders';
         let type = marketType;
         if (marketType === 'spot') {
@@ -843,8 +893,7 @@ class okx extends okx$1["default"] {
         //
         const rawLiquidations = this.safeList(message, 'data', []);
         for (let i = 0; i < rawLiquidations.length; i++) {
-            const rawLiquidation = rawLiquidations[i];
-            const liquidation = this.parseWsLiquidation(rawLiquidation);
+            const liquidation = this.parseWsLiquidation(this.safeDict(rawLiquidations, i, {}));
             const symbol = this.safeString(liquidation, 'symbol', '');
             if (this.liquidations === undefined) {
                 const limit = this.safeInteger(this.options, 'liquidationsLimit', 1000);
@@ -1081,8 +1130,8 @@ class okx extends okx$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCV(symbol, timeframe = '1m', params = {}) {
-        return this.unWatchOHLCVForSymbols([[symbol, timeframe]], params);
+    async unWatchOHLCV(symbol, timeframe = '1m', params = {}) {
+        return await this.unWatchOHLCVForSymbols([[symbol, timeframe]], params);
     }
     /**
      * @method
@@ -1106,9 +1155,8 @@ class okx extends okx$1["default"] {
         const topics = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const symbolAndTimeframe = symbolsAndTimeframes[i];
-            const sym = symbolAndTimeframe[0];
-            const tf = symbolAndTimeframe[1];
+            const sym = this.safeString(symbolsAndTimeframes[i], 0, '');
+            const tf = this.safeString(symbolsAndTimeframes[i], 1, '');
             const marketId = this.marketId(sym);
             const interval = this.safeString(this.timeframes, tf, tf);
             const channel = 'candle' + interval;
@@ -1152,9 +1200,8 @@ class okx extends okx$1["default"] {
         const topics = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const symbolAndTimeframe = symbolsAndTimeframes[i];
-            const sym = symbolAndTimeframe[0];
-            const tf = symbolAndTimeframe[1];
+            const sym = this.safeString(symbolsAndTimeframes[i], 0, '');
+            const tf = this.safeString(symbolsAndTimeframes[i], 1, '');
             const marketId = this.marketId(sym);
             const interval = this.safeString(this.timeframes, tf, tf);
             const channel = 'candle' + interval;
@@ -1203,21 +1250,28 @@ class okx extends okx$1["default"] {
         const timeframe = this.findTimeframe(interval);
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseOHLCV(data[i], market);
-            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-            let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-            if (stored === undefined) {
+            const messageHash = channel + ':' + this.safeString(market, 'id', '');
+            const messageHashForMulti = 'multi:' + channel + ':' + symbol;
+            if ((symbol === undefined) || (timeframe === undefined)) {
                 const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                stored = new Cache.ArrayCacheByTimestamp(limit);
-                if (symbol !== undefined && timeframe !== undefined) {
-                    this.ohlcvs[symbol][timeframe] = stored;
-                }
+                const uncached = new Cache.ArrayCacheByTimestamp(limit);
+                uncached.append(parsed);
+                client.resolve(uncached, messageHash);
+                client.resolve([symbol, timeframe, uncached], messageHashForMulti);
+                continue;
             }
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append(parsed);
-            client.resolve(stored, channel + ':' + this.safeString(market, 'id', ''));
+            client.resolve(stored, messageHash);
             // for multiOHLCV we need special object, as opposed to other "multi"
             // methods, because OHLCV response item does not contain symbol
             // or timeframe, thus otherwise it would be unrecognizable
-            const messageHashForMulti = 'multi:' + channel + ':' + symbol;
             client.resolve([symbol, timeframe, stored], messageHashForMulti);
         }
     }
@@ -1232,12 +1286,12 @@ class okx extends okx$1["default"] {
      * @param {string} [params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
         //
         // channel tiers: bbo-tbt (L1 tick-by-tick), books, books5 (100ms) and books-rpi (400 levels, 100ms) are public;
         // books-l2-tbt needs VIP5 and books50-l2-tbt needs VIP4, both with identity verification
         //
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -1300,7 +1354,7 @@ class okx extends okx$1["default"] {
         for (let i = 0; i < messageHashes.length; i++) {
             if (this.safeString(client.subscriptions, messageHashes[i]) === 'resync') {
                 // okx sends a snapshot only in reply to a subscribe, so a channel left without a book is unsubscribed first
-                resyncTopics.push(topics[i]);
+                resyncTopics.push(this.safeDict(topics, i));
                 resyncHashes.push('unsubscribe:orderbook:' + this.safeString(symbolsNormalized, i, ''));
                 resyncNeeded = true;
             }
@@ -1331,10 +1385,9 @@ class okx extends okx$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
-        let depth = undefined;
-        let paramsDepth = undefined;
-        [depth, paramsDepth] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'depth', 'books');
-        const limit = this.safeInteger(paramsDepth, 'limit');
+        const limit = this.safeInteger(params, 'limit');
+        const depthOption = this.handleOptionStringAndParams(params, 'watchOrderBook', 'depth', 'books')[0];
+        let depth = depthOption;
         if (limit !== undefined) {
             if (limit === 1) {
                 depth = 'bbo-tbt';
@@ -1379,8 +1432,8 @@ class okx extends okx$1["default"] {
      * @param {string} [params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol, params = {}) {
-        return this.unWatchOrderBookForSymbols([symbol], params);
+    async unWatchOrderBook(symbol, params = {}) {
+        return await this.unWatchOrderBookForSymbols([symbol], params);
     }
     handleDelta(bookside, delta) {
         //
@@ -1531,12 +1584,12 @@ class okx extends okx$1["default"] {
         //     }
         //
         const arg = this.safeDict(message, 'arg', {});
-        const channel = this.safeString(arg, 'channel');
+        const channel = this.safeString(arg, 'channel', '');
         const action = this.safeString(message, 'action');
         const data = this.safeList(message, 'data', []);
         const marketId = this.safeString(arg, 'instId');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const depths = {
             'bbo-tbt': 1,
             'books': 400,
@@ -1547,42 +1600,39 @@ class okx extends okx$1["default"] {
         };
         const limit = this.safeInteger(depths, channel);
         const messageHash = channel + ':' + symbol;
-        if (action === 'snapshot') {
+        if ((action === 'snapshot') || (action === 'update')) {
             for (let i = 0; i < data.length; i++) {
-                const update = data[i];
-                // reset the existing orderbook instead of replacing it: a consumer
-                // holds a reference to the old object and would never see updates
-                // after a re-subscription snapshot
                 if (!(symbol in this.orderbooks)) {
+                    if (action === 'update') {
+                        break;
+                    }
                     this.orderbooks[symbol] = this.orderBook({}, limit);
                 }
-                const snapshotBook = this.orderbooks[symbol];
-                const timestamp = this.safeInteger(update, 'ts');
-                // rows are [ price, amount, liquidatedOrders, numOrders ] - store
-                // price and amount only, matching handleDelta, so countOrIdKey
-                // points past the row on purpose
-                const snapshot = this.parseOrderBook(update, symbol, timestamp, 'bids', 'asks', 0, 1, 4);
-                snapshot['nonce'] = this.safeInteger(update, 'seqId');
-                snapshotBook.reset(snapshot);
-                if (!(messageHash in client.subscriptions)) {
-                    break;
-                }
-                client.resolve(snapshotBook, messageHash);
-            }
-        }
-        else if (action === 'update') {
-            if (symbol in this.orderbooks) {
-                const updatedBook = this.orderbooks[symbol];
-                for (let i = 0; i < data.length; i++) {
+                const orderbook = this.orderbooks[symbol];
+                if (action === 'snapshot') {
                     const update = data[i];
-                    this.handleOrderBookMessage(client, update, updatedBook, messageHash, market);
+                    const timestamp = this.safeInteger(update, 'ts');
+                    // rows are [ price, amount, liquidatedOrders, numOrders ] - store
+                    // price and amount only, matching handleDelta, so countOrIdKey
+                    // points past the row on purpose
+                    const snapshot = this.parseOrderBook(update, symbol, timestamp, 'bids', 'asks', 0, 1, 4);
+                    snapshot['nonce'] = this.safeInteger(update, 'seqId');
+                    // Reset in place so consumers keep their reference after a re-subscription snapshot.
+                    orderbook.reset(snapshot);
+                    if (!(messageHash in client.subscriptions)) {
+                        break;
+                    }
+                }
+                else {
+                    const update = this.safeDict(data, i, {});
+                    this.handleOrderBookMessage(client, update, orderbook, messageHash, market);
                     if (!(messageHash in client.subscriptions)) {
                         // a nonce gap rejected the future; the channel stays subscribed without a book until the next watch resyncs it
                         client.subscriptions[messageHash] = 'resync';
                         break;
                     }
-                    client.resolve(updatedBook, messageHash);
                 }
+                client.resolve(orderbook, messageHash);
             }
         }
         else if ((channel === 'books5') || (channel === 'bbo-tbt')) {
@@ -1616,7 +1666,7 @@ class okx extends okx$1["default"] {
         const messageHash = 'authenticated';
         const client = this.client(url);
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
+        const authenticated = this.safeBool(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const timestamp = this.seconds().toString();
             const method = 'GET';
@@ -1771,7 +1821,7 @@ class okx extends okx$1["default"] {
             if (this.inArray(key, reserved)) {
                 continue;
             }
-            this.balance[key] = this.safeValue(balance, key);
+            this.balance[key] = balance[key];
         }
         this.balance = this.safeBalance(this.balance);
         client.resolve(this.balance, channel);
@@ -1781,6 +1831,7 @@ class okx extends okx$1["default"] {
         const timestamp = this.safeInteger(info, 'fillTime');
         const feeMarketId = this.safeString(info, 'fillFeeCcy');
         const isTaker = this.safeString(info, 'execType', '') === 'T';
+        const takerOrMaker = (isTaker) ? 'taker' : 'maker';
         return this.safeTrade({
             'info': info,
             'timestamp': timestamp,
@@ -1789,7 +1840,7 @@ class okx extends okx$1["default"] {
             'id': this.safeString(info, 'tradeId'),
             'order': this.safeString(order, 'id'),
             'type': this.safeString(order, 'type'),
-            'takerOrMaker': (isTaker) ? 'taker' : 'maker',
+            'takerOrMaker': takerOrMaker,
             'side': this.safeString(order, 'side'),
             'price': this.safeNumber(info, 'fillPx'),
             'amount': this.safeNumber(info, 'fillSz'),
@@ -1838,8 +1889,8 @@ class okx extends okx$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
             symbolResolved = market['symbol'];
-            type = this.safeString(market, 'type');
-            messageHash = messageHash + '::' + symbolResolved;
+            type = market['type'];
+            messageHash = messageHash + '::' + market['symbol'];
         }
         if (type === 'future') {
             type = 'futures';
@@ -1884,26 +1935,9 @@ class okx extends okx$1["default"] {
         const request = {
             'instType': 'ANY',
         };
-        const channel = 'positions';
-        let newPositions = undefined;
-        if (symbolsNormalized === undefined) {
-            const arg = {
-                'channel': 'positions',
-                'instType': 'ANY',
-            };
-            const args = [this.extend(arg, params)];
-            const nonSymbolRequest = {
-                'op': 'subscribe',
-                'args': args,
-            };
-            const url = this.getUrl(channel, 'private');
-            newPositions = await this.watch(url, channel, nonSymbolRequest, channel);
-        }
-        else {
-            newPositions = await this.subscribeMultiple('private', channel, symbolsNormalized, this.extend(request, params));
-        }
+        const newPositions = await this.subscribeMultiple('private', 'positions', symbolsNormalized, this.extend(request, params));
         if (this.newUpdates) {
-            return (newPositions === undefined) ? [] : newPositions;
+            return newPositions;
         }
         return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
     }
@@ -1977,7 +2011,7 @@ class okx extends okx$1["default"] {
         const arg = this.safeDict(message, 'arg', {});
         const marketId = this.safeString(arg, 'instId');
         const market = this.safeMarket(marketId, undefined, '-');
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         const channel = this.safeString(arg, 'channel', '');
         const data = this.safeList(message, 'data', []);
         if (this.positions === undefined) {
@@ -1991,8 +2025,7 @@ class okx extends okx$1["default"] {
             const contracts = this.safeNumber(position, 'contracts');
             if (contracts === 0 && this.safeString(rawPosition, 'posSide') === 'net') {
                 position['side'] = 'long';
-                const shortPosition = this.clone(position);
-                shortPosition['side'] = 'short';
+                const shortPosition = this.extend(this.clone(position), { 'side': 'short' });
                 cache.append(shortPosition);
                 newPositions.push(shortPosition);
             }
@@ -2033,13 +2066,12 @@ class okx extends okx$1["default"] {
         }
         await this.authenticate({ 'access': accessType });
         let market = undefined;
-        let symbolResolved = undefined;
         let type = typeOption;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
-            type = this.safeString(market, 'type');
+            type = market['type'];
         }
+        const symbolResolved = this.safeString(market, 'symbol');
         if (type === 'future') {
             type = 'futures';
         }
@@ -2141,7 +2173,8 @@ class okx extends okx$1["default"] {
                 stored.append(order);
                 const symbol = this.safeString(order, 'symbol', '');
                 const market = this.market(symbol);
-                marketIds.push(market['id']);
+                const marketId = this.safeString(market, 'id', '');
+                marketIds.push(marketId);
             }
             client.resolve(stored, channel);
             for (let i = 0; i < marketIds.length; i++) {
@@ -2250,10 +2283,10 @@ class okx extends okx$1["default"] {
         }
     }
     requestId() {
+        // millisecond timestamp plus 3 random digits stays a safe integer
         const ts = this.milliseconds().toString();
-        const randomNumber = this.randNumber(4);
-        const randomPart = randomNumber.toString();
-        return ts + randomPart;
+        const randomPart = this.randNumber(3).toString();
+        return this.parseToInt(ts + randomPart);
     }
     /**
      * @method
@@ -2275,13 +2308,13 @@ class okx extends okx$1["default"] {
         }
         await this.authenticate();
         const url = this.getUrl('private', 'private');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const [op, paramsOp] = this.handleOptionStringAndParams(params, 'createOrderWs', 'op', 'batch-orders');
-        const args = this.createOrderRequest(symbol, type, side, amount, price, paramsOp);
+        let args = this.createOrderRequest(symbol, type, side, amount, price, paramsOp);
         const market = this.market(symbol);
         const instIdCode = this.safeInteger(market, 'instIdCode');
         if (instIdCode !== undefined) {
-            delete args['instId'];
+            args = this.omit(args, 'instId');
             args['instIdCode'] = instIdCode;
         }
         const ordType = this.safeString(args, 'ordType');
@@ -2325,7 +2358,7 @@ class okx extends okx$1["default"] {
         if (this.isEmpty(args)) {
             const method = this.safeString(message, 'op');
             const stringMsg = this.json(message);
-            this.handleErrors(1, '', client.url, method, {}, stringMsg, message, {}, '');
+            this.handleErrors(1, '', client.url, method, {}, stringMsg, message, {}, undefined);
         }
         const orders = this.parseOrders(args, undefined, undefined, undefined);
         const first = this.safeDict(orders, 0, {});
@@ -2352,13 +2385,13 @@ class okx extends okx$1["default"] {
         }
         await this.authenticate();
         const url = this.getUrl('private', 'private');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const [op, paramsOp] = this.handleOptionStringAndParams(params, 'editOrderWs', 'op', 'amend-order');
-        const args = this.editOrderRequest(id, symbol, type, side, amount, price, paramsOp);
+        let args = this.editOrderRequest(id, symbol, type, side, amount, price, paramsOp);
         const market = this.market(symbol);
         const instIdCode = this.safeInteger(market, 'instIdCode');
         if (instIdCode !== undefined) {
-            delete args['instId'];
+            args = this.omit(args, 'instId');
             args['instIdCode'] = instIdCode;
         }
         const request = {
@@ -2388,7 +2421,7 @@ class okx extends okx$1["default"] {
         }
         await this.authenticate();
         const url = this.getUrl('private', 'private');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const clientOrderId = this.safeString2(params, 'clOrdId', 'clientOrderId');
         const paramsOmitted = this.omit(params, ['clientOrderId', 'clOrdId']);
         const market = this.market(symbol);
@@ -2432,7 +2465,7 @@ class okx extends okx$1["default"] {
         }
         await this.authenticate();
         const url = this.getUrl('private', 'private');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const args = [];
         const market = this.market(symbol);
         const instIdCode = this.safeInteger(market, 'instIdCode');
@@ -2474,7 +2507,7 @@ class okx extends okx$1["default"] {
             throw new errors.BadRequest(this.id + ' cancelAllOrdersWs is only applicable to Option in Portfolio Margin mode, and MMP privilege is required.');
         }
         const url = this.getUrl('private', 'private');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const request = {
             'id': messageHash,
             'op': 'mass-cancel',
@@ -2508,7 +2541,7 @@ class okx extends okx$1["default"] {
         if (this.isEmpty(args)) {
             const method = this.safeString(message, 'op');
             const stringMsg = this.json(message);
-            this.handleErrors(1, '', client.url, method, {}, stringMsg, message, {}, '');
+            this.handleErrors(1, '', client.url, method, {}, stringMsg, message, {}, undefined);
         }
         const orders = this.parseOrders(args, undefined, undefined, undefined);
         client.resolve(orders, messageHash);
@@ -2543,8 +2576,9 @@ class okx extends okx$1["default"] {
         //
         //     { event: "login", success: true }
         //
-        const future = this.safeValue(client.futures, 'authenticated');
-        future.resolve(true);
+        if ('authenticated' in client.futures) {
+            client.reusableFuture('authenticated').resolve(true);
+        }
     }
     ping(client) {
         // OKX does not support the built-in WebSocket protocol-level ping-pong.
@@ -2553,7 +2587,6 @@ class okx extends okx$1["default"] {
     }
     handlePong(client, message) {
         client.lastPong = this.milliseconds();
-        return message;
     }
     handleErrorMessage(client, message) {
         //
@@ -2677,8 +2710,8 @@ class okx extends okx$1["default"] {
                 'batch-cancel-orders': this.handleCancelOrders,
                 'mass-cancel': this.handleCancelAllOrders,
             };
-            const method = this.safeValue(methods, event);
-            if (method !== undefined) {
+            if (event in methods) {
+                const method = methods[event];
                 method.call(this, client, message);
             }
         }
@@ -2711,14 +2744,12 @@ class okx extends okx$1["default"] {
                 'liquidation-orders': this.handleLiquidation,
                 'balance_and_position': this.handleBalanceAndPosition,
             };
-            const method = this.safeValue(methods, channel);
-            if (method === undefined) {
-                if (channel.indexOf('candle') === 0) {
-                    this.handleOHLCV(client, message);
-                }
-            }
-            else {
+            if (channel in methods) {
+                const method = methods[channel];
                 method.call(this, client, message);
+            }
+            else if (channel.indexOf('candle') === 0) {
+                this.handleOHLCV(client, message);
             }
         }
     }
@@ -2748,14 +2779,27 @@ class okx extends okx$1["default"] {
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
         // watchOHLCV subscribes through subscribe () under channel:marketId
-        this.cleanUnsubscription(client, channel + ':' + this.marketId(symbol), undefined);
-        if (timeframe in this.ohlcvs[symbol]) {
-            delete this.ohlcvs[symbol][timeframe];
+        const marketId = this.marketId(symbol);
+        if (marketId !== undefined) {
+            const marketSubHash = channel + ':' + marketId;
+            this.cleanUnsubscription(client, marketSubHash, undefined);
         }
+        else {
+            this.cleanUnsubscription(client, undefined, undefined);
+        }
+        this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
     }
     handleUnsubscriptionTicker(client, symbol, channel) {
         const subMessageHash = channel + '::' + symbol;
         const messageHash = 'unsubscribe:ticker:' + symbol;
+        this.cleanUnsubscription(client, subMessageHash, messageHash);
+        if (symbol in this.tickers) {
+            delete this.tickers[symbol];
+        }
+    }
+    handleUnsubscriptionMarkPrice(client, symbol, channel) {
+        const subMessageHash = channel + '::' + symbol;
+        const messageHash = 'unsubscribe:mark-price:' + symbol;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
         if (symbol in this.tickers) {
             delete this.tickers[symbol];
@@ -2787,6 +2831,9 @@ class okx extends okx$1["default"] {
         }
         else if (channel.startsWith('bbo') || channel.startsWith('book')) {
             this.handleUnsubscriptionOrderBook(client, symbol, channel);
+        }
+        else if (channel === 'mark-price') {
+            this.handleUnsubscriptionMarkPrice(client, symbol, channel);
         }
         else if (channel.indexOf('tickers') > -1) {
             this.handleUnsubscriptionTicker(client, symbol, channel);

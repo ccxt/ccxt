@@ -7,8 +7,10 @@ namespace ccxt\pro;
 
 use Exception; // a common import
 use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
+use ccxt\NetworkError;
 use ccxt\NotSupported;
+use ccxt\AuthenticationError;
+use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -28,6 +30,8 @@ class bitrue extends \ccxt\async\bitrue {
                 'watchOrders' => true,
                 'watchOrderBook' => true,
                 'watchOHLCV' => true,
+                'unWatchTrades' => true,
+                'unWatchOHLCV' => true,
             ),
             'urls' => array(
                 'api' => array(
@@ -44,20 +48,26 @@ class bitrue extends \ccxt\async\bitrue {
                     'v1' => array(
                         'private' => array(
                             'post' => array(
-                                'poseidon/api/v1/listenKey' => array( 'cost' => 1 ),
+                                'poseidon/api/v1/listenKey' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                             'put' => array(
-                                'poseidon/api/v1/listenKey/{listenKey}' => array( 'cost' => 1 ),
+                                'poseidon/api/v1/listenKey/{listenKey}' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                             'delete' => array(
-                                'poseidon/api/v1/listenKey/{listenKey}' => array( 'cost' => 1 ),
+                                'poseidon/api/v1/listenKey/{listenKey}' => array(
+                                    'cost' => 1,
+                                ),
                             ),
                         ),
                     ),
                 ),
             ),
             'options' => array(
-                'listenKeyRefreshRate' => 1800000, // 30 mins
+                'listenKeyRefreshRate' => 1800000,
                 'ws' => array(
                     'gunzip' => true,
                 ),
@@ -87,7 +97,7 @@ class bitrue extends \ccxt\async\bitrue {
          * @see https://github.com/Bitrue-exchange/Spot-official-api-docs#balance-update
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $url = Async\await($this->authenticate());
         $messageHash = 'balance';
@@ -101,7 +111,7 @@ class bitrue extends \ccxt\async\bitrue {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "e": "BALANCE",
@@ -153,7 +163,7 @@ class bitrue extends \ccxt\async\bitrue {
         $client->resolve($this->balance, $messageHash);
     }
 
-    public function parse_ws_balances(array $balances) {
+    public function parse_ws_balances(array $balances): void {
         //
         //    [{
         //         "a": "btc",
@@ -180,8 +190,8 @@ class bitrue extends \ccxt\async\bitrue {
             $used = $this->safe_string($balance, 'L');
             $balanceUpdateTime = $this->safe_integer($balance, 'T', 0);
             $lockBalanceUpdateTime = $this->safe_integer($balance, 't', 0);
-            $updateFree = $balanceUpdateTime !== 0;
-            $updateUsed = $lockBalanceUpdateTime !== 0;
+            $updateFree = !in_array($balanceUpdateTime, array(0, 0.0), true);
+            $updateUsed = !in_array($lockBalanceUpdateTime, array(0, 0.0), true);
             if ($updateFree || $updateUsed) {
                 if ($updateFree) {
                     $account['free'] = $free;
@@ -203,15 +213,15 @@ class bitrue extends \ccxt\async\bitrue {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on user $orders
+         * watches information on user orders
          *
          * @see https://github.com/Bitrue-exchange/Spot-official-api-docs#order-update
          *
          * @param {string} $symbol
          * @param {int} [$since] timestamp in ms of the earliest order
-         * @param {int} [$limit] the maximum amount of $orders to return
+         * @param {int} [$limit] the maximum amount of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-structure order structure~ indexed by $market symbols
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-structure order structure} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -219,7 +229,7 @@ class bitrue extends \ccxt\async\bitrue {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         $url = Async\await($this->authenticate());
         $messageHash = 'orders';
@@ -238,7 +248,7 @@ class bitrue extends \ccxt\async\bitrue {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //    {
         //        "e": "ORDER",
@@ -346,22 +356,21 @@ class bitrue extends \ccxt\async\bitrue {
         }
         $market = $this->market($symbol);
         $messageHash = 'orderbook:' . $symbol;
-        $wsUrls = $this->safe_dict($this->urls['api'], 'ws', array());
         $url = null;
         $channel = null;
         $cbId = null;
-        if ($this->safe_bool($market, 'swap', false)) {
+        if ($market['swap']) {
             $baseIdLower = $this->safe_string_lower($market, 'baseId', '');
             $quoteIdLower = $this->safe_string_lower($market, 'quoteId', '');
             $wsId = 'e_' . $baseIdLower . $quoteIdLower;
             $channel = 'market_' . $wsId . '_depth_step0';
             $cbId = $wsId;
-            $url = $wsUrls['futurePublic'];
+            $url = $this->urls['api']['ws']['futurePublic'];
         } else {
             $marketIdLowercase = $this->safe_string_lower($market, 'id', '');
             $channel = 'market_' . $marketIdLowercase . '_simple_depth_step0';
             $cbId = $marketIdLowercase;
-            $url = $wsUrls['public'];
+            $url = $this->urls['api']['ws']['public'];
         }
         $message = array(
             'event' => 'sub',
@@ -374,7 +383,7 @@ class bitrue extends \ccxt\async\bitrue {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "channel": "market_ethbtc_simple_depth_step0",
@@ -408,12 +417,12 @@ class bitrue extends \ccxt\async\bitrue {
         //     }
         //
         $channel = $this->safe_string($message, 'channel');
-        $parts = explode('_', $channel);
+        $parts = explode('_', ($channel));
         $channelKind = $this->safe_string($parts, 1);
         $isFutures = ($channelKind === 'e');
         $market = null;
         if ($isFutures) {
-            $wsBaseQuote = $this->safe_string_lower($parts, 2);
+            $wsBaseQuote = $this->safe_string_lower($parts, 2, '');
             $market = $this->find_swap_market_by_ws_base_quote($wsBaseQuote);
         } else {
             $marketId = $this->safe_string_upper($parts, 1);
@@ -425,34 +434,34 @@ class bitrue extends \ccxt\async\bitrue {
         }
         $timestamp = $this->safe_integer($message, 'ts');
         $tick = $this->safe_dict($message, 'tick', array());
-        $parseable = $tick;
-        if ($isFutures) {
-            $rawAsks = $this->safe_list($tick, 'asks', array());
-            $rawBuys = $this->safe_list($tick, 'buys', array());
-            $parseable = array(
-                'asks' => $this->parse_contract_bids_asks($rawAsks, $symbol),
-                'buys' => $this->parse_contract_bids_asks($rawBuys, $symbol),
-            );
-        }
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book();
         }
         $orderbook = $this->orderbooks[$symbol];
-        $snapshot = $this->parse_order_book($parseable, $symbol, $timestamp, 'buys', 'asks');
-        $orderbook->reset($snapshot);
+        if ($isFutures) {
+            $rawAsks = $this->safe_list($tick, 'asks', array());
+            $rawBuys = $this->safe_list($tick, 'buys', array());
+            $orderbook->reset($this->parse_order_book(array(
+                'asks' => $this->parse_contract_bids_asks($rawAsks, $symbol),
+                'buys' => $this->parse_contract_bids_asks($rawBuys, $symbol),
+            ), $symbol, $timestamp, 'buys', 'asks'));
+        } else {
+            $orderbook->reset($this->parse_order_book($tick, $symbol, $timestamp, 'buys', 'asks'));
+        }
         $messageHash = 'orderbook:' . $symbol;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function find_swap_market_by_ws_base_quote(string $wsBaseQuote) {
+    public function find_swap_market_by_ws_base_quote(string $wsBaseQuote): ?array {
+        // callers pass safeStringLower (parts, 2, ''), a plain string in every port
         if ($this->markets === null) {
             return null;
         }
         $markets = $this->markets;
-        $symbols = is_array($markets) ? array_keys($markets) : array();
+        $symbols = (is_array($markets) ? array_keys($markets) : array());
         for ($i = 0; $i < count($symbols); $i++) {
             $symbolId = $symbols[$i];
-            $candidate = $this->safe_value($markets, $symbolId);
+            $candidate = $this->safe_dict($markets, $symbolId);
             if (!$this->safe_bool($candidate, 'swap', false)) {
                 continue;
             }
@@ -462,7 +471,7 @@ class bitrue extends \ccxt\async\bitrue {
                 throw new ExchangeError($this->id . ' findSwapMarketByWsBaseQuote() market ' . $symbolId . ' has no baseId or quoteId');
             }
             if ($baseId . $quoteId === $wsBaseQuote) {
-                return $candidate;
+                return $this->market($symbolId);
             }
         }
         return null;
@@ -475,7 +484,7 @@ class bitrue extends \ccxt\async\bitrue {
             $price = $this->safe_number($level, 0);
             $rawAmount = $this->safe_number($level, 1);
             $amount = $this->convert_from_raw_quantity($symbol, $rawAmount);
-            $result[] = array( $price, $amount );
+            $result[] = array($price, $amount);
         }
         return $result;
     }
@@ -485,7 +494,7 @@ class bitrue extends \ccxt\async\bitrue {
             return null;
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if (!$market['contract']) {
             return $rawQuantity;
         }
         $contractSize = $this->safe_number($market, 'contractSize', 1);
@@ -495,28 +504,69 @@ class bitrue extends \ccxt\async\bitrue {
         return $rawQuantity * $contractSize;
     }
 
+    public function un_subscribe(string $subHash, string $channel, string $cbId, array $subscription, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_subscribe(...))($subHash, $channel, $cbId, $subscription, $params);
+    }
+
+    private function do_un_subscribe(string $subHash, string $channel, string $cbId, array $subscription, $params = array()) {
+        /**
+         * @ignore
+         * sends an unsubscribe request and drops the subscription and its cache
+         * @param {string} $subHash the messageHash the watch method subscribed with
+         * @param {string} $channel the channel the watch method subscribed to
+         * @param {string} $cbId the cb_id the watch method subscribed with
+         * @param {array} $subscription the cache to clean, see cleanCache
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        $url = $this->urls['api']['ws']['futurePublic'];
+        $client = $this->client($url);
+        if (is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions)) {
+            $request = array(
+                'event' => 'unsub',
+                'params' => array(
+                    'cb_id' => $cbId,
+                    'channel' => $channel,
+                ),
+            );
+            try {
+                Async\await($client->send($this->deep_extend($request, $params)));
+            } catch (Exception $e) {
+                // the socket is not open (yet), so the queued subscribe has not gone out either -
+                // keep the subscription instead of letting that subscribe stream unwatched
+                throw new NetworkError($this->id . ' could not unsubscribe ' . $subHash . ', the websocket connection is not open');
+            }
+        }
+        // bitrue does not acknowledge an unsubscribe, it just stops streaming the channel,
+        // so the subscription is cleaned up as soon as the request is sent
+        $this->clean_cache($subscription);
+        $unsubHash = 'unsubscribe:' . $subHash;
+        $this->clean_unsubscription($client, $subHash, $unsubHash);
+        return true;
+    }
+
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
     }
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches public $trades for a swap (futures) $market
+         * watches public trades for a swap (futures) market
          *
-         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-$market-data
+         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
-        if (!$this->safe_bool($market, 'swap', false)) {
+        $symbolValue = $market['symbol'];
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' watchTrades is only supported for swap markets');
         }
         $baseIdLower = $this->safe_string_lower($market, 'baseId', '');
@@ -524,8 +574,7 @@ class bitrue extends \ccxt\async\bitrue {
         $wsId = 'e_' . $baseIdLower . $quoteIdLower;
         $channel = 'market_' . $wsId . '_trade_ticker';
         $messageHash = 'trades:' . $symbolValue;
-        $wsUrls = $this->safe_dict($this->urls['api'], 'ws', array());
-        $url = $wsUrls['futurePublic'];
+        $url = $this->urls['api']['ws']['futurePublic'];
         $message = array(
             'event' => 'sub',
             'params' => array(
@@ -542,7 +591,40 @@ class bitrue extends \ccxt\async\bitrue {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * unWatches public trades for a swap (futures) market
+         *
+         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch trades for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $symbolValue = $market['symbol'];
+        if ($market['swap'] !== true) {
+            throw new NotSupported($this->id . ' unWatchTrades is only supported for swap markets');
+        }
+        $baseIdLower = $this->safe_string_lower($market, 'baseId', '');
+        $quoteIdLower = $this->safe_string_lower($market, 'quoteId', '');
+        $wsId = 'e_' . $baseIdLower . $quoteIdLower;
+        $channel = 'market_' . $wsId . '_trade_ticker';
+        $subscription = array(
+            'topic' => 'trades',
+            'symbols' => array($symbolValue),
+        );
+        return Async\await($this->un_subscribe('trades:' . $symbolValue, $channel, $wsId, $subscription, $params));
+    }
+
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "event_rep": "",
@@ -564,31 +646,35 @@ class bitrue extends \ccxt\async\bitrue {
         //     }
         //
         $channel = $this->safe_string($message, 'channel');
-        $parts = explode('_', $channel);
-        $wsBaseQuote = $this->safe_string_lower($parts, 2);
+        $parts = explode('_', ($channel));
+        $wsBaseQuote = $this->safe_string_lower($parts, 2, '');
         $market = $this->find_swap_market_by_ws_base_quote($wsBaseQuote);
         $symbol = $this->safe_string($market, 'symbol');
         if ($symbol === null) {
             return;
         }
+        $messageHash = 'trades:' . $symbol;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // a late push for a channel that was unwatched - bitrue does not acknowledge
+            // an unsubscribe, so frames it sent before processing it can still arrive
+            return;
+        }
         $tick = $this->safe_dict($message, 'tick', array());
         $data = $this->safe_list($tick, 'data', array());
-        $appended = false;
-        $stored = $this->safe_value($this->trades, $symbol);
-        for ($i = 0; $i < count($data); $i++) {
-            if ($stored === null) {
-                $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-                $stored = new ArrayCache($limit);
-                $this->trades[$symbol] = $stored;
-            }
+        $dataLength = count($data);
+        if ($dataLength === 0) {
+            return;
+        }
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+            $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
+            $this->trades[$symbol] = new ArrayCache($limit);
+        }
+        $stored = $this->trades[$symbol];
+        for ($i = 0; $i < $dataLength; $i++) {
             $trade = $this->parse_ws_trade($data[$i], $market);
             $stored->append($trade);
-            $appended = true;
         }
-        if ($appended) {
-            $messageHash = 'trades:' . $symbol;
-            $client->resolve($stored, $messageHash);
-        }
+        $client->resolve($stored, $messageHash);
     }
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
@@ -621,11 +707,11 @@ class bitrue extends \ccxt\async\bitrue {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches OHLCV candles for a swap (futures) $market
+         * watches OHLCV candles for a swap (futures) market
          *
-         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-$market-data
+         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -636,10 +722,10 @@ class bitrue extends \ccxt\async\bitrue {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' watchOHLCV is only supported for swap markets');
         }
-        $futuresTimeframes = $this->safe_dict($this->options, 'futuresTimeframes', array());
+        $futuresTimeframes = $this->options['futuresTimeframes'];
         $interval = $this->safe_string($futuresTimeframes, $timeframe);
         if ($interval === null) {
             throw new NotSupported($this->id . ' watchOHLCV does not support timeframe ' . $timeframe);
@@ -649,8 +735,7 @@ class bitrue extends \ccxt\async\bitrue {
         $wsId = 'e_' . $baseIdLower . $quoteIdLower;
         $channel = 'market_' . $wsId . '_kline_' . $interval;
         $messageHash = 'ohlcv:' . $symbol . ':' . $timeframe;
-        $wsUrls = $this->safe_dict($this->urls['api'], 'ws', array());
-        $url = $wsUrls['futurePublic'];
+        $url = $this->urls['api']['ws']['futurePublic'];
         $message = array(
             'event' => 'sub',
             'params' => array(
@@ -667,7 +752,48 @@ class bitrue extends \ccxt\async\bitrue {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+        /**
+         * unWatches OHLCV candles for a swap (futures) market
+         *
+         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch OHLCV data for
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true once the unsubscribe request has been sent (bitrue does not acknowledge it)
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $symbolValue = $market['symbol'];
+        if ($market['swap'] !== true) {
+            throw new NotSupported($this->id . ' unWatchOHLCV is only supported for swap markets');
+        }
+        $futuresTimeframes = $this->options['futuresTimeframes'];
+        $interval = $this->safe_string($futuresTimeframes, $timeframe);
+        if ($interval === null) {
+            throw new NotSupported($this->id . ' unWatchOHLCV does not support timeframe ' . $timeframe);
+        }
+        $baseIdLower = $this->safe_string_lower($market, 'baseId', '');
+        $quoteIdLower = $this->safe_string_lower($market, 'quoteId', '');
+        $wsId = 'e_' . $baseIdLower . $quoteIdLower;
+        $channel = 'market_' . $wsId . '_kline_' . $interval;
+        $subscription = array(
+            'topic' => 'ohlcv',
+            'symbolsAndTimeframes' => array(
+                array($symbolValue, $timeframe),
+            ),
+        );
+        return Async\await($this->un_subscribe('ohlcv:' . $symbolValue . ':' . $timeframe, $channel, $wsId, $subscription, $params));
+    }
+
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "channel": "market_e_btcusdt_kline_1min",
@@ -687,17 +813,22 @@ class bitrue extends \ccxt\async\bitrue {
         //     }
         //
         $channel = $this->safe_string($message, 'channel');
-        $parts = explode('_', $channel);
-        $wsBaseQuote = $this->safe_string_lower($parts, 2);
+        $parts = explode('_', ($channel));
+        $wsBaseQuote = $this->safe_string_lower($parts, 2, '');
         $market = $this->find_swap_market_by_ws_base_quote($wsBaseQuote);
         $symbol = $this->safe_string($market, 'symbol');
         if ($symbol === null) {
             return;
         }
         $wsInterval = $this->safe_string($parts, 4);
-        $futuresTimeframes = $this->safe_dict($this->options, 'futuresTimeframes', array());
+        $futuresTimeframes = $this->options['futuresTimeframes'];
         $timeframe = $this->find_timeframe($wsInterval, $futuresTimeframes);
         if ($timeframe === null) {
+            return;
+        }
+        $messageHash = 'ohlcv:' . $symbol . ':' . $timeframe;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // a late push for a channel that was unwatched, see handleTrades
             return;
         }
         $tick = $this->safe_dict($message, 'tick');
@@ -714,7 +845,6 @@ class bitrue extends \ccxt\async\bitrue {
         }
         $stored = $this->ohlcvs[$symbol][$timeframe];
         $stored->append($parsed);
-        $messageHash = 'ohlcv:' . $symbol . ':' . $timeframe;
         $client->resolve($stored, $messageHash);
     }
 
@@ -727,7 +857,7 @@ class bitrue extends \ccxt\async\bitrue {
         $close = $this->safe_number($tick, 'close');
         $rawVol = $this->safe_number($tick, 'vol');
         $baseVolume = $this->convert_from_raw_quantity($symbol, $rawVol);
-        return array( $timestamp, $open, $high, $low, $close, $baseVolume );
+        return array($timestamp, $open, $high, $low, $close, $baseVolume);
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -736,19 +866,19 @@ class bitrue extends \ccxt\async\bitrue {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a 24h ticker for a swap (futures) $market
+         * watches a 24h ticker for a swap (futures) market
          *
-         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-$market-data
+         * @see https://www.bitrue.com/api_docs_includes_file/futures/index.html#websocket-market-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' watchTicker is only supported for swap markets');
         }
         $baseIdLower = $this->safe_string_lower($market, 'baseId', '');
@@ -756,8 +886,7 @@ class bitrue extends \ccxt\async\bitrue {
         $wsId = 'e_' . $baseIdLower . $quoteIdLower;
         $channel = 'market_' . $wsId . '_ticker';
         $messageHash = 'ticker:' . $symbol;
-        $wsUrls = $this->safe_dict($this->urls['api'], 'ws', array());
-        $url = $wsUrls['futurePublic'];
+        $url = $this->urls['api']['ws']['futurePublic'];
         $message = array(
             'event' => 'sub',
             'params' => array(
@@ -769,7 +898,7 @@ class bitrue extends \ccxt\async\bitrue {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "channel": "market_e_btcusdt_ticker",
@@ -787,8 +916,8 @@ class bitrue extends \ccxt\async\bitrue {
         //     }
         //
         $channel = $this->safe_string($message, 'channel');
-        $parts = explode('_', $channel);
-        $wsBaseQuote = $this->safe_string_lower($parts, 2);
+        $parts = explode('_', ($channel));
+        $wsBaseQuote = $this->safe_string_lower($parts, 2, '');
         $market = $this->find_swap_market_by_ws_base_quote($wsBaseQuote);
         $symbol = $this->safe_string($market, 'symbol');
         if ($symbol === null) {
@@ -805,15 +934,15 @@ class bitrue extends \ccxt\async\bitrue {
         $client->resolve($parsed, $messageHash);
     }
 
-    public function parse_ws_ticker(array $tick, mixed $market, ?int $timestamp = null): array {
+    public function parse_ws_ticker(array $tick, ?array $market, ?int $timestamp = null): array {
         $symbol = $this->safe_string($market, 'symbol', '');
         $rawVol = $this->safe_number($tick, 'vol');
         $rawAmount = $this->safe_number($tick, 'amount');
         $baseVolume = $this->convert_from_raw_quantity($symbol, $rawVol);
         $quoteVolume = $this->convert_from_raw_quantity($symbol, $rawAmount);
         $close = $this->safe_number($tick, 'close');
-        $rose = $this->safe_number($tick, 'rose');
-        $percentage = ($rose === null) ? null : $rose * 100;
+        $rose = $this->safe_string($tick, 'rose');
+        $percentage = Precise::string_mul($rose, '100');
         return $this->safe_ticker(array(
             'info' => $tick,
             'symbol' => $symbol,
@@ -849,21 +978,21 @@ class bitrue extends \ccxt\async\bitrue {
 
     public function parse_ws_order_status(?string $status): ?string {
         $statuses = array(
-            '0' => 'open', // The order has not been accepted by the engine.
-            '1' => 'open', // The order has been accepted by the engine.
-            '2' => 'closed', // The order has been completed.
-            '3' => 'open', // A part of the order has been filled.
-            '4' => 'canceled', // The order has been canceled.
-            '7' => 'open', // Stop order placed.
+            '0' => 'open',
+            '1' => 'open',
+            '2' => 'closed',
+            '3' => 'open',
+            '4' => 'canceled',
+            '7' => 'open',
         );
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function handle_ping(Client $client, array $message) {
+    public function handle_ping(Client $client, array $message): void {
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
@@ -880,29 +1009,26 @@ class bitrue extends \ccxt\async\bitrue {
         Async\await($client->send($pong));
     }
 
-    public function handle_message(Client $client, array $message) {
-        if (is_array($message) && array_key_exists('channel' ?? '', $message)) {
+    public function handle_message(Client $client, array $message): void {
+        if (is_array($message) && array_key_exists('channel', $message)) {
             $channel = $this->safe_string($message, 'channel');
-            if (mb_strpos($channel, '_depth_step') > -1) {
+            if (mb_strpos(($channel), '_depth_step') !== false) {
                 $this->handle_order_book($client, $message);
-            } elseif (mb_strpos($channel, '_trade_ticker') > -1) {
+            } elseif (mb_strpos(($channel), '_trade_ticker') !== false) {
                 $this->handle_trades($client, $message);
-            } elseif (mb_strpos($channel, '_kline_') > -1) {
+            } elseif (mb_strpos(($channel), '_kline_') !== false) {
                 $this->handle_ohlcv($client, $message);
-            } elseif (mb_strpos($channel, '_ticker') > -1) {
+            } elseif (mb_strpos(($channel), '_ticker') !== false) {
                 $this->handle_ticker($client, $message);
             }
-        } elseif (is_array($message) && array_key_exists('ping' ?? '', $message)) {
+        } elseif (is_array($message) && array_key_exists('ping', $message)) {
             $this->handle_ping($client, $message);
         } else {
             $event = $this->safe_string($message, 'e');
-            $handlers = array(
-                'BALANCE' => array($this, 'handle_balance'),
-                'ORDER' => array($this, 'handle_order'),
-            );
-            $handler = $this->safe_value($handlers, $event);
-            if ($handler !== null) {
-                $handler($client, $message);
+            if ($event === 'BALANCE') {
+                $this->handle_balance($client, $message);
+            } elseif ($event === 'ORDER') {
+                $this->handle_order($client, $message);
             }
         }
     }
@@ -952,8 +1078,7 @@ class bitrue extends \ccxt\async\bitrue {
                     throw new AuthenticationError($this->id . ' authenticate() received an empty listenKey');
                 }
                 $this->options['listenKey'] = $key;
-                $wsUrls = $this->safe_dict($this->urls['api'], 'ws', array());
-                $wsUrl = $this->safe_string($wsUrls, 'private');
+                $wsUrl = $this->urls['api']['ws']['private'];
                 if ($wsUrl === null) {
                     throw new ExchangeError($this->id . ' authenticate() has no private websocket url');
                 }
@@ -981,7 +1106,7 @@ class bitrue extends \ccxt\async\bitrue {
         return $this->safe_string($this->options, 'listenKeyUrl');
     }
 
-    public function keep_alive_listen_key($params = array()) {
+    public function keep_alive_listen_key($params = array()): PromiseInterface {
         return Async\async(self::do_keep_alive_listen_key(...))($params);
     }
 
@@ -992,13 +1117,6 @@ class bitrue extends \ccxt\async\bitrue {
         );
         try {
             Async\await($this->openV1PrivatePutPoseidonApiV1ListenKeyListenKey($this->extend($request, $params)));
-            //
-            // ಠ_ಠ
-            //     {
-            //         "msg": "succ",
-            //         "code": "200"
-            //     }
-            //
         } catch (Exception $error) {
             $this->options['listenKey'] = null;
             $this->options['listenKeyUrl'] = null;

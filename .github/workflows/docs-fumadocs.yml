@@ -124,8 +124,15 @@ jobs:
           # earlier deploy doesn't hit "Failed to find Server Action" after a redeploy. If the
           # secret is unset Next generates a random key per build (the bug); set it once with:
           #   openssl rand -base64 32 | gh secret set NEXT_SERVER_ACTIONS_ENCRYPTION_KEY -R ccxt/ccxt
+          # PostHog analytics for the docs (src/lib/analytics.ts): the project token is a
+          # repository *variable* (it is public by design, it only sends events); unset, the
+          # site builds with analytics off. Set it once with:
+          #   gh variable set DOCS_POSTHOG_PROJECT_TOKEN -R ccxt/ccxt --body 'phc_...'
+          # DOCS_POSTHOG_HOST is optional (default https://eu.i.posthog.com).
           build-args: |
             NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+            NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.DOCS_POSTHOG_PROJECT_TOKEN }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ vars.DOCS_POSTHOG_HOST || 'https://eu.i.posthog.com' }}
           # SHA tag enables canary validation + rollback; latest is moved only after smoke passes.
           tags: |
             ${{ env.IMAGE }}:latest
@@ -166,7 +173,7 @@ jobs:
           # hero renders.
           # Root build (no /v2): the app serves at /. nginx proxies `location / -> :3005`.
           smoke() {
-            local port="$1" html n
+            local port="$1" html n hdr og
             for i in $(seq 1 30); do curl -fsS -o /dev/null "http://127.0.0.1:${port}/docs/install" 2>/dev/null && break; sleep 2; done
             html=$(curl -fsS --max-time 25 "http://127.0.0.1:${port}/docs/exchanges/binance") || { echo "smoke: binance not 200"; return 1; }
             echo "$html" | grep -q "fetchTicker" || { echo "smoke: binance content missing"; return 1; }
@@ -174,6 +181,12 @@ jobs:
             [ "$n" -le 1 ] || { echo "smoke: content-overlap regression (grid-area:main x$n)"; return 1; }
             echo "$html" | grep -qi "couldn.t load" && { echo "smoke: error boundary rendered"; return 1; }
             curl -fsS --max-time 25 "http://127.0.0.1:${port}/" | grep -q "Connect to any exchange" || { echo "smoke: homepage hero missing"; return 1; }
+            # og:image must carry a Content-Length (Telegram won't fetch a chunked one). The
+            # cards are static files in public/og; Next strips the header from route handlers.
+            # (headers captured first so a non-2xx fails: -D - still prints an error page's headers)
+            for og in og/home.png og/docs/exchanges/binance/image.png; do
+              hdr=$(curl -fsS --max-time 25 -D - -o /dev/null "http://127.0.0.1:${port}/${og}") && echo "$hdr" | grep -qi '^content-length:' || { echo "smoke: /${og} missing or has no Content-Length"; return 1; }
+            done
             echo "smoke: OK (grid-area:main x$n)"
           }
 
