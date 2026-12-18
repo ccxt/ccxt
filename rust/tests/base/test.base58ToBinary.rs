@@ -2,13 +2,26 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testBase58ToBinary() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let b58_1 = "Cn8eVZg";
     let binary1 = exchange.base58_to_binary(Value::from(b58_1), &[]);
     assert!((&Value::from(exchange.binary_to_base58(binary1, &[])) == &Value::from(b58_1)));
@@ -30,5 +43,5 @@ pub fn testBase58ToBinary() {
     let b58_7 = "4SoiMiEYtTt5tPdi81Fik";
     let binary7 = exchange.base58_to_binary(Value::from(b58_7), &[]);
     assert!((&Value::from(exchange.binary_to_base58(binary7, &[])) == &Value::from(b58_7)));
-    assert!(matches!(&exchange.parse_number(&ccxt::value::NULL, &[]), Value::Null));
+    assert!(matches!(&exchange.parse_number(&NULL, &[]), Value::Null));
 }

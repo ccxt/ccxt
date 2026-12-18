@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bigone::Bigone;
 use crate::exchange::ExchangeRuntime;
 
@@ -118,12 +119,12 @@ impl Bigone {
     }
 
     /// Auto-generated wrapper for the `contractPublicGetSymbols` implicit endpoint.
-    pub async fn contract_public_get_symbols(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn contract_public_get_symbols(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("contract_public_get_symbols", optional_args).await
     }
 
     /// Auto-generated wrapper for the `contractPublicGetInstruments` implicit endpoint.
-    pub async fn contract_public_get_instruments(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn contract_public_get_instruments(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("contract_public_get_instruments", optional_args).await
     }
 
@@ -143,7 +144,7 @@ impl Bigone {
     }
 
     /// Auto-generated wrapper for the `contractPrivateGetAccounts` implicit endpoint.
-    pub async fn contract_private_get_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn contract_private_get_accounts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("contract_private_get_accounts", optional_args).await
     }
 
@@ -153,12 +154,12 @@ impl Bigone {
     }
 
     /// Auto-generated wrapper for the `contractPrivateGetOrders` implicit endpoint.
-    pub async fn contract_private_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn contract_private_get_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("contract_private_get_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `contractPrivateGetOrdersOpening` implicit endpoint.
-    pub async fn contract_private_get_orders_opening(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn contract_private_get_orders_opening(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("contract_private_get_orders_opening", optional_args).await
     }
 
@@ -173,7 +174,7 @@ impl Bigone {
     }
 
     /// Auto-generated wrapper for the `contractPrivateGetTrades` implicit endpoint.
-    pub async fn contract_private_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn contract_private_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("contract_private_get_trades", optional_args).await
     }
 

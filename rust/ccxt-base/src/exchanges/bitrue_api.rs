@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bitrue::Bitrue;
 use crate::exchange::ExchangeRuntime;
 
@@ -43,22 +44,22 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `spotV1PublicGetTrades` implicit endpoint.
-    pub async fn spot_v1_public_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v1_public_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v1_public_get_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotV1PublicGetHistoricalTrades` implicit endpoint.
-    pub async fn spot_v1_public_get_historical_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v1_public_get_historical_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v1_public_get_historical_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotV1PublicGetAggTrades` implicit endpoint.
-    pub async fn spot_v1_public_get_agg_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v1_public_get_agg_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v1_public_get_agg_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotV1PublicGetTicker24hr` implicit endpoint.
-    pub async fn spot_v1_public_get_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v1_public_get_ticker24hr(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v1_public_get_ticker24hr", optional_args).await
     }
 
@@ -88,7 +89,7 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `spotV1PrivateGetAllOrders` implicit endpoint.
-    pub async fn spot_v1_private_get_all_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v1_private_get_all_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v1_private_get_all_orders", optional_args).await
     }
 
@@ -98,7 +99,7 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `spotV1PrivateGetMyTrades` implicit endpoint.
-    pub async fn spot_v1_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v1_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v1_private_get_my_trades", optional_args).await
     }
 
@@ -133,7 +134,7 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `spotV2PrivateGetMyTrades` implicit endpoint.
-    pub async fn spot_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v2_private_get_my_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v2_private_get_my_trades", optional_args).await
     }
 
@@ -148,7 +149,7 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `fapiV1PublicGetContracts` implicit endpoint.
-    pub async fn fapi_v1_public_get_contracts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_v1_public_get_contracts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_v1_public_get_contracts", optional_args).await
     }
 
@@ -163,7 +164,7 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `fapiV1PublicGetKlines` implicit endpoint.
-    pub async fn fapi_v1_public_get_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn fapi_v1_public_get_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("fapi_v1_public_get_klines", optional_args).await
     }
 
@@ -248,7 +249,7 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `dapiV1PublicGetContracts` implicit endpoint.
-    pub async fn dapi_v1_public_get_contracts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn dapi_v1_public_get_contracts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("dapi_v1_public_get_contracts", optional_args).await
     }
 
@@ -263,7 +264,7 @@ impl Bitrue {
     }
 
     /// Auto-generated wrapper for the `dapiV1PublicGetKlines` implicit endpoint.
-    pub async fn dapi_v1_public_get_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn dapi_v1_public_get_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("dapi_v1_public_get_klines", optional_args).await
     }
 

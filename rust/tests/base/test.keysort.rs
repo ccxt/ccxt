@@ -2,42 +2,55 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testKeysort() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     if (exchange.milliseconds() > 0i64) {
         return;
     }
-    let unsortedDict1 = std::sync::Arc::new(indexmap::IndexMap::from([("c".to_string(), Value::Int(3i64)), ("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(2i64))]));
-    let expectedSorted1 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(2i64)), ("c".to_string(), Value::Int(3i64))]));
+    let unsortedDict1 = Arc::new(IndexMap::from([("c".to_string(), Value::Int(3i64)), ("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(2i64))]));
+    let expectedSorted1 = Arc::new(IndexMap::from([("a".to_string(), Value::Int(1i64)), ("b".to_string(), Value::Int(2i64)), ("c".to_string(), Value::Int(3i64))]));
     let result1 = exchange.keysort(Value::Dict(unsortedDict1), &[]);
-    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(std::sync::Arc::new(result1.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(std::sync::Arc::new(Some(expectedSorted1.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
-    let unsortedDict2 = std::sync::Arc::new(indexmap::IndexMap::from([("alpha".to_string(), Value::Str("first".into())), ("beta".to_string(), Value::Str("second".into())), ("gamma".to_string(), Value::Str("third".into()))]));
-    let expectedSorted2 = std::sync::Arc::new(indexmap::IndexMap::from([("alpha".to_string(), Value::Str("first".into())), ("beta".to_string(), Value::Str("second".into())), ("gamma".to_string(), Value::Str("third".into()))]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(Arc::new(result1.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(Arc::new(Some(expectedSorted1.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
+    let unsortedDict2 = Arc::new(IndexMap::from([("alpha".to_string(), Value::Str("first".into())), ("beta".to_string(), Value::Str("second".into())), ("gamma".to_string(), Value::Str("third".into()))]));
+    let expectedSorted2 = Arc::new(IndexMap::from([("alpha".to_string(), Value::Str("first".into())), ("beta".to_string(), Value::Str("second".into())), ("gamma".to_string(), Value::Str("third".into()))]));
     let result2 = exchange.keysort(Value::Dict(unsortedDict2), &[]);
-    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(std::sync::Arc::new(result2.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(std::sync::Arc::new(Some(expectedSorted2.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
-    let unsortedDict3 = std::sync::Arc::new(indexmap::IndexMap::from([("z".to_string(), Value::Str("last".into())), ("n".to_string(), Value::Str("middle".into())), ("a".to_string(), Value::Str("first".into()))]));
-    let expectedSorted3 = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Str("first".into())), ("n".to_string(), Value::Str("middle".into())), ("z".to_string(), Value::Str("last".into()))]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(Arc::new(result2.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(Arc::new(Some(expectedSorted2.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
+    let unsortedDict3 = Arc::new(IndexMap::from([("z".to_string(), Value::Str("last".into())), ("n".to_string(), Value::Str("middle".into())), ("a".to_string(), Value::Str("first".into()))]));
+    let expectedSorted3 = Arc::new(IndexMap::from([("a".to_string(), Value::Str("first".into())), ("n".to_string(), Value::Str("middle".into())), ("z".to_string(), Value::Str("last".into()))]));
     let result3 = exchange.keysort(Value::Dict(unsortedDict3), &[]);
-    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(std::sync::Arc::new(result3.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(std::sync::Arc::new(Some(expectedSorted3.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
-    let unsortedDict4 = ccxt::value::Dict::default();
-    let expectedSorted4 = ccxt::value::Dict::default();
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(Arc::new(result3.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(Arc::new(Some(expectedSorted3.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
+    let unsortedDict4 = Dict::default();
+    let expectedSorted4 = Dict::default();
     let result4 = exchange.keysort(Value::Dict(unsortedDict4), &[]);
-    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(std::sync::Arc::new(result4.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(std::sync::Arc::new(Some(expectedSorted4.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
-    let unsortedDict5 = std::sync::Arc::new(indexmap::IndexMap::from([("only".to_string(), Value::Str("one".into()))]));
-    let expectedSorted5 = std::sync::Arc::new(indexmap::IndexMap::from([("only".to_string(), Value::Str("one".into()))]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(Arc::new(result4.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(Arc::new(Some(expectedSorted4.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
+    let unsortedDict5 = Arc::new(IndexMap::from([("only".to_string(), Value::Str("one".into()))]));
+    let expectedSorted5 = Arc::new(IndexMap::from([("only".to_string(), Value::Str("one".into()))]));
     let result5 = exchange.keysort(Value::Dict(unsortedDict5), &[]);
-    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(std::sync::Arc::new(result5.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(std::sync::Arc::new(Some(expectedSorted5.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
-    let unsortedDict6 = std::sync::Arc::new(indexmap::IndexMap::from([("10".to_string(), Value::Str("ten".into())), ("2".to_string(), Value::Str("two".into())), ("1".to_string(), Value::Str("one".into()))]));
-    let expectedSorted6 = std::sync::Arc::new(indexmap::IndexMap::from([("1".to_string(), Value::Str("one".into())), ("10".to_string(), Value::Str("ten".into())), ("2".to_string(), Value::Str("two".into()))]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(Arc::new(result5.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(Arc::new(Some(expectedSorted5.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
+    let unsortedDict6 = Arc::new(IndexMap::from([("10".to_string(), Value::Str("ten".into())), ("2".to_string(), Value::Str("two".into())), ("1".to_string(), Value::Str("one".into()))]));
+    let expectedSorted6 = Arc::new(IndexMap::from([("1".to_string(), Value::Str("one".into())), ("10".to_string(), Value::Str("ten".into())), ("2".to_string(), Value::Str("two".into()))]));
     let result6 = exchange.keysort(Value::Dict(unsortedDict6), &[]);
-    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(std::sync::Arc::new(result6.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(std::sync::Arc::new(Some(expectedSorted6.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
-    let unsortedDict7 = std::sync::Arc::new(indexmap::IndexMap::from([("Banana".to_string(), Value::Int(1i64)), ("apple".to_string(), Value::Int(2i64)), ("Cherry".to_string(), Value::Int(3i64))]));
-    let expectedSorted7 = std::sync::Arc::new(indexmap::IndexMap::from([("Banana".to_string(), Value::Int(1i64)), ("Cherry".to_string(), Value::Int(3i64)), ("apple".to_string(), Value::Int(2i64))]));
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(Arc::new(result6.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(Arc::new(Some(expectedSorted6.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
+    let unsortedDict7 = Arc::new(IndexMap::from([("Banana".to_string(), Value::Int(1i64)), ("apple".to_string(), Value::Int(2i64)), ("Cherry".to_string(), Value::Int(3i64))]));
+    let expectedSorted7 = Arc::new(IndexMap::from([("Banana".to_string(), Value::Int(1i64)), ("Cherry".to_string(), Value::Int(3i64)), ("apple".to_string(), Value::Int(2i64))]));
     let result7 = exchange.keysort(Value::Dict(unsortedDict7), &[]);
-    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(std::sync::Arc::new(result7.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(std::sync::Arc::new(Some(expectedSorted7.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("testKeysort".into()), Value::Arr(Arc::new(result7.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())), Value::Arr(Arc::new(Some(expectedSorted7.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>()))]);
 }

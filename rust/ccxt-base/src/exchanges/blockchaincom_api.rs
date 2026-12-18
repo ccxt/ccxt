@@ -8,12 +8,13 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::blockchaincom::Blockchaincom;
 use crate::exchange::ExchangeRuntime;
 
 impl Blockchaincom {
     /// Auto-generated wrapper for the `publicGetTickers` implicit endpoint.
-    pub async fn public_get_tickers(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_tickers(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_tickers", optional_args).await
     }
 
@@ -53,7 +54,7 @@ impl Blockchaincom {
     }
 
     /// Auto-generated wrapper for the `privateGetOrders` implicit endpoint.
-    pub async fn private_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_orders", optional_args).await
     }
 
@@ -63,17 +64,17 @@ impl Blockchaincom {
     }
 
     /// Auto-generated wrapper for the `privateGetTrades` implicit endpoint.
-    pub async fn private_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetFills` implicit endpoint.
-    pub async fn private_get_fills(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_fills(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_fills", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetDeposits` implicit endpoint.
-    pub async fn private_get_deposits(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_deposits(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_deposits", optional_args).await
     }
 
@@ -93,17 +94,17 @@ impl Blockchaincom {
     }
 
     /// Auto-generated wrapper for the `privateGetWhitelist` implicit endpoint.
-    pub async fn private_get_whitelist(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_whitelist(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_whitelist", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWhitelistCurrency` implicit endpoint.
-    pub async fn private_get_whitelist_currency(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_whitelist_currency(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_whitelist_currency", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWithdrawals` implicit endpoint.
-    pub async fn private_get_withdrawals(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_withdrawals(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_withdrawals", optional_args).await
     }
 

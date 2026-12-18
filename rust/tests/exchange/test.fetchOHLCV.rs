@@ -2,8 +2,20 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
@@ -12,29 +24,29 @@ pub async fn testFetchOHLCV(mut exchange: Value, skippedProperties: Value, symbo
     let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
     let symbol = symbol.as_str();
     let method = "fetchOHLCV";
-    let timeframeKeys = std::sync::Arc::new(exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
-    let logText = crate::tests_support::shared::log_template(&exchange, Value::from(method), Value::Map(indexmap::IndexMap::new()));
+    let timeframeKeys = Arc::new(exchange.timeframes().as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let logText = shared::log_template(&exchange, Value::from(method), Value::Map(IndexMap::new()));
     assert!(((timeframeKeys.len() as i64) > 0i64));
     let mut chosenTimeframeKey = Some("1m");
-    if !({ let __n = Value::from(chosenTimeframeKey); ccxt::exchange_stubs::ContainerArg::any_item(&(&timeframeKeys), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) {
-        chosenTimeframeKey = timeframeKeys.get(0i64 as usize).unwrap_or(&ccxt::value::NULL).as_str();
+    if !({ let __n = Value::from(chosenTimeframeKey); ContainerArg::any_item(&(&timeframeKeys), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+        chosenTimeframeKey = timeframeKeys.get(0i64 as usize).unwrap_or(&NULL).as_str();
     }
     let durationMs = (exchange.parse_timeframe(chosenTimeframeKey) * 1000i64);
-    let sinceArray = std::sync::Arc::new(vec![Value::Null, Value::Int((exchange.milliseconds() - (durationMs * 2800i64)))]);
-    let limitsArray = std::sync::Arc::new(vec![Value::Null, Value::Int(50i64), Value::Int(25000i64)]);
+    let sinceArray = Arc::new(vec![Value::Null, Value::Int((exchange.milliseconds() - (durationMs * 2800i64)))]);
+    let limitsArray = Arc::new(vec![Value::Null, Value::Int(50i64), Value::Int(25000i64)]);
     for i in 0i64..(sinceArray.len() as i64) {
         let sinceCurrent = sinceArray.get(i as usize).and_then(Value::as_i64);
         for j in 0i64..(limitsArray.len() as i64) {
             let limit = limitsArray.get(j as usize).and_then(Value::as_i64);
-            let ohlcvs = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![Value::from(symbol), Value::from(chosenTimeframeKey), Value::from(sinceCurrent), Value::from(limit)]).await;
+            let ohlcvs = live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![Value::from(symbol), Value::from(chosenTimeframeKey), Value::from(sinceCurrent), Value::from(limit)]).await;
             helperFetchOHLCVChecker(&exchange, skippedProperties, symbol, &ohlcvs, chosenTimeframeKey, &Value::from(sinceCurrent), &Value::from(limit));
         }
     }
     return Value::Bool(true);
 }
-fn helperFetchOHLCVChecker(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, symbol: Option<&str>, ohlcvs: &Value, timeframe: Option<&str>, since: &Value, limit: &Value) {
+fn helperFetchOHLCVChecker(exchange: &Value, skippedProperties: Option<&Dict>, symbol: Option<&str>, ohlcvs: &Value, timeframe: Option<&str>, since: &Value, limit: &Value) {
     let method = "fetchOHLCV";
-    let logText = crate::tests_support::shared::log_template(exchange, Value::from(method), Value::Map(indexmap::IndexMap::new()));
+    let logText = shared::log_template(exchange, Value::from(method), Value::Map(IndexMap::new()));
     assert!(matches!(ohlcvs, Value::Arr(_)));
     let now = exchange.milliseconds();
     for i in 0i64..(ohlcvs.len() as i64) {
@@ -81,7 +93,7 @@ fn helperFetchOHLCVChecker(exchange: &Value, skippedProperties: Option<&ccxt::va
                     let diffBetweenCurrentAndPrevious = (barTsInt.as_f64().unwrap_or(f64::NAN) - previousBarTs.as_f64().unwrap_or(f64::NAN));
                     assert!((diffBetweenCurrentAndPrevious > (0i64 as f64)));
                     let isRoundNumber = exchange.is_round_number(Value::Float((diffBetweenCurrentAndPrevious / (durationMs as f64))));
-                    assert!(crate::test_helpers::Truthy::truthy(&isRoundNumber));
+                    assert!(Truthy::truthy(&isRoundNumber));
                 }
             }
         }

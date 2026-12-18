@@ -2,19 +2,31 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testLeverageTier(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
-    let format = std::sync::Arc::new(indexmap::IndexMap::from([("tier".to_string(), exchange.parse_number("1", &[])), ("minNotional".to_string(), exchange.parse_number("0", &[])), ("maxNotional".to_string(), exchange.parse_number("5000", &[])), ("maintenanceMarginRate".to_string(), exchange.parse_number("0.01", &[])), ("maxLeverage".to_string(), exchange.parse_number("25", &[])), ("info".to_string(), Value::Map(indexmap::IndexMap::new()))]));
-    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("maintenanceMarginRate".into())]);
-    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("tier".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("minNotional".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maxNotional".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maxLeverage".into()), Value::Str("1".into())]);
-    crate::tests_support::shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maintenanceMarginRate".into()), Value::Str("1".into())]);
+pub fn testLeverageTier(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>) {
+    let format = Arc::new(IndexMap::from([("tier".to_string(), exchange.parse_number("1", &[])), ("minNotional".to_string(), exchange.parse_number("0", &[])), ("maxNotional".to_string(), exchange.parse_number("5000", &[])), ("maintenanceMarginRate".to_string(), exchange.parse_number("0.01", &[])), ("maxLeverage".to_string(), exchange.parse_number("25", &[])), ("info".to_string(), Value::Map(IndexMap::new()))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("maintenanceMarginRate".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("tier".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("minNotional".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maxNotional".into()), Value::Str("0".into())]);
+    shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maxLeverage".into()), Value::Str("1".into())]);
+    shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maintenanceMarginRate".into()), Value::Str("1".into())]);
 }

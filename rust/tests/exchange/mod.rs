@@ -2,6 +2,7 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use indexmap::IndexMap;
 use ccxt::Value;
 
 #[path = "test.account.rs"] pub mod test_account;
@@ -135,7 +136,7 @@ pub use test_signIn::testSignIn;
 
 /// Marker map of available method tests (Go `FunctionsMap`).
 pub fn available_tests() -> Value {
-    let mut m = indexmap::IndexMap::new();
+    let mut m = IndexMap::new();
     m.insert("afterConstruct".to_string(), Value::Bool(true));
     m.insert("features".to_string(), Value::Bool(true));
     m.insert("fetchAccounts".to_string(), Value::Bool(true));

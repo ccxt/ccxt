@@ -2,8 +2,20 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
@@ -13,10 +25,10 @@ pub async fn testWatchBidsAsks(mut exchange: Value, skippedProperties: Value, sy
     let symbol = symbol.as_str();
     let withoutSymbol = testWatchBidsAsksHelper(&mut exchange, skippedProperties, None, &[]).await;
     let withSymbol = { let __v0 = Value::Array(vec![Value::from(symbol)]); testWatchBidsAsksHelper(&mut exchange, skippedProperties, match &__v0 { Value::Arr(a) => Some(a), _ => None }, &[]).await };
-    std::sync::Arc::new(vec![withSymbol, withoutSymbol]);
+    Arc::new(vec![withSymbol, withoutSymbol]);
     Value::Null
 }
-pub async fn testWatchBidsAsksHelper(exchange: &mut Value, skippedProperties: Option<&ccxt::value::Dict>, argSymbols: Option<&ccxt::value::List>, optional_args: &[Value]) -> Value {
+pub async fn testWatchBidsAsksHelper(exchange: &mut Value, skippedProperties: Option<&Dict>, argSymbols: Option<&List>, optional_args: &[Value]) -> Value {
     let argParams = get_arg_dict(optional_args, 0);
     let method = "watchBidsAsks";
     let mut now = exchange.milliseconds();
@@ -26,13 +38,13 @@ pub async fn testWatchBidsAsksHelper(exchange: &mut Value, skippedProperties: Op
     while ((now < ends) && !(idle)) {
         let mut success = true;
         let mut shouldReturn = false;
-        let mut response = Value::Map(indexmap::IndexMap::new());
+        let mut response = Value::Map(IndexMap::new());
         let startTime = exchange.milliseconds();
-        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut *exchange, "watch_bids_asks", vec![argSymbols.map_or(Value::Null, Value::from)]).await;
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut *exchange, "watch_bids_asks", vec![argSymbols.map_or(Value::Null, Value::from)]).await;
         })).await;
         if let Err(__panic) = __result {
-            let e = ccxt::error::CaughtError::from_panic(__panic);
+            let e = CaughtError::from_panic(__panic);
             if (e.is_instance_of("ArgumentsRequired") && (argSymbols.is_none() || ((argSymbols.map_or(0, |a| a.len()) as i64) == 0i64))) {
                 shouldReturn = true;
             } else {
@@ -48,14 +60,14 @@ pub async fn testWatchBidsAsksHelper(exchange: &mut Value, skippedProperties: Op
         }
         if success {
             assert!(matches!(&response, Value::Dict(_)));
-            let values = std::sync::Arc::new(if let Value::Dict(__m) = response { std::sync::Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
+            let values = Arc::new(if let Value::Dict(__m) = response { Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
             let mut checkedSymbol = None;
             if (argSymbols.is_some() && ((argSymbols.map_or(0, |a| a.len()) as i64) == 1i64)) {
-                checkedSymbol = argSymbols.and_then(|a| a.get(0i64 as usize)).unwrap_or(&ccxt::value::NULL).as_str();
+                checkedSymbol = argSymbols.and_then(|a| a.get(0i64 as usize)).unwrap_or(&NULL).as_str();
             }
-            crate::tests_support::shared::assert_non_emtpy_array(&*exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&values), Value::from(checkedSymbol)]);
+            shared::assert_non_emtpy_array(&*exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&values), Value::from(checkedSymbol)]);
             for i in 0i64..(values.len() as i64) {
-                let ticker = values.get(i as usize).unwrap_or(&ccxt::value::NULL);
+                let ticker = values.get(i as usize).unwrap_or(&NULL);
                 testTicker(&*exchange, skippedProperties, method, match ticker { Value::Dict(d) => Some(d), _ => None }, checkedSymbol);
             }
             if (((now - startTime) as f64) > (maxIdleTime as f64)) {
