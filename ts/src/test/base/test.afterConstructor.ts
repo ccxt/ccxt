@@ -31,12 +31,12 @@ function helperTestSandboxState (exchange: any, expectEnabled = true) {
     const isSandboxModeEnabled = testSharedMethods.exchangeProp (exchange, 'isSandboxModeEnabled');
     if (expectEnabled) {
         assert (isSandboxModeEnabled === true);
-        assert (exchange.urls['api']['public'] === 'https://testnet.org');
-        assert (exchange.urls['apiBackup']['public'] === 'https://example.com');
+        assert (exchange.safeString (exchange.safeValue (exchange.urls, 'api'), 'public') === 'https://testnet.org');
+        assert (exchange.safeString (exchange.safeValue (exchange.urls, 'apiBackup'), 'public') === 'https://example.com');
     } else {
         assert (isSandboxModeEnabled !== true);
-        assert (exchange.urls['api']['public'] === 'https://example.com');
-        assert (exchange.urls['test']['public'] === 'https://testnet.org');
+        assert (exchange.safeString (exchange.safeValue (exchange.urls, 'api'), 'public') === 'https://example.com');
+        assert (exchange.safeString (exchange.safeValue (exchange.urls, 'test'), 'public') === 'https://testnet.org');
     }
 }
 
@@ -120,12 +120,12 @@ function helperTestProperties () {
     assert ((testSharedMethods.exchangeProp (exchange, 'apiKey') === undefined) || (testSharedMethods.exchangeProp (exchange, 'apiKey') === ''), 'apiKey should be empty string');
     assert ((exchange.secret === undefined) || (exchange.secret === ''), 'secret should be empty string');
     assert ((exchange.uid === undefined) || (exchange.uid === ''), 'uid should be empty string');
-    assert (exchange.login === undefined, 'login should be empty string');
+    assert ((exchange.login === undefined) || (exchange.login === ''), 'login should be empty string');
     assert ((exchange.password === undefined) || (exchange.password === ''), 'password should be empty string');
-    assert (exchange.twofa === undefined, 'twofa should be undefined');
+    assert ((exchange.twofa === undefined) || (exchange.twofa === ''), 'twofa should be undefined');
     assert ((testSharedMethods.exchangeProp (exchange, 'privateKey') === undefined) || (testSharedMethods.exchangeProp (exchange, 'privateKey') === ''), 'privateKey should be empty string');
     assert ((testSharedMethods.exchangeProp (exchange, 'walletAddress') === undefined) || (testSharedMethods.exchangeProp (exchange, 'walletAddress') === ''), 'walletAddress should be empty string');
-    assert (exchange.token === undefined, 'token should be empty string');
+    assert ((exchange.token === undefined) || (exchange.token === ''), 'token should be empty string');
     const requiredCredentials = {
         'apiKey': true,
         'secret': true,

@@ -7,7 +7,12 @@
 # ----------------------------------------------------------------------------
 
 from ccxt.async_support.base.exchange import BaseExchange
-from ccxt.base.types import Str, Strings, Int, Num, Market, OrderType, OrderSide, PredictionOrderRequest, fetchEventsParams
+from ccxt.base.types import (
+    Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOpenInterest,
+    PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition,
+    PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade,
+    PredictionTradingFee, Str, Strings, fetchEventsParams,
+)
 from ccxt.base.precise import Precise
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadSymbol
@@ -86,14 +91,23 @@ class PredictionExchange(BaseExchange):
     def is_prediction(self) -> bool:
         return self.safe_bool(self.has, 'prediction', False)
 
-    def parse_search_queries(self, params: dict = {}):
+    def parse_search_queries(self, params: dict = {}) -> list[str]:
         # accepts either `query` (a single search string) or `queries` (a list of strings)
         singleQuery = self.safe_string(params, 'query')
         if singleQuery is not None:
             return [singleQuery]
-        return self.safe_list(params, 'queries', [])
+        # every element must be a string (a number is stringified like safeString does), so all ports see string[]
+        rawQueries = self.to_array(self.safe_list(params, 'queries', []))
+        rawQueriesLength = len(rawQueries)
+        queries = []
+        for i in range(0, rawQueriesLength):
+            query = self.safe_string(rawQueries, i)
+            if query is None:
+                raise BadRequest(self.id + ' params.queries must be a list of strings')
+            queries.append(query)
+        return queries
 
-    def require_event_query(self, params: dict = {}):
+    def require_event_query(self, params: dict = {}) -> None:
         # fetchEvents must be scoped by at least one selector — an unfiltered call would page the
         # entire exchange. require one of query / queries / tags / eventId / slug, or one of the
         # venue-specific scope params an exchange declares in options['eventScopeParams'],
@@ -106,18 +120,18 @@ class PredictionExchange(BaseExchange):
         queriesLength = len(queries)
         tagsLength = len(tags)
         if (query is not None) or (queriesLength > 0) or (tagsLength > 0) or (eventId is not None) or (slug is not None):
-            return None
+            return
         extraScopeParams = self.safe_list(self.options, 'eventScopeParams', [])
         extraScopeParamsLength = len(extraScopeParams)
         extraNames = ''
         for i in range(0, extraScopeParamsLength):
-            scopeKey = extraScopeParams[i]
+            scopeKey = self.safe_string(extraScopeParams, i, '')
             if scopeKey in params:
-                return None
+                return
             extraNames = extraNames + ', ' + scopeKey
         raise ArgumentsRequired(self.id + ' fetchEvents() requires at least one of query, queries, tags, eventId, slug' + extraNames + ' to scope the search')
 
-    def apply_event_fetch_params(self, events: list[object], params: dict = {}, queries: Strings = None):
+    def apply_event_fetch_params(self, events: list[dict], params: dict = {}, queries: Strings = None) -> list:
         # applies the unified fetchEvents options client-side (eventId/slug/status/searchIn/sort/limit)
         # so exchanges whose API can't filter natively still support them consistently.
         # every fetched event lands in the cache before filtering, so loadEvents()/event()
@@ -133,7 +147,7 @@ class PredictionExchange(BaseExchange):
                 idMatch = (eventId is not None) and (self.safe_string(event, 'id') == eventId)
                 slugMatch = (slug is not None) and (self.safe_string(event, 'slug') == slug)
                 if idMatch or slugMatch:
-                    filtered.append(self.safe_value(result, i))
+                    filtered.append(result[i])
             result = filtered
         result = self.filter_events_by_status(result, self.safe_string(params, 'status'))
         result = self.filter_events_by_tags(result, self.safe_list(params, 'tags'))
@@ -146,32 +160,36 @@ class PredictionExchange(BaseExchange):
             result = self.filter_events_by_search_in(result, queries, self.safe_string(params, 'searchIn'))
         sort = self.safe_string(params, 'sort')
         if sort is not None:
-            sortKey = None
+            sortKey = ''
             if sort == 'volume':
                 sortKey = 'volume'
             elif sort == 'liquidity':
                 sortKey = 'liquidity'
             elif sort == 'newest':
                 sortKey = 'created'
-            if sortKey is not None:
+            if sortKey != '':
                 # normalize the sort key on every row first — sortBy reads it with a raw
                 # subscript, which raises KeyError/undefined-index in Python/PHP when a
                 # venue's parsed event omits the field (JS alone tolerates the miss)
+                sortable = []
                 for i in range(0, len(result)):
-                    result[i][sortKey] = self.safe_number(result[i], sortKey, 0)
-                result = self.sort_by(result, sortKey, True, 0)
+                    sortPatch = {}
+                    sortPatch[sortKey] = self.safe_number(result[i], sortKey, 0)
+                    sortable.append(self.extend(self.safe_dict(result, i, {}), sortPatch))
+                result = self.sort_by(sortable, sortKey, True, 0)
         limit = self.safe_integer(params, 'limit')
         if limit is not None:
             # clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
             # via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
             resultLength = len(result)
-            sliceEnd = limit
-            if sliceEnd > resultLength:
-                sliceEnd = resultLength
-            result = self.array_slice(result, 0, sliceEnd)
+            limitValue = self.safe_integer(params, 'limit', 0)
+            sliceEnd = resultLength
+            if limitValue < resultLength:
+                sliceEnd = limitValue
+            result = result[0:sliceEnd]
         return result
 
-    def filter_events_by_status(self, events: list[object], status: Str = None):
+    def filter_events_by_status(self, events: list[dict], status: Str = None) -> list[dict]:
         # 'active' | 'inactive' | 'closed' | 'all' — 'inactive' and 'closed' are interchangeable
         if (status is None) or (status == 'all'):
             return events
@@ -182,10 +200,10 @@ class PredictionExchange(BaseExchange):
             isActive = self.safe_bool(event, 'active')
             # keep events whose status is unknown (already filtered server-side, no `active` field)
             if (isActive is None) or (isActive == wantActive):
-                result.append(self.safe_value(events, i))
+                result.append(events[i])
         return result
 
-    def filter_events_by_search_in(self, events: list[object], queries: Strings, searchIn: Str = None):
+    def filter_events_by_search_in(self, events: list[dict], queries: Strings = None, searchIn: Str = None) -> list[dict]:
         # keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         # own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         queriesLength = 0
@@ -203,21 +221,17 @@ class PredictionExchange(BaseExchange):
             matched = False
             for qi in range(0, queriesLength):
                 q = self.safe_string(queries, qi, '').lower()
-                if title is None:
-                    raise ExchangeError(self.id + ' filterEventsBySearchIn() missing title')
                 if checkTitle and (title.find(q) >= 0):
                     matched = True
                     break
-                if description is None:
-                    raise ExchangeError(self.id + ' filterEventsBySearchIn() missing description')
                 if checkDescription and (description.find(q) >= 0):
                     matched = True
                     break
             if matched:
-                result.append(self.safe_value(events, i))
+                result.append(events[i])
         return result
 
-    def normalize_tag_key(self, tag: str):
+    def normalize_tag_key(self, tag: str) -> str:
         # reduce a tag to lowercase alphanumeric words joined by single spaces ("Fed Rates" /
         # "fed-rates" / "FED_RATES" all become "fed rates") so label, slug and handle spellings
         # of the same tag compare equal — venues surface tags in different forms and callers
@@ -239,7 +253,7 @@ class PredictionExchange(BaseExchange):
                 pendingSep = True
         return s
 
-    def filter_events_by_tags(self, events: list[object], tags: Strings = None):
+    def filter_events_by_tags(self, events: list[dict], tags: Strings = None) -> list[dict]:
         # keep events carrying one of the requested tags; tolerant to string tags and to
         # object tags ({ slug, title, ... }) since venues differ. no-op when no tags requested
         tagsLength = 0
@@ -260,13 +274,14 @@ class PredictionExchange(BaseExchange):
             matched = False
             for ti in range(0, len(eventTags)):
                 tag = eventTags[ti]
-                tagLabel = None
+                # a tag without a label reads as '' and normalizes to an empty key, which matches nothing
+                tagLabel = ''
                 if isinstance(tag, str):
-                    tagLabel = tag
+                    tagLabel = self.safe_string(eventTags, ti, '')
                 else:
-                    tagLabel = self.safe_string_2(tag, 'slug', 'title')
-                if tagLabel is not None:
-                    tagKey = self.normalize_tag_key(tagLabel)
+                    tagLabel = self.safe_string_2(tag, 'slug', 'title', '')
+                tagKey = self.normalize_tag_key(tagLabel)
+                if tagKey != '':
                     for wi in range(0, len(wanted)):
                         if tagKey.find(wanted[wi]) >= 0:
                             matched = True
@@ -274,16 +289,16 @@ class PredictionExchange(BaseExchange):
                 if matched:
                     break
             if matched:
-                result.append(self.safe_value(events, i))
+                result.append(events[i])
         return result
 
-    async def fetch_events(self, params: fetchEventsParams = {}):
+    async def fetch_events(self, params: fetchEventsParams = {}) -> list[PredictionEvent]:
         raise NotSupported(self.id + ' fetchEvents() is not supported yet')
 
-    async def fetch_event(self, id: str, params: dict = {}):
+    async def fetch_event(self, id: str, params: dict = {}) -> PredictionEvent:
         raise NotSupported(self.id + ' fetchEvent() is not supported yet')
 
-    def set_events(self, events: list[object]):
+    def set_events(self, events: list[dict]) -> dict[str, dict]:
         # merge (not reset) so successive scoped fetchEvents calls accumulate into the cache.
         # index by the unified `event` handle too (that's the identifier every outcome's `event`
         # field carries), so getEvent (handle) resolves without each exchange hand-writing it
@@ -293,6 +308,8 @@ class PredictionExchange(BaseExchange):
             self.events_by_slug = {}
         for i in range(0, len(events)):
             event = self.safe_dict(events, i)
+            if event is None:
+                continue
             id = self.safe_string(event, 'id')
             slug = self.safe_string(event, 'slug')
             handle = self.safe_string(event, 'event')
@@ -304,23 +321,24 @@ class PredictionExchange(BaseExchange):
                 self.events_by_slug[slug] = event
         return self.events
 
-    def events_list(self) -> list[object]:
+    def events_list(self) -> list[dict]:
         # the cached events as a list; empty on a cold instance (this.events is keyed by both
         # id and handle, so de-duplicate by identity before returning)
         if self.events is None:
             return []
         result = []
         seen = {}
-        keys = list(self.events.keys())
+        cachedEvents = self.events
+        keys = list(cachedEvents.keys())
         for i in range(0, len(keys)):
-            event = self.events[keys[i]]
+            event = cachedEvents[keys[i]]
             identity = self.safe_string_2(event, 'id', 'event', keys[i])
             if not (identity in seen):
                 seen[identity] = True
                 result.append(event)
         return result
 
-    async def load_events_helper(self, reload=False, params: dict = {}):
+    async def load_events_helper(self, reload: bool = False, params: dict = {}) -> dict[str, dict]:
         # note: the cache-hit shortcut ignores params, so events fetched under one scope are
         # returned for a later differently-scoped call. events are scoped (unlike global
         # markets), so prefer fetchEvents (params) directly when you need a specific scope
@@ -329,33 +347,33 @@ class PredictionExchange(BaseExchange):
         events = await self.fetch_events(params)
         return self.set_events(events)
 
-    async def load_events(self, reload=False, params: dict = {}):
+    async def load_events(self, reload: bool = False, params: dict = {}) -> dict[str, dict]:
         # cached entry point mirroring loadMarkets. unlike loadMarkets there is no cross-call
         # promise coalescing: the promise-sharing idiom is not expressible in the transpiled
         # base, so two truly concurrent first calls may fetch twice (both land in the cache)
         return await self.load_events_helper(reload, params)
 
-    def get_event(self, eventIdOrSlug: str):
+    def get_event(self, eventIdOrSlug: str) -> dict | None:
         # cache-only event resolver (the event analogue of this.outcome) - the cache fills
         # through fetchEvents; this never fetches
         if (self.events is not None) and (eventIdOrSlug in self.events):
             return self.safe_dict(self.events, eventIdOrSlug)
         if (self.events_by_slug is not None) and (eventIdOrSlug in self.events_by_slug):
             return self.safe_dict(self.events_by_slug, eventIdOrSlug)
-        raise BadSymbol(self.id + ' has no cached event ' + eventIdOrSlug + " - call fetchEvents ({'query': ...}) first")
+        raise BadSymbol(self.id + ' has no cached event ' + eventIdOrSlug + ' - call fetchEvents ({ \'query\': ... }) first')
 
-    def outcome(self, outcomeSymbol: Str):
+    def outcome(self, outcomeSymbol: Str) -> dict:
         if outcomeSymbol is None:
             raise ArgumentsRequired(self.id + ' outcome() requires an outcomeSymbol argument')
         if (self.outcomes is None) or self.is_empty(self.outcomes):
             raise ExchangeError(self.id + ' outcomes not loaded - call loadOutcomes () or an outcome-addressed method first')
         if outcomeSymbol in self.outcomes:
-            return self.safe_value(self.outcomes, outcomeSymbol)
+            return self.safe_dict(self.outcomes, outcomeSymbol)
         if (self.outcomes_by_id is not None) and (outcomeSymbol in self.outcomes_by_id):
-            return self.safe_value(self.outcomes_by_id, outcomeSymbol)
+            return self.safe_dict(self.outcomes_by_id, outcomeSymbol)
         raise BadSymbol(self.id + ' does not have outcome ' + outcomeSymbol + ' - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first')
 
-    def has_outcome(self, outcomeIdOrSymbol: Str):
+    def has_outcome(self, outcomeIdOrSymbol: Str) -> bool:
         # sync cache-only membership probe — never throws and never fetches. this is the predicate
         # behind loadOutcome's fast path and loadOutcomes' miss filter; safeOutcome (stub on miss)
         # and outcome (throws on miss) are the accessors
@@ -367,27 +385,34 @@ class PredictionExchange(BaseExchange):
             return True
         return False
 
-    def safe_outcome(self, outcomeIdOrSymbol: Str, market: Market = None):
+    def safe_outcome(self, outcomeIdOrSymbol: Str, market: Market = None) -> dict:
         if outcomeIdOrSymbol is not None:
             if (self.outcomes is not None) and (outcomeIdOrSymbol in self.outcomes):
-                return self.safe_value(self.outcomes, outcomeIdOrSymbol)
+                return self.safe_dict(self.outcomes, outcomeIdOrSymbol)
             if (self.outcomes_by_id is not None) and (outcomeIdOrSymbol in self.outcomes_by_id):
-                return self.safe_value(self.outcomes_by_id, outcomeIdOrSymbol)
+                return self.safe_dict(self.outcomes_by_id, outcomeIdOrSymbol)
         if market is not None:
             return market
         # stub for an unknown handle; it only carries the identity keys, not the market fields
-        outcomeObjValue = {'outcome': outcomeIdOrSymbol, 'outcomeId': outcomeIdOrSymbol, 'market': None, 'label': None, 'event': None, 'info': {}}
+        outcomeObjValue = {
+            'outcome': outcomeIdOrSymbol,
+            'outcomeId': outcomeIdOrSymbol,
+            'market': None,
+            'label': None,
+            'event': None,
+            'info': {},
+        }
         return outcomeObjValue
 
-    def safe_outcome_symbol(self, outcomeIdOrSymbol: Str, outcomeObj: object = None):
+    def safe_outcome_symbol(self, outcomeIdOrSymbol: Str, outcomeObj: dict = None) -> Str:
         # outcomeObj may be any outcome-shaped dict, not only a market: read it here instead of
         # handing it to safeOutcome (whose fallback slot is a Market)
         if not self.has_outcome(outcomeIdOrSymbol) and (outcomeObj is not None):
             return self.safe_string(outcomeObj, 'outcome')
         outcomeObjValue = self.safe_outcome(outcomeIdOrSymbol)
-        return outcomeObjValue['outcome']
+        return self.safe_string(outcomeObjValue, 'outcome')
 
-    def shorten_slug(self, slug: Str):
+    def shorten_slug(self, slug: Str) -> str:
         replacements = {
             'federal-reserve': 'fed',
             'interest-rates': 'rates',
@@ -416,9 +441,42 @@ class PredictionExchange(BaseExchange):
             'percent': 'pct',
         }
         stopWords = [
-            'will', 'the', 'a', 'an', 'after', 'before', 'in', 'at', 'by',
-            'of', 'there', 'be', 'to', 'or', 'and', 'for', 'on', 'its',
-            'that', 'this', 'from', 'with', 'as', 'is', 'are', 'was', 'were', '?', 'how', 'many', 'who', 'what', 'when', 'where', 'which', 'much',
+            'will',
+            'the',
+            'a',
+            'an',
+            'after',
+            'before',
+            'in',
+            'at',
+            'by',
+            'of',
+            'there',
+            'be',
+            'to',
+            'or',
+            'and',
+            'for',
+            'on',
+            'its',
+            'that',
+            'this',
+            'from',
+            'with',
+            'as',
+            'is',
+            'are',
+            'was',
+            'were',
+            '?',
+            'how',
+            'many',
+            'who',
+            'what',
+            'when',
+            'where',
+            'which',
+            'much',
         ]
         lower = '' if (slug is None) else slug.lower()
         allowed = 'abcdefghijklmnopqrstuvwxyz0123456789'
@@ -443,12 +501,12 @@ class PredictionExchange(BaseExchange):
         parts = []
         for i in range(0, len(rawParts)):
             w = rawParts[i]
-            if len(w) > 0 and not self.in_array(w, stopWords):
+            if len(w) > 0 and (w not in stopWords):
                 parts.append(w)
         joined = '_'.join(parts)
         return joined.upper()
 
-    def slug_to_market_symbol(self, eventSlug: Str, marketSlug: Str):
+    def slug_to_market_symbol(self, eventSlug: Str, marketSlug: Str) -> str:
         # eventSlug is nullable (Str): markets without a parent event (e.g. myriad's 1:1 markets)
         # pass undefined — the body already collapses an absent event to just the market part.
         # a strict `string` param would make PHP/typed transpilers throw on null before the body runs.
@@ -464,7 +522,7 @@ class PredictionExchange(BaseExchange):
             return marketPart
         return eventPart + '_' + marketPart
 
-    def slug_to_outcome_symbol(self, eventSlug: Str, marketSlug: Str, outcome: Str):
+    def slug_to_outcome_symbol(self, eventSlug: Str, marketSlug: Str, outcome: Str) -> str:
         # build on slugToMarketSymbol so the outcome handle stays consistent with the market symbol
         # — both event-qualified or both not — otherwise a qualified market + unqualified outcome mismatch.
         # the label gets a light slug treatment (uppercase alphanumerics joined by '_', no stop-word
@@ -490,11 +548,12 @@ class PredictionExchange(BaseExchange):
             label = upper
         return self.slug_to_market_symbol(eventSlug, marketSlug) + ':' + label
 
-    def set_markets(self, markets: object, currencies=None):
+    def set_markets(self, markets: object, currencies: dict | list | None = None) -> dict[str, Market]:
         # prediction market rows carry only the unified `market` handle — `symbol` is
         # deprecated there. the base indexer keys this.markets/this.symbols by 'symbol',
         # so alias the handle onto a shallow copy per row; the caller's rows stay symbol-free
-        marketsList = self.to_array(markets)
+        # setMarkets accepts both a list and a symbol-indexed dictionary, including a cold cache.
+        marketsList = self.to_array(markets) if ((markets is not None) and (markets is not None)) else []
         aliased = []
         for i in range(0, len(marketsList)):
             row = marketsList[i]
@@ -505,14 +564,15 @@ class PredictionExchange(BaseExchange):
         # strip the alias back off the stored rows — venues assemble user-visible event
         # structures from this.markets (hyperliquid groups its outcome markets that way),
         # so a leftover 'symbol' key would leak the deprecated field back to the caller
-        marketKeys = list(stored.keys())
+        storedCopy = self.extend({}, stored)
+        marketKeys = list(storedCopy.keys())
         for i in range(0, len(marketKeys)):
             key = marketKeys[i]
             stored[key] = self.omit(self.safe_dict(stored, key, {}), 'symbol')
         self.populate_outcomes()
         return stored
 
-    def index_market_outcomes(self, market: object):
+    def index_market_outcomes(self, market: dict) -> None:
         # index one market's outcome tokens into this.outcomes / this.outcomes_by_id,
         # normalizing each to the canonical identity keys (outcome / outcomeId / market) so
         # consumers and the safe* helpers stay uniform even when an exchange's parseMarket
@@ -525,7 +585,9 @@ class PredictionExchange(BaseExchange):
             self.outcomes_by_id = {}
         outcomesList = self.safe_list(market, 'outcomes', [])
         for j in range(0, len(outcomesList)):
-            oc = outcomesList[j]
+            oc = self.safe_dict(outcomesList, j)
+            if oc is None:
+                continue
             ocSymbol = self.safe_string_2(oc, 'outcome', 'symbol')
             ocId = self.safe_string_2(oc, 'outcomeId', 'id')
             # assign unconditionally — safeString2 keeps the canonical key when present
@@ -554,7 +616,7 @@ class PredictionExchange(BaseExchange):
             if ocId is not None:
                 self.outcomes_by_id[ocId] = oc
 
-    def populate_outcomes(self):
+    def populate_outcomes(self) -> None:
         # rebuild the whole outcome lookup cache from this.markets (each market carries its
         # outcome tokens under the outcomes key) so cached market data works offline. no-op on
         # a cold instance where markets are not loaded yet (avoids a null-access crash on the
@@ -565,9 +627,9 @@ class PredictionExchange(BaseExchange):
             return
         marketKeys = list(self.markets.keys())
         for i in range(0, len(marketKeys)):
-            self.index_market_outcomes(self.markets[marketKeys[i]])
+            self.index_market_outcomes(self.safe_dict(self.markets, marketKeys[i]))
 
-    def index_event_outcomes(self, event: object):
+    def index_event_outcomes(self, event: dict) -> None:
         # register a single event's markets into this.markets and rebuild the outcome cache so the
         # handles fetchEvent() returns resolve immediately in outcome-addressed methods (fetchTicker,
         # createOrder, ...). without this, on a cold instance or a loadAllOutcomes:false venue
@@ -584,7 +646,7 @@ class PredictionExchange(BaseExchange):
                 self.markets[marketHandle] = m
         self.populate_outcomes()
 
-    async def load_outcomes(self, outcomes: Strings = None, reload=False, params: dict = {}):
+    async def load_outcomes(self, outcomes: Strings = None, reload: bool = False, params: dict = {}) -> dict | None:
         # outcome-addressed methods call this first, mirroring loadMarkets(). two modes:
         # - an `outcomes` list (scoped): sync-filter the cache and resolve ONLY the misses through
         #   fetchOutcomes — venues with a batch by-id endpoint (kalshi, polymarket) override it to
@@ -595,23 +657,22 @@ class PredictionExchange(BaseExchange):
         # loadMarkets()/populateOutcomes() rebuild the lookup caches explicitly (the setMarkets
         # override is not dispatched by the base loadMarkets under the Go/C#/Java transpilers)
         if outcomes is not None:
+            wasWarm = (self.outcomes is not None) and not self.is_empty(self.outcomes)
+            loadAll = self.safe_bool(self.options, 'loadAllOutcomes', False)
+            if loadAll and not wasWarm and not reload:
+                # same trade-off as loadOutcome: on venues where the whole universe is one cheap
+                # request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
+                coldMiss = False
+                for i in range(0, len(outcomes)):
+                    if not self.has_outcome(outcomes[i]):
+                        coldMiss = True
+                if coldMiss:
+                    await self.load_outcomes()
             missing = []
             for i in range(0, len(outcomes)):
                 if reload or not self.has_outcome(outcomes[i]):
                     missing.append(outcomes[i])
             missingLength = len(missing)
-            wasWarm = (self.outcomes is not None) and not self.is_empty(self.outcomes)
-            loadAll = self.safe_bool(self.options, 'loadAllOutcomes', False)
-            if (missingLength > 0) and (loadAll) and not wasWarm and not reload:
-                # same trade-off as loadOutcome: on venues where the whole universe is one cheap
-                # request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
-                await self.load_outcomes()
-                stillMissing = []
-                for i in range(0, missingLength):
-                    if not self.has_outcome(missing[i]):
-                        stillMissing.append(missing[i])
-                missing = stillMissing
-                missingLength = len(missing)
             if missingLength > 0:
                 await self.fetch_outcomes(missing)
             return self.outcomes
@@ -621,18 +682,18 @@ class PredictionExchange(BaseExchange):
         self.populate_outcomes()
         return self.outcomes
 
-    async def fetch_outcomes(self, outcomeSymbols: list[str]):
+    async def fetch_outcomes(self, outcomeSymbols: list[str]) -> dict | None:
         """
- @ignore
-        resolves several uncached outcomes. the base has no batch by-id endpoint, so it fetches them one by one through fetchOutcome(which throws BadSymbol for an unresolvable one); venues with a batch endpoint(kalshi, polymarket) override self to collapse the list into one request
+        @ignore
+        resolves several uncached outcomes. the base has no batch by-id endpoint, so it fetches them one by one through fetchOutcome (which throws BadSymbol for an unresolvable one); venues with a batch endpoint (kalshi, polymarket) override this to collapse the list into one request
         :param str[] outcomeSymbols: the uncached outcome handles or ids to resolve
         :returns dict: the outcome cache
         """
         for i in range(0, len(outcomeSymbols)):
-            await self.fetch_outcome(outcomeSymbols[i])
+            await self.fetch_outcome(self.safe_string(outcomeSymbols, i, ''))
         return self.outcomes
 
-    async def load_outcome(self, outcomeSymbol: Str, reload=False):
+    async def load_outcome(self, outcomeSymbol: Str, reload: bool = False) -> dict:
         # resolve a single outcome — the per-outcome analogue of loadMarkets()+market(). a cache hit
         # returns at once (pass reload=true to skip the cache and refetch the outcome's metadata).
         # on a miss, fetchOutcome resolves just the requested outcome on demand — a by-id fetch on
@@ -664,7 +725,7 @@ class PredictionExchange(BaseExchange):
                     return self.safe_outcome(outcomeSymbol)
         return await self.fetch_outcome(outcomeSymbol)
 
-    def outcome_search_query(self, outcomeSymbol: str):
+    def outcome_search_query(self, outcomeSymbol: str) -> Str:
         # derive a human search query from a unified outcome handle (EVENT_MARKET:LABEL) so a
         # cache miss can be resolved through the venue's scoped search instead of a bulk listing
         # download. returns undefined for id-like inputs (numeric token ids, 0x hashes) that
@@ -683,8 +744,6 @@ class PredictionExchange(BaseExchange):
         letters = 'abcdefghijklmnopqrstuvwxyz'
         for i in range(0, len(rawWords)):
             word = rawWords[i]
-            # inline .length so the php transpiler emits strlen() — the standalone
-            # `const n = str.length;` statement form wrongly becomes count() (array)
             if len(word) == 0:
                 continue
             wordHasLetters = False
@@ -707,7 +766,7 @@ class PredictionExchange(BaseExchange):
             return None
         return ' '.join(words)
 
-    async def fetch_outcome(self, outcomeSymbol: str):
+    async def fetch_outcome(self, outcomeSymbol: str) -> dict:
         # fetch just one outcome on demand — never through a bulk listing download. the base has
         # no generic by-id endpoint, so it derives a search query from the handle and resolves it
         # through the venue's own scoped fetchEvents (which caches everything it finds), then
@@ -717,7 +776,10 @@ class PredictionExchange(BaseExchange):
         if (searchQuery is not None) and self.safe_bool(self.has, 'fetchEvents', False):
             searchLimit = self.safe_integer(self.options, 'fetchOutcomeSearchLimit', 10)
             try:
-                await self.fetch_events({'query': searchQuery, 'limit': searchLimit})
+                await self.fetch_events({
+                    'query': searchQuery,
+                    'limit': searchLimit,
+                })
             except Exception as e:
                 # a query with zero matches surfaces as BadSymbol on some venues — treat it as a
                 # plain miss (the guidance-rich throw below); let real transport errors propagate
@@ -725,9 +787,9 @@ class PredictionExchange(BaseExchange):
                     raise e
             if self.has_outcome(outcomeSymbol):
                 return self.safe_outcome(outcomeSymbol)
-        raise BadSymbol(self.id + ' could not resolve outcome ' + outcomeSymbol + " — call fetchEvents ({'query': ...}) first, or pass a known outcomeId")
+        raise BadSymbol(self.id + ' could not resolve outcome ' + outcomeSymbol + ' — call fetchEvents ({ \'query\': ... }) first, or pass a known outcomeId')
 
-    async def fetch_ticker(self, outcome: str, params: dict = {}):
+    async def fetch_ticker(self, outcome: str, params: dict = {}) -> PredictionTicker:
         """
         fetches a price ticker for a single prediction outcome
         :param str outcome: unified outcome handle
@@ -736,7 +798,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchTicker() is not supported yet')
 
-    async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}):
+    async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
         """
         fetches price tickers for multiple prediction outcomes at once
         :param str[] [outcomes]: unified outcome handles or outcome ids
@@ -745,7 +807,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchTickers() is not supported yet')
 
-    async def fetch_order_book(self, outcome: str, limit: Int = None, params: dict = {}):
+    async def fetch_order_book(self, outcome: str, limit: Int = None, params: dict = {}) -> PredictionOrderBook:
         """
         fetches the order book for a prediction outcome
         :param str outcome: unified outcome handle
@@ -755,7 +817,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchOrderBook() is not supported yet')
 
-    async def fetch_ohlcv(self, outcome: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_ohlcv(self, outcome: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         fetches historical candlestick data for a prediction outcome
         :param str outcome: unified outcome handle
@@ -767,7 +829,7 @@ class PredictionExchange(BaseExchange):
         """
         return await super(PredictionExchange, self).fetch_ohlcv(outcome, timeframe, since, limit, params)
 
-    async def fetch_trades(self, outcome: str, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_trades(self, outcome: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         get the list of most recent trades for a prediction outcome
         :param str outcome: unified outcome handle
@@ -778,7 +840,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchTrades() is not supported yet')
 
-    async def create_order(self, outcome: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
+    async def create_order(self, outcome: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> PredictionOrder:
         """
         create a trade order on a prediction outcome
         :param str outcome: unified outcome handle
@@ -791,7 +853,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' createOrder() is not supported yet')
 
-    async def cancel_order(self, id: str, outcome: Str = None, params: dict = {}):
+    async def cancel_order(self, id: str, outcome: Str = None, params: dict = {}) -> PredictionOrder:
         """
         cancels an open order
         :param str id: order id
@@ -801,7 +863,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' cancelOrder() is not supported yet')
 
-    async def watch_ticker(self, outcome: str, params: dict = {}):
+    async def watch_ticker(self, outcome: str, params: dict = {}) -> PredictionTicker:
         """
         watches a price ticker for a single prediction outcome
         :param str outcome: unified outcome handle
@@ -810,7 +872,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' watchTicker() is not supported yet')
 
-    async def watch_order_book(self, outcome: str, limit: Int = None, params: dict = {}):
+    async def watch_order_book(self, outcome: str, limit: Int = None, params: dict = {}) -> PredictionOrderBook:
         """
         watches the order book for a prediction outcome
         :param str outcome: unified outcome handle
@@ -820,7 +882,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' watchOrderBook() is not supported yet')
 
-    async def watch_trades(self, outcome: str, since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_trades(self, outcome: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         watches the most recent trades for a prediction outcome
         :param str outcome: unified outcome handle
@@ -831,7 +893,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' watchTrades() is not supported yet')
 
-    async def fetch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
         fetches information on multiple orders made by the user
         :param str [outcome]: unified outcome handle
@@ -842,7 +904,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchOrders() is not supported yet')
 
-    async def fetch_open_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_open_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
         fetches information on the user's open orders
         :param str [outcome]: unified outcome handle
@@ -853,7 +915,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchOpenOrders() is not supported yet')
 
-    async def fetch_closed_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_closed_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
         fetches information on multiple closed orders made by the user
         :param str [outcome]: unified outcome handle
@@ -864,7 +926,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchClosedOrders() is not supported yet')
 
-    async def fetch_order_trades(self, id: str, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_order_trades(self, id: str, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         fetch all the trades made from a single order
         :param str id: order id
@@ -876,7 +938,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchOrderTrades() is not supported yet')
 
-    async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         fetch all trades made by the user
         :param str [outcome]: unified outcome handle
@@ -887,7 +949,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchMyTrades() is not supported yet')
 
-    async def fetch_position(self, outcome: str, params: dict = {}):
+    async def fetch_position(self, outcome: str, params: dict = {}) -> PredictionPosition:
         """
         fetch the open position held on a single prediction outcome
         :param str outcome: unified outcome handle
@@ -896,7 +958,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchPosition() is not supported yet')
 
-    async def fetch_positions(self, outcomes: Strings = None, params: dict = {}):
+    async def fetch_positions(self, outcomes: Strings = None, params: dict = {}) -> list[PredictionPosition]:
         """
         fetches the user's open positions
         :param str[] [outcomes]: unified outcome handles to filter by
@@ -905,7 +967,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchPositions() is not supported yet')
 
-    async def fetch_trading_fee(self, outcome: str, params: dict = {}):
+    async def fetch_trading_fee(self, outcome: str, params: dict = {}) -> PredictionTradingFee:
         """
         fetch the trading fee for a prediction outcome
         :param str outcome: unified outcome handle
@@ -914,7 +976,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchTradingFee() is not supported yet')
 
-    async def fetch_open_interest(self, outcome: str, params: dict = {}):
+    async def fetch_open_interest(self, outcome: str, params: dict = {}) -> PredictionOpenInterest:
         """
         fetch the open interest of a prediction outcome
         :param str outcome: unified outcome handle
@@ -923,7 +985,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchOpenInterest() is not supported yet')
 
-    async def create_orders(self, orders: list[PredictionOrderRequest], params: dict = {}):
+    async def create_orders(self, orders: list[PredictionOrderRequest], params: dict = {}) -> list[PredictionOrder]:
         """
         create a list of trade orders
         :param dict[] orders: a list of PredictionOrderRequest objects, each carrying an `outcome` handle
@@ -932,7 +994,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' createOrders() is not supported yet')
 
-    async def cancel_orders(self, ids: list[str], outcome: Str = None, params: dict = {}):
+    async def cancel_orders(self, ids: list[str], outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
         """
         cancel multiple orders
         :param str[] ids: order ids
@@ -942,7 +1004,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' cancelOrders() is not supported yet')
 
-    async def create_market_buy_order_with_cost(self, outcome: str, cost: float, params: dict = {}):
+    async def create_market_buy_order_with_cost(self, outcome: str, cost: float, params: dict = {}) -> PredictionOrder:
         """
         create a market buy order on a prediction outcome by providing the cost
         :param str outcome: unified outcome handle
@@ -956,7 +1018,7 @@ class PredictionExchange(BaseExchange):
             return await self.create_order(outcome, 'market', 'buy', cost, 1, params)
         raise NotSupported(self.id + ' createMarketBuyOrderWithCost() is not supported yet')
 
-    async def create_market_sell_order_with_cost(self, outcome: str, cost: float, params: dict = {}):
+    async def create_market_sell_order_with_cost(self, outcome: str, cost: float, params: dict = {}) -> PredictionOrder:
         """
         create a market sell order on a prediction outcome by providing the cost
         :param str outcome: unified outcome handle
@@ -968,7 +1030,7 @@ class PredictionExchange(BaseExchange):
             return await self.create_order(outcome, 'market', 'sell', cost, 1, params)
         raise NotSupported(self.id + ' createMarketSellOrderWithCost() is not supported yet')
 
-    async def watch_tickers(self, outcomes: Strings = None, params: dict = {}):
+    async def watch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
         """
         watches price tickers for multiple prediction outcomes
         :param str[] [outcomes]: unified outcome handles to watch
@@ -977,7 +1039,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' watchTickers() is not supported yet')
 
-    async def watch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
         watches information on multiple orders made by the user
         :param str [outcome]: unified outcome handle
@@ -988,7 +1050,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' watchOrders() is not supported yet')
 
-    async def watch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         watches all trades made by the user
         :param str [outcome]: unified outcome handle
@@ -999,7 +1061,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' watchMyTrades() is not supported yet')
 
-    async def watch_positions(self, outcomes: Strings = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_positions(self, outcomes: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionPosition]:
         """
         watches the open positions held by the user
         :param str[] [outcomes]: unified outcome handles to watch
@@ -1010,10 +1072,10 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' watchPositions() is not supported yet')
 
-    async def fetch_settlements(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_settlements(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionSettlement]:
         """
         fetches the user's settled (resolved) positions — the "close the loop" record after
- markets resolve, with the collateral paid out and the realized pnl
+        markets resolve, with the collateral paid out and the realized pnl
         :param str [outcome]: filter to a single unified outcome handle
         :param int [since]: timestamp in ms of the earliest settlement to fetch
         :param int [limit]: the maximum number of settlements to fetch
@@ -1022,7 +1084,7 @@ class PredictionExchange(BaseExchange):
         """
         raise NotSupported(self.id + ' fetchSettlements() is not supported yet')
 
-    def safe_prediction_order(self, outcomeOrder: dict, outcomeObj: dict | None = None):
+    def safe_prediction_order(self, outcomeOrder: dict, outcomeObj: Market = None) -> PredictionOrder:
         # build the prediction order directly (do NOT delegate to the crypto safeOrder, which injects
         # ~a dozen derivatives fields — stopPrice/triggerPrice/reduceOnly noise — the prediction type
         # never declares, and whose parseTrades post-filters embedded fills by `symbol`, dropping every
@@ -1101,6 +1163,7 @@ class PredictionExchange(BaseExchange):
         datetime = self.safe_string(outcomeOrder, 'datetime')
         if datetime is None:
             datetime = self.iso8601(timestamp)
+        postOnly = postOnlyValue if (postOnlyValue is not None) else derivedPostOnly
         result = {
             'id': self.safe_string(outcomeOrder, 'id'),
             'clientOrderId': self.safe_string(outcomeOrder, 'clientOrderId'),
@@ -1120,18 +1183,18 @@ class PredictionExchange(BaseExchange):
             'cost': self.parse_number(cost),
             'fee': fee,
             'reduceOnly': self.safe_bool(outcomeOrder, 'reduceOnly'),
-            'postOnly': postOnlyValue if (postOnlyValue is not None) else derivedPostOnly,
+            'postOnly': postOnly,
             'trades': trades,
             'outcome': self.safe_string(outcomeOrder, 'outcome'),
             'outcomeId': self.safe_string(outcomeOrder, 'outcomeId'),
             'label': self.safe_string(outcomeOrder, 'label'),
             'market': self.safe_string(outcomeOrder, 'market'),
             'event': self.safe_string(outcomeOrder, 'event'),
-            'info': self.safe_value(outcomeOrder, 'info', outcomeOrder),
+            'info': self.safe_dict(outcomeOrder, 'info', outcomeOrder),
         }
         return result
 
-    def safe_prediction_trade(self, trade: dict, outcomeObj: dict | None = None):
+    def safe_prediction_trade(self, trade: dict, outcomeObj: dict | None = None) -> PredictionTrade:
         # build the prediction trade directly (no crypto safeTrade, which leaks fields the type omits)
         price = self.safe_string(trade, 'price')
         amount = self.safe_string(trade, 'amount')
@@ -1159,11 +1222,11 @@ class PredictionExchange(BaseExchange):
             'outcomeId': self.safe_string(trade, 'outcomeId'),
             'label': self.safe_string(trade, 'label'),
             'market': self.safe_string(trade, 'market'),
-            'info': self.safe_value(trade, 'info', trade),
+            'info': self.safe_dict(trade, 'info', trade),
         }
         return result
 
-    def safe_prediction_ticker(self, ticker: dict, outcomeObj: dict | None = None):
+    def safe_prediction_ticker(self, ticker: dict, outcomeObj: dict | None = None) -> PredictionTicker:
         # build the prediction ticker directly (no crypto safeTicker, which injects vwap/previousClose/
         # indexPrice/markPrice the type omits). derive change/percentage/average only from open+close —
         # prediction venues report those directly, so the crypto back-derivation from percentage is moot.
@@ -1206,11 +1269,11 @@ class PredictionExchange(BaseExchange):
             'label': self.safe_string(ticker, 'label'),
             'market': self.safe_string(ticker, 'market'),
             'event': self.safe_string(ticker, 'event'),
-            'info': self.safe_value(ticker, 'info', ticker),
+            'info': self.safe_dict(ticker, 'info', ticker),
         }
         return result
 
-    def safe_prediction_position(self, position: dict):
+    def safe_prediction_position(self, position: dict) -> PredictionPosition:
         # build the prediction position directly (no crypto safePosition, which carries the whole
         # leverage/marginMode/liquidation block the prediction type omits)
         timestamp = self.safe_integer(position, 'timestamp')
@@ -1241,41 +1304,44 @@ class PredictionExchange(BaseExchange):
             'label': self.safe_string(position, 'label'),
             'market': self.safe_string(position, 'market'),
             'event': self.safe_string(position, 'event'),
-            'info': self.safe_value(position, 'info', position),
+            'info': self.safe_dict(position, 'info', position),
         }
         return result
 
-    def safe_prediction_order_book(self, orderbook: dict, outcomeObj: dict | None = None):
+    def safe_prediction_order_book(self, orderbook: dict, outcomeObj: dict | None = None) -> PredictionOrderBook:
         # normalize a parsed order book to the prediction shape: replace the unified
         # `symbol` with the `outcome` handle and attach the outcome identity fields
         # outcomeId and market - so books match the PredictionOrderBook structure.
         fallback = self.safe_string_2(orderbook, 'outcome', 'symbol')
+        outcome = fallback if (outcomeObj is None) else self.safe_string(outcomeObj, 'outcome', fallback)
+        outcomeId = self.safe_string(orderbook, 'outcomeId') if (outcomeObj is None) else self.safe_string(outcomeObj, 'outcomeId')
+        market = self.safe_string(orderbook, 'market') if (outcomeObj is None) else self.safe_string(outcomeObj, 'market')
         identity = {
-            'outcome': fallback if (outcomeObj is None) else self.safe_string(outcomeObj, 'outcome', fallback),
-            'outcomeId': self.safe_string(orderbook, 'outcomeId') if (outcomeObj is None) else self.safe_string(outcomeObj, 'outcomeId'),
-            'market': self.safe_string(orderbook, 'market') if (outcomeObj is None) else self.safe_string(outcomeObj, 'market'),
+            'outcome': outcome,
+            'outcomeId': outcomeId,
+            'market': market,
         }
         # omit (not delete) — `del dict['symbol']` raises KeyError in python/php when absent
         return self.extend(self.omit(orderbook, 'symbol'), identity)
 
-    def parse_prediction_ticker(self, ticker: dict, market: Market = None):
+    def parse_prediction_ticker(self, ticker: dict, market: Market = None) -> PredictionTicker:
         raise NotSupported(self.id + ' parsePredictionTicker() is not supported yet')
 
-    def parse_prediction_order(self, order: dict, market: Market = None):
+    def parse_prediction_order(self, order: dict, market: Market = None) -> PredictionOrder:
         raise NotSupported(self.id + ' parsePredictionOrder() is not supported yet')
 
-    def parse_prediction_trade(self, trade: dict, market: Market = None):
+    def parse_prediction_trade(self, trade: dict, market: Market = None) -> PredictionTrade:
         raise NotSupported(self.id + ' parsePredictionTrade() is not supported yet')
 
-    def parse_prediction_position(self, position: dict, market: Market = None):
+    def parse_prediction_position(self, position: dict, market: Market = None) -> PredictionPosition:
         raise NotSupported(self.id + ' parsePredictionPosition() is not supported yet')
 
-    def parse_prediction_open_interest(self, interest: dict, market: Market = None):
+    def parse_prediction_open_interest(self, interest: dict, market: Market = None) -> PredictionOpenInterest:
         raise NotSupported(self.id + ' parsePredictionOpenInterest() is not supported yet')
 
-    def parse_prediction_trades(self, trades: list[object], outcomeObj: object = None, since: Int = None, limit: Int = None, params: dict = {}):
+    def parse_prediction_trades(self, trades: list[dict], outcomeObj: Market = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
- @ignore
+        @ignore
         parses a list of raw trades with the exchange's parsePredictionTrade, sorts them and filters by the outcome handle — the prediction analogue of the base parseTrades
         :param dict[] trades: the raw trades
         :param dict [outcomeObj]: the resolved outcome object the trades belong to
@@ -1291,16 +1357,16 @@ class PredictionExchange(BaseExchange):
         rows = self.to_array(trades)
         results = []
         for i in range(0, len(rows)):
-            parsed = self.parse_prediction_trade(rows[i], outcomeObj)
+            parsed = self.parse_prediction_trade(self.safe_dict(rows, i, {}), outcomeObj)
             trade = self.extend(parsed, params)
             results.append(trade)
         results = self.sort_by_2(results, 'timestamp', 'id')
         outcomeHandle = self.safe_string(outcomeObj, 'outcome')
         return self.filter_by_value_since_limit(results, 'outcome', outcomeHandle, since, limit, 'timestamp', False)
 
-    def parse_prediction_orders(self, orders: list[object], outcomeObj: object = None, since: Int = None, limit: Int = None, params: dict = {}):
+    def parse_prediction_orders(self, orders: list[dict], outcomeObj: Market = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
- @ignore
+        @ignore
         parses a list of raw orders with the exchange's parsePredictionOrder, sorts them and filters by the outcome handle — the prediction analogue of the base parseOrders
         :param dict[] orders: the raw orders
         :param dict [outcomeObj]: the resolved outcome object the orders belong to
@@ -1313,16 +1379,16 @@ class PredictionExchange(BaseExchange):
         rows = self.to_array(orders)
         results = []
         for i in range(0, len(rows)):
-            parsed = self.parse_prediction_order(rows[i], outcomeObj)
+            parsed = self.parse_prediction_order(self.safe_dict(rows, i, {}), outcomeObj)
             order = self.extend(parsed, params)
             results.append(order)
         results = self.sort_by(results, 'timestamp')
         outcomeHandle = self.safe_string(outcomeObj, 'outcome')
         return self.filter_by_outcome_since_limit(results, outcomeHandle, since, limit)
 
-    def parse_prediction_positions(self, positions: list[object], params: dict = {}):
+    def parse_prediction_positions(self, positions: list[dict], params: dict = {}) -> list[PredictionPosition]:
         """
- @ignore
+        @ignore
         parses a list of raw positions with the exchange's parsePredictionPosition — the prediction analogue of the base parsePositions
         :param dict[] positions: the raw positions
         :param dict [params]: extra fields to merge into every parsed position
@@ -1335,35 +1401,42 @@ class PredictionExchange(BaseExchange):
         rows = self.to_array(positions)
         results = []
         for i in range(0, len(rows)):
-            parsed = self.parse_prediction_position(rows[i])
+            parsed = self.parse_prediction_position(self.safe_dict(rows, i, {}))
             position = self.extend(parsed, params)
             results.append(position)
         return results
 
-    def filter_by_outcome_since_limit(self, array: list[object] | None, outcome: Str = None, since: Int = None, limit: Int = None, tail=False):
+    def filter_by_outcome_since_limit(self, array: list[object] | None, outcome: Str = None, since: Int = None, limit: Int = None, tail: bool = False) -> list:
         return self.filter_by_value_since_limit(array, 'outcome', outcome, since, limit, 'timestamp', tail)
 
-    def filter_by_outcomes_since_limit(self, array: list[object] | None, outcomes: Strings = None, since: Int = None, limit: Int = None, tail=False):
+    def filter_by_outcomes_since_limit(self, array: list[object] | None, outcomes: Strings = None, since: Int = None, limit: Int = None, tail: bool = False) -> list:
         result = self.filter_by_array(array, 'outcome', outcomes, False)
         return self.filter_by_since_limit(result, since, limit, 'timestamp', tail)
 
-    def amount_to_prediction_precision(self, outcome: Str, amount: object):
+    def amount_to_prediction_precision(self, outcome: Str, amount: Num | Str) -> Str:
         outcomeObj = self.outcome(outcome)
         marketSymbol = self.safe_string(outcomeObj, 'market')
         return self.amount_to_precision(marketSymbol, amount)
 
-    def price_to_prediction_precision(self, outcome: Str, price: object):
+    def price_to_prediction_precision(self, outcome: Str, price: Num | Str) -> Str:
         outcomeObj = self.outcome(outcome)
         marketSymbol = self.safe_string(outcomeObj, 'market')
         return self.price_to_precision(marketSymbol, price)
 
-    def cost_to_prediction_precision(self, outcome: Str, cost: object):
+    def cost_to_prediction_precision(self, outcome: Str, cost: Num | Str) -> Str:
         outcomeObj = self.outcome(outcome)
         marketSymbol = self.safe_string(outcomeObj, 'market')
         return self.cost_to_precision(marketSymbol, cost)
 
-    def pad_hex_to_even(self, hex: Str):
-        if hex is None:
+    # ------------------------------------------------------------------------
+    # shared EVM helpers — RLP encoding + a minimal JSON-RPC client + raw-tx
+    # broadcast, used by the on-chain (EOA) trading paths of EVM prediction
+    # venues (limitless, myriad). signEvmTransaction stays per-exchange because
+    # it needs the noble crypto imports (keccak/ecdsa/secp256k1) which the
+    # per-language prediction base skeletons don't carry; this base
+    # sendEvmTransaction dispatches to the exchange's signEvmTransaction override
+    def pad_hex_to_even(self, hex: str) -> str:
+        if hex == '':
             return ''
         # prepend a nibble so the hex has an even number of characters (whole bytes)
         hexLength = len(hex)
@@ -1371,18 +1444,18 @@ class PredictionExchange(BaseExchange):
             return '0' + hex
         return hex
 
-    def pad_hex_address(self, address: Str):
+    def pad_hex_address(self, address: Str) -> str:
         if address is None:
             return ''
         # left-pads a 20-byte address to a 32-byte ABI word (24 leading zero bytes)
         stripped = self.remove0x_prefix(address)
         return '000000000000000000000000' + stripped
 
-    def rlp_encode_bytes(self, hex: Str):
-        if hex is None:
-            return ''
+    def rlp_encode_bytes(self, hex: str) -> str:
         # RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
         byteLength = self.parse_to_int(len(hex) / 2)
+        if byteLength is None:
+            return ''
         if byteLength == 0:
             return '80'
         if (byteLength == 1) and (hex < '80'):
@@ -1390,33 +1463,41 @@ class PredictionExchange(BaseExchange):
         if byteLength < 56:
             return self.int_to_base16(128 + byteLength) + hex
         lengthHex = self.int_to_base16(byteLength)
-        lengthHex = self.pad_hex_to_even(lengthHex)
+        lengthHexLength = len(lengthHex)
+        if (lengthHexLength % 2) != 0:
+            lengthHex = '0' + lengthHex
         lengthOfLength = self.parse_to_int(len(lengthHex) / 2)
         return self.int_to_base16(183 + lengthOfLength) + lengthHex + hex
 
-    def rlp_encode_list(self, items: list[str]):
+    def rlp_encode_list(self, items: list[str]) -> str:
         concatenated = ''
         for i in range(0, len(items)):
             concatenated = concatenated + self.safe_string(items, i, '')
         byteLength = self.parse_to_int(len(concatenated) / 2)
+        if byteLength is None:
+            return ''
         if byteLength < 56:
             return self.int_to_base16(192 + byteLength) + concatenated
         lengthHex = self.int_to_base16(byteLength)
-        lengthHex = self.pad_hex_to_even(lengthHex)
+        lengthHexLength = len(lengthHex)
+        if (lengthHexLength % 2) != 0:
+            lengthHex = '0' + lengthHex
         lengthOfLength = self.parse_to_int(len(lengthHex) / 2)
         return self.int_to_base16(247 + lengthOfLength) + lengthHex + concatenated
 
-    def int_to_rlp_hex(self, value: Int):
+    def int_to_rlp_hex(self, value: Int) -> str:
         if value is None:
             raise ArgumentsRequired(self.id + ' intToRlpHex() requires a value argument')
         # an integer as its minimal big-endian byte hex; 0 is the empty byte string
         if value == 0:
             return ''
         hex = self.int_to_base16(value)
-        hex = self.pad_hex_to_even(hex)
+        hexLength = len(hex)
+        if (hexLength % 2) != 0:
+            hex = '0' + hex
         return hex
 
-    def hex_to_rlp_bytes(self, hexValue: Str):
+    def hex_to_rlp_bytes(self, hexValue: Str) -> str:
         # a hex value (e.g. an RPC result) as minimal big-endian byte hex; leading zero bytes
         # are stripped and 0 becomes the empty byte string (RLP integer encoding)
         if hexValue is None:
@@ -1429,23 +1510,32 @@ class PredictionExchange(BaseExchange):
             return self.pad_hex_to_even(h[i:])
         return ''
 
-    def sign_evm_transaction(self, tx: dict, privateKey: str):
+    # eslint-disable-next-line no-unused-vars
+    def sign_evm_transaction(self, tx: dict, privateKey: str) -> str:
         # per-exchange override — needs the noble crypto imports. the base declares it so
         # sendEvmTransaction below can call it; a call on the base itself is unsupported
         raise NotSupported(self.id + ' signEvmTransaction() must be overridden by the exchange')
 
-    async def eth_rpc(self, rpcUrl: Str, method: str, rpcParams: list[object]):
-        payload = {'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': rpcParams}
-        headers = {'Content-Type': 'application/json'}
+    async def eth_rpc(self, rpcUrl: Str, method: str, rpcParams: list) -> dict | Str:
+        payload = {
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': method,
+            'params': rpcParams,
+        }
+        headers = {
+            'Content-Type': 'application/json',
+        }
         response = await self.fetch(rpcUrl, 'POST', headers, self.json(payload))
-        rpcError = self.safe_value(response, 'error')
+        rpcError = self.safe_dict(response, 'error')
         if rpcError is not None:
             raise ExchangeError(self.id + ' rpc ' + method + ' error: ' + self.json(rpcError))
-        # the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-        # safeString would coerce a receipt object to "[object Object]"
-        return self.safe_value(response, 'result')
+        # A receipt is an object; the remaining RPC methods return hex strings.
+        if self.safe_dict(response, 'result') is not None:
+            return response['result']
+        return self.safe_string(response, 'result')
 
-    async def send_evm_transaction(self, rpcUrl: Str, chainId: float, fromAddress: Str, to: Str, value: Str, data: Str, gasLimit: Str):
+    async def send_evm_transaction(self, rpcUrl: Str, chainId: float, fromAddress: Str, to: Str, value: Str, data: Str, gasLimit: Str) -> Str:
         nonce = await self.eth_rpc(rpcUrl, 'eth_getTransactionCount', [fromAddress, 'pending'])
         gasPrice = await self.eth_rpc(rpcUrl, 'eth_gasPrice', [])
         tx = {
@@ -1461,9 +1551,11 @@ class PredictionExchange(BaseExchange):
         signed = self.sign_evm_transaction(tx, self.privateKey)
         return await self.eth_rpc(rpcUrl, 'eth_sendRawTransaction', [signed])
 
-    async def wait_for_transaction_receipt(self, rpcUrl: Str, txHash: Str, timeout=60000):
+    async def wait_for_transaction_receipt(self, rpcUrl: Str, txHash: Str, timeout: Int = 60000) -> dict:
+        if txHash is None:
+            raise ArgumentsRequired(self.id + ' waitForTransactionReceipt() requires a txHash argument')
         start = self.milliseconds()
-        while((self.milliseconds() - start) < timeout):
+        while (self.milliseconds() - start) < timeout:
             receipt = await self.eth_rpc(rpcUrl, 'eth_getTransactionReceipt', [txHash])
             if (receipt is not None) and (receipt is not None):
                 return receipt

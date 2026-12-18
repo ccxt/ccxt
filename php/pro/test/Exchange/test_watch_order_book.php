@@ -28,8 +28,8 @@ function test_watch_order_book($exchange, $skipped_properties, $symbol) {
             $success = true;
             $start_time = $exchange->milliseconds();
             try {
-                $response = \React\Async\await($exchange->watch_order_book($symbol));
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_order_book($symbol));
+            } catch (\Throwable $e) {
                 if (!is_temporary_failure($e) && !($e instanceof InvalidNonce)) {
                     throw $e;
                 }

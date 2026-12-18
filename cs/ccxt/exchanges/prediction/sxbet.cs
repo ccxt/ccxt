@@ -8,243 +8,32 @@ public partial class sxbet : PredictionExchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "sxbet" },
-            { "name", "SX Bet" },
-            { "countries", new List<object>() {} },
-            { "rateLimit", 120 },
-            { "certified", false },
-            { "pro", true },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", false },
-                { "margin", false },
-                { "swap", false },
-                { "future", false },
-                { "option", false },
-                { "approve", true },
-                { "cancelAllOrders", true },
-                { "cancelOrder", true },
-                { "cancelOrders", true },
-                { "createOrder", true },
-                { "fetchBalance", true },
-                { "fetchClosedOrders", false },
-                { "fetchEvent", true },
-                { "fetchEvents", true },
-                { "fetchMarkets", true },
-                { "fetchMyTrades", true },
-                { "fetchOHLCV", false },
-                { "fetchOpenOrders", true },
-                { "fetchOrder", true },
-                { "fetchOrderBook", true },
-                { "fetchOrders", true },
-                { "fetchPositions", true },
-                { "fetchSettlements", true },
-                { "fetchTicker", true },
-                { "fetchTickers", true },
-                { "fetchTrades", true },
-                { "prediction", true },
-                { "watchMyTrades", true },
-                { "watchOrderBook", true },
-                { "watchOrders", true },
-                { "watchTicker", true },
-                { "watchTrades", true },
-            } },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://github.com/user-attachments/assets/6d1d1e37-2b9c-4011-93c6-c9c25cd2c2f7" },
-                { "api", new Dictionary<string, object>() {
-                    { "sxbet", "https://api.sx.bet" },
-                    { "ws", "wss://realtime.sx.bet/connection/websocket" },
-                } },
-                { "test", new Dictionary<string, object>() {
-                    { "sxbet", "https://api.toronto.sx.bet" },
-                    { "ws", "wss://realtime.toronto.sx.bet/connection/websocket" },
-                } },
-                { "www", "https://sx.bet" },
-                { "doc", new List<object>() {"https://docs.sx.bet"} },
-            } },
-            { "api", new Dictionary<string, object>() {
-                { "sxbet", new Dictionary<string, object>() {
-                    { "public", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "metadata/obv3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orderbook-v3/snapshot", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "trades-v3/public", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/active", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "markets/find", 1 },
-                            { "markets/popular", 1 },
-                            { "trades/consolidated", 1 },
-                            { "trades/orders", 1 },
-                            { "trades/portfolio/refunds", 1 },
-                            { "fixture/active", 1 },
-                            { "fixture/status", 1 },
-                            { "sports", 1 },
-                            { "leagues", 1 },
-                            { "leagues/active", 1 },
-                            { "teams", 1 },
-                            { "live-scores", 1 },
-                        } },
-                    } },
-                    { "private", new Dictionary<string, object>() {
-                        { "get", new Dictionary<string, object>() {
-                            { "user/realtime-token-v3/api-key", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "user/proxy", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "user/balance-v3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "user/transfer-to-proxy/pending", 1 },
-                            { "user/transfer-to-proxy/status", 1 },
-                            { "orders-v3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders-v3/{orderId}", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders-v3/odds/best", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "trades-v3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "fills-v3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "positions-v3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "delete", new Dictionary<string, object>() {
-                            { "orders-v3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders-v3/event", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "orders-v3/all", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                        } },
-                        { "post", new Dictionary<string, object>() {
-                            { "orders-v3", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "user/deploy-proxy", 1 },
-                            { "user/transfer-to-proxy", new Dictionary<string, object>() {
-                                { "cost", 1 },
-                            } },
-                            { "heartbeat/v3", 1 },
-                        } },
-                    } },
-                } },
-            } },
-            { "requiredCredentials", new Dictionary<string, object>() {
-                { "apiKey", true },
-                { "secret", false },
-                { "walletAddress", true },
-                { "privateKey", true },
-            } },
-            { "fees", new Dictionary<string, object>() {
-                { "trading", new Dictionary<string, object>() {
-                    { "tierBased", false },
-                    { "percentage", true },
-                    { "maker", 0 },
-                    { "taker", 0 },
-                } },
-            } },
-            { "exceptions", new Dictionary<string, object>() {
-                { "exact", new Dictionary<string, object>() {
-                    { "INSUFFICIENT_BALANCE", typeof(InsufficientFunds) },
-                    { "INVALID_MARKET", typeof(BadRequest) },
-                    { "ORDERS_ALREADY_EXIST", typeof(DuplicateOrderId) },
-                    { "TOO_MANY_DIFFERENT_MARKETS", typeof(BadRequest) },
-                    { "ORDERS_MUST_HAVE_IDENTICAL_MARKET", typeof(BadRequest) },
-                    { "BAD_BASE_TOKEN", typeof(BadRequest) },
-                    { "INSUFFICIENT_KYC", typeof(PermissionDenied) },
-                    { "PROXY_NOT_DEPLOYED", typeof(AccountNotEnabled) },
-                    { "INVALID_USER", typeof(AuthenticationError) },
-                    { "BAD_AUTH", typeof(AuthenticationError) },
-                    { "ERC20_PERMIT_BAD_SPENDER", typeof(BadRequest) },
-                    { "BASE_TOKENS_NOT_SAME", typeof(BadRequest) },
-                    { "MARKETS_NOT_SAME", typeof(BadRequest) },
-                    { "DIRECTIONS_NOT_SAME", typeof(BadRequest) },
-                    { "INVALID_ORDERS", typeof(OrderNotFillable) },
-                    { "INVALID_ODDS", typeof(InvalidOrder) },
-                    { "PERCENTAGEODDS_UNDEFINED_OR_MALFORMED", typeof(InvalidOrder) },
-                    { "TOTAL_BET_SIZE_TOO_LOW", typeof(InvalidOrder) },
-                    { "MATCH_STATE_INVALID", typeof(MarketClosed) },
-                    { "PROXY_ACCOUNT_INVALID", typeof(BadRequest) },
-                    { "RATE_LIMIT_ORDER_REQUEST_MARKET_COUNT", typeof(BadRequest) },
-                    { "BOTH_SPORTXEVENTID_MARKETHASHES_PRESENT", typeof(BadRequest) },
-                    { "BAD_MARKET_HASHES", typeof(BadRequest) },
-                    { "Order not found", typeof(OrderNotFound) },
-                } },
-                { "broad", new Dictionary<string, object>() {
-                    { "no longer supported", typeof(NotSupported) },
-                    { "must be", typeof(BadRequest) },
-                    { "Insufficient available balance", typeof(InsufficientFunds) },
-                } },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "marketsPageSize", 100 },
-                { "maxMarketsPages", 50 },
-                { "eventScopeParams", new List<object>() {"leagueId", "sportId"} },
-                { "chains", new Dictionary<string, object>() {
-                    { "4162", new Dictionary<string, object>() {
-                        { "rpcUrl", "https://rpc-rollup.sx.technology" },
-                    } },
-                    { "79479957", new Dictionary<string, object>() {
-                        { "rpcUrl", "https://rpc-rollup.toronto.sx.technology" },
-                    } },
-                } },
-                { "approveDeadlineSeconds", 7200 },
-                { "defaultOrderExpirySeconds", 86400 },
-                { "bestOddsBatchSize", 100 },
-                { "cancelOrdersBatchSize", 100 },
-                { "tradesLimit", 1000 },
-                { "ordersLimit", 1000 },
-                { "myTradesLimit", 1000 },
-            } },
-            { "streaming", new Dictionary<string, object>() {
-                { "keepAlive", 30000 },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "sxbet" }, { "name", "SX Bet" }, { "countries", new List<object>() {} }, { "rateLimit", 120 }, { "certified", false }, { "pro", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", false }, { "future", false }, { "option", false }, { "approve", true }, { "cancelAllOrders", true }, { "cancelOrder", true }, { "cancelOrders", true }, { "createOrder", true }, { "fetchBalance", true }, { "fetchClosedOrders", false }, { "fetchEvent", true }, { "fetchEvents", true }, { "fetchMarkets", true }, { "fetchMyTrades", true }, { "fetchOHLCV", false }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrders", true }, { "fetchPositions", true }, { "fetchSettlements", true }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTrades", true }, { "prediction", true }, { "watchMyTrades", true }, { "watchOrderBook", true }, { "watchOrders", true }, { "watchTicker", true }, { "watchTrades", true } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/6d1d1e37-2b9c-4011-93c6-c9c25cd2c2f7" }, { "api", new Dictionary<string, object>() { { "sxbet", "https://api.sx.bet" }, { "ws", "wss://realtime.sx.bet/connection/websocket" } } }, { "test", new Dictionary<string, object>() { { "sxbet", "https://api.toronto.sx.bet" }, { "ws", "wss://realtime.toronto.sx.bet/connection/websocket" } } }, { "www", "https://sx.bet" }, { "doc", new List<object>() { "https://docs.sx.bet" } } } }, { "api", new Dictionary<string, object>() { { "sxbet", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "metadata/obv3", new Dictionary<string, object>() { { "cost", 1 } } }, { "orderbook-v3/snapshot", new Dictionary<string, object>() { { "cost", 1 } } }, { "trades-v3/public", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/active", new Dictionary<string, object>() { { "cost", 1 } } }, { "markets/find", 1 }, { "markets/popular", 1 }, { "trades/consolidated", 1 }, { "trades/orders", 1 }, { "trades/portfolio/refunds", 1 }, { "fixture/active", 1 }, { "fixture/status", 1 }, { "sports", 1 }, { "leagues", 1 }, { "leagues/active", 1 }, { "teams", 1 }, { "live-scores", 1 } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "user/realtime-token-v3/api-key", new Dictionary<string, object>() { { "cost", 1 } } }, { "user/proxy", new Dictionary<string, object>() { { "cost", 1 } } }, { "user/balance-v3", new Dictionary<string, object>() { { "cost", 1 } } }, { "user/transfer-to-proxy/pending", 1 }, { "user/transfer-to-proxy/status", 1 }, { "orders-v3", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders-v3/{orderId}", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders-v3/odds/best", new Dictionary<string, object>() { { "cost", 1 } } }, { "trades-v3", new Dictionary<string, object>() { { "cost", 1 } } }, { "fills-v3", new Dictionary<string, object>() { { "cost", 1 } } }, { "positions-v3", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "delete", new Dictionary<string, object>() { { "orders-v3", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders-v3/event", new Dictionary<string, object>() { { "cost", 1 } } }, { "orders-v3/all", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "orders-v3", new Dictionary<string, object>() { { "cost", 1 } } }, { "user/deploy-proxy", 1 }, { "user/transfer-to-proxy", new Dictionary<string, object>() { { "cost", 1 } } }, { "heartbeat/v3", 1 } } } } } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", false }, { "walletAddress", true }, { "privateKey", true } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "tierBased", false }, { "percentage", true }, { "maker", 0 }, { "taker", 0 } } } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "INSUFFICIENT_BALANCE", typeof(InsufficientFunds) }, { "INVALID_MARKET", typeof(BadRequest) }, { "ORDERS_ALREADY_EXIST", typeof(DuplicateOrderId) }, { "TOO_MANY_DIFFERENT_MARKETS", typeof(BadRequest) }, { "ORDERS_MUST_HAVE_IDENTICAL_MARKET", typeof(BadRequest) }, { "BAD_BASE_TOKEN", typeof(BadRequest) }, { "INSUFFICIENT_KYC", typeof(PermissionDenied) }, { "PROXY_NOT_DEPLOYED", typeof(AccountNotEnabled) }, { "INVALID_USER", typeof(AuthenticationError) }, { "BAD_AUTH", typeof(AuthenticationError) }, { "ERC20_PERMIT_BAD_SPENDER", typeof(BadRequest) }, { "BASE_TOKENS_NOT_SAME", typeof(BadRequest) }, { "MARKETS_NOT_SAME", typeof(BadRequest) }, { "DIRECTIONS_NOT_SAME", typeof(BadRequest) }, { "INVALID_ORDERS", typeof(OrderNotFillable) }, { "INVALID_ODDS", typeof(InvalidOrder) }, { "PERCENTAGEODDS_UNDEFINED_OR_MALFORMED", typeof(InvalidOrder) }, { "TOTAL_BET_SIZE_TOO_LOW", typeof(InvalidOrder) }, { "MATCH_STATE_INVALID", typeof(MarketClosed) }, { "PROXY_ACCOUNT_INVALID", typeof(BadRequest) }, { "RATE_LIMIT_ORDER_REQUEST_MARKET_COUNT", typeof(BadRequest) }, { "BOTH_SPORTXEVENTID_MARKETHASHES_PRESENT", typeof(BadRequest) }, { "BAD_MARKET_HASHES", typeof(BadRequest) }, { "Order not found", typeof(OrderNotFound) } } }, { "broad", new Dictionary<string, object>() { { "no longer supported", typeof(NotSupported) }, { "must be", typeof(BadRequest) }, { "Insufficient available balance", typeof(InsufficientFunds) } } } } }, { "options", new Dictionary<string, object>() { { "marketsPageSize", 100 }, { "maxMarketsPages", 50 }, { "eventScopeParams", new List<object>() { "leagueId", "sportId" } }, { "chains", new Dictionary<string, object>() { { "4162", new Dictionary<string, object>() { { "rpcUrl", "https://rpc-rollup.sx.technology" } } }, { "79479957", new Dictionary<string, object>() { { "rpcUrl", "https://rpc-rollup.toronto.sx.technology" } } } } }, { "approveDeadlineSeconds", 7200 }, { "defaultOrderExpirySeconds", 86400 }, { "bestOddsBatchSize", 100 }, { "cancelOrdersBatchSize", 100 }, { "tradesLimit", 1000 }, { "ordersLimit", 1000 }, { "myTradesLimit", 1000 } } }, { "streaming", new Dictionary<string, object>() { { "keepAlive", 30000 } } } });
     }
 
     /**
-     * @method
-     * @name sxbet#fetchMarkets
-     * @description retrieves data on all active markets, each becomes one market with its two sides listed under the outcomes key
-     * @see https://docs.sx.bet/api-reference/get-markets-active
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.limit] max number of markets to collect (defaults to options.marketsPageSize * options.maxMarketsPages, 5000)
-     * @returns {object[]} an array of objects representing market data
-     */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
+    * @method
+    * @name sxbet#fetchMarkets
+    * @description retrieves data on all active markets, each becomes one market with its two sides listed under the outcomes key
+    * @see https://docs.sx.bet/api-reference/get-markets-active
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.limit] max number of markets to collect (defaults to options.marketsPageSize * options.maxMarketsPages, 5000)
+    * @returns {object[]} an array of objects representing market data
+    */
+    public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"limit"});
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "limit" });
         Int64? userLimit = this.safeInteger(parameters, "limit");
         List<object> rawMarkets = await this.fetchRawMarketsPaged(rest, userLimit);
-        List<object> markets = new List<object>() {};
-        int rawMarketsLength = (rawMarkets?.Count ?? 0);
-        for (int i = 0; i < rawMarketsLength; i++)
+        List<object> markets = new List<object>();
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
+        for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
-            markets.Add(this.parseSxbetMarket((rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null)));
+            markets.Add(this.parseSxbetMarket(((IDictionary<string, object>)rawMarkets[i])));
         }
-        int marketsLength = (markets?.Count ?? 0);
-        if (((userLimit != null)) && (((userLimit == null || marketsLength > userLimit))))
+        Int64 marketsLength = (markets).Count;
+        if ((((userLimit != null)) && ((marketsLength > userLimit))))
         {
             return ccxt.BaseExchange.ToMarketInterfaceList(this.arraySlice(markets, 0, userLimit));
         }
@@ -252,30 +41,26 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#fetchRawMarketsPaged
-     * @description pages through GET /markets/active (cursor-based via paginationKey/nextKey), stopping once options.maxMarketsPages pages or userLimit raw markets have been collected
-     * @param {object} [extra] extra request params merged into every page (e.g. leagueId, sportId, sportXeventId)
-     * @param {int} [userLimit] stop collecting once this many raw markets have been gathered
-     * @returns {object[]} the raw (unparsed) sx.bet market objects
-     */
-    public async virtual Task<List<object>> fetchRawMarketsPaged(IDictionary<string, object>? extra = null, object userLimit = null)
+    * @ignore
+    * @method
+    * @name sxbet#fetchRawMarketsPaged
+    * @description pages through GET /markets/active (cursor-based via paginationKey/nextKey), stopping once options.maxMarketsPages pages or userLimit raw markets have been collected
+    * @param {object} [extra] extra request params merged into every page (e.g. leagueId, sportId, sportXeventId)
+    * @param {int} [userLimit] stop collecting once this many raw markets have been gathered
+    * @returns {object[]} the raw (unparsed) sx.bet market objects
+    */
+    public async virtual Task<List<object>> fetchRawMarketsPaged(IDictionary<string, object> extra = null, Int64? userLimit = null)
     {
         extra ??= new Dictionary<string, object>();
         Int64? pageSize = this.safeInteger(this.options, "marketsPageSize", 100);
         Int64? maxPages = this.safeInteger(this.options, "maxMarketsPages", 50);
-        List<object> rawMarkets = new List<object>() {};
-        Int64? collectCap = this.safeInteger(new Dictionary<string, object>() {
-            { "limit", userLimit },
-        }, "limit");
-        string? paginationKey = null;
-        Int64 page = 0;
+        List<object> rawMarkets = new List<object>();
+        Int64? collectCap = this.safeInteger(new Dictionary<string, object>() { { "limit", userLimit } }, "limit");
+        string paginationKey = null;
+        Int64? page = 0L;
         while (true)
         {
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "pageSize", pageSize },
-            };
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "pageSize", pageSize } };
             if ((paginationKey != null))
             {
                 request["paginationKey"] = paginationKey;
@@ -283,15 +68,16 @@ public partial class sxbet : PredictionExchange
             Dictionary<string, object> response = await this.sxbetPublicGetMarketsActive(this.extend(request, extra));
             IDictionary<string, object> result = this.safeDict(response, "data", new Dictionary<string, object>() {});
             List<object> pageMarkets = this.safeList(result, "markets", new List<object>() {});
-            int pageMarketsLength = pageMarkets.Count;
-            for (int i = 0; i < pageMarketsLength; i++)
+            Int64 pageMarketsLength = (pageMarkets).Count;
+            for (int i = 0; i < ((int)pageMarketsLength); i++)
             {
-                rawMarkets.Add((pageMarkets != null && i < pageMarkets.Count ? pageMarkets[i] : null));
+                rawMarkets.Add(pageMarkets[i]);
             }
             paginationKey = this.safeString(result, "nextKey");
-            page = (page + 1);
-            Int64? collectedLength = this.parseToInt((rawMarkets?.Count ?? 0));
-            if (((pageMarketsLength < pageSize)) || ((maxPages == null || page >= maxPages)) || ((paginationKey == null)) || (((collectCap != null)) && ((collectCap == null || collectedLength >= collectCap))))
+            page = ((page ?? 0L) + 1L);
+            Int64 rawMarketsCount = (rawMarkets).Count;
+            Int64 collectedLength = this.parseToInt(rawMarketsCount);
+            if ((((((pageMarketsLength < pageSize)) || ((page >= maxPages))) || ((paginationKey == null))) || ((((collectCap != null)) && ((collectedLength >= collectCap))))))
             {
                 break;
             }
@@ -300,21 +86,21 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#filterRawMarketsByFixture
-     * @description keeps only the raw markets belonging to one fixture — the venue's own sportXeventId filter on /markets/active is unreliable (observed live returning every fixture), so the scope is enforced client-side
-     * @param {object[]} rawMarkets the raw sx.bet market objects
-     * @param {string} sportXeventId the fixture id to keep
-     * @returns {object[]} the raw markets of that fixture only
-     */
-    public virtual List<object> filterRawMarketsByFixture(IList<object> rawMarkets, string? sportXeventId)
+    * @ignore
+    * @method
+    * @name sxbet#filterRawMarketsByFixture
+    * @description keeps only the raw markets belonging to one fixture — the venue's own sportXeventId filter on /markets/active is unreliable (observed live returning every fixture), so the scope is enforced client-side
+    * @param {object[]} rawMarkets the raw sx.bet market objects
+    * @param {string} sportXeventId the fixture id to keep
+    * @returns {object[]} the raw markets of that fixture only
+    */
+    public virtual List<object> filterRawMarketsByFixture(IList<object> rawMarkets, string sportXeventId)
     {
-        List<object> result = new List<object>() {};
-        int rawMarketsLength = rawMarkets?.Count ?? 0;
-        for (int i = 0; i < rawMarketsLength; i++)
+        List<object> result = new List<object>();
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
+        for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
-            object raw = (rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null);
+            IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
             if ((this.safeString(raw, "sportXeventId") == sportXeventId))
             {
                 result.Add(raw);
@@ -324,14 +110,14 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetMarket
-     * @description converts a single raw sx.bet market into one ccxt market whose two sides become the outcomes
-     * @param {object} raw the raw sx.bet market object
-     * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
-     */
-    public virtual object parseSxbetMarket(object raw)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetMarket
+    * @description converts a single raw sx.bet market into one ccxt market whose two sides become the outcomes
+    * @param {object} raw the raw sx.bet market object
+    * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
+    */
+    public virtual Dictionary<string, object> parseSxbetMarket(IDictionary<string, object> raw)
     {
         //
         //     {
@@ -356,278 +142,222 @@ public partial class sxbet : PredictionExchange
         //     }
         //
         string marketHash = this.safeString(raw, "marketHash", "");
-        string? teamOneName = this.safeString(raw, "teamOneName");
-        string? teamTwoName = this.safeString(raw, "teamTwoName");
-        string? outcomeOneName = this.safeString(raw, "outcomeOneName");
-        string? outcomeTwoName = this.safeString(raw, "outcomeTwoName");
-        string eventSlug = this.shortenSlug((teamOneName == null ? null : teamOneName + " " + teamTwoName));
+        string teamOneName = this.safeString(raw, "teamOneName", "");
+        string teamTwoName = this.safeString(raw, "teamTwoName", "");
+        string outcomeOneName = this.safeString(raw, "outcomeOneName");
+        string outcomeTwoName = this.safeString(raw, "outcomeTwoName");
+        string matchTitle = ((teamOneName + " ") + teamTwoName);
+        string eventSlug = this.shortenSlug(matchTitle);
         // one fixture carries many markets (moneyline, several spread/total lines, quarter/half
         // variants) whose outcomeOneName text can coincide or nearly coincide, so a text-only
         // slug isn't guaranteed unique. suffix with the market hash instead (always unique,
         // letters+digits only so it survives shortenSlug in one atomic word)
-        string? hashSuffix = ((marketHash == null) ? null : marketHash.Substring(Math.Max(marketHash.Length - 6, 0)));
+        string hashSuffix = ((marketHash == null) ? null : marketHash.Substring(Math.Max(marketHash.Length - 6, 0)));
         string marketSlug = ((this.shortenSlug(outcomeOneName) + "_") + hashSuffix);
-        string? marketSymbol = this.slugToMarketSymbol(eventSlug, marketSlug);
-        string? status = this.safeStringUpper(raw, "status");
-        bool active = (status == "ACTIVE");
+        string marketSymbol = this.slugToMarketSymbol(eventSlug, marketSlug);
+        string status = this.safeStringUpper(raw, "status");
+        bool active = ((status == "ACTIVE"));
         // guard against a zero sentinel for "no scheduled game time" - safeTimestamp would
         // turn it into the 1970 epoch
         Int64? gameTime = null;
-        if ((this.safeInteger(raw, "gameTime", 0) != 0))
+        if ((this.safeInteger(raw, "gameTime", 0) != 0L))
         {
             gameTime = this.safeTimestamp(raw, "gameTime");
         }
-        List<object> outcomeLabels = new List<object>() {outcomeOneName, outcomeTwoName};
-        List<object> outcomeIds = new List<object>() {marketHash, (marketHash + "-2")};
-        List<object> outcomes = new List<object>() {};
-        for (int oi = 0; oi < (outcomeLabels?.Count ?? 0); oi++)
+        List<object> outcomeLabels = new List<object>() { outcomeOneName, outcomeTwoName };
+        List<object> outcomes = new List<object>();
+        for (int oi = 0; oi < (outcomeLabels).Count; oi++)
         {
-            string? label = ((string)outcomeLabels[oi]);
-            string? outcomeHandle = this.slugToOutcomeSymbol(eventSlug, marketSlug, label);
-            outcomes.Add(new Dictionary<string, object>() {
-                { "id", (outcomeIds != null && oi < outcomeIds.Count ? outcomeIds[oi] : null) },
-                { "outcomeId", (outcomeIds != null && oi < outcomeIds.Count ? outcomeIds[oi] : null) },
-                { "outcome", outcomeHandle },
-                { "market", marketSymbol },
-                { "label", label },
-                { "active", active },
-                { "winner", null },
-                { "settleFraction", null },
-                { "info", raw },
-            });
+            string label = this.safeString(outcomeLabels, oi);
+            string outcomeHandle = this.slugToOutcomeSymbol(eventSlug, marketSlug, label);
+            string outcomeSuffix = "";
+            if ((oi > 0L))
+            {
+                outcomeSuffix = "-2";
+            }
+            outcomes.Add(new Dictionary<string, object>() { { "id", (marketHash + outcomeSuffix) }, { "outcomeId", (marketHash + outcomeSuffix) }, { "outcome", outcomeHandle }, { "market", marketSymbol }, { "label", label }, { "active", active }, { "winner", null }, { "settleFraction", null }, { "info", raw } });
         }
-        return new Dictionary<string, object>() {
-            { "id", marketHash },
-            { "market", marketSymbol },
-            { "base", "USDC" },
-            { "quote", "USDC" },
-            { "settle", null },
-            { "baseId", marketHash },
-            { "quoteId", "USDC" },
-            { "settleId", null },
-            { "type", "prediction" },
-            { "marketType", "binary" },
-            { "executionModel", "clob" },
-            { "spot", false },
-            { "margin", false },
-            { "swap", false },
-            { "future", false },
-            { "option", false },
-            { "prediction", true },
-            { "active", active },
-            { "resolved", false },
-            { "resolvedOutcome", null },
-            { "contract", false },
-            { "linear", null },
-            { "inverse", null },
-            { "contractSize", null },
-            { "expiry", gameTime },
-            { "expiryDatetime", this.iso8601(gameTime) },
-            { "strike", null },
-            { "optionType", null },
-            { "taker", 0 },
-            { "maker", 0 },
-            { "percentage", true },
-            { "tierBased", false },
-            { "feeSide", "get" },
-            { "precision", new Dictionary<string, object>() {
-                { "amount", 0.000001 },
-                { "price", 0.00125 },
-            } },
-            { "limits", new Dictionary<string, object>() {
-                { "leverage", new Dictionary<string, object>() {
-                    { "min", 1 },
-                    { "max", 1 },
-                } },
-                { "amount", new Dictionary<string, object>() {
-                    { "min", 1 },
-                    { "max", null },
-                } },
-                { "price", new Dictionary<string, object>() {
-                    { "min", 0 },
-                    { "max", 1 },
-                } },
-                { "cost", new Dictionary<string, object>() {
-                    { "min", 1 },
-                    { "max", null },
-                } },
-            } },
-            { "outcomes", outcomes },
-            { "info", raw },
-            { "created", null },
-        };
+        return new Dictionary<string, object>() { { "id", marketHash }, { "market", marketSymbol }, { "base", "USDC" }, { "quote", "USDC" }, { "settle", null }, { "baseId", marketHash }, { "quoteId", "USDC" }, { "settleId", null }, { "type", "prediction" }, { "marketType", "binary" }, { "executionModel", "clob" }, { "spot", false }, { "margin", false }, { "swap", false }, { "future", false }, { "option", false }, { "prediction", true }, { "active", active }, { "resolved", false }, { "resolvedOutcome", null }, { "contract", false }, { "linear", null }, { "inverse", null }, { "contractSize", null }, { "expiry", gameTime }, { "expiryDatetime", this.iso8601(gameTime) }, { "strike", null }, { "optionType", null }, { "taker", 0 }, { "maker", 0 }, { "percentage", true }, { "tierBased", false }, { "feeSide", "get" }, { "precision", new Dictionary<string, object>() { { "amount", 0.000001 }, { "price", 0.00125 } } }, { "limits", new Dictionary<string, object>() { { "leverage", new Dictionary<string, object>() { { "min", 1 }, { "max", 1 } } }, { "amount", new Dictionary<string, object>() { { "min", 1 }, { "max", null } } }, { "price", new Dictionary<string, object>() { { "min", 0 }, { "max", 1 } } }, { "cost", new Dictionary<string, object>() { { "min", 1 }, { "max", null } } } } }, { "outcomes", outcomes }, { "info", raw }, { "created", null } };
     }
 
     /**
-     * @method
-     * @name sxbet#fetchEvents
-     * @description fetches sx.bet fixtures (one fixture = one event, its markets are every moneyline/spread/total line on that fixture) scoped by eventId, leagueId, sportId or a free-text query/tags match against team and league names — always live from the API, never the local cache (it POPULATES the cache for later event()/outcome lookups). query/queries/tags are matched client-side over a bounded scan of /markets/active — the venue's GET /search covers team names only (not league or sport labels) and is not wired here yet
-     * @see https://docs.sx.bet/api-reference/get-markets-active
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.eventId] direct lookup by unified event id (the sx.bet sportXeventId, e.g. 'L18870109')
-     * @param {string} [params.query] free-text search matched against team and league names
-     * @param {string[]} [params.queries] multiple free-text searches (alternative to query, unioned)
-     * @param {string[]} [params.tags] matched identically to query/queries (sx.bet has no tag taxonomy)
-     * @param {int} [params.leagueId] sx.bet league id (e.g. 243 for NFL) — fetched server-side
-     * @param {int} [params.sportId] sx.bet sport id (e.g. 8 for Football) — fetched server-side
-     * @param {string} [params.status] 'active' | 'inactive' | 'closed' | 'all'
-     * @param {int} [params.limit] max number of events to return
-     * @returns {object[]} an array of event structures
-     */
+    * @method
+    * @name sxbet#fetchEvents
+    * @description fetches sx.bet fixtures (one fixture = one event, its markets are every moneyline/spread/total line on that fixture) scoped by eventId, leagueId, sportId or a free-text query/tags match against team and league names — always live from the API, never the local cache (it POPULATES the cache for later event()/outcome lookups). query/queries/tags are matched client-side over a bounded scan of /markets/active — the venue's GET /search covers team names only (not league or sport labels) and is not wired here yet
+    * @see https://docs.sx.bet/api-reference/get-markets-active
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.eventId] direct lookup by unified event id (the sx.bet sportXeventId, e.g. 'L18870109')
+    * @param {string} [params.query] free-text search matched against team and league names
+    * @param {string[]} [params.queries] multiple free-text searches (alternative to query, unioned)
+    * @param {string[]} [params.tags] matched identically to query/queries (sx.bet has no tag taxonomy)
+    * @param {int} [params.leagueId] sx.bet league id (e.g. 243 for NFL) — fetched server-side
+    * @param {int} [params.sportId] sx.bet sport id (e.g. 8 for Football) — fetched server-side
+    * @param {string} [params.status] 'active' | 'inactive' | 'closed' | 'all'
+    * @param {int} [params.limit] max number of events to return
+    * @returns {object[]} an array of event structures
+    */
     public async override Task<List<ccxt.PredictionEvent>> FetchEvents(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.requireEventQuery(parameters);
-        string? eventId = this.safeString2(parameters, "eventId", "slug");
-        string? leagueId = this.safeString(parameters, "leagueId");
-        string? sportId = this.safeString(parameters, "sportId");
+        string eventId = this.safeString2(parameters, "eventId", "slug");
+        string leagueId = this.safeString(parameters, "leagueId");
+        string sportId = this.safeString(parameters, "sportId");
         List<object> queries = this.parseSearchQueries(parameters);
         List<object> tags = this.safeList(parameters, "tags", new List<object>() {});
-        int tagsLength = tags.Count;
-        for (int i = 0; i < tagsLength; i++)
+        Int64 tagsLength = (tags).Count;
+        for (int i = 0; i < ((int)tagsLength); i++)
         {
-            queries.Add((tags != null && i < tags.Count ? tags[i] : null));
+            queries.Add(this.safeString(tags, i, ""));
         }
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"eventId", "slug", "leagueId", "sportId", "query", "queries", "tags", "status", "sort", "searchIn", "limit"});
-        List<object> rawMarkets = null;
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "eventId", "slug", "leagueId", "sportId", "query", "queries", "tags", "status", "sort", "searchIn", "limit" });
+        // With only query/tags we scan up to the fetchMarkets bound and filter client-side.
+        IDictionary<string, object> request = rest;
         if ((eventId != null))
         {
-            rawMarkets = await this.fetchRawMarketsPaged(this.extend(new Dictionary<string, object>() {
-                { "sportXeventId", eventId },
-            }, rest), null);
+            request = this.extend(new Dictionary<string, object>() { { "sportXeventId", eventId } }, rest);
+        }
+        else if ((leagueId != null))
+        {
+            request = this.extend(new Dictionary<string, object>() { { "leagueId", leagueId } }, rest);
+        }
+        else if ((sportId != null))
+        {
+            request = this.extend(new Dictionary<string, object>() { { "sportId", sportId } }, rest);
+        }
+        List<object> page = await this.fetchRawMarketsPaged(request, null);
+        IList<object> rawMarkets = new List<object>() {};
+        for (int i = 0; i < ((page)?.Count ?? 0); i++)
+        {
+            rawMarkets.Add(page[i]);
+        }
+        if ((eventId != null))
+        {
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
             // returning every fixture) — enforce the scope client-side
             rawMarkets = this.filterRawMarketsByFixture(rawMarkets, eventId);
-        } else if ((leagueId != null))
-        {
-            rawMarkets = await this.fetchRawMarketsPaged(this.extend(new Dictionary<string, object>() {
-                { "leagueId", leagueId },
-            }, rest), null);
-        } else if ((sportId != null))
-        {
-            rawMarkets = await this.fetchRawMarketsPaged(this.extend(new Dictionary<string, object>() {
-                { "sportId", sportId },
-            }, rest), null);
-        } else
-        {
-            // no server-side scope left, only query/tags — full scan honoring the fetchMarkets
-            // bound, then filter client-side (the venue's /search covers team names only)
-            rawMarkets = await this.fetchRawMarketsPaged(rest, null);
         }
-        int queriesLength = (queries?.Count ?? 0);
-        if (queriesLength > 0)
+        Int64 queriesLength = ((queries)?.Count ?? 0);
+        if ((queriesLength > 0L))
         {
-            List<object> filtered = new List<object>() {};
-            int preFilterLength = (rawMarkets?.Count ?? 0);
-            for (int i = 0; i < preFilterLength; i++)
+            List<object> filtered = new List<object>();
+            Int64 preFilterLength = ((rawMarkets)?.Count ?? 0);
+            for (int i = 0; i < ((int)preFilterLength); i++)
             {
-                if (this.matchesEventQuery((rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null), queries))
+                if (this.matchesEventQuery(((IDictionary<string, object>)rawMarkets[i]), queries))
                 {
-                    filtered.Add((rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null));
+                    filtered.Add(rawMarkets[i]);
                 }
             }
             rawMarkets = filtered;
         }
         Dictionary<string, object> grouped = new Dictionary<string, object>() {};
-        List<object> order = new List<object>() {};
-        int rawMarketsLength = (rawMarkets?.Count ?? 0);
-        for (int i = 0; i < rawMarketsLength; i++)
+        List<object> order = new List<object>();
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
+        for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
-            object raw = (rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null);
-            string? sportXeventId = this.safeString(raw, "sportXeventId");
+            IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
+            string sportXeventId = this.safeString(raw, "sportXeventId");
             if ((sportXeventId == null))
             {
                 continue;
             }
-            if (!(((sportXeventId != null) && grouped.ContainsKey(sportXeventId))))
+            if (!(((grouped != null && sportXeventId != null && grouped.ContainsKey(sportXeventId)))))
             {
-                grouped[(string)sportXeventId] = new List<object>() {};
+                grouped[sportXeventId] = new List<object>() {};
                 order.Add(sportXeventId);
             }
-            ((IList<object>)(grouped.ContainsKey(sportXeventId) ? grouped[sportXeventId] : null)).Add(raw);
+            ((IList<object>)(grouped != null && sportXeventId != null && grouped.ContainsKey(sportXeventId) ? grouped[sportXeventId] : null)).Add(raw);
         }
         if ((this.markets == null))
         {
             this.markets = this.createSafeDictionary();
         }
-        List<object> result = new List<object>() {};
-        int orderLength = (order?.Count ?? 0);
-        for (int i = 0; i < orderLength; i++)
+        List<object> result = new List<object>();
+        Int64 orderLength = (order).Count;
+        for (int i = 0; i < ((int)orderLength); i++)
         {
-            string? fixtureId = ((string)(order != null && i < order.Count ? order[i] : null));
-            Dictionary<string, object> eventVar = this.parseEvent(fixtureId, (fixtureId != null && grouped.ContainsKey(fixtureId) ? grouped[fixtureId] : null));
+            string fixtureId = ((string)order[i]);
+            Dictionary<string, object> eventVar = this.parseEvent(fixtureId, ((IList<object>)(grouped != null && fixtureId != null && grouped.ContainsKey(fixtureId) ? grouped[fixtureId] : null)));
             List<object> evMarkets = this.safeList(eventVar, "markets", new List<object>() {});
-            int evMarketsLength = evMarkets.Count;
-            for (int j = 0; j < evMarketsLength; j++)
+            Int64 evMarketsLength = (evMarkets).Count;
+            for (int j = 0; j < ((int)evMarketsLength); j++)
             {
-                object m = (evMarkets != null && j < evMarkets.Count ? evMarkets[j] : null);
-                this.markets[(string)getValue(m, "market")] = m;
+                IDictionary<string, object> m = ((IDictionary<string, object>)evMarkets[j]);
+                string marketKey = this.safeString(m, "market", "");
+                this.markets[marketKey] = m;
             }
             result.Add(eventVar);
         }
         this.populateOutcomes();
         this.setEvents(result);
-        Dictionary<string, object> postParams = this.omit(parameters, new List<object>() {"leagueId", "sportId", "query", "queries", "tags"});
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, postParams, new List<object>() {}));
+        Dictionary<string, object> postParams = this.omit(parameters, new List<object>() { "leagueId", "sportId", "query", "queries", "tags" });
+        return this.applyEventFetchParams(result, postParams, new List<object>() {});
     }
 
     /**
-     * @method
-     * @name sxbet#fetchEvent
-     * @description fetches a single sx.bet fixture (event) by its sportXeventId
-     * @see https://docs.sx.bet/api-reference/get-markets-active
-     * @param {string} id the sx.bet sportXeventId, e.g. 'L18870109'
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
-     */
+    * @method
+    * @name sxbet#fetchEvent
+    * @description fetches a single sx.bet fixture (event) by its sportXeventId
+    * @see https://docs.sx.bet/api-reference/get-markets-active
+    * @param {string} id the sx.bet sportXeventId, e.g. 'L18870109'
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
+    */
     public async override Task<ccxt.PredictionEvent> FetchEvent(string id, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> rawMarkets = await this.fetchRawMarketsPaged(this.extend(new Dictionary<string, object>() {
-            { "sportXeventId", id },
-        }, parameters), null);
+        List<object> page = await this.fetchRawMarketsPaged(this.extend(new Dictionary<string, object>() { { "sportXeventId", id } }, parameters), null);
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
-        rawMarkets = this.filterRawMarketsByFixture(rawMarkets, id);
-        int rawMarketsLength = (rawMarkets?.Count ?? 0);
-        if ((rawMarketsLength == 0))
+        List<object> rawMarkets = new List<object>();
+        for (int i = 0; i < ((page)?.Count ?? 0); i++)
         {
-            throw new BadSymbol (((this.id + " fetchEvent() could not find an active fixture ") + id)) ;
+            IDictionary<string, object> raw = this.safeDict(page, i, new Dictionary<string, object>() {});
+            if ((this.safeString(raw, "sportXeventId") == id))
+            {
+                rawMarkets.Add(raw);
+            }
+        }
+        Int64 rawMarketsLength = (rawMarkets).Count;
+        if ((rawMarketsLength == 0L))
+        {
+            throw new BadSymbol(((this.id + " fetchEvent() could not find an active fixture ") + id));
         }
         Dictionary<string, object> eventVar = this.parseEvent(id, rawMarkets);
         this.indexEventOutcomes(eventVar);
-        this.setEvents(new List<object>() {eventVar});
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        this.setEvents(new List<object>() { eventVar });
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#matchesEventQuery
-     * @description checks a raw market's team/league names against a list of free-text queries, matching in either direction (a short user query inside a long name, or — since fetchEvents derives its fallback test query from an already-slugified handle — a long joined query containing a short name)
-     * @param {object} raw the raw sx.bet market object
-     * @param {string[]} queries lowercase-insensitive free-text queries
-     * @returns {boolean} whether any query matches any of the market's team/league/outcome names
-     */
-    public virtual bool matchesEventQuery(object raw, IList<object> queries)
+    * @ignore
+    * @method
+    * @name sxbet#matchesEventQuery
+    * @description checks a raw market's team/league names against a list of free-text queries, matching in either direction (a short user query inside a long name, or — since fetchEvents derives its fallback test query from an already-slugified handle — a long joined query containing a short name)
+    * @param {object} raw the raw sx.bet market object
+    * @param {string[]} queries lowercase-insensitive free-text queries
+    * @returns {boolean} whether any query matches any of the market's team/league/outcome names
+    */
+    public virtual bool matchesEventQuery(IDictionary<string, object> raw, IList<object> queries)
     {
-        List<object> fields = new List<object> {this.safeString(raw, "teamOneName"), this.safeString(raw, "teamTwoName"), this.safeString(raw, "leagueLabel"), this.safeString(raw, "sportLabel"), this.safeString(raw, "outcomeOneName"), this.safeString(raw, "outcomeTwoName")};
-        int queriesLength = queries?.Count ?? 0;
-        for (int qi = 0; qi < queriesLength; qi++)
+        List<object> fields = new List<object>() { this.safeString(raw, "teamOneName"), this.safeString(raw, "teamTwoName"), this.safeString(raw, "leagueLabel"), this.safeString(raw, "sportLabel"), this.safeString(raw, "outcomeOneName"), this.safeString(raw, "outcomeTwoName") };
+        Int64 queriesLength = ((queries)?.Count ?? 0);
+        for (int qi = 0; qi < ((int)queriesLength); qi++)
         {
-            string query = ((string)(queries != null && qi < queries.Count ? queries[qi] : null)).ToLower();
-            if (query == "")
+            string query = (((string)queries[qi])).ToLower();
+            if ((query == ""))
             {
                 continue;
             }
-            for (int fi = 0; fi < (fields?.Count ?? 0); fi++)
+            for (int fi = 0; fi < (fields).Count; fi++)
             {
-                string? field = ((string)fields[fi]);
-                if ((field == null))
+                string field = this.safeString(fields, fi, "");
+                if ((field == ""))
                 {
                     continue;
                 }
-                string fieldLower = field.ToLower();
-                if ((query.IndexOf(fieldLower, StringComparison.Ordinal) >= 0) || (fieldLower.IndexOf(query, StringComparison.Ordinal) >= 0))
+                string fieldLower = (field).ToLower();
+                if (((((query).IndexOf(fieldLower) >= 0L)) || (((fieldLower).IndexOf(query) >= 0L))))
                 {
                     return true;
                 }
@@ -637,30 +367,30 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseEvent
-     * @description groups a fixture's raw markets (all sharing one sportXeventId) into one unified event structure
-     * @param {string} fixtureId the sx.bet sportXeventId
-     * @param {object[]} rawMarkets the raw sx.bet market objects belonging to this fixture
-     * @returns {object} an event structure
-     */
-    public virtual Dictionary<string, object> parseEvent(object fixtureId, object rawMarkets)
+    * @ignore
+    * @method
+    * @name sxbet#parseEvent
+    * @description groups a fixture's raw markets (all sharing one sportXeventId) into one unified event structure
+    * @param {string} fixtureId the sx.bet sportXeventId
+    * @param {object[]} rawMarkets the raw sx.bet market objects belonging to this fixture
+    * @returns {object} an event structure
+    */
+    public virtual Dictionary<string, object> parseEvent(string fixtureId, IList<object> rawMarkets)
     {
-        List<object> marketsList = new List<object>() {};
-        bool anyActive = false;
+        List<object> marketsList = new List<object>();
+        bool? anyActive = false;
         Int64? earliestGameTime = this.safeInteger(new Dictionary<string, object>() {}, "gameTime");
-        string? teamOneName = null;
-        string? teamTwoName = null;
-        string? leagueLabel = null;
-        int rawMarketsLength = getArrayLength(rawMarkets);
-        for (int i = 0; i < rawMarketsLength; i++)
+        string teamOneName = null;
+        string teamTwoName = null;
+        string leagueLabel = null;
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
+        for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
-            object raw = getValue(rawMarkets, i);
-            object parsed = this.parseSxbetMarket(raw);
+            IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
+            Dictionary<string, object> parsed = this.parseSxbetMarket(raw);
             if ((parsed == null))
             {
-                throw new ExchangeError ((this.id + " parseEvent() could not resolve parsed market")) ;
+                throw new ExchangeError((this.id + " parseEvent() could not resolve parsed market"));
             }
             marketsList.Add(parsed);
             if ((this.safeBool(parsed, "active", false) == true))
@@ -675,58 +405,37 @@ public partial class sxbet : PredictionExchange
             }
             Int64? gameTime = this.safeInteger(raw, "gameTime");
             // skip the zero sentinel for "no scheduled game time" so it can't become the epoch
-            if (((gameTime != null)) && ((gameTime != 0)) && (((earliestGameTime == null)) || ((gameTime < earliestGameTime))))
+            if (((((gameTime != null)) && ((gameTime != 0L))) && ((((earliestGameTime == null)) || ((gameTime < earliestGameTime))))))
             {
                 earliestGameTime = gameTime;
             }
         }
-        Int64? end = this.safeTimestamp(new Dictionary<string, object>() {
-            { "gameTime", earliestGameTime },
-        }, "gameTime");
+        Int64? end = this.safeTimestamp(new Dictionary<string, object>() { { "gameTime", earliestGameTime } }, "gameTime");
         // some fixtures carry no team names on their market rows - fall back to the fixture id
         // so the unified event handle is never empty or built from stringified nulls
-        string? title = null;
-        string? eventSlug = null;
-        if (((teamOneName != null)) && ((teamTwoName != null)))
+        string title = null;
+        string eventSlug = null;
+        if ((((teamOneName != null)) && ((teamTwoName != null))))
         {
             title = ((teamOneName + " vs ") + teamTwoName);
-            eventSlug = this.shortenSlug(((teamOneName + " ") + teamTwoName));
-        } else
+            string matchTitle = ((teamOneName + " ") + teamTwoName);
+            eventSlug = this.shortenSlug(matchTitle);
+        }
+        else
         {
             eventSlug = this.shortenSlug(fixtureId);
         }
-        return new Dictionary<string, object>() {
-            { "id", fixtureId },
-            { "slug", fixtureId },
-            { "event", eventSlug },
-            { "title", title },
-            { "description", null },
-            { "category", leagueLabel },
-            { "tags", null },
-            { "markets", marketsList },
-            { "mutuallyExclusive", false },
-            { "active", anyActive },
-            { "resolved", null },
-            { "volume", null },
-            { "liquidity", null },
-            { "created", null },
-            { "createdDatetime", null },
-            { "end", end },
-            { "endDatetime", this.iso8601(end) },
-            { "image", null },
-            { "url", null },
-            { "info", rawMarkets },
-        };
+        return new Dictionary<string, object>() { { "id", fixtureId }, { "slug", fixtureId }, { "event", eventSlug }, { "title", title }, { "description", null }, { "category", leagueLabel }, { "tags", null }, { "markets", marketsList }, { "mutuallyExclusive", false }, { "active", anyActive }, { "resolved", null }, { "volume", null }, { "liquidity", null }, { "created", null }, { "createdDatetime", null }, { "end", end }, { "endDatetime", this.iso8601(end) }, { "image", null }, { "url", null }, { "info", rawMarkets } };
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#loadSxObv3Metadata
-     * @description fetches and caches GET /metadata/obv3 - the v3 orderbook metadata carrying the ready-made EIP-712 domain, the active base asset and the order size limits
-     * @see https://docs.sx.bet/api-reference/get-metadata-obv3
-     * @returns {object} the cached obv3 metadata data object
-     */
+    * @ignore
+    * @method
+    * @name sxbet#loadSxObv3Metadata
+    * @description fetches and caches GET /metadata/obv3 - the v3 orderbook metadata carrying the ready-made EIP-712 domain, the active base asset and the order size limits
+    * @see https://docs.sx.bet/api-reference/get-metadata-obv3
+    * @returns {object} the cached obv3 metadata data object
+    */
     public async virtual Task<IDictionary<string, object>> loadSxObv3Metadata()
     {
         IDictionary<string, object> cached = this.safeDict(this.options, "sxObv3Metadata");
@@ -741,144 +450,142 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#roundOddsToLadder
-     * @description rounds an implied probability (0-1) to sx.bet's odds ladder (oddsLadderStepSize is in units of 1e-5, e.g. 125 -> a 0.125% step) — a maker's percentageOdds is rejected unless it lands exactly on the ladder
-     * @param {string} probability the implied probability in decimal-string form (0-1)
-     * @param {string} oddsLadderStepSize the raw oddsLadderStepSize from /metadata/obv3 (e.g. '125')
-     * @returns {string} the probability rounded to the nearest ladder step, in decimal-string form
-     */
-    public virtual string? roundOddsToLadder(string? probability, string? oddsLadderStepSize)
+    * @ignore
+    * @method
+    * @name sxbet#roundOddsToLadder
+    * @description rounds an implied probability (0-1) to sx.bet's odds ladder (oddsLadderStepSize is in units of 1e-5, e.g. 125 -> a 0.125% step) — a maker's percentageOdds is rejected unless it lands exactly on the ladder
+    * @param {string} probability the implied probability in decimal-string form (0-1)
+    * @param {string} oddsLadderStepSize the raw oddsLadderStepSize from /metadata/obv3 (e.g. '125')
+    * @returns {string} the probability rounded to the nearest ladder step, in decimal-string form
+    */
+    public virtual string roundOddsToLadder(string probability, string oddsLadderStepSize)
     {
-        string? tickSize = Precise.stringDiv(oddsLadderStepSize, "100000", 10);
+        string tickSize = Precise.stringDiv(oddsLadderStepSize, "100000", 10);
         return this.decimalToPrecision(probability, ROUND, tickSize, TICK_SIZE);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#hashEip712Digest
-     * @description hashes an EIP-712 encoded payload (domainSeparator‖structHash, prefixed with 0x1901 by ethEncodeStructuredData) down to the final 32-byte digest to sign, used by sx.bet's taker-fill and cancel signatures
-     * @param {Uint8Array} encoded the output of this.ethEncodeStructuredData (domain, types, message)
-     * @returns {string} the 32-byte digest to ecdsa-sign, in '0x'-prefixed hex form
-     */
-    public virtual string? hashEip712Digest(object encoded)
+    * @ignore
+    * @method
+    * @name sxbet#hashEip712Digest
+    * @description hashes an EIP-712 encoded payload (domainSeparator‖structHash, prefixed with 0x1901 by ethEncodeStructuredData) down to the final 32-byte digest to sign, used by sx.bet's taker-fill and cancel signatures
+    * @param {Uint8Array} encoded the output of this.ethEncodeStructuredData (domain, types, message)
+    * @returns {string} the 32-byte digest to ecdsa-sign, in '0x'-prefixed hex form
+    */
+    public virtual string hashEip712Digest(byte[] encoded)
     {
-        return ("0x" + (this.hash(encoded, keccak, "hex")));
+        return ("0x" + ((string)this.hash(encoded, keccak, "hex")));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#signDigest
-     * @description ecdsa-signs a 32-byte digest and assembles the r‖s‖v hex signature sx.bet expects
-     * @param {string} digest the '0x'-prefixed 32-byte digest to sign
-     * @param {string} privateKey the signer's private key
-     * @returns {string} a '0x'-prefixed 65-byte hex signature (r‖s‖v)
-     */
-    public virtual string? signDigest(string? digest, object privateKey)
+    * @ignore
+    * @method
+    * @name sxbet#signDigest
+    * @description ecdsa-signs a 32-byte digest and assembles the r‖s‖v hex signature sx.bet expects
+    * @param {string} digest the '0x'-prefixed 32-byte digest to sign
+    * @param {string} privateKey the signer's private key
+    * @returns {string} a '0x'-prefixed 65-byte hex signature (r‖s‖v)
+    */
+    public virtual string signDigest(string digest, string privateKey)
     {
-        Dictionary<string, object> signature = ecdsa(((digest == null) ? null : digest.Substring(Math.Max(digest.Length - 64, 0))), ((privateKey == null) ? null : ((string)privateKey).Substring(Math.Max(((string)privateKey).Length - 64, 0))), secp256k1, null);
+        Dictionary<string, object> signature = this.ecdsa(((digest == null) ? null : digest.Substring(Math.Max(digest.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
         // assign to bare locals before padStart — the php transpiler's str_pad regex only
         // matches a simple identifier, an expression form leaks a raw padStart() call
-        string? rRaw = ((string)(signature != null && signature.ContainsKey("r") ? signature["r"] : null));
-        string? sRaw = ((string)(signature != null && signature.ContainsKey("s") ? signature["s"] : null));
-        string r = (rRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
-        string s = (sRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
+        string rRaw = this.safeString(signature, "r", "");
+        string sRaw = this.safeString(signature, "s", "");
+        string r = (rRaw).PadLeft(64, ("0")[0]);
+        string s = (sRaw).PadLeft(64, ("0")[0]);
         string v = this.intToBase16(this.sum(27, (signature != null && signature.ContainsKey("v") ? signature["v"] : null)));
         return ((("0x" + r) + s) + v);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#fetchErc20Name
-     * @description reads an ERC20 token's name() via eth_call (needed for the Permit EIP-712 domain — must match the token's real on-chain name or the signature fails verification)
-     * @param {string} rpcUrl the RPC endpoint to call
-     * @param {string} tokenAddress the token contract address
-     * @returns {string} the token's on-chain name
-     */
-    public async virtual Task<string?> fetchErc20Name(string? rpcUrl, string? tokenAddress)
+    * @ignore
+    * @method
+    * @name sxbet#fetchErc20Name
+    * @description reads an ERC20 token's name() via eth_call (needed for the Permit EIP-712 domain — must match the token's real on-chain name or the signature fails verification)
+    * @param {string} rpcUrl the RPC endpoint to call
+    * @param {string} tokenAddress the token contract address
+    * @returns {string} the token's on-chain name
+    */
+    public async virtual Task<string> fetchErc20Name(string rpcUrl, string tokenAddress)
     {
-        string nameCallData = "0x06fdde03"; // name()
-        object result = await this.ethRpc(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
-    { "to", tokenAddress },
-    { "data", nameCallData },
-}, "latest"});
+        string nameCallData = "0x06fdde03";
+        string result = ((string)await this.ethRpc(rpcUrl, "eth_call", new List<object>() { new Dictionary<string, object>() { { "to", tokenAddress }, { "data", nameCallData } }, "latest" }));
         string hex = this.remove0xPrefix(result);
         // dynamic ABI string return: [32-byte offset][32-byte length][utf8 bytes, right-padded]
-        string? lengthHex = ((hex == null) ? null : hex.Substring(Math.Min(64, hex.Length), Math.Min(128, hex.Length) - Math.Min(64, hex.Length)));
+        string lengthHex = ((hex == null) ? null : hex.Substring(Math.Min(64, hex.Length), Math.Max(0, Math.Min(128, hex.Length) - Math.Min(64, hex.Length))));
         Int64? length = this.parseToInt(this.hexToInt(lengthHex));
-        Int64 dataEnd = this.sum(128, (length * 2));
-        string? dataHex = ((hex == null) ? null : hex.Substring(Math.Min(128, hex.Length), Math.Max(((int)Math.Max(Math.Min((dataEnd < 0 ? ((Int64)hex.Length) + (dataEnd) : dataEnd), ((Int64)hex.Length)), 0L)) - Math.Min(128, hex.Length), 0)));
-        return ((string?)((object)(this.decode(this.base16ToBinary(dataHex)))));
+        Int64 dataEnd = this.sum(128, ((length ?? 0L) * 2L));
+        string dataHex = ((hex == null) ? null : hex.Substring(Math.Min(128, hex.Length), Math.Max(0, Math.Max(Math.Min((((int)dataEnd) < 0 ? hex.Length + ((int)dataEnd) : ((int)dataEnd)), hex.Length), 0) - Math.Min(128, hex.Length))));
+        return this.decode(this.base16ToBinary(dataHex));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#hexToInt
-     * @description parses a hex string (no '0x' prefix) into an integer — plain digit-by-digit, since JS's parseInt (hex, 16) two-argument form has no portable equivalent across languages/transpilers. Only used for small values (byte lengths, permit nonces), safe well within the float-precision range
-     * @param {string} hex the hex string, no '0x' prefix
-     * @returns {int} the parsed integer
-     */
-    public virtual object hexToInt(string? hex)
+    * @ignore
+    * @method
+    * @name sxbet#hexToInt
+    * @description parses a hex string (no '0x' prefix) into an integer — plain digit-by-digit, since JS's parseInt (hex, 16) two-argument form has no portable equivalent across languages/transpilers. Only used for small values (byte lengths, permit nonces), safe well within the float-precision range
+    * @param {string} hex the hex string, no '0x' prefix
+    * @returns {int} the parsed integer
+    */
+    public virtual Int64? hexToInt(string hex)
     {
         string digits = "0123456789abcdef";
-        string lowerHex = hex.ToLower();
-        int hexLength = lowerHex.Length;
-        Int64? result = 0;
-        for (int i = 0; i < hexLength; i++)
+        string lowerHex = (hex).ToLower();
+        Int64 hexLength = (lowerHex).Length;
+        Int64? result = 0L;
+        for (int i = 0; i < ((int)hexLength); i++)
         {
-            string? ch = ((string)getValue(lowerHex, i));
-            Int64? digitValue = this.parseToInt(digits.IndexOf(ch, StringComparison.Ordinal));
-            Int64? shifted = (result * 16);
+            string ch = ((lowerHex != null && (((int)(i + 1L))) is var _se1) ? lowerHex.Substring(Math.Max(Math.Min((i < 0 ? lowerHex.Length + i : i), lowerHex.Length), 0), Math.Max(0, Math.Max(Math.Min((_se1 < 0 ? lowerHex.Length + _se1 : _se1), lowerHex.Length), 0) - Math.Max(Math.Min((i < 0 ? lowerHex.Length + i : i), lowerHex.Length), 0))) : null);
+            Int64 digitValue = ((Int64)(digits).IndexOf(ch));
+            Int64 shifted = ((result ?? 0L) * 16L);
             result = this.parseToInt(this.sum(shifted, digitValue));
         }
         return result;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#fetchSxbetProxy
-     * @description fetches the account's obv3 proxy wallet state
-     * @see https://docs.sx.bet/api-reference/get-user-proxy
-     * @returns {object} the raw proxy data ({obv3ProxyWalletAddress, deployed, multisigSafeAddress})
-     */
+    * @ignore
+    * @method
+    * @name sxbet#fetchSxbetProxy
+    * @description fetches the account's obv3 proxy wallet state
+    * @see https://docs.sx.bet/api-reference/get-user-proxy
+    * @returns {object} the raw proxy data ({obv3ProxyWalletAddress, deployed, multisigSafeAddress})
+    */
     public async virtual Task<IDictionary<string, object>> fetchSxbetProxy()
     {
         Dictionary<string, object> response = await this.sxbetPrivateGetUserProxy();
-        return this.safeDict(response, "data", new Dictionary<string, object>() {});
+        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+        return data;
     }
 
     /**
-     * @method
-     * @name sxbet#approve
-     * @description funds the account's obv3 proxy wallet - v3 trading capital must sit inside the proxy. Deploys the proxy first when absent, then moves USDC from the wallet into it via a gasless EIP-2612 Permit signature (POST /user/transfer-to-proxy)
-     * @see https://docs.sx.bet/api-reference/post-user-transfer-to-proxy
-     * @see https://docs.sx.bet/api-reference/post-user-deploy-proxy
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.amount] the USDC amount to move into the proxy (required)
-     * @param {string} [params.tokenAddress] the token to transfer, defaults to the active base token
-     * @param {string} [params.spender] the transfer executor granted the permit, defaults to options.transferToProxySpender or the obv3 transferToProxyExecutorAddress
-     * @param {int} [params.deadline] unix seconds the permit signature expires at, defaults to options.approveDeadlineSeconds from now
-     * @param {string} [params.rpcUrl] overrides the chain's default RPC endpoint (see options.chains)
-     * @returns {object} a dict with the raw response and the transfer sessionId
-     */
-    public async virtual Task<object> approve(IDictionary<string, object>? parameters = null)
+    * @method
+    * @name sxbet#approve
+    * @description funds the account's obv3 proxy wallet - v3 trading capital must sit inside the proxy. Deploys the proxy first when absent, then moves USDC from the wallet into it via a gasless EIP-2612 Permit signature (POST /user/transfer-to-proxy)
+    * @see https://docs.sx.bet/api-reference/post-user-transfer-to-proxy
+    * @see https://docs.sx.bet/api-reference/post-user-deploy-proxy
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {float} [params.amount] the USDC amount to move into the proxy (required)
+    * @param {string} [params.tokenAddress] the token to transfer, defaults to the active base token
+    * @param {string} [params.spender] the transfer executor granted the permit, defaults to options.transferToProxySpender or the obv3 transferToProxyExecutorAddress
+    * @param {int} [params.deadline] unix seconds the permit signature expires at, defaults to options.approveDeadlineSeconds from now
+    * @param {string} [params.rpcUrl] overrides the chain's default RPC endpoint (see options.chains)
+    * @returns {object} a dict with the raw response and the transfer sessionId
+    */
+    public async virtual Task<Dictionary<string, object>> approve(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         double? amount = this.safeNumber(parameters, "amount");
         if ((amount == null))
         {
-            throw new ArgumentsRequired ((this.id + " approve() requires params.amount - the USDC amount to move into the proxy wallet")) ;
+            throw new ArgumentsRequired((this.id + " approve() requires params.amount - the USDC amount to move into the proxy wallet"));
         }
         IDictionary<string, object> proxy = await this.fetchSxbetProxy();
         bool? deployed = this.safeBool(proxy, "deployed", false);
-        if (deployed != true)
+        if (!((deployed == true)))
         {
             await this.sxbetPrivatePostUserDeployProxy();
             // deployment is asynchronous - poll until the proxy exists
@@ -895,161 +602,121 @@ public partial class sxbet : PredictionExchange
         IDictionary<string, object> obv3 = await this.loadSxObv3Metadata();
         IDictionary<string, object> activeAsset = this.safeDict(obv3, "activeAsset", new Dictionary<string, object>() {});
         Int64? chainId = this.safeInteger(obv3, "chainId");
-        string? usdcAddress = this.safeString(activeAsset, "baseToken");
+        string usdcAddress = this.safeString(activeAsset, "baseToken");
         // the permit spender is the venue's transfer-to-proxy executor, published in /metadata/obv3
-        string? executorAddress = this.safeString(obv3, "transferToProxyExecutorAddress");
-        string? tokenAddress = this.safeString(parameters, "tokenAddress", usdcAddress);
+        string executorAddress = this.safeString(obv3, "transferToProxyExecutorAddress");
+        string tokenAddress = this.safeString(parameters, "tokenAddress", usdcAddress);
         if ((tokenAddress == null))
         {
-            throw new BadRequest ((this.id + " approve() could not resolve the base token address from /metadata/obv3")) ;
+            throw new BadRequest((this.id + " approve() could not resolve the base token address from /metadata/obv3"));
         }
-        (string?, IDictionary<string, object>) spenderparamsSpenderVariable = this.handleOptionStringAndParams2(parameters, "approve", "spender", "transferToProxySpender", executorAddress);
-        string? spender = spenderparamsSpenderVariable.Item1;
-        IDictionary<string, object> paramsSpender = (spenderparamsSpenderVariable.Item2);
+        (string spender, IDictionary<string, object> paramsSpender) = this.handleOptionStringAndParams2(parameters, "approve", "spender", "transferToProxySpender", executorAddress);
         if ((spender == null))
         {
-            throw new BadRequest ((this.id + " approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender")) ;
+            throw new BadRequest((this.id + " approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender"));
         }
-        IDictionary<string, object> chains = this.safeDict(this.options, "chains", new Dictionary<string, object>() {});
-        IDictionary<string, object> chainConfig = this.safeDict(chains, this.numberToString(chainId), new Dictionary<string, object>() {});
-        string? rpcUrl = this.safeString(paramsSpender, "rpcUrl", this.safeString(chainConfig, "rpcUrl"));
+        IDictionary<string, object> chains = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("chains") ? this.options["chains"] : null));
+        string chainIdString = this.numberToString(chainId);
+        IDictionary<string, object> chainConfig = this.safeDict(chains, chainIdString, new Dictionary<string, object>() {});
+        string rpcUrl = this.safeString(paramsSpender, "rpcUrl", this.safeString(chainConfig, "rpcUrl"));
         if ((rpcUrl == null))
         {
-            throw new ArgumentsRequired ((((this.id + " approve() has no RPC endpoint configured for chainId ") + this.numberToString(chainId)) + " - pass params.rpcUrl")) ;
+            string chainIdDisplay = ((((chainIdString != null))) ? chainIdString : "");
+            throw new ArgumentsRequired((((this.id + " approve() has no RPC endpoint configured for chainId ") + chainIdDisplay) + " - pass params.rpcUrl"));
         }
         string owner = this.walletAddress;
-        string nonceCallData = ("0x7ecebe00" + this.padHexAddress(owner)); // nonces(address)
-        object nonceResult = await this.ethRpc(rpcUrl, "eth_call", new List<object>() {new Dictionary<string, object>() {
-    { "to", tokenAddress },
-    { "data", nonceCallData },
-}, "latest"});
-        string? nonceHex = this.hexToRlpBytes(nonceResult);
-        string? nonce = (nonceHex == "") ? "0" : this.numberToString(this.hexToInt(nonceHex));
-        string? tokenName = await this.fetchErc20Name(rpcUrl, tokenAddress);
+        string nonceCallData = ("0x7ecebe00" + this.padHexAddress(owner));
+        string nonceResult = ((string)await this.ethRpc(rpcUrl, "eth_call", new List<object>() { new Dictionary<string, object>() { { "to", tokenAddress }, { "data", nonceCallData } }, "latest" }));
+        string nonceResultHex = this.safeString(new List<object>() { nonceResult }, 0);
+        string nonceHex = this.hexToRlpBytes(nonceResultHex);
+        string nonce = ((((nonceHex == ""))) ? "0" : this.numberToString(this.hexToInt(nonceHex)));
+        string tokenName = await this.fetchErc20Name(rpcUrl, tokenAddress);
         Int64? defaultDeadlineSeconds = this.safeInteger(this.options, "approveDeadlineSeconds", 7200);
         Int64? deadline = this.safeInteger(paramsSpender, "deadline", this.sum(this.seconds(), defaultDeadlineSeconds));
         string value = this.decimalToPrecision(Precise.stringMul(this.numberToString(amount), "1000000"), ROUND, 0, DECIMAL_PLACES);
-        Dictionary<string, object> domain = new Dictionary<string, object>() {
-            { "name", tokenName },
-            { "version", "1" },
-            { "chainId", chainId },
-            { "verifyingContract", tokenAddress },
-        };
-        Dictionary<string, object> messageTypes = new Dictionary<string, object>() {
-            { "Permit", new List<object>() {new Dictionary<string, object>() {
-    { "name", "owner" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "spender" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "value" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "nonce" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "deadline" },
-    { "type", "uint256" },
-}} },
-        };
-        Dictionary<string, object> messageData = new Dictionary<string, object>() {
-            { "owner", owner },
-            { "spender", spender },
-            { "value", value },
-            { "nonce", nonce },
-            { "deadline", deadline },
-        };
+        Dictionary<string, object> domain = new Dictionary<string, object>() { { "name", tokenName }, { "version", "1" }, { "chainId", chainId }, { "verifyingContract", tokenAddress } };
+        Dictionary<string, object> messageTypes = new Dictionary<string, object>() { { "Permit", new List<object>() { new Dictionary<string, object>() { { "name", "owner" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "spender" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "value" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "nonce" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "deadline" }, { "type", "uint256" } } } } };
+        Dictionary<string, object> messageData = new Dictionary<string, object>() { { "owner", owner }, { "spender", spender }, { "value", value }, { "nonce", nonce }, { "deadline", deadline } };
         byte[] encoded = this.ethEncodeStructuredData(domain, messageTypes, messageData);
-        string? digest = this.hashEip712Digest(encoded);
-        string? signature = this.signDigest(digest, this.privateKey);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "owner", owner },
-            { "spender", spender },
-            { "tokenAddress", tokenAddress },
-            { "value", value },
-            { "deadline", this.numberToString(deadline) },
-            { "signature", signature },
-        };
-        Dictionary<string, object> rest = this.omit(paramsSpender, new List<object>() {"amount", "tokenAddress", "deadline", "rpcUrl"});
+        string digest = this.hashEip712Digest(encoded);
+        string signature = this.signDigest(digest, this.privateKey);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "owner", owner }, { "spender", spender }, { "tokenAddress", tokenAddress }, { "value", value }, { "deadline", this.numberToString(deadline) }, { "signature", signature } };
+        Dictionary<string, object> rest = this.omit(paramsSpender, new List<object>() { "amount", "tokenAddress", "deadline", "rpcUrl" });
         Dictionary<string, object> response = await this.sxbetPrivatePostUserTransferToProxy(this.extend(request, rest));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return new Dictionary<string, object>() {
-            { "info", response },
-            { "id", this.safeString(data, "sessionId") },
-        };
+        return new Dictionary<string, object>() { { "info", response }, { "id", this.safeString(data, "sessionId") } };
     }
 
     /**
-     * @method
-     * @name sxbet#createOrder
-     * @description places an order on sx.bet's v3 unified orderbook - a 'limit' order rests with GTC time-in-force, a 'market' order fills immediately with IOC (or FOK via params.timeInForce). sx.bet has no shares - 'amount' is the USDC stake to risk, and 'price' is the implied probability (0-1) of the requested outcome. 'sell' bets the OPPOSITE outcome of the one requested (sx.bet is bilateral: there is no owned position to sell, only the complementary side of the same market)
-     * @see https://docs.sx.bet/api-reference/post-orders-v3
-     * @param {string} outcome unified outcome or outcome token id
-     * @param {string} type 'limit' (GTC resting order) or 'market' (IOC immediate fill)
-     * @param {string} side 'buy' backs the requested outcome, 'sell' backs the complementary one
-     * @param {float} amount the USDC amount to stake/risk
-     * @param {float} [price] implied probability (0-1) of the requested outcome; required for both order types
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.timeInForce] overrides the derived value - 'GTC', 'IOC' or 'FOK'
-     * @param {int} [params.expiry] unix seconds the order expires at; must be in the future (zero and past values are rejected, so is anything inside the fixture's betting-delay window - /metadata/obv3 resolves the delay per sport/league, live vs pregame), defaults to options.defaultOrderExpirySeconds from now
-     * @param {string} [params.salt] overrides the random salt differentiating this order
-     * @param {string} [params.clientOrderId] caller-chosen id echoed back on reads (max 64 chars)
-     * @param {boolean} [params.waitForOutcome] wait for the matching outcome inline (default true)
-     * @param {boolean} [params.useBetCredits] fund the stake from bet credits instead of the proxy balance (IOC/FOK only)
-     * @param {string} [params.externalUserId] partner attribution id echoed back on order, fill and trade reads
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#createOrder
+    * @description places an order on sx.bet's v3 unified orderbook - a 'limit' order rests with GTC time-in-force, a 'market' order fills immediately with IOC (or FOK via params.timeInForce). sx.bet has no shares - 'amount' is the USDC stake to risk, and 'price' is the implied probability (0-1) of the requested outcome. 'sell' bets the OPPOSITE outcome of the one requested (sx.bet is bilateral: there is no owned position to sell, only the complementary side of the same market)
+    * @see https://docs.sx.bet/api-reference/post-orders-v3
+    * @param {string} outcome unified outcome or outcome token id
+    * @param {string} type 'limit' (GTC resting order) or 'market' (IOC immediate fill)
+    * @param {string} side 'buy' backs the requested outcome, 'sell' backs the complementary one
+    * @param {float} amount the USDC amount to stake/risk
+    * @param {float} [price] implied probability (0-1) of the requested outcome; required for both order types
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.timeInForce] overrides the derived value - 'GTC', 'IOC' or 'FOK'
+    * @param {int} [params.expiry] unix seconds the order expires at; must be in the future (zero and past values are rejected, so is anything inside the fixture's betting-delay window - /metadata/obv3 resolves the delay per sport/league, live vs pregame), defaults to options.defaultOrderExpirySeconds from now
+    * @param {string} [params.salt] overrides the random salt differentiating this order
+    * @param {string} [params.clientOrderId] caller-chosen id echoed back on reads (max 64 chars)
+    * @param {boolean} [params.waitForOutcome] wait for the matching outcome inline (default true)
+    * @param {boolean} [params.useBetCredits] fund the stake from bet credits instead of the proxy balance (IOC/FOK only)
+    * @param {string} [params.externalUserId] partner attribution id echoed back on order, fill and trade reads
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        if (((type != "limit")) && ((type != "market")))
+        if ((((type != "limit")) && ((type != "market"))))
         {
-            throw new InvalidOrder (((this.id + " createOrder() type must be 'limit' or 'market', got ") + type)) ;
+            throw new InvalidOrder(((this.id + " createOrder() type must be 'limit' or 'market', got ") + type));
         }
         if ((price == null))
         {
-            throw new ArgumentsRequired ((this.id + " createOrder() requires a price - the implied probability of the requested outcome")) ;
+            throw new ArgumentsRequired((this.id + " createOrder() requires a price - the implied probability of the requested outcome"));
         }
         // the venue has no post-only or trigger mechanics - reject the unified params instead
         // of forwarding fields the exchange would silently ignore
         bool? postOnly = this.safeBool(parameters, "postOnly", false);
         if ((postOnly == true))
         {
-            throw new NotSupported ((this.id + " createOrder() does not support postOnly - GTC orders may cross on entry")) ;
+            throw new NotSupported((this.id + " createOrder() does not support postOnly - GTC orders may cross on entry"));
         }
-        string? triggerPrice = this.safeStringN(parameters, new List<object>() {"triggerPrice", "stopLossPrice", "takeProfitPrice"});
+        string triggerPrice = this.safeStringN(parameters, new List<object>() { "triggerPrice", "stopLossPrice", "takeProfitPrice" });
         if ((triggerPrice != null))
         {
-            throw new NotSupported ((this.id + " createOrder() does not support trigger, stop-loss or take-profit orders")) ;
+            throw new NotSupported((this.id + " createOrder() does not support trigger, stop-loss or take-profit orders"));
         }
-        string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
-        string? outcomeId = this.safeString(outcomeObj, "outcomeId");
+        string marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
+        string outcomeId = this.safeString(outcomeObj, "outcomeId");
         bool isOutcomeOne = ((outcomeId == marketHash));
         bool isBuy = ((side == "buy"));
         // 'sell' bets the complementary outcome, mirroring the requested outcome's own probability -
         // matches the normalize-to-one-book convention used by other prediction venues
-        bool isMakerBettingOutcomeOne = isBuy ? isOutcomeOne : !isOutcomeOne;
-        string? priceStr = this.numberToString(price);
-        string? probability = isBuy ? priceStr : Precise.stringSub("1", priceStr);
+        bool isMakerBettingOutcomeOne = (((isBuy)) ? isOutcomeOne : !(isOutcomeOne));
+        string priceStr = this.numberToString(price);
+        string probability = (((isBuy)) ? priceStr : Precise.stringSub("1", priceStr));
         IDictionary<string, object> obv3 = await this.loadSxObv3Metadata();
         IDictionary<string, object> domain = this.safeDict(obv3, "domain", new Dictionary<string, object>() {});
         IDictionary<string, object> activeAsset = this.safeDict(obv3, "activeAsset", new Dictionary<string, object>() {});
-        string? baseToken = this.safeString(activeAsset, "baseToken");
-        string? oddsLadderStepSize = this.numberToString(this.safeInteger(obv3, "oddsLadderStepSize", 125));
-        string? roundedProbability = this.roundOddsToLadder(probability, oddsLadderStepSize);
+        string baseToken = this.safeString(activeAsset, "baseToken");
+        string oddsLadderStepSize = this.numberToString(this.safeInteger(obv3, "oddsLadderStepSize", 125));
+        string roundedProbability = this.roundOddsToLadder(probability, oddsLadderStepSize);
         string percentageOdds = this.decimalToPrecision(Precise.stringMul(roundedProbability, "100000000000000000000"), ROUND, 0, DECIMAL_PLACES);
-        string? amountStr = this.numberToString(amount);
+        string amountStr = this.numberToString(amount);
         string totalBetSize = this.decimalToPrecision(Precise.stringMul(amountStr, "1000000"), ROUND, 0, DECIMAL_PLACES);
-        string? saltNumber = this.safeString(parameters, "salt", this.numberToString(this.milliseconds()));
+        string saltNumber = this.safeString(parameters, "salt", this.numberToString(this.milliseconds()));
         // the request body carries the salt in 32-byte-hex form; the signed struct carries the
         // same value in uint256 form - both parse to one number server-side. assign to bare locals
         // before padStart - see the transpiler notes
         string saltHexRaw = this.intToBase16(this.parseToInt(saltNumber));
-        string saltHexPadded = (saltHexRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
+        string saltHexPadded = (saltHexRaw).PadLeft(64, ("0")[0]);
         string saltHex = ("0x" + saltHexPadded);
         Int64? defaultExpirySeconds = this.safeInteger(this.options, "defaultOrderExpirySeconds", 86400);
         Int64? expiry = this.safeInteger(parameters, "expiry", this.sum(this.seconds(), defaultExpirySeconds));
@@ -1058,70 +725,22 @@ public partial class sxbet : PredictionExchange
         {
             defaultTif = "GTC";
         }
-        (string?, IDictionary<string, object>) timeInForceparamsTimeInForceVariable = this.handleOptionStringAndParams(parameters, "createOrder", "timeInForce", defaultTif);
-        string? timeInForce = timeInForceparamsTimeInForceVariable.Item1;
-        IDictionary<string, object> paramsTimeInForce = (timeInForceparamsTimeInForceVariable.Item2);
+        (string timeInForce, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(parameters, "createOrder", "timeInForce", defaultTif);
         // an explicit IOC/FOK on a 'limit' order is honored verbatim - the venue executes exactly
         // that time-in-force. only GTC on a 'market' order is refused: it would silently rest,
         // contradicting the immediate-fill semantics the type promises
-        if (((type == "market")) && ((timeInForce == "GTC")))
+        if ((((type == "market")) && ((timeInForce == "GTC"))))
         {
-            throw new InvalidOrder ((this.id + " createOrder() market orders cannot be GTC - use type 'limit' for a resting order")) ;
+            throw new InvalidOrder((this.id + " createOrder() market orders cannot be GTC - use type 'limit' for a resting order"));
         }
         string maker = this.walletAddress;
-        Dictionary<string, object> messageTypes = new Dictionary<string, object>() {
-            { "Order", new List<object>() {new Dictionary<string, object>() {
-    { "name", "marketHash" },
-    { "type", "bytes32" },
-}, new Dictionary<string, object>() {
-    { "name", "baseToken" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "totalBetSize" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "percentageOdds" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "salt" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "expiry" },
-    { "type", "uint256" },
-}, new Dictionary<string, object>() {
-    { "name", "maker" },
-    { "type", "address" },
-}, new Dictionary<string, object>() {
-    { "name", "isMakerBettingOutcomeOne" },
-    { "type", "bool" },
-}} },
-        };
-        Dictionary<string, object> messageData = new Dictionary<string, object>() {
-            { "marketHash", marketHash },
-            { "baseToken", baseToken },
-            { "totalBetSize", totalBetSize },
-            { "percentageOdds", percentageOdds },
-            { "salt", saltNumber },
-            { "expiry", expiry },
-            { "maker", maker },
-            { "isMakerBettingOutcomeOne", isMakerBettingOutcomeOne },
-        };
+        Dictionary<string, object> messageTypes = new Dictionary<string, object>() { { "Order", new List<object>() { new Dictionary<string, object>() { { "name", "marketHash" }, { "type", "bytes32" } }, new Dictionary<string, object>() { { "name", "baseToken" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "totalBetSize" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "percentageOdds" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "salt" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "expiry" }, { "type", "uint256" } }, new Dictionary<string, object>() { { "name", "maker" }, { "type", "address" } }, new Dictionary<string, object>() { { "name", "isMakerBettingOutcomeOne" }, { "type", "bool" } } } } };
+        Dictionary<string, object> messageData = new Dictionary<string, object>() { { "marketHash", marketHash }, { "baseToken", baseToken }, { "totalBetSize", totalBetSize }, { "percentageOdds", percentageOdds }, { "salt", saltNumber }, { "expiry", expiry }, { "maker", maker }, { "isMakerBettingOutcomeOne", isMakerBettingOutcomeOne } };
         byte[] encoded = this.ethEncodeStructuredData(domain, messageTypes, messageData);
-        string? digest = this.hashEip712Digest(encoded);
-        string? orderSignature = this.signDigest(digest, this.privateKey);
-        Dictionary<string, object> orderItem = new Dictionary<string, object>() {
-            { "marketHash", marketHash },
-            { "maker", maker },
-            { "totalBetSize", totalBetSize },
-            { "percentageOdds", percentageOdds },
-            { "salt", saltHex },
-            { "expiry", expiry },
-            { "baseToken", baseToken },
-            { "isMakerBettingOutcomeOne", isMakerBettingOutcomeOne },
-            { "timeInForce", timeInForce },
-            { "orderSignature", orderSignature },
-        };
-        string? clientOrderId = this.safeString(paramsTimeInForce, "clientOrderId");
+        string digest = this.hashEip712Digest(encoded);
+        string orderSignature = this.signDigest(digest, this.privateKey);
+        Dictionary<string, object> orderItem = new Dictionary<string, object>() { { "marketHash", marketHash }, { "maker", maker }, { "totalBetSize", totalBetSize }, { "percentageOdds", percentageOdds }, { "salt", saltHex }, { "expiry", expiry }, { "baseToken", baseToken }, { "isMakerBettingOutcomeOne", isMakerBettingOutcomeOne }, { "timeInForce", timeInForce }, { "orderSignature", orderSignature } };
+        string clientOrderId = this.safeString(paramsTimeInForce, "clientOrderId");
         if ((clientOrderId != null))
         {
             orderItem["clientOrderId"] = clientOrderId;
@@ -1133,28 +752,25 @@ public partial class sxbet : PredictionExchange
         {
             orderItem["useBetCredits"] = useBetCredits;
         }
-        string? externalUserId = this.safeString(paramsTimeInForce, "externalUserId");
+        string externalUserId = this.safeString(paramsTimeInForce, "externalUserId");
         if ((externalUserId != null))
         {
             orderItem["externalUserId"] = externalUserId;
         }
         bool? waitForOutcome = this.safeBool(paramsTimeInForce, "waitForOutcome", true);
-        Dictionary<string, object> rest = this.omit(paramsTimeInForce, new List<object>() {"salt", "expiry", "clientOrderId", "waitForOutcome", "useBetCredits", "externalUserId"});
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "orders", new List<object>() {orderItem} },
-            { "waitForOutcome", waitForOutcome },
-        };
+        Dictionary<string, object> rest = this.omit(paramsTimeInForce, new List<object>() { "salt", "expiry", "clientOrderId", "waitForOutcome", "useBetCredits", "externalUserId" });
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "orders", new List<object>() { orderItem } }, { "waitForOutcome", waitForOutcome } };
         Dictionary<string, object> response = await this.sxbetPrivatePostOrdersV3(this.extend(request, rest));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> results = this.safeList(data, "orders", new List<object>() {});
         IDictionary<string, object> first = this.safeDict(results, 0, new Dictionary<string, object>() {});
-        string? status = this.safeStringUpper(first, "status");
-        if (status == "FAILED")
+        string status = this.safeStringUpper(first, "status");
+        if ((status == "FAILED"))
         {
-            string? reason = this.safeString(first, "reason", "FAILED");
+            string reason = this.safeString(first, "reason", "FAILED");
             string feedback = ((this.id + " createOrder() rejected: ") + reason);
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), reason, feedback);
-            throw new InvalidOrder (feedback) ;
+            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), reason, feedback);
+            throw new InvalidOrder(feedback);
         }
         // with waitForOutcome the venue reports the matching result inline:
         //     "outcome": { "state": "FULLY_FILLED", "fillAmount": "2000000", "remainingAmount": "0", "matchIds": [...] }
@@ -1164,11 +780,11 @@ public partial class sxbet : PredictionExchange
         string usdcDecimals = "1000000";
         double? filled = null;
         double? remaining = null;
-        string? orderStatus = null;
+        string orderStatus = null;
         if ((matchOutcome != null))
         {
-            string? fillAmountRaw = this.safeString(matchOutcome, "fillAmount");
-            string? remainingRaw = this.safeString(matchOutcome, "remainingAmount");
+            string fillAmountRaw = this.safeString(matchOutcome, "fillAmount");
+            string remainingRaw = this.safeString(matchOutcome, "remainingAmount");
             if ((fillAmountRaw != null))
             {
                 filled = this.parseNumber(Precise.stringDiv(fillAmountRaw, usdcDecimals, 6));
@@ -1177,223 +793,195 @@ public partial class sxbet : PredictionExchange
             {
                 remaining = this.parseNumber(Precise.stringDiv(remainingRaw, usdcDecimals, 6));
             }
-            string? state = this.safeStringUpper(matchOutcome, "state");
-            if ((state == "RESTED") || (state == "PARTIAL_FILL_RESTED"))
+            string state = this.safeStringUpper(matchOutcome, "state");
+            if ((((state == "RESTED")) || ((state == "PARTIAL_FILL_RESTED"))))
             {
                 orderStatus = "open";
-            } else if (state == "FULLY_FILLED")
+            }
+            else if ((state == "FULLY_FILLED"))
             {
                 orderStatus = "closed";
-            } else if (state == "PARTIAL_FILL_DONE")
+            }
+            else if ((state == "PARTIAL_FILL_DONE"))
             {
                 // the unmatched remainder of an IOC was cancelled by the venue
                 orderStatus = "canceled";
-            } else if (state == "CANCELLED")
+            }
+            else if ((state == "CANCELLED"))
             {
                 // the documented field is cancelReason; 'reason' is kept for older responses
-                string? reason = this.safeStringUpper2(matchOutcome, "cancelReason", "reason");
-                orderStatus = ((reason == "EXPIRED")) ? "expired" : "canceled";
+                string reason = this.safeStringUpper2(matchOutcome, "cancelReason", "reason");
+                orderStatus = ((((reason == "EXPIRED"))) ? "expired" : "canceled");
             }
         }
         Int64 now = this.milliseconds();
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", this.safeString2(first, "orderId", "orderHash") },             { "clientOrderId", this.safeString(first, "clientOrderId", clientOrderId) },             { "info", response },             { "timestamp", now },             { "datetime", this.iso8601(now) },             { "status", orderStatus },             { "filled", filled },             { "remaining", remaining },             { "cost", filled },             { "outcome", this.safeString(outcomeObj, "outcome") },             { "outcomeId", outcomeId },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "timeInForce", timeInForce },             { "side", side },             { "price", this.parseNumber(roundedProbability) },             { "amount", amount },             { "fee", null },             { "trades", new List<object>() {} },         }, ((object)outcomeObj)));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() { { "id", this.safeString2(first, "orderId", "orderHash") }, { "clientOrderId", this.safeString(first, "clientOrderId", clientOrderId) }, { "info", response }, { "timestamp", now }, { "datetime", this.iso8601(now) }, { "status", orderStatus }, { "filled", filled }, { "remaining", remaining }, { "cost", filled }, { "outcome", this.safeString(outcomeObj, "outcome") }, { "outcomeId", outcomeId }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString(outcomeObj, "market") }, { "type", type }, { "timeInForce", timeInForce }, { "side", side }, { "price", this.parseNumber(roundedProbability) }, { "amount", amount }, { "fee", null }, { "trades", new List<object>() {} } }, outcomeObj));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetCancelResponse
-     * @description parses the shared v3 cancel response ({cancelled, notCancelled, unconfirmed}) into order structures
-     * @param {object} response the raw DELETE /orders-v3 response
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public virtual List<object> parseSxbetCancelResponse(IDictionary<string, object> response)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetCancelResponse
+    * @description parses the shared v3 cancel response ({cancelled, notCancelled, unconfirmed}) into order structures
+    * @param {object} response the raw DELETE /orders-v3 response
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public virtual List<ccxt.PredictionOrder> parseSxbetCancelResponse(IDictionary<string, object> response)
     {
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>();
         // by-id cancels report 'cancelled'; the /all and /event paths submit asynchronously and
         // report 'cancelledSubmitted' instead - treat both like cancelled
         List<object> cancelled = this.safeList2(data, "cancelled", "cancelledSubmitted", new List<object>() {});
-        int cancelledLength = cancelled.Count;
-        for (int i = 0; i < cancelledLength; i++)
+        Int64 cancelledLength = (cancelled).Count;
+        for (int i = 0; i < ((int)cancelledLength); i++)
         {
-            result.Add(this.safePredictionOrder(new Dictionary<string, object>() {
-                { "id", this.safeString((cancelled != null && i < cancelled.Count ? cancelled[i] : null), "orderId") },
-                { "status", "canceled" },
-                { "info", response },
-            }));
+            result.Add(new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() { { "id", this.safeString(cancelled[i], "orderId") }, { "status", "canceled" }, { "info", response } })));
         }
         List<object> notCancelled = this.safeList(data, "notCancelled", new List<object>() {});
-        int notCancelledLength = notCancelled.Count;
-        for (int i = 0; i < notCancelledLength; i++)
+        Int64 notCancelledLength = (notCancelled).Count;
+        for (int i = 0; i < ((int)notCancelledLength); i++)
         {
             // the venue reports why (e.g. NOT_FOUND) - the order was not cancelled, report it honestly
-            result.Add(this.safePredictionOrder(new Dictionary<string, object>() {
-                { "id", this.safeString((notCancelled != null && i < notCancelled.Count ? notCancelled[i] : null), "orderId") },
-                { "status", null },
-                { "info", response },
-            }));
+            result.Add(new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() { { "id", this.safeString(notCancelled[i], "orderId") }, { "status", null }, { "info", response } })));
         }
         List<object> unconfirmed = this.safeList(data, "unconfirmed", new List<object>() {});
-        int unconfirmedLength = unconfirmed.Count;
-        for (int i = 0; i < unconfirmedLength; i++)
+        Int64 unconfirmedLength = (unconfirmed).Count;
+        for (int i = 0; i < ((int)unconfirmedLength); i++)
         {
-            result.Add(this.safePredictionOrder(new Dictionary<string, object>() {
-                { "id", this.safeString((unconfirmed != null && i < unconfirmed.Count ? unconfirmed[i] : null), "orderId") },
-                { "status", null },
-                { "info", response },
-            }));
+            result.Add(new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() { { "id", this.safeString(unconfirmed[i], "orderId") }, { "status", null }, { "info", response } })));
         }
         return result;
     }
 
     /**
-     * @method
-     * @name sxbet#cancelOrder
-     * @description cancels one resting maker order - v3 cancels are plain api-key-authenticated DELETE requests, no signature involved
-     * @see https://docs.sx.bet/api-reference/delete-orders-v3
-     * @param {string} id the order id
-     * @param {string} [outcome] not used by sxbet.cancelOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#cancelOrder
+    * @description cancels one resting maker order - v3 cancels are plain api-key-authenticated DELETE requests, no signature involved
+    * @see https://docs.sx.bet/api-reference/delete-orders-v3
+    * @param {string} id the order id
+    * @param {string} [outcome] not used by sxbet.cancelOrder
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "orders", new List<object>() {new Dictionary<string, object>() {
-    { "orderId", id },
-}} },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "orders", new List<object>() { new Dictionary<string, object>() { { "orderId", id } } } } };
         Dictionary<string, object> response = await this.sxbetPrivateDeleteOrdersV3(this.extend(request, parameters));
-        List<object> orders = this.parseSxbetCancelResponse(response);
-        IDictionary<string, object> first = this.safeDict(orders, 0);
-        return ccxt.BaseExchange.ToPredictionOrder(first);
+        List<ccxt.PredictionOrder> orders = this.parseSxbetCancelResponse(response);
+        ccxt.PredictionOrder first = (orders != null && 0 < orders.Count ? orders[0] : default(ccxt.PredictionOrder));
+        return first;
     }
 
     /**
-     * @method
-     * @name sxbet#cancelOrders
-     * @description cancels multiple resting maker orders in one request - v3 cancels are plain api-key-authenticated DELETE requests, no signature involved
-     * @see https://docs.sx.bet/api-reference/delete-orders-v3
-     * @param {string[]} ids the order ids to cancel
-     * @param {string} [outcome] not used by sxbet.cancelOrders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#cancelOrders
+    * @description cancels multiple resting maker orders in one request - v3 cancels are plain api-key-authenticated DELETE requests, no signature involved
+    * @see https://docs.sx.bet/api-reference/delete-orders-v3
+    * @param {string[]} ids the order ids to cancel
+    * @param {string} [outcome] not used by sxbet.cancelOrders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.PredictionOrder>> CancelOrders(IList<object> ids, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        int idsLength = ids?.Count ?? 0;
-        if ((idsLength == 0))
+        Int64 idsLength = ((ids)?.Count ?? 0);
+        if ((idsLength == 0L))
         {
-            throw new ArgumentsRequired ((this.id + " cancelOrders() requires a non-empty ids argument")) ;
+            throw new ArgumentsRequired((this.id + " cancelOrders() requires a non-empty ids argument"));
         }
         // the venue caps one cancel request at maxCancelOrders ids (100, see /metadata/obv3) -
         // chunk larger batches instead of letting the whole request 400
         Int64? chunkSize = this.safeInteger(this.options, "cancelOrdersBatchSize", 100);
-        Int64? chunkCount = this.parseToInt(((double?)this.sum(idsLength, (chunkSize - 1)) / chunkSize));
-        List<object> result = new List<object>() {};
-        for (int c = 0; (c < chunkCount); c++)
+        Int64 paddedLength = this.parseToInt(this.sum(idsLength, ((chunkSize ?? 0L) - 1L)));
+        Int64 chunkCount = this.parseToInt((((double)paddedLength) / ((double)(chunkSize ?? 0L))));
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>();
+        for (int c = 0; c < ((int)chunkCount); c++)
         {
-            Int64? chunkIndex = this.parseToInt(c);
+            Int64 chunkIndex = ((Int64)c);
             Int64? chunkWidth = this.parseToInt(chunkSize);
-            Int64? start = (chunkIndex * chunkWidth);
-            Int64? nextChunkIndex = (chunkIndex + 1);
-            Int64? chunkEnd = (nextChunkIndex * chunkWidth);
+            Int64 start = (chunkIndex * (chunkWidth ?? 0L));
+            Int64 nextChunkIndex = (chunkIndex + 1L);
+            Int64 chunkEnd = (nextChunkIndex * (chunkWidth ?? 0L));
             Int64? end = chunkEnd;
             if ((chunkEnd > idsLength))
             {
                 end = this.parseToInt(idsLength);
             }
-            List<object> orderItems = new List<object>() {};
-            List<object> chunkIds = ((List<object>)this.arraySlice(ids, start, end));
-            int chunkIdsLength = (chunkIds?.Count ?? 0);
-            for (int i = 0; i < chunkIdsLength; i++)
+            List<object> orderItems = new List<object>();
+            List<object> chunkIds = this.arraySlice(ids, start, end);
+            Int64 chunkIdsLength = ((chunkIds)?.Count ?? 0);
+            for (int i = 0; i < ((int)chunkIdsLength); i++)
             {
-                orderItems.Add(new Dictionary<string, object>() {
-                    { "orderId", (chunkIds != null && i < chunkIds.Count ? chunkIds[i] : null) },
-                });
+                orderItems.Add(new Dictionary<string, object>() { { "orderId", chunkIds[i] } });
             }
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "orders", orderItems },
-            };
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "orders", orderItems } };
             Dictionary<string, object> response = await this.sxbetPrivateDeleteOrdersV3(this.extend(request, parameters));
             result = this.arrayConcat(result, this.parseSxbetCancelResponse(response));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(result);
+        return result;
     }
 
     /**
-     * @method
-     * @name sxbet#cancelAllOrders
-     * @description cancels every resting maker order of the account, or every order of one fixture via params.eventId - v3 cancels are plain api-key-authenticated DELETE requests, no signature involved
-     * @see https://docs.sx.bet/api-reference/delete-orders-v3-all
-     * @see https://docs.sx.bet/api-reference/delete-orders-v3-event
-     * @param {string} [outcome] not used by sxbet.cancelAllOrders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.eventId] cancels every order across every market of this fixture instead of the account-wide path (params.sportXeventId is accepted too)
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#cancelAllOrders
+    * @description cancels every resting maker order of the account, or every order of one fixture via params.eventId - v3 cancels are plain api-key-authenticated DELETE requests, no signature involved
+    * @see https://docs.sx.bet/api-reference/delete-orders-v3-all
+    * @see https://docs.sx.bet/api-reference/delete-orders-v3-event
+    * @param {string} [outcome] not used by sxbet.cancelAllOrders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.eventId] cancels every order across every market of this fixture instead of the account-wide path (params.sportXeventId is accepted too)
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async virtual Task<List<ccxt.PredictionOrder>> CancelAllOrders(string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        string? eventId = this.safeString2(parameters, "eventId", "sportXeventId");
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"eventId", "sportXeventId"});
-        bool isEventScoped = ((eventId != null));
-        Dictionary<string, object> response = null;
-        if (isEventScoped)
+        string eventId = this.safeString2(parameters, "eventId", "sportXeventId");
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "eventId", "sportXeventId" });
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>();
+        // Both routes paginate their async submissions. Allow the initial request plus 50 more.
+        for (int guard = 0; guard < 51; guard++)
         {
-            // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
-            // body-less DELETE params
-            Dictionary<string, object> request = new Dictionary<string, object>() {
-                { "eventId", eventId },
-            };
-            response = await this.sxbetPrivateDeleteOrdersV3Event(this.extend(request, rest));
-        } else
-        {
-            response = await this.sxbetPrivateDeleteOrdersV3All(rest);
-        }
-        List<object> result = new List<object>() {};
-        result = this.arrayConcat(result, this.parseSxbetCancelResponse(response));
-        // both paths paginate their async submission - keep going on the SAME route while more remain
-        bool? hasMore = this.safeBool(this.safeDict(response, "data", new Dictionary<string, object>() {}), "hasMore", false);
-        for (int guard = 0; guard < 50; guard++)
-        {
-            if (hasMore != true)
+            Dictionary<string, object> response = await this.cancelSxbetOrdersPage(eventId, rest);
+            result = this.arrayConcat(result, this.parseSxbetCancelResponse(response));
+            bool? hasMore = this.safeBool(this.safeDict(response, "data", new Dictionary<string, object>() {}), "hasMore", false);
+            if (!((hasMore == true)))
             {
                 break;
             }
-            Dictionary<string, object> nextResponse = null;
-            if (isEventScoped)
-            {
-                Dictionary<string, object> nextRequest = new Dictionary<string, object>() {
-                    { "eventId", eventId },
-                };
-                nextResponse = await this.sxbetPrivateDeleteOrdersV3Event(this.extend(nextRequest, rest));
-            } else
-            {
-                nextResponse = await this.sxbetPrivateDeleteOrdersV3All(rest);
-            }
-            result = this.arrayConcat(result, this.parseSxbetCancelResponse(nextResponse));
-            hasMore = this.safeBool(this.safeDict(nextResponse, "data", new Dictionary<string, object>() {}), "hasMore", false);
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(result);
+        return result;
+    }
+
+    public async virtual Task<Dictionary<string, object>> cancelSxbetOrdersPage(string eventId, IDictionary<string, object> rest)
+    {
+        if ((eventId != null))
+        {
+            // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
+            // body-less DELETE params
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "eventId", eventId } };
+            Dictionary<string, object> scoped = await this.sxbetPrivateDeleteOrdersV3Event(this.extend(request, rest));
+            return scoped;
+        }
+        Dictionary<string, object> all = await this.sxbetPrivateDeleteOrdersV3All(rest);
+        return all;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parsePredictionOrder
-     * @description parses one raw GET /orders row into a unified prediction order. every sx.bet maker order is a 'buy' of the outcome it bets on (isMakerBettingOutcomeOne selects the side), priced at the maker's own implied probability
-     * @param {object} order the raw sx.bet order object
-     * @param {object} [market] the outcome object the order belongs to (resolved from the cache by outcomeId when omitted)
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
-    public override Dictionary<string, object> parsePredictionOrder(object order, object market = null)
+    * @ignore
+    * @method
+    * @name sxbet#parsePredictionOrder
+    * @description parses one raw GET /orders row into a unified prediction order. every sx.bet maker order is a 'buy' of the outcome it bets on (isMakerBettingOutcomeOne selects the side), priced at the maker's own implied probability
+    * @param {object} order the raw sx.bet order object
+    * @param {object} [market] the outcome object the order belongs to (resolved from the cache by outcomeId when omitted)
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
+    public override Dictionary<string, object> parsePredictionOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1413,108 +1001,83 @@ public partial class sxbet : PredictionExchange
         //         "updatedAt": "2026-07-31T18:45:42.838Z"
         //     }
         //
-        string? orderId = this.safeString2(order, "id", "orderId");
+        string orderId = this.safeString2(order, "id", "orderId");
         string marketHash = this.safeString(order, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(order, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (!((isBettingOutcomeOne == true)))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId, market);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
-        string? percentageOdds = this.safeString(order, "percentageOdds");
-        double? price = ((percentageOdds != null)) ? this.parseNumber(Precise.stringDiv(percentageOdds, oneDenom)) : null;
-        string? totalBetSize = this.safeString(order, "totalBetSize", "0");
-        string? remainingSize = this.safeString(order, "remainingSize", totalBetSize);
-        string? filledRaw = Precise.stringSub(totalBetSize, remainingSize);
+        string percentageOdds = this.safeString(order, "percentageOdds");
+        double? price = ((((percentageOdds != null))) ? this.parseNumber(Precise.stringDiv(percentageOdds, oneDenom)) : null);
+        string totalBetSize = this.safeString(order, "totalBetSize", "0");
+        string remainingSize = this.safeString(order, "remainingSize", totalBetSize);
+        string filledRaw = Precise.stringSub(totalBetSize, remainingSize);
         double? amount = this.parseNumber(Precise.stringDiv(totalBetSize, usdcDecimals, 6));
         double? filled = this.parseNumber(Precise.stringDiv(filledRaw, usdcDecimals, 6));
         double? remaining = this.parseNumber(Precise.stringDiv(remainingSize, usdcDecimals, 6));
-        string? orderStatus = this.safeStringUpper(order, "status");
-        string? inactiveReason = this.safeStringUpper(order, "inactiveReason");
+        string orderStatus = this.safeStringUpper(order, "status");
+        string inactiveReason = this.safeStringUpper(order, "inactiveReason");
         string status = "open";
-        if (orderStatus == "INACTIVE")
+        if ((orderStatus == "INACTIVE"))
         {
             // documented inactiveReason enum: FILLED, USER_REQUESTED, EXPIRED, NO_LIQUIDITY,
             // INSUFFICIENT_BALANCE, EVENT_LIFECYCLE, MARKET_HALTED, HEARTBEAT_TIMEOUT, SYSTEM
-            if (inactiveReason == "FILLED")
+            if ((inactiveReason == "FILLED"))
             {
                 status = "closed";
-            } else if (inactiveReason == "EXPIRED")
+            }
+            else if ((inactiveReason == "EXPIRED"))
             {
                 status = "expired";
-            } else
+            }
+            else
             {
                 status = "canceled";
             }
         }
         Int64? timestamp = this.parse8601(this.safeString(order, "createdAt"));
-        return this.safePredictionOrder(new Dictionary<string, object>() {
-            { "id", orderId },
-            { "clientOrderId", this.safeString(order, "clientOrderId") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "lastTradeTimestamp", this.parse8601(this.safeString(order, "updatedAt")) },
-            { "status", status },
-            { "type", "limit" },
-            { "timeInForce", null },
-            { "side", "buy" },
-            { "price", price },
-            { "average", null },
-            { "amount", amount },
-            { "filled", filled },
-            { "remaining", remaining },
-            { "cost", null },
-            { "fee", null },
-            { "reduceOnly", null },
-            { "postOnly", null },
-            { "trades", new List<object>() {} },
-            { "outcome", this.safeString(outcomeObj, "outcome") },
-            { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString(outcomeObj, "market") },
-            { "info", order },
-        }, outcomeObj);
+        return this.safePredictionOrder(new Dictionary<string, object>() { { "id", orderId }, { "clientOrderId", this.safeString(order, "clientOrderId") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", this.parse8601(this.safeString(order, "updatedAt")) }, { "status", status }, { "type", "limit" }, { "timeInForce", null }, { "side", "buy" }, { "price", price }, { "average", null }, { "amount", amount }, { "filled", filled }, { "remaining", remaining }, { "cost", null }, { "fee", null }, { "reduceOnly", null }, { "postOnly", null }, { "trades", new List<object>() {} }, { "outcome", this.safeString(outcomeObj, "outcome") }, { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString(outcomeObj, "market") }, { "info", order } }, outcomeObj);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#clampSxbetPerPage
-     * @description clamps a user limit to the venue's hard perPage ceiling - every v3 listing route rejects perPage above 100, and deeper history is reachable through the nextKey cursor instead
-     * @param {int} limit the user-requested limit
-     * @returns {int} the limit clamped to at most 100
-     */
-    public virtual object clampSxbetPerPage(object limit)
+    * @ignore
+    * @method
+    * @name sxbet#clampSxbetPerPage
+    * @description clamps a user limit to the venue's hard perPage ceiling - every v3 listing route rejects perPage above 100, and deeper history is reachable through the nextKey cursor instead
+    * @param {int} limit the user-requested limit
+    * @returns {int} the limit clamped to at most 100
+    */
+    public virtual Int64? clampSxbetPerPage(Int64? limit)
     {
         if ((limit == null))
         {
-            return limit;
+            return null;
         }
         Int64? requested = this.parseToInt(limit);
-        if ((requested >= 100))
+        if ((requested >= 100L))
         {
-            return 100;
+            return 100L;
         }
         return limit;
     }
 
     /**
-     * @method
-     * @name sxbet#fetchOpenOrders
-     * @description fetches the account's resting maker orders via the api-key-authenticated GET /orders-v3 (the route is hardcoded to ACTIVE orders and scoped to the key's account)
-     * @see https://docs.sx.bet/api-reference/get-orders-v3
-     * @param {string} [outcome] unified outcome or outcomeId — narrows to that outcome's market
-     * @param {int} [since] applied client-side (the route has no date filter; rows carry createdAt)
-     * @param {int} [limit] the maximum number of orders to return (server-side perPage, max 100, default 50)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, sortBy, sortAsc, nextKey)
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#fetchOpenOrders
+    * @description fetches the account's resting maker orders via the api-key-authenticated GET /orders-v3 (the route is hardcoded to ACTIVE orders and scoped to the key's account)
+    * @see https://docs.sx.bet/api-reference/get-orders-v3
+    * @param {string} [outcome] unified outcome or outcomeId — narrows to that outcome's market
+    * @param {int} [since] applied client-side (the route has no date filter; rows carry createdAt)
+    * @param {int} [limit] the maximum number of orders to return (server-side perPage, max 100, default 50)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, sortBy, sortAsc, nextKey)
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1533,20 +1096,20 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> response = await this.sxbetPrivateGetOrdersV3(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rawOrders = this.safeList(data, "orders", new List<object>() {});
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(rawOrders, outcomeObj, since, limit));
+        return this.parsePredictionOrders(rawOrders, outcomeObj, since, limit);
     }
 
     /**
-     * @method
-     * @name sxbet#fetchOrders
-     * @description fetches the account's maker orders. sx.bet's GET /orders-v3 listing is hardcoded to ACTIVE orders — filled/cancelled/expired orders leave the listing permanently (their history is only reconstructable from fills), so this returns the same set that fetchOpenOrders returns
-     * @see https://docs.sx.bet/api-reference/get-orders-v3
-     * @param {string} [outcome] unified outcome or outcomeId — narrows to that outcome's market
-     * @param {int} [since] applied client-side (the route has no date filter; rows carry createdAt)
-     * @param {int} [limit] the maximum number of orders to return (server-side perPage, max 100, default 50)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, sortBy, sortAsc, nextKey)
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#fetchOrders
+    * @description fetches the account's maker orders. sx.bet's GET /orders-v3 listing is hardcoded to ACTIVE orders — filled/cancelled/expired orders leave the listing permanently (their history is only reconstructable from fills), so this returns the same set that fetchOpenOrders returns
+    * @see https://docs.sx.bet/api-reference/get-orders-v3
+    * @param {string} [outcome] unified outcome or outcomeId — narrows to that outcome's market
+    * @param {int} [since] applied client-side (the route has no date filter; rows carry createdAt)
+    * @param {int} [limit] the maximum number of orders to return (server-side perPage, max 100, default 50)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, sortBy, sortAsc, nextKey)
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1554,22 +1117,22 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @method
-     * @name sxbet#fetchOrder
-     * @description fetches a single maker order by its order hash - unlike the listing, GET /orders-v3/{orderId} also serves filled, cancelled and expired orders while they still exist. a missing or foreign id 404s with 'Order not found', surfaced through handleErrors's OrderNotFound mapping
-     * @see https://docs.sx.bet/api-reference/get-order-v3
-     * @param {string} id the order hash
-     * @param {string} [outcome] unified outcome or outcomeId (labelling hint only, the request needs just the id)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#fetchOrder
+    * @description fetches a single maker order by its order hash - unlike the listing, GET /orders-v3/{orderId} also serves filled, cancelled and expired orders while they still exist. a missing or foreign id 404s with 'Order not found', surfaced through handleErrors's OrderNotFound mapping
+    * @see https://docs.sx.bet/api-reference/get-order-v3
+    * @param {string} id the order hash
+    * @param {string} [outcome] unified outcome or outcomeId (labelling hint only, the request needs just the id)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async virtual Task<ccxt.PredictionOrder> FetchOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         if ((id == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchOrder() requires an id argument")) ;
+            throw new ArgumentsRequired((this.id + " fetchOrder() requires an id argument"));
         }
         IDictionary<string, object> outcomeObj = null;
         if ((outcome != null))
@@ -1577,38 +1140,34 @@ public partial class sxbet : PredictionExchange
             await this.loadOutcome(outcome);
             outcomeObj = this.outcome(outcome);
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "orderId", id },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "orderId", id } };
         Dictionary<string, object> response = await this.sxbetPrivateGetOrdersV3OrderId(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         IDictionary<string, object> row = this.safeDict(data, "order", data);
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(row, outcomeObj));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(row, outcomeObj));
     }
 
     /**
-     * @method
-     * @name sxbet#fetchTrades
-     * @description fetches the public trade tape of one outcome's market — every bettor's settled and in-flight bets on that market. the venue requires the trades listing to be scoped, so the outcome argument is mandatory
-     * @see https://docs.sx.bet/api-reference/get-trades-v3-public
-     * @param {string} outcome unified outcome or outcomeId
-     * @param {int} [since] timestamp in ms of the earliest trade to return — applied client-side over the newest page (the public tape serves newest-first and has no date filter; older pages are reachable through params.nextKey)
-     * @param {int} [limit] the maximum number of trades to return (server-side perPage, max 100, default 50)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, nextKey)
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
+    * @method
+    * @name sxbet#fetchTrades
+    * @description fetches the public trade tape of one outcome's market — every bettor's settled and in-flight bets on that market. the venue requires the trades listing to be scoped, so the outcome argument is mandatory
+    * @see https://docs.sx.bet/api-reference/get-trades-v3-public
+    * @param {string} outcome unified outcome or outcomeId
+    * @param {int} [since] timestamp in ms of the earliest trade to return — applied client-side over the newest page (the public tape serves newest-first and has no date filter; older pages are reachable through params.nextKey)
+    * @param {int} [limit] the maximum number of trades to return (server-side perPage, max 100, default 50)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, nextKey)
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
     public async override Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcome == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchTrades() requires an outcome argument - the venue requires the trades listing to be scoped")) ;
+            throw new ArgumentsRequired((this.id + " fetchTrades() requires an outcome argument - the venue requires the trades listing to be scoped"));
         }
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "marketHash", this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash") },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "marketHash", this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash") } };
         if ((limit != null))
         {
             request["perPage"] = this.clampSxbetPerPage(limit);
@@ -1616,29 +1175,29 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> response = await this.sxbetPublicGetTradesV3Public(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rawTrades = this.safeList(data, "trades", new List<object>() {});
-        List<object> trades = new List<object>() {};
-        int rawTradesLength = rawTrades.Count;
-        for (int i = 0; i < rawTradesLength; i++)
+        List<ccxt.PredictionTrade> trades = new List<ccxt.PredictionTrade>();
+        Int64 rawTradesLength = (rawTrades).Count;
+        for (int i = 0; i < ((int)rawTradesLength); i++)
         {
-            trades.Add(this.parseSxbetV3PublicTrade((rawTrades != null && i < rawTrades.Count ? rawTrades[i] : null)));
+            trades.Add(new ccxt.PredictionTrade(this.parseSxbetV3PublicTrade(((IDictionary<string, object>)rawTrades[i]))));
         }
         // the venue serves the tape newest-first - the unified contract is ascending by timestamp
         trades = this.sortBy(trades, "timestamp");
-        string? sym = this.safeString(outcomeObj, "outcome");
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true));
+        string sym = this.safeString(outcomeObj, "outcome");
+        return this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true);
     }
 
     /**
-     * @method
-     * @name sxbet#fetchMyTrades
-     * @description fetches the account's fills (matched legs of its own orders, both taker and maker side) via the api-key-authenticated GET /fills-v3
-     * @see https://docs.sx.bet/api-reference/get-fills-v3
-     * @param {string} [outcome] unified outcome or outcomeId — narrows to that outcome's market and drops the opposite side's legs
-     * @param {int} [since] timestamp in ms of the earliest fill to fetch (server-side startDate)
-     * @param {int} [limit] the maximum number of fills to return (server-side perPage, max 100, default 50)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. tradeId, orderId, endDate, sortAsc, nextKey)
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
+    * @method
+    * @name sxbet#fetchMyTrades
+    * @description fetches the account's fills (matched legs of its own orders, both taker and maker side) via the api-key-authenticated GET /fills-v3
+    * @see https://docs.sx.bet/api-reference/get-fills-v3
+    * @param {string} [outcome] unified outcome or outcomeId — narrows to that outcome's market and drops the opposite side's legs
+    * @param {int} [since] timestamp in ms of the earliest fill to fetch (server-side startDate)
+    * @param {int} [limit] the maximum number of fills to return (server-side perPage, max 100, default 50)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. tradeId, orderId, endDate, sortAsc, nextKey)
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
     public async override Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -1654,7 +1213,7 @@ public partial class sxbet : PredictionExchange
         {
             request["startDate"] = this.iso8601(since);
         }
-        if (((limit != null)) && ((outcome == null)))
+        if ((((limit != null)) && ((outcome == null))))
         {
             // with an outcome filter the rows are narrowed client-side - a server-side page
             // size would truncate the page before the filter and under-fill the result
@@ -1663,27 +1222,27 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> response = await this.sxbetPrivateGetFillsV3(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rawFills = this.safeList(data, "fills", new List<object>() {});
-        List<object> trades = new List<object>() {};
-        int rawFillsLength = rawFills.Count;
-        for (int i = 0; i < rawFillsLength; i++)
+        List<ccxt.PredictionTrade> trades = new List<ccxt.PredictionTrade>();
+        Int64 rawFillsLength = (rawFills).Count;
+        for (int i = 0; i < ((int)rawFillsLength); i++)
         {
-            trades.Add(this.parseSxbetV3Fill((rawFills != null && i < rawFills.Count ? rawFills[i] : null)));
+            trades.Add(new ccxt.PredictionTrade(this.parseSxbetV3Fill(((IDictionary<string, object>)rawFills[i]))));
         }
         trades = this.sortBy(trades, "timestamp");
-        string? sym = ((outcomeObj != null)) ? this.safeString(outcomeObj, "outcome") : null;
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true));
+        string sym = ((((outcomeObj != null))) ? this.safeString(outcomeObj, "outcome") : null);
+        return this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetV3Fill
-     * @description parses one GET /fills-v3 row into a unified trade - each fill is one maker/taker match of the wallet's own order
-     * @param {object} fill the raw fill row
-     * @param {object} [market] the outcome object labelling hint
-     * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
-    public virtual object parseSxbetV3Fill(object fill, IDictionary<string, object>? market = null)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetV3Fill
+    * @description parses one GET /fills-v3 row into a unified trade - each fill is one maker/taker match of the wallet's own order
+    * @param {object} fill the raw fill row
+    * @param {object} [market] the outcome object labelling hint
+    * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
+    public virtual Dictionary<string, object> parseSxbetV3Fill(IDictionary<string, object> fill, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1701,63 +1260,44 @@ public partial class sxbet : PredictionExchange
         //
         string marketHash = this.safeString(fill, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(fill, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (!((isBettingOutcomeOne == true)))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId, market);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
-        string? fillOdds = this.safeString(fill, "fillOdds");
-        double? price = ((fillOdds != null)) ? this.parseNumber(Precise.stringDiv(fillOdds, oneDenom)) : null;
-        string? fillAmount = this.safeString(fill, "fillAmount", "0");
+        string fillOdds = this.safeString(fill, "fillOdds");
+        double? price = ((((fillOdds != null))) ? this.parseNumber(Precise.stringDiv(fillOdds, oneDenom)) : null);
+        string fillAmount = this.safeString(fill, "fillAmount", "0");
         double? amount = this.parseNumber(Precise.stringDiv(fillAmount, usdcDecimals, 6));
         Int64? timestamp = this.parse8601(this.safeString(fill, "createdAt"));
         // isMaker: true when the account's order was the resting one - absent on older rows
         bool? isMaker = this.safeBool(fill, "isMaker");
-        string? takerOrMaker = null;
+        string takerOrMaker = null;
         if ((isMaker != null))
         {
-            takerOrMaker = isMaker == true ? "maker" : "taker";
+            takerOrMaker = ((((isMaker == true))) ? "maker" : "taker");
         }
-        return this.safePredictionTrade(new Dictionary<string, object>() {
-            { "id", this.safeString(fill, "id") },
-            { "info", fill },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "outcome", this.safeString(outcomeObj, "outcome") },
-            { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString(outcomeObj, "market") },
-            { "order", this.safeString(fill, "orderId") },
-            { "type", null },
-            { "side", "buy" },
-            { "takerOrMaker", takerOrMaker },
-            { "price", price },
-            { "amount", amount },
-            { "cost", amount },
-            { "fee", null },
-        }, market);
+        return this.safePredictionTrade(new Dictionary<string, object>() { { "id", this.safeString(fill, "id") }, { "info", fill }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "outcome", this.safeString(outcomeObj, "outcome") }, { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString(outcomeObj, "market") }, { "order", this.safeString(fill, "orderId") }, { "type", null }, { "side", "buy" }, { "takerOrMaker", takerOrMaker }, { "price", price }, { "amount", amount }, { "cost", amount }, { "fee", null } }, market);
     }
 
     /**
-     * @method
-     * @name sxbet#fetchBalance
-     * @description fetches the account's order-spendable proxy balance from GET /user/balance-v3 - v3 trading capital sits inside the obv3 proxy wallet (funded via approve()), and GTC posting is checked against availableAmount. free is the spendable availableAmount, used the escrowedAmount locked behind open bets
-     * @see https://docs.sx.bet/api-reference/get-user-balance-v3
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
-     */
+    * @method
+    * @name sxbet#fetchBalance
+    * @description fetches the account's order-spendable proxy balance from GET /user/balance-v3 - v3 trading capital sits inside the obv3 proxy wallet (funded via approve()), and GTC posting is checked against availableAmount. free is the spendable availableAmount, used the escrowedAmount locked behind open bets
+    * @see https://docs.sx.bet/api-reference/get-user-balance-v3
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
+    */
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> obv3 = await this.loadSxObv3Metadata();
         IDictionary<string, object> activeAsset = this.safeDict(obv3, "activeAsset", new Dictionary<string, object>() {});
-        string? usdcAddress = this.safeStringLower(activeAsset, "baseToken", "");
+        string usdcAddress = this.safeStringLower(activeAsset, "baseToken", "");
         Dictionary<string, object> response = await this.sxbetPrivateGetUserBalanceV3(parameters);
         //
         //     { "status": "success", "data": { "balances": [ {
@@ -1768,96 +1308,88 @@ public partial class sxbet : PredictionExchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> balances = this.safeList(data, "balances", new List<object>() {});
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", response },
-        };
+        Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         string usdcDecimals = "1000000";
-        int balancesLength = balances.Count;
-        for (int i = 0; i < balancesLength; i++)
+        Int64 balancesLength = (balances).Count;
+        for (int i = 0; i < ((int)balancesLength); i++)
         {
             IDictionary<string, object> row = this.safeDict(balances, i);
-            string? tokenAddress = this.safeStringLower(row, "tokenAddress", "");
+            string tokenAddress = this.safeStringLower(row, "tokenAddress", "");
             // every sxbet market is denominated in the active base token, surfaced under 'USDC';
             // rows of any other token keep their contract address for the code
-            string? code = this.safeString(row, "tokenAddress", "");
+            string code = this.safeString(row, "tokenAddress", "");
             if ((tokenAddress == usdcAddress))
             {
                 code = "USDC";
             }
-            string? free = Precise.stringDiv(this.safeString(row, "availableAmount", "0"), usdcDecimals, 6);
-            string? used = Precise.stringDiv(this.safeString(row, "escrowedAmount", "0"), usdcDecimals, 6);
-            result[(string)code] = new Dictionary<string, object>() {
-                { "free", this.parseNumber(free) },
-                { "used", this.parseNumber(used) },
-                { "total", this.parseNumber(Precise.stringAdd(free, used)) },
-            };
+            string free = Precise.stringDiv(this.safeString(row, "availableAmount", "0"), usdcDecimals, 6);
+            string used = Precise.stringDiv(this.safeString(row, "escrowedAmount", "0"), usdcDecimals, 6);
+            result[code] = new Dictionary<string, object>() { { "free", this.parseNumber(free) }, { "used", this.parseNumber(used) }, { "total", this.parseNumber(Precise.stringAdd(free, used)) } };
         }
         return ccxt.BaseExchange.ToBalances(this.safeBalance(result));
     }
 
     /**
-     * @method
-     * @name sxbet#fetchPositions
-     * @description fetches the account's open positions from the venue's per-market aggregates (GET /positions-v3, MATCHED and LOCKED bets by default; override with params.status - the enum is MATCHED, LOCKED, SETTLED, FAILED, and pnl is populated only when the filter is exclusively SETTLED). contracts is the total stake at risk, entryPrice the blended implied probability of the market's best-case outcome
-     * @see https://docs.sx.bet/api-reference/get-positions-v3
-     * @param {string[]} [outcomes] filter by unified outcomes or outcomeIds
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
-     */
+    * @method
+    * @name sxbet#fetchPositions
+    * @description fetches the account's open positions from the venue's per-market aggregates (GET /positions-v3, MATCHED and LOCKED bets by default; override with params.status - the enum is MATCHED, LOCKED, SETTLED, FAILED, and pnl is populated only when the filter is exclusively SETTLED). contracts is the total stake at risk, entryPrice the blended implied probability of the market's best-case outcome
+    * @see https://docs.sx.bet/api-reference/get-positions-v3
+    * @param {string[]} [outcomes] filter by unified outcomes or outcomeIds
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
+    */
     public async override Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         // copy to a plain list so the transpilers and the strict null checks see one shape
-        IList<object> outcomesList = ((outcomes == null)) ? new List<object>() {} : outcomes;
-        int outcomesLength = (outcomesList?.Count ?? 0);
+        IList<object> outcomesList = ((((outcomes == null))) ? new List<object>() {} : outcomes);
+        Int64 outcomesLength = ((outcomesList)?.Count ?? 0);
         Dictionary<string, object> wantedMarkets = new Dictionary<string, object>() {};
-        if (outcomesLength > 0)
+        if ((outcomesLength > 0L))
         {
             await this.loadOutcomes(outcomesList);
-            for (int i = 0; i < outcomesLength; i++)
+            for (int i = 0; i < ((int)outcomesLength); i++)
             {
-                IDictionary<string, object> outcomeObj = this.outcome((outcomesList != null && i < outcomesList.Count ? outcomesList[i] : null));
-                string? hash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
-                wantedMarkets[(string)hash] = true;
+                IDictionary<string, object> outcomeObj = this.outcome(outcomesList[i]);
+                string hash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
+                wantedMarkets[hash] = true;
             }
         }
         // open exposure lives in MATCHED and LOCKED bets - the venue requires an explicit status
         // list drawn from MATCHED, LOCKED, SETTLED, FAILED
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", this.safeString(parameters, "status", "MATCHED,LOCKED") },
-        };
-        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"status"});
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", this.safeString(parameters, "status", "MATCHED,LOCKED") } };
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "status" });
         Dictionary<string, object> response = await this.sxbetPrivateGetPositionsV3(this.extend(request, rest));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rawPositions = this.safeList(data, "positions", new List<object>() {});
-        List<object> result = new List<object>() {};
-        int rawPositionsLength = rawPositions.Count;
-        for (int i = 0; i < rawPositionsLength; i++)
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>();
+        Int64 rawPositionsLength = (rawPositions).Count;
+        for (int i = 0; i < ((int)rawPositionsLength); i++)
         {
-            object raw = (rawPositions != null && i < rawPositions.Count ? rawPositions[i] : null);
-            string? marketHash = this.safeString(raw, "marketHash", "");
-            if (outcomesLength > 0)
+            IDictionary<string, object> raw = ((IDictionary<string, object>)rawPositions[i]);
+            string marketHash = this.safeString(raw, "marketHash", "");
+            if ((outcomesLength > 0L))
             {
                 if ((this.safeBool(wantedMarkets, marketHash) == null))
                 {
                     continue;
                 }
             }
-            result.Add(this.parseSxbetV3Position(raw));
+            result.Add(new ccxt.PredictionPosition(this.parseSxbetV3Position(raw)));
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetV3Position
-     * @description parses one GET /positions-v3 row (per-market aggregate) into a unified position on the market's best-case outcome
-     * @param {object} raw the raw position row
-     * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
-     */
-    public virtual object parseSxbetV3Position(object raw)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetV3Position
+    * @description parses one GET /positions-v3 row (per-market aggregate) into a unified position on the market's best-case outcome
+    * @param {object} raw the raw position row
+    * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
+    */
+    public virtual Dictionary<string, object> parseSxbetV3Position(IDictionary<string, object> raw)
     {
         //
         //     {
@@ -1871,66 +1403,56 @@ public partial class sxbet : PredictionExchange
         //
         string marketHash = this.safeString(raw, "marketHash", "");
         bool? isOutcomeOneMaxWin = this.safeBool(raw, "isOutcomeOneMaxWin", true);
-        string? outcomeId = null;
-        if ((isOutcomeOneMaxWin == true))
+        string outcomeSuffix = "";
+        if (!((isOutcomeOneMaxWin == true)))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
         IDictionary<string, object> odds = this.safeDict(raw, "odds", new Dictionary<string, object>() {});
-        string? ownOdds = null;
+        string ownOdds = null;
         if ((isOutcomeOneMaxWin == true))
         {
             ownOdds = this.safeString(odds, "outcomeOne");
-        } else
+        }
+        else
         {
             ownOdds = this.safeString(odds, "outcomeTwo");
         }
-        double? entryPrice = ((ownOdds != null)) ? this.parseNumber(Precise.stringDiv(ownOdds, oneDenom)) : null;
-        string? totalStake = this.safeString(raw, "totalStake", "0");
-        string? pnl = this.safeString(raw, "pnl");
+        double? entryPrice = ((((ownOdds != null))) ? this.parseNumber(Precise.stringDiv(ownOdds, oneDenom)) : null);
+        string totalStake = this.safeString(raw, "totalStake", "0");
+        string pnl = this.safeString(raw, "pnl");
         Int64? timestamp = this.parse8601(this.safeString(raw, "betTime"));
-        return this.safePredictionPosition(new Dictionary<string, object>() {
-            { "outcome", this.safeString(outcomeObj, "outcome") },
-            { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString(outcomeObj, "market") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "lastUpdateTimestamp", this.parse8601(this.safeString(raw, "updatedAt")) },
-            { "contracts", this.parseNumber(Precise.stringDiv(totalStake, usdcDecimals, 6)) },
-            { "entryPrice", entryPrice },
-            { "markPrice", null },
-            { "unrealizedPnl", null },
-            { "realizedPnl", ((pnl != null)) ? this.parseNumber(Precise.stringDiv(pnl, usdcDecimals, 6)) : null },
-            { "side", "long" },
-            { "info", raw },
-        });
+        string outcome = this.safeString(outcomeObj, "outcome");
+        string resolvedOutcomeId = this.safeString(outcomeObj, "outcomeId", outcomeId);
+        string label = this.safeString(outcomeObj, "label");
+        string market = this.safeString(outcomeObj, "market");
+        string datetime = this.iso8601(timestamp);
+        Int64? lastUpdateTimestamp = this.parse8601(this.safeString(raw, "updatedAt"));
+        double? contracts = this.parseNumber(Precise.stringDiv(totalStake, usdcDecimals, 6));
+        double? realizedPnl = ((((pnl != null))) ? this.parseNumber(Precise.stringDiv(pnl, usdcDecimals, 6)) : null);
+        return this.safePredictionPosition(new Dictionary<string, object>() { { "outcome", outcome }, { "outcomeId", resolvedOutcomeId }, { "label", label }, { "market", market }, { "timestamp", timestamp }, { "datetime", datetime }, { "lastUpdateTimestamp", lastUpdateTimestamp }, { "contracts", contracts }, { "entryPrice", entryPrice }, { "markPrice", null }, { "unrealizedPnl", null }, { "realizedPnl", realizedPnl }, { "side", "long" }, { "info", raw } });
     }
 
     /**
-     * @method
-     * @name sxbet#fetchSettlements
-     * @description fetches the account's settled bets — each settled GET /trades-v3 row becomes one settlement with the resolved winner, the payout (stake / odds when won, the stake back when the market voided, zero when lost) and the realized pnl
-     * @see https://docs.sx.bet/api-reference/get-trades-v3
-     * @param {string} [outcome] filter to a single unified outcome or outcomeId
-     * @param {int} [since] timestamp in ms of the earliest settlement to fetch (server-side startDate on the bet time)
-     * @param {int} [limit] the maximum number of settlements to fetch (server-side perPage, max 100, default 50)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, endDate, sortAsc, nextKey)
-     * @returns {object[]} a list of prediction settlement structures
-     */
+    * @method
+    * @name sxbet#fetchSettlements
+    * @description fetches the account's settled bets — each settled GET /trades-v3 row becomes one settlement with the resolved winner, the payout (stake / odds when won, the stake back when the market voided, zero when lost) and the realized pnl
+    * @see https://docs.sx.bet/api-reference/get-trades-v3
+    * @param {string} [outcome] filter to a single unified outcome or outcomeId
+    * @param {int} [since] timestamp in ms of the earliest settlement to fetch (server-side startDate on the bet time)
+    * @param {int} [limit] the maximum number of settlements to fetch (server-side perPage, max 100, default 50)
+    * @param {object} [params] extra parameters specific to the exchange API endpoint (e.g. eventId, endDate, sortAsc, nextKey)
+    * @returns {object[]} a list of prediction settlement structures
+    */
     public async override Task<List<ccxt.PredictionSettlement>> FetchSettlements(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "status", "SETTLED" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "status", "SETTLED" } };
         IDictionary<string, object> outcomeObj = null;
         if ((outcome != null))
         {
@@ -1938,12 +1460,12 @@ public partial class sxbet : PredictionExchange
             outcomeObj = this.outcome(outcome);
             request["marketHash"] = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
         }
-        string? wantedOutcomeId = this.safeString(outcomeObj, "outcomeId");
+        string wantedOutcomeId = this.safeString(outcomeObj, "outcomeId");
         if ((since != null))
         {
             request["startDate"] = this.iso8601(since);
         }
-        if (((limit != null)) && ((outcome == null)))
+        if ((((limit != null)) && ((outcome == null))))
         {
             // the outcome scope narrows rows client-side (the venue filter is per market, not
             // per side) - a server-side page size would under-fill the filtered result
@@ -1952,29 +1474,29 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> response = await this.sxbetPrivateGetTradesV3(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rawTrades = this.safeList(data, "trades", new List<object>() {});
-        List<object> result = new List<object>() {};
-        int rawTradesLength = rawTrades.Count;
-        for (int i = 0; i < rawTradesLength; i++)
+        List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>();
+        Int64 rawTradesLength = (rawTrades).Count;
+        for (int i = 0; i < ((int)rawTradesLength); i++)
         {
-            Dictionary<string, object> settlement = this.parseSettlement((rawTrades != null && i < rawTrades.Count ? rawTrades[i] : null));
-            if (((wantedOutcomeId == null)) || ((this.safeString(settlement, "outcomeId") == wantedOutcomeId)))
+            Dictionary<string, object> settlement = this.parseSettlement(this.safeDict(rawTrades, i, new Dictionary<string, object>() {}));
+            if ((((wantedOutcomeId == null)) || ((this.safeString(settlement, "outcomeId") == wantedOutcomeId))))
             {
-                result.Add(settlement);
+                result.Add(new ccxt.PredictionSettlement(settlement));
             }
         }
-        return ccxt.BaseExchange.ToPredictionSettlementList(result);
+        return result;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSettlement
-     * @description parses one settled GET /trades-v3 row into the unified prediction settlement shape. the raw `outcome` field carries the winner, 1 or 2, with 0 for a voided market, and the full payout of a winning bet is stake / odds (the implied probability the bettor received)
-     * @param {object} trade the raw settled sx.bet trade
-     * @param {object} [market] a resolved outcome/market hint
-     * @returns {object} a prediction settlement structure
-     */
-    public virtual Dictionary<string, object> parseSettlement(object trade, IDictionary<string, object>? market = null)
+    * @ignore
+    * @method
+    * @name sxbet#parseSettlement
+    * @description parses one settled GET /trades-v3 row into the unified prediction settlement shape. the raw `outcome` field carries the winner, 1 or 2, with 0 for a voided market, and the full payout of a winning bet is stake / odds (the implied probability the bettor received)
+    * @param {object} trade the raw settled sx.bet trade
+    * @param {object} [market] a resolved outcome/market hint
+    * @returns {object} a prediction settlement structure
+    */
+    public virtual Dictionary<string, object> parseSettlement(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
         //
         //     TradeV3 row with a settlement sub-object:
@@ -1990,270 +1512,245 @@ public partial class sxbet : PredictionExchange
         //
         string marketHash = this.safeString(trade, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(trade, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (!((isBettingOutcomeOne == true)))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId, market);
         IDictionary<string, object> settlement = this.safeDict(trade, "settlement", new Dictionary<string, object>() {});
         Int64? winner = this.safeInteger(settlement, "outcome");
-        bool isVoid = ((winner == 0));
-        int heldNumber = isBettingOutcomeOne == true ? 1 : 2;
-        bool? won = (((winner != null)) && !isVoid) ? ((winner == heldNumber)) : null;
+        bool isVoid = ((winner == 0L));
+        Int64 heldNumber = ((((isBettingOutcomeOne == true))) ? 1L : 2L);
+        bool? won = ((((((winner != null)) && !(isVoid)))) ? ((winner == heldNumber)) : null);
         string usdcDecimals = "1000000";
-        string? stake = Precise.stringDiv(this.safeString(trade, "totalStake", "0"), usdcDecimals, 6);
-        string? payout = Precise.stringDiv(this.safeString(settlement, "settleReturnAmount", "0"), usdcDecimals, 6);
-        string? pnl = Precise.stringSub(payout, stake);
+        string stake = Precise.stringDiv(this.safeString(trade, "totalStake", "0"), usdcDecimals, 6);
+        string payout = Precise.stringDiv(this.safeString(settlement, "settleReturnAmount", "0"), usdcDecimals, 6);
+        string pnl = Precise.stringSub(payout, stake);
         // resolve the winning side's human label through the cached market when available
-        string? resultLabel = null;
+        string resultLabel = null;
         if (isVoid)
         {
             resultLabel = "VOID";
-        } else if ((winner != null))
+        }
+        else if ((winner != null))
         {
             IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
             string labelKey = "outcomeTwoName";
-            if ((winner == 1))
+            if ((winner == 1L))
             {
                 labelKey = "outcomeOneName";
             }
             resultLabel = this.safeString(info, labelKey, this.numberToString(winner));
         }
         Int64? timestamp = this.parse8601(this.safeString(settlement, "settleDate"));
-        int? settlePrice = null;
+        double? settlePrice = null;
         if ((won != null))
         {
-            settlePrice = won == true ? 1 : 0;
+            settlePrice = (((won == true)) ? 1.0 : 0.0);
         }
-        return new Dictionary<string, object>() {
-            { "info", trade },
-            { "id", this.safeString(trade, "tradeId") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "outcome", this.safeString(outcomeObj, "outcome", outcomeId) },
-            { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) },
-            { "market", this.safeString(outcomeObj, "market") },
-            { "event", null },
-            { "result", resultLabel },
-            { "won", won },
-            { "amount", this.parseNumber(stake) },
-            { "price", settlePrice },
-            { "cost", this.parseNumber(stake) },
-            { "payout", this.parseNumber(payout) },
-            { "pnl", this.parseNumber(pnl) },
-        };
+        return new Dictionary<string, object>() { { "info", trade }, { "id", this.safeString(trade, "tradeId") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "outcome", this.safeString(outcomeObj, "outcome", outcomeId) }, { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) }, { "market", this.safeString(outcomeObj, "market") }, { "event", null }, { "result", resultLabel }, { "won", won }, { "amount", this.parseNumber(stake) }, { "price", settlePrice }, { "cost", this.parseNumber(stake) }, { "payout", this.parseNumber(payout) }, { "pnl", this.parseNumber(pnl) } };
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#fetchSxbetBookSnapshot
-     * @description fetches the v3 aggregated order book snapshot of one market ({outcomeOne, outcomeTwo, version} price levels)
-     * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
-     * @param {string} marketHash the market hash
-     * @returns {object} the raw snapshot data
-     */
-    public async virtual Task<IDictionary<string, object>> fetchSxbetBookSnapshot(object marketHash)
+    * @ignore
+    * @method
+    * @name sxbet#fetchSxbetBookSnapshot
+    * @description fetches the v3 aggregated order book snapshot of one market ({outcomeOne, outcomeTwo, version} price levels)
+    * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
+    * @param {string} marketHash the market hash
+    * @returns {object} the raw snapshot data
+    */
+    public async virtual Task<IDictionary<string, object>> fetchSxbetBookSnapshot(string marketHash)
     {
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "marketHash", marketHash },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "marketHash", marketHash } };
         Dictionary<string, object> response = await this.sxbetPublicGetOrderbookV3Snapshot(request);
-        return this.safeDict(response, "data", new Dictionary<string, object>() {});
+        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+        return data;
     }
 
     /**
-     * @method
-     * @name sxbet#fetchTicker
-     * @description fetches the current best resting odds for a single sx.bet outcome. sx.bet is a peer-to-peer odds book (no matched-trade tape or candles), so bid/ask are the best (highest) percentageOdds resting on this outcome's own side and its mirror (1 - best percentageOdds resting on the opposite outcome)
-     * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
-     * @param {string} outcome unified outcome handle or outcomeId (marketHash or marketHash + '-2')
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
-     */
+    * @method
+    * @name sxbet#fetchTicker
+    * @description fetches the current best resting odds for a single sx.bet outcome. sx.bet is a peer-to-peer odds book (no matched-trade tape or candles), so bid/ask are the best (highest) percentageOdds resting on this outcome's own side and its mirror (1 - best percentageOdds resting on the opposite outcome)
+    * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
+    * @param {string} outcome unified outcome handle or outcomeId (marketHash or marketHash + '-2')
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
+    */
     public async override Task<ccxt.PredictionTicker> FetchTicker(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash");
+        string marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash");
         // the book snapshot is public and carries the same top of book - the batched best-odds
         // route needs an apiKey, so it only pays off for the multi-market path
         IDictionary<string, object> snapshot = await this.fetchSxbetBookSnapshot(marketHash);
-        IDictionary<string, object> raw = ((IDictionary<string, object>)this.parseSxbetSnapshotBestOdds(snapshot));
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(raw, ((object)outcomeObj)));
+        Dictionary<string, object> raw = this.parseSxbetSnapshotBestOdds(snapshot);
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(raw, outcomeObj));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#fetchSxbetBestOdds
-     * @description fetches the best resting level of both sides for a set of markets in one request
-     * @see https://docs.sx.bet/api-reference/get-best-odds-v3
-     * @param {string[]} marketHashes the market hashes to query, at most 100 per call
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} the raw bestOdds rows ({marketHash, outcomeOne, outcomeTwo})
-     */
-    public async virtual Task<List<object>> fetchSxbetBestOdds(object marketHashes, IDictionary<string, object> parameters = null)
+    * @ignore
+    * @method
+    * @name sxbet#fetchSxbetBestOdds
+    * @description fetches the best resting level of both sides for a set of markets in one request
+    * @see https://docs.sx.bet/api-reference/get-best-odds-v3
+    * @param {string[]} marketHashes the market hashes to query, at most 100 per call
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} the raw bestOdds rows ({marketHash, outcomeOne, outcomeTwo})
+    */
+    public async virtual Task<List<object>> fetchSxbetBestOdds(IList<object> marketHashes, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "marketHashes", String.Join(",", ((IList<object>)marketHashes).ToArray()) },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "marketHashes", String.Join(",", marketHashes) } };
         Dictionary<string, object> response = await this.sxbetPrivateGetOrdersV3OddsBest(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         return this.safeList(data, "bestOdds", new List<object>() {});
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetSnapshotBestOdds
-     * @description reduces a v3 book snapshot to the legacy best-odds shape the ticker parser consumes ({marketHash, outcomeOne: {percentageOdds}, outcomeTwo: {percentageOdds}})
-     * @param {object} snapshot the raw snapshot data
-     * @returns {object} the best-odds shaped dict
-     */
-    public virtual object parseSxbetSnapshotBestOdds(IDictionary<string, object> snapshot)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetSnapshotBestOdds
+    * @description reduces a v3 book snapshot to the legacy best-odds shape the ticker parser consumes ({marketHash, outcomeOne: {percentageOdds}, outcomeTwo: {percentageOdds}})
+    * @param {object} snapshot the raw snapshot data
+    * @returns {object} the best-odds shaped dict
+    */
+    public virtual Dictionary<string, object> parseSxbetSnapshotBestOdds(IDictionary<string, object> snapshot)
     {
         // levels arrive sorted best-first; the best level's odds mirror the v2 best-odds fields
         List<object> oneLevels = this.safeList(snapshot, "outcomeOne", new List<object>() {});
         List<object> twoLevels = this.safeList(snapshot, "outcomeTwo", new List<object>() {});
         IDictionary<string, object> bestOne = this.safeDict(oneLevels, 0, new Dictionary<string, object>() {});
         IDictionary<string, object> bestTwo = this.safeDict(twoLevels, 0, new Dictionary<string, object>() {});
-        return new Dictionary<string, object>() {
-            { "marketHash", this.safeString(snapshot, "marketHash") },
-            { "outcomeOne", new Dictionary<string, object>() {
-                { "percentageOdds", this.safeString(bestOne, "percentageOdds") },
-            } },
-            { "outcomeTwo", new Dictionary<string, object>() {
-                { "percentageOdds", this.safeString(bestTwo, "percentageOdds") },
-            } },
-        };
+        return new Dictionary<string, object>() { { "marketHash", this.safeString(snapshot, "marketHash") }, { "outcomeOne", new Dictionary<string, object>() { { "percentageOdds", this.safeString(bestOne, "percentageOdds") } } }, { "outcomeTwo", new Dictionary<string, object>() { { "percentageOdds", this.safeString(bestTwo, "percentageOdds") } } } };
     }
 
     /**
-     * @method
-     * @name sxbet#fetchTickers
-     * @description fetches the current best resting odds for multiple sx.bet outcomes, one book snapshot per market
-     * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
-     * @param {string[]} outcomes unified outcomes - required: sx.bet has thousands of markets and no endpoint returning all of them at once
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
-     */
+    * @method
+    * @name sxbet#fetchTickers
+    * @description fetches the current best resting odds for multiple sx.bet outcomes, one book snapshot per market
+    * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
+    * @param {string[]} outcomes unified outcomes - required: sx.bet has thousands of markets and no endpoint returning all of them at once
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
+    */
     public async override Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((outcomes == null))
         {
-            throw new ArgumentsRequired ((this.id + " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list")) ;
+            throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list"));
         }
-        IList<object> outcomesList = outcomes;
-        int outcomesLength = (outcomesList?.Count ?? 0);
-        List<object> hashesOrder = new List<object>() {};
+        List<object> outcomesList = new List<object>();
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
+        List<object> hashesOrder = new List<object>();
         Dictionary<string, object> seenHashes = new Dictionary<string, object>() {};
-        for (int i = 0; i < outcomesLength; i++)
+        for (int i = 0; i < ((int)outcomesLength); i++)
         {
-            await this.loadOutcome((outcomesList != null && i < outcomesList.Count ? outcomesList[i] : null));
-            IDictionary<string, object> outcomeObj = this.outcome((outcomesList != null && i < outcomesList.Count ? outcomesList[i] : null));
-            string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
+            string outcomeItem = this.safeString(outcomes, i, "");
+            await this.loadOutcome(outcomeItem);
+            IDictionary<string, object> outcomeObj = this.outcome(outcomeItem);
+            string marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
             if ((this.safeBool(seenHashes, marketHash) == null))
             {
-                seenHashes[(string)marketHash] = true;
+                seenHashes[marketHash] = true;
                 hashesOrder.Add(marketHash);
             }
+            outcomesList.Add(outcomeItem);
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market
         // snapshots when the instance carries no credentials
         Dictionary<string, object> rowsByHash = new Dictionary<string, object>() {};
-        int hashesLength = (hashesOrder?.Count ?? 0);
-        bool hasApiKey = !this.isEmptyString(this.apiKey);
-        if (!hasApiKey)
+        Int64 hashesLength = (hashesOrder).Count;
+        bool hasApiKey = !(this.isEmptyString(this.apiKey));
+        if (!(hasApiKey))
         {
-            for (int i = 0; i < hashesLength; i++)
+            for (int i = 0; i < ((int)hashesLength); i++)
             {
-                object marketHash = (hashesOrder != null && i < hashesOrder.Count ? hashesOrder[i] : null);
+                string marketHash = this.safeString(hashesOrder, i, "");
                 IDictionary<string, object> snapshot = await this.fetchSxbetBookSnapshot(marketHash);
-                rowsByHash[(string)marketHash] = this.parseSxbetSnapshotBestOdds(snapshot);
+                rowsByHash[marketHash] = this.parseSxbetSnapshotBestOdds(snapshot);
             }
-            return ccxt.BaseExchange.ToPredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
+            return new ccxt.PredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
         }
         Int64? chunkSize = this.safeInteger(this.options, "bestOddsBatchSize", 100);
-        Int64? chunkCount = this.parseToInt(((double?)this.sum(hashesLength, (chunkSize - 1)) / chunkSize));
-        for (int c = 0; (c < chunkCount); c++)
+        Int64 paddedLength = this.parseToInt(this.sum(hashesLength, ((chunkSize ?? 0L) - 1L)));
+        Int64 chunkCount = this.parseToInt((((double)paddedLength) / ((double)(chunkSize ?? 0L))));
+        for (int c = 0; c < ((int)chunkCount); c++)
         {
-            Int64? chunkIndex = this.parseToInt(c);
+            Int64 chunkIndex = ((Int64)c);
             Int64? chunkWidth = this.parseToInt(chunkSize);
-            Int64? start = (chunkIndex * chunkWidth);
-            Int64? nextChunkIndex = (chunkIndex + 1);
-            Int64? chunkEnd = (nextChunkIndex * chunkWidth);
+            Int64 start = (chunkIndex * (chunkWidth ?? 0L));
+            Int64 nextChunkIndex = (chunkIndex + 1L);
+            Int64 chunkEnd = (nextChunkIndex * (chunkWidth ?? 0L));
             Int64? end = chunkEnd;
             if ((chunkEnd > hashesLength))
             {
                 end = this.parseToInt(hashesLength);
             }
-            List<object> chunk = ((List<object>)this.arraySlice(hashesOrder, start, end));
+            List<object> chunk = this.arraySlice(hashesOrder, start, end);
             List<object> rows = await this.fetchSxbetBestOdds(chunk, parameters);
-            int rowsLength = (rows?.Count ?? 0);
-            for (int j = 0; j < rowsLength; j++)
+            Int64 rowsLength = ((rows)?.Count ?? 0);
+            for (int j = 0; j < ((int)rowsLength); j++)
             {
-                object row = (rows != null && j < rows.Count ? rows[j] : null);
-                string? rowHash = this.safeString(row, "marketHash");
+                IDictionary<string, object> row = ((IDictionary<string, object>)rows[j]);
+                string rowHash = this.safeString(row, "marketHash");
                 if ((rowHash != null))
                 {
-                    rowsByHash[(string)rowHash] = row;
+                    rowsByHash[rowHash] = row;
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
+        return new ccxt.PredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetTickersByHash
-     * @description assembles the unified tickers dict from best-odds shaped rows keyed by market hash
-     * @param {string[]} outcomesList the requested unified outcomes
-     * @param {object} rowsByHash best-odds rows indexed by market hash
-     * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
-     */
-    public virtual object parseSxbetTickersByHash(IList<object> outcomesList, IDictionary<string, object> rowsByHash)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetTickersByHash
+    * @description assembles the unified tickers dict from best-odds shaped rows keyed by market hash
+    * @param {string[]} outcomesList the requested unified outcomes
+    * @param {object} rowsByHash best-odds rows indexed by market hash
+    * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
+    */
+    public virtual Dictionary<string, object> parseSxbetTickersByHash(IList<object> outcomesList, IDictionary<string, object> rowsByHash)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        int outcomesLength = outcomesList?.Count ?? 0;
-        for (int i = 0; i < outcomesLength; i++)
+        Int64 outcomesLength = ((outcomesList)?.Count ?? 0);
+        for (int i = 0; i < ((int)outcomesLength); i++)
         {
-            IDictionary<string, object> outcomeObj = this.outcome((outcomesList != null && i < outcomesList.Count ? outcomesList[i] : null));
-            string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
+            IDictionary<string, object> outcomeObj = this.outcome(outcomesList[i]);
+            string marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
             IDictionary<string, object> raw = this.safeDict(rowsByHash, marketHash);
             if ((raw == null))
             {
                 continue;
             }
-            Dictionary<string, object> ticker = this.parsePredictionTicker(raw, ((object)outcomeObj));
-            string? sym = this.safeString(ticker, "outcome");
+            Dictionary<string, object> ticker = this.parsePredictionTicker(raw, outcomeObj);
+            string sym = this.safeString(ticker, "outcome");
             if ((sym != null))
             {
-                result[(string)sym] = ticker;
+                result[sym] = ticker;
             }
         }
-        return ((object)result);
+        return result;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parsePredictionTicker
-     * @description parses one /orders/odds/best entry into a unified ticker for one side of the market
-     * @param {object} raw one bestOdds entry ({ marketHash, baseToken, outcomeOne: { percentageOdds, updatedAt }, outcomeTwo: {...} })
-     * @param {object} [market] the outcome object the ticker belongs to
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
-     */
-    public override Dictionary<string, object> parsePredictionTicker(object raw, object market = null)
+    * @ignore
+    * @method
+    * @name sxbet#parsePredictionTicker
+    * @description parses one /orders/odds/best entry into a unified ticker for one side of the market
+    * @param {object} raw one bestOdds entry ({ marketHash, baseToken, outcomeOne: { percentageOdds, updatedAt }, outcomeTwo: {...} })
+    * @param {object} [market] the outcome object the ticker belongs to
+    * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
+    */
+    public override Dictionary<string, object> parsePredictionTicker(IDictionary<string, object> raw, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -2264,8 +1761,8 @@ public partial class sxbet : PredictionExchange
         //     }
         //
         IDictionary<string, object> outcomeObj = this.safeOutcome(this.safeString(market, "outcome"), market);
-        string? outcomeId = this.safeString(outcomeObj, "outcomeId");
-        string? marketHash = this.safeString(raw, "marketHash");
+        string outcomeId = this.safeString(outcomeObj, "outcomeId");
+        string marketHash = this.safeString(raw, "marketHash");
         bool isOutcomeOne = ((outcomeId == marketHash));
         IDictionary<string, object> outcomeOneOdds = this.safeDict(raw, "outcomeOne", new Dictionary<string, object>() {});
         IDictionary<string, object> outcomeTwoOdds = this.safeDict(raw, "outcomeTwo", new Dictionary<string, object>() {});
@@ -2282,215 +1779,174 @@ public partial class sxbet : PredictionExchange
         // percentageOdds is the maker's own implied probability * 1e20 (sx.bet protocol format);
         // the opposite side's best resting maker mirrors into this outcome's ask via 1 - p
         string oneDenom = "100000000000000000000";
-        string? ownPercentage = this.safeString(ownOdds, "percentageOdds");
-        string? oppositePercentage = this.safeString(oppositeOdds, "percentageOdds");
-        double? bid = ((ownPercentage != null)) ? this.parseNumber(Precise.stringDiv(ownPercentage, oneDenom)) : null;
-        double? ask = ((oppositePercentage != null)) ? this.parseNumber(Precise.stringSub("1", Precise.stringDiv(oppositePercentage, oneDenom))) : null;
+        string ownPercentage = this.safeString(ownOdds, "percentageOdds");
+        string oppositePercentage = this.safeString(oppositeOdds, "percentageOdds");
+        double? bid = ((((ownPercentage != null))) ? this.parseNumber(Precise.stringDiv(ownPercentage, oneDenom)) : null);
+        double? ask = ((((oppositePercentage != null))) ? this.parseNumber(Precise.stringSub("1", Precise.stringDiv(oppositePercentage, oneDenom))) : null);
         Int64? updatedAt = this.safeInteger(ownOdds, "updatedAt");
         Int64 now = this.milliseconds();
-        Int64? timestamp = ((updatedAt != null)) ? updatedAt : now;
+        Int64? timestamp = ((((updatedAt != null))) ? updatedAt : now);
         double? average = null;
-        if (((bid != null)) && ((ask != null)))
+        if ((((bid != null)) && ((ask != null))))
         {
             average = this.parseNumber(Precise.stringDiv(Precise.stringAdd(this.numberToString(bid), this.numberToString(ask)), "2"));
         }
-        return this.safePredictionTicker(new Dictionary<string, object>() {
-            { "outcome", this.safeString(outcomeObj, "outcome") },
-            { "outcomeId", outcomeId },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString(outcomeObj, "market") },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "high", null },
-            { "low", null },
-            { "bid", bid },
-            { "bidVolume", null },
-            { "ask", ask },
-            { "askVolume", null },
-            { "open", null },
-            { "close", bid },
-            { "last", bid },
-            { "change", null },
-            { "percentage", null },
-            { "average", average },
-            { "baseVolume", null },
-            { "quoteVolume", null },
-            { "info", raw },
-        }, market);
+        return this.safePredictionTicker(new Dictionary<string, object>() { { "outcome", this.safeString(outcomeObj, "outcome") }, { "outcomeId", outcomeId }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString(outcomeObj, "market") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", null }, { "low", null }, { "bid", bid }, { "bidVolume", null }, { "ask", ask }, { "askVolume", null }, { "open", null }, { "close", bid }, { "last", bid }, { "change", null }, { "percentage", null }, { "average", average }, { "baseVolume", null }, { "quoteVolume", null }, { "info", raw } }, market);
     }
 
     /**
-     * @method
-     * @name sxbet#fetchOrderBook
-     * @description fetches the resting maker order book for a single sx.bet outcome. bids are maker orders already betting on this outcome (priced at each maker's own implied probability, sized by their remaining stake); asks mirror the opposite outcome's maker orders (price = 1 - their implied probability, sized by how much a taker could bet against them, per sx.bet's remaining-taker-space formula) — the same YES/NO-style mirrored construction used across this codebase's other binary prediction venues
-     * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
-     * @param {string} outcome unified outcome handle or outcomeId
-     * @param {int} [limit] the maximum number of bids/asks to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
-     */
+    * @method
+    * @name sxbet#fetchOrderBook
+    * @description fetches the resting maker order book for a single sx.bet outcome. bids are maker orders already betting on this outcome (priced at each maker's own implied probability, sized by their remaining stake); asks mirror the opposite outcome's maker orders (price = 1 - their implied probability, sized by how much a taker could bet against them, per sx.bet's remaining-taker-space formula) — the same YES/NO-style mirrored construction used across this codebase's other binary prediction venues
+    * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
+    * @param {string} outcome unified outcome handle or outcomeId
+    * @param {int} [limit] the maximum number of bids/asks to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
+    */
     public async override Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash");
-        string? outcomeId = this.safeString(outcomeObj, "outcomeId");
+        string marketHash = this.safeString(this.safeDict(outcomeObj, "info"), "marketHash");
+        string outcomeId = this.safeString(outcomeObj, "outcomeId");
         bool isOutcomeOne = ((outcomeId == marketHash));
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "marketHash", marketHash },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "marketHash", marketHash } };
         Dictionary<string, object> response = await this.sxbetPublicGetOrderbookV3Snapshot(this.extend(request, parameters));
         IDictionary<string, object> snapshot = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        IDictionary<string, object> sides = ((IDictionary<string, object>)this.parseSxbetV3BookSides(snapshot, isOutcomeOne));
-        object sortedBids = this.safeList(sides, "bids", new List<object>() {});
-        object sortedAsks = this.safeList(sides, "asks", new List<object>() {});
+        Dictionary<string, object> sides = this.parseSxbetV3BookSides(snapshot, isOutcomeOne);
+        List<object> sortedBids = this.safeList(sides, "bids", new List<object>() {});
+        List<object> sortedAsks = this.safeList(sides, "asks", new List<object>() {});
         if ((limit != null))
         {
-            int bidsLength = getArrayLength(sortedBids);
+            Int64 bidsLength = ((sortedBids)?.Count ?? 0);
             if ((limit < bidsLength))
             {
                 sortedBids = this.arraySlice(sortedBids, 0, limit);
             }
-            int asksLength = getArrayLength(sortedAsks);
+            Int64 asksLength = ((sortedAsks)?.Count ?? 0);
             if ((limit < asksLength))
             {
                 sortedAsks = this.arraySlice(sortedAsks, 0, limit);
             }
         }
         Int64 timestamp = this.milliseconds();
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(new Dictionary<string, object>() {             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "bids", sortedBids },             { "asks", sortedAsks },             { "timestamp", timestamp },             { "datetime", this.iso8601(timestamp) },             { "nonce", null },         }, outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(((IDictionary<string, object>)new Dictionary<string, object>() { { "outcome", this.safeString(outcomeObj, "outcome", outcome) }, { "bids", sortedBids }, { "asks", sortedAsks }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "nonce", null } }), outcomeObj));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetV3BookSides
-     * @description converts a v3 aggregated book snapshot into sorted [price, amount] bid/ask levels for one outcome; shared by fetchOrderBook and the websocket book handler
-     * @param {object} snapshot the raw snapshot ({outcomeOne, outcomeTwo} level lists of {percentageOdds, size})
-     * @param {boolean} isOutcomeOne whether the book is built for the market's outcome one
-     * @returns {object} a dict with sorted 'bids' and 'asks' lists
-     */
-    public virtual object parseSxbetV3BookSides(object snapshot, bool isOutcomeOne)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetV3BookSides
+    * @description converts a v3 aggregated book snapshot into sorted [price, amount] bid/ask levels for one outcome; shared by fetchOrderBook and the websocket book handler
+    * @param {object} snapshot the raw snapshot ({outcomeOne, outcomeTwo} level lists of {percentageOdds, size})
+    * @param {boolean} isOutcomeOne whether the book is built for the market's outcome one
+    * @returns {object} a dict with sorted 'bids' and 'asks' lists
+    */
+    public virtual Dictionary<string, object> parseSxbetV3BookSides(IDictionary<string, object> snapshot, bool isOutcomeOne)
     {
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
-        List<object> ownLevels = isOutcomeOne ? this.safeList(snapshot, "outcomeOne", new List<object>() {}) : this.safeList(snapshot, "outcomeTwo", new List<object>() {});
-        List<object> oppositeLevels = isOutcomeOne ? this.safeList(snapshot, "outcomeTwo", new List<object>() {}) : this.safeList(snapshot, "outcomeOne", new List<object>() {});
-        List<object> bids = new List<object>() {};
-        int ownLevelsLength = (ownLevels?.Count ?? 0);
-        for (int i = 0; i < ownLevelsLength; i++)
+        List<object> ownLevels = (((isOutcomeOne)) ? this.safeList(snapshot, "outcomeOne", new List<object>() {}) : this.safeList(snapshot, "outcomeTwo", new List<object>() {}));
+        List<object> oppositeLevels = (((isOutcomeOne)) ? this.safeList(snapshot, "outcomeTwo", new List<object>() {}) : this.safeList(snapshot, "outcomeOne", new List<object>() {}));
+        List<object> bids = new List<object>();
+        Int64 ownLevelsLength = ((ownLevels)?.Count ?? 0);
+        for (int i = 0; i < ((int)ownLevelsLength); i++)
         {
             IDictionary<string, object> level = this.safeDict(ownLevels, i);
-            string? percentageOdds = this.safeString(level, "percentageOdds");
-            string? size = this.safeString(level, "size", "0");
+            string percentageOdds = this.safeString(level, "percentageOdds");
+            string size = this.safeString(level, "size", "0");
             double? price = this.parseNumber(Precise.stringDiv(percentageOdds, oneDenom));
             double? amount = this.parseNumber(Precise.stringDiv(size, usdcDecimals, 6));
-            bids.Add(new List<object>() {price, amount});
+            bids.Add(new List<object>() { price, amount });
         }
-        List<object> asks = new List<object>() {};
-        int oppositeLevelsLength = (oppositeLevels?.Count ?? 0);
-        for (int i = 0; i < oppositeLevelsLength; i++)
+        List<object> asks = new List<object>();
+        Int64 oppositeLevelsLength = ((oppositeLevels)?.Count ?? 0);
+        for (int i = 0; i < ((int)oppositeLevelsLength); i++)
         {
             IDictionary<string, object> level = this.safeDict(oppositeLevels, i);
-            string? percentageOdds = this.safeString(level, "percentageOdds");
-            string? size = this.safeString(level, "size", "0");
+            string percentageOdds = this.safeString(level, "percentageOdds");
+            string size = this.safeString(level, "size", "0");
             // the opposite side's resting stake mirrors into this outcome's ask - the price is the
             // complement, and the takeable amount follows the remaining-taker-space formula
             double? price = this.parseNumber(Precise.stringSub("1", Precise.stringDiv(percentageOdds, oneDenom)));
-            string? ratio = Precise.stringDiv(oneDenom, percentageOdds, 12);
-            string? remainingTaker = Precise.stringSub(Precise.stringMul(size, ratio), size);
+            string ratio = Precise.stringDiv(oneDenom, percentageOdds, 12);
+            string remainingTaker = Precise.stringSub(Precise.stringMul(size, ratio), size);
             double? amount = this.parseNumber(Precise.stringDiv(remainingTaker, usdcDecimals, 6));
-            asks.Add(new List<object>() {price, amount});
+            asks.Add(new List<object>() { price, amount });
         }
-        return new Dictionary<string, object>() {
-            { "bids", this.sortBy(bids, 0, true) },
-            { "asks", this.sortBy(asks, 0) },
-        };
+        return new Dictionary<string, object>() { { "bids", this.sortBy(bids, 0, true) }, { "asks", this.sortBy(asks, 0) } };
     }
 
-    public virtual void setWsOption(object group, string key, object value)
+    public virtual void setWsOption(string group, string key, object value)
     {
         Dictionary<string, object> entry = new Dictionary<string, object>() {};
-        entry[(string)key] = value;
-        this.options[(string)group] = this.extend(this.safeDict(this.options, group, new Dictionary<string, object>() {}), entry);
+        entry[key] = value;
+        this.options[group] = this.extend(this.safeDict(this.options, group, new Dictionary<string, object>() {}), entry);
     }
 
-    public virtual Int64 requestId(object url)
+    public virtual Int64 requestId(string url)
     {
-        object existing = this.safeValue(this.options, "requestId");
-        if ((existing == null))
-        {
-            this.options["requestId"] = this.createSafeDictionary();
-        }
-        object options = (this.options != null && this.options.ContainsKey("requestId") ? this.options["requestId"] : null);
+        IDictionary<string, object> options = this.safeDict(this.options, "requestId", new Dictionary<string, object>() {});
         Int64? previousValue = this.safeInteger(options, url, 0);
         Int64 newValue = this.sum(previousValue, 1);
         if ((url != null))
         {
-            ((IDictionary<string,object>)(this.options != null && this.options.ContainsKey("requestId") ? this.options["requestId"] : null))[(string)url] = newValue;
+            options[url] = newValue;
         }
+        this.options["requestId"] = options;
         return newValue;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#registerSxbetWsRequest
-     * @description tracks an outgoing Centrifugo connect/subscribe command by its request id, so an error reply can be correlated back to the awaiting future and its registered subscription hash (see handleCentrifugoFrame)
-     * @param {int} requestId the id sent with the command
-     * @param {string} messageHash the future hash the caller awaits
-     * @param {string} subscription the subscription hash registered by watch() ('connect' or the channel name)
-     */
-    public virtual void registerSxbetWsRequest(object requestId, string? messageHash, string? subscription)
+    * @ignore
+    * @method
+    * @name sxbet#registerSxbetWsRequest
+    * @description tracks an outgoing Centrifugo connect/subscribe command by its request id, so an error reply can be correlated back to the awaiting future and its registered subscription hash (see handleCentrifugoFrame)
+    * @param {int} requestId the id sent with the command
+    * @param {string} messageHash the future hash the caller awaits
+    * @param {string} subscription the subscription hash registered by watch() ('connect' or the channel name)
+    */
+    public virtual void registerSxbetWsRequest(Int64 requestId, string messageHash, string subscription)
     {
-        string? requestIdString = this.numberToString(requestId);
-        this.setWsOption("wsPendingRequests", requestIdString, new Dictionary<string, object>() {
-            { "messageHash", messageHash },
-            { "subscription", subscription },
-        });
+        string requestIdString = this.numberToString(requestId);
+        this.setWsOption("wsPendingRequests", requestIdString, new Dictionary<string, object>() { { "messageHash", messageHash }, { "subscription", subscription } });
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#fetchSxbetRealtimeToken
-     * @description fetches the short-lived Centrifugo connection token from the relayer; requires the apiKey credential (X-Api-Key header)
-     * @see https://docs.sx.bet/developers/realtime-initialization
-     * @returns {string} the JWT connection token
-     */
-    public async virtual Task<string?> fetchSxbetRealtimeToken()
+    * @ignore
+    * @method
+    * @name sxbet#fetchSxbetRealtimeToken
+    * @description fetches the short-lived Centrifugo connection token from the relayer; requires the apiKey credential (X-Api-Key header)
+    * @see https://docs.sx.bet/developers/realtime-initialization
+    * @returns {string} the JWT connection token
+    */
+    public async virtual Task<string> fetchSxbetRealtimeToken()
     {
         if ((this.apiKey == null))
         {
-            throw new ArgumentsRequired ((this.id + " websocket streaming requires the apiKey credential - the realtime token endpoint authenticates with the X-Api-Key header")) ;
+            throw new ArgumentsRequired((this.id + " websocket streaming requires the apiKey credential - the realtime token endpoint authenticates with the X-Api-Key header"));
         }
         Dictionary<string, object> response = await this.sxbetPrivateGetUserRealtimeTokenV3ApiKey();
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         return this.safeString2(data, "token", "realtimeToken", this.safeString(response, "token"));
     }
 
-    public async virtual Task<object> connectSxbetCentrifugo(string? url)
+    public async virtual Task<bool?> connectSxbetCentrifugo(string url)
     {
         // Centrifugo requires a token-carrying connect command before any subscribe. This sends it once
         // per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
-        // clears ((WebSocketClient)client).subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
-        var client = this.client(url);
-        object connectSent = this.safeValue(client.subscriptions, "connect");
-        if ((connectSent == null))
+        // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
+        WebSocketClient client = this.client(url);
+        if ((this.safeBool(client.subscriptions, "connect") == null))
         {
             this.options["wsConnected"] = false;
-            string? token = await this.fetchSxbetRealtimeToken();
+            string token = await this.fetchSxbetRealtimeToken();
             Int64 requestId = this.requestId(url);
             this.registerSxbetWsRequest(requestId, "centrifugoConnected", "connect");
-            Dictionary<string, object> connectMsg = new Dictionary<string, object>() {
-                { "connect", new Dictionary<string, object>() {
-                    { "token", token },
-                    { "name", "ccxt" },
-                } },
-                { "id", requestId },
-            };
-            return await this.watch(url, "centrifugoConnected", connectMsg, "connect");
+            Dictionary<string, object> connectMsg = new Dictionary<string, object>() { { "connect", new Dictionary<string, object>() { { "token", token }, { "name", "ccxt" } } }, { "id", requestId } };
+            return ((bool?)await this.watch<object>(url, "centrifugoConnected", connectMsg, "connect"));
         }
         if ((this.safeBool(this.options, "wsConnected", false) == true))
         {
@@ -2498,65 +1954,64 @@ public partial class sxbet : PredictionExchange
             return null;
         }
         // connect is in flight, sent by a concurrent subscribe - wait on the shared reply future
-        return await client.future("centrifugoConnected");
+        return ((bool?)await client.future("centrifugoConnected"));
     }
 
-    public async virtual Task pong(WebSocketClient client, object message = null)
+    public async virtual Task pong(WebSocketClient client)
     {
         // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
         await client.send("{}");
     }
 
-    public async virtual Task<object> subscribeSxbetChannel(string? messageHash, string? channel)
+    public async virtual Task<ccxt.pro.ArrayCache> subscribeSxbetChannel(string messageHash, string channel)
     {
-        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        string url = this.safeString(this.urlsApi, "ws");
         // finish the connect handshake first so the subscribe frame follows the connect reply
         await this.connectSxbetCentrifugo(url);
         Int64 requestId = this.requestId(url);
         this.registerSxbetWsRequest(requestId, messageHash, channel);
-        Dictionary<string, object> subscribeMsg = new Dictionary<string, object>() {
-            { "subscribe", new Dictionary<string, object>() {
-                { "channel", channel },
-            } },
-            { "id", requestId },
-        };
-        return await this.watch(url, messageHash, subscribeMsg, channel);
+        Dictionary<string, object> subscribeMsg = new Dictionary<string, object>() { { "subscribe", new Dictionary<string, object>() { { "channel", channel } } }, { "id", requestId } };
+        return await this.watch<ccxt.pro.ArrayCache>(url, messageHash, subscribeMsg, channel);
     }
 
-    public override void handleTextMessage(WebSocketClient client, object message)
+    public override void handleTextMessage(WebSocketClient client, string message)
     {
-        List<object> lines = ((string)message).Split(new [] {"\n"}, StringSplitOptions.None).ToList<object>();
-        int linesLength = lines.Count;
-        for (int i = 0; i < linesLength; i++)
+        List<object> lines = new List<object>((message).Split(new string[] { "\n" }, StringSplitOptions.None));
+        Int64 linesLength = (lines).Count;
+        for (int i = 0; i < ((int)linesLength); i++)
         {
-            string? line = ((string)(lines != null && i < lines.Count ? lines[i] : null));
-            if (line.Length > 0)
+            string line = ((string)lines[i]);
+            if (((line).Length > 0L))
             {
-                object parsed = JsonHelper.Deserialize(line);
-                this.handleCentrifugoFrame(client, parsed);
+                this.handleCentrifugoFrame(client, this.extend(new Dictionary<string, object>() {}, JsonHelper.Deserialize(line)));
             }
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         // Centrifugo packs several commands per frame joined by newlines; a multi-command frame fails the
         // base JSON.parse and arrives here in raw-string form, a single command arrives already parsed
         this.handleCentrifugoFrame(client, message);
     }
 
-    public virtual void handleCentrifugoFrame(WebSocketClient client, object msg)
+    public virtual void handleCentrifugoFrame(WebSocketClient client, IDictionary<string, object> msg)
     {
-        List<object> keys = new List<object>(((IDictionary<string,object>)msg).Keys);
-        int keysLength = keys.Count;
-        if ((keysLength == 0))
+        List<object> keys = new List<object>(msg.Keys);
+        Int64 keysLength = (keys).Count;
+        if ((keysLength == 0L))
         {
-            this.spawn(this.pong, new object[] { client, msg});
+            this.spawn(this.pong, new object[] { client });
             return;
         }
-        string? requestIdString = this.safeString(msg, "id");
+        string requestIdString = this.safeString(msg, "id");
         IDictionary<string, object> pendingRequests = this.safeDict(this.options, "wsPendingRequests", new Dictionary<string, object>() {});
         IDictionary<string, object> pendingEntry = this.safeDict(pendingRequests, requestIdString);
+        if ((pendingEntry != null))
+        {
+            // Both a success and an error reply complete this pending request.
+            this.options["wsPendingRequests"] = this.omit(pendingRequests, requestIdString);
+        }
         IDictionary<string, object> errorReply = this.safeDict(msg, "error");
         if ((errorReply != null))
         {
@@ -2564,32 +2019,27 @@ public partial class sxbet : PredictionExchange
             // unknown channel) - fail the awaiting future and clear the subscription hash that
             // watch() registered at send time, so the next call re-sends the command instead
             // of waiting forever behind a marker that will never be served
-            var error = new ExchangeError(((this.id + " ") + this.json(msg)));
+            ExchangeError error = new ExchangeError(((this.id + " ") + this.json(msg)));
             if ((pendingEntry != null))
             {
-                string? failedHash = this.safeString(pendingEntry, "messageHash");
-                string? subscription = this.safeString(pendingEntry, "subscription");
-                if (subscription == "connect")
+                string failedHash = this.safeString(pendingEntry, "messageHash");
+                string subscription = this.safeString(pendingEntry, "subscription");
+                if ((subscription == "connect"))
                 {
                     this.options["wsConnected"] = false;
                 }
-                if (((subscription != null)) && (((subscription != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(subscription)))))
+                if ((((subscription != null)) && ((this.safeBool(client.subscriptions, subscription) != null))))
                 {
-                    ((IDictionary<string,object>)client.subscriptions).Remove(subscription);
+                    client.subscriptions.Remove(subscription);
                 }
-                this.options["wsPendingRequests"] = this.omit(pendingRequests, requestIdString);
                 client.reject(error, failedHash);
-            } else
+            }
+            else
             {
                 // an error that cannot be correlated to one command fails the whole connection
                 client.reject(error);
             }
             return;
-        }
-        if ((pendingEntry != null))
-        {
-            // a successful command ack - the tracked request has served its purpose
-            this.options["wsPendingRequests"] = this.omit(pendingRequests, requestIdString);
         }
         IDictionary<string, object> connectReply = this.safeDict(msg, "connect");
         if ((connectReply != null))
@@ -2604,44 +2054,50 @@ public partial class sxbet : PredictionExchange
         {
             return;
         }
-        string? channel = this.safeString(push, "channel");
+        string channel = this.safeString(push, "channel");
         if ((channel == null))
         {
             return;
         }
         IDictionary<string, object> pub = this.safeDict(push, "pub", new Dictionary<string, object>() {});
-        object data = this.safeValue(pub, "data");
-        if ((data == null))
-        {
-            return;
-        }
         // rows arrive either shaped like one object or like an array of objects - normalize to a list
-        object rows = new List<object>() {};
-        if (((data is IList<object>) || (data.GetType().IsGenericType && data.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        List<object> batch = this.safeList(pub, "data");
+        List<object> rows = new List<object>();
+        if ((batch != null))
         {
-            rows = data;
-        } else
-        {
-            rows = new List<object>() {data};
+            rows = batch;
         }
-        List<object> parts = channel.Split(new [] {":"}, StringSplitOptions.None).ToList<object>();
-        string? channelType = this.safeString(parts, 0);
-        if (channelType == "orderbook_v3")
+        else
+        {
+            IDictionary<string, object> data = this.safeDict(pub, "data");
+            if ((data == null))
+            {
+                return;
+            }
+            rows.Add(data);
+        }
+        List<object> parts = new List<object>((channel).Split(new string[] { ":" }, StringSplitOptions.None));
+        string channelType = this.safeString(parts, 0);
+        if ((channelType == "orderbook_v3"))
         {
             this.handleOrderBook(client, rows);
-        } else if (channelType == "best_odds_v3")
+        }
+        else if ((channelType == "best_odds_v3"))
         {
             this.handleTicker(client, rows);
-        } else if (channelType == "recent_trades_v3")
+        }
+        else if ((channelType == "recent_trades_v3"))
         {
             this.handleTrades(client, rows);
-        } else if (channelType == "account")
+        }
+        else if ((channelType == "account"))
         {
             // per-account channels: account:orders_v3_#addr / account:fills_v3_#addr
-            if (channel.IndexOf("orders_v3", StringComparison.Ordinal) >= 0)
+            if (((channel).IndexOf("orders_v3") >= 0L))
             {
                 this.handleOrder(client, rows);
-            } else if (channel.IndexOf("fills_v3", StringComparison.Ordinal) >= 0)
+            }
+            else if (((channel).IndexOf("fills_v3") >= 0L))
             {
                 this.handleMyTrade(client, rows);
             }
@@ -2649,78 +2105,73 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @method
-     * @name sxbet#watchOrderBook
-     * @description streams the order book of an outcome - the v3 channel publishes the entire aggregated book on every update with a monotonic version, so each message replaces the held book
-     * @see https://docs.sx.bet/api-reference/channel-orderbook-v3
-     * @param {string} outcome unified outcome or outcome token id
-     * @param {int} [limit] the maximum number of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
-     */
+    * @method
+    * @name sxbet#watchOrderBook
+    * @description streams the order book of an outcome - the v3 channel publishes the entire aggregated book on every update with a monotonic version, so each message replaces the held book
+    * @see https://docs.sx.bet/api-reference/channel-orderbook-v3
+    * @param {string} outcome unified outcome or outcome token id
+    * @param {int} [limit] the maximum number of order book entries to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
+    */
     public async override Task<ccxt.PredictionOrderBook> WatchOrderBook(string outcome, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? sym = this.safeString(outcomeObj, "outcome", "");
-        string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash", "");
+        string sym = this.safeString(outcomeObj, "outcome", "");
+        string marketHash = this.safeString(this.safeDict(outcomeObj, "info"), "marketHash", "");
         string channel = ("orderbook_v3:" + marketHash);
         string messageHash = ("orderbook::" + sym);
-        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        string url = this.safeString(this.urlsApi, "ws");
         await this.connectSxbetCentrifugo(url);
-        var client = this.client(url);
-        bool isNewSubscription = (this.safeValue(client.subscriptions, channel) == null);
-        if ((this.safeOrderBook(this.orderbooks, sym) == null))
+        WebSocketClient client = this.client(url);
+        bool isNewSubscription = (this.safeBool(client.subscriptions, channel) == null);
+        if (!(((this.orderbooks != null && sym != null && this.orderbooks.ContainsKey(sym)))))
         {
             // seed from the REST snapshot so the book is served before the first publication
             this.setWsOption("wsWatchedBooks", sym, marketHash);
             IDictionary<string, object> snapshot = await this.fetchSxbetBookSnapshot(marketHash);
             this.applySxbetWsSnapshot(snapshot);
-            if ((this.safeOrderBook(this.orderbooks, sym) == null))
+            if (!(((this.orderbooks != null && sym != null && this.orderbooks.ContainsKey(sym)))))
             {
-                ccxt.pro.OrderBook emptyBook = this.orderBook(new Dictionary<string, object>() {});
-                ((IDictionary<string,object>)this.orderbooks)[(string)sym] = emptyBook;
+                ccxt.pro.IOrderBook emptyBook = this.orderBook(new Dictionary<string, object>() {});
+                this.orderbooks[sym] = emptyBook;
             }
         }
         Int64 requestId = this.requestId(url);
         this.registerSxbetWsRequest(requestId, messageHash, channel);
-        Dictionary<string, object> subscribeMsg = new Dictionary<string, object>() {
-            { "subscribe", new Dictionary<string, object>() {
-                { "channel", channel },
-            } },
-            { "id", requestId },
-        };
-        var future = this.watch(url, messageHash, subscribeMsg, channel);
+        Dictionary<string, object> subscribeMsg = new Dictionary<string, object>() { { "subscribe", new Dictionary<string, object>() { { "channel", channel } } }, { "id", requestId } };
+        var future = this.watch<object>(url, messageHash, subscribeMsg, channel);
         if (isNewSubscription)
         {
             // return the freshly-seeded book immediately instead of blocking until the next publication
-            client.resolve(this.safeOrderBook(this.orderbooks, sym), messageHash);
+            client.resolve((this.orderbooks != null && sym != null && this.orderbooks.ContainsKey(sym) ? this.orderbooks[sym] : null), messageHash);
         }
-        object orderbook = await future;
-        return ccxt.BaseExchange.ToPredictionOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await future);
+        return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#applySxbetWsSnapshot
-     * @description applies one full v3 book publication ({marketHash, version, outcomeOne, outcomeTwo}) to every watched outcome of that market, honoring the monotonic version
-     * @param {object} snapshot the raw book publication
-     * @returns {string[]} the outcome handles whose books were refreshed
-     */
-    public virtual List<object> applySxbetWsSnapshot(object snapshot)
+    * @ignore
+    * @method
+    * @name sxbet#applySxbetWsSnapshot
+    * @description applies one full v3 book publication ({marketHash, version, outcomeOne, outcomeTwo}) to every watched outcome of that market, honoring the monotonic version
+    * @param {object} snapshot the raw book publication
+    * @returns {string[]} the outcome handles whose books were refreshed
+    */
+    public virtual List<object> applySxbetWsSnapshot(IDictionary<string, object> snapshot)
     {
-        string? marketHash = this.safeString(snapshot, "marketHash");
-        string? version = this.safeString(snapshot, "version", "");
-        List<object> refreshed = new List<object>() {};
+        string marketHash = this.safeString(snapshot, "marketHash");
+        string version = this.safeString(snapshot, "version", "");
+        List<object> refreshed = new List<object>();
         if ((marketHash == null))
         {
             return refreshed;
         }
-        string? held = this.safeString(this.safeDict(this.options, "wsBookVersions", new Dictionary<string, object>() {}), marketHash, "");
+        string held = this.safeString(this.safeDict(this.options, "wsBookVersions", new Dictionary<string, object>() {}), marketHash, "");
         // versions are fixed-width numeric strings - replace only on a strictly newer publication
-        if ((held != "") && (isLessThanOrEqual(version, held)))
+        if ((((held != "")) && ((((version == "")) || Precise.stringLe(version, held)))))
         {
             return refreshed;
         }
@@ -2728,38 +2179,31 @@ public partial class sxbet : PredictionExchange
         IDictionary<string, object> watchedBooks = this.safeDict(this.options, "wsWatchedBooks", new Dictionary<string, object>() {});
         List<object> watchedSyms = new List<object>(watchedBooks.Keys);
         Int64 timestamp = this.milliseconds();
-        int watchedSymsLength = watchedSyms.Count;
-        for (int i = 0; i < watchedSymsLength; i++)
+        Int64 watchedSymsLength = (watchedSyms).Count;
+        for (int i = 0; i < ((int)watchedSymsLength); i++)
         {
-            string? sym = ((string)(watchedSyms != null && i < watchedSyms.Count ? watchedSyms[i] : null));
+            string sym = ((string)watchedSyms[i]);
             if ((this.safeString(watchedBooks, sym) != marketHash))
             {
                 continue;
             }
             IDictionary<string, object> outcomeObj = this.outcome(sym);
-            string? outcomeId = this.safeString(outcomeObj, "outcomeId");
+            string outcomeId = this.safeString(outcomeObj, "outcomeId");
             bool isOutcomeOne = ((outcomeId == marketHash));
-            IDictionary<string, object> sides = ((IDictionary<string, object>)this.parseSxbetV3BookSides(snapshot, isOutcomeOne));
-            ccxt.pro.IOrderBook orderbook = this.safeOrderBook(this.orderbooks, sym);
-            if ((orderbook == null))
+            Dictionary<string, object> sides = this.parseSxbetV3BookSides(snapshot, isOutcomeOne);
+            if (!(((this.orderbooks != null && sym != null && this.orderbooks.ContainsKey(sym)))))
             {
-                orderbook = this.orderBook(new Dictionary<string, object>() {});
-                ((IDictionary<string,object>)this.orderbooks)[(string)sym] = orderbook;
+                this.orderbooks[sym] = this.orderBook(new Dictionary<string, object>() {});
             }
-            Dictionary<string, object> bookSnapshot = new Dictionary<string, object>() {
-                { "bids", this.safeList(sides, "bids", new List<object>() {}) },
-                { "asks", this.safeList(sides, "asks", new List<object>() {}) },
-                { "timestamp", timestamp },
-                { "datetime", this.iso8601(timestamp) },
-                { "nonce", null },
-            };
-            (orderbook as IOrderBook).reset(bookSnapshot);
+            ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && sym != null && this.orderbooks.ContainsKey(sym) ? this.orderbooks[sym] : null));
+            Dictionary<string, object> bookSnapshot = new Dictionary<string, object>() { { "bids", this.safeList(sides, "bids", new List<object>() {}) }, { "asks", this.safeList(sides, "asks", new List<object>() {}) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "nonce", null } };
+            orderbook.reset(bookSnapshot);
             refreshed.Add(sym);
         }
         return refreshed;
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, object rows)
+    public virtual void handleOrderBook(WebSocketClient client, IList<object> rows)
     {
         //
         //     {
@@ -2769,71 +2213,68 @@ public partial class sxbet : PredictionExchange
         //         "outcomeTwo": []
         //     }
         //
-        int rowsLength = getArrayLength(rows);
-        for (int i = 0; i < rowsLength; i++)
+        Int64 rowsLength = ((rows)?.Count ?? 0);
+        for (int i = 0; i < ((int)rowsLength); i++)
         {
-            List<object> refreshed = this.applySxbetWsSnapshot(getValue(rows, i));
-            int refreshedLength = (refreshed?.Count ?? 0);
-            for (int j = 0; j < refreshedLength; j++)
+            List<object> refreshed = this.applySxbetWsSnapshot(((IDictionary<string, object>)rows[i]));
+            Int64 refreshedLength = ((refreshed)?.Count ?? 0);
+            for (int j = 0; j < ((int)refreshedLength); j++)
             {
-                object sym = (refreshed != null && j < refreshed.Count ? refreshed[j] : null);
-                client.resolve(this.safeOrderBook(this.orderbooks, sym), ("orderbook::" + (sym)));
+                string sym = this.safeString(refreshed, j, "");
+                client.resolve((this.orderbooks != null && sym != null && this.orderbooks.ContainsKey(sym) ? this.orderbooks[sym] : null), ("orderbook::" + sym));
             }
         }
     }
 
     /**
-     * @method
-     * @name sxbet#watchTicker
-     * @description streams best-odds updates of an outcome; the venue channel is global, entries are filtered down to the requested outcome's market
-     * @see https://docs.sx.bet/api-reference/channel-best-odds-v3
-     * @param {string} outcome unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
-     */
+    * @method
+    * @name sxbet#watchTicker
+    * @description streams best-odds updates of an outcome; the venue channel is global, entries are filtered down to the requested outcome's market
+    * @see https://docs.sx.bet/api-reference/channel-best-odds-v3
+    * @param {string} outcome unified outcome or outcome token id
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
+    */
     public async override Task<ccxt.Ticker> WatchTicker(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? sym = this.safeString(outcomeObj, "outcome", "");
-        string? marketHash = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "marketHash");
+        string sym = this.safeString(outcomeObj, "outcome", "");
+        string marketHash = this.safeString(this.safeDict(outcomeObj, "info"), "marketHash");
         string messageHash = ("ticker::" + sym);
         this.setWsOption("wsWatchedTickers", sym, marketHash);
-        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        string url = this.safeString(this.urlsApi, "ws");
         await this.connectSxbetCentrifugo(url);
-        var client = this.client(url);
+        WebSocketClient client = this.client(url);
         string channel = "best_odds_v3:global";
-        bool hydrated = false;
-        if ((this.safeDict(this.safeDict(this.options, "wsTickers", new Dictionary<string, object>() {}), sym) == null))
+        bool? hydrated = false;
+        IDictionary<string, object> cachedTickers = this.safeDict(this.options, "wsTickers", new Dictionary<string, object>() {});
+        IDictionary<string, object> cachedTicker = this.safeDict(cachedTickers, sym);
+        if ((cachedTicker == null))
         {
             // hydrate from the REST snapshot so the first call does not hang until the
             // market's next top-of-book change - the channel is global, so the seed must fire
             // for every newly watched market, not only on a fresh subscription
             IDictionary<string, object> snapshot = await this.fetchSxbetBookSnapshot(marketHash);
-            IDictionary<string, object> raw = ((IDictionary<string, object>)this.parseSxbetSnapshotBestOdds(snapshot));
-            Dictionary<string, object> ticker = this.parsePredictionTicker(raw, ((object)outcomeObj));
-            this.setWsOption("wsTickers", sym, ((object)ticker));
+            Dictionary<string, object> raw = this.parseSxbetSnapshotBestOdds(snapshot);
+            Dictionary<string, object> ticker = this.parsePredictionTicker(raw, outcomeObj);
+            this.setWsOption("wsTickers", sym, ticker);
             hydrated = true;
         }
         Int64 requestId = this.requestId(url);
         this.registerSxbetWsRequest(requestId, messageHash, channel);
-        Dictionary<string, object> subscribeMsg = new Dictionary<string, object>() {
-            { "subscribe", new Dictionary<string, object>() {
-                { "channel", channel },
-            } },
-            { "id", requestId },
-        };
-        var future = this.watch(url, messageHash, subscribeMsg, channel);
-        if (hydrated)
+        Dictionary<string, object> subscribeMsg = new Dictionary<string, object>() { { "subscribe", new Dictionary<string, object>() { { "channel", channel } } }, { "id", requestId } };
+        var future = this.watch<object>(url, messageHash, subscribeMsg, channel);
+        if ((hydrated == true))
         {
             client.resolve(this.safeDict(this.safeDict(this.options, "wsTickers", new Dictionary<string, object>() {}), sym), messageHash);
         }
-        object tickerResult = await future;
+        IDictionary<string, object> tickerResult = ((IDictionary<string, object>)await future);
         return ccxt.BaseExchange.ToTicker(tickerResult);
     }
 
-    public virtual void handleTicker(WebSocketClient client, object rows)
+    public virtual void handleTicker(WebSocketClient client, IList<object> rows)
     {
         //
         //     {
@@ -2844,11 +2285,11 @@ public partial class sxbet : PredictionExchange
         //
         IDictionary<string, object> watchedTickers = this.safeDict(this.options, "wsWatchedTickers", new Dictionary<string, object>() {});
         List<object> watchedSyms = new List<object>(watchedTickers.Keys);
-        int rowsLength = getArrayLength(rows);
-        for (int i = 0; i < rowsLength; i++)
+        Int64 rowsLength = ((rows)?.Count ?? 0);
+        for (int i = 0; i < ((int)rowsLength); i++)
         {
             IDictionary<string, object> entry = this.safeDict(rows, i);
-            string? marketHash = this.safeString(entry, "marketHash");
+            string marketHash = this.safeString(entry, "marketHash");
             if ((marketHash == null))
             {
                 continue;
@@ -2857,127 +2298,101 @@ public partial class sxbet : PredictionExchange
             // best-odds shape rebuilds directly without any merge cache
             IDictionary<string, object> bestOne = this.safeDict(entry, "outcomeOne", new Dictionary<string, object>() {});
             IDictionary<string, object> bestTwo = this.safeDict(entry, "outcomeTwo", new Dictionary<string, object>() {});
-            Dictionary<string, object> raw = new Dictionary<string, object>() {
-                { "marketHash", marketHash },
-                { "outcomeOne", new Dictionary<string, object>() {
-                    { "percentageOdds", this.safeString(bestOne, "percentageOdds") },
-                } },
-                { "outcomeTwo", new Dictionary<string, object>() {
-                    { "percentageOdds", this.safeString(bestTwo, "percentageOdds") },
-                } },
-            };
-            int watchedSymsLength = watchedSyms.Count;
-            for (int j = 0; j < watchedSymsLength; j++)
+            Dictionary<string, object> raw = new Dictionary<string, object>() { { "marketHash", marketHash }, { "outcomeOne", new Dictionary<string, object>() { { "percentageOdds", this.safeString(bestOne, "percentageOdds") } } }, { "outcomeTwo", new Dictionary<string, object>() { { "percentageOdds", this.safeString(bestTwo, "percentageOdds") } } } };
+            Int64 watchedSymsLength = (watchedSyms).Count;
+            for (int j = 0; j < ((int)watchedSymsLength); j++)
             {
-                string? sym = ((string)(watchedSyms != null && j < watchedSyms.Count ? watchedSyms[j] : null));
+                string sym = ((string)watchedSyms[j]);
                 if ((this.safeString(watchedTickers, sym) != marketHash))
                 {
                     continue;
                 }
-                object outcomeObj = this.outcome(sym);
+                IDictionary<string, object> outcomeObj = this.outcome(sym);
                 Dictionary<string, object> ticker = this.parsePredictionTicker(raw, outcomeObj);
-                this.setWsOption("wsTickers", sym, ((object)ticker));
+                this.setWsOption("wsTickers", sym, ticker);
                 client.resolve(ticker, ("ticker::" + sym));
             }
         }
     }
 
     /**
-     * @method
-     * @name sxbet#watchTrades
-     * @description streams public bets of an outcome; the venue channel is global, entries are filtered down to the requested outcome
-     * @see https://docs.sx.bet/api-reference/channel-recent-trades-v3
-     * @param {string} outcome unified outcome or outcome token id
-     * @param {int} [since] timestamp in ms of the earliest trade to return
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
+    * @method
+    * @name sxbet#watchTrades
+    * @description streams public bets of an outcome; the venue channel is global, entries are filtered down to the requested outcome
+    * @see https://docs.sx.bet/api-reference/channel-recent-trades-v3
+    * @param {string} outcome unified outcome or outcome token id
+    * @param {int} [since] timestamp in ms of the earliest trade to return
+    * @param {int} [limit] the maximum number of trades to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
     public async override Task<List<ccxt.Trade>> WatchTrades(string outcome, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
         IDictionary<string, object> outcomeObj = this.outcome(outcome);
-        string? sym = this.safeString(outcomeObj, "outcome", "");
+        string sym = this.safeString(outcomeObj, "outcome", "");
         string messageHash = ("trades::" + sym);
-        object trades = await this.subscribeSxbetChannel(messageHash, "recent_trades_v3:global");
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limit, "timestamp", true));
+        ccxt.pro.ArrayCache trades = await this.subscribeSxbetChannel(messageHash, "recent_trades_v3:global");
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit, "timestamp", true));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#parseSxbetV3PublicTrade
-     * @description parses one recent_trades_v3 publication (public TradeV3 shape) into a unified trade
-     * @param {object} trade the raw public trade row
-     * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
-    public virtual object parseSxbetV3PublicTrade(object trade)
+    * @ignore
+    * @method
+    * @name sxbet#parseSxbetV3PublicTrade
+    * @description parses one recent_trades_v3 publication (public TradeV3 shape) into a unified trade
+    * @param {object} trade the raw public trade row
+    * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
+    public virtual Dictionary<string, object> parseSxbetV3PublicTrade(IDictionary<string, object> trade)
     {
         string marketHash = this.safeString(trade, "marketHash", "");
         bool? isBettingOutcomeOne = this.safeBool(trade, "isBettingOutcomeOne", true);
-        string? outcomeId = null;
-        if ((isBettingOutcomeOne == true))
+        string outcomeSuffix = "";
+        if (!((isBettingOutcomeOne == true)))
         {
-            outcomeId = marketHash;
-        } else
-        {
-            outcomeId = ((marketHash + "-2"));
+            outcomeSuffix = "-2";
         }
+        string outcomeId = (marketHash + outcomeSuffix);
         IDictionary<string, object> outcomeObj = this.safeOutcome(outcomeId);
         string oneDenom = "100000000000000000000";
         string usdcDecimals = "1000000";
-        string? odds = this.safeString(trade, "weightedAverageOdds");
-        double? price = ((odds != null)) ? this.parseNumber(Precise.stringDiv(odds, oneDenom)) : null;
-        string? stake = this.safeString(trade, "totalStake", "0");
+        string odds = this.safeString(trade, "weightedAverageOdds");
+        double? price = ((((odds != null))) ? this.parseNumber(Precise.stringDiv(odds, oneDenom)) : null);
+        string stake = this.safeString(trade, "totalStake", "0");
         double? amount = this.parseNumber(Precise.stringDiv(stake, usdcDecimals, 6));
         Int64? timestamp = this.parse8601(this.safeString(trade, "betTime"));
-        return this.safePredictionTrade(new Dictionary<string, object>() {
-            { "id", this.safeString(trade, "tradeId") },
-            { "info", trade },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
-            { "outcome", this.safeString(outcomeObj, "outcome") },
-            { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) },
-            { "label", this.safeString(outcomeObj, "label") },
-            { "market", this.safeString(outcomeObj, "market") },
-            { "order", null },
-            { "type", null },
-            { "side", "buy" },
-            { "takerOrMaker", null },
-            { "price", price },
-            { "amount", amount },
-            { "cost", amount },
-            { "fee", null },
-        });
+        return this.safePredictionTrade(new Dictionary<string, object>() { { "id", this.safeString(trade, "tradeId") }, { "info", trade }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "outcome", this.safeString(outcomeObj, "outcome") }, { "outcomeId", this.safeString(outcomeObj, "outcomeId", outcomeId) }, { "label", this.safeString(outcomeObj, "label") }, { "market", this.safeString(outcomeObj, "market") }, { "order", null }, { "type", null }, { "side", "buy" }, { "takerOrMaker", null }, { "price", price }, { "amount", amount }, { "cost", amount }, { "fee", null } });
     }
 
-    public virtual void handleTrades(WebSocketClient client, object rows)
+    public virtual void handleTrades(WebSocketClient client, IList<object> rows)
     {
         //
         //     { "trade": { "tradeId": "0xac6b...", "marketHash": "0x1fec...", "isBettingOutcomeOne": true,
         //                  "totalStake": "1000000", "weightedAverageOdds": "40000000000000000000",
         //                  "betTime": "2026-07-31T18:22:41.000Z", ... } }
         //
-        int rowsLength = getArrayLength(rows);
-        for (int i = 0; i < rowsLength; i++)
+        Int64 rowsLength = ((rows)?.Count ?? 0);
+        for (int i = 0; i < ((int)rowsLength); i++)
         {
-            object rawRow = getValue(rows, i);
+            IDictionary<string, object> rawRow = ((IDictionary<string, object>)rows[i]);
             IDictionary<string, object> row = this.safeDict(rawRow, "trade", rawRow);
-            IDictionary<string, object> trade = ((IDictionary<string, object>)this.parseSxbetV3PublicTrade(row));
-            string? sym = this.safeString(trade, "outcome");
+            Dictionary<string, object> trade = this.parseSxbetV3PublicTrade(row);
+            string sym = this.safeString(trade, "outcome");
             if ((sym == null))
             {
+                // bet in a market absent from the loaded outcome cache
                 continue;
             }
             if ((this.trades == null))
             {
                 this.trades = this.createSafeDictionary();
             }
-            if ((this.safeValue(this.trades, sym) == null))
+            if (!(((this.trades != null && sym != null && this.trades.ContainsKey(sym)))))
             {
                 Int64? tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000);
-                this.trades[(string)sym] = new ArrayCache(tradesLimit);
+                this.trades[sym] = new ccxt.pro.ArrayCache(tradesLimit);
             }
             ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && sym != null && this.trades.ContainsKey(sym) ? this.trades[sym] : null));
             stored.append(trade);
@@ -2986,48 +2401,48 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @method
-     * @name sxbet#watchMyTrades
-     * @description streams the authenticated wallet's fills over its per-account v3 channel
-     * @see https://docs.sx.bet/api-reference/channel-fills-v3
-     * @param {string} [outcome] unified outcome or outcome token id to narrow the stream down to
-     * @param {int} [since] timestamp in ms of the earliest trade to return
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
-     */
+    * @method
+    * @name sxbet#watchMyTrades
+    * @description streams the authenticated wallet's fills over its per-account v3 channel
+    * @see https://docs.sx.bet/api-reference/channel-fills-v3
+    * @param {string} [outcome] unified outcome or outcome token id to narrow the stream down to
+    * @param {int} [since] timestamp in ms of the earliest trade to return
+    * @param {int} [limit] the maximum number of trades to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
+    */
     public async override Task<List<ccxt.Trade>> WatchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.walletAddress == null))
         {
-            throw new ArgumentsRequired ((this.id + " watchMyTrades() requires a walletAddress")) ;
+            throw new ArgumentsRequired((this.id + " watchMyTrades() requires a walletAddress"));
         }
         string messageHash = "myTrades";
         if ((outcome != null))
         {
             await this.loadOutcome(outcome);
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
-            string? sym = this.safeString(outcomeObj, "outcome", "");
+            string sym = this.safeString(outcomeObj, "outcome", "");
             messageHash = ("myTrades::" + sym);
         }
         string channel = ("account:fills_v3_#" + this.walletAddress);
-        object trades = await this.subscribeSxbetChannel(messageHash, channel);
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limit, "timestamp", true));
+        ccxt.pro.ArrayCache trades = await this.subscribeSxbetChannel(messageHash, channel);
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit, "timestamp", true));
     }
 
-    public virtual void handleMyTrade(WebSocketClient client, object rows)
+    public virtual void handleMyTrade(WebSocketClient client, IList<object> rows)
     {
         //
         //     FillV3 rows - identical to GET /fills-v3
         //
-        int rowsLength = getArrayLength(rows);
-        for (int i = 0; i < rowsLength; i++)
+        Int64 rowsLength = ((rows)?.Count ?? 0);
+        for (int i = 0; i < ((int)rowsLength); i++)
         {
-            object rawRow = getValue(rows, i);
+            IDictionary<string, object> rawRow = ((IDictionary<string, object>)rows[i]);
             IDictionary<string, object> row = this.safeDict(rawRow, "fill", rawRow);
-            IDictionary<string, object> trade = ((IDictionary<string, object>)this.parseSxbetV3Fill(row));
-            string? sym = this.safeString(trade, "outcome");
+            Dictionary<string, object> trade = this.parseSxbetV3Fill(row);
+            string sym = this.safeString(trade, "outcome");
             if ((sym == null))
             {
                 continue;
@@ -3035,7 +2450,7 @@ public partial class sxbet : PredictionExchange
             if ((this.myTrades == null))
             {
                 Int64? myTradesLimit = this.safeInteger(this.options, "myTradesLimit", 1000);
-                this.myTrades = new ArrayCacheByOutcomeById(myTradesLimit);
+                this.myTrades = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheByOutcomeById(myTradesLimit));
             }
             ccxt.pro.ArrayCache stored = this.myTrades;
             stored.append(trade);
@@ -3045,56 +2460,56 @@ public partial class sxbet : PredictionExchange
     }
 
     /**
-     * @method
-     * @name sxbet#watchOrders
-     * @description streams updates of the authenticated wallet's orders over its per-account v3 channel
-     * @see https://docs.sx.bet/api-reference/channel-orders-v3
-     * @param {string} [outcome] unified outcome or outcome token id to narrow the stream down to
-     * @param {int} [since] timestamp in ms of the earliest order to return
-     * @param {int} [limit] the maximum number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
-     */
+    * @method
+    * @name sxbet#watchOrders
+    * @description streams updates of the authenticated wallet's orders over its per-account v3 channel
+    * @see https://docs.sx.bet/api-reference/channel-orders-v3
+    * @param {string} [outcome] unified outcome or outcome token id to narrow the stream down to
+    * @param {int} [since] timestamp in ms of the earliest order to return
+    * @param {int} [limit] the maximum number of orders to return
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
+    */
     public async override Task<List<ccxt.Order>> WatchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.walletAddress == null))
         {
-            throw new ArgumentsRequired ((this.id + " watchOrders() requires a walletAddress")) ;
+            throw new ArgumentsRequired((this.id + " watchOrders() requires a walletAddress"));
         }
         string messageHash = "orders";
         if ((outcome != null))
         {
             await this.loadOutcome(outcome);
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
-            string? sym = this.safeString(outcomeObj, "outcome", "");
+            string sym = this.safeString(outcomeObj, "outcome", "");
             messageHash = ("orders::" + sym);
         }
         string channel = ("account:orders_v3_#" + this.walletAddress);
-        object orders = await this.subscribeSxbetChannel(messageHash, channel);
-        return ccxt.BaseExchange.ToOrderList(this.filterBySinceLimit(this.toArray(orders), since, limit, "timestamp", true));
+        ccxt.pro.ArrayCache orders = await this.subscribeSxbetChannel(messageHash, channel);
+        return ccxt.BaseExchange.ToOrderList(this.filterBySinceLimit(orders, since, limit, "timestamp", true));
     }
 
-    public virtual void handleOrder(WebSocketClient client, object rows)
+    public virtual void handleOrder(WebSocketClient client, IList<object> rows)
     {
         //
         //     OrderV3 rows - identical to GET /orders-v3 (plus INACTIVE states with inactiveReason)
         //
-        int rowsLength = getArrayLength(rows);
-        for (int i = 0; i < rowsLength; i++)
+        Int64 rowsLength = ((rows)?.Count ?? 0);
+        for (int i = 0; i < ((int)rowsLength); i++)
         {
-            object rawRow = getValue(rows, i);
+            IDictionary<string, object> rawRow = ((IDictionary<string, object>)rows[i]);
             IDictionary<string, object> row = this.safeDict(rawRow, "order", rawRow);
-            Dictionary<string, object> order = this.parsePredictionOrder(row);
+            Dictionary<string, object> order = this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, row));
             if ((this.orders == null))
             {
                 Int64? cacheLimit = this.safeInteger(this.options, "ordersLimit", 1000);
-                this.orders = new ArrayCacheByOutcomeById(cacheLimit);
+                this.orders = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheByOutcomeById(cacheLimit));
             }
             ccxt.pro.ArrayCache stored = this.orders;
             stored.append(order);
             client.resolve(stored, "orders");
-            string? sym = this.safeString(order, "outcome");
+            string sym = this.safeString(order, "outcome");
             if ((sym != null))
             {
                 client.resolve(stored, ("orders::" + sym));
@@ -3102,7 +2517,7 @@ public partial class sxbet : PredictionExchange
         }
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         // sx.bet returns { "error": "Bad Request", "message": <code or [strings]>, "statusCode": 4xx };
         // map the known codes to ccxt errors so callers can distinguish a rejected order or a
@@ -3112,94 +2527,96 @@ public partial class sxbet : PredictionExchange
         {
             return null;
         }
-        object message = this.safeValue(response, "message");
-        if ((message == null))
+        // validation failures arrive in string-array form, business errors in single-code-string form
+        List<object> messageList = this.safeStringList(response, new List<object>() { "message" });
+        string messageString = this.safeString(response, "message");
+        if ((messageList != null))
+        {
+            string messageJoined = String.Join(", ", messageList);
+            if ((messageJoined != ""))
+            {
+                messageString = messageJoined;
+            }
+        }
+        if ((messageString == null))
         {
             return null;
         }
-        // validation failures arrive in string-array form, business errors in single-code-string form
-        object messageString = null;
-        if (((message is IList<object>) || (message.GetType().IsGenericType && message.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            messageString = String.Join(", ", ((IList<object>)message).ToArray());
-        } else
-        {
-            messageString = message;
-        }
-        string feedback = ((this.id + " ") + (body));
-        this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), messageString, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), messageString, feedback);
+        string feedback = ((this.id + " ") + body);
+        this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), messageString, feedback);
+        this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), messageString, feedback);
         // a 400 is a client-side bad request (bad params, invalid order), not a transport outage —
         // throw BadRequest instead of letting the base map the bare 400 to a retryable network-unavailable error
-        if ((code == 400))
+        if ((code == 400L))
         {
-            throw new BadRequest (feedback) ;
+            throw new BadRequest(feedback);
         }
         return null;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name sxbet#sign
-     * @description builds the request url and attaches the x-sx-api-key header; every private v3 route authenticates with the apiKey credential, so its absence fails fast instead of surfacing a raw 401
-     * @param {string} path the endpoint path
-     * @param {string[]} api the api group and access level
-     * @param {string} method the http method
-     * @param {object} params the request parameters
-     * @returns {object} a dict with url, method, body and headers
-     */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    * @ignore
+    * @method
+    * @name sxbet#sign
+    * @description builds the request url and attaches the x-sx-api-key header; every private v3 route authenticates with the apiKey credential, so its absence fails fast instead of surfacing a raw 401
+    * @param {string} path the endpoint path
+    * @param {string[]} api the api group and access level
+    * @param {string} method the http method
+    * @param {object} params the request parameters
+    * @returns {object} a dict with url, method, body and headers
+    */
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
-        api ??= new List<object>();
+        api ??= new List<object>() { "sxbet" };
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        string? apiGroup = ((string)(api != null && 0 < api.Count ? api[0] : null));
-        string? accessLevel = ((string)(api != null && 1 < api.Count ? api[1] : null));
-        if ((accessLevel == "private") && ((this.apiKey == null)))
+        string apiGroup = ((string)api[0]);
+        string accessLevel = ((string)api[1]);
+        if ((((accessLevel == "private")) && ((this.apiKey == null))))
         {
-            throw new AuthenticationError ((((this.id + " ") + path) + " is a private endpoint and requires the apiKey credential (the x-sx-api-key header)")) ;
+            throw new AuthenticationError((((this.id + " ") + path) + " is a private endpoint and requires the apiKey credential (the x-sx-api-key header)"));
         }
-        object baseUrls = (this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null);
-        string baseUrl = this.safeString(baseUrls, apiGroup, ((string)getValue(baseUrls, "sxbet")));
+        string baseUrl = ((string)(this.urlsApi?.TryGetValue("sxbet", out var _item2) == true ? _item2 : null));
+        string groupUrl = this.safeString(this.urlsApi, apiGroup);
+        if ((groupUrl != null))
+        {
+            baseUrl = groupUrl;
+        }
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.extend(new Dictionary<string, object>() {}, this.omit(parameters, this.extractParams(path)));
         Dictionary<string, object> existingHeaders = new Dictionary<string, object>() {};
-        Dictionary<string, object> headersExtended = this.extend(new Dictionary<string, object>() {
-            { "Accept", "application/json" },
-            { "Content-Type", "application/json" },
-        }, existingHeaders);
+        Dictionary<string, object> headersExtended = this.extend(new Dictionary<string, object>() { { "Accept", "application/json" }, { "Content-Type", "application/json" } }, existingHeaders);
         if ((this.apiKey != null))
         {
             headersExtended["x-sx-api-key"] = this.apiKey;
         }
         // DELETE /orders-v3 carries its order ids in a JSON body; the other DELETE routes -
         // /orders-v3/all and /orders-v3/event - take query parameters, like every GET
-        bool sendAsQuery = ((method == "GET"));
+        bool? sendAsQuery = ((method == "GET"));
         if ((method == "DELETE"))
         {
-            sendAsQuery = !(inOp(query, "orders"));
+            if ((query != null && query.ContainsKey("orders")))
+            {
+                sendAsQuery = false;
+            }
+            else
+            {
+                sendAsQuery = true;
+            }
         }
-        string? bodyValue = null;
-        if (sendAsQuery)
+        string bodyValue = null;
+        if ((sendAsQuery == true))
         {
             string querystring = this.urlencode(query);
-            if (querystring != "")
+            if ((querystring != ""))
             {
-                url = url + ("?" + querystring);
-            }
-        } else
-        {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
-            {
-                bodyValue = this.json(query);
+                url += ("?" + querystring);
             }
         }
-        return new Dictionary<string, object>() {
-            { "url", url },
-            { "method", method },
-            { "body", bodyValue },
-            { "headers", headersExtended },
-        };
+        else if (((new List<object>(query.Keys)).Count > 0L))
+        {
+            bodyValue = this.json(query);
+        }
+        return new Dictionary<string, object>() { { "url", url }, { "method", method }, { "body", bodyValue }, { "headers", headersExtended } };
     }
 }

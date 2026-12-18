@@ -762,10 +762,52 @@ func (this *Polymarket) DataPublicGetV1PositionsCombos(args ...any) <-chan ccxt.
 	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("v1/positions/combos", []string{"data", "public"}, "GET", params, map[string]any{"cost": float64(1)}))
 }
 
+// DataPublicGetV2Positions returns a channel that yields a JSON object.
+func (this *Polymarket) DataPublicGetV2Positions(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("v2/positions", []string{"data", "public"}, "GET", params, map[string]any{"cost": float64(1)}))
+}
+
 // DataPublicGetValue returns a channel that yields a JSON array.
 func (this *Polymarket) DataPublicGetValue(args ...any) <-chan ccxt.EndpointResult[[]any] {
 	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
 	return ccxt.EndpointTyped[[]any](this.RequestAsync("value", []string{"data", "public"}, "GET", params, map[string]any{"cost": float64(1)}))
+}
+
+// PerpsPublicPostAccountInternalTransfer returns a channel that yields a JSON object.
+func (this *Polymarket) PerpsPublicPostAccountInternalTransfer(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("account/internal-transfer", []string{"perps", "public"}, "POST", params, map[string]any{"cost": float64(1)}))
+}
+
+// RpcPublicPostCall returns a channel that yields a JSON object.
+func (this *Polymarket) RpcPublicPostCall(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("call", []string{"rpc", "public"}, "POST", params, map[string]any{"cost": float64(1)}))
+}
+
+// RelayerPublicGetDeployed returns a channel that yields a JSON object.
+func (this *Polymarket) RelayerPublicGetDeployed(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("deployed", []string{"relayer", "public"}, "GET", params, map[string]any{"cost": float64(1)}))
+}
+
+// RelayerPublicGetV1AccountTransactionsParams returns a channel that yields a JSON object.
+func (this *Polymarket) RelayerPublicGetV1AccountTransactionsParams(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("v1/account/transactions/params", []string{"relayer", "public"}, "GET", params, map[string]any{"cost": float64(1)}))
+}
+
+// RelayerPrivateGetV1AccountTransactionsId returns a channel that yields a JSON object.
+func (this *Polymarket) RelayerPrivateGetV1AccountTransactionsId(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("v1/account/transactions/{id}", []string{"relayer", "private"}, "GET", params, map[string]any{"cost": float64(1)}))
+}
+
+// RelayerPrivatePostSubmit returns a channel that yields a JSON object.
+func (this *Polymarket) RelayerPrivatePostSubmit(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("submit", []string{"relayer", "private"}, "POST", params, map[string]any{"cost": float64(1)}))
 }
 
 // CombosPublicGetV1RfqComboMarkets returns a channel that yields a JSON object.

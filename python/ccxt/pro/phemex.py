@@ -4,8 +4,8 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
@@ -28,7 +28,7 @@ class phemex(ccxt.async_support.phemex):
                 'watchOHLCV': True,
                 'unWatchTrades': True,
                 'unWatchOHLCV': True,
-                'watchPositions': None,  # TODO
+                'watchPositions': None,
                 # multi-endpoints are not supported: https://github.com/ccxt/ccxt/pull/21490
                 'watchOrderBookForSymbols': False,
                 'watchTradesForSymbols': False,
@@ -52,33 +52,20 @@ class phemex(ccxt.async_support.phemex):
             },
         })
 
-    def from_en(self, en: object, scale: object) -> Str:
+    def from_en(self, en: Str, scale: Int) -> Str:
         if en is None:
             return None
         precise = Precise(en)
-        precise.decimals = self.sum(precise.decimals, scale)
+        precise.decimals = (precise.decimals + self.safe_integer([scale], 0, 0))
         precise.reduce()
         return str(precise)
 
-    def from_ep(self, ep: Str, market: Market = None) -> Str:
-        if (ep is None) or (market is None):
-            return ep
-        return self.from_en(ep, self.safe_integer(market, 'priceScale'))
-
-    def from_ev(self, ev: Str, market: Market = None) -> Str:
-        if (ev is None) or (market is None):
-            return ev
-        return self.from_en(ev, self.safe_integer(market, 'valueScale'))
-
-    def from_er(self, er: Str, market: Market = None) -> Str:
-        if (er is None) or (market is None):
-            return er
-        return self.from_en(er, self.safe_integer(market, 'ratioScale'))
-
     def request_id(self) -> int:
         self.lock_id()
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
-        self.options['requestId'] = requestId
+        options = self.options
+        requestId = (self.safe_integer(options, 'requestId', 0) + 1)
+        options['requestId'] = requestId
+        self.options = options
         self.unlock_id()
         return requestId
 
@@ -102,7 +89,7 @@ class phemex(ccxt.async_support.phemex):
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId, market)
         marketValue = marketResolved
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.000001)
         lastString = self.from_ep(self.safe_string(ticker, 'close'), marketValue)
         last = self.parse_number(lastString)
@@ -131,7 +118,7 @@ class phemex(ccxt.async_support.phemex):
             'open': open,
             'close': last,
             'last': last,
-            'previousClose': None,  # previous day close
+            'previousClose': None,
             'change': change,
             'percentage': percentage,
             'average': average,
@@ -142,7 +129,7 @@ class phemex(ccxt.async_support.phemex):
             'info': ticker,
         })
 
-    def parse_perpetual_ticker(self, ticker: list[object], market: Market = None) -> Ticker:
+    def parse_perpetual_ticker(self, ticker: list, market: Market = None) -> Ticker:
         #
         #    [
         #        "STXUSDT",
@@ -162,7 +149,7 @@ class phemex(ccxt.async_support.phemex):
         marketId = self.safe_string(ticker, 0)
         marketResolved = self.safe_market(marketId, market)
         marketValue = marketResolved
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         lastString = self.from_ep(self.safe_string(ticker, 4), marketValue)
         last = self.parse_number(lastString)
         quoteVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 6), marketValue))
@@ -190,7 +177,7 @@ class phemex(ccxt.async_support.phemex):
             'open': open,
             'close': last,
             'last': last,
-            'previousClose': None,  # previous day close
+            'previousClose': None,
             'change': change,
             'percentage': percentage,
             'average': average,
@@ -285,20 +272,22 @@ class phemex(ccxt.async_support.phemex):
         elif 'data' in message:
             data = self.safe_list(message, 'data', [])
             for i in range(0, len(data)):
-                tickers.append(self.parse_perpetual_ticker(data[i]))
+                tickers.append(self.parse_perpetual_ticker(self.safe_list(data, i, [])))
+        tickersBySymbol = self.tickers
         for i in range(0, len(tickers)):
-            ticker = tickers[i]
-            symbol = self.safe_string(ticker, 'symbol', '')
+            symbol = self.safe_string(tickers[i], 'symbol', '')
             messageHash = 'ticker:' + symbol
             timestamp = self.safe_integer_product(message, 'timestamp', 0.000001)
-            ticker['timestamp'] = timestamp
-            ticker['datetime'] = self.iso8601(timestamp)
-            self.tickers[symbol] = ticker
+            ticker = self.extend(tickers[i], {
+                'timestamp': timestamp,
+                'datetime': self.iso8601(timestamp),
+            })
+            tickersBySymbol[symbol] = ticker
+            self.tickers = tickersBySymbol
             client.resolve(ticker, messageHash)
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-account-order-position-aop
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-account-order-position-aop
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-wallet-order-messages
@@ -313,11 +302,11 @@ class phemex(ccxt.async_support.phemex):
         type, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, params)
         usePerpetualApi = self.safe_string(paramsMarketType, 'settle') == 'USDT'
         messageHash = 'perpetual:balance'
-        if not usePerpetualApi:
+        if not usePerpetualApi and (type is not None):
             messageHash = type + ':balance'
         return await self.subscribe_private(type, messageHash, paramsMarketType)
 
-    def handle_balance(self, type: str, client: Client, message: list[object]):
+    def handle_balance(self, client: Client, message: list, type: str):
         # spot
         #    [
         #       {
@@ -360,31 +349,38 @@ class phemex(ccxt.async_support.phemex):
         #        }
         #    ]
         #
-        self.balance['info'] = message
-        for i in range(0, len(message)):
+        balanceState = self.balance
+        balanceState['info'] = message
+        messageLength = len(message)
+        for i in range(0, messageLength):
             balance = self.safe_dict(message, i)
             currencyId = self.safe_string(balance, 'currency')
             code = self.safe_currency_code(currencyId)
             currency = self.safe_dict(self.currencies, code, {})
             scale = self.safe_integer(currency, 'valueScale', 8)
             account = self.account()
-            used = self.safe_string(balance, 'totalUsedBalanceRv')
-            if used is None:
+            usedRv = self.safe_string(balance, 'totalUsedBalanceRv')
+            used = usedRv
+            if usedRv is None:
                 usedEv = self.safe_string(balance, 'totalUsedBalanceEv')
                 if usedEv is None:
                     lockedTradingBalanceEv = self.safe_string(balance, 'lockedTradingBalanceEv')
                     lockedWithdrawEv = self.safe_string_2(balance, 'lockedWithdrawEv', 'lockedWithdrawRv')
                     usedEv = Precise.string_add(lockedTradingBalanceEv, lockedWithdrawEv)
                 used = self.from_en(usedEv, scale)
-            total = self.safe_string(balance, 'accountBalanceRv')
-            if total is None:
+            totalRv = self.safe_string(balance, 'accountBalanceRv')
+            total = totalRv
+            if totalRv is None:
                 totalEv = self.safe_string_2(balance, 'accountBalanceEv', 'balanceEv')
                 total = self.from_en(totalEv, scale)
             account['used'] = used
             account['total'] = total
             if code is not None:
-                self.balance[code] = account
-            self.balance = self.safe_balance(self.balance)
+                balanceState[code] = account
+        if messageLength > 0:
+            self.balance = self.safe_balance(balanceState)
+        else:
+            self.balance = balanceState
         messageHash = type + ':balance'
         client.resolve(self.balance, messageHash)
 
@@ -418,13 +414,17 @@ class phemex(ccxt.async_support.phemex):
         name = 'trade'
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = name + ':' + symbol
-        stored = self.safe_value(self.trades, symbol)
+        tradesBySymbol = self.trades
+        stored = None
+        if symbol in tradesBySymbol:
+            stored = tradesBySymbol[symbol]
         if stored is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            tradesBySymbol[symbol] = stored
+            self.trades = tradesBySymbol
         trades = self.safe_list_2(message, 'trades', 'trades_p', [])
         parsed = self.parse_trades(trades, market)
         for i in range(0, len(parsed)):
@@ -465,7 +465,7 @@ class phemex(ccxt.async_support.phemex):
         #
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         candles = self.safe_list_2(message, 'kline', 'kline_p', [])
         first = self.safe_list(candles, 0, [])
         interval = self.safe_string(first, 1)
@@ -473,20 +473,23 @@ class phemex(ccxt.async_support.phemex):
         if timeframe is not None:
             messageHash = 'kline:' + timeframe + ':' + symbol
             ohlcvs = self.parse_ohlcvs(candles, market)
-            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-            stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
+            ohlcvsBySymbol = self.ohlcvs
+            symbolOhlcvs = self.safe_dict(ohlcvsBySymbol, symbol, {})
+            stored = None
+            if timeframe in symbolOhlcvs:
+                stored = symbolOhlcvs[timeframe]
             if stored is None:
                 limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
                 stored = ArrayCacheByTimestamp(limit)
-                self.ohlcvs[symbol][timeframe] = stored
+                symbolOhlcvs[timeframe] = stored
+            ohlcvsBySymbol[symbol] = symbolOhlcvs
+            self.ohlcvs = ohlcvsBySymbol
             for i in range(0, len(ohlcvs)):
-                candle = ohlcvs[i]
-                stored.append(candle)
+                stored.append(ohlcvs[i])
             client.resolve(stored, messageHash)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-24-hours-ticker
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-24-hours-ticker
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-24-hours-ticker
@@ -519,7 +522,6 @@ class phemex(ccxt.async_support.phemex):
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-24-hours-ticker
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-24-hours-ticker
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-24-hours-ticker
@@ -563,7 +565,6 @@ class phemex(ccxt.async_support.phemex):
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-trade
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-trade
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-trade
@@ -579,6 +580,7 @@ class phemex(ccxt.async_support.phemex):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
+        marketId = self.safe_string(market, 'id', '')
         url = self.urls['api']['ws']
         requestId = self.request_id()
         isSwap = market['swap']
@@ -592,9 +594,7 @@ class phemex(ccxt.async_support.phemex):
         subscribe = {
             'method': method,
             'id': requestId,
-            'params': [
-                market['id'],
-            ],
+            'params': [marketId],
         }
         request = self.deep_extend(subscribe, params)
         trades = await self.watch(url, messageHash, request, messageHash)
@@ -605,13 +605,12 @@ class phemex(ccxt.async_support.phemex):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-orderbook
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-orderbook-for-new-model
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-30-levels-orderbook
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-full-orderbook
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -621,6 +620,7 @@ class phemex(ccxt.async_support.phemex):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
+        marketId = self.safe_string(market, 'id', '')
         url = self.urls['api']['ws']
         requestId = self.request_id()
         isSwap = market['swap']
@@ -634,9 +634,7 @@ class phemex(ccxt.async_support.phemex):
         subscribe = {
             'method': method,
             'id': requestId,
-            'params': [
-                market['id'],
-            ],
+            'params': [marketId],
         }
         request = self.deep_extend(subscribe, params)
         orderbook = await self.watch(url, messageHash, request, messageHash)
@@ -644,7 +642,6 @@ class phemex(ccxt.async_support.phemex):
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#subscribe-kline
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#subscribe-kline
         https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#subscribe-kline
@@ -661,6 +658,7 @@ class phemex(ccxt.async_support.phemex):
             await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
+        marketId = self.safe_string(market, 'id', '')
         url = self.urls['api']['ws']
         requestId = self.request_id()
         isSwap = market['swap']
@@ -674,10 +672,7 @@ class phemex(ccxt.async_support.phemex):
         subscribe = {
             'method': method,
             'id': requestId,
-            'params': [
-                market['id'],
-                self.safe_integer(self.timeframes, timeframe),
-            ],
+            'params': [marketId, self.safe_integer(self.timeframes, timeframe)],
         }
         request = self.deep_extend(subscribe, params)
         ohlcv = await self.watch(url, messageHash, request, messageHash)
@@ -686,7 +681,7 @@ class phemex(ccxt.async_support.phemex):
             limitResolved = ohlcv.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    async def un_subscribe_public(self, method: str, subMessageHash: str, marketParams: list, subscription: dict, params: dict = {}):
+    async def un_subscribe_public(self, method: str, subMessageHash: str, marketParams: list, subscription: dict, params: dict = {}) -> object:
         url = self.urls['api']['ws']
         requestId = self.request_id()
         messageHash = 'unsubscribe:' + subMessageHash
@@ -718,7 +713,9 @@ class phemex(ccxt.async_support.phemex):
         await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        isUsdtSwap = (market['swap'] is True) and (market['settle'] == 'USDT')
+        marketId = self.safe_string(market, 'id', '')
+        isSwap = market['swap']
+        isUsdtSwap = (isSwap is True) and (market['settle'] == 'USDT')
         name = 'trade'
         if isUsdtSwap:
             name = 'trade_p'
@@ -726,7 +723,7 @@ class phemex(ccxt.async_support.phemex):
             'topic': 'trades',
             'symbols': [symbolValue],
         }
-        return await self.un_subscribe_public(name + '.unsubscribe', 'trade:' + symbolValue, [market['id']], subscription, params)
+        return await self.un_subscribe_public(name + '.unsubscribe', 'trade:' + symbolValue, [marketId], subscription, params)
 
     async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
@@ -744,16 +741,20 @@ class phemex(ccxt.async_support.phemex):
         await self.load_markets()
         market = self.market(symbol)
         symbolValue = market['symbol']
-        isUsdtSwap = (market['swap'] is True) and (market['settle'] == 'USDT')
+        marketId = self.safe_string(market, 'id', '')
+        isSwap = market['swap']
+        isUsdtSwap = (isSwap is True) and (market['settle'] == 'USDT')
         name = 'kline'
         if isUsdtSwap:
             name = 'kline_p'
         subscription = {
             'topic': 'ohlcv',
-            'symbolsAndTimeframes': [[symbolValue, timeframe]],
+            'symbolsAndTimeframes': [
+                [symbolValue, timeframe],
+            ],
         }
         # phemex drops only the given interval when it is sent along with the symbol
-        marketParams = [market['id'], self.safe_integer(self.timeframes, timeframe)]
+        marketParams = [marketId, self.safe_integer(self.timeframes, timeframe)]
         return await self.un_subscribe_public(name + '.unsubscribe', 'kline:' + timeframe + ':' + symbolValue, marketParams, subscription, params)
 
     def handle_un_subscription(self, client: Client, message: dict):
@@ -764,10 +765,11 @@ class phemex(ccxt.async_support.phemex):
         #     { "error": { "code": 6001, "message": "invalid argument" }, "id": 2, "result": null }
         #
         id = self.safe_string(message, 'id')
-        subscriptionHashes = list(client.subscriptions.keys())
+        subscriptions = client.subscriptions
+        subscriptionHashes = list(subscriptions.keys())
         for i in range(0, len(subscriptionHashes)):
             subscriptionHash = subscriptionHashes[i]
-            subscription = client.subscriptions[subscriptionHash]
+            subscription = self.safe_dict(subscriptions, subscriptionHash)
             isUnSubscription = self.safe_bool(subscription, 'unsubscribe', False)
             subscriptionId = self.safe_string(subscription, 'id')
             if isUnSubscription and (subscriptionId is not None) and (subscriptionId == id):
@@ -776,20 +778,20 @@ class phemex(ccxt.async_support.phemex):
                 error = self.safe_dict(message, 'error')
                 if error is not None:
                     # the stream stays subscribed, so drop only the pending unsubscribe
-                    del client.subscriptions[subscriptionHash]
+                    client.subscriptions = self.omit(subscriptions, subscriptionHash)
                     client.reject(ExchangeError(self.id + ' ' + self.json(error)), subscriptionHash)
                     return
                 self.clean_unsubscription(client, subMessageHash, messageHash)
                 self.clean_cache(subscription)
                 return
 
-    def custom_handle_delta(self, bookside: object, delta: list[object], market: Market = None):
+    def custom_handle_delta(self, bookside: object, delta: list, market: Market = None):
         bidAsk = self.custom_parse_bid_ask(delta, 0, 1, market)
         bookside.storeArray(bidAsk)
 
-    def custom_handle_deltas(self, bookside: object, deltas: list[object], market: Market = None):
+    def custom_handle_deltas(self, bookside: object, deltas: list, market: Market = None):
         for i in range(0, len(deltas)):
-            self.custom_handle_delta(bookside, deltas[i], market)
+            self.custom_handle_delta(bookside, self.safe_list(deltas, i, []), market)
 
     def handle_order_book(self, client: Client, message: dict):
         #
@@ -837,7 +839,7 @@ class phemex(ccxt.async_support.phemex):
         #
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         type = self.safe_string(message, 'type')
         depth = self.safe_integer(message, 'depth')
         name = 'orderbook'
@@ -846,28 +848,35 @@ class phemex(ccxt.async_support.phemex):
         timestamp = self.safe_integer_product(message, 'timestamp', 0.000001)
         if type == 'snapshot':
             book = self.safe_dict_2(message, 'book', 'orderbook_p', {})
-            snapshot = self.custom_parse_order_book(book, symbol, timestamp, 'bids', 'asks', 0, 1, market)
-            snapshot['nonce'] = nonce
+            parsedSnapshot = self.custom_parse_order_book(book, symbol, timestamp, 'bids', 'asks', 0, 1, market)
+            snapshot = self.extend(parsedSnapshot, {
+                'nonce': nonce,
+            })
             # reset the existing orderbook instead of replacing it: a consumer
             # holds a reference to the old object and would never see updates
             # after a re-subscription snapshot
-            if not (symbol in self.orderbooks):
-                self.orderbooks[symbol] = self.order_book({}, depth)
-            orderbook = self.orderbooks[symbol]
+            orderbooks = self.orderbooks
+            if not (symbol in orderbooks):
+                orderbooks[symbol] = self.order_book({}, depth)
+                self.orderbooks = orderbooks
+            orderbook = orderbooks[symbol]
             orderbook.reset(snapshot)
             client.resolve(orderbook, messageHash)
         else:
-            if symbol in self.orderbooks:
-                orderbook = self.orderbooks[symbol]
+            orderbooks = self.orderbooks
+            if symbol in orderbooks:
+                orderbook = orderbooks[symbol]
+                orderbookDict = orderbook
                 changes = self.safe_dict_2(message, 'book', 'orderbook_p', {})
                 asks = self.safe_list(changes, 'asks', [])
                 bids = self.safe_list(changes, 'bids', [])
-                self.custom_handle_deltas(orderbook['asks'], asks, market)
-                self.custom_handle_deltas(orderbook['bids'], bids, market)
-                orderbook['nonce'] = nonce
-                orderbook['timestamp'] = timestamp
-                orderbook['datetime'] = self.iso8601(timestamp)
-                self.orderbooks[symbol] = orderbook
+                self.custom_handle_deltas(orderbookDict['asks'], asks, market)
+                self.custom_handle_deltas(orderbookDict['bids'], bids, market)
+                orderbookDict['nonce'] = nonce
+                orderbookDict['timestamp'] = timestamp
+                orderbookDict['datetime'] = self.iso8601(timestamp)
+                orderbooks[symbol] = orderbook
+                self.orderbooks = orderbooks
                 client.resolve(orderbook, messageHash)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -886,17 +895,19 @@ class phemex(ccxt.async_support.phemex):
         symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
         if symbol is not None:
             market = self.market(symbol)
-            messageHash = 'trades:' + self.safe_string(market, 'symbol', '')
+            messageHash = 'trades:' + market['symbol']
         isUsdtMarket = (market is not None) and (market['settle'] == 'USDT')
         settleRequest = {}
         if isUsdtMarket:
-            settleRequest = {'settle': 'USDT'}
+            settleRequest = {
+                'settle': 'USDT',
+            }
         type, paramsType = self.handle_market_type_and_params('watchMyTrades', market, self.extend(params, settleRequest))
         if symbol is None:
             settle = self.safe_string(paramsType, 'settle')
             if settle == 'USDT':
                 messageHash = 'trades:perpetual'
-            else:
+            elif type is not None:
                 messageHash = 'trades:' + type
         trades = await self.subscribe_private(type, messageHash, paramsType)
         limitResolved = limit
@@ -904,7 +915,7 @@ class phemex(ccxt.async_support.phemex):
             limitResolved = trades.getLimit(symbolResolved, limit)
         return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
 
-    def handle_my_trades(self, client: Client, message: list[object]):
+    def handle_my_trades(self, client: Client, message: list):
         #
         # swap
         #    [
@@ -1009,7 +1020,7 @@ class phemex(ccxt.async_support.phemex):
         marketIds = {}
         type = None
         for i in range(0, tradesLength):
-            rawTrade = message[i]
+            rawTrade = self.safe_dict(message, i, {})
             marketId = self.safe_string(rawTrade, 'symbol')
             market = self.safe_market(marketId)
             parsed = self.parse_trade(rawTrade)
@@ -1017,7 +1028,10 @@ class phemex(ccxt.async_support.phemex):
             symbol = parsed['symbol']
             if type is None:
                 marketSettle = self.safe_string(market, 'settle')
-                type = 'perpetual' if (marketSettle == 'USDT') else market['type']
+                if marketSettle == 'USDT':
+                    type = 'perpetual'
+                else:
+                    type = self.safe_string(market, 'type')
             if symbol is not None:
                 marketIds[symbol] = True
         keys = list(marketIds.keys())
@@ -1026,8 +1040,9 @@ class phemex(ccxt.async_support.phemex):
             hash = channel + ':' + market
             client.resolve(cachedTrades, hash)
         # generic subscription
-        messageHash = channel + ':' + type
-        client.resolve(cachedTrades, messageHash)
+        if type is not None:
+            messageHash = channel + ':' + type
+            client.resolve(cachedTrades, messageHash)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1045,17 +1060,19 @@ class phemex(ccxt.async_support.phemex):
         symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
         if symbol is not None:
             market = self.market(symbol)
-            messageHash = 'orders:' + self.safe_string(market, 'symbol', '')
+            messageHash = 'orders:' + market['symbol']
         isUsdtMarket = (market is not None) and (market['settle'] == 'USDT')
         settleRequest = {}
         if isUsdtMarket:
-            settleRequest = {'settle': 'USDT'}
+            settleRequest = {
+                'settle': 'USDT',
+            }
         type, paramsType = self.handle_market_type_and_params('watchOrders', market, self.extend(params, settleRequest))
         isUSDTSettled = self.safe_string(paramsType, 'settle') == 'USDT'
         if symbol is None:
             if isUSDTSettled:
                 messageHash = 'orders:perpetual'
-            else:
+            elif type is not None:
                 messageHash = 'orders:' + type
         orders = await self.subscribe_private(type, messageHash, paramsType)
         limitResolved = limit
@@ -1063,7 +1080,7 @@ class phemex(ccxt.async_support.phemex):
             limitResolved = orders.getLimit(symbolResolved, limit)
         return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
-    def handle_orders(self, client: Client, message: object):
+    def handle_orders(self, client: Client, message: dict):
         # spot update
         # {
         #        "closed":[
@@ -1222,26 +1239,28 @@ class phemex(ccxt.async_support.phemex):
         #        ...
         #    ]
         #
+        # spot and swap send 'orders' / 'orders_p' as a dict, perpetual sends 'orders_p' as a list
         trades = []
         parsedOrders = []
-        if ('closed' in message) or ('fills' in message) or ('open' in message):
-            closed = self.safe_list(message, 'closed', [])
-            open = self.safe_list(message, 'open', [])
-            orders = self.array_concat(open, closed)
+        ordersDict = self.safe_dict_2(message, 'orders', 'orders_p', {})
+        if ('closed' in ordersDict) or ('fills' in ordersDict) or ('open' in ordersDict):
+            closed = self.safe_list(ordersDict, 'closed', [])
+            open = self.safe_list(ordersDict, 'open', [])
+            orders = (open + closed)
             ordersLength = len(orders)
             if ordersLength == 0:
                 return
-            trades = self.safe_list(message, 'fills', [])
+            trades = self.safe_list(ordersDict, 'fills', [])
             for i in range(0, len(orders)):
-                rawOrder = orders[i]
-                parsedOrder = self.parse_order(rawOrder)
+                parsedOrder = self.parse_order(self.safe_dict(orders, i, {}))
                 parsedOrders.append(parsedOrder)
         else:
-            messageLength = len(message)
-            if messageLength == 0:
+            updates = self.safe_list(message, 'orders_p', [])
+            updatesLength = len(updates)
+            if updatesLength == 0:
                 return
-            for i in range(0, messageLength):
-                update = message[i]
+            for i in range(0, updatesLength):
+                update = updates[i]
                 action = self.safe_string(update, 'action')
                 if (action is not None) and (action != 'Cancel'):
                     # order + trade info together
@@ -1258,19 +1277,23 @@ class phemex(ccxt.async_support.phemex):
         for i in range(0, len(parsedOrders)):
             parsed = parsedOrders[i]
             stored.append(parsed)
-            symbol = parsed['symbol']
+            symbol = self.safe_string(parsed, 'symbol', '')
             market = self.market(symbol)
             if type is None:
                 isUsdt = market['settle'] == 'USDT'
-                type = 'perpetual' if isUsdt else market['type']
+                if isUsdt:
+                    type = 'perpetual'
+                else:
+                    type = market['type']
             marketIds[symbol] = True
         keys = list(marketIds.keys())
         for i in range(0, len(keys)):
             currentMessageHash = 'orders' + ':' + keys[i]
             client.resolve(self.orders, currentMessageHash)
         # resolve generic subscription (spot or swap)
-        messageHash = 'orders:' + type
-        client.resolve(self.orders, messageHash)
+        if type is not None:
+            messageHash = 'orders:' + type
+            client.resolve(self.orders, messageHash)
 
     def parse_ws_swap_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1402,10 +1425,10 @@ class phemex(ccxt.async_support.phemex):
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
         marketValue = marketResolved
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         status = self.parse_order_status(self.safe_string(order, 'ordStatus'))
         side = self.safe_string_lower(order, 'side')
-        type = self.parseOrderType(self.safe_string(order, 'ordType'))
+        type = self.parse_order_type(self.safe_string(order, 'ordType'))
         price = self.safe_string(order, 'priceRp', self.from_ep(self.safe_string(order, 'priceEp'), marketValue))
         amount = self.safe_string(order, 'orderQty')
         filled = self.safe_string(order, 'cumQty')
@@ -1540,11 +1563,12 @@ class phemex(ccxt.async_support.phemex):
         #     ]
         # }
         id = self.safe_string(message, 'id', '')
-        if id in client.subscriptions:
-            method = self.safe_value(client.subscriptions, id)
-            del client.subscriptions[id]
+        subscriptions = client.subscriptions
+        if id in subscriptions:
+            method = self.safe_bool(subscriptions, id)
+            client.subscriptions = self.omit(subscriptions, id)
             if method is not True:
-                method(client, message)
+                self.handle_authenticate(client, message)
                 return
         if ('result' in message) or ('error' in message):
             self.handle_un_subscription(client, message)
@@ -1563,8 +1587,7 @@ class phemex(ccxt.async_support.phemex):
             self.handle_order_book(client, message)
             return
         if ('orders' in message) or ('orders_p' in message):
-            orders = self.safe_dict_2(message, 'orders', 'orders_p', {})
-            self.handle_orders(client, orders)
+            self.handle_orders(client, message)
         if ('accounts' in message) or ('accounts_p' in message) or ('wallets' in message):
             type = 'spot'
             if 'accounts' in message:
@@ -1572,7 +1595,7 @@ class phemex(ccxt.async_support.phemex):
             if 'accounts_p' in message:
                 type = 'perpetual'
             accounts = self.safe_list_n(message, ['accounts', 'accounts_p', 'wallets'], [])
-            self.handle_balance(type, client, accounts)
+            self.handle_balance(client, accounts, type)
 
     def handle_authenticate(self, client: Client, message: dict):
         #
@@ -1592,10 +1615,11 @@ class phemex(ccxt.async_support.phemex):
         else:
             error = AuthenticationError(self.id + ' ' + self.json(message))
             client.reject(error, messageHash)
-            if messageHash in client.subscriptions:
-                del client.subscriptions[messageHash]
+            subscriptions = client.subscriptions
+            if messageHash in subscriptions:
+                client.subscriptions = self.omit(subscriptions, messageHash)
 
-    async def subscribe_private(self, type: Str, messageHash: str, params: dict = {}):
+    async def subscribe_private(self, type: Str, messageHash: str, params: dict = {}) -> object:
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
@@ -1616,28 +1640,34 @@ class phemex(ccxt.async_support.phemex):
         request = self.extend(request, paramsOmitted)
         return await self.watch(url, messageHash, request, channel)
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> object:
         self.check_required_credentials()
         url = self.urls['api']['ws']
         client = self.client(url)
         requestId = self.request_id()
         messageHash = 'authenticated'
-        future = self.safe_value(client.subscriptions, messageHash)
-        if future is None:
-            expiryDelta = self.safe_integer(self.options, 'expires', 120)
-            expiration = self.seconds() + expiryDelta
-            payload = self.apiKey + str(expiration)
-            signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
-            method = 'user.auth'
-            request = {
-                'method': method,
-                'params': ['API', self.apiKey, signature, expiration],
-                'id': requestId,
-            }
-            subscriptionHash = str(requestId)
-            message = self.extend(request, params)
-            if not (messageHash in client.subscriptions):
-                client.subscriptions[subscriptionHash] = self.handle_authenticate
-            future = await self.watch(url, messageHash, message, messageHash)
-            client.subscriptions[messageHash] = future
+        subscriptions = client.subscriptions
+        if messageHash in subscriptions:
+            existingFuture = subscriptions[messageHash]
+            if existingFuture is not None:
+                return existingFuture
+        expiryDelta = self.safe_integer(self.options, 'expires', 120)
+        expiration = (self.seconds() + expiryDelta)
+        payload = self.apiKey + str(expiration)
+        signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
+        method = 'user.auth'
+        request = {
+            'method': method,
+            'params': ['API', self.apiKey, signature, expiration],
+            'id': requestId,
+        }
+        subscriptionHash = str(requestId)
+        message = self.extend(request, params)
+        if not (messageHash in subscriptions):
+            subscriptions[subscriptionHash] = self.handle_authenticate
+            client.subscriptions = subscriptions
+        future = await self.watch(url, messageHash, message, messageHash)
+        updatedSubscriptions = client.subscriptions
+        updatedSubscriptions[messageHash] = future
+        client.subscriptions = updatedSubscriptions
         return future

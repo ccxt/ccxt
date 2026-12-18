@@ -8,90 +8,92 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestKeysort() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	// temporarily disable, as this test doesn't make sense in lib (bcz of GO) // todo: do something
-	if exchange.Milliseconds() > 0 {
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	if exchange.Milliseconds() > int64(0) {
 		return
 	}
-	// Test 1: Basic key sorting
-	var unsortedDict1 map[string]any = map[string]any{
-		"c": 3,
-		"a": 1,
-		"b": 2,
+	unsortedDict1 := map[string]any{"c": 3, "a": 1, "b": 2}
+	expectedSorted1 := map[string]any{"a": 1, "b": 2, "c": 3}
+	result1 := exchange.Keysort(unsortedDict1)
+	keys1 := []string{}
+	for key := range result1 {
+		keys1 = append(keys1, key)
 	}
-	var expectedSorted1 map[string]any = map[string]any{
-		"a": 1,
-		"b": 2,
-		"c": 3,
+	keys2 := []string{}
+	for key := range expectedSorted1 {
+		keys2 = append(keys2, key)
 	}
-	var result1 map[string]any = exchange.Keysort(unsortedDict1)
-	AssertDeepEqual(exchange, nil, "testKeysort", ccxt.ObjectKeys(result1), ccxt.ObjectKeys(expectedSorted1))
-	// Test 2: Already sorted dictionary
-	var unsortedDict2 map[string]any = map[string]any{
-		"alpha": "first",
-		"beta":  "second",
-		"gamma": "third",
+	AssertDeepEqual(exchange, nil, "testKeysort", keys1, keys2)
+	unsortedDict2 := map[string]any{"alpha": "first", "beta": "second", "gamma": "third"}
+	expectedSorted2 := map[string]any{"alpha": "first", "beta": "second", "gamma": "third"}
+	result2 := exchange.Keysort(unsortedDict2)
+	keys3 := []string{}
+	for key := range result2 {
+		keys3 = append(keys3, key)
 	}
-	var expectedSorted2 map[string]any = map[string]any{
-		"alpha": "first",
-		"beta":  "second",
-		"gamma": "third",
+	keys4 := []string{}
+	for key := range expectedSorted2 {
+		keys4 = append(keys4, key)
 	}
-	var result2 map[string]any = exchange.Keysort(unsortedDict2)
-	AssertDeepEqual(exchange, nil, "testKeysort", ccxt.ObjectKeys(result2), ccxt.ObjectKeys(expectedSorted2))
-	// Test 3: ccxt.Reverse sorted input
-	var unsortedDict3 map[string]any = map[string]any{
-		"z": "last",
-		"n": "middle",
-		"a": "first",
+	AssertDeepEqual(exchange, nil, "testKeysort", keys3, keys4)
+	unsortedDict3 := map[string]any{"z": "last", "n": "middle", "a": "first"}
+	expectedSorted3 := map[string]any{"a": "first", "n": "middle", "z": "last"}
+	result3 := exchange.Keysort(unsortedDict3)
+	keys5 := []string{}
+	for key := range result3 {
+		keys5 = append(keys5, key)
 	}
-	var expectedSorted3 map[string]any = map[string]any{
-		"a": "first",
-		"n": "middle",
-		"z": "last",
+	keys6 := []string{}
+	for key := range expectedSorted3 {
+		keys6 = append(keys6, key)
 	}
-	var result3 map[string]any = exchange.Keysort(unsortedDict3)
-	AssertDeepEqual(exchange, nil, "testKeysort", ccxt.ObjectKeys(result3), ccxt.ObjectKeys(expectedSorted3))
-	// Test 4: Empty dictionary
-	var unsortedDict4 map[string]any = map[string]any{}
-	var expectedSorted4 map[string]any = map[string]any{}
-	var result4 map[string]any = exchange.Keysort(unsortedDict4)
-	AssertDeepEqual(exchange, nil, "testKeysort", ccxt.ObjectKeys(result4), ccxt.ObjectKeys(expectedSorted4))
-	// Test 5: Single key dictionary
-	var unsortedDict5 map[string]any = map[string]any{
-		"only": "one",
+	AssertDeepEqual(exchange, nil, "testKeysort", keys5, keys6)
+	unsortedDict4 := map[string]any{}
+	expectedSorted4 := map[string]any{}
+	result4 := exchange.Keysort(unsortedDict4)
+	keys7 := []string{}
+	for key := range result4 {
+		keys7 = append(keys7, key)
 	}
-	var expectedSorted5 map[string]any = map[string]any{
-		"only": "one",
+	keys8 := []string{}
+	for key := range expectedSorted4 {
+		keys8 = append(keys8, key)
 	}
-	var result5 map[string]any = exchange.Keysort(unsortedDict5)
-	AssertDeepEqual(exchange, nil, "testKeysort", ccxt.ObjectKeys(result5), ccxt.ObjectKeys(expectedSorted5))
-	// Test 6: Numeric string keys
-	var unsortedDict6 map[string]any = map[string]any{
-		"10": "ten",
-		"2":  "two",
-		"1":  "one",
+	AssertDeepEqual(exchange, nil, "testKeysort", keys7, keys8)
+	unsortedDict5 := map[string]any{"only": "one"}
+	expectedSorted5 := map[string]any{"only": "one"}
+	result5 := exchange.Keysort(unsortedDict5)
+	keys9 := []string{}
+	for key := range result5 {
+		keys9 = append(keys9, key)
 	}
-	var expectedSorted6 map[string]any = map[string]any{
-		"1":  "one",
-		"10": "ten",
-		"2":  "two",
+	keys10 := []string{}
+	for key := range expectedSorted5 {
+		keys10 = append(keys10, key)
 	}
-	var result6 map[string]any = exchange.Keysort(unsortedDict6)
-	AssertDeepEqual(exchange, nil, "testKeysort", ccxt.ObjectKeys(result6), ccxt.ObjectKeys(expectedSorted6))
-	// Test 7: Mixed case keys (lexicographic sort)
-	var unsortedDict7 map[string]any = map[string]any{
-		"Banana": 1,
-		"apple":  2,
-		"Cherry": 3,
+	AssertDeepEqual(exchange, nil, "testKeysort", keys9, keys10)
+	unsortedDict6 := map[string]any{"10": "ten", "2": "two", "1": "one"}
+	expectedSorted6 := map[string]any{"1": "one", "10": "ten", "2": "two"}
+	result6 := exchange.Keysort(unsortedDict6)
+	keys11 := []string{}
+	for key := range result6 {
+		keys11 = append(keys11, key)
 	}
-	var expectedSorted7 map[string]any = map[string]any{
-		"Banana": 1,
-		"Cherry": 3,
-		"apple":  2,
+	keys12 := []string{}
+	for key := range expectedSorted6 {
+		keys12 = append(keys12, key)
 	}
-	var result7 map[string]any = exchange.Keysort(unsortedDict7)
-	AssertDeepEqual(exchange, nil, "testKeysort", ccxt.ObjectKeys(result7), ccxt.ObjectKeys(expectedSorted7))
+	AssertDeepEqual(exchange, nil, "testKeysort", keys11, keys12)
+	unsortedDict7 := map[string]any{"Banana": 1, "apple": 2, "Cherry": 3}
+	expectedSorted7 := map[string]any{"Banana": 1, "Cherry": 3, "apple": 2}
+	result7 := exchange.Keysort(unsortedDict7)
+	keys13 := []string{}
+	for key := range result7 {
+		keys13 = append(keys13, key)
+	}
+	keys14 := []string{}
+	for key := range expectedSorted7 {
+		keys14 = append(keys14, key)
+	}
+	AssertDeepEqual(exchange, nil, "testKeysort", keys13, keys14)
 }

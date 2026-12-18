@@ -4,7 +4,7 @@ import java.math.BigInteger;
 
 public class Precise {
 
-    public Object decimals = -1;
+    public int decimals = -1;
     public BigInteger integer = BigInteger.ZERO;
     // kept for API compatibility; never actually consulted (mirrors the dead
     // `base` field on the TS/JS Precise class) — all power-of-ten math below
@@ -297,13 +297,6 @@ public class Precise {
         if (string1 == null || string2 == null) return null;
         return new Precise(String.valueOf(string1))
                 .add(new Precise(String.valueOf(string2)))
-                .toString();
-    }
-
-    public static String stringOr(Object string1, Object string2) {
-        if (string1 == null || string2 == null) return null;
-        return new Precise(String.valueOf(string1))
-                .or(new Precise(String.valueOf(string2)))
                 .toString();
     }
 

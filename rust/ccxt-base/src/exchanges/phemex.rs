@@ -2,54 +2,949 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, clippy::all)]
-use crate::Value;
-use crate::get_value;
-use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
+use std::borrow::Cow;
+use std::future::Future;
+use std::ops::{Deref, DerefMut};
+use std::panic::AssertUnwindSafe;
+use std::pin::Pin;
+use std::sync::{Arc, LazyLock};
+use futures::FutureExt;
+use indexmap::IndexMap;
+use crate::{Config, ExchangeError, Params, Result};
+use crate::error::CaughtError;
+use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};
 use crate::exchange_generated::ExchangeBase;
-use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
-use crate::exchange::CallDynamicChecked;
-
+use crate::exchange_stubs::enqueue_spawn_refs;
+use crate::pro::cache::{ArrayCache, Cache, CacheKey};
+use crate::pro::order_book::{Book, Side};
+use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
+use crate::runtime::*;
+use crate::types::*;
+use crate::value::*;
 
 pub struct Phemex {
-    pub exchange: crate::exchange::Exchange,
+    pub exchange: Exchange,
 }
 
 impl Phemex {
-    pub fn new(config: Option<crate::Value>) -> Self {
-        let mut s = Self { exchange: crate::exchange::Exchange::new(config) };
+    pub fn new(config: impl Into<Config>) -> Self {
+        let config: Config = config.into();
+        let mut s = Self { exchange: Exchange::new(config.into_option()) };
         s.init();
         s
     }
 
-    /// Construct from the typed [`crate::Config`] builder; `Config::none()` for defaults.
-    pub fn with_config(config: crate::Config) -> Self {
-        Self::new(config.into_option())
+    pub fn with_config(config: Config) -> Self {
+        Self::new(config)
     }
 
     pub fn init(&mut self) {
         let described = Phemex::describe(self);
         self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
-        let user_config = self.userConfig.clone();
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &[user_config]);
+        let user_config = [std::mem::take(&mut self.userConfig)];
+        <Self as ExchangeBase>::after_construct(self, &user_config);
+        let [user_config] = user_config;
+        self.userConfig = user_config;
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
     #[inline]
     pub fn bind(&mut self) {}
 }
 
 impl crate::exchange::DerivedExchange for Phemex {
-    fn parse_ticker(&self, ticker: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut ticker: Value = ticker.into();
+    #[inline]
+    fn parse_currency(&mut self, a0: impl Into<Value>) -> Option<Dict> {
+        Self::__slot_parse_currency(self, a0.into())
+    }
+    #[inline]
+    fn parse_ohlcv(&self, a0: Value, a1: Option<&Market>) -> Option<List> {
+        Self::__slot_parse_ohlcv(self, a0, a1)
+    }
+    #[inline]
+    fn parse_ticker(&self, a0: Option<&Dict>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_ticker(self, a0, a1)
+    }
+    #[inline]
+    fn parse_trade(&self, a0: impl Into<Value>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_trade(self, a0.into(), a1)
+    }
+    #[inline]
+    fn parse_order(&self, a0: Option<&Dict>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_order(self, a0, a1)
+    }
+    #[inline]
+    fn parse_transaction(&self, a0: Option<&Dict>, a1: Option<&Currency>) -> Option<Dict> {
+        Self::__slot_parse_transaction(self, a0, a1)
+    }
+    #[inline]
+    fn parse_position(&self, a0: Option<&Dict>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_position(self, a0, a1)
+    }
+    #[inline]
+    fn parse_funding_rate(&self, a0: Option<&Dict>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_funding_rate(self, a0, a1)
+    }
+    #[inline]
+    fn parse_margin_modification(&self, a0: Option<&Dict>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_margin_modification(self, a0, a1)
+    }
+    #[inline]
+    fn parse_market_leverage_tiers(&self, a0: impl Into<Value>, a1: Option<&Market>) -> Option<List> {
+        Self::__slot_parse_market_leverage_tiers(self, a0.into(), a1)
+    }
+    #[inline]
+    fn sign(&mut self, a0: &str, optional_args: &[Value]) -> Option<Dict> {
+        Self::__slot_sign(self, a0, optional_args)
+    }
+    #[inline]
+    fn parse_transfer(&self, a0: Option<&Dict>, a1: Option<&Currency>) -> Option<Dict> {
+        Self::__slot_parse_transfer(self, a0, a1)
+    }
+    #[inline]
+    fn parse_open_interest(&self, a0: Option<&Dict>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_open_interest(self, a0, a1)
+    }
+    #[inline]
+    fn parse_conversion(&self, a0: Option<&Dict>, a1: Option<&Currency>, a2: Option<&Currency>) -> Value {
+        Self::__slot_parse_conversion(self, a0, a1, a2)
+    }
+    #[inline]
+    fn parse_adl_rank(&self, a0: Option<&Dict>, a1: Option<&Market>) -> Option<Dict> {
+        Self::__slot_parse_adl_rank(self, a0, a1)
+    }
+    #[inline]
+    fn handle_errors(&mut self, a0: i64, a1: &str, a2: &str, a3: &str, a4: &HashMap<String, Value>, a5: &str, a6: Value, a7: Option<&HashMap<String, Value>>, a8: Option<&str>) -> Option<bool> {
+        Self::__slot_handle_errors(self, a0, a1, a2, a3, a4, a5, a6, a7, a8)
+    }
+}
+
+impl ExchangeBase for Phemex {
+    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+        -> Pin<Box<dyn Future<Output = Value> + Send + 'a>>
+    {
+        match method {
+            "fetch_markets" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_markets(Params::from_arg(args, 0)).await) }),
+            "fetch_currencies" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_currencies(Params::from_arg(args, 0)).await) }),
+            "fetch_order_book" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), Params::from_arg(args, 2)).await) }),
+            "fetch_ohlcv" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_ohlcv(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), args.get(2).and_then(Value::as_i64), args.get(3).and_then(Value::as_i64), Params::from_arg(args, 4)).await) }),
+            "fetch_ticker" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_ticker(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "fetch_tickers" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_tickers(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "fetch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_balance" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_balance(Params::from_arg(args, 0)).await) }),
+            "create_order" => return Box::pin(async move { IntoRaw::into_raw(self.create_order(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_f64).unwrap_or(0.0), args.get(4).and_then(Value::as_f64), Params::from_arg(args, 5)).await) }),
+            "edit_order" => return Box::pin(async move { IntoRaw::into_raw(self.edit_order(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(Value::as_f64), args.get(5).and_then(Value::as_f64), Params::from_arg(args, 6)).await) }),
+            "cancel_order" => return Box::pin(async move { IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "cancel_all_orders" => return Box::pin(async move { IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(Value::as_text).as_deref(), Params::from_arg(args, 1)).await) }),
+            "fetch_order" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_order(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "fetch_orders" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_orders(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_open_orders" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_open_orders(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_closed_orders" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_closed_orders(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_my_trades" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_my_trades(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_deposit_address" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_deposit_address(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "fetch_deposits" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_deposits(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_withdrawals" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_positions" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_positions(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "fetch_position_history" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_position_history(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_funding_history" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_funding_history(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_funding_rate" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_funding_rate(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "set_margin" => return Box::pin(async move { IntoRaw::into_raw(self.set_margin(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_f64).unwrap_or(0.0), Params::from_arg(args, 2)).await) }),
+            "set_margin_mode" => return Box::pin(async move { IntoRaw::into_raw(self.set_margin_mode(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "set_position_mode" => return Box::pin(async move { IntoRaw::into_raw(self.set_position_mode(args.get(0).and_then(Value::as_bool).unwrap_or(false), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "fetch_leverage_tiers" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_leverage_tiers(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "set_leverage" => return Box::pin(async move { IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(Value::as_i64).unwrap_or(0), args.get(1).and_then(Value::as_text).as_deref(), Params::from_arg(args, 2)).await) }),
+            "transfer" => return Box::pin(async move { IntoRaw::into_raw(self.transfer(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_f64).unwrap_or(0.0), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 4)).await) }),
+            "fetch_transfers" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_transfers(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_funding_rate_history" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_funding_rate_history(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "withdraw" => return Box::pin(async move { IntoRaw::into_raw(self.withdraw(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_f64).unwrap_or(0.0), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 3)).await) }),
+            "fetch_open_interest" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_open_interest(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
+            "fetch_convert_quote" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_convert_quote(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_f64), Params::from_arg(args, 3)).await) }),
+            "create_convert_trade" => return Box::pin(async move { IntoRaw::into_raw(self.create_convert_trade(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_f64), Params::from_arg(args, 4)).await) }),
+            "fetch_convert_trade_history" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_convert_trade_history(args.get(0).and_then(Value::as_text).as_deref(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "fetch_positions_adl_rank" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_positions_adl_rank(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            _ => {}
+        }
+        Box::pin(async move {
+            match method {
+                "parse_safe_number" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_safe_number(__da0.as_deref())) },
+                "parse_swap_market" => (if let Some(__m) = self.parse_swap_market(arg_dict_borrow(args, 0)) { __m.raw } else { Value::Null }),
+                "parse_spot_market" => (if let Some(__m) = self.parse_spot_market(arg_dict_borrow(args, 0)) { __m.raw } else { Value::Null }),
+                "parse_currency" => (self.parse_currency(arg_dict_borrow(args, 0))).raw,
+                "custom_parse_bid_ask" => { let __da3 = (if matches!(arg_ref(args, 3), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 3))) }); Value::Arr(self.custom_parse_bid_ask(arg_list_borrow(args, 0), arg_ref(args, 1).as_f64().unwrap_or(0.0), arg_ref(args, 2).as_f64().unwrap_or(0.0), __da3.as_ref())) },
+                "custom_parse_order_book" => { let __da1 = arg_ref(args, 1).as_text(); let __da3 = arg_ref(args, 3).as_text(); let __da4 = arg_ref(args, 4).as_text(); let __da7 = (if matches!(arg_ref(args, 7), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 7))) }); Value::Dict(self.custom_parse_order_book(arg_dict_borrow(args, 0), __da1.as_deref().unwrap_or(""), arg_ref(args, 2).as_i64(), __da3.as_deref().unwrap_or(""), __da4.as_deref().unwrap_or(""), arg_ref(args, 5).as_f64().unwrap_or(0.0), arg_ref(args, 6).as_f64().unwrap_or(0.0), __da7.as_ref())) },
+                "parse_order_book_response" => { let __da1 = arg_ref(args, 1).as_text(); let __da2 = (if matches!(arg_ref(args, 2), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 2))) }); Value::Dict(self.parse_order_book_response(arg_dict_borrow(args, 0), __da1.as_deref().unwrap_or(""), __da2.as_ref())) },
+                "to_en" => Value::from(self.to_en(arg_ref(args, 0), arg_ref(args, 1).as_i64())),
+                "to_ev" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); self.to_ev(arg_ref(args, 0), __da1.as_ref()) },
+                "to_ep" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); self.to_ep(arg_ref(args, 0), __da1.as_ref()) },
+                "from_en" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.from_en(__da0.as_deref(), arg_ref(args, 1).as_i64())) },
+                "from_ep" => { let __da0 = arg_ref(args, 0).as_text(); let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::from(self.from_ep(__da0.as_deref(), __da1.as_ref())) },
+                "from_ev" => { let __da0 = arg_ref(args, 0).as_text(); let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::from(self.from_ev(__da0.as_deref(), __da1.as_ref())) },
+                "from_er" => { let __da0 = arg_ref(args, 0).as_text(); let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::from(self.from_er(__da0.as_deref(), __da1.as_ref())) },
+                "parse_ohlcv" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Arr(self.parse_ohlcv(arg_list_borrow(args, 0), __da1.as_ref())) },
+                "parse_ticker" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_ticker(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_trade" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_trade(arg_ref(args, 0), __da1.as_ref())) },
+                "parse_spot_balance" => Value::Dict(self.parse_spot_balance(arg_dict_borrow(args, 0))),
+                "parse_swap_balance" => Value::Dict(self.parse_swap_balance(arg_dict_borrow(args, 0))),
+                "parse_order_status" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_order_status(__da0.as_deref())) },
+                "parse_order_type" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_order_type(__da0.as_deref())) },
+                "parse_time_in_force" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_time_in_force(__da0.as_deref())) },
+                "parse_spot_order" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_spot_order(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_order_side" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_order_side(__da0.as_deref())) },
+                "parse_swap_order" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_swap_order(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_order" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_order(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_fetch_order_response" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); let __da2 = arg_ref(args, 2).as_text(); let __da3 = arg_ref(args, 3).as_text(); let __da4 = arg_ref(args, 4).as_text(); Value::Dict(self.parse_fetch_order_response(arg_dict_borrow(args, 0), __da1.as_ref(), __da2.as_deref().unwrap_or(""), __da3.as_deref().unwrap_or(""), __da4.as_deref())) },
+                "parse_orders_response" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Arr(self.parse_orders_response(arg_dict_borrow(args, 0), __da1.as_ref(), arg_ref(args, 2).as_i64(), arg_ref(args, 3).as_i64())) },
+                "parse_transaction_status" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_transaction_status(__da0.as_deref())) },
+                "parse_transaction" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Currency::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_transaction(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_positions_response" => Value::Arr(self.parse_positions_response(arg_dict_borrow(args, 0), arg_opt_list_borrow(args, 1))),
+                "parse_position" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_position(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_funding_history_response" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Arr(self.parse_funding_history_response(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_funding_fee_to_precision" => { let __da0 = arg_ref(args, 0).as_text(); let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); let __da2 = arg_ref(args, 2).as_text(); Value::from(self.parse_funding_fee_to_precision(__da0.as_deref(), __da1.as_ref(), __da2.as_deref())) },
+                "parse_funding_rate" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_funding_rate(arg_opt_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_margin_status" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_margin_status(__da0.as_deref())) },
+                "parse_margin_modification" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_margin_modification(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_market_leverage_tiers" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Arr(self.parse_market_leverage_tiers(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "sign" => { let __da0 = arg_ref(args, 0).as_text(); let __da2 = arg_ref(args, 2).as_text(); Value::Dict(self.sign(__da0.as_deref().unwrap_or(""), arg_list_borrow(args, 1), __da2.as_deref().unwrap_or(""), arg_val(args, 3))) },
+                "parse_transfer" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Currency::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_transfer(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_transfer_status" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_transfer_status(__da0.as_deref())) },
+                "parse_funding_rate_history_response" => { let __da1 = arg_ref(args, 1).as_text(); Value::Arr(self.parse_funding_rate_history_response(arg_dict_borrow(args, 0), __da1.as_deref(), arg_ref(args, 2).as_i64(), arg_ref(args, 3).as_i64())) },
+                "parse_open_interest" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_open_interest(arg_opt_dict_borrow(args, 0), __da1.as_ref())) },
+                "parse_conversion" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Currency::from_value(arg_val(args, 1))) }); let __da2 = (if matches!(arg_ref(args, 2), Value::Null) { None } else { Some(Currency::from_value(arg_val(args, 2))) }); Value::Dict(self.parse_conversion(arg_dict_borrow(args, 0), __da1.as_ref(), __da2.as_ref())) },
+                "parse_positions_adl_rank_response" => Value::Arr(self.parse_positions_adl_rank_response(arg_dict_borrow(args, 0), arg_opt_list_borrow(args, 1))),
+                "parse_adl_rank" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_adl_rank(arg_dict_borrow(args, 0), __da1.as_ref())) },
+                "handle_errors" => { let __da1 = arg_ref(args, 1).as_text(); let __da2 = arg_ref(args, 2).as_text(); let __da3 = arg_ref(args, 3).as_text(); let __da5 = arg_ref(args, 5).as_text(); let __da8 = arg_ref(args, 8).as_text(); (if let Some(__b) = self.handle_errors(arg_ref(args, 0).as_i64().unwrap_or(0), __da1.as_deref().unwrap_or(""), __da2.as_deref().unwrap_or(""), __da3.as_deref().unwrap_or(""), arg_dict_borrow(args, 4), __da5.as_deref().unwrap_or(""), arg_ref(args, 6), arg_opt_dict_borrow(args, 7), __da8.as_deref()) { Value::Bool(__b) } else { Value::Null }) },
+                _ => self.call_dynamic_base(method, args).await,
+            }
+        })
+    }
+}
+
+impl Deref for Phemex {
+    type Target = Exchange;
+    fn deref(&self) -> &Self::Target { &self.exchange }
+}
+
+impl DerefMut for Phemex {
+    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.exchange }
+}
+
+impl Phemex {
+    pub fn describe(&self) -> Dict {
+        return self.deep_extend_t(self.super_describe(), &[&({ let mut __m = IndexMap::with_capacity(18); __m.insert("id".to_string(), Value::from("phemex")); __m.insert("name".to_string(), Value::from("Phemex")); __m.insert("countries".to_string(), Value::Arr(Arc::new(vec![Value::from("CN")]))); __m.insert("rateLimit".to_string(), Value::from(120.5f64)); __m.insert("version".to_string(), Value::from("v1")); __m.insert("certified".to_string(), Value::from(false)); __m.insert("pro".to_string(), Value::from(true)); __m.insert("hostname".to_string(), Value::from("api.phemex.com")); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(86); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("addMargin".to_string(), Value::from(false)); __m.insert("borrowCrossMargin".to_string(), Value::from(false)); __m.insert("borrowIsolatedMargin".to_string(), Value::from(false)); __m.insert("borrowMargin".to_string(), Value::from(false)); __m.insert("cancelAllOrders".to_string(), Value::from(true)); __m.insert("cancelOrder".to_string(), Value::from(true)); __m.insert("closePosition".to_string(), Value::from(false)); __m.insert("createConvertTrade".to_string(), Value::from(true)); __m.insert("createOrder".to_string(), Value::from(true)); __m.insert("createReduceOnlyOrder".to_string(), Value::from(true)); __m.insert("createStopLimitOrder".to_string(), Value::from(true)); __m.insert("createStopMarketOrder".to_string(), Value::from(true)); __m.insert("createStopOrder".to_string(), Value::from(true)); __m.insert("editOrder".to_string(), Value::from(true)); __m.insert("fetchAllGreeks".to_string(), Value::from(false)); __m.insert("fetchBalance".to_string(), Value::from(true)); __m.insert("fetchBorrowInterest".to_string(), Value::from(false)); __m.insert("fetchBorrowRate".to_string(), Value::from(false)); __m.insert("fetchBorrowRateHistories".to_string(), Value::from(false)); __m.insert("fetchBorrowRateHistory".to_string(), Value::from(false)); __m.insert("fetchBorrowRates".to_string(), Value::from(false)); __m.insert("fetchBorrowRatesPerSymbol".to_string(), Value::from(false)); __m.insert("fetchClosedOrders".to_string(), Value::from(true)); __m.insert("fetchConvertQuote".to_string(), Value::from(true)); __m.insert("fetchConvertTrade".to_string(), Value::from(false)); __m.insert("fetchConvertTradeHistory".to_string(), Value::from(true)); __m.insert("fetchCrossBorrowRate".to_string(), Value::from(false)); __m.insert("fetchCrossBorrowRates".to_string(), Value::from(false)); __m.insert("fetchCurrencies".to_string(), Value::from(true)); __m.insert("fetchDepositAddress".to_string(), Value::from(true)); __m.insert("fetchDepositAddresses".to_string(), Value::from(false)); __m.insert("fetchDepositAddressesByNetwork".to_string(), Value::from(false)); __m.insert("fetchDeposits".to_string(), Value::from(true)); __m.insert("fetchFundingHistory".to_string(), Value::from(true)); __m.insert("fetchFundingRate".to_string(), Value::from(true)); __m.insert("fetchFundingRateHistories".to_string(), Value::from(false)); __m.insert("fetchFundingRateHistory".to_string(), Value::from(true)); __m.insert("fetchFundingRates".to_string(), Value::from(false)); __m.insert("fetchGreeks".to_string(), Value::from(false)); __m.insert("fetchIndexOHLCV".to_string(), Value::from(false)); __m.insert("fetchIsolatedBorrowRate".to_string(), Value::from(false)); __m.insert("fetchIsolatedBorrowRates".to_string(), Value::from(false)); __m.insert("fetchLeverage".to_string(), Value::from(false)); __m.insert("fetchLeverageTiers".to_string(), Value::from(true)); __m.insert("fetchMarketLeverageTiers".to_string(), Value::from("emulated")); __m.insert("fetchMarkets".to_string(), Value::from(true)); __m.insert("fetchMarkOHLCV".to_string(), Value::from(false)); __m.insert("fetchMyTrades".to_string(), Value::from(true)); __m.insert("fetchOHLCV".to_string(), Value::from(true)); __m.insert("fetchOpenInterest".to_string(), Value::from(true)); __m.insert("fetchOpenOrders".to_string(), Value::from(true)); __m.insert("fetchOption".to_string(), Value::from(false)); __m.insert("fetchOptionChain".to_string(), Value::from(false)); __m.insert("fetchOrder".to_string(), Value::from(true)); __m.insert("fetchOrderBook".to_string(), Value::from(true)); __m.insert("fetchOrders".to_string(), Value::from(true)); __m.insert("fetchPositionADLRank".to_string(), Value::from(true)); __m.insert("fetchPositionHistory".to_string(), Value::from(true)); __m.insert("fetchPositions".to_string(), Value::from(true)); __m.insert("fetchPositionsADLRank".to_string(), Value::from(true)); __m.insert("fetchPositionsRisk".to_string(), Value::from(false)); __m.insert("fetchPremiumIndexOHLCV".to_string(), Value::from(false)); __m.insert("fetchTicker".to_string(), Value::from(true)); __m.insert("fetchTickers".to_string(), Value::from(true)); __m.insert("fetchTrades".to_string(), Value::from(true)); __m.insert("fetchTradingFee".to_string(), Value::from(false)); __m.insert("fetchTradingFees".to_string(), Value::from(false)); __m.insert("fetchTransfers".to_string(), Value::from(true)); __m.insert("fetchVolatilityHistory".to_string(), Value::from(false)); __m.insert("fetchWithdrawals".to_string(), Value::from(true)); __m.insert("reduceMargin".to_string(), Value::from(false)); __m.insert("repayCrossMargin".to_string(), Value::from(false)); __m.insert("repayIsolatedMargin".to_string(), Value::from(false)); __m.insert("sandbox".to_string(), Value::from(true)); __m.insert("setLeverage".to_string(), Value::from(true)); __m.insert("setMargin".to_string(), Value::from(true)); __m.insert("setMarginMode".to_string(), Value::from(true)); __m.insert("setPositionMode".to_string(), Value::from(true)); __m.insert("transfer".to_string(), Value::from(true)); __m.insert("withdraw".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/1294454/85225056-221eb600-b3d7-11ea-930d-564d2690e3f6.jpg")); __m.insert("test".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("v1".to_string(), Value::from("https://testnet-api.phemex.com/v1")); __m.insert("v2".to_string(), Value::from("https://testnet-api.phemex.com")); __m.insert("public".to_string(), Value::from("https://testnet-api.phemex.com/exchange/public")); __m.insert("private".to_string(), Value::from("https://testnet-api.phemex.com")); Arc::new(__m) })); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("v1".to_string(), Value::from("https://{hostname}/v1")); __m.insert("v2".to_string(), Value::from("https://{hostname}")); __m.insert("public".to_string(), Value::from("https://{hostname}/exchange/public")); __m.insert("private".to_string(), Value::from("https://{hostname}")); Arc::new(__m) })); __m.insert("www".to_string(), Value::from("https://phemex.com")); __m.insert("doc".to_string(), Value::from("https://phemex-docs.github.io/#overview")); __m.insert("fees".to_string(), Value::from("https://phemex.com/fees-conditions")); __m.insert("referral".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("url".to_string(), Value::from("https://phemex.com/register?referralCode=EDNVJ")); __m.insert("discount".to_string(), Value::from(0.1f64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("timeframes".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(16); __m.insert("1m".to_string(), Value::from("60")); __m.insert("3m".to_string(), Value::from("180")); __m.insert("5m".to_string(), Value::from("300")); __m.insert("15m".to_string(), Value::from("900")); __m.insert("30m".to_string(), Value::from("1800")); __m.insert("1h".to_string(), Value::from("3600")); __m.insert("2h".to_string(), Value::from("7200")); __m.insert("3h".to_string(), Value::from("10800")); __m.insert("4h".to_string(), Value::from("14400")); __m.insert("6h".to_string(), Value::from("21600")); __m.insert("12h".to_string(), Value::from("43200")); __m.insert("1d".to_string(), Value::from("86400")); __m.insert("1w".to_string(), Value::from("604800")); __m.insert("1M".to_string(), Value::from("2592000")); __m.insert("3M".to_string(), Value::from("7776000")); __m.insert("1Y".to_string(), Value::from("31104000")); Arc::new(__m) })); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("public".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(12); __m.insert("cfg/v2/products".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("cfg/fundingRates".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("products".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("nomics/trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/kline".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/v2/kline/list".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/v2/kline".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/v2/kline/last".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/orderbook".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/trade".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/spot/ticker/24hr".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/public/cfg/chain-settings".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("v1".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("md/fullbook".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/orderbook".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/trade".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/ticker/24hr".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/ticker/24hr/all".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/spot/ticker/24hr".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/spot/ticker/24hr/all".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/public/products".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/public/data/funding-rate-history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("v2".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("public/products".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("public/products-plus".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("public/index-sources".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/v2/orderbook".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/v2/trade".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/v2/ticker/24hr".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("md/v2/ticker/24hr/all".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/public/data/funding-rate-history".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("private".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("get".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(61); __m.insert("spot/orders/active".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/wallets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/spot/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/spot/order/trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/order/v2/orderList".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/order/v2/tradingList".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("accounts/accountPositions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("g-accounts/accountPositions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("g-accounts/positions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(25i64)); Arc::new(__m) })); __m.insert("g-accounts/risk-unit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("api-data/futures/funding-fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/g-futures/funding-fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/futures/orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/g-futures/orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/futures/orders/by-order-id".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/g-futures/orders/by-order-id".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/futures/trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/g-futures/trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/futures/trading-fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/g-futures/trading-fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/futures/v2/tradeAccountDetail".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/g-futures/closedPosition".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("g-orders/activeList".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("orders/activeList".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("exchange/order/list".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/order".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/order/trade".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-user/users/children".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-user/wallets/v2/depositAddress".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-user/wallets/tradeAccountDetail".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-deposit/wallets/api/depositAddress".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-deposit/wallets/api/depositHist".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-deposit/wallets/api/chainCfg".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-withdraw/wallets/api/withdrawHist".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-withdraw/wallets/api/asset/info".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-user/order/closedPositionList".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/margins/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/confirm/withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/withdrawList".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/depositList".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/v2/depositAddress".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/spots/funds".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/spots/orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/spots/orders/by-order-id".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/spots/pnls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/spots/trades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("api-data/spots/trades/by-order-id".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/convert".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/spots/sub-accounts/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/futures/sub-accounts/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/quote".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-lb/public/api/trader/performance-info".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-api/risk/risk-mode".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-api/risk/risk-units".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-biz/assets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-funds/contract/borrow".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-funds/contract/payback".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-funds/contract/borrow/interests".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-exchanger/assets/convert".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("post".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(19); __m.insert("spot/orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("g-orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("positions/assign".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/transferOut".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/transferIn".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/margins".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/createWithdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/cancelWithdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("exchange/wallets/createWithdrawAddress".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/spots/sub-accounts/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/futures/sub-accounts/transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/universal-transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("assets/convert".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-withdraw/wallets/api/createWithdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("phemex-withdraw/wallets/api/cancelWithdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-account/switch-mode".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("uta-funds/contract/payback".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("put".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("spot/orders/create".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("spot/orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("orders/replace".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("g-orders/replace".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("g-orders/create".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("positions/leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("g-positions/leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("g-positions/switch-pos-mode-sync".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); __m.insert("positions/riskLimit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(5i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("delete".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("spot/orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(2i64)); Arc::new(__m) })); __m.insert("spot/orders/all".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(2i64)); Arc::new(__m) })); __m.insert("orders/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("orders/all".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(3i64)); Arc::new(__m) })); __m.insert("g-orders/cancel".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("g-orders".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(1i64)); Arc::new(__m) })); __m.insert("g-orders/all".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(3i64)); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("precisionMode".to_string(), Value::from(TICK_SIZE)); __m.insert("fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("trading".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("tierBased".to_string(), Value::from(false)); __m.insert("percentage".to_string(), Value::from(true)); __m.insert("taker".to_string(), Value::from(self.parse_number("0.001", &[]).as_f64())); __m.insert("maker".to_string(), Value::from(self.parse_number("0.001", &[]).as_f64())); Arc::new(__m) })); Arc::new(__m) })); __m.insert("features".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("default".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(9); __m.insert("sandbox".to_string(), Value::from(true)); __m.insert("createOrder".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(15); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("triggerPrice".to_string(), Value::from(true)); __m.insert("triggerPriceType".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("mark".to_string(), Value::from(true)); __m.insert("last".to_string(), Value::from(true)); __m.insert("index".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("triggerDirection".to_string(), Value::from(false)); __m.insert("stopLossPrice".to_string(), Value::from(false)); __m.insert("takeProfitPrice".to_string(), Value::from(false)); __m.insert("attachedStopLossTakeProfit".to_string(), Value::Null); __m.insert("timeInForce".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("IOC".to_string(), Value::from(true)); __m.insert("FOK".to_string(), Value::from(true)); __m.insert("PO".to_string(), Value::from(true)); __m.insert("GTD".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("hedged".to_string(), Value::from(false)); __m.insert("leverage".to_string(), Value::from(false)); __m.insert("marketBuyByCost".to_string(), Value::from(true)); __m.insert("marketBuyRequiresPrice".to_string(), Value::from(false)); __m.insert("selfTradePrevention".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("iceberg".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("createOrders".to_string(), Value::Null); __m.insert("fetchMyTrades".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::from(200i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(2i64)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOrder".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("fetchOpenOrders".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::Null); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("fetchOrders".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::Null); __m.insert("daysBack".to_string(), Value::Null); __m.insert("untilDays".to_string(), Value::Null); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("fetchClosedOrders".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("marginMode".to_string(), Value::from(false)); __m.insert("limit".to_string(), Value::from(200i64)); __m.insert("daysBack".to_string(), Value::from(100000i64)); __m.insert("daysBackCanceled".to_string(), Value::from(100000i64)); __m.insert("untilDays".to_string(), Value::from(2i64)); __m.insert("trigger".to_string(), Value::from(false)); __m.insert("trailing".to_string(), Value::from(false)); __m.insert("symbolRequired".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("fetchOHLCV".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(1000i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("spot".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("default")); Arc::new(__m) })); __m.insert("forDerivatives".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("default")); __m.insert("createOrder".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("triggerDirection".to_string(), Value::from(true)); __m.insert("attachedStopLossTakeProfit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("triggerPriceType".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("mark".to_string(), Value::from(true)); __m.insert("last".to_string(), Value::from(true)); __m.insert("index".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("price".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("hedged".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("fetchOHLCV".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(2000i64)); Arc::new(__m) })); Arc::new(__m) })); __m.insert("swap".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("linear".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("forDerivatives")); Arc::new(__m) })); __m.insert("inverse".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("extends".to_string(), Value::from("forDerivatives")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("future".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("requiredCredentials".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("apiKey".to_string(), Value::from(true)); __m.insert("secret".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("exceptions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("exact".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(149); __m.insert("401".to_string(), Value::from("AuthenticationError")); __m.insert("412".to_string(), Value::from("BadRequest")); __m.insert("6001".to_string(), Value::from("BadRequest")); __m.insert("19999".to_string(), Value::from("BadRequest")); __m.insert("10001".to_string(), Value::from("DuplicateOrderId")); __m.insert("10002".to_string(), Value::from("OrderNotFound")); __m.insert("10003".to_string(), Value::from("CancelPending")); __m.insert("10004".to_string(), Value::from("CancelPending")); __m.insert("10005".to_string(), Value::from("CancelPending")); __m.insert("11001".to_string(), Value::from("InsufficientFunds")); __m.insert("11002".to_string(), Value::from("InvalidOrder")); __m.insert("11003".to_string(), Value::from("InsufficientFunds")); __m.insert("11004".to_string(), Value::from("InvalidOrder")); __m.insert("11005".to_string(), Value::from("InsufficientFunds")); __m.insert("11006".to_string(), Value::from("ExchangeError")); __m.insert("11007".to_string(), Value::from("ExchangeError")); __m.insert("11008".to_string(), Value::from("ExchangeError")); __m.insert("11009".to_string(), Value::from("ExchangeError")); __m.insert("11010".to_string(), Value::from("InsufficientFunds")); __m.insert("11011".to_string(), Value::from("InvalidOrder")); __m.insert("11012".to_string(), Value::from("InvalidOrder")); __m.insert("11013".to_string(), Value::from("InvalidOrder")); __m.insert("11014".to_string(), Value::from("InvalidOrder")); __m.insert("11015".to_string(), Value::from("InvalidOrder")); __m.insert("11016".to_string(), Value::from("BadRequest")); __m.insert("11017".to_string(), Value::from("ExchangeError")); __m.insert("11018".to_string(), Value::from("ExchangeError")); __m.insert("11019".to_string(), Value::from("ExchangeError")); __m.insert("11020".to_string(), Value::from("ExchangeError")); __m.insert("11021".to_string(), Value::from("ExchangeError")); __m.insert("11022".to_string(), Value::from("AccountSuspended")); __m.insert("11023".to_string(), Value::from("ExchangeError")); __m.insert("11024".to_string(), Value::from("ExchangeError")); __m.insert("11025".to_string(), Value::from("BadRequest")); __m.insert("11026".to_string(), Value::from("ExchangeError")); __m.insert("11027".to_string(), Value::from("BadSymbol")); __m.insert("11028".to_string(), Value::from("BadSymbol")); __m.insert("11029".to_string(), Value::from("ExchangeError")); __m.insert("11030".to_string(), Value::from("ExchangeError")); __m.insert("11031".to_string(), Value::from("InvalidOrder")); __m.insert("11032".to_string(), Value::from("InvalidOrder")); __m.insert("11033".to_string(), Value::from("DuplicateOrderId")); __m.insert("11034".to_string(), Value::from("InvalidOrder")); __m.insert("11035".to_string(), Value::from("InvalidOrder")); __m.insert("11036".to_string(), Value::from("InvalidOrder")); __m.insert("11037".to_string(), Value::from("InvalidOrder")); __m.insert("11038".to_string(), Value::from("InvalidOrder")); __m.insert("11039".to_string(), Value::from("InvalidOrder")); __m.insert("11040".to_string(), Value::from("InvalidOrder")); __m.insert("11041".to_string(), Value::from("InvalidOrder")); __m.insert("11042".to_string(), Value::from("InvalidOrder")); __m.insert("11043".to_string(), Value::from("InvalidOrder")); __m.insert("11044".to_string(), Value::from("InvalidOrder")); __m.insert("11045".to_string(), Value::from("InvalidOrder")); __m.insert("11046".to_string(), Value::from("InvalidOrder")); __m.insert("11047".to_string(), Value::from("InvalidOrder")); __m.insert("11048".to_string(), Value::from("InvalidOrder")); __m.insert("11049".to_string(), Value::from("InvalidOrder")); __m.insert("11050".to_string(), Value::from("InvalidOrder")); __m.insert("11051".to_string(), Value::from("InvalidOrder")); __m.insert("11052".to_string(), Value::from("InvalidOrder")); __m.insert("11053".to_string(), Value::from("InvalidOrder")); __m.insert("11054".to_string(), Value::from("InvalidOrder")); __m.insert("11055".to_string(), Value::from("InvalidOrder")); __m.insert("11056".to_string(), Value::from("InvalidOrder")); __m.insert("11057".to_string(), Value::from("InvalidOrder")); __m.insert("11058".to_string(), Value::from("InvalidOrder")); __m.insert("11059".to_string(), Value::from("InvalidOrder")); __m.insert("11060".to_string(), Value::from("InvalidOrder")); __m.insert("11061".to_string(), Value::from("CancelPending")); __m.insert("11062".to_string(), Value::from("InvalidOrder")); __m.insert("11063".to_string(), Value::from("InvalidOrder")); __m.insert("11064".to_string(), Value::from("InvalidOrder")); __m.insert("11065".to_string(), Value::from("InvalidOrder")); __m.insert("11066".to_string(), Value::from("InvalidOrder")); __m.insert("11067".to_string(), Value::from("InvalidOrder")); __m.insert("11068".to_string(), Value::from("InvalidOrder")); __m.insert("11069".to_string(), Value::from("ExchangeError")); __m.insert("11070".to_string(), Value::from("BadSymbol")); __m.insert("11071".to_string(), Value::from("InvalidOrder")); __m.insert("11072".to_string(), Value::from("InvalidOrder")); __m.insert("11073".to_string(), Value::from("InvalidOrder")); __m.insert("11074".to_string(), Value::from("InvalidOrder")); __m.insert("11075".to_string(), Value::from("InvalidOrder")); __m.insert("11076".to_string(), Value::from("InvalidOrder")); __m.insert("11077".to_string(), Value::from("InvalidOrder")); __m.insert("11078".to_string(), Value::from("InvalidOrder")); __m.insert("11079".to_string(), Value::from("InvalidOrder")); __m.insert("11080".to_string(), Value::from("InvalidOrder")); __m.insert("11081".to_string(), Value::from("InvalidOrder")); __m.insert("11082".to_string(), Value::from("InsufficientFunds")); __m.insert("11083".to_string(), Value::from("InvalidOrder")); __m.insert("11084".to_string(), Value::from("InvalidOrder")); __m.insert("11085".to_string(), Value::from("DuplicateOrderId")); __m.insert("11086".to_string(), Value::from("InvalidOrder")); __m.insert("11087".to_string(), Value::from("InvalidOrder")); __m.insert("11088".to_string(), Value::from("InvalidOrder")); __m.insert("11089".to_string(), Value::from("InvalidOrder")); __m.insert("11090".to_string(), Value::from("InvalidOrder")); __m.insert("11091".to_string(), Value::from("InvalidOrder")); __m.insert("11092".to_string(), Value::from("InvalidOrder")); __m.insert("11093".to_string(), Value::from("InvalidOrder")); __m.insert("11094".to_string(), Value::from("InvalidOrder")); __m.insert("11095".to_string(), Value::from("InvalidOrder")); __m.insert("11096".to_string(), Value::from("InvalidOrder")); __m.insert("11097".to_string(), Value::from("BadRequest")); __m.insert("11098".to_string(), Value::from("BadRequest")); __m.insert("11099".to_string(), Value::from("ExchangeError")); __m.insert("11100".to_string(), Value::from("InsufficientFunds")); __m.insert("11101".to_string(), Value::from("InsufficientFunds")); __m.insert("11102".to_string(), Value::from("BadRequest")); __m.insert("11103".to_string(), Value::from("BadRequest")); __m.insert("11104".to_string(), Value::from("BadRequest")); __m.insert("11105".to_string(), Value::from("InsufficientFunds")); __m.insert("11106".to_string(), Value::from("InsufficientFunds")); __m.insert("11107".to_string(), Value::from("ExchangeError")); __m.insert("11108".to_string(), Value::from("InvalidOrder")); __m.insert("11109".to_string(), Value::from("InvalidOrder")); __m.insert("11110".to_string(), Value::from("InvalidOrder")); __m.insert("11111".to_string(), Value::from("InvalidOrder")); __m.insert("11112".to_string(), Value::from("InvalidOrder")); __m.insert("11113".to_string(), Value::from("BadRequest")); __m.insert("11114".to_string(), Value::from("InvalidOrder")); __m.insert("11115".to_string(), Value::from("InvalidOrder")); __m.insert("11116".to_string(), Value::from("InvalidOrder")); __m.insert("11117".to_string(), Value::from("InvalidOrder")); __m.insert("11118".to_string(), Value::from("InvalidOrder")); __m.insert("11119".to_string(), Value::from("InvalidOrder")); __m.insert("11120".to_string(), Value::from("InvalidOrder")); __m.insert("11121".to_string(), Value::from("InvalidOrder")); __m.insert("11122".to_string(), Value::from("InvalidOrder")); __m.insert("11123".to_string(), Value::from("InvalidOrder")); __m.insert("11124".to_string(), Value::from("InvalidOrder")); __m.insert("11125".to_string(), Value::from("InvalidOrder")); __m.insert("11126".to_string(), Value::from("InvalidOrder")); __m.insert("11128".to_string(), Value::from("InvalidOrder")); __m.insert("11129".to_string(), Value::from("InvalidOrder")); __m.insert("11130".to_string(), Value::from("InvalidOrder")); __m.insert("11131".to_string(), Value::from("InvalidOrder")); __m.insert("11132".to_string(), Value::from("InvalidOrder")); __m.insert("11133".to_string(), Value::from("InvalidOrder")); __m.insert("11134".to_string(), Value::from("InvalidOrder")); __m.insert("30000".to_string(), Value::from("BadRequest")); __m.insert("30018".to_string(), Value::from("BadRequest")); __m.insert("34003".to_string(), Value::from("PermissionDenied")); __m.insert("35104".to_string(), Value::from("InsufficientFunds")); __m.insert("39995".to_string(), Value::from("RateLimitExceeded")); __m.insert("39996".to_string(), Value::from("PermissionDenied")); __m.insert("39997".to_string(), Value::from("BadSymbol")); Arc::new(__m) })); __m.insert("broad".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(6); __m.insert("401 Insufficient privilege".to_string(), Value::from("PermissionDenied")); __m.insert("401 Request IP mismatch".to_string(), Value::from("PermissionDenied")); __m.insert("Failed to find api-key".to_string(), Value::from("AuthenticationError")); __m.insert("Missing required parameter".to_string(), Value::from("BadRequest")); __m.insert("API Signature verification failed".to_string(), Value::from("AuthenticationError")); __m.insert("Api key not found".to_string(), Value::from("AuthenticationError")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("brokerId".to_string(), Value::from("CCXT123456")); __m.insert("x-phemex-request-expiry".to_string(), Value::from(60i64)); __m.insert("createOrderByQuoteRequiresPrice".to_string(), Value::from(true)); __m.insert("networks".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("TRC20".to_string(), Value::from("TRX")); __m.insert("ERC20".to_string(), Value::from("ETH")); __m.insert("BEP20".to_string(), Value::from("BNB")); Arc::new(__m) })); __m.insert("defaultNetworks".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("USDT".to_string(), Value::from("ERC20")); __m.insert("MKR".to_string(), Value::from("ERC20")); Arc::new(__m) })); __m.insert("defaultSubType".to_string(), Value::from("linear")); __m.insert("accountsByType".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("spot")); __m.insert("swap".to_string(), Value::from("future")); Arc::new(__m) })); __m.insert("stableCoins".to_string(), Value::Arr(Arc::new(vec![Value::from("BUSD"), Value::from("FEI"), Value::from("TUSD"), Value::from("USD"), Value::from("USDC"), Value::from("USDD"), Value::from("USDP"), Value::from("USDT")]))); __m.insert("transfer".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("fillResponseFromRequest".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("triggerPriceTypesMap".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("last".to_string(), Value::from("ByLastPrice")); __m.insert("mark".to_string(), Value::from("ByMarkPrice")); __m.insert("index".to_string(), Value::from("ByIndexPrice")); __m.insert("ask".to_string(), Value::from("ByAskPrice")); __m.insert("bid".to_string(), Value::from("ByBidPrice")); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) })]);
+    }
+
+    pub fn parse_safe_number(&self, value: Option<&str>) -> Option<f64> {
+        if (value).is_none() {
+            return (if let Some(__s) = value { __s.trim().parse::<f64>().ok() } else { None });
+        }
+        let mut parts: List = { let __t: &str = ((value)).unwrap_or(""); let __s: &str = ","; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
+        let mut valueOption: String = { let __a: &[Value] = (parts).as_slice(); let __sep: &str = ""; let mut __parts: Vec<String> = Vec::with_capacity(__a.len()); for __v in __a.iter() { if matches!(__v, Value::Null) { __parts.push(String::new()); } else if let Some(__s) = __v.as_str() { __parts.push(__s.to_string()); } else { __parts.push(__v.to_string()); } } __parts.join(__sep) };
+        parts = { let __t: &str = ((valueOption)).as_str(); let __s: &str = " "; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
+        return self.safe_number(&(parts), Value::from(0i64), &[]).as_f64();
+    }
+
+    pub fn parse_swap_market(&self, market: &Dict) -> Option<Market> {
+        //
+        //     {
+        //         "symbol":"BTCUSD", //
+        //         "code":"1",
+        //         "type":"Perpetual",
+        //         "displaySymbol":"BTC / USD",
+        //         "indexSymbol":".BTC",
+        //         "markSymbol":".MBTC",
+        //         "fundingRateSymbol":".BTCFR",
+        //         "fundingRate8hSymbol":".BTCFR8H",
+        //         "contractUnderlyingAssets":"USD", // or eg. `1000 SHIB`
+        //         "settleCurrency":"BTC",
+        //         "quoteCurrency":"USD",
+        //         "contractSize":"1 USD",
+        //         "lotSize":1,
+        //         "tickSize":0.5,
+        //         "priceScale":4,
+        //         "ratioScale":8,
+        //         "pricePrecision":1,
+        //         "minPriceEp":5000,
+        //         "maxPriceEp":10000000000,
+        //         "maxOrderQty":1000000,
+        //         "status":"Listed",
+        //         "tipOrderQty":1000000,
+        //         "listTime":"1574650800000",
+        //         "majorSymbol":true,
+        //         "steps":"50",
+        //         "riskLimits":[
+        //             {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
+        //             {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
+        //             {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
+        //         ],
+        //         "underlyingSymbol":".BTC",
+        //         "baseCurrency":"BTC",
+        //         "settlementCurrency":"BTC",
+        //         "valueScale":8,
+        //         "defaultLeverage":0,
+        //         "maxLeverage":100,
+        //         "initMarginEr":"1000000",
+        //         "maintMarginEr":"500000",
+        //         "defaultRiskLimitEv":10000000000,
+        //         "deleverage":true,
+        //         "makerFeeRateEr":-250000,
+        //         "takerFeeRateEr":750000,
+        //         "fundingInterval":8,
+        //         "marketUrl":"https://phemex.com/trade/BTCUSD",
+        //         "description":"BTCUSD is a BTC/USD perpetual contract priced on the .BTC Index. Each contract is worth 1 USD of Bitcoin. Funding is paid and received every 8 hours. At UTC time: 00:00, 08:00, 16:00.",
+        //     }
+        //
+        let mut id: Option<String> = self.safe_string_k_opt(market, "symbol", &[]);
+        let mut contractUnderlyingAssets: Option<String> = self.safe_string_k_opt(market, "contractUnderlyingAssets", &[]);
+        let mut baseId: Option<String> = { self.safe_string_k_opt(market, "baseCurrency", &[&(contractUnderlyingAssets)]) };
+        let mut quoteId: Option<String> = self.safe_string_k_opt(market, "quoteCurrency", &[]);
+        let mut settleId: Option<String> = self.safe_string_k_opt(market, "settleCurrency", &[]);
+        let mut base: Option<String> = self.safe_currency_code((baseId).as_deref(), None::<&Currency>);
+        let mut quote: Option<String> = self.safe_currency_code((quoteId).as_deref(), None::<&Currency>);
+        if (((base).is_none()) || ((quote).is_none())) {
+            return None;
+        }
+        base = Some(((base).as_deref().unwrap_or("")).replacen(" ", "", 1));
+        let mut settle: Option<String> = self.safe_currency_code((settleId).as_deref(), None::<&Currency>);
+        let mut inverse: bool = false;
+        if ((settleId) != (quoteId)) {
+            inverse = true;
+            // some unhandled cases
+            let mut marketBaseCurrency: Option<String> = self.safe_string_k_opt(market, "baseCurrency", &[]);
+            if (((marketBaseCurrency).is_none()) && (((base) == (quote)))) {
+                base = (settle).clone();
+            }
+        }
+        let priceScale: Option<i64> = self.safe_integer_k(market, "priceScale", &[]).as_i64();
+        let ratioScale: Option<i64> = self.safe_integer_k(market, "ratioScale", &[]).as_i64();
+        let valueScale: Option<i64> = self.safe_integer_k(market, "valueScale", &[]).as_i64();
+        let mut minPriceEp: Option<String> = self.safe_string_k_opt(market, "minPriceEp", &[]);
+        let mut maxPriceEp: Option<String> = self.safe_string_k_opt(market, "maxPriceEp", &[]);
+        let mut makerFeeRateEr: Option<String> = self.safe_string_k_opt(market, "makerFeeRateEr", &[]);
+        let mut takerFeeRateEr: Option<String> = self.safe_string_k_opt(market, "takerFeeRateEr", &[]);
+        let mut status: Option<String> = self.safe_string_k_opt(market, "status", &[]);
+        let mut contractSizeString: String = { let __d: &str = " "; self.safe_string_k_opt(market, "contractSize", &[&__d]).unwrap_or_default() };
+        let mut contractSize: Option<f64> = None;
+        if (((settle).as_deref()) == Some("USDT")) {
+            contractSize = self.parse_number("1", &[]).as_f64();
+        } else if (({ let __t: &str = (contractSizeString).as_str(); let __s: &str = " "; if let Some(__b) = __t.find(__s) { __t[..__b].chars().count() as i64 } else { -1i64 } }) != (-(1i64))) {
+            // "1 USD"
+            // "0.005 ETH"
+            let mut parts: List = { let __t: &str = (contractSizeString).as_str(); let __s: &str = " "; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
+            contractSize = self.parse_number((parts).get(0usize).unwrap_or(&NULL), &[]).as_f64();
+        } else {
+            // "1.0"
+            contractSize = self.parse_number(&(contractSizeString), &[]).as_f64();
+        }
+        let isLinear: bool = !(inverse);
+        let mut baseSymbol: String = ((if (base).is_some() { (base).clone() } else { Some(("").to_string()) })).unwrap_or_default();
+        let mut settleSymbol: String = ((if (settle).is_some() { (settle).clone() } else { Some(("").to_string()) })).unwrap_or_default();
+        return { let __v = Value::Dict(self.safe_market_structure(&[Value::Dict({ let mut __m = IndexMap::with_capacity(32); __m.insert("id".to_string(), Value::from(id)); __m.insert("symbol".to_string(), Value::from(format!("{}{}{}{}{}", baseSymbol, "/", (quote).as_deref().unwrap_or(""), ":", settleSymbol))); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::from(settle)); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::from(settleId)); __m.insert("type".to_string(), Value::from("swap")); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::from((((status).as_deref()) == Some("Listed")))); __m.insert("contract".to_string(), Value::from(true)); __m.insert("linear".to_string(), Value::from(isLinear)); __m.insert("inverse".to_string(), Value::from(inverse)); __m.insert("taker".to_string(), Value::from(self.parse_number(&(self.from_en((takerFeeRateEr).as_deref(), ratioScale)), &[]).as_f64())); __m.insert("maker".to_string(), Value::from(self.parse_number(&(self.from_en((makerFeeRateEr).as_deref(), ratioScale)), &[]).as_f64())); __m.insert("contractSize".to_string(), Value::from(contractSize)); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("priceScale".to_string(), Value::from(priceScale)); __m.insert("valueScale".to_string(), Value::from(valueScale)); __m.insert("ratioScale".to_string(), Value::from(ratioScale)); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.safe_number2(market, Value::from("lotSize"), Value::from("qtyStepSize"), &[]).as_f64())); __m.insert("price".to_string(), Value::from(self.safe_number_k(market, "tickSize", &[]).as_f64())); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.parse_number("1", &[]).as_f64())); __m.insert("max".to_string(), Value::from(self.safe_number_k(market, "maxLeverage", &[]).as_f64())); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.parse_number(&(self.from_en((minPriceEp).as_deref(), priceScale)), &[]).as_f64())); __m.insert("max".to_string(), Value::from(self.parse_number(&(self.from_en((maxPriceEp).as_deref(), priceScale)), &[]).as_f64())); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::from(self.parse_number(&(self.safe_string_k_opt(market, "maxOrderQty", &[])), &[]).as_f64())); Arc::new(__m) })); Arc::new(__m) })); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(market)); Arc::new(__m) })])); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
+    }
+
+    pub fn parse_spot_market(&self, market: &Dict) -> Option<Market> {
+        //
+        //     {
+        //         "symbol":"sBTCUSDT",
+        //         "code":1001,
+        //         "type":"Spot",
+        //         "displaySymbol":"BTC / USDT",
+        //         "quoteCurrency":"USDT",
+        //         "priceScale":8,
+        //         "ratioScale":8,
+        //         "pricePrecision":2,
+        //         "baseCurrency":"BTC",
+        //         "baseTickSize":"0.000001 BTC",
+        //         "baseTickSizeEv":100,
+        //         "quoteTickSize":"0.01 USDT",
+        //         "quoteTickSizeEv":1000000,
+        //         "baseQtyPrecision":6,
+        //         "quoteQtyPrecision":2,
+        //         "minOrderValue":"10 USDT",
+        //         "minOrderValueEv":1000000000,
+        //         "maxBaseOrderSize":"1000 BTC",
+        //         "maxBaseOrderSizeEv":100000000000,
+        //         "maxOrderValue":"5,000,000 USDT",
+        //         "maxOrderValueEv":500000000000000,
+        //         "defaultTakerFee":"0.001",
+        //         "defaultTakerFeeEr":100000,
+        //         "defaultMakerFee":"0.001",
+        //         "defaultMakerFeeEr":100000,
+        //         "description":"BTCUSDT is a BTC/USDT spot trading pair. Minimum order value is 1 USDT",
+        //         "status":"Listed",
+        //         "tipOrderQty":2,
+        //         "listTime":1589338800000,
+        //         "buyPriceUpperLimitPct":110,
+        //         "sellPriceLowerLimitPct":90,
+        //         "leverage":5
+        //     },
+        //
+        let mut type_var: Option<String> = self.safe_string_lower_k_opt(market, "type", &[]);
+        let mut id: Option<String> = self.safe_string_k_opt(market, "symbol", &[]);
+        let mut quoteId: Option<String> = self.safe_string_k_opt(market, "quoteCurrency", &[]);
+        let mut baseId: Option<String> = self.safe_string_k_opt(market, "baseCurrency", &[]);
+        let mut base: Option<String> = self.safe_currency_code((baseId).as_deref(), None::<&Currency>);
+        let mut quote: Option<String> = self.safe_currency_code((quoteId).as_deref(), None::<&Currency>);
+        if (((base).is_none()) || ((quote).is_none())) {
+            return None;
+        }
+        let mut status: Option<String> = self.safe_string_k_opt(market, "status", &[]);
+        let precisionAmount: Option<f64> = { let __ca0 = self.safe_string_k_opt(market, "baseTickSize", &[]); self.parse_safe_number(__ca0.as_deref()) };
+        let precisionPrice: Option<f64> = { let __ca0 = self.safe_string_k_opt(market, "quoteTickSize", &[]); self.parse_safe_number(__ca0.as_deref()) };
+        return { let __v = Value::Dict(self.safe_market_structure(&[Value::Dict({ let mut __m = IndexMap::with_capacity(32); __m.insert("id".to_string(), Value::from(id)); __m.insert("symbol".to_string(), Value::from(format!("{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or("")))); __m.insert("base".to_string(), Value::from(base)); __m.insert("quote".to_string(), Value::from(quote)); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::from(baseId)); __m.insert("quoteId".to_string(), Value::from(quoteId)); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("active".to_string(), Value::from((((status).as_deref()) == Some("Listed")))); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("taker".to_string(), Value::from(self.safe_number_k(market, "defaultTakerFee", &[]).as_f64())); __m.insert("maker".to_string(), Value::from(self.safe_number_k(market, "defaultMakerFee", &[]).as_f64())); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("priceScale".to_string(), Value::from(self.safe_integer_k(market, "priceScale", &[]).as_i64())); __m.insert("valueScale".to_string(), Value::from(self.safe_integer_k(market, "valueScale", &[]).as_i64())); __m.insert("ratioScale".to_string(), Value::from(self.safe_integer_k(market, "ratioScale", &[]).as_i64())); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(precisionAmount)); __m.insert("price".to_string(), Value::from(precisionPrice)); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(precisionAmount)); __m.insert("max".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(market, "maxBaseOrderSize", &[]); self.parse_safe_number(__ca0.as_deref()) })); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(precisionPrice)); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(market, "minOrderValue", &[]); self.parse_safe_number(__ca0.as_deref()) })); __m.insert("max".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(market, "maxOrderValue", &[]); self.parse_safe_number(__ca0.as_deref()) })); Arc::new(__m) })); Arc::new(__m) })); __m.insert("created".to_string(), Value::from(self.safe_integer_k(market, "listTime", &[]).as_i64())); __m.insert("info".to_string(), Value::from(market)); Arc::new(__m) })])); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
+    }
+
+    pub async fn fetch_markets(&mut self, params: impl Into<Params> + Send) -> Result<Vec<Market>> {
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut v2ProductsPromise: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::from(&(params)); self.call_method(Value::Str("v2_get_public_products".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"",
+            //         "data":{
+            //             "currencies":[
+            //                 {"currency":"BTC","name":"Bitcoin","code":1,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"BTC","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":8},
+            //                 {"currency":"USD","name":"USD","code":2,"valueScale":4,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USD","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":2},
+            //                 {"currency":"USDT","name":"TetherUS","code":3,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USDT","inAssetsDisplay":1,"perpetual":2,"stableCoin":1,"assetsPrecision":8},
+            //             ],
+            //             "products":[
+            //                 {
+            //                     "symbol":"BTCUSD",
+            //                     "code":1,
+            //                     "type":"Perpetual"
+            //                     "displaySymbol":"BTC / USD",
+            //                     "indexSymbol":".BTC",
+            //                     "markSymbol":".MBTC",
+            //                     "fundingRateSymbol":".BTCFR",
+            //                     "fundingRate8hSymbol":".BTCFR8H",
+            //                     "contractUnderlyingAssets":"USD",
+            //                     "settleCurrency":"BTC",
+            //                     "quoteCurrency":"USD",
+            //                     "contractSize":1.0,
+            //                     "lotSize":1,
+            //                     "tickSize":0.5,
+            //                     "priceScale":4,
+            //                     "ratioScale":8,
+            //                     "pricePrecision":1,
+            //                     "minPriceEp":5000,
+            //                     "maxPriceEp":10000000000,
+            //                     "maxOrderQty":1000000,
+            //                     "description":"BTC/USD perpetual contracts are priced on the .BTC Index. Each contract is worth 1 USD. Funding fees are paid and received every 8 hours at UTC time: 00:00, 08:00 and 16:00.",
+            //                     "status":"Listed",
+            //                     "tipOrderQty":1000000,
+            //                     "listTime":1574650800000,
+            //                     "majorSymbol":true,
+            //                     "defaultLeverage":"-10",
+            //                     "fundingInterval":28800,
+            //                     "maxLeverage":100
+            //                 },
+            //                 {
+            //                     "symbol":"sBTCUSDT",
+            //                     "code":1001,
+            //                     "type":"Spot",
+            //                     "displaySymbol":"BTC / USDT",
+            //                     "quoteCurrency":"USDT",
+            //                     "priceScale":8,
+            //                     "ratioScale":8,
+            //                     "pricePrecision":2,
+            //                     "baseCurrency":"BTC",
+            //                     "baseTickSize":"0.000001 BTC",
+            //                     "baseTickSizeEv":100,
+            //                     "quoteTickSize":"0.01 USDT",
+            //                     "quoteTickSizeEv":1000000,
+            //                     "baseQtyPrecision":6,
+            //                     "quoteQtyPrecision":2,
+            //                     "minOrderValue":"10 USDT",
+            //                     "minOrderValueEv":1000000000,
+            //                     "maxBaseOrderSize":"1000 BTC",
+            //                     "maxBaseOrderSizeEv":100000000000,
+            //                     "maxOrderValue":"5,000,000 USDT",
+            //                     "maxOrderValueEv":500000000000000,
+            //                     "defaultTakerFee":"0.001",
+            //                     "defaultTakerFeeEr":100000,
+            //                     "defaultMakerFee":"0.001",
+            //                     "defaultMakerFeeEr":100000,
+            //                     "description":"BTCUSDT is a BTC/USDT spot trading pair. Minimum order value is 1 USDT",
+            //                     "status":"Listed",
+            //                     "tipOrderQty":2,
+            //                     "listTime":1589338800000,
+            //                     "buyPriceUpperLimitPct":110,
+            //                     "sellPriceLowerLimitPct":90,
+            //                     "leverage":5
+            //                 },
+            //             ],
+            //             "perpProductsV2":[
+            //                 {
+            //                     "symbol":"BTCUSDT",
+            //                     "code":41541,
+            //                     "type":"PerpetualV2",
+            //                     "displaySymbol":"BTC / USDT",
+            //                     "indexSymbol":".BTCUSDT",
+            //                     "markSymbol":".MBTCUSDT",
+            //                     "fundingRateSymbol":".BTCUSDTFR",
+            //                     "fundingRate8hSymbol":".BTCUSDTFR8H",
+            //                     "contractUnderlyingAssets":"BTC",
+            //                     "settleCurrency":"USDT",
+            //                     "quoteCurrency":"USDT",
+            //                     "tickSize":"0.1",
+            //                     "priceScale":0,
+            //                     "ratioScale":0,
+            //                     "pricePrecision":1,
+            //                     "baseCurrency":"BTC",
+            //                     "description":"BTC/USDT perpetual contracts are priced on the .BTCUSDT Index. Each contract is worth 1 BTC. Funding fees are paid and received every 8 hours at UTC time: 00:00, 08:00 and 16:00.",
+            //                     "status":"Listed",
+            //                     "tipOrderQty":0,
+            //                     "listTime":1668225600000,
+            //                     "majorSymbol":true,
+            //                     "defaultLeverage":"-10",
+            //                     "fundingInterval":28800,
+            //                     "maxLeverage":100,
+            //                     "maxOrderQtyRq":"1000",
+            //                     "maxPriceRp":"2000000000",
+            //                     "minOrderValueRv":"1",
+            //                     "minPriceRp":"1000.0",
+            //                     "qtyPrecision":3,
+            //                     "qtyStepSize":"0.001",
+            //                     "tipOrderQtyRq":"200",
+            //                     "maxOpenPosLeverage":100.0
+            //                 },
+            //             ],
+            //             "riskLimits":[
+            //                 {
+            //                     "symbol":"BTCUSD",
+            //                     "steps":"50",
+            //                     "riskLimits":[
+            //                         {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
+            //                         {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
+            //                         {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
+            //                     ]
+            //                 },
+            //             ],
+            //             "leverages":[
+            //                 {"initialMargin":"1.0%","initialMarginEr":1000000,"options":[1,2,3,5,10,25,50,100]},
+            //                 {"initialMargin":"1.5%","initialMarginEr":1500000,"options":[1,2,3,5,10,25,50,66]},
+            //                 {"initialMargin":"2.0%","initialMarginEr":2000000,"options":[1,2,3,5,10,25,33,50]},
+            //             ],
+            //             "riskLimitsV2":[
+            //                 {
+            //                     "symbol":"BTCUSDT",
+            //                     "steps":"2000K",
+            //                     "riskLimits":[
+            //                         {"limit":2000000,"initialMarginRr":"0.01","maintenanceMarginRr":"0.005"},
+            //                         {"limit":4000000,"initialMarginRr":"0.015","maintenanceMarginRr":"0.0075"},
+            //                         {"limit":6000000,"initialMarginRr":"0.02","maintenanceMarginRr":"0.01"},
+            //                     ]
+            //                 },
+            //             ],
+            //             "leveragesV2":[
+            //                 {"options":[1.0,2.0,3.0,5.0,10.0,25.0,50.0,100.0],"initialMarginRr":"0.01"},
+            //                 {"options":[1.0,2.0,3.0,5.0,10.0,25.0,50.0,66.67],"initialMarginRr":"0.015"},
+            //                 {"options":[1.0,2.0,3.0,5.0,10.0,25.0,33.0,50.0],"initialMarginRr":"0.02"},
+            //             ],
+            //             "ratioScale":8,
+            //             "md5Checksum":"5c6604814d3c1bafbe602c3d11a7e8bf",
+            //         }
+            //     }
+            //
+            let mut v1ProductsPromise: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("v1_get_exchange_public_products".into()), &[&__a0]).await }).unwrap_or_default();
+            let __destr_1: List = { let mut __res: Vec<Value> = Vec::new(); __res.push(Value::Dict(v2ProductsPromise)); __res.push(Value::Dict(v1ProductsPromise)); Arc::new(__res) };
+            let mut v2Products: Dict = (if let Value::Dict(__d) = __destr_1.get(0usize).unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+            let mut v1Products: Dict = (if let Value::Dict(__d) = __destr_1.get(1usize).unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+            let mut v1ProductsData: List = self.safe_list_k_t(&(v1Products), "data");
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"OK",
+            //         "data":[
+            //             {
+            //                 "symbol":"BTCUSD",
+            //                 "underlyingSymbol":".BTC",
+            //                 "quoteCurrency":"USD",
+            //                 "baseCurrency":"BTC",
+            //                 "settlementCurrency":"BTC",
+            //                 "maxOrderQty":1000000,
+            //                 "maxPriceEp":100000000000000,
+            //                 "lotSize":1,
+            //                 "tickSize":"0.5",
+            //                 "contractSize":"1 USD",
+            //                 "priceScale":4,
+            //                 "ratioScale":8,
+            //                 "valueScale":8,
+            //                 "defaultLeverage":0,
+            //                 "maxLeverage":100,
+            //                 "initMarginEr":"1000000",
+            //                 "maintMarginEr":"500000",
+            //                 "defaultRiskLimitEv":10000000000,
+            //                 "deleverage":true,
+            //                 "makerFeeRateEr":-250000,
+            //                 "takerFeeRateEr":750000,
+            //                 "fundingInterval":8,
+            //                 "marketUrl":"https://phemex.com/trade/BTCUSD",
+            //                 "description":"BTCUSD is a BTC/USD perpetual contract priced on the .BTC Index. Each contract is worth 1 USD of Bitcoin. Funding is paid and received every 8 hours. At UTC time: 00:00, 08:00, 16:00.",
+            //                 "type":"Perpetual"
+            //             },
+            //         ]
+            //     }
+            //
+            let mut v2ProductsData: Dict = self.safe_dict_k_t(&(v2Products), "data");
+            let mut spotProducts: List = self.safe_list_k_t(&(v2ProductsData), "products");
+            let mut perpetualProductsV2: List = self.safe_list_k_t(&(v2ProductsData), "perpProductsV2");
+            let mut products: List = self.array_concat_t(Value::Arr(spotProducts), Value::Arr(perpetualProductsV2));
+            let mut riskLimitsV1: List = self.safe_list_k_t(&(v2ProductsData), "riskLimits");
+            let mut riskLimitsV2: List = self.safe_list_k_t(&(v2ProductsData), "riskLimitsV2");
+            let mut riskLimits: List = self.array_concat_t(Value::Arr(riskLimitsV1), Value::Arr(riskLimitsV2));
+            let mut currencies: List = self.safe_list_k_t(&(v2ProductsData), "currencies");
+            let mut riskLimitsById: Dict = self.index_by(riskLimits, Value::from("symbol"));
+            let mut v1ProductsById: Dict = self.index_by(v1ProductsData, Value::from("symbol"));
+            let mut currenciesByCode: Dict = self.index_by(currencies, Value::from("currency"));
+            let mut result: Vec<Value> = Vec::new();
+            {
+                let mut i: i64 = 0i64;
+                let __end_2: i64 = ((products).len() as i64);
+                let __step_3: i64 = 1i64;
+                let mut __first_4 = true;
+                while { if !__first_4 { i += __step_3; } __first_4 = false; i < __end_2 } {
+                    let mut market: Value = ({ let __i = i; if __i >= 0 { (products).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone();
+                    let mut type_var: Option<String> = self.safe_string_lower_k_opt(&(market), "type", &[]);
+                    if (((((((type_var).as_deref()) == Some("perpetual"))) || ((((type_var).as_deref()) == Some("perpetualv2"))))) || ((((type_var).as_deref()) == Some("perpetualpilot")))) {
+                        let mut id: Option<String> = self.safe_string_k_opt(&(market), "symbol", &[]);
+                        let mut riskLimitValues: Dict = self.safe_dict_or(&(riskLimitsById), &(id), Value::Null);
+                        market = Value::Dict(self.extend_t(market, &[&(riskLimitValues)]));
+                        let mut v1ProductsValues: Dict = self.safe_dict_or(&(v1ProductsById), &(id), Value::Null);
+                        market = Value::Dict(self.extend_t(market, &[&(v1ProductsValues)]));
+                        let mut swapMarket: Option<Market> = self.parse_swap_market((if let Value::Dict(__d) = &(market) { __d } else { empty_dict() }));
+                        if (swapMarket).is_some() {
+                            result.push((if let Some(__m) = swapMarket { __m.raw } else { Value::Null }));
+                        }
+                    } else {
+                        let mut baseCurrency: Option<String> = self.safe_string_k_opt(&(market), "baseCurrency", &[]);
+                        let mut currencyValues: Dict = self.safe_dict_or(&(currenciesByCode), &(baseCurrency), Value::Null);
+                        let mut valueScale: String = { let __d: &str = "8"; self.safe_string_k_opt(&(currencyValues), "valueScale", &[&__d]).unwrap_or_default() };
+                        let mut spotMarket: Option<Market> = { let __ca0: Dict = self.extend_t(market, &[&({ let mut __m = IndexMap::new(); __m.insert("valueScale".to_string(), Value::from(valueScale)); Arc::new(__m) })]); self.parse_spot_market(&(__ca0)) };
+                        if (spotMarket).is_some() {
+                            result.push((if let Some(__m) = spotMarket { __m.raw } else { Value::Null }));
+                        }
+                    }
+                }
+            }
+            return Value::Array(result);
+        }).await?))
+    }
+
+    pub async fn fetch_currencies(&mut self, params: impl Into<Params> + Send) -> Result<Currencies> {
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("v2_get_public_products".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"OK",
+            //         "data":{
+            //             ...,
+            //             "currencies":[
+            //                 {"currency":"BTC","name":"Bitcoin","code":1,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"BTC","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":8},
+            //                 {"currency":"USD","name":"USD","code":2,"valueScale":4,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USD","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":2},
+            //                 {"currency":"USDT","name":"TetherUS","code":3,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USDT","inAssetsDisplay":1,"perpetual":2,"stableCoin":1,"assetsPrecision":8},
+            //             ],
+            //             ...
+            //         }
+            //     }
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut currencies: List = self.safe_list_k_t(&(data), "currencies");
+            return Value::Dict(self.parse_currencies(Value::Arr(currencies)));
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_currency(&mut self, rawCurrency: Value) -> Option<Dict> {
+        let mut rawCurrency: Dict = <Dict as EndpointBody>::from_body(rawCurrency).unwrap_or_default();
+        let mut id: Option<String> = self.safe_string_k_opt(&(rawCurrency), "currency", &[]);
+        let mut code: Option<String> = self.safe_currency_code((id).as_deref(), None::<&Currency>);
+        let mut valueScaleString: Option<String> = self.safe_string_k_opt(&(rawCurrency), "valueScale", &[]);
+        let valueScale: Option<i64> = self.safe_integer_k(&(rawCurrency), "valueScale", &[]).as_i64();
+        let mut minValueEv: Option<String> = self.safe_string_k_opt(&(rawCurrency), "minValueEv", &[]);
+        let mut maxValueEv: Option<String> = self.safe_string_k_opt(&(rawCurrency), "maxValueEv", &[]);
+        let mut minAmount: Option<f64> = None;
+        let mut maxAmount: Option<f64> = None;
+        let mut precision: Option<f64> = None;
+        if (valueScaleString).is_some() {
+            let mut precisionString: Option<String> = (self.parse_precision(&[Value::from(valueScaleString)])).as_text().map(Cow::into_owned);
+            precision = self.parse_number(&(precisionString), &[]).as_f64();
+            minAmount = self.parse_number(&((if let Value::Str(__s) = Precise::stringMul(&(minValueEv), &(precisionString)) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+            maxAmount = self.parse_number(&((if let Value::Str(__s) = Precise::stringMul(&(maxValueEv), &(precisionString)) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+        }
+        return Some(self.safe_currency_structure(Value::Dict({ let mut __m = IndexMap::with_capacity(13); __m.insert("id".to_string(), Value::from(id)); __m.insert("info".to_string(), Value::from(&(rawCurrency))); __m.insert("code".to_string(), Value::from(code)); __m.insert("name".to_string(), Value::from(self.safe_string_k_opt(&(rawCurrency), "name", &[]))); __m.insert("active".to_string(), Value::from((((self.safe_string_k_opt(&(rawCurrency), "status", &[])).as_deref()) == Some("Listed")))); __m.insert("deposit".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Null); __m.insert("precision".to_string(), Value::from(precision)); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(minAmount)); __m.insert("max".to_string(), Value::from(maxAmount)); Arc::new(__m) })); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("valueScale".to_string(), Value::from(valueScale)); __m.insert("networks".to_string(), Value::Null); __m.insert("type".to_string(), Value::from("crypto")); Arc::new(__m) })));
+    }
+
+    pub fn parse_currency(&mut self, rawCurrency: &Dict) -> Currency {
+        Currency::from_value((if let Some(__d) = Self::__slot_parse_currency(self, Value::from(rawCurrency)) { Value::Dict(__d) } else { Value::Null }))
+    }
+
+    pub fn custom_parse_bid_ask(&self, bidask: &List, mut priceKey: f64, mut amountKey: f64, market: Option<&Market>) -> List {
+        if (market).is_none() {
+            panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " customParseBidAsk() requires a market argument")));
+        }
+        let mut amount: Option<String> = self.safe_string_opt(bidask, &(amountKey), &[]);
+        if (((if let Some(__m) = market { Some(__m.spot) } else { None })) == Some(true)) {
+            amount = { let __ca0 = self.safe_string_opt(bidask, &(amountKey), &[]); self.from_ev(__ca0.as_deref(), market) };
+        }
+        return Arc::new(vec![Value::from(self.parse_number(&({ let __ca0 = self.safe_string_opt(bidask, &(priceKey), &[]); self.from_ep(__ca0.as_deref(), market) }), &[]).as_f64()), Value::from(self.parse_number(&(amount), &[]).as_f64())]);
+    }
+
+    pub fn custom_parse_order_book(&self, orderbook: &Dict, symbol: &str, mut timestamp: Option<i64>, bidsKey: &str, asksKey: &str, mut priceKey: f64, mut amountKey: f64, market: Option<&Market>) -> Dict {
+        let mut result: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("nonce".to_string(), Value::Null); __m };
+        let mut sides: Vec<Value> = vec![Value::from(bidsKey), Value::from(asksKey)];
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((sides).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut side: String = { let __v: &Value = { let __i = i; if __i >= 0 { (sides).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                let mut orders: List = List::default();
+                let mut bidasks: List = self.safe_list_t(orderbook, &(side));
+                {
+                    let mut k: i64 = 0i64;
+                    let __end_4: i64 = ((bidasks).len() as i64);
+                    let __step_5: i64 = 1i64;
+                    let mut __first_6 = true;
+                    while { if !__first_6 { k += __step_5; } __first_6 = false; k < __end_4 } {
+                        Arc::make_mut(&mut orders).push(Value::Arr(self.custom_parse_bid_ask((if let Value::Arr(__a) = { let __i = k; if __i >= 0 { (bidasks).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __a } else { empty_list() }), priceKey, amountKey, market)));
+                    }
+                }
+                let descending: bool = (((i) == (0i64)));
+                { let __key = side; let __item = Value::Arr(self.sort_by_t(orders, Value::from(0i64), &[Value::from(descending)])); result.insert(__key, __item); }
+            }
+        }
+        return Arc::new(result);
+    }
+
+    pub async fn fetch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
+        let mut symbol: String = symbol.to_string();
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let isStableSettled: bool = ((((((marketSettle).as_deref()) == Some("USDT")))) || (((((marketSettle).as_deref()) == Some("USDC")))));
+            if (((((market).linear) == Some(true))) && (isStableSettled)) {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v2_get_md_v2_orderbook".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Dict(self.parse_order_book_response(&(response), (symbol).as_str(), Some(&(market))));
+            } else if (((limit).is_some()) && (matches!((limit, Some(30i64)), (Some(__a), Some(__b)) if __a <= __b))) {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v1_get_md_orderbook".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Dict(self.parse_order_book_response(&(response), (symbol).as_str(), Some(&(market))));
+            } else {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v1_get_md_fullbook".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Dict(self.parse_order_book_response(&(response), (symbol).as_str(), Some(&(market))));
+            }
+            Value::Null
+        }).await?))
+    }
+
+    pub fn parse_order_book_response(&self, response: &Dict, symbol: &str, market: Option<&Market>) -> Dict {
+        //
+        //     {
+        //         "error": null,
+        //         "id": 0,
+        //         "result": {
+        //             "book": {
+        //                 "asks": [
+        //                     [ 23415000000, 105262000 ],
+        //                     [ 23416000000, 147914000 ],
+        //                     [ 23419000000, 160914000 ],
+        //                 ],
+        //                 "bids": [
+        //                     [ 23360000000, 32995000 ],
+        //                     [ 23359000000, 221887000 ],
+        //                     [ 23356000000, 284599000 ],
+        //                 ],
+        //             },
+        //             "depth": 30,
+        //             "sequence": 1592059928,
+        //             "symbol": "sETHUSDT",
+        //             "timestamp": 1592387340020000955,
+        //             "type": "snapshot"
+        //         }
+        //     }
+        //
+        let mut result: Dict = self.safe_dict_k_t(response, "result");
+        let mut book: Dict = self.safe_dict2_t(&(result), Value::from("book"), Value::from("orderbook_p"));
+        let timestamp: Option<i64> = self.safe_integer_product_k(&(result), "timestamp", Value::from(0.000001f64), &[]).as_i64();
+        let mut orderbook: Dict = self.custom_parse_order_book(&(book), symbol, timestamp, "bids", "asks", ((0i64) as f64), ((1i64) as f64), market);
+        let nonce: Option<i64> = self.safe_integer_k(&(result), "sequence", &[]).as_i64();
+        return self.extend_t(orderbook, &[&({ let mut __m = IndexMap::new(); __m.insert("nonce".to_string(), Value::from(nonce)); Arc::new(__m) })]);
+    }
+
+    pub fn to_en(&self, n: &Value, mut scale: Option<i64>) -> Option<f64> {
+        let mut stringN: Option<String> = self.number_to_string(n);
+        if (((stringN).is_none()) || ((scale).is_none())) {
+            return (Value::Null).as_f64();
+        }
+        let mut precise: Precise = Precise::new(Value::from(stringN));
+        precise.decimals = ((if let (Some(__n0), Some(__n1),) = (Some((precise).decimals), self.parse_to_int(&((((scale).unwrap_or(0)) * (-(1i64))))),) { Some(__n0 + __n1) } else { None })).unwrap_or(0);
+        { precise.reduce(); };
+        let mut preciseString: String = (precise).to_string();
+        return (self.parse_to_numeric(&(preciseString))).as_f64();
+    }
+
+    pub fn to_ev(&self, amount: &Value, market: Option<&Market>) -> Value {
+        if (market).is_none() {
+            return (amount).clone();
+        }
+        return Value::from(self.to_en(amount, self.safe_integer_k(&(self.safe_dict_k_o(market, "info")), "valueScale", &[]).as_i64()));
+    }
+
+    pub fn to_ep(&self, price: &Value, market: Option<&Market>) -> Value {
+        if (market).is_none() {
+            return (price).clone();
+        }
+        return Value::from(self.to_en(price, self.safe_integer_k(&(self.safe_dict_k_o(market, "info")), "priceScale", &[]).as_i64()));
+    }
+
+    pub fn from_en(&self, en: Option<&str>, mut scale: Option<i64>) -> Option<String> {
+        if (((en).is_none()) || ((scale).is_none())) {
+            return (Value::Null).as_text().map(Cow::into_owned);
+        }
+        let mut precise: Precise = Precise::new(Value::from(en));
+        precise.decimals = ((if let (Some(__n0), Some(__n1),) = (Some((precise).decimals), self.parse_to_int(&(scale)),) { Some(__n0 + __n1) } else { None })).unwrap_or(0);
+        { precise.reduce(); };
+        return Some((precise).to_string());
+    }
+
+    pub fn from_ep(&self, ep: Option<&str>, market: Option<&Market>) -> Option<String> {
+        if (((ep).is_none()) || ((market).is_none())) {
+            return (if let Some(__s) = ep { Some(__s.to_string()) } else { None });
+        }
+        return self.from_en(ep, self.safe_integer_k(&(self.safe_dict_k_o(market, "info")), "priceScale", &[]).as_i64());
+    }
+
+    pub fn from_ev(&self, ev: Option<&str>, market: Option<&Market>) -> Option<String> {
+        if (((ev).is_none()) || ((market).is_none())) {
+            return (if let Some(__s) = ev { Some(__s.to_string()) } else { None });
+        }
+        return self.from_en(ev, self.safe_integer_k(&(self.safe_dict_k_o(market, "info")), "valueScale", &[]).as_i64());
+    }
+
+    pub fn from_er(&self, er: Option<&str>, market: Option<&Market>) -> Option<String> {
+        if (((er).is_none()) || ((market).is_none())) {
+            return (if let Some(__s) = er { Some(__s.to_string()) } else { None });
+        }
+        return self.from_en(er, self.safe_integer_k(&(self.safe_dict_k_o(market, "info")), "ratioScale", &[]).as_i64());
+    }
+
+    #[inline]
+    fn __slot_parse_ohlcv(&self, ohlcv: Value, market: Option<&Market>) -> Option<List> {
+        let mut ohlcv: List = <List as EndpointBody>::from_body(ohlcv).unwrap_or_default();
+        //
+        //     [
+        //         1592467200, // timestamp
+        //         300, // interval
+        //         23376000000, // last
+        //         23322000000, // open
+        //         23381000000, // high
+        //         23315000000, // low
+        //         23367000000, // close
+        //         208671000, // base volume
+        //         48759063370, // quote volume
+        //     ]
+        //
+        let mut baseVolume: Option<f64> = None;
+        if (((market).is_some()) && ((((if let Some(__m) = market { Some(__m.spot) } else { None })) == Some(true)))) {
+            baseVolume = self.parse_number(&({ let __ca0 = self.safe_string_opt(&(ohlcv), &(7i64), &[]); self.from_ev(__ca0.as_deref(), market) }), &[]).as_f64();
+        } else {
+            baseVolume = self.safe_number(&(ohlcv), Value::from(7i64), &[]).as_f64();
+        }
+        return Some(Arc::new(vec![Value::from(self.safe_timestamp(&(ohlcv), Value::from(0i64), &[]).as_i64()), Value::from(self.parse_number(&({ let __ca0 = self.safe_string_opt(&(ohlcv), &(3i64), &[]); self.from_ep(__ca0.as_deref(), market) }), &[]).as_f64()), Value::from(self.parse_number(&({ let __ca0 = self.safe_string_opt(&(ohlcv), &(4i64), &[]); self.from_ep(__ca0.as_deref(), market) }), &[]).as_f64()), Value::from(self.parse_number(&({ let __ca0 = self.safe_string_opt(&(ohlcv), &(5i64), &[]); self.from_ep(__ca0.as_deref(), market) }), &[]).as_f64()), Value::from(self.parse_number(&({ let __ca0 = self.safe_string_opt(&(ohlcv), &(6i64), &[]); self.from_ep(__ca0.as_deref(), market) }), &[]).as_f64()), Value::from(baseVolume)]));
+    }
+
+    pub fn parse_ohlcv(&self, ohlcv: &List, market: Option<&Market>) -> List {
+        (Self::__slot_parse_ohlcv(self, Value::from(ohlcv), market)).unwrap_or_default()
+    }
+
+    pub async fn fetch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<OHLCV>> {
+        let mut symbol: String = symbol.to_string();
+        let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let userLimit: Option<i64> = limit;
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("resolution".to_string(), Value::from({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() })); __m };
+            let until: Option<i64> = self.safe_integer2(&(params), Value::from("until"), Value::from("to"), &[]).as_i64();
+            let mut paramsOmitted: Dict = self.omit_t(params, &["until"], &[]);
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let isStableSettled: bool = ((((((marketSettle).as_deref()) == Some("USDT")))) || (((((marketSettle).as_deref()) == Some("USDC")))));
+            let usesSpecialFromToEndpoint: bool = (((((((self.safe_bool_k_opt(&(market), "linear", &[]).unwrap_or(false))) || (isStableSettled))))) && ((((((since).is_some())) || (((until).is_some()))))));
+            let mut maxLimit: i64 = 1000i64;
+            if usesSpecialFromToEndpoint {
+                maxLimit = 2000i64;
+            }
+            let limitResolved: i64 = (if (limit).is_none() { maxLimit } else { ((limit).unwrap_or(0)).min(maxLimit) });
+            { let __key = ("limit").to_string(); let __item = Value::from(limitResolved); request.insert(__key, __item); }
+            let mut sinceSeconds: Option<i64> = None;
+            if (((((market).linear) == Some(true))) || (isStableSettled)) {
+                if (((until).is_some()) || ((since).is_some())) {
+                    let candleDuration: i64 = self.parse_timeframe(&(timeframe));
+                    if (since).is_some() {
+                        let fromSeconds: Option<i64> = self.parse_to_int(&(((((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))).round() as i64)));
+                        sinceSeconds = fromSeconds;
+                        { let __key = ("from").to_string(); let __item = Value::from(fromSeconds); request.insert(__key, __item); }
+                        if (until).is_some() {
+                            { let __key = ("to").to_string(); let __item = Value::from(((((((until).unwrap_or(0) as f64)) / (((1000i64) as f64)))).round() as i64)); request.insert(__key, __item); }
+                        } else {
+                            // when since is defined 'to' is mandatory
+                            let now: i64 = self.seconds();
+                            let to: Option<i64> = self.parse_to_int(&(((self.parse_to_int(&(fromSeconds))).unwrap_or(0) + ((((maxLimit) * (candleDuration)))))));
+                            { let __key = ("to").to_string(); let __item = Value::from((if matches!((to, Some(now)), (Some(__a), Some(__b)) if __a > __b) { Some(now) } else { to })); request.insert(__key, __item); }
+                        }
+                    } else if (until).is_some() {
+                        // when 'to' is defined since is mandatory
+                        let untilSeconds: Option<i64> = self.parse_to_int(&(((((((until).unwrap_or(0) as f64)) / (((1000i64) as f64)))).round() as i64)));
+                        sinceSeconds = Some((((untilSeconds).unwrap_or(0)) - ((((maxLimit) * (candleDuration))))));
+                        { let __key = ("from").to_string(); let __item = Value::from(sinceSeconds); request.insert(__key, __item); }
+                        { let __key = ("to").to_string(); let __item = Value::from(untilSeconds); request.insert(__key, __item); }
+                    }
+                    let mut listResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("public_get_md_v2_kline_list".into()), &[&__a0]).await }).unwrap_or_default();
+                    let mut listData: Dict = self.safe_dict_k_t(&(listResponse), "data");
+                    let mut listRows: List = self.safe_list_k_t(&(listData), "rows");
+                    // the from/to endpoint works in seconds and the parser receives that value
+                    return Value::Arr(self.parse_ohlc_vs(Value::Arr(listRows), Some(&(market)), &[Value::from(timeframe), Value::from(sinceSeconds), Value::from(userLimit)]));
+                }
+                let mut lastResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("public_get_md_v2_kline_last".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut lastData: Dict = self.safe_dict_k_t(&(lastResponse), "data");
+                let mut lastRows: List = self.safe_list_k_t(&(lastData), "rows");
+                return Value::Arr(self.parse_ohlc_vs(Value::Arr(lastRows), Some(&(market)), &[Value::from(timeframe), Value::from(since), Value::from(userLimit)]));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("public_get_md_v2_kline".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"OK",
+            //         "data":{
+            //             "total":-1,
+            //             "rows":[
+            //                 [1592467200,300,23376000000,23322000000,23381000000,23315000000,23367000000,208671000,48759063370],
+            //                 [1592467500,300,23367000000,23314000000,23390000000,23311000000,23331000000,234820000,54848948710],
+            //                 [1592467800,300,23331000000,23385000000,23391000000,23326000000,23387000000,152931000,35747882250],
+            //             ]
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut rows: List = self.safe_list_k_t(&(data), "rows");
+            return Value::Arr(self.parse_ohlc_vs(Value::Arr(rows), Some(&(market)), &[Value::from(timeframe), Value::from(since), Value::from(userLimit)]));
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_ticker(&self, ticker: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         //
         // spot
         //
@@ -103,46 +998,174 @@ impl crate::exchange::DerivedExchange for Phemex {
         //         "volumeRq":"7406.95"
         //     }
         //
-        let mut marketId: Option<String> = self.safe_string_k_opt(ticker.clone(), "symbol", &[]);
-        let mut marketResolved: crate::types::Market = self.safe_market(marketId.map(Value::from).unwrap_or(Value::Null), market, &[]);
-        let mut symbol: Option<String> = crate::value::KeyRead::key_read(&&marketResolved, "symbol").as_str().map(str::to_owned);
-        let mut timestamp: Option<i64> = self.safe_integer_product_k(ticker.clone(), "timestamp", Value::Float(0.000001), &[]).as_i64();
-        let mut last: Value = self.from_ep((self.safe_string2(ticker.clone(), Value::Str("lastEp".into()), Value::Str("closeRp".into()), &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        let mut quoteVolume: Value = self.from_er(self.safe_string2(ticker.clone(), Value::Str("turnoverEv".into()), Value::Str("turnoverRv".into()), &[]), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
-        let mut baseVolume: Option<String> = self.safe_string_k_opt(ticker.clone(), "volume", &[]);
-        if (baseVolume.is_none()) {
-            baseVolume = self.from_ev((self.safe_string2(ticker.clone(), Value::Str("volumeEv".into()), Value::Str("volumeRq".into()), &[])).as_str(), &[crate::Value::from(&marketResolved)]);
+        let mut marketId: Option<String> = self.safe_string_k_opt(ticker, "symbol", &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved), "symbol", &[]);
+        let timestamp: Option<i64> = self.safe_integer_product_k(ticker, "timestamp", Value::from(0.000001f64), &[]).as_i64();
+        let mut last: Option<String> = { let __ca0 = self.safe_string2_opt(ticker, Value::from("lastEp"), Value::from("closeRp"), &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
+        let mut quoteVolume: Option<String> = { let __ca0 = self.safe_string2_opt(ticker, Value::from("turnoverEv"), Value::from("turnoverRv"), &[]); self.from_er(__ca0.as_deref(), Some(&(marketResolved))) };
+        let mut volume: Option<String> = self.safe_string_k_opt(ticker, "volume", &[]);
+        let mut baseVolume: Option<String> = (volume).clone();
+        if (volume).is_none() {
+            baseVolume = { let __ca0 = self.safe_string2_opt(ticker, Value::from("volumeEv"), Value::from("volumeRq"), &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
         }
-        let mut open: Value = self.from_ep((self.safe_string_k(ticker.clone(), "openEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("high".to_string(), self.from_ep((self.safe_string2(ticker.clone(), Value::Str("highEp".into()), Value::Str("highRp".into()), &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null));
-        m.insert("low".to_string(), self.from_ep((self.safe_string2(ticker.clone(), Value::Str("lowEp".into()), Value::Str("lowRp".into()), &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null));
-        m.insert("bid".to_string(), self.from_ep((self.safe_string_k(ticker.clone(), "bidEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null));
-        m.insert("bidVolume".to_string(), Value::Null);
-        m.insert("ask".to_string(), self.from_ep((self.safe_string_k(ticker.clone(), "askEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null));
-        m.insert("askVolume".to_string(), Value::Null);
-        m.insert("vwap".to_string(), Value::Null);
-        m.insert("open".to_string(), open);
-        m.insert("close".to_string(), last.clone());
-        m.insert("last".to_string(), last);
-        m.insert("previousClose".to_string(), Value::Null);
-        m.insert("change".to_string(), Value::Null);
-        m.insert("percentage".to_string(), Value::Null);
-        m.insert("average".to_string(), Value::Null);
-        m.insert("baseVolume".to_string(), baseVolume.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteVolume".to_string(), quoteVolume);
-        m.insert("info".to_string(), ticker);
-    m
-}), Some(&marketResolved));
+        let mut open: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "openEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
+        return Some(self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(20); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::from({ let __ca0 = self.safe_string2_opt(ticker, Value::from("highEp"), Value::from("highRp"), &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("low".to_string(), Value::from({ let __ca0 = self.safe_string2_opt(ticker, Value::from("lowEp"), Value::from("lowRp"), &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("bid".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(ticker, "bidEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(ticker, "askEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("askVolume".to_string(), Value::Null); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::from(open)); __m.insert("close".to_string(), Value::from((last).as_deref())); __m.insert("last".to_string(), Value::from(last)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("average".to_string(), Value::Null); __m.insert("baseVolume".to_string(), Value::from(baseVolume)); __m.insert("quoteVolume".to_string(), Value::from(quoteVolume)); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }), Some(&(marketResolved))));
+    }
 
-    Value::Null
-}
-    fn parse_trade(&self, trade: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut trade: Value = trade.into();
+    pub fn parse_ticker(&self, ticker: &Dict, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_ticker(self, Some(ticker), market)).unwrap_or_default()
+    }
+
+    pub async fn fetch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
+        let mut symbol: String = symbol.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            if (market).swap {
+                if (((((market).inverse) == Some(true))) || (((((market).settle).as_deref()) == Some("USD")))) {
+                    let mut v1Response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v1_get_md_ticker24hr".into()), &[&__a0]).await }).unwrap_or_default();
+                    let mut v1Result: Dict = self.safe_dict_k_t(&(v1Response), "result");
+                    return Value::Dict((Self::__slot_parse_ticker(self, Some(&(v1Result)), Some(&(market)))).unwrap_or_default());
+                }
+                let mut v2Response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v2_get_md_v2_ticker24hr".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut v2Result: Dict = self.safe_dict_k_t(&(v2Response), "result");
+                return Value::Dict((Self::__slot_parse_ticker(self, Some(&(v2Result)), Some(&(market)))).unwrap_or_default());
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v1_get_md_spot_ticker24hr".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            // spot
+            //
+            //     {
+            //         "error": null,
+            //         "id": 0,
+            //         "result": {
+            //             "askEp": 943836000000,
+            //             "bidEp": 943601000000,
+            //             "highEp": 955946000000,
+            //             "lastEp": 943803000000,
+            //             "lowEp": 924973000000,
+            //             "openEp": 948693000000,
+            //             "symbol": "sBTCUSDT",
+            //             "timestamp": 1592471203505728630,
+            //             "turnoverEv": 111822826123103,
+            //             "volumeEv": 11880532281
+            //         }
+            //     }
+            //
+            // swap
+            //
+            //     {
+            //         "error": null,
+            //         "id": 0,
+            //         "result": {
+            //             "askEp": 2332500,
+            //             "bidEp": 2331000,
+            //             "fundingRateEr": 10000,
+            //             "highEp": 2380000,
+            //             "indexEp": 2329057,
+            //             "lastEp": 2331500,
+            //             "lowEp": 2274000,
+            //             "markEp": 2329232,
+            //             "openEp": 2337500,
+            //             "openInterest": 1298050,
+            //             "predFundingRateEr": 19921,
+            //             "symbol": "ETHUSD",
+            //             "timestamp": 1592474241582701416,
+            //             "turnoverEv": 47228362330,
+            //             "volume": 4053863
+            //         }
+            //     }
+            //
+            let mut result: Dict = self.safe_dict_k_t(&(response), "result");
+            return Value::Dict((Self::__slot_parse_ticker(self, Some(&(result)), Some(&(market)))).unwrap_or_default());
+        }).await?))
+    }
+
+    pub async fn fetch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Option<Market> = None;
+            if (symbols).is_some() {
+                let mut first: Option<String> = self.safe_string_opt(&(symbols), &(0i64), &[]);
+                market = Some(match self.market((first).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
+            }
+            let (__d0_1, __d1_2) = { let __br0 = Value::Dict(params); self.handle_market_type_and_params(Value::from("fetchTickers"), (market).as_ref(), &[&__br0]) };
+            let mut type_var: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsMarketType: Dict = __d1_2;
+            let (__d0_3, __d1_4) = { let __br0 = Value::Dict(paramsMarketType); self.handle_sub_type_and_params(Value::from("fetchTickers"), (market).as_ref(), &[&__br0]) };
+            let mut subType: Option<String> = (__d0_3).as_text().map(Cow::into_owned);
+            let mut paramsSubType: Dict = __d1_4;
+            let mut query: Dict = self.omit_t(paramsSubType, &["type"], &[]);
+            if (((type_var).as_deref()) == Some("spot")) {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(query); self.call_method(Value::Str("v1_get_md_spot_ticker24hr_all".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut result: List = self.safe_list_k_t(&(response), "result");
+                return self.parse_tickers(Value::Arr(result), &[(if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null })]);
+            } else if (((((subType).as_deref()) == Some("inverse"))) || ((((self.safe_string_k_opt(&(market), "settle", &[])).as_deref()) == Some("USD")))) {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(query); self.call_method(Value::Str("v1_get_md_ticker24hr_all".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut result: List = self.safe_list_k_t(&(response), "result");
+                return self.parse_tickers(Value::Arr(result), &[(if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null })]);
+            } else {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(query); self.call_method(Value::Str("v2_get_md_v2_ticker24hr_all".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut result: List = self.safe_list_k_t(&(response), "result");
+                return self.parse_tickers(Value::Arr(result), &[(if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null })]);
+            }
+            Value::Null
+        }).await?))
+    }
+
+    pub async fn fetch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
+        let mut symbol: String = symbol.to_string();
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let isStableSettled: bool = ((((((marketSettle).as_deref()) == Some("USDT")))) || (((((marketSettle).as_deref()) == Some("USDC")))));
+            if (((((market).linear) == Some(true))) && (isStableSettled)) {
+                let mut v2Response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v2_get_md_v2_trade".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut v2Result: Dict = self.safe_dict_k_t(&(v2Response), "result");
+                let mut v2Trades: List = self.safe_list2_t(&(v2Result), Value::from("trades"), Value::from("trades_p"));
+                return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_trades(Value::Arr(v2Trades), Some(&(market)), &[&__br0, &__br1]) });
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v1_get_md_trade".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "error": null,
+            //         "id": 0,
+            //         "result": {
+            //             "sequence": 1315644947,
+            //             "symbol": "BTCUSD",
+            //             "trades": [
+            //                 [ 1592541746712239749, 13156448570000, "Buy", 93070000, 40173 ],
+            //                 [ 1592541740434625085, 13156447110000, "Sell", 93065000, 5000 ],
+            //                 [ 1592541732958241616, 13156441390000, "Buy", 93070000, 3460 ],
+            //             ],
+            //             "type": "snapshot"
+            //         }
+            //     }
+            //
+            let mut result: Dict = self.safe_dict_k_t(&(response), "result");
+            let mut trades: List = self.safe_list2_t(&(result), Value::from("trades"), Value::from("trades_p"));
+            return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_trades(Value::Arr(trades), Some(&(market)), &[&__br0, &__br1]) });
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_trade(&self, mut trade: Value, market: Option<&Market>) -> Option<Dict> {
         //
         // fetchTrades (public) spot & contract
         //
@@ -329,163 +1352,1938 @@ impl crate::exchange::DerivedExchange for Phemex {
         let mut timestamp: Option<i64> = None;
         let mut id: Option<String> = None;
         let mut side: Option<String> = None;
-        let mut costString: Value = Value::Null;
+        let mut costString: Option<String> = None;
         let mut type_var: Option<String> = None;
-        let mut fee: Option<crate::value::Dict> = None;
+        let mut fee: Option<Dict> = None;
         let mut feeCostString: Option<String> = None;
-        let mut feeRateString: Value = Value::Null;
+        let mut feeRateString: Option<String> = None;
         let mut feeCurrencyCode: Option<String> = None;
-        let mut marketId: Option<String> = self.safe_string_k_opt(trade.clone(), "symbol", &[]);
-        let mut marketResolved: crate::types::Market = self.safe_market(marketId.map(Value::from).unwrap_or(Value::Null), market, &[]);
-        let mut symbol: Option<String> = crate::value::KeyRead::key_read(&&marketResolved, "symbol").as_str().map(str::to_owned);
+        let mut marketId: Option<String> = self.safe_string_k_opt(&(trade), "symbol", &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved), "symbol", &[]);
         let mut orderId: Option<String> = None;
         let mut takerOrMaker: Option<String> = None;
-        if (matches!(&trade, Value::Arr(_))) {
-            let mut tradeLength: i64 = trade.len() as i64;
-            timestamp = self.safe_integer_product(trade.clone(), Value::Int(0), Value::Float(0.000001), &[]).as_i64();
-            if tradeLength > 4 {
-                id = self.safe_string_opt(trade.clone(), Value::Int((tradeLength - 4)), &[]);
+        if matches!(&(trade), Value::Arr(_)) {
+            let tradeList: &List = (if let Value::Arr(__a) = &(trade) { __a } else { empty_list() });
+            let tradeLength: i64 = ((tradeList).len() as i64);
+            timestamp = self.safe_integer_product(&(trade), Value::from(0i64), Value::from(0.000001f64), &[]).as_i64();
+            if ((tradeLength) > (4i64)) {
+                id = self.safe_string_opt(&(trade), &(((tradeLength) - (4i64))), &[]);
             }
-            side = self.safe_string_lower_opt(trade.clone(), Value::Int((tradeLength - 3)), &[]);
-            priceString = self.safe_string_opt(trade.clone(), Value::Int((tradeLength - 2)), &[]);
-            amountString = self.safe_string_opt(trade.clone(), Value::Int((tradeLength - 1)), &[]);
-            let mut priceAmount: Value = get_value(&trade, &Value::Int((tradeLength - 2)));
-            if matches!(&priceAmount, Value::Int(_) | Value::Float(_)) {
-                priceString = self.from_ep(priceString.as_deref(), &[crate::Value::from(&marketResolved)]);
-                amountString = self.from_ev(amountString.as_deref(), &[crate::Value::from(&marketResolved)]);
+            side = self.safe_string_lower_opt(&(trade), Value::from(((tradeLength) - (3i64))), &[]);
+            let priceIndex: i64 = ((tradeLength) - (2i64));
+            let amountIndex: i64 = ((tradeLength) - (1i64));
+            priceString = self.safe_string_opt(&(trade), &(priceIndex), &[]);
+            amountString = self.safe_string_opt(&(trade), &(amountIndex), &[]);
+            // v1 rows (spot, inverse, USD-settled) carry scaled integers, v2 USDT/USDC rows carry plain strings
+            let mut tradeSettle: Option<String> = self.safe_string_k_opt(&(marketResolved), "settle", &[]);
+            let isStableSettled: bool = ((((((tradeSettle).as_deref()) == Some("USDT")))) || (((((tradeSettle).as_deref()) == Some("USDC")))));
+            if !(isStableSettled) {
+                priceString = { let __ca0 = self.safe_string_opt(&(trade), &(priceIndex), &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
+                amountString = { let __ca0 = self.safe_string_opt(&(trade), &(amountIndex), &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
             }
-        }  else {
-            timestamp = self.safe_integer_product_k(trade.clone(), "transactTimeNs", Value::Float(0.000001), &[]).as_i64();
-            if (timestamp.is_none()) {
-                timestamp = self.safe_integer_k(trade.clone(), "createdAt", &[]).as_i64();
+        } else {
+            timestamp = self.safe_integer_product_k(&(trade), "transactTimeNs", Value::from(0.000001f64), &[]).as_i64();
+            if (timestamp).is_none() {
+                timestamp = self.safe_integer_k(&(trade), "createdAt", &[]).as_i64();
             }
-            id = self.safe_string2_opt(trade.clone(), Value::Str("execId".into()), Value::Str("execID".into()), &[]);
-            orderId = self.safe_string_k_opt(trade.clone(), "orderID", &[]);
-            if (crate::value::KeyRead::key_read(&&marketResolved, "settle").as_str() == Some("USDT")) || (crate::value::KeyRead::key_read(&&marketResolved, "settle").as_str() == Some("USDC")) {
-                let mut sideId: Option<String> = self.safe_string_lower_k_opt(trade.clone(), "side", &[]);
-                if (sideId.as_deref() == Some("buy")) || (sideId.as_deref() == Some("sell")) {
-                    side = sideId.clone();
-                }  else if (sideId.is_some()) {
-                    side = (if (sideId.as_deref() == Some("1")) { Some("buy".to_string()) } else { Some("sell".to_string()) });
+            id = self.safe_string2_opt(&(trade), Value::from("execId"), Value::from("execID"), &[]);
+            orderId = self.safe_string_k_opt(&(trade), "orderID", &[]);
+            if ((((((marketResolved).settle).as_deref()) == Some("USDT"))) || (((((marketResolved).settle).as_deref()) == Some("USDC")))) {
+                let mut sideId: Option<String> = self.safe_string_lower_k_opt(&(trade), "side", &[]);
+                if (((((sideId).as_deref()) == Some("buy"))) || ((((sideId).as_deref()) == Some("sell")))) {
+                    side = sideId;
+                } else if (sideId).is_some() {
+                    side = Some(((if (((sideId).as_deref()) == Some("1")) { "buy" } else { "sell" })).to_string());
                 }
-                let mut ordType: Option<String> = self.safe_string_k_opt(trade.clone(), "ordType", &[]);
-                if (ordType.as_deref() == Some("1")) {
-                    type_var = Some("market".to_string());
-                }  else if (ordType.as_deref() == Some("2")) {
-                    type_var = Some("limit".to_string());
+                let mut ordType: Option<String> = self.safe_string_k_opt(&(trade), "ordType", &[]);
+                if (((ordType).as_deref()) == Some("1")) {
+                    type_var = Some(("market").to_string());
+                } else if (((ordType).as_deref()) == Some("2")) {
+                    type_var = Some(("limit").to_string());
                 }
-                priceString = self.safe_string_k_opt(trade.clone(), "execPriceRp", &[]);
-                amountString = self.safe_string_k_opt(trade.clone(), "execQtyRq", &[]);
-                costString = self.safe_string_k(trade.clone(), "execValueRv", &[]);
-                feeCostString = self.omit_zero(self.safe_string_k(trade.clone(), "execFeeRv", &[]));
-                feeRateString = self.safe_string_k(trade.clone(), "feeRateRr", &[]);
-                if (feeCostString.is_some()) {
-                    let mut currencyId: Option<String> = self.safe_string_k_opt(trade.clone(), "currency", &[]);
-                    feeCurrencyCode = self.safe_currency_code(currencyId.map(Value::from).unwrap_or(Value::Null), None);
-                }  else {
-                    let mut ptFeeRv: Option<String> = self.omit_zero(self.safe_string_k(trade.clone(), "ptFeeRv", &[]));
-                    if (ptFeeRv.is_some()) {
+                priceString = self.safe_string_k_opt(&(trade), "execPriceRp", &[]);
+                amountString = self.safe_string_k_opt(&(trade), "execQtyRq", &[]);
+                costString = self.safe_string_k_opt(&(trade), "execValueRv", &[]);
+                let mut execFeeRv: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(&(trade), "execFeeRv", &[])));
+                feeRateString = self.safe_string_k_opt(&(trade), "feeRateRr", &[]);
+                if (execFeeRv).is_some() {
+                    let mut currencyId: Option<String> = self.safe_string_k_opt(&(trade), "currency", &[]);
+                    feeCurrencyCode = self.safe_currency_code((currencyId).as_deref(), None::<&Currency>);
+                    feeCostString = execFeeRv;
+                } else {
+                    let mut ptFeeRv: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(&(trade), "ptFeeRv", &[])));
+                    if (ptFeeRv).is_some() {
                         feeCostString = ptFeeRv;
-                        feeCurrencyCode = Some("PT".to_string());
+                        feeCurrencyCode = Some(("PT").to_string());
                     }
                 }
-            }  else {
-                side = self.safe_string_lower_k_opt(trade.clone(), "side", &[]);
-                type_var = self.parse_order_type((self.safe_string_k(trade.clone(), "ordType", &[])).as_str());
-                let mut execStatus: Option<String> = self.safe_string_k_opt(trade.clone(), "execStatus", &[]);
-                if (execStatus.as_deref() == Some("MakerFill")) {
-                    takerOrMaker = Some("maker".to_string());
+            } else {
+                side = self.safe_string_lower_k_opt(&(trade), "side", &[]);
+                type_var = { let __ca0 = self.safe_string_k_opt(&(trade), "ordType", &[]); self.parse_order_type(__ca0.as_deref()) };
+                let mut execStatus: Option<String> = self.safe_string_k_opt(&(trade), "execStatus", &[]);
+                if (((execStatus).as_deref()) == Some("MakerFill")) {
+                    takerOrMaker = Some(("maker").to_string());
                 }
-                priceString = self.from_ep((self.safe_string_k(trade.clone(), "execPriceEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]);
-                amountString = self.from_ev((self.safe_string_k(trade.clone(), "execBaseQtyEv", &[])).as_str(), &[crate::Value::from(&marketResolved)]);
-                amountString = self.safe_string_k_opt(trade.clone(), "execQty", &[amountString.map(Value::from).unwrap_or(Value::Null)]);
-                costString = self.from_er(self.safe_string2(trade.clone(), Value::Str("execQuoteQtyEv".into()), Value::Str("execValueEv".into()), &[]), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
-                feeCostString = self.from_er(Value::from(self.omit_zero(self.safe_string_k(trade.clone(), "execFeeEv", &[]))), Some(&marketResolved));
-                if (feeCostString.is_some()) {
-                    feeRateString = self.from_er(self.safe_string_k(trade.clone(), "feeRateEr", &[]), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
+                priceString = { let __ca0 = self.safe_string_k_opt(&(trade), "execPriceEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
+                amountString = { let __ca0 = self.safe_string_k_opt(&(trade), "execBaseQtyEv", &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
+                amountString = { self.safe_string_k_opt(&(trade), "execQty", &[&(amountString)]) };
+                costString = { let __ca0 = self.safe_string2_opt(&(trade), Value::from("execQuoteQtyEv"), Value::from("execValueEv"), &[]); self.from_er(__ca0.as_deref(), Some(&(marketResolved))) };
+                feeCostString = self.omit_zero(Value::from({ let __ca0 = self.safe_string_k_opt(&(trade), "execFeeEv", &[]); self.from_er(__ca0.as_deref(), Some(&(marketResolved))) }));
+                if (feeCostString).is_some() {
+                    feeRateString = { let __ca0 = self.safe_string_k_opt(&(trade), "feeRateEr", &[]); self.from_er(__ca0.as_deref(), Some(&(marketResolved))) };
                     if (marketResolved).spot {
-                        feeCurrencyCode = self.safe_currency_code(self.safe_string_k(trade.clone(), "feeCurrency", &[]), None);
-                    }  else {
-                        let mut info: Option<crate::value::Dict> = self.safe_dict_k(&marketResolved, "info", &[]).into_opt_dict();
-                        if (info.is_some()) {
-                            let mut settlementCurrencyId: Option<String> = self.safe_string_k_opt(&info, "settlementCurrency", &[]);
-                            feeCurrencyCode = self.safe_currency_code(settlementCurrencyId.map(Value::from).unwrap_or(Value::Null), None);
+                        feeCurrencyCode = { let __ba0 = self.safe_string_k_opt(&(trade), "feeCurrency", &[]); self.safe_currency_code(__ba0.as_deref(), None::<&Currency>) };
+                    } else {
+                        let mut info: Option<Dict> = self.safe_dict_k_o(&(marketResolved), "info");
+                        if (info).is_some() {
+                            let mut settlementCurrencyId: Option<String> = self.safe_string_k_opt(&(info), "settlementCurrency", &[]);
+                            feeCurrencyCode = self.safe_currency_code((settlementCurrencyId).as_deref(), None::<&Currency>);
                         }
                     }
-                }  else {
-                    feeCostString = self.safe_string_k_opt(trade.clone(), "ptFeeRv", &[]);
-                    if (feeCostString.is_some()) {
-                        feeCurrencyCode = Some("PT".to_string());
+                } else {
+                    let mut ptFeeRvString: Option<String> = self.safe_string_k_opt(&(trade), "ptFeeRv", &[]);
+                    if (ptFeeRvString).is_some() {
+                        feeCurrencyCode = Some(("PT").to_string());
+                        feeCostString = ptFeeRvString;
                     }
                 }
             }
-            fee = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("cost".to_string(), feeCostString.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("rate".to_string(), feeRateString);
-                    m.insert("currency".to_string(), feeCurrencyCode.map(Value::from).unwrap_or(Value::Null));
-                m
-            }));
+            fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(feeCostString)); __m.insert("rate".to_string(), Value::from(feeRateString)); __m.insert("currency".to_string(), Value::from(feeCurrencyCode)); Arc::new(__m) });
         }
-        return self.safe_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), trade);
-        m.insert("id".to_string(), id.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("order".to_string(), orderId.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
-        m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takerOrMaker".to_string(), takerOrMaker.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("price".to_string(), priceString.map(Value::from).unwrap_or(Value::Null));
-        m.insert("amount".to_string(), amountString.map(Value::from).unwrap_or(Value::Null));
-        m.insert("cost".to_string(), costString);
-        m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
-    m
-}), Some(&marketResolved));
+        return Some(self.safe_trade({ let mut __m = IndexMap::with_capacity(14); __m.insert("info".to_string(), trade); __m.insert("id".to_string(), Value::from(id)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("order".to_string(), Value::from(orderId)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("side".to_string(), Value::from(side)); __m.insert("takerOrMaker".to_string(), Value::from(takerOrMaker)); __m.insert("price".to_string(), Value::from(priceString)); __m.insert("amount".to_string(), Value::from(amountString)); __m.insert("cost".to_string(), Value::from(costString)); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) }, Some(&(marketResolved))));
+    }
 
-    Value::Null
-}
-    fn parse_order(&self, order: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut order: Value = order.into();
-        let mut isSwap: bool = self.safe_bool_k_opt(&market, "swap", &[Value::Bool(false)]).unwrap_or(false);
-        let mut hasPnl: bool = (matches!(&order, Value::Dict(__d) if __d.contains_key("closedPnl"))) || (matches!(&order, Value::Dict(__d) if __d.contains_key("closedPnlRv"))) || (matches!(&order, Value::Dict(__d) if __d.contains_key("totalPnlRv")));
-        if isSwap || hasPnl {
-            return self.parse_swap_order(order.clone(), market);
-        }
-        return self.parse_spot_order(order, market);
+    pub fn parse_trade(&self, trade: &Value, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_trade(self, (trade).clone(), market)).unwrap_or_default()
+    }
 
-    Value::Null
-}
-    fn parse_ohlcv(&self, mut ohlcv: Value, market: Option<&crate::types::Market>) -> Value {
+    pub fn parse_spot_balance(&self, response: &Dict) -> Dict {
         //
-        //     [
-        //         1592467200, // timestamp
-        //         300, // interval
-        //         23376000000, // last
-        //         23322000000, // open
-        //         23381000000, // high
-        //         23315000000, // low
-        //         23367000000, // close
-        //         208671000, // base volume
-        //         48759063370, // quote volume
-        //     ]
+        //     {
+        //         "code":0,
+        //         "msg":"",
+        //         "data":[
+        //             {
+        //                 "currency":"USDT",
+        //                 "balanceEv":0,
+        //                 "lockedTradingBalanceEv":0,
+        //                 "lockedWithdrawEv":0,
+        //                 "lastUpdateTimeNs":1592065834511322514,
+        //                 "walletVid":0
+        //             },
+        //             {
+        //                 "currency":"ETH",
+        //                 "balanceEv":0,
+        //                 "lockedTradingBalanceEv":0,
+        //                 "lockedWithdrawEv":0,
+        //                 "lastUpdateTimeNs":1592065834511322514,
+        //                 "walletVid":0
+        //             }
+        //         ]
+        //     }
         //
-        let mut baseVolume: Value = Value::Null;
-        if (market.is_some()) && matches!((self.safe_bool_k(&market, "spot", &[Value::Bool(false)])), Value::Bool(true)) {
-            baseVolume = self.parse_number(self.from_ev((self.safe_string(ohlcv.clone(), Value::Int(7), &[])).as_str(), &[crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null), &[]);
-        }  else {
-            baseVolume = self.safe_number(ohlcv.clone(), Value::Int(7), &[]);
+        let mut timestamp: Option<i64> = None;
+        let mut result: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("info".to_string(), Value::from(response)); __m };
+        let mut data: List = self.safe_list_k_t(response, "data");
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((data).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut balance: Option<Dict> = self.safe_dict_or_o(&(data), &(i), Value::Null);
+                let mut currencyId: Option<String> = self.safe_string_k_opt(&(balance), "currency", &[]);
+                let mut code: Option<String> = self.safe_currency_code((currencyId).as_deref(), None::<&Currency>);
+                let mut currency: Dict = self.safe_dict_or(&(self.currencies), &(code), Value::Null);
+                let scale: i64 = self.safe_integer_k(&(currency), "valueScale", &[]).as_i64().unwrap_or(8i64);
+                let mut account: Dict = self.account();
+                let mut balanceEv: Option<String> = self.safe_string_k_opt(&(balance), "balanceEv", &[]);
+                let mut lockedTradingBalanceEv: Option<String> = self.safe_string_k_opt(&(balance), "lockedTradingBalanceEv", &[]);
+                let mut lockedWithdrawEv: Option<String> = self.safe_string_k_opt(&(balance), "lockedWithdrawEv", &[]);
+                let mut total: Option<String> = self.from_en((balanceEv).as_deref(), Some(scale));
+                let mut lockedTradingBalance: Option<String> = self.from_en((lockedTradingBalanceEv).as_deref(), Some(scale));
+                let mut lockedWithdraw: Option<String> = self.from_en((lockedWithdrawEv).as_deref(), Some(scale));
+                let mut used: Option<String> = (if let Value::Str(__s) = Precise::stringAdd(&(lockedTradingBalance), &(lockedWithdraw)) { Some(__s.into_owned()) } else { None });
+                let lastUpdateTimeNs: Option<i64> = self.safe_integer_product_k(&(balance), "lastUpdateTimeNs", Value::from(0.000001f64), &[]).as_i64();
+                if (((timestamp).is_none()) || ((lastUpdateTimeNs).is_none())) {
+                    timestamp = lastUpdateTimeNs;
+                } else {
+                    timestamp = Some(((timestamp).unwrap_or(0)).max((lastUpdateTimeNs).unwrap_or(0)));
+                }
+                { let __key = ("total").to_string(); let __item = Value::from(total); Arc::make_mut(&mut account).insert(__key, __item); }
+                { let __key = ("used").to_string(); let __item = Value::from(used); Arc::make_mut(&mut account).insert(__key, __item); }
+                { let __key = (code).unwrap_or_default(); let __item = Value::Dict(account); result.insert(__key, __item); }
+            }
         }
-        return Value::from(vec![self.safe_timestamp(ohlcv.clone(), Value::Int(0), &[]), self.parse_number(self.from_ep((self.safe_string(ohlcv.clone(), Value::Int(3), &[])).as_str(), &[crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(self.from_ep((self.safe_string(ohlcv.clone(), Value::Int(4), &[])).as_str(),
-            &[crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(self.from_ep((self.safe_string(ohlcv.clone(), Value::Int(5), &[])).as_str(), &[crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(self.from_ep((self.safe_string(ohlcv, Value::Int(6), &[])).as_str(),
-            &[crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null), &[]), baseVolume]);
+        { let __key = ("timestamp").to_string(); let __item = Value::from(timestamp); result.insert(__key, __item); }
+        { let __key = ("datetime").to_string(); let __item = self.iso8601(&(timestamp)); result.insert(__key, __item); }
+        return self.safe_balance(Value::Map(result));
+    }
 
-    Value::Null
-}
-    fn parse_position(&self, position: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut position: Value = position.into();
+    pub fn parse_swap_balance(&self, response: &Dict) -> Dict {
+        // usdt
+        //   {
+        //       "info": {
+        //         "code": "0",
+        //         "msg": '',
+        //         "data": {
+        //           "account": {
+        //             "userID": "940666",
+        //             "accountId": "9406660003",
+        //             "currency": "USDT",
+        //             "accountBalanceRv": "99.93143972",
+        //             "totalUsedBalanceRv": "0.40456",
+        //             "bonusBalanceRv": "0"
+        //           },
+        //   }
+        //
+        //     {
+        //         "code":0,
+        //         "msg":"",
+        //         "data":{
+        //             "account":{
+        //                 "accountId":6192120001,
+        //                 "currency":"BTC",
+        //                 "accountBalanceEv":1254744,
+        //                 "totalUsedBalanceEv":0,
+        //                 "bonusBalanceEv":1254744
+        //             }
+        //         }
+        //     }
+        //
+        let mut result: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("info".to_string(), Value::from(response)); __m };
+        let mut data: Dict = self.safe_dict_k_t(response, "data");
+        let mut balance: Dict = self.safe_dict_k_t(&(data), "account");
+        let mut currencyId: Option<String> = self.safe_string_k_opt(&(balance), "currency", &[]);
+        let mut code: Option<String> = self.safe_currency_code((currencyId).as_deref(), None::<&Currency>);
+        let mut currency: Currency = self.currency((code).as_deref());
+        let valueScale: i64 = self.safe_integer_k(&(currency), "valueScale", &[]).as_i64().unwrap_or(8i64);
+        let mut account: Dict = self.account();
+        let mut accountBalanceEv: Option<String> = self.safe_string2_opt(&(balance), Value::from("accountBalanceEv"), Value::from("accountBalanceRv"), &[]);
+        let mut totalUsedBalanceEv: Option<String> = self.safe_string2_opt(&(balance), Value::from("totalUsedBalanceEv"), Value::from("totalUsedBalanceRv"), &[]);
+        let needsConversion: bool = ((((code).as_deref()) != Some("USDT")));
+        { let __key = ("total").to_string(); let __item = Value::from((if needsConversion { self.from_en((accountBalanceEv).as_deref(), Some(valueScale)) } else { accountBalanceEv })); Arc::make_mut(&mut account).insert(__key, __item); }
+        { let __key = ("used").to_string(); let __item = Value::from((if needsConversion { self.from_en((totalUsedBalanceEv).as_deref(), Some(valueScale)) } else { totalUsedBalanceEv })); Arc::make_mut(&mut account).insert(__key, __item); }
+        { let __key = (code).unwrap_or_default(); let __item = Value::Dict(account); result.insert(__key, __item); }
+        return self.safe_balance(Value::Map(result));
+    }
+
+    pub async fn fetch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let (__d0_1, __d1_2) = { let __br0 = Value::Dict(params); self.handle_market_type_and_params(Value::from("fetchBalance"), None::<&Market>, &[&__br0]) };
+            let mut type_var: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsMarketType: Dict = __d1_2;
+            let mut code: Option<String> = self.safe_string_k_opt(&(paramsMarketType), "code", &[]);
+            let mut paramsOmitted: Dict = self.omit_t(paramsMarketType, &["code"], &[]);
+            let mut request: IndexMap<String, Value> = IndexMap::new();
+            if (((((type_var).as_deref()) != Some("spot"))) && ((((type_var).as_deref()) != Some("swap")))) {
+                panic!("{}", bad_request(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " does not support ", (type_var).as_deref().unwrap_or(""), " markets, only spot and swap")));
+            }
+            if (((type_var).as_deref()) == Some("swap")) {
+                let (__d0_3, __d1_4) = self.handle_option_string_and_params(paramsOmitted, Value::from("fetchBalance"), Value::from("settle"), &[Value::from("USDT")]);
+                let mut settle: Option<String> = (__d0_3).as_text().map(Cow::into_owned);
+                let mut paramsSettle: Dict = __d1_4;
+                if (((code).is_some()) || ((settle).is_some())) {
+                    let mut coin: Option<String> = None;
+                    if (code).is_some() {
+                        coin = code;
+                    } else {
+                        coin = settle;
+                    }
+                    let mut swapCurrency: Currency = self.currency((coin).as_deref());
+                    { let __key = ("currency").to_string(); let __item = Value::from(((swapCurrency).id).as_deref()); request.insert(__key, __item); }
+                    if ((((swapCurrency).id).as_deref()) == Some("USDT")) {
+                        let mut usdtResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsSettle)])); self.call_method(Value::Str("private_get_g_accounts_account_positions".into()), &[&__a0]).await }).unwrap_or_default();
+                        return Value::Dict(self.parse_swap_balance(&(usdtResponse)));
+                    }
+                    let mut swapResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsSettle)])); self.call_method(Value::Str("private_get_accounts_account_positions".into()), &[&__a0]).await }).unwrap_or_default();
+                    return Value::Dict(self.parse_swap_balance(&(swapResponse)));
+                }
+                let mut currency: Option<String> = self.safe_string_k_opt(&(paramsSettle), "currency", &[]);
+                if (currency).is_none() {
+                    panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchBalance() requires a code parameter or a currency or settle parameter for ", (type_var).as_deref().unwrap_or(""), " type")));
+                }
+                let mut walletResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsSettle)])); self.call_method(Value::Str("private_get_spot_wallets".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Dict(self.parse_swap_balance(&(walletResponse)));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_get_spot_wallets".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            // usdt
+            //   {
+            //       "info": {
+            //         "code": "0",
+            //         "msg": '',
+            //         "data": {
+            //           "account": {
+            //             "userID": "940666",
+            //             "accountId": "9406660003",
+            //             "currency": "USDT",
+            //             "accountBalanceRv": "99.93143972",
+            //             "totalUsedBalanceRv": "0.40456",
+            //             "bonusBalanceRv": "0"
+            //           },
+            //   }
+            //
+            // spot
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"",
+            //         "data":[
+            //             {
+            //                 "currency":"USDT",
+            //                 "balanceEv":0,
+            //                 "lockedTradingBalanceEv":0,
+            //                 "lockedWithdrawEv":0,
+            //                 "lastUpdateTimeNs":1592065834511322514,
+            //                 "walletVid":0
+            //             },
+            //             {
+            //                 "currency":"ETH",
+            //                 "balanceEv":0,
+            //                 "lockedTradingBalanceEv":0,
+            //                 "lockedWithdrawEv":0,
+            //                 "lastUpdateTimeNs":1592065834511322514,
+            //                 "walletVid":0
+            //             }
+            //         ]
+            //     }
+            //
+            // swap
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"",
+            //         "data":{
+            //             "account":{
+            //                 "accountId":6192120001,
+            //                 "currency":"BTC",
+            //                 "accountBalanceEv":1254744,
+            //                 "totalUsedBalanceEv":0,
+            //                 "bonusBalanceEv":1254744
+            //             },
+            //             "positions":[
+            //                 {
+            //                     "accountID":6192120001,
+            //                     "symbol":"BTCUSD",
+            //                     "currency":"BTC",
+            //                     "side":"None",
+            //                     "positionStatus":"Normal",
+            //                     "crossMargin":false,
+            //                     "leverageEr":0,
+            //                     "leverage":0E-8,
+            //                     "initMarginReqEr":1000000,
+            //                     "initMarginReq":0.01000000,
+            //                     "maintMarginReqEr":500000,
+            //                     "maintMarginReq":0.00500000,
+            //                     "riskLimitEv":10000000000,
+            //                     "riskLimit":100.00000000,
+            //                     "size":0,
+            //                     "value":0E-8,
+            //                     "valueEv":0,
+            //                     "avgEntryPriceEp":0,
+            //                     "avgEntryPrice":0E-8,
+            //                     "posCostEv":0,
+            //                     "posCost":0E-8,
+            //                     "assignedPosBalanceEv":0,
+            //                     "assignedPosBalance":0E-8,
+            //                     "bankruptCommEv":0,
+            //                     "bankruptComm":0E-8,
+            //                     "bankruptPriceEp":0,
+            //                     "bankruptPrice":0E-8,
+            //                     "positionMarginEv":0,
+            //                     "positionMargin":0E-8,
+            //                     "liquidationPriceEp":0,
+            //                     "liquidationPrice":0E-8,
+            //                     "deleveragePercentileEr":0,
+            //                     "deleveragePercentile":0E-8,
+            //                     "buyValueToCostEr":1150750,
+            //                     "buyValueToCost":0.01150750,
+            //                     "sellValueToCostEr":1149250,
+            //                     "sellValueToCost":0.01149250,
+            //                     "markPriceEp":96359083,
+            //                     "markPrice":9635.90830000,
+            //                     "markValueEv":0,
+            //                     "markValue":null,
+            //                     "unRealisedPosLossEv":0,
+            //                     "unRealisedPosLoss":null,
+            //                     "estimatedOrdLossEv":0,
+            //                     "estimatedOrdLoss":0E-8,
+            //                     "usedBalanceEv":0,
+            //                     "usedBalance":0E-8,
+            //                     "takeProfitEp":0,
+            //                     "takeProfit":null,
+            //                     "stopLossEp":0,
+            //                     "stopLoss":null,
+            //                     "realisedPnlEv":0,
+            //                     "realisedPnl":null,
+            //                     "cumRealisedPnlEv":0,
+            //                     "cumRealisedPnl":null
+            //                 }
+            //             ]
+            //         }
+            //     }
+            //
+            return Value::Dict(self.parse_spot_balance(&(response)));
+        }).await?))
+    }
+
+    pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
+        let mut statuses: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(18); __m.insert("Created".to_string(), Value::from("open")); __m.insert("Untriggered".to_string(), Value::from("open")); __m.insert("Deactivated".to_string(), Value::from("closed")); __m.insert("Triggered".to_string(), Value::from("open")); __m.insert("Rejected".to_string(), Value::from("rejected")); __m.insert("New".to_string(), Value::from("open")); __m.insert("PartiallyFilled".to_string(), Value::from("open")); __m.insert("Filled".to_string(), Value::from("closed")); __m.insert("Canceled".to_string(), Value::from("canceled")); __m.insert("Suspended".to_string(), Value::from("canceled")); __m.insert("1".to_string(), Value::from("open")); __m.insert("2".to_string(), Value::from("canceled")); __m.insert("3".to_string(), Value::from("closed")); __m.insert("4".to_string(), Value::from("canceled")); __m.insert("5".to_string(), Value::from("open")); __m.insert("6".to_string(), Value::from("open")); __m.insert("7".to_string(), Value::from("closed")); __m.insert("8".to_string(), Value::from("canceled")); __m };
+        return { let __d: Option<&str> = status; self.safe_string_opt(&(statuses), status, &[&__d]) };
+    }
+
+    pub fn parse_order_type(&self, type_var: Option<&str>) -> Option<String> {
+        let mut types: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(12); __m.insert("1".to_string(), Value::from("market")); __m.insert("2".to_string(), Value::from("limit")); __m.insert("3".to_string(), Value::from("stop")); __m.insert("4".to_string(), Value::from("stopLimit")); __m.insert("5".to_string(), Value::from("market")); __m.insert("6".to_string(), Value::from("limit")); __m.insert("7".to_string(), Value::from("market")); __m.insert("8".to_string(), Value::from("market")); __m.insert("9".to_string(), Value::from("stopLimit")); __m.insert("10".to_string(), Value::from("market")); __m.insert("Limit".to_string(), Value::from("limit")); __m.insert("Market".to_string(), Value::from("market")); __m };
+        return { let __d: Option<&str> = type_var; self.safe_string_opt(&(types), (type_var), &[&__d]) };
+    }
+
+    pub fn parse_time_in_force(&self, timeInForce: Option<&str>) -> Option<String> {
+        let mut timeInForces: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("GoodTillCancel".to_string(), Value::from("GTC")); __m.insert("PostOnly".to_string(), Value::from("PO")); __m.insert("ImmediateOrCancel".to_string(), Value::from("IOC")); __m.insert("FillOrKill".to_string(), Value::from("FOK")); __m };
+        return { let __d: Option<&str> = timeInForce; self.safe_string_opt(&(timeInForces), timeInForce, &[&__d]) };
+    }
+
+    pub fn parse_spot_order(&self, order: &Dict, market: Option<&Market>) -> Dict {
+        //
+        // spot
+        //
+        //     {
+        //         "orderID": "d1d09454-cabc-4a23-89a7-59d43363f16d",
+        //         "clOrdID": "309bcd5c-9f6e-4a68-b775-4494542eb5cb",
+        //         "priceEp": 0,
+        //         "action": "New",
+        //         "trigger": "UNSPECIFIED",
+        //         "pegPriceType": "UNSPECIFIED",
+        //         "stopDirection": "UNSPECIFIED",
+        //         "bizError": 0,
+        //         "symbol": "sBTCUSDT",
+        //         "side": "Buy",
+        //         "baseQtyEv": 0,
+        //         "ordType": "Limit",
+        //         "timeInForce": "GoodTillCancel",
+        //         "ordStatus": "Created",
+        //         "cumFeeEv": 0,
+        //         "cumBaseQtyEv": 0,
+        //         "cumQuoteQtyEv": 0,
+        //         "leavesBaseQtyEv": 0,
+        //         "leavesQuoteQtyEv": 0,
+        //         "avgPriceEp": 0,
+        //         "cumBaseAmountEv": 0,
+        //         "cumQuoteAmountEv": 0,
+        //         "quoteQtyEv": 0,
+        //         "qtyType": "ByBase",
+        //         "stopPxEp": 0,
+        //         "pegOffsetValueEp": 0
+        //     }
+        //
+        //     {
+        //         "orderID":"99232c3e-3d6a-455f-98cc-2061cdfe91bc",
+        //         "stopPxEp":0,
+        //         "avgPriceEp":0,
+        //         "qtyType":"ByBase",
+        //         "leavesBaseQtyEv":0,
+        //         "leavesQuoteQtyEv":0,
+        //         "baseQtyEv":"1000000000",
+        //         "feeCurrency":"4",
+        //         "stopDirection":"UNSPECIFIED",
+        //         "symbol":"sETHUSDT",
+        //         "side":"Buy",
+        //         "quoteQtyEv":250000000000,
+        //         "priceEp":25000000000,
+        //         "ordType":"Limit",
+        //         "timeInForce":"GoodTillCancel",
+        //         "ordStatus":"Rejected",
+        //         "execStatus":"NewRejected",
+        //         "createTimeNs":1592675305266037130,
+        //         "cumFeeEv":0,
+        //         "cumBaseValueEv":0,
+        //         "cumQuoteValueEv":0
+        //     }
+        //
+        let mut id: Option<String> = self.safe_string_k_opt(order, "orderID", &[]);
+        let mut clientOrderId: Option<String> = self.safe_string_k_opt(order, "clOrdID", &[]);
+        if (((clientOrderId).is_some()) && ((((((clientOrderId).as_deref().unwrap_or("")).chars().count() as i64)) < (1i64)))) {
+            clientOrderId = None;
+        }
+        let mut marketId: Option<String> = self.safe_string_k_opt(order, "symbol", &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved), "symbol", &[]);
+        let mut price: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "priceEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
+        let mut amount: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "baseQtyEv", &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
+        let mut remaining: Option<String> = self.omit_zero(Value::from({ let __ca0 = self.safe_string_k_opt(order, "leavesBaseQtyEv", &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) }));
+        let mut filled: Option<String> = { let __ca0 = self.safe_string2_opt(order, Value::from("cumBaseQtyEv"), Value::from("cumBaseValueEv"), &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
+        let mut cost: Option<String> = { let __ca0 = self.safe_string2_opt(order, Value::from("cumQuoteValueEv"), Value::from("quoteQtyEv"), &[]); self.from_er(__ca0.as_deref(), Some(&(marketResolved))) };
+        let mut average: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "avgPriceEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
+        let mut status: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "ordStatus", &[]); self.parse_order_status(__ca0.as_deref()) };
+        let mut side: Option<String> = self.safe_string_lower_k_opt(order, "side", &[]);
+        let mut type_var: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "ordType", &[]); self.parse_order_type(__ca0.as_deref()) };
+        let timestamp: Option<i64> = self.safe_integer_product2(order, Value::from("actionTimeNs"), Value::from("createTimeNs"), Value::from(0.000001f64), &[]).as_i64();
+        let mut fee: Option<Dict> = None;
+        let mut feeCost: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "cumFeeEv", &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
+        if (feeCost).is_some() {
+            fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(feeCost)); __m.insert("currency".to_string(), Value::from({ let __ba0 = self.safe_string_k_opt(order, "feeCurrency", &[]); self.safe_currency_code(__ba0.as_deref(), None::<&Currency>) })); Arc::new(__m) });
+        }
+        let mut timeInForce: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "timeInForce", &[]); self.parse_time_in_force(__ca0.as_deref()) };
+        let triggerPrice: Option<f64> = self.parse_number(&(self.omit_zero(Value::from({ let __ca0 = self.safe_string_k_opt(order, "stopPxEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) }))), &[]).as_f64();
+        let postOnly: bool = ((((timeInForce).as_deref()) == Some("PO")));
+        return self.safe_order({ let mut __m = IndexMap::with_capacity(21); __m.insert("info".to_string(), Value::from(order)); __m.insert("id".to_string(), Value::from(id)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), Value::from(postOnly)); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(price)); __m.insert("triggerPrice".to_string(), Value::from(triggerPrice)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("cost".to_string(), Value::from(cost)); __m.insert("average".to_string(), Value::from(average)); __m.insert("filled".to_string(), Value::from(filled)); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("status".to_string(), Value::from(status)); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("trades".to_string(), Value::Null); Arc::new(__m) }, Some(&(marketResolved)));
+    }
+
+    pub fn parse_order_side(&self, side: Option<&str>) -> Option<String> {
+        let mut sides: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("1".to_string(), Value::from("buy")); __m.insert("2".to_string(), Value::from("sell")); __m };
+        return { let __d: Option<&str> = side; self.safe_string_opt(&(sides), side, &[&__d]) };
+    }
+
+    pub fn parse_swap_order(&self, order: &Dict, market: Option<&Market>) -> Dict {
+        //
+        //     {
+        //         "bizError":0,
+        //         "orderID":"7a1ad384-44a3-4e54-a102-de4195a29e32",
+        //         "clOrdID":"",
+        //         "symbol":"ETHUSD",
+        //         "side":"Buy",
+        //         "actionTimeNs":1592668973945065381,
+        //         "transactTimeNs":0,
+        //         "orderType":"Market",
+        //         "priceEp":2267500,
+        //         "price":226.75000000,
+        //         "orderQty":1,
+        //         "displayQty":0,
+        //         "timeInForce":"ImmediateOrCancel",
+        //         "reduceOnly":false,
+        //         "closedPnlEv":0,
+        //         "closedPnl":0E-8,
+        //         "closedSize":0,
+        //         "cumQty":0,
+        //         "cumValueEv":0,
+        //         "cumValue":0E-8,
+        //         "leavesQty":1,
+        //         "leavesValueEv":11337,
+        //         "leavesValue":1.13370000,
+        //         "stopDirection":"UNSPECIFIED",
+        //         "stopPxEp":0,
+        //         "stopPx":0E-8,
+        //         "trigger":"UNSPECIFIED",
+        //         "pegOffsetValueEp":0,
+        //         "execStatus":"PendingNew",
+        //         "pegPriceType":"UNSPECIFIED",
+        //         "ordStatus":"Created",
+        //         "execInst": "ReduceOnly"
+        //     }
+        //
+        // usdt
+        // {
+        //        "bizError":"0",
+        //        "orderID":"bd720dff-5647-4596-aa4e-656bac87aaad",
+        //        "clOrdID":"ccxt2022843dffac9477b497",
+        //        "symbol":"LTCUSDT",
+        //        "side":"Buy",
+        //        "actionTimeNs":"1677667878751724052",
+        //        "transactTimeNs":"1677667878754017434",
+        //        "orderType":"Limit",
+        //        "priceRp":"40",
+        //        "orderQtyRq":"0.1",
+        //        "displayQtyRq":"0.1",
+        //        "timeInForce":"GoodTillCancel",
+        //        "reduceOnly":false,
+        //        "closedPnlRv":"0",
+        //        "closedSizeRq":"0",
+        //        "cumQtyRq":"0",
+        //        "cumValueRv":"0",
+        //        "leavesQtyRq":"0.1",
+        //        "leavesValueRv":"4",
+        //        "stopDirection":"UNSPECIFIED",
+        //        "stopPxRp":"0",
+        //        "trigger":"UNSPECIFIED",
+        //        "pegOffsetValueRp":"0",
+        //        "pegOffsetProportionRr":"0",
+        //        "execStatus":"New",
+        //        "pegPriceType":"UNSPECIFIED",
+        //        "ordStatus":"New",
+        //        "execInst":"None",
+        //        "takeProfitRp":"0",
+        //        "stopLossRp":"0"
+        //     }
+        //
+        // v2 orderList
+        //    {
+        //        "createdAt":"1677686231301",
+        //        "symbol":"LTCUSDT",
+        //        "orderQtyRq":"0.2",
+        //        "side":"1",
+        //        "posSide":"3",
+        //        "priceRp":"50",
+        //        "execQtyRq":"0",
+        //        "leavesQtyRq":"0.2",
+        //        "execPriceRp":"0",
+        //        "orderValueRv":"10",
+        //        "leavesValueRv":"10",
+        //        "cumValueRv":"0",
+        //        "stopDirection":"0",
+        //        "stopPxRp":"0",
+        //        "trigger":"0",
+        //        "actionBy":"1",
+        //        "execFeeRv":"0",
+        //        "ordType":"2",
+        //        "ordStatus":"5",
+        //        "clOrdId":"4b3b188",
+        //        "orderId":"4b3b1884-87cf-4897-b596-6693b7ed84d1",
+        //        "execStatus":"5",
+        //        "bizError":"0",
+        //        "totalPnlRv":null,
+        //        "avgTransactPriceRp":null,
+        //        "orderDetailsVos":null,
+        //        "tradeType":"0"
+        //    }
+        //
+        let mut id: Option<String> = self.safe_string2_opt(order, Value::from("orderID"), Value::from("orderId"), &[]);
+        let mut clientOrderId: Option<String> = self.safe_string2_opt(order, Value::from("clOrdID"), Value::from("clOrdId"), &[]);
+        if (((clientOrderId).is_some()) && ((((((clientOrderId).as_deref().unwrap_or("")).chars().count() as i64)) < (1i64)))) {
+            clientOrderId = None;
+        }
+        let mut marketId: Option<String> = self.safe_string_k_opt(order, "symbol", &[]);
+        let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut status: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "ordStatus", &[]); self.parse_order_status(__ca0.as_deref()) };
+        let mut side: Option<String> = { let __ca0 = self.safe_string_lower_k_opt(order, "side", &[]); self.parse_order_side(__ca0.as_deref()) };
+        let mut type_var: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "orderType", &[]); self.parse_order_type(__ca0.as_deref()) };
+        let mut priceRp: Option<String> = self.safe_string_k_opt(order, "priceRp", &[]);
+        let mut price: Option<String> = (priceRp).clone();
+        if (priceRp).is_none() {
+            price = { let __ca0 = self.safe_string_k_opt(order, "priceEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
+        }
+        let amount: Option<f64> = self.safe_number2(order, Value::from("orderQty"), Value::from("orderQtyRq"), &[]).as_f64();
+        let filled: Option<f64> = self.safe_number2(order, Value::from("cumQty"), Value::from("cumQtyRq"), &[]).as_f64();
+        let mut remaining: Option<f64> = self.safe_number2(order, Value::from("leavesQty"), Value::from("leavesQtyRq"), &[]).as_f64();
+        if (((self.safe_string_k_opt(order, "ordStatus", &[])).as_deref()) == Some("Untriggered")) {
+            // an untriggered order cannot fill, so leaves reads zero while the whole amount is outstanding
+            remaining = None;
+        }
+        let mut timestamp: Option<i64> = self.safe_integer_product_k(order, "actionTimeNs", Value::from(0.000001f64), &[]).as_i64();
+        if (timestamp).is_none() {
+            timestamp = self.safe_integer_k(order, "createdAt", &[]).as_i64();
+        }
+        let cost: Option<f64> = self.safe_number2(order, Value::from("cumValue"), Value::from("cumValueRv"), &[]).as_f64();
+        let mut lastTradeTimestamp: Option<i64> = self.safe_integer_product_k(order, "transactTimeNs", Value::from(0.000001f64), &[]).as_i64();
+        if ((lastTradeTimestamp) == Some(0i64)) {
+            lastTradeTimestamp = None;
+        }
+        let mut timeInForce: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "timeInForce", &[]); self.parse_time_in_force(__ca0.as_deref()) };
+        let mut triggerPrice: Option<String> = self.omit_zero(Value::from(self.safe_string2_opt(order, Value::from("stopPx"), Value::from("stopPxRp"), &[])));
+        let postOnly: bool = ((((timeInForce).as_deref()) == Some("PO")));
+        let mut reduceOnly: Option<bool> = self.safe_bool_k_opt(order, "reduceOnly", &[]);
+        let mut execInst: Option<String> = self.safe_string_k_opt(order, "execInst", &[]);
+        if (((execInst).as_deref()) == Some("ReduceOnly")) {
+            reduceOnly = Some(true);
+        }
+        let mut takeProfit: Option<String> = self.safe_string_k_opt(order, "takeProfitRp", &[]);
+        let mut stopLoss: Option<String> = self.safe_string_k_opt(order, "stopLossRp", &[]);
+        let mut feeValue: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(order, "execFeeRv", &[])));
+        let mut ptFeeRv: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(order, "ptFeeRv", &[])));
+        let mut fee: Option<Dict> = None;
+        if (feeValue).is_some() {
+            fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(feeValue)); __m.insert("currency".to_string(), Value::from(((marketResolved).quote).as_str())); Arc::new(__m) });
+        } else if (ptFeeRv).is_some() {
+            fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(ptFeeRv)); __m.insert("currency".to_string(), Value::from("PT")); Arc::new(__m) });
+        }
+        return self.safe_order({ let mut __m = IndexMap::with_capacity(24); __m.insert("info".to_string(), Value::from(order)); __m.insert("id".to_string(), Value::from(id)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), Value::from(postOnly)); __m.insert("reduceOnly".to_string(), (if let Some(__b) = reduceOnly { Value::Bool(__b) } else { Value::Null })); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(price)); __m.insert("triggerPrice".to_string(), Value::from(triggerPrice)); __m.insert("takeProfitPrice".to_string(), Value::from(takeProfit)); __m.insert("stopLossPrice".to_string(), Value::from(stopLoss)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("filled".to_string(), Value::from(filled)); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("cost".to_string(), Value::from(cost)); __m.insert("average".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(status)); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("trades".to_string(), Value::Null); Arc::new(__m) }, None::<&Market>);
+    }
+
+    #[inline]
+    fn __slot_parse_order(&self, order: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
+        let isSwap: bool = self.safe_bool_k_opt(market, "swap", &[]).unwrap_or(false);
+        let hasPnl: bool = (((((matches!(order, Some(__d) if __d.contains_key("closedPnl")))) || ((matches!(order, Some(__d) if __d.contains_key("closedPnlRv")))))) || ((matches!(order, Some(__d) if __d.contains_key("totalPnlRv")))));
+        if ((isSwap) || (hasPnl)) {
+            return Some(self.parse_swap_order((order).unwrap_or_else(|| empty_dict()), market));
+        }
+        return Some(self.parse_spot_order((order).unwrap_or_else(|| empty_dict()), market));
+    }
+
+    pub fn parse_order(&self, order: &Dict, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_order(self, Some(order), market)).unwrap_or_default()
+    }
+
+    pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<Params> + Send) -> Result<Order> {
+        let mut symbol: String = symbol.to_string();
+        let mut type_var: String = type_var.to_string();
+        let mut side: String = side.to_string();
+        let mut amount: f64 = amount;
+        let mut price: Option<f64> = price;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut requestSide: String = self.capitalize(Value::from((side).as_str()));
+            let mut typeValue: String = self.capitalize(Value::from(type_var));
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("side".to_string(), Value::from(requestSide)); __m.insert("ordType".to_string(), Value::from((typeValue).as_str())); __m };
+            let mut clientOrderId: Option<String> = self.safe_string2_opt(&(params), Value::from("clOrdID"), Value::from("clientOrderId"), &[]);
+            let mut stopLoss: Option<Dict> = self.safe_dict_k_o(&(params), "stopLoss");
+            let mut takeProfit: Option<Dict> = self.safe_dict_k_o(&(params), "takeProfit");
+            let hasStopLoss: bool = ((stopLoss).is_some());
+            let hasTakeProfit: bool = ((takeProfit).is_some());
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let isStableSettled: bool = ((((((marketSettle).as_deref()) == Some("USDT")))) || (((((marketSettle).as_deref()) == Some("USDC")))));
+            if (clientOrderId).is_none() {
+                let mut brokerId: String = { let __d: &str = "CCXT123456"; self.safe_string_k_opt(&(self.options), "brokerId", &[&__d]).unwrap_or_default() };
+                if true {
+                    { let __key = ("clOrdID").to_string(); let __item = Value::from(format!("{}{}", brokerId, self.uuid16(&[]))); request.insert(__key, __item); }
+                }
+            } else {
+                { let __key = ("clOrdID").to_string(); let __item = Value::from(clientOrderId); request.insert(__key, __item); }
+            }
+            let mut paramsOmitted: Dict = self.omit_t(params, &["clOrdID", "clientOrderId"], &[]);
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted), ["stopPx", "stopPrice", "triggerPrice"], &[]);
+            if (triggerPrice).is_some() {
+                if isStableSettled {
+                    { let __key = ("stopPxRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(triggerPrice))); request.insert(__key, __item); }
+                } else {
+                    { let __key = ("stopPxEp").to_string(); let __item = { let __ca0: Value = Value::from((triggerPrice).as_deref()); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+            }
+            let mut orderParams: Dict = self.omit_t(paramsOmitted, &["stopPx", "stopPrice", "stopLoss", "takeProfit", "triggerPrice"], &[]);
+            if (market).spot {
+                let mut qtyType: String = { let __d: &str = "ByBase"; self.safe_string_k_opt(&(orderParams), "qtyType", &[&__d]).unwrap_or_default() };
+                if (((((((typeValue).as_str()) == ("Market"))) || ((((typeValue).as_str()) == ("Stop"))))) || ((((typeValue).as_str()) == ("MarketIfTouched")))) {
+                    if (price).is_some() {
+                        qtyType = ("ByQuote").to_string();
+                    }
+                }
+                if (triggerPrice).is_some() {
+                    if (((typeValue).as_str()) == ("Limit")) {
+                        { let __key = ("ordType").to_string(); let __item = Value::from("StopLimit"); request.insert(__key, __item); }
+                    } else if (((typeValue).as_str()) == ("Market")) {
+                        { let __key = ("ordType").to_string(); let __item = Value::from("Stop"); request.insert(__key, __item); }
+                    }
+                    { let __key = ("trigger").to_string(); let __item = Value::from("ByLastPrice"); request.insert(__key, __item); }
+                }
+                { let __key = ("qtyType").to_string(); let __item = Value::from((qtyType).as_str()); request.insert(__key, __item); }
+                if (((qtyType).as_str()) == ("ByQuote")) {
+                    let costParam: Option<f64> = self.safe_number_k(&(orderParams), "cost", &[]).as_f64();
+                    let mut cost: Option<f64> = Some(amount);
+                    if (costParam).is_some() {
+                        cost = self.safe_number_k(&(orderParams), "cost", &[]).as_f64();
+                    }
+                    orderParams = self.omit_t(orderParams, &["cost"], &[]);
+                    if self.safe_bool_k_opt(&(self.options), "createOrderByQuoteRequiresPrice", &[]).unwrap_or(false) {
+                        if (price).is_some() {
+                            let mut amountString: Option<String> = self.number_to_string(&(amount));
+                            let mut priceString: Option<String> = self.number_to_string(&(price));
+                            let mut quoteAmount: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(amountString), &(priceString)) { Some(__s.into_owned()) } else { None });
+                            cost = self.parse_number(&(quoteAmount), &[]).as_f64();
+                        } else if (costParam).is_none() {
+                            panic!("{}", arguments_required(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() ", qtyType, " requires a price argument or a cost parameter")));
+                        }
+                    }
+                    let mut costString: Option<String> = self.cost_to_precision(Some((symbol).as_str()), &(cost));
+                    { let __key = ("quoteQtyEv").to_string(); let __item = { let __ca0: Value = Value::from(costString); self.to_ev(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                } else {
+                    let mut amountString: Option<String> = self.amount_to_precision(Some((symbol).as_str()), &(amount));
+                    { let __key = ("baseQtyEv").to_string(); let __item = { let __ca0: Value = Value::from(amountString); self.to_ev(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+            } else if (market).swap {
+                let hedged: bool = self.safe_bool_k_opt(&(orderParams), "hedged", &[]).unwrap_or(false);
+                orderParams = self.omit_t(orderParams, &["hedged"], &[]);
+                let mut posSide: Option<String> = self.safe_string_lower_k_opt(&(orderParams), "posSide", &[]);
+                // a hedged reduceOnly order without posSide closes the opposite side
+                let flipSide: bool = ((((((posSide).is_none())) && ((hedged)))) && ((self.safe_bool_k_opt(&(orderParams), "reduceOnly", &[]).unwrap_or(false))));
+                let mut oppositeSide: String = ((if (((side).as_str()) == ("buy")) { "sell" } else { "buy" })).to_string();
+                let mut sideResolved: String = side;
+                if flipSide {
+                    sideResolved = oppositeSide;
+                }
+                if (posSide).is_none() {
+                    if hedged {
+                        if flipSide {
+                            orderParams = self.omit_t(orderParams, &["reduceOnly"], &[]);
+                        }
+                        posSide = Some(((if (((sideResolved).as_str()) == ("buy")) { "Long" } else { "Short" })).to_string());
+                    } else {
+                        posSide = Some(("Merged").to_string());
+                    }
+                }
+                let mut posSideCapitalized: String = self.capitalize(Value::from(posSide));
+                { let __key = ("posSide").to_string(); let __item = Value::from(posSideCapitalized); request.insert(__key, __item); }
+                if isStableSettled {
+                    { let __key = ("orderQtyRq").to_string(); let __item = Value::from(self.amount_to_precision(Some((symbol).as_str()), &(amount))); request.insert(__key, __item); }
+                } else {
+                    { let __key = ("orderQty").to_string(); let __item = Value::from(self.parse_to_int(&(self.amount_to_precision(Some((symbol).as_str()), &(amount))))); request.insert(__key, __item); }
+                }
+                if (triggerPrice).is_some() {
+                    let mut triggerType: String = { let __d: &str = "ByMarkPrice"; self.safe_string_k_opt(&(orderParams), "triggerType", &[&__d]).unwrap_or_default() };
+                    { let __key = ("triggerType").to_string(); let __item = Value::from(triggerType); request.insert(__key, __item); }
+                    // set direction & exchange specific order type
+                    let (__d0_1, __d1_2) = self.handle_param_string(orderParams, Value::from("triggerDirection"), &[]);
+                    let mut triggerDirection: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+                    let mut paramsTriggerDirection: Dict = __d1_2;
+                    orderParams = paramsTriggerDirection;
+                    if (triggerDirection).is_none() {
+                        panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() also requires a 'triggerDirection' parameter with either 'ascending' or 'descending' value")));
+                    }
+                    // the flow defined per https://phemex-docs.github.io/#more-order-type-examples
+                    if (((((triggerDirection).as_deref()) == Some("ascending"))) || ((((triggerDirection).as_deref()) == Some("up")))) {
+                        if (((sideResolved).as_str()) == ("sell")) {
+                            { let __key = ("ordType").to_string(); let __item = Value::from((if (((typeValue).as_str()) == ("Market")) { "MarketIfTouched" } else { "LimitIfTouched" })); request.insert(__key, __item); }
+                        } else if (((sideResolved).as_str()) == ("buy")) {
+                            { let __key = ("ordType").to_string(); let __item = Value::from((if (((typeValue).as_str()) == ("Market")) { "Stop" } else { "StopLimit" })); request.insert(__key, __item); }
+                        }
+                    } else if (((((triggerDirection).as_deref()) == Some("descending"))) || ((((triggerDirection).as_deref()) == Some("down")))) {
+                        if (((sideResolved).as_str()) == ("sell")) {
+                            { let __key = ("ordType").to_string(); let __item = Value::from((if (((typeValue).as_str()) == ("Market")) { "Stop" } else { "StopLimit" })); request.insert(__key, __item); }
+                        } else if (((sideResolved).as_str()) == ("buy")) {
+                            { let __key = ("ordType").to_string(); let __item = Value::from((if (((typeValue).as_str()) == ("Market")) { "MarketIfTouched" } else { "LimitIfTouched" })); request.insert(__key, __item); }
+                        }
+                    }
+                }
+                if ((hasStopLoss) || (hasTakeProfit)) {
+                    if hasStopLoss {
+                        let stopLossTriggerPrice: Option<f64> = self.safe_number2(&(stopLoss), Value::from("triggerPrice"), Value::from("stopPrice"), &[]).as_f64();
+                        if (stopLossTriggerPrice).is_none() {
+                            panic!("{}", invalid_order(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() requires a trigger price in params[\"stopLoss\"][\"triggerPrice\"] for a stop loss order")));
+                        }
+                        if isStableSettled {
+                            { let __key = ("stopLossRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(stopLossTriggerPrice))); request.insert(__key, __item); }
+                        } else {
+                            { let __key = ("stopLossEp").to_string(); let __item = { let __ca0: Value = Value::from(stopLossTriggerPrice); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                        }
+                        let mut stopLossTriggerPriceType: Option<String> = self.safe_string2_opt(&(stopLoss), Value::from("triggerPriceType"), Value::from("slTrigger"), &[]);
+                        if (stopLossTriggerPriceType).is_some() {
+                            { let __key = ("slTrigger").to_string(); let __item = Value::from({ self.safe_string_opt(self.options.get("triggerPriceTypesMap").unwrap_or(&NULL), &(stopLossTriggerPriceType), &[&(stopLossTriggerPriceType)]) }); request.insert(__key, __item); }
+                        }
+                        let mut slLimitPrice: Option<String> = self.safe_string_k_opt(&(stopLoss), "price", &[]);
+                        if (slLimitPrice).is_some() {
+                            { let __key = ("slPxRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(slLimitPrice))); request.insert(__key, __item); }
+                        }
+                    }
+                    if hasTakeProfit {
+                        let takeProfitTriggerPrice: Option<f64> = self.safe_number2(&(takeProfit), Value::from("triggerPrice"), Value::from("stopPrice"), &[]).as_f64();
+                        if (takeProfitTriggerPrice).is_none() {
+                            panic!("{}", invalid_order(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() requires a trigger price in params[\"takeProfit\"][\"triggerPrice\"] for a take profit order")));
+                        }
+                        if isStableSettled {
+                            { let __key = ("takeProfitRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(takeProfitTriggerPrice))); request.insert(__key, __item); }
+                        } else {
+                            { let __key = ("takeProfitEp").to_string(); let __item = { let __ca0: Value = Value::from(takeProfitTriggerPrice); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                        }
+                        let mut takeProfitTriggerPriceType: Option<String> = self.safe_string2_opt(&(takeProfit), Value::from("triggerPriceType"), Value::from("tpTrigger"), &[]);
+                        if (takeProfitTriggerPriceType).is_some() {
+                            { let __key = ("tpTrigger").to_string(); let __item = Value::from({ self.safe_string_opt(self.options.get("triggerPriceTypesMap").unwrap_or(&NULL), &(takeProfitTriggerPriceType), &[&(takeProfitTriggerPriceType)]) }); request.insert(__key, __item); }
+                        }
+                        let mut tpLimitPrice: Option<String> = self.safe_string_k_opt(&(takeProfit), "price", &[]);
+                        if (tpLimitPrice).is_some() {
+                            { let __key = ("tpPxRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(tpLimitPrice))); request.insert(__key, __item); }
+                        }
+                    }
+                }
+            }
+            if (((((((typeValue).as_str()) == ("Limit"))) || ((((typeValue).as_str()) == ("StopLimit"))))) || ((((typeValue).as_str()) == ("LimitIfTouched")))) {
+                if isStableSettled {
+                    { let __key = ("priceRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(price))); request.insert(__key, __item); }
+                } else {
+                    let mut priceString: Option<String> = self.number_to_string(&(price));
+                    { let __key = ("priceEp").to_string(); let __item = { let __ca0: Value = Value::from(priceString); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+            }
+            let mut takeProfitPrice: Option<String> = self.safe_string_k_opt(&(orderParams), "takeProfitPrice", &[]);
+            if (takeProfitPrice).is_some() {
+                if isStableSettled {
+                    { let __key = ("takeProfitRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(takeProfitPrice))); request.insert(__key, __item); }
+                } else {
+                    { let __key = ("takeProfitEp").to_string(); let __item = { let __ca0: Value = Value::from(takeProfitPrice); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+                orderParams = self.omit_t(orderParams, &["takeProfitPrice"], &[]);
+            }
+            let mut stopLossPrice: Option<String> = self.safe_string_k_opt(&(orderParams), "stopLossPrice", &[]);
+            if (stopLossPrice).is_some() {
+                if isStableSettled {
+                    { let __key = ("stopLossRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(stopLossPrice))); request.insert(__key, __item); }
+                } else {
+                    { let __key = ("stopLossEp").to_string(); let __item = { let __ca0: Value = Value::from(stopLossPrice); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+                orderParams = self.omit_t(orderParams, &["stopLossPrice"], &[]);
+            }
+            if isStableSettled {
+                let mut gResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(orderParams)])); self.call_method(Value::Str("private_post_g_orders".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut gData: Dict = self.safe_dict_k_t(&(gResponse), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(gData)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            }
+            if (market).contract {
+                let mut contractResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(orderParams)])); self.call_method(Value::Str("private_post_orders".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut contractData: Dict = self.safe_dict_k_t(&(contractResponse), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(contractData)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(orderParams)])); self.call_method(Value::Str("private_post_spot_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            // spot
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "",
+            //         "data": {
+            //             "orderID": "d1d09454-cabc-4a23-89a7-59d43363f16d",
+            //             "clOrdID": "309bcd5c-9f6e-4a68-b775-4494542eb5cb",
+            //             "priceEp": 0,
+            //             "action": "New",
+            //             "trigger": "UNSPECIFIED",
+            //             "pegPriceType": "UNSPECIFIED",
+            //             "stopDirection": "UNSPECIFIED",
+            //             "bizError": 0,
+            //             "symbol": "sBTCUSDT",
+            //             "side": "Buy",
+            //             "baseQtyEv": 0,
+            //             "ordType": "Limit",
+            //             "timeInForce": "GoodTillCancel",
+            //             "ordStatus": "Created",
+            //             "cumFeeEv": 0,
+            //             "cumBaseQtyEv": 0,
+            //             "cumQuoteQtyEv": 0,
+            //             "leavesBaseQtyEv": 0,
+            //             "leavesQuoteQtyEv": 0,
+            //             "avgPriceEp": 0,
+            //             "cumBaseAmountEv": 0,
+            //             "cumQuoteAmountEv": 0,
+            //             "quoteQtyEv": 0,
+            //             "qtyType": "ByBase",
+            //             "stopPxEp": 0,
+            //             "pegOffsetValueEp": 0
+            //         }
+            //     }
+            //
+            // swap
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"",
+            //         "data":{
+            //             "bizError":0,
+            //             "orderID":"7a1ad384-44a3-4e54-a102-de4195a29e32",
+            //             "clOrdID":"",
+            //             "symbol":"ETHUSD",
+            //             "side":"Buy",
+            //             "actionTimeNs":1592668973945065381,
+            //             "transactTimeNs":0,
+            //             "orderType":"Market",
+            //             "priceEp":2267500,
+            //             "price":226.75000000,
+            //             "orderQty":1,
+            //             "displayQty":0,
+            //             "timeInForce":"ImmediateOrCancel",
+            //             "reduceOnly":false,
+            //             "closedPnlEv":0,
+            //             "closedPnl":0E-8,
+            //             "closedSize":0,
+            //             "cumQty":0,
+            //             "cumValueEv":0,
+            //             "cumValue":0E-8,
+            //             "leavesQty":1,
+            //             "leavesValueEv":11337,
+            //             "leavesValue":1.13370000,
+            //             "stopDirection":"UNSPECIFIED",
+            //             "stopPxEp":0,
+            //             "stopPx":0E-8,
+            //             "trigger":"UNSPECIFIED",
+            //             "pegOffsetValueEp":0,
+            //             "execStatus":"PendingNew",
+            //             "pegPriceType":"UNSPECIFIED",
+            //             "ordStatus":"Created"
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+        }).await?))
+    }
+
+    pub async fn edit_order(&mut self, id: &str, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, params: impl Into<Params> + Send) -> Result<Order> {
+        let mut id: String = id.to_string();
+        let mut symbol: String = symbol.to_string();
+        let mut type_var: String = type_var.to_string();
+        let mut side: String = side.to_string();
+        let mut amount: Option<f64> = amount;
+        let mut price: Option<f64> = price;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let precisionSymbol: &str = ((market).symbol).as_str();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut clientOrderId: Option<String> = self.safe_string2_opt(&(params), Value::from("clientOrderId"), Value::from("clOrdID"), &[]);
+            let mut paramsOmitted: Dict = self.omit_t(params, &["clientOrderId", "clOrdID"], &[]);
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let isStableSettled: bool = ((((((marketSettle).as_deref()) == Some("USDT")))) || (((((marketSettle).as_deref()) == Some("USDC")))));
+            if (clientOrderId).is_some() {
+                { let __key = ("clOrdID").to_string(); let __item = Value::from(clientOrderId); request.insert(__key, __item); }
+            } else {
+                { let __key = ("orderID").to_string(); let __item = Value::from(id); request.insert(__key, __item); }
+            }
+            if (price).is_some() {
+                if isStableSettled {
+                    { let __key = ("priceRp").to_string(); let __item = Value::from(self.price_to_precision(Some(precisionSymbol), &(price))); request.insert(__key, __item); }
+                } else {
+                    { let __key = ("priceEp").to_string(); let __item = { let __ca0: Value = Value::from(price); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+            }
+            // Note the uppercase 'V' in 'baseQtyEV' request. that is exchange's requirement at this moment. However, to avoid mistakes from user side, let's support lowercased 'baseQtyEv' too
+            let mut finalQty: Option<String> = self.safe_string_k_opt(&(paramsOmitted), "baseQtyEv", &[]);
+            let mut paramsOmitted2: Dict = self.omit_t(paramsOmitted, &["baseQtyEv"], &[]);
+            if (finalQty).is_some() {
+                { let __key = ("baseQtyEV").to_string(); let __item = Value::from(finalQty); request.insert(__key, __item); }
+            } else if (amount).is_some() {
+                if isStableSettled {
+                    { let __key = ("orderQtyRq").to_string(); let __item = Value::from(self.amount_to_precision(Some(precisionSymbol), &(amount))); request.insert(__key, __item); }
+                } else {
+                    { let __key = ("baseQtyEV").to_string(); let __item = { let __ca0: Value = Value::from(amount); self.to_ev(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+            }
+            let mut triggerPrice: Option<String> = self.safe_string_n_opt(&(paramsOmitted2), ["triggerPrice", "stopPx", "stopPrice"], &[]);
+            if (triggerPrice).is_some() {
+                if isStableSettled {
+                    { let __key = ("stopPxRp").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(triggerPrice))); request.insert(__key, __item); }
+                } else {
+                    { let __key = ("stopPxEp").to_string(); let __item = { let __ca0: Value = Value::from(triggerPrice); self.to_ep(&(__ca0), Some(&(market))) }; request.insert(__key, __item); }
+                }
+            }
+            let mut paramsOmitted3: Dict = self.omit_t(paramsOmitted2, &["triggerPrice", "stopPx", "stopPrice"], &[]);
+            if isStableSettled {
+                let mut posSide: Option<String> = self.safe_string_k_opt(&(paramsOmitted3), "posSide", &[]);
+                if (posSide).is_none() {
+                    { let __key = ("posSide").to_string(); let __item = Value::from("Merged"); request.insert(__key, __item); }
+                }
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted3)])); self.call_method(Value::Str("private_put_g_orders_replace".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            } else if (market).swap {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted3)])); self.call_method(Value::Str("private_put_orders_replace".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            } else {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted3)])); self.call_method(Value::Str("private_put_spot_orders".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            }
+            Value::Null
+        }).await?))
+    }
+
+    pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
+        let mut id: String = id.to_string();
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrder() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut clientOrderId: Option<String> = self.safe_string2_opt(&(params), Value::from("clientOrderId"), Value::from("clOrdID"), &[]);
+            let mut paramsOmitted: Dict = self.omit_t(params, &["clientOrderId", "clOrdID"], &[]);
+            if (clientOrderId).is_some() {
+                { let __key = ("clOrdID").to_string(); let __item = Value::from(clientOrderId); request.insert(__key, __item); }
+            } else {
+                { let __key = ("orderID").to_string(); let __item = Value::from(id); request.insert(__key, __item); }
+            }
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            if (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC")))) {
+                let mut posSide: Option<String> = self.safe_string_k_opt(&(paramsOmitted), "posSide", &[]);
+                if (posSide).is_none() {
+                    { let __key = ("posSide").to_string(); let __item = Value::from("Merged"); request.insert(__key, __item); }
+                }
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_delete_g_orders_cancel".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            } else if (market).swap {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_delete_orders_cancel".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            } else {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_delete_spot_orders".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (Self::__slot_parse_order(self, Some(&__bd0), Some(&(market)))).unwrap_or_default() });
+            }
+            Value::Null
+        }).await?))
+    }
+
+    pub async fn cancel_all_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelAllOrders() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let trigger: bool = self.safe_bool2_opt(&(params), Value::from("stop"), Value::from("trigger"), &[]).unwrap_or(false);
+            let mut paramsOmitted: Dict = self.omit_t(params, &["stop", "trigger"], &[]);
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            if trigger {
+                { let __key = ("untriggerred").to_string(); let __item = Value::from(trigger); request.insert(__key, __item); }
+            }
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            if (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC")))) {
+                let mut gResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_delete_g_orders_all".into()), &[&__a0]).await }).unwrap_or_default();
+                //
+                //    {
+                //        code: '0',
+                //        msg: '',
+                //        data: '1'
+                //    }
+                //
+                return Value::Arr(Arc::new(vec![Value::Dict(self.safe_order({ let mut __m = IndexMap::new(); __m.insert("info".to_string(), Value::Dict(gResponse)); Arc::new(__m) }, None::<&Market>))]));
+            }
+            if (market).swap {
+                let mut swapResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_delete_orders_all".into()), &[&__a0]).await }).unwrap_or_default();
+                //
+                //    {
+                //        code: '0',
+                //        msg: '',
+                //        data: '1'
+                //    }
+                //
+                return Value::Arr(Arc::new(vec![Value::Dict(self.safe_order({ let mut __m = IndexMap::new(); __m.insert("info".to_string(), Value::Dict(swapResponse)); Arc::new(__m) }, None::<&Market>))]));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_delete_spot_orders_all".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //    {
+            //        code: '0',
+            //        msg: '',
+            //        data: {
+            //            total: '1'
+            //        }
+            //    }
+            //
+            return Value::Arr(Arc::new(vec![Value::Dict(self.safe_order({ let mut __m = IndexMap::new(); __m.insert("info".to_string(), Value::Dict(response)); Arc::new(__m) }, None::<&Market>))]));
+        }).await?))
+    }
+
+    pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
+        let mut id: String = id.to_string();
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrder() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut clientOrderId: Option<String> = self.safe_string2_opt(&(params), Value::from("clientOrderId"), Value::from("clOrdID"), &[]);
+            let mut paramsOmitted: Dict = self.omit_t(params, &["clientOrderId", "clOrdID"], &[]);
+            if (clientOrderId).is_some() {
+                { let __key = ("clOrdID").to_string(); let __item = Value::from((clientOrderId).as_deref()); request.insert(__key, __item); }
+            } else {
+                { let __key = ("orderID").to_string(); let __item = Value::from((id).as_str()); request.insert(__key, __item); }
+            }
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            if (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC")))) {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_get_api_data_g_futures_orders_by_order_id".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Dict(self.parse_fetch_order_response(&(response), Some(&(market)), (symbol).as_deref().unwrap_or(""), (id).as_str(), (clientOrderId).as_deref()));
+            } else if (market).spot {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_get_api_data_spots_orders_by_order_id".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Dict(self.parse_fetch_order_response(&(response), Some(&(market)), (symbol).as_deref().unwrap_or(""), (id).as_str(), (clientOrderId).as_deref()));
+            } else {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_get_exchange_order".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Dict(self.parse_fetch_order_response(&(response), Some(&(market)), (symbol).as_deref().unwrap_or(""), (id).as_str(), (clientOrderId).as_deref()));
+            }
+            Value::Null
+        }).await?))
+    }
+
+    pub fn parse_fetch_order_response(&self, response: &Dict, market: Option<&Market>, symbol: &str, id: &str, clientOrderId: Option<&str>) -> Dict {
+        let mut dataList: Option<List> = self.safe_list_k_o(response, "data");
+        if (dataList).is_some() {
+            let numOrders: i64 = (if let Some(__a) = (dataList).as_ref() { __a.len() as i64 } else { 0i64 });
+            if ((numOrders) < (1i64)) {
+                if (clientOrderId).is_some() {
+                    panic!("{}", order_not_found(format!("{}{}{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrder() ", symbol, " order with clientOrderId ", (clientOrderId).unwrap_or(""), " not found")));
+                } else {
+                    panic!("{}", order_not_found(format!("{}{}{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrder() ", symbol, " order with id ", id, " not found")));
+                }
+            }
+            let mut order: Dict = self.safe_dict_or(&(dataList), &(0i64), Value::Null);
+            return { let __bd0 = self.extend_t(Dict::default(), &[&(order)]); (Self::__slot_parse_order(self, Some(&__bd0), market)).unwrap_or_default() };
+        }
+        let mut dataDict: Dict = self.safe_dict_k_t(response, "data");
+        if self.safe_bool_k_opt(market, "spot", &[]).unwrap_or(false) {
+            let mut rows: List = self.safe_list_k_t(&(dataDict), "rows");
+            let numRows: i64 = ((rows).len() as i64);
+            if ((numRows) < (1i64)) {
+                if (clientOrderId).is_some() {
+                    panic!("{}", order_not_found(format!("{}{}{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrder() ", symbol, " order with clientOrderId ", (clientOrderId).unwrap_or(""), " not found")));
+                } else {
+                    panic!("{}", order_not_found(format!("{}{}{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrder() ", symbol, " order with id ", id, " not found")));
+                }
+            }
+            let mut order: Dict = self.safe_dict_or(&(rows), &(0i64), Value::Null);
+            return { let __bd0 = self.extend_t(Dict::default(), &[&(order)]); (Self::__slot_parse_order(self, Some(&__bd0), market)).unwrap_or_default() };
+        }
+        return { let __bd0 = self.extend_t(Dict::default(), &[&(dataDict)]); (Self::__slot_parse_order(self, Some(&__bd0), market)).unwrap_or_default() };
+    }
+
+    pub async fn fetch_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrders() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            if (since).is_some() {
+                { let __key = ("start").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
+            }
+            if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
+            }
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            if (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC")))) {
+                { let __key = ("currency").to_string(); let __item = Value::from(marketSettle); request.insert(__key, __item); }
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_exchange_order_v2_order_list".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_orders_response(&(response), Some(&(market)), since, limit));
+            } else if (market).swap {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_exchange_order_list".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_orders_response(&(response), Some(&(market)), since, limit));
+            } else {
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_api_data_spots_orders".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_orders_response(&(response), Some(&(market)), since, limit));
+            }
+            Value::Null
+        }).await?))
+    }
+
+    pub fn parse_orders_response(&self, response: &Dict, market: Option<&Market>, mut since: Option<i64>, mut limit: Option<i64>) -> List {
+        let mut dataList: Option<List> = self.safe_list_k_o(response, "data");
+        if (dataList).is_some() {
+            return { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders((if let Some(__a) = dataList { Value::Arr(__a) } else { Value::Null }), market, &[&__br0, &__br1]) };
+        }
+        let mut dataDict: Option<Dict> = self.safe_dict_k_o(response, "data");
+        let mut rows: List = self.safe_list_k_t(&(dataDict), "rows");
+        return { let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(Value::Arr(rows), market, &[&__br0, &__br1]) };
+    }
+
+    pub async fn fetch_open_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenOrders() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: Dict = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); Arc::new(__m) };
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let __try_1 = FutureExt::catch_unwind(AssertUnwindSafe(async {
+                if (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC")))) {
+                    let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(&(request), &[&(params)])); self.call_method(Value::Str("private_get_g_orders_active_list".into()), &[&__a0]).await }).unwrap_or_default();
+                    return Some(Value::Arr(self.parse_orders_response(&(response), Some(&(market)), since, limit)));
+                } else if (market).swap {
+                    let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(&(request), &[&(params)])); self.call_method(Value::Str("private_get_orders_active_list".into()), &[&__a0]).await }).unwrap_or_default();
+                    return Some(Value::Arr(self.parse_orders_response(&(response), Some(&(market)), since, limit)));
+                } else {
+                    let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(&(request), &[&(params)])); self.call_method(Value::Str("private_get_spot_orders".into()), &[&__a0]).await }).unwrap_or_default();
+                    return Some(Value::Arr(self.parse_orders_response(&(response), Some(&(market)), since, limit)));
+                }
+                #[allow(unreachable_code)]
+                None::<Value>
+            })).await;
+            if let Ok(Some(__ret)) = __try_1 {
+                return __ret;
+            } else if let Err(__payload) = __try_1 {
+                let e = CaughtError::from_panic(__payload);
+                if e.is_instance_of("OrderNotFound") {
+                    return Value::Arr(List::default());
+                }
+                panic!("{}", e.message());
+            }
+            Value::Null
+        }).await?))
+    }
+
+    pub async fn fetch_closed_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Option<Market> = None;
+            if (symbol).is_some() {
+                market = Some(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
+            }
+            let mut request: IndexMap<String, Value> = IndexMap::new();
+            if (market).is_some() {
+                { let __key = ("symbol").to_string(); let __item = Value::from((if let Some(__m) = (market).as_ref() { __m.id.as_deref() } else { None })); request.insert(__key, __item); }
+            }
+            if (since).is_some() {
+                { let __key = ("start").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
+            }
+            if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
+            }
+            if (((symbol).is_none()) || ((((self.safe_string_k_opt(&(market), "settle", &[])).as_deref()) == Some("USDT")))) {
+                { let __key = ("currency").to_string(); let __item = Value::from({ let __d: &str = "USDT"; self.safe_string_k_opt(&(params), "settle", &[&__d]).unwrap_or_default() }); request.insert(__key, __item); }
+                let mut v2Response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_exchange_order_v2_order_list".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_orders_response(&(v2Response), (market).as_ref(), since, limit));
+            }
+            if (((market).is_some()) && ((((if let Some(__m) = (market).as_ref() { Some(__m.swap) } else { None })) == Some(true)))) {
+                let mut swapResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_exchange_order_list".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_orders_response(&(swapResponse), (market).as_ref(), since, limit));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_exchange_spot_order".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            // spot
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"OK",
+            //         "data":{
+            //             "total":8,
+            //             "rows":[
+            //                 {
+            //                     "orderID":"99232c3e-3d6a-455f-98cc-2061cdfe91bc",
+            //                     "stopPxEp":0,
+            //                     "avgPriceEp":0,
+            //                     "qtyType":"ByBase",
+            //                     "leavesBaseQtyEv":0,
+            //                     "leavesQuoteQtyEv":0,
+            //                     "baseQtyEv":"1000000000",
+            //                     "feeCurrency":"4",
+            //                     "stopDirection":"UNSPECIFIED",
+            //                     "symbol":"sETHUSDT",
+            //                     "side":"Buy",
+            //                     "quoteQtyEv":250000000000,
+            //                     "priceEp":25000000000,
+            //                     "ordType":"Limit",
+            //                     "timeInForce":"GoodTillCancel",
+            //                     "ordStatus":"Rejected",
+            //                     "execStatus":"NewRejected",
+            //                     "createTimeNs":1592675305266037130,
+            //                     "cumFeeEv":0,
+            //                     "cumBaseValueEv":0,
+            //                     "cumQuoteValueEv":0
+            //                 },
+            //             ]
+            //         }
+            //     }
+            //
+            let mut dataList: Option<List> = self.safe_list_k_o(&(response), "data");
+            if (dataList).is_some() {
+                return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders((if let Some(__a) = dataList { Value::Arr(__a) } else { Value::Null }), (market).as_ref(), &[&__br0, &__br1]) });
+            }
+            let mut dataDict: Option<Dict> = self.safe_dict_k_o(&(response), "data");
+            let mut rows: List = self.safe_list_k_t(&(dataDict), "rows");
+            return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_orders(Value::Arr(rows), (market).as_ref(), &[&__br0, &__br1]) });
+        }).await?))
+    }
+
+    pub async fn fetch_my_trades(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Option<Market> = None;
+            if (symbol).is_some() {
+                market = Some(match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
+            }
+            let (__d0_1, __d1_2) = { let __br0 = Value::Dict(params); self.handle_market_type_and_params(Value::from("fetchMyTrades"), (market).as_ref(), &[&__br0]) };
+            let mut type_var: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsMarketType: Dict = __d1_2;
+            let mut request: IndexMap<String, Value> = IndexMap::new();
+            if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from((200i64).min((limit).unwrap_or(0))); request.insert(__key, __item); }
+            }
+            let limitResolved: Option<i64> = self.safe_integer_k(&(request), "limit", &[]).as_i64();
+            let isUSDTSettled: bool = ((((((type_var).as_deref()) != Some("spot")))) && ((((((symbol).is_none())) || (((((self.safe_string_k_opt(&(market), "settle", &[])).as_deref()) == Some("USDT"))))))));
+            if isUSDTSettled {
+                { let __key = ("currency").to_string(); let __item = Value::from("USDT"); request.insert(__key, __item); }
+                { let __key = ("offset").to_string(); let __item = Value::from(0i64); request.insert(__key, __item); }
+                if (limitResolved).is_none() {
+                    { let __key = ("limit").to_string(); let __item = Value::from(200i64); request.insert(__key, __item); }
+                }
+            } else if (((symbol).is_some()) && ((market).is_some())) {
+                { let __key = ("symbol").to_string(); let __item = Value::from((if let Some(__m) = (market).as_ref() { __m.id.as_deref() } else { None })); request.insert(__key, __item); }
+            }
+            if (since).is_some() {
+                { let __key = ("start").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
+            }
+            if isUSDTSettled {
+                let mut usdtResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarketType)])); self.call_method(Value::Str("private_get_exchange_order_v2_trading_list".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut usdtData: List = self.safe_list_k_t(&(usdtResponse), "data");
+                return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limitResolved); self.parse_trades(Value::Arr(usdtData), (market).as_ref(), &[&__br0, &__br1]) });
+            }
+            if (((type_var).as_deref()) == Some("swap")) {
+                { let __key = ("tradeType").to_string(); let __item = Value::from("Trade"); request.insert(__key, __item); }
+                let mut swapResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarketType)])); self.call_method(Value::Str("private_get_exchange_order_trade".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut swapData: List = self.safe_list_k_t(&(self.safe_dict_k_t(&(swapResponse), "data")), "rows");
+                return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limitResolved); self.parse_trades(Value::Arr(swapData), (market).as_ref(), &[&__br0, &__br1]) });
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMarketType)])); self.call_method(Value::Str("private_get_exchange_spot_order_trades".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            // spot
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "total": 1,
+            //             "rows": [
+            //                 {
+            //                     "qtyType": "ByQuote",
+            //                     "transactTimeNs": 1589450974800550100,
+            //                     "clOrdID": "8ba59d40-df25-d4b0-14cf-0703f44e9690",
+            //                     "orderID": "b2b7018d-f02f-4c59-b4cf-051b9c2d2e83",
+            //                     "symbol": "sBTCUSDT",
+            //                     "side": "Buy",
+            //                     "priceEP": 970056000000,
+            //                     "baseQtyEv": 0,
+            //                     "quoteQtyEv": 1000000000,
+            //                     "action": "New",
+            //                     "execStatus": "MakerFill",
+            //                     "ordStatus": "Filled",
+            //                     "ordType": "Limit",
+            //                     "execInst": "None",
+            //                     "timeInForce": "GoodTillCancel",
+            //                     "stopDirection": "UNSPECIFIED",
+            //                     "tradeType": "Trade",
+            //                     "stopPxEp": 0,
+            //                     "execId": "c6bd8979-07ba-5946-b07e-f8b65135dbb1",
+            //                     "execPriceEp": 970056000000,
+            //                     "execBaseQtyEv": 103000,
+            //                     "execQuoteQtyEv": 999157680,
+            //                     "leavesBaseQtyEv": 0,
+            //                     "leavesQuoteQtyEv": 0,
+            //                     "execFeeEv": 0,
+            //                     "feeRateEr": 0
+            //                 }
+            //             ]
+            //         }
+            //     }
+            //
+            //
+            // swap
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "total": 79,
+            //             "rows": [
+            //                 {
+            //                     "transactTimeNs": 1606054879331565300,
+            //                     "symbol": "BTCUSD",
+            //                     "currency": "BTC",
+            //                     "action": "New",
+            //                     "side": "Buy",
+            //                     "tradeType": "Trade",
+            //                     "execQty": 5,
+            //                     "execPriceEp": 182990000,
+            //                     "orderQty": 5,
+            //                     "priceEp": 183870000,
+            //                     "execValueEv": 27323,
+            //                     "feeRateEr": 75000,
+            //                     "execFeeEv": 21,
+            //                     "ordType": "Market",
+            //                     "execID": "5eee56a4-04a9-5677-8eb0-c2fe22ae3645",
+            //                     "orderID": "ee0acb82-f712-4543-a11d-d23efca73197",
+            //                     "clOrdID": "",
+            //                     "execStatus": "TakerFill"
+            //                 },
+            //             ]
+            //         }
+            //     }
+            //
+            // swap - usdt
+            //
+            // {
+            //     "code": 0,
+            //     "msg": "OK",
+            //     "data": {
+            //         "total": 4,
+            //         "rows": [
+            //             {
+            //                 "createdAt": 1666226932259,
+            //                 "symbol": "ETHUSDT",
+            //                 "currency": "USDT",
+            //                 "action": 1,
+            //                 "tradeType": 1,
+            //                 "execQtyRq": "0.01",
+            //                 "execPriceRp": "1271.9",
+            //                 "side": 1,
+            //                 "orderQtyRq": "0.78",
+            //                 "priceRp": "1271.9",
+            //                 "execValueRv": "12.719",
+            //                 "feeRateRr": "0.0001",
+            //                 "execFeeRv": "0.0012719",
+            //                 "ordType": 2,
+            //                 "execId": "8718cae",
+            //                 "execStatus": 6
+            //             },
+            //         ]
+            //     }
+            // }
+            //
+            let mut data: List = self.safe_list_k_t(&(self.safe_dict_k_t(&(response), "data")), "rows");
+            return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limitResolved); self.parse_trades(Value::Arr(data), (market).as_ref(), &[&__br0, &__br1]) });
+        }).await?))
+    }
+
+    pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<Params> + Send) -> Result<DepositAddress> {
+        let mut code: String = code.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut currency: Currency = self.currency(Some((code).as_str()));
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m };
+            let mut defaultNetworks: Dict = (if let Value::Dict(__d) = self.options.get("defaultNetworks").unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+            let mut defaultNetwork: Option<String> = self.safe_string_upper_opt(&(defaultNetworks), Value::from((code).as_str()), &[]);
+            let mut networks: Dict = (if let Value::Dict(__d) = self.options.get("networks").unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+            let mut network: Option<String> = self.safe_string_upper2_opt(&(params), Value::from("network"), Value::from("chainName"), &[Value::from(defaultNetwork)]);
+            let mut paramsOmitted: Dict = self.omit_t(params, &["network"], &[]);
+            if (network).is_some() {
+                network = { self.safe_string_opt(&(networks), &({ self.safe_string_opt(&(self.networkAliases), &(network), &[&(network)]) }), &[&(network)]) };
+            }
+            if (network).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchDepositAddress() requires a network parameter")));
+            } else {
+                { let __key = ("chainName").to_string(); let __item = Value::from(network); request.insert(__key, __item); }
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method(Value::Str("private_get_exchange_wallets_v2_deposit_address".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "address": "tb1qxel5wq5gumt",
+            //             "tag": "",
+            //             "notice": false,
+            //             "accountType": 1,
+            //             "contractName": null,
+            //             "chainTokenUrl": null,
+            //             "sign": null
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut address: Option<String> = self.safe_string_k_opt(&(data), "address", &[]);
+            let mut tag: Option<String> = self.safe_string_k_opt(&(data), "tag", &[]);
+            let _ = { let __br0 = Value::from((address).as_deref()); self.check_address(&[&__br0]) };
+            return Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("info".to_string(), Value::Dict(response)); __m.insert("currency".to_string(), Value::from(code)); __m.insert("network".to_string(), Value::Null); __m.insert("address".to_string(), Value::from(address)); __m.insert("tag".to_string(), Value::from(tag)); Arc::new(__m) });
+        }).await?))
+    }
+
+    pub async fn fetch_deposits(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Transaction>> {
+        let mut code: Option<String> = code.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut currency: Option<Currency> = None;
+            if (code).is_some() {
+                currency = Some(self.currency((code).as_deref()));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("private_get_exchange_wallets_deposit_list".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"OK",
+            //         "data":[
+            //             {
+            //                 "id":29200,
+            //                 "currency":"USDT",
+            //                 "currencyCode":3,
+            //                 "txHash":"0x0bdbdc47807769a03b158d5753f54dfc58b92993d2f5e818db21863e01238e5d",
+            //                 "address":"0x5bfbf60e0fa7f63598e6cfd8a7fd3ffac4ccc6ad",
+            //                 "amountEv":3000000000,
+            //                 "confirmations":13,
+            //                 "type":"Deposit",
+            //                 "status":"Success",
+            //                 "createdAt":1592722565000
+            //             }
+            //         ]
+            //     }
+            //
+            let mut data: List = self.safe_list_k_t(&(response), "data");
+            return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_transactions(Value::Arr(data), (currency).as_ref(), &[&__br0, &__br1]) });
+        }).await?))
+    }
+
+    pub async fn fetch_withdrawals(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Transaction>> {
+        let mut code: Option<String> = code.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut currency: Option<Currency> = None;
+            if (code).is_some() {
+                currency = Some(self.currency((code).as_deref()));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("private_get_exchange_wallets_withdraw_list".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"OK",
+            //         "data":[
+            //             {
+            //                 "address": "1Lxxxxxxxxxxx"
+            //                 "amountEv": 200000
+            //                 "currency": "BTC"
+            //                 "currencyCode": 1
+            //                 "expiredTime": 0
+            //                 "feeEv": 50000
+            //                 "rejectReason": null
+            //                 "status": "Succeed"
+            //                 "txHash": "44exxxxxxxxxxxxxxxxxxxxxx"
+            //                 "withdrawStatus: ""
+            //             }
+            //         ]
+            //     }
+            //
+            let mut data: List = self.safe_list_k_t(&(response), "data");
+            return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limit); self.parse_transactions(Value::Arr(data), (currency).as_ref(), &[&__br0, &__br1]) });
+        }).await?))
+    }
+
+    pub fn parse_transaction_status(&self, status: Option<&str>) -> Option<String> {
+        let mut statuses: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(15); __m.insert("Success".to_string(), Value::from("ok")); __m.insert("Succeed".to_string(), Value::from("ok")); __m.insert("Rejected".to_string(), Value::from("failed")); __m.insert("Security check failed".to_string(), Value::from("failed")); __m.insert("SecurityCheckFailed".to_string(), Value::from("failed")); __m.insert("Expired".to_string(), Value::from("failed")); __m.insert("Address Risk".to_string(), Value::from("failed")); __m.insert("Security Checking".to_string(), Value::from("pending")); __m.insert("SecurityChecking".to_string(), Value::from("pending")); __m.insert("Pending Review".to_string(), Value::from("pending")); __m.insert("Pending Transfer".to_string(), Value::from("pending")); __m.insert("AmlCsApporve".to_string(), Value::from("pending")); __m.insert("New".to_string(), Value::from("pending")); __m.insert("Confirmed".to_string(), Value::from("pending")); __m.insert("Cancelled".to_string(), Value::from("canceled")); __m };
+        return { let __d: Option<&str> = status; self.safe_string_opt(&(statuses), status, &[&__d]) };
+    }
+
+    #[inline]
+    fn __slot_parse_transaction(&self, transaction: Option<&Dict>, currency: Option<&Currency>) -> Option<Dict> {
+        //
+        // withdraw
+        //
+        //     {
+        //         "id": "10000001",
+        //         "freezeId": null,
+        //         "address": "44exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        //         "amountRv": "100",
+        //         "chainCode": "11",
+        //         "chainName": "TRX",
+        //         "currency": "USDT",
+        //         "currencyCode": 3,
+        //         "email": "abc@gmail.com",
+        //         "expiredTime": "0",
+        //         "feeRv": "1",
+        //         "nickName": null,
+        //         "phone": null,
+        //         "rejectReason": "",
+        //         "submitedAt": "1670000000000",
+        //         "submittedAt": "1670000000000",
+        //         "txHash": null,
+        //         "userId": "10000001",
+        //         "status": "Success"
+        //
+        // fetchDeposits
+        //
+        //     {
+        //         "id": "29200",
+        //         "currency": "USDT",
+        //         "currencyCode": "3",
+        //         "chainName": "ETH",
+        //         "chainCode": "4",
+        //         "txHash": "0x0bdbdc47807769a03b158d5753f54dfc58b92993d2f5e818db21863e01238e5d",
+        //         "address": "0x5bfbf60e0fa7f63598e6cfd8a7fd3ffac4ccc6ad",
+        //         "amountEv": "3000000000",
+        //         "confirmations": "13",
+        //         "type": "Deposit",
+        //         "status": "Success",
+        //         "createdAt": "1592722565000",
+        //     }
+        //
+        // fetchWithdrawals
+        //
+        //     {
+        //         "id": "10000001",
+        //         "userId": "10000001",
+        //         "freezeId": "10000002",
+        //         "phone": null,
+        //         "email": "abc@gmail.com",
+        //         "nickName": null,
+        //         "currency": "USDT",
+        //         "currencyCode": "3",
+        //         "status": "Succeed",
+        //         "withdrawStatus": "Succeed",
+        //         "amountEv": "8800000000",
+        //         "feeEv": "1200000000",
+        //         "address": "0x5xxxad",
+        //         "txHash: "0x0xxxx5d",
+        //         "submitedAt": "1702571922000",
+        //         "submittedAt": "1702571922000",
+        //         "expiredTime": "0",
+        //         "rejectReason": null,
+        //         "chainName": "ETH",
+        //         "chainCode": "4",
+        //         "proxyAddress": null
+        //     }
+        //
+        let mut id: Option<String> = self.safe_string_k_opt(transaction, "id", &[]);
+        let mut address: Option<String> = self.safe_string_k_opt(transaction, "address", &[]);
+        let mut txid: Option<String> = self.safe_string_k_opt(transaction, "txHash", &[]);
+        let mut currencyId: Option<String> = self.safe_string_k_opt(transaction, "currency", &[]);
+        let mut currencyResolved: Currency = self.safe_currency((currencyId).as_deref(), &[Value::from(currency)]);
+        let mut code: Option<String> = self.safe_string_k_opt(&(currencyResolved), "code", &[]);
+        let mut networkId: Option<String> = self.safe_string_k_opt(transaction, "chainName", &[]);
+        let timestamp: Option<i64> = self.safe_integer_n(transaction, ["createdAt", "submitedAt", "submittedAt"], &[]).as_i64();
+        let mut type_var: Option<String> = self.safe_string_lower_k_opt(transaction, "type", &[]);
+        let mut feeCost: Option<f64> = self.parse_number(&({ let __ca0 = self.safe_string_k_opt(transaction, "feeEv", &[]); self.from_en(__ca0.as_deref(), self.safe_integer_k(&(currencyResolved), "valueScale", &[]).as_i64()) }), &[]).as_f64();
+        if (feeCost).is_none() {
+            feeCost = self.safe_number_k(transaction, "feeRv", &[]).as_f64();
+        }
+        let mut fee: Option<Dict> = None;
+        if (feeCost).is_some() {
+            type_var = Some(("withdrawal").to_string());
+            fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(feeCost)); __m.insert("currency".to_string(), Value::from((code).as_deref())); Arc::new(__m) });
+        }
+        let mut status: Option<String> = { let __ca0 = self.safe_string_k_opt(transaction, "status", &[]); self.parse_transaction_status(__ca0.as_deref()) };
+        let mut amount: Option<f64> = self.parse_number(&({ let __ca0 = self.safe_string_k_opt(transaction, "amountEv", &[]); self.from_en(__ca0.as_deref(), self.safe_integer_k(&(currencyResolved), "valueScale", &[]).as_i64()) }), &[]).as_f64();
+        if (amount).is_none() {
+            amount = self.safe_number_k(transaction, "amountRv", &[]).as_f64();
+        }
+        return Some({ let mut __m = IndexMap::with_capacity(20); __m.insert("info".to_string(), Value::from(transaction)); __m.insert("id".to_string(), Value::from(id)); __m.insert("txid".to_string(), Value::from(txid)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("network".to_string(), Value::from(self.network_id_to_code((networkId).as_deref(), (code).as_deref()))); __m.insert("address".to_string(), Value::from((address).as_deref())); __m.insert("addressTo".to_string(), Value::from(address)); __m.insert("addressFrom".to_string(), Value::Null); __m.insert("tag".to_string(), Value::Null); __m.insert("tagTo".to_string(), Value::Null); __m.insert("tagFrom".to_string(), Value::Null); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("currency".to_string(), Value::from(code)); __m.insert("status".to_string(), Value::from(status)); __m.insert("updated".to_string(), Value::Null); __m.insert("comment".to_string(), Value::Null); __m.insert("internal".to_string(), Value::Null); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) });
+    }
+
+    pub fn parse_transaction(&self, transaction: &Dict, currency: Option<&Currency>) -> Dict {
+        (Self::__slot_parse_transaction(self, Some(transaction), currency)).unwrap_or_default()
+    }
+
+    pub async fn fetch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
+            let mut code: Option<String> = Some({ let __d: &str = "USDT"; self.safe_string2_opt(&(params), Value::from("currency"), Value::from("code"), &[&__d]).unwrap_or_default() });
+            let mut paramsOmitted: Dict = self.omit_t(params, &["currency", "code"], &[]);
+            let mut paramsSettle: Dict = Arc::clone(&(paramsOmitted));
+            let mut settle: Option<String> = None;
+            let mut market: Option<Market> = None;
+            let mut firstSymbol: Option<String> = self.safe_string_opt(&(symbolsNormalized), &(0i64), &[]);
+            if (firstSymbol).is_some() {
+                market = Some(match self.market((firstSymbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
+                settle = self.safe_string_k_opt(&(market), "settle", &[]);
+                code = self.safe_string_k_opt(&(market), "settle", &[]);
+            } else {
+                let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsOmitted, Value::from("fetchPositions"), Value::from("settle"), &[Value::from((code).as_deref())]);
+                settle = (__d0_1).as_text().map(Cow::into_owned);
+                paramsSettle = __d1_2;
+            }
+            let (__d0_3, __d1_4) = { let __br0 = Value::Dict(paramsSettle); self.handle_sub_type_and_params(Value::from("fetchPositions"), (market).as_ref(), &[&__br0]) };
+            let mut subType: Option<String> = (__d0_3).as_text().map(Cow::into_owned);
+            let mut paramsSubType: Dict = __d1_4;
+            let isUSDTSettled: bool = (((settle).as_deref()) == Some("USDT"));
+            if isUSDTSettled {
+                code = Some(("USDT").to_string());
+            } else if (((settle).as_deref()) == Some("BTC")) {
+                code = Some(("BTC").to_string());
+            } else if (code).is_none() {
+                code = Some(((if (((subType).as_deref()) == Some("linear")) { "USD" } else { "BTC" })).to_string());
+            }
+            let mut currency: Currency = self.currency((code).as_deref());
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m };
+            if isUSDTSettled {
+                let (__d0_5, __d1_6) = self.handle_option_string_and_params(paramsSubType, Value::from("fetchPositions"), Value::from("method"), &[Value::from("privateGetGAccountsAccountPositions")]);
+                let mut method: Option<String> = (__d0_5).as_text().map(Cow::into_owned);
+                let mut paramsMethod: Dict = __d1_6;
+                if (((method).as_deref()) == Some("privateGetGAccountsAccountPositions")) {
+                    let mut accountPositionsResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMethod)])); self.call_method(Value::Str("private_get_g_accounts_account_positions".into()), &[&__a0]).await }).unwrap_or_default();
+                    return Value::Arr(self.parse_positions_response(&(accountPositionsResponse), (symbolsNormalized).as_ref()));
+                }
+                let mut positionsResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMethod)])); self.call_method(Value::Str("private_get_g_accounts_positions".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_positions_response(&(positionsResponse), (symbolsNormalized).as_ref()));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsSubType)])); self.call_method(Value::Str("private_get_accounts_account_positions".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code":0,"msg":"",
+            //         "data":{
+            //             "account":{
+            //                 "accountId":6192120001,
+            //                 "currency":"BTC",
+            //                 "accountBalanceEv":1254744,
+            //                 "totalUsedBalanceEv":0,
+            //                 "bonusBalanceEv":1254744
+            //             },
+            //             "positions":[
+            //                 {
+            //                     "accountID":6192120001,
+            //                     "symbol":"BTCUSD",
+            //                     "currency":"BTC",
+            //                     "side":"None",
+            //                     "positionStatus":"Normal",
+            //                     "crossMargin":false,
+            //                     "leverageEr":100000000,
+            //                     "leverage":1.00000000,
+            //                     "initMarginReqEr":100000000,
+            //                     "initMarginReq":1.00000000,
+            //                     "maintMarginReqEr":500000,
+            //                     "maintMarginReq":0.00500000,
+            //                     "riskLimitEv":10000000000,
+            //                     "riskLimit":100.00000000,
+            //                     "size":0,
+            //                     "value":0E-8,
+            //                     "valueEv":0,
+            //                     "avgEntryPriceEp":0,
+            //                     "avgEntryPrice":0E-8,
+            //                     "posCostEv":0,
+            //                     "posCost":0E-8,
+            //                     "assignedPosBalanceEv":0,
+            //                     "assignedPosBalance":0E-8,
+            //                     "bankruptCommEv":0,
+            //                     "bankruptComm":0E-8,
+            //                     "bankruptPriceEp":0,
+            //                     "bankruptPrice":0E-8,
+            //                     "positionMarginEv":0,
+            //                     "positionMargin":0E-8,
+            //                     "liquidationPriceEp":0,
+            //                     "liquidationPrice":0E-8,
+            //                     "deleveragePercentileEr":0,
+            //                     "deleveragePercentile":0E-8,
+            //                     "buyValueToCostEr":100225000,
+            //                     "buyValueToCost":1.00225000,
+            //                     "sellValueToCostEr":100075000,
+            //                     "sellValueToCost":1.00075000,
+            //                     "markPriceEp":135736070,
+            //                     "markPrice":13573.60700000,
+            //                     "markValueEv":0,
+            //                     "markValue":null,
+            //                     "unRealisedPosLossEv":0,
+            //                     "unRealisedPosLoss":null,
+            //                     "estimatedOrdLossEv":0,
+            //                     "estimatedOrdLoss":0E-8,
+            //                     "usedBalanceEv":0,
+            //                     "usedBalance":0E-8,
+            //                     "takeProfitEp":0,
+            //                     "takeProfit":null,
+            //                     "stopLossEp":0,
+            //                     "stopLoss":null,
+            //                     "cumClosedPnlEv":0,
+            //                     "cumFundingFeeEv":0,
+            //                     "cumTransactFeeEv":0,
+            //                     "realisedPnlEv":0,
+            //                     "realisedPnl":null,
+            //                     "cumRealisedPnlEv":0,
+            //                     "cumRealisedPnl":null
+            //                 }
+            //             ]
+            //         }
+            //     }
+            //
+            return Value::Arr(self.parse_positions_response(&(response), (symbolsNormalized).as_ref()));
+        }).await?))
+    }
+
+    pub fn parse_positions_response(&self, response: &Dict, symbols: Option<&List>) -> List {
+        let mut data: Dict = self.safe_dict_k_t(response, "data");
+        let mut positions: List = self.safe_list_k_t(&(data), "positions");
+        let mut result: Vec<Value> = Vec::new();
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((positions).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let position: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (positions).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
+                result.push(Value::Dict((Self::__slot_parse_position(self, Some(position), None::<&Market>)).unwrap_or_default()));
+            }
+        }
+        return <List as EndpointBody>::from_body(self.filter_by_array_positions(Value::Array(result), Value::from("symbol"), &[(if let Some(__a) = symbols { Value::from(__a) } else { Value::Null })])).unwrap_or_default();
+    }
+
+    pub async fn fetch_position_history(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
+        let mut symbol: String = symbol.to_string();
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let symbolValue: &str = ((market).symbol).as_str();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from((200i64).min((limit).unwrap_or(0))); request.insert(__key, __item); }
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_api_data_g_futures_closed_position".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //    {
+            //        "code": "0",
+            //        "msg": "OK",
+            //        "data": [
+            //            {
+            //                "symbol": "ETHUSDT",
+            //                "currency": "USDT",
+            //                "term": "0",
+            //                "closedSizeRq": "0.09",
+            //                "side": "1",
+            //                "cumEntryValueRv": null,
+            //                "closedPnlRv": "-0.1385",
+            //                "exchangeFeeRv": "0.2561889",
+            //                "fundingFeeRv": "0",
+            //                "realizedPnlRv": "-0.3946889",
+            //                "finished": "0",
+            //                "openedTimeNs": "1777998771316",
+            //                "updatedTimeNs": "1777998802592",
+            //                "openPrice": "2372.88888889",
+            //                "closePrice": "2371.35000000",
+            //                "roi": "-0.09702738",
+            //                "leverage": "-52.5"
+            //            },
+            //        ]
+            //    }
+            //
+            let mut data: List = self.safe_list_k_t(&(response), "data");
+            let mut positions: List = self.parse_positions(Value::Arr(data), &[Value::Arr(Arc::new(vec![Value::from(symbolValue)]))]);
+            return Value::Arr(self.filter_by_symbol_since_limit(positions, Some(symbolValue), since, limit, &[]));
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_position(&self, position: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         //
         //    {
         //        "userID": "811370",
@@ -580,92 +3378,199 @@ impl crate::exchange::DerivedExchange for Phemex {
         //                "leverage": "-52.5"
         //            },
         //
-        let mut marketId: Option<String> = self.safe_string_k_opt(position.clone(), "symbol", &[]);
-        let mut marketResolved: crate::types::Market = self.safe_market(marketId.map(Value::from).unwrap_or(Value::Null), market, &[]);
-        let mut symbol: Option<String> = crate::value::KeyRead::key_read(&&marketResolved, "symbol").as_str().map(str::to_owned);
-        let mut collateral: Option<String> = self.safe_string2_opt(position.clone(), Value::Str("positionMargin".into()), Value::Str("positionMarginRv".into()), &[]);
-        let mut notionalString: Option<String> = self.safe_string2_opt(position.clone(), Value::Str("value".into()), Value::Str("valueRv".into()), &[]);
-        let mut maintenanceMarginPercentageString: Option<String> = self.safe_string2_opt(position.clone(), Value::Str("maintMarginReq".into()), Value::Str("maintMarginReqRr".into()), &[]);
-        let mut maintenanceMarginString: Option<String> = crate::precise::Precise::stringMul(&notionalString, &maintenanceMarginPercentageString).as_str().map(str::to_owned);
-        let mut initialMarginString: Option<String> = self.safe_string2_opt(position.clone(), Value::Str("assignedPosBalance".into()), Value::Str("assignedPosBalanceRv".into()), &[]);
-        let mut initialMarginPercentageString: Option<String> = crate::precise::Precise::stringDiv(&initialMarginString, &notionalString).as_str().map(str::to_owned);
-        let mut liquidationPrice: Option<f64> = self.safe_number2(position.clone(), Value::Str("liquidationPrice".into()), Value::Str("liquidationPriceRp".into()), &[]).as_f64();
-        let mut markPriceString: Option<String> = self.safe_string2_opt(position.clone(), Value::Str("markPrice".into()), Value::Str("markPriceRp".into()), &[]);
-        let mut contracts: Option<String> = self.safe_string_n_opt(position.clone(), Value::from(vec![Value::Str("size".into()), Value::Str("sizeRq".into()), Value::Str("closedSizeRq".into())]), &[]);
-        let mut contractSize: Option<f64> = self.safe_number_k(&marketResolved, "contractSize", &[]).as_f64();
-        let mut contractSizeString: Option<String> = self.number_to_string(Value::from(contractSize));
-        let mut leverage: Option<f64> = self.parse_number(crate::precise::Precise::stringAbs(&(self.safe_string2(position.clone(), Value::Str("leverage".into()), Value::Str("leverageRr".into()), &[]))), &[]).as_f64();
-        let mut entryPriceString: Option<String> = self.safe_string_n_opt(position.clone(), Value::from(vec![Value::Str("avgEntryPrice".into()), Value::Str("avgEntryPriceRp".into()), Value::Str("openPrice".into())]), &[]);
-        let mut rawSide: Option<String> = self.safe_string_k_opt(position.clone(), "side", &[]);
+        let mut marketId: Option<String> = self.safe_string_k_opt(position, "symbol", &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved), "symbol", &[]);
+        let mut collateral: Option<String> = self.safe_string2_opt(position, Value::from("positionMargin"), Value::from("positionMarginRv"), &[]);
+        let mut notionalString: Option<String> = self.safe_string2_opt(position, Value::from("value"), Value::from("valueRv"), &[]);
+        let mut maintenanceMarginPercentageString: Option<String> = self.safe_string2_opt(position, Value::from("maintMarginReq"), Value::from("maintMarginReqRr"), &[]);
+        let mut maintenanceMarginString: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(notionalString), &(maintenanceMarginPercentageString)) { Some(__s.into_owned()) } else { None });
+        let mut initialMarginString: Option<String> = self.safe_string2_opt(position, Value::from("assignedPosBalance"), Value::from("assignedPosBalanceRv"), &[]);
+        let mut initialMarginPercentageString: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(initialMarginString), &(notionalString)) { Some(__s.into_owned()) } else { None });
+        let liquidationPrice: Option<f64> = self.safe_number2(position, Value::from("liquidationPrice"), Value::from("liquidationPriceRp"), &[]).as_f64();
+        let mut markPriceString: Option<String> = self.safe_string2_opt(position, Value::from("markPrice"), Value::from("markPriceRp"), &[]);
+        let mut contracts: Option<String> = self.safe_string_n_opt(position, ["size", "sizeRq", "closedSizeRq"], &[]);
+        let contractSize: Option<f64> = self.safe_number_k(&(marketResolved), "contractSize", &[]).as_f64();
+        let mut contractSizeString: Option<String> = self.number_to_string(&(contractSize));
+        let leverage: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringAbs(&((self.safe_string2_opt(position, Value::from("leverage"), Value::from("leverageRr"), &[])))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+        let mut entryPriceString: Option<String> = self.safe_string_n_opt(position, ["avgEntryPrice", "avgEntryPriceRp", "openPrice"], &[]);
+        let mut rawSide: Option<String> = self.safe_string_k_opt(position, "side", &[]);
         let mut side: Option<String> = None;
-        if (rawSide.is_some()) {
-            let mut isLong: bool = (rawSide.as_deref() == Some("Buy")) || (rawSide.as_deref() == Some("1"));
-            side = (if isLong { Some("long".to_string()) } else { Some("short".to_string()) });
+        if (rawSide).is_some() {
+            let isLong: bool = ((((((rawSide).as_deref()) == Some("Buy"))) || ((((rawSide).as_deref()) == Some("1")))));
+            side = Some(((if isLong { "long" } else { "short" })).to_string());
         }
         // Inverse long contract: unRealizedPnl = (posSize * contractSize) / avgEntryPrice - (posSize * contractSize) / markPrice
         // Inverse short contract: unRealizedPnl =  (posSize *contractSize) / markPrice - (posSize * contractSize) / avgEntryPrice
         // Linear long contract:  unRealizedPnl = (posSize * contractSize) * markPrice - (posSize * contractSize) * avgEntryPrice
         // Linear short contract:  unRealizedPnl = (posSize * contractSize) * avgEntryPrice - (posSize * contractSize) * markPrice
         let mut priceDiff: Option<String> = None;
-        if ((marketResolved).linear == Some(true)) {
-            if (side.as_deref() == Some("long")) {
-                priceDiff = crate::precise::Precise::stringSub(&markPriceString, &entryPriceString).as_str().map(str::to_owned);
-            }  else {
-                priceDiff = crate::precise::Precise::stringSub(&entryPriceString, &markPriceString).as_str().map(str::to_owned);
+        if (((marketResolved).linear) == Some(true)) {
+            if (((side).as_deref()) == Some("long")) {
+                priceDiff = (if let Value::Str(__s) = Precise::stringSub(&(markPriceString), &(entryPriceString)) { Some(__s.into_owned()) } else { None });
+            } else {
+                priceDiff = (if let Value::Str(__s) = Precise::stringSub(&(entryPriceString), &(markPriceString)) { Some(__s.into_owned()) } else { None });
             }
-        }  else {
+        } else {
             // inverse
-            if (side.as_deref() == Some("long")) {
-                priceDiff = crate::precise::Precise::stringSub(&crate::precise::Precise::stringDiv(&Value::Str("1".into()), &entryPriceString), &crate::precise::Precise::stringDiv(&Value::Str("1".into()), &markPriceString)).as_str().map(str::to_owned);
-            }  else {
-                priceDiff = crate::precise::Precise::stringSub(&crate::precise::Precise::stringDiv(&Value::Str("1".into()), &markPriceString), &crate::precise::Precise::stringDiv(&Value::Str("1".into()), &entryPriceString)).as_str().map(str::to_owned);
+            if (((side).as_deref()) == Some("long")) {
+                priceDiff = (if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringDiv("1", &(entryPriceString)) { Some(__s.into_owned()) } else { None })), &((if let Value::Str(__s) = Precise::stringDiv("1", &(markPriceString)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
+            } else {
+                priceDiff = (if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringDiv("1", &(markPriceString)) { Some(__s.into_owned()) } else { None })), &((if let Value::Str(__s) = Precise::stringDiv("1", &(entryPriceString)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
             }
         }
-        let mut unrealizedPnl: Option<String> = crate::precise::Precise::stringMul(&crate::precise::Precise::stringMul(&priceDiff, &contracts), &contractSizeString).as_str().map(str::to_owned);
+        let mut unrealizedPnl: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringMul(&(priceDiff), &(contracts)) { Some(__s.into_owned()) } else { None })), &(contractSizeString)) { Some(__s.into_owned()) } else { None });
         // the unrealizedPnl is only available in a specific endpoint which much higher RL limits
-        let mut apiUnrealizedPnl: Option<String> = self.safe_string_k_opt(position.clone(), "unRealisedPnlRv", &[unrealizedPnl.map(Value::from).unwrap_or(Value::Null)]);
-        let mut marginRatio: Option<String> = crate::precise::Precise::stringDiv(&maintenanceMarginString, &collateral).as_str().map(str::to_owned);
-        let mut isCross: bool = self.safe_bool_k_opt(position.clone(), "crossMargin", &[Value::Bool(false)]).unwrap_or(false);
-        let mut timestamp: Option<i64> = self.safe_integer_k(position.clone(), "openedTimeNs", &[]).as_i64();
-        let mut lastUpdateTimestamp: Option<i64> = self.safe_integer_k(position.clone(), "updatedTimeNs", &[self.safe_integer_product_k(position.clone(), "transactTimeNs", Value::Float(0.000001), &[])]).as_i64();
-        return self.safe_position(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), position.clone());
-        m.insert("id".to_string(), self.safe_string_k(position.clone(), "execSeq", &[]));
-        m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("contracts".to_string(), self.parse_number(contracts.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("contractSize".to_string(), Value::from(contractSize));
-        m.insert("realizedPnl".to_string(), self.safe_number2(position.clone(), Value::Str("curTermRealisedPnlRv".into()), Value::Str("realizedPnlRv".into()), &[]));
-        m.insert("unrealizedPnl".to_string(), self.parse_number(apiUnrealizedPnl.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("leverage".to_string(), Value::from(leverage));
-        m.insert("liquidationPrice".to_string(), Value::from(liquidationPrice));
-        m.insert("collateral".to_string(), self.parse_number(collateral.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("notional".to_string(), self.parse_number(notionalString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("markPrice".to_string(), self.parse_number(markPriceString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("lastPrice".to_string(), Value::Null);
-        m.insert("entryPrice".to_string(), self.parse_number(entryPriceString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("exitPrice".to_string(), self.safe_number_k(position.clone(), "closePrice", &[]));
-        m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp));
-        m.insert("initialMargin".to_string(), self.parse_number(initialMarginString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("initialMarginPercentage".to_string(), self.parse_number(initialMarginPercentageString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("maintenanceMargin".to_string(), self.parse_number(maintenanceMarginString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("maintenanceMarginPercentage".to_string(), self.parse_number(maintenanceMarginPercentageString.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("marginRatio".to_string(), self.parse_number(marginRatio.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("marginMode".to_string(), (if isCross { Value::Str("cross".into()) } else { Value::Str("isolated".into()) }));
-        m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
-        m.insert("hedged".to_string(), Value::Bool(self.safe_string_k(position, "posMode", &[]).as_str() == Some("Hedged")));
-        m.insert("percentage".to_string(), Value::Null);
-        m.insert("stopLossPrice".to_string(), Value::Null);
-        m.insert("takeProfitPrice".to_string(), Value::Null);
-    m
-}));
+        let mut apiUnrealizedPnl: Option<String> = { self.safe_string_k_opt(position, "unRealisedPnlRv", &[&(unrealizedPnl)]) };
+        let mut marginRatio: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(maintenanceMarginString), &(collateral)) { Some(__s.into_owned()) } else { None });
+        let isCross: bool = self.safe_bool_k_opt(position, "crossMargin", &[]).unwrap_or(false);
+        let mut marginMode: String = ((if isCross { "cross" } else { "isolated" })).to_string();
+        let timestamp: Option<i64> = self.safe_integer_k(position, "openedTimeNs", &[]).as_i64();
+        let lastUpdateTimestamp: Option<i64> = self.safe_integer_k(position, "updatedTimeNs", &[]).as_i64().or(self.safe_integer_product_k(position, "transactTimeNs", Value::from(0.000001f64), &[]).as_i64());
+        return Some(self.safe_position({ let mut __m = IndexMap::with_capacity(29); __m.insert("info".to_string(), Value::from(position)); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(position, "execSeq", &[]))); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("contracts".to_string(), Value::from(self.parse_number(&(contracts), &[]).as_f64())); __m.insert("contractSize".to_string(), Value::from(contractSize)); __m.insert("realizedPnl".to_string(), Value::from(self.safe_number2(position, Value::from("curTermRealisedPnlRv"), Value::from("realizedPnlRv"), &[]).as_f64())); __m.insert("unrealizedPnl".to_string(), Value::from(self.parse_number(&(apiUnrealizedPnl), &[]).as_f64())); __m.insert("leverage".to_string(), Value::from(leverage)); __m.insert("liquidationPrice".to_string(), Value::from(liquidationPrice)); __m.insert("collateral".to_string(), Value::from(self.parse_number(&(collateral), &[]).as_f64())); __m.insert("notional".to_string(), Value::from(self.parse_number(&(notionalString), &[]).as_f64())); __m.insert("markPrice".to_string(), Value::from(self.parse_number(&(markPriceString), &[]).as_f64())); __m.insert("lastPrice".to_string(), Value::Null); __m.insert("entryPrice".to_string(), Value::from(self.parse_number(&(entryPriceString), &[]).as_f64())); __m.insert("exitPrice".to_string(), Value::from(self.safe_number_k(position, "closePrice", &[]).as_f64())); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("initialMargin".to_string(), Value::from(self.parse_number(&(initialMarginString), &[]).as_f64())); __m.insert("initialMarginPercentage".to_string(), Value::from(self.parse_number(&(initialMarginPercentageString), &[]).as_f64())); __m.insert("maintenanceMargin".to_string(), Value::from(self.parse_number(&(maintenanceMarginString), &[]).as_f64())); __m.insert("maintenanceMarginPercentage".to_string(), Value::from(self.parse_number(&(maintenanceMarginPercentageString), &[]).as_f64())); __m.insert("marginRatio".to_string(), Value::from(self.parse_number(&(marginRatio), &[]).as_f64())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("marginMode".to_string(), Value::from(marginMode)); __m.insert("side".to_string(), Value::from(side)); __m.insert("hedged".to_string(), Value::from((((self.safe_string_k_opt(position, "posMode", &[])).as_deref()) == Some("Hedged")))); __m.insert("percentage".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("takeProfitPrice".to_string(), Value::Null); Arc::new(__m) }));
+    }
 
-    Value::Null
-}
-    fn parse_funding_rate(&self, contract: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut contract: Value = contract.into();
+    pub fn parse_position(&self, position: &Dict, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_position(self, Some(position), market)).unwrap_or_default()
+    }
+
+    pub async fn fetch_funding_history(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<FundingHistory>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingHistory() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            if (limit).is_some() {
+                if matches!((limit, Some(200i64)), (Some(__a), Some(__b)) if __a > __b) {
+                    panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingHistory() limit argument cannot exceed 200")));
+                }
+                { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
+            }
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let isStableSettled: bool = (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC"))));
+            if isStableSettled {
+                let mut gResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_api_data_g_futures_funding_fees".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_funding_history_response(&(gResponse), Some(&(market))));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_api_data_futures_funding_fees".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "rows": [
+            //                 {
+            //                     "symbol": "BTCUSD",
+            //                     "currency": "BTC",
+            //                     "execQty": 18, // "execQty" regular, but "execQtyRq" in hedge
+            //                     "side": "Buy",
+            //                     "execPriceEp": 360086455, // "execPriceEp" regular, but "execPriceRp" in hedge
+            //                     "execValueEv": 49987, // "execValueEv" regular, but "execValueRv" in hedge
+            //                     "fundingRateEr": 10000, // "fundingRateEr" regular, but "fundingRateRr" in hedge
+            //                     "feeRateEr": 10000, // "feeRateEr" regular, but "feeRateRr" in hedge
+            //                     "execFeeEv": 5, // "execFeeEv" regular, but "execFeeRv" in hedge
+            //                     "createTime": 1651881600000
+            //                 }
+            //             ]
+            //         }
+            //     }
+            //
+            return Value::Arr(self.parse_funding_history_response(&(response), Some(&(market))));
+        }).await?))
+    }
+
+    pub fn parse_funding_history_response(&self, response: &Dict, market: Option<&Market>) -> List {
+        let mut data: Dict = self.safe_dict_k_t(response, "data");
+        let mut rows: List = self.safe_list_k_t(&(data), "rows");
+        let mut result: List = List::default();
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((rows).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let entry: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (rows).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
+                let timestamp: Option<i64> = self.safe_integer_k(entry, "createTime", &[]).as_i64();
+                let mut execFee: Option<String> = self.safe_string2_opt(entry, Value::from("execFeeEv"), Value::from("execFeeRv"), &[]);
+                let mut currencyCode: Option<String> = { let __ba0 = self.safe_string_k_opt(entry, "currency", &[]); self.safe_currency_code(__ba0.as_deref(), None::<&Currency>) };
+                Arc::make_mut(&mut result).push(Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("info".to_string(), Value::from(entry)); __m.insert("symbol".to_string(), Value::from(self.safe_string_k_opt(entry, "symbol", &[]))); __m.insert("code".to_string(), Value::from((currencyCode).as_deref())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(self.parse_funding_fee_to_precision((execFee).as_deref(), market, (currencyCode).as_deref()))); Arc::new(__m) }));
+            }
+        }
+        return result;
+    }
+
+    pub fn parse_funding_fee_to_precision(&self, value: Option<&str>, market: Option<&Market>, currencyCode: Option<&str>) -> Option<String> {
+        if (((((value).is_none()) || ((currencyCode).is_none()))) || ((market).is_none())) {
+            return (if let Some(__s) = value { Some(__s.to_string()) } else { None });
+        }
+        // it was confirmed by phemex support, that USDT contracts use direct amounts in funding fees, while USD & INVERSE needs 'valueScale'
+        let mut marketSettle: Option<String> = self.safe_string_k_opt(market, "settle", &[]);
+        let isStableSettled: bool = (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC"))));
+        if isStableSettled {
+            return (if let Some(__s) = value { Some(__s.to_string()) } else { None });
+        }
+        let mut currency: Currency = self.safe_currency(currencyCode, &[]);
+        let mut scale: Option<String> = self.safe_string_k_opt(&(KeyRead::key_read(&(&(currency)), "info")), "valueScale", &[]);
+        let mut tickPrecision: Option<String> = (self.parse_precision(&[Value::from(scale)])).as_text().map(Cow::into_owned);
+        return (if let Value::Str(__s) = Precise::stringMul(&(if let Some(__s) = value { Some(__s.to_string()) } else { None }), &(tickPrecision)) { Some(__s.into_owned()) } else { None });
+    }
+
+    pub async fn fetch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<FundingRate> {
+        let mut symbol: String = symbol.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            if !((market).swap) {
+                panic!("{}", bad_symbol(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingRate() supports swap contracts only")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            if !((((market).linear) == Some(true))) {
+                let mut v1Response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v1_get_md_ticker24hr".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut v1Result: Dict = self.safe_dict_k_t(&(v1Response), "result");
+                return Value::Dict((Self::__slot_parse_funding_rate(self, Some(&(v1Result)), Some(&(market)))).unwrap_or_default());
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v2_get_md_v2_ticker24hr".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "error": null,
+            //         "id": 0,
+            //         "result": {
+            //             "askEp": 2332500,
+            //             "bidEp": 2331000,
+            //             "fundingRateEr": 10000,
+            //             "highEp": 2380000,
+            //             "indexEp": 2329057,
+            //             "lastEp": 2331500,
+            //             "lowEp": 2274000,
+            //             "markEp": 2329232,
+            //             "openEp": 2337500,
+            //             "openInterest": 1298050,
+            //             "predFundingRateEr": 19921,
+            //             "symbol": "ETHUSD",
+            //             "timestamp": 1592474241582701416,
+            //             "turnoverEv": 47228362330,
+            //             "volume": 4053863
+            //         }
+            //     }
+            //
+            let mut result: Dict = self.safe_dict_k_t(&(response), "result");
+            return Value::Dict((Self::__slot_parse_funding_rate(self, Some(&(result)), Some(&(market)))).unwrap_or_default());
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_funding_rate(&self, contract: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         //
         //     {
         //         "askEp": 2332500,
@@ -703,40 +3608,495 @@ impl crate::exchange::DerivedExchange for Phemex {
         //         "volumeRq":"7406.95"
         //     }
         //
-        let mut marketId: Option<String> = self.safe_string_k_opt(contract.clone(), "symbol", &[]);
-        let mut symbol: Option<String> = self.safe_symbol(marketId.map(Value::from).unwrap_or(Value::Null), market, &[]).as_str().map(str::to_owned);
-        let mut timestamp: Option<i64> = self.safe_integer_product_k(contract.clone(), "timestamp", Value::Float(0.000001), &[]).as_i64();
-        let mut markEp: Value = self.from_ep((self.safe_string_k(contract.clone(), "markEp", &[])).as_str(), &[crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null);
-        let mut indexEp: Value = self.from_ep((self.safe_string_k(contract.clone(), "indexEp", &[])).as_str(), &[crate::Value::from(market)]).map(Value::from).unwrap_or(Value::Null);
-        let mut fundingRateEr: Value = self.from_er(self.safe_string_k(contract.clone(), "fundingRateEr", &[]), market).map(Value::from).unwrap_or(Value::Null);
-        let mut nextFundingRateEr: Value = self.from_er(self.safe_string_k(contract.clone(), "predFundingRateEr", &[]), market).map(Value::from).unwrap_or(Value::Null);
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), contract.clone());
-        m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("markPrice".to_string(), self.safe_number_k(contract.clone(), "markPriceRp", &[self.parse_number(markEp, &[])]));
-        m.insert("indexPrice".to_string(), self.safe_number_k(contract.clone(), "indexPriceRp", &[self.parse_number(indexEp, &[])]));
-        m.insert("interestRate".to_string(), Value::Null);
-        m.insert("estimatedSettlePrice".to_string(), Value::Null);
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("fundingRate".to_string(), self.safe_number_k(contract.clone(), "fundingRateRr", &[self.parse_number(fundingRateEr, &[])]));
-        m.insert("fundingTimestamp".to_string(), Value::Null);
-        m.insert("fundingDatetime".to_string(), Value::Null);
-        m.insert("nextFundingRate".to_string(), self.safe_number_k(contract, "predFundingRateRr", &[self.parse_number(nextFundingRateEr, &[])]));
-        m.insert("nextFundingTimestamp".to_string(), Value::Null);
-        m.insert("nextFundingDatetime".to_string(), Value::Null);
-        m.insert("previousFundingRate".to_string(), Value::Null);
-        m.insert("previousFundingTimestamp".to_string(), Value::Null);
-        m.insert("previousFundingDatetime".to_string(), Value::Null);
-        m.insert("interval".to_string(), Value::Null);
-    m
-});
+        let mut marketId: Option<String> = self.safe_string_k_opt(contract, "symbol", &[]);
+        let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned);
+        let timestamp: Option<i64> = self.safe_integer_product_k(contract, "timestamp", Value::from(0.000001f64), &[]).as_i64();
+        let mut markEp: Option<String> = { let __ca0 = self.safe_string_k_opt(contract, "markEp", &[]); self.from_ep(__ca0.as_deref(), market) };
+        let mut indexEp: Option<String> = { let __ca0 = self.safe_string_k_opt(contract, "indexEp", &[]); self.from_ep(__ca0.as_deref(), market) };
+        let mut fundingRateEr: Option<String> = { let __ca0 = self.safe_string_k_opt(contract, "fundingRateEr", &[]); self.from_er(__ca0.as_deref(), market) };
+        let mut nextFundingRateEr: Option<String> = { let __ca0 = self.safe_string_k_opt(contract, "predFundingRateEr", &[]); self.from_er(__ca0.as_deref(), market) };
+        return Some({ let mut __m = IndexMap::with_capacity(18); __m.insert("info".to_string(), Value::from(contract)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("markPrice".to_string(), Value::from(self.safe_number_k(contract, "markPriceRp", &[]).as_f64().or(self.parse_number(&(markEp), &[]).as_f64()))); __m.insert("indexPrice".to_string(), Value::from(self.safe_number_k(contract, "indexPriceRp", &[]).as_f64().or(self.parse_number(&(indexEp), &[]).as_f64()))); __m.insert("interestRate".to_string(), Value::Null); __m.insert("estimatedSettlePrice".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k(contract, "fundingRateRr", &[]).as_f64().or(self.parse_number(&(fundingRateEr), &[]).as_f64()))); __m.insert("fundingTimestamp".to_string(), Value::Null); __m.insert("fundingDatetime".to_string(), Value::Null); __m.insert("nextFundingRate".to_string(), Value::from(self.safe_number_k(contract, "predFundingRateRr", &[]).as_f64().or(self.parse_number(&(nextFundingRateEr), &[]).as_f64()))); __m.insert("nextFundingTimestamp".to_string(), Value::Null); __m.insert("nextFundingDatetime".to_string(), Value::Null); __m.insert("previousFundingRate".to_string(), Value::Null); __m.insert("previousFundingTimestamp".to_string(), Value::Null); __m.insert("previousFundingDatetime".to_string(), Value::Null); __m.insert("interval".to_string(), Value::Null); Arc::new(__m) });
+    }
 
-    Value::Null
-}
-    fn parse_transfer(&self, transfer: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Value {
-        let mut transfer: Value = transfer.into();
+    pub fn parse_funding_rate(&self, contract: Option<&Dict>, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_funding_rate(self, contract, market)).unwrap_or_default()
+    }
+
+    pub async fn set_margin(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> Result<MarginModification> {
+        let mut symbol: String = symbol.to_string();
+        let mut amount: f64 = amount;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("posBalanceEv".to_string(), { let __ca0: Value = Value::from(amount); self.to_ev(&(__ca0), Some(&(market))) }); __m };
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_post_positions_assign".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "",
+            //         "data": "OK"
+            //     }
+            //
+            return Value::Dict(self.extend_t((Self::__slot_parse_margin_modification(self, Some(&(response)), Some(&(market)))).unwrap_or_default(), &[&({ let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(amount)); Arc::new(__m) })]));
+        }).await?))
+    }
+
+    pub fn parse_margin_status(&self, status: Option<&str>) -> Option<String> {
+        let mut statuses: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("0".to_string(), Value::from("ok")); __m };
+        return { let __d: Option<&str> = status; self.safe_string_opt(&(statuses), status, &[&__d]) };
+    }
+
+    #[inline]
+    fn __slot_parse_margin_modification(&self, data: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
+        //
+        //     {
+        //         "code": 0,
+        //         "msg": "",
+        //         "data": "OK"
+        //     }
+        //
+        let mut marketResolved: Market = self.safe_market(None::<&str>, market, &[]);
+        let inverse: bool = self.safe_bool_k_opt(&(marketResolved), "inverse", &[]).unwrap_or(false);
+        let mut codeCurrency: String = ((if inverse { "base" } else { "quote" })).to_string();
+        return Some({ let mut __m = IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(data)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol(None::<&str>, Some(&(marketResolved)), &[]).as_text().map(Cow::into_owned))); __m.insert("type".to_string(), Value::from("set")); __m.insert("marginMode".to_string(), Value::from("isolated")); __m.insert("amount".to_string(), Value::Null); __m.insert("total".to_string(), Value::Null); __m.insert("code".to_string(), KeyRead::read(&(&(marketResolved)), &(Value::from(codeCurrency)))); __m.insert("status".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(data, "code", &[]); self.parse_margin_status(__ca0.as_deref()) })); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); Arc::new(__m) });
+    }
+
+    pub fn parse_margin_modification(&self, data: &Dict, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_margin_modification(self, Some(data), market)).unwrap_or_default()
+    }
+
+    pub async fn set_margin_mode(&mut self, marginMode: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Option<Dict>> {
+        let mut marginMode: String = marginMode.to_string();
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setMarginMode() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            if !((market).swap) {
+                panic!("{}", bad_symbol(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setMarginMode() supports swap contracts only")));
+            }
+            let mut marginModeValue: String = ((marginMode).as_str()).to_lowercase();
+            if (((((marginModeValue).as_str()) != ("isolated"))) && ((((marginModeValue).as_str()) != ("cross")))) {
+                panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setMarginMode() marginMode argument should be isolated or cross")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let isCross: bool = (((marginModeValue).as_str()) == ("cross"));
+            if self.in_array(&((market).settle), &(Arc::new(vec![Value::from("USDT"), Value::from("USDC")]))) {
+                let mut currentLeverage: Option<String> = self.safe_string_k_opt(&(params), "leverage", &[]);
+                if (currentLeverage).is_none() {
+                    panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setMarginMode() requires a \"leverage\" parameter for USDT markets")));
+                }
+                { let __key = ("leverageRr").to_string(); let __item = Value::from((if isCross { (if let Value::Str(__s) = Precise::stringNeg(&((if let Value::Str(__s) = Precise::stringAbs(&(currentLeverage)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None }) } else { (if let Value::Str(__s) = Precise::stringAbs(&(currentLeverage)) { Some(__s.into_owned()) } else { None }) })); request.insert(__key, __item); }
+                return { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_put_g_positions_leverage".into()), &[&__a0]).await };
+            }
+            let mut leverage: Option<i64> = self.safe_integer_k(&(params), "leverage", &[]).as_i64();
+            if (((marginModeValue).as_str()) == ("cross")) {
+                leverage = Some(0i64);
+            }
+            if (leverage).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setMarginMode() requires a leverage parameter")));
+            }
+            { let __key = ("leverage").to_string(); let __item = Value::from(leverage); request.insert(__key, __item); }
+            return { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_put_positions_leverage".into()), &[&__a0]).await };
+        }).await?))
+    }
+
+    pub async fn set_position_mode(&mut self, hedged: bool, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Option<Dict>> {
+        let mut hedged: bool = hedged;
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            { let __ba1 = Value::from((symbol).as_deref()); self.check_required_argument(Value::from("setPositionMode"), &__ba1, Value::from("symbol"), &[]) };
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            if ((((market).settle).as_deref()) != Some("USDT")) {
+                panic!("{}", bad_symbol(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setPositionMode() supports USDT settled markets only")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            if hedged {
+                { let __key = ("targetPosMode").to_string(); let __item = Value::from("Hedged"); request.insert(__key, __item); }
+            } else {
+                { let __key = ("targetPosMode").to_string(); let __item = Value::from("OneWay"); request.insert(__key, __item); }
+            }
+            return { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_put_g_positions_switch_pos_mode_sync".into()), &[&__a0]).await };
+        }).await?))
+    }
+
+    pub async fn fetch_leverage_tiers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<LeverageTiers> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            if (symbols).is_some() {
+                let mut first: Option<String> = self.safe_string_opt(&(symbols), &(0i64), &[]);
+                let mut market: Market = match self.market((first).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+                if ((((market).settle).as_deref()) != Some("USD")) {
+                    panic!("{}", bad_symbol(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchLeverageTiers() supports USD settled markets only")));
+                }
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("public_get_cfg_v2_products".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code":0,
+            //         "msg":"OK",
+            //         "data":{
+            //             "ratioScale":8,
+            //             "currencies":[
+            //                 {"currency":"BTC","valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"name":"Bitcoin"},
+            //                 {"currency":"USD","valueScale":4,"minValueEv":1,"maxValueEv":500000000000000,"name":"USD"},
+            //                 {"currency":"USDT","valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"name":"TetherUS"},
+            //             ],
+            //             "products":[
+            //                 {
+            //                     "symbol":"BTCUSD",
+            //                     "displaySymbol":"BTC / USD",
+            //                     "indexSymbol":".BTC",
+            //                     "markSymbol":".MBTC",
+            //                     "fundingRateSymbol":".BTCFR",
+            //                     "fundingRate8hSymbol":".BTCFR8H",
+            //                     "contractUnderlyingAssets":"USD",
+            //                     "settleCurrency":"BTC",
+            //                     "quoteCurrency":"USD",
+            //                     "contractSize":1.0,
+            //                     "lotSize":1,
+            //                     "tickSize":0.5,
+            //                     "priceScale":4,
+            //                     "ratioScale":8,
+            //                     "pricePrecision":1,
+            //                     "minPriceEp":5000,
+            //                     "maxPriceEp":10000000000,
+            //                     "maxOrderQty":1000000,
+            //                     "type":"Perpetual"
+            //                 },
+            //                 {
+            //                     "symbol":"sBTCUSDT",
+            //                     "displaySymbol":"BTC / USDT",
+            //                     "quoteCurrency":"USDT",
+            //                     "pricePrecision":2,
+            //                     "type":"Spot",
+            //                     "baseCurrency":"BTC",
+            //                     "baseTickSize":"0.000001 BTC",
+            //                     "baseTickSizeEv":100,
+            //                     "quoteTickSize":"0.01 USDT",
+            //                     "quoteTickSizeEv":1000000,
+            //                     "minOrderValue":"10 USDT",
+            //                     "minOrderValueEv":1000000000,
+            //                     "maxBaseOrderSize":"1000 BTC",
+            //                     "maxBaseOrderSizeEv":100000000000,
+            //                     "maxOrderValue":"5,000,000 USDT",
+            //                     "maxOrderValueEv":500000000000000,
+            //                     "defaultTakerFee":"0.001",
+            //                     "defaultTakerFeeEr":100000,
+            //                     "defaultMakerFee":"0.001",
+            //                     "defaultMakerFeeEr":100000,
+            //                     "baseQtyPrecision":6,
+            //                     "quoteQtyPrecision":2
+            //                 },
+            //             ],
+            //             "riskLimits":[
+            //                 {
+            //                     "symbol":"BTCUSD",
+            //                     "steps":"50",
+            //                     "riskLimits":[
+            //                         {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
+            //                         {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
+            //                         {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
+            //                     ]
+            //                 },
+            //             ],
+            //             "leverages":[
+            //                 {"initialMargin":"1.0%","initialMarginEr":1000000,"options":[1,2,3,5,10,25,50,100]},
+            //                 {"initialMargin":"1.5%","initialMarginEr":1500000,"options":[1,2,3,5,10,25,50,66]},
+            //                 {"initialMargin":"2.0%","initialMarginEr":2000000,"options":[1,2,3,5,10,25,33,50]},
+            //             ]
+            //         }
+            //     }
+            //
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut riskLimits: Option<List> = self.safe_list_k_o(&(data), "riskLimits");
+            return Value::Dict(self.parse_leverage_tiers((if let Some(__a) = riskLimits { Value::Arr(__a) } else { Value::Null }), &[(if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }), Value::from("symbol")]));
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_market_leverage_tiers(&self, info: Value, market: Option<&Market>) -> Option<List> {
+        let mut info: Dict = <Dict as EndpointBody>::from_body(info).unwrap_or_default();
+        // /**
+        // * @param {object} info Exchange market response for 1 market
+        // * @param {object} market CCXT market
+        // */
+        //
+        //     {
+        //         "symbol":"BTCUSD",
+        //         "steps":"50",
+        //         "riskLimits":[
+        //             {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
+        //             {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
+        //             {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
+        //         ]
+        //     },
+        //
+        let mut marketId: Option<String> = self.safe_string_k_opt(&(info), "symbol", &[]);
+        let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
+        let mut riskLimits: List = self.safe_list_k_t(&(KeyRead::key_read(&(&(marketResolved)), "info")), "riskLimits");
+        let mut tiers: List = List::default();
+        let mut minNotional: Option<i64> = Some(0i64);
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((riskLimits).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut tier: Dict = self.safe_dict_or(&(riskLimits), &(i), Value::Null);
+                let maxNotional: Option<i64> = self.safe_integer_k(&(tier), "limit", &[]).as_i64();
+                let minNotionalResponse: Option<i64> = minNotional;
+                Arc::make_mut(&mut tiers).push(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("tier".to_string(), Value::from(((i) + (1i64)))); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), Some(&(marketResolved)), &[]).as_text().map(Cow::into_owned))); __m.insert("currency".to_string(), Value::from(((marketResolved).settle).as_deref())); __m.insert("minNotional".to_string(), Value::from(minNotionalResponse)); __m.insert("maxNotional".to_string(), Value::from(maxNotional)); __m.insert("maintenanceMarginRate".to_string(), Value::from(self.safe_number_k(&(tier), "maintenanceMargin", &[]).as_f64())); __m.insert("maxLeverage".to_string(), Value::Null); __m.insert("info".to_string(), Value::Dict(tier)); Arc::new(__m) }));
+                minNotional = maxNotional;
+            }
+        }
+        return Some(tiers);
+    }
+
+    pub fn parse_market_leverage_tiers(&self, info: &Dict, market: Option<&Market>) -> List {
+        (Self::__slot_parse_market_leverage_tiers(self, Value::from(info), market)).unwrap_or_default()
+    }
+
+    #[inline]
+    fn __slot_sign(&mut self, path: &str, optional_args: &[Value]) -> Option<Dict> {
+        let api: &List = arg_list_borrow(optional_args, 0);
+        let method: &str = arg_ref(optional_args, 1).as_str().unwrap_or("GET");
+        let mut params = arg_val(optional_args, 2);
+        if matches!(&params, Value::Null) { params = Value::Dict(Dict::default()); }
+        let mut apiName: String = { let __v: &Value = (api).get(0usize).unwrap_or(&NULL); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+        let mut query: Value = self.omit(&(params), self.extract_params(Value::from(path)), &[]);
+        let mut requestPath: String = format!("{}{}", "/", self.implode_params(Value::from(path), &(params)));
+        let mut url: String = (requestPath).clone();
+        let mut queryString: String = ("").to_string();
+        if ((((((((method) == ("GET"))) || (((method) == ("DELETE"))))) || (((method) == ("PUT"))))) || ((((url).as_str()) == ("/positions/assign")))) {
+            if (((({ let __t: &Value = &(query); let mut __ks: Vec<Value> = Vec::new(); if let Value::Dict(__d) = __t { __ks.reserve(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } } else if let Value::Arr(__a) = __t { __ks.reserve(__a.len()); for __i in 0..__a.len() { __ks.push(Value::from(__i.to_string())); } } Arc::new(__ks) }).len() as i64)) > (0i64)) {
+                queryString = self.urlencode_with_array_repeat(&(query));
+                url.push_str((format!("{}{}", "?", queryString)).as_str());
+            }
+        }
+        let mut requestBody: Option<String> = None;
+        let mut privateHeaders: Dict = Dict::default();
+        if (((apiName).as_str()) == ("private")) {
+            let _ = self.check_required_credentials(&[]);
+            let timestamp: i64 = self.seconds();
+            let xPhemexRequestExpiry: i64 = self.safe_integer_k(&(self.options), "x-phemex-request-expiry", &[]).as_i64().unwrap_or(60i64);
+            let expiry: i64 = ((timestamp) + (xPhemexRequestExpiry));
+            let mut expiryString: String = (expiry).to_string();
+            { let __key = ("x-phemex-access-token").to_string(); let __item = Value::from((self.apiKey).as_deref()); Arc::make_mut(&mut privateHeaders).insert(__key, __item); }
+            { let __key = ("x-phemex-request-expiry").to_string(); let __item = Value::from((expiryString).as_str()); Arc::make_mut(&mut privateHeaders).insert(__key, __item); }
+            let mut payload: String = ("").to_string();
+            if ((method) == ("POST")) {
+                payload = { let __v = &(self.json(&(params))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                let isOrderPlacement: bool = (((((((path) == ("g-orders")))) || ((((path) == ("spot/orders")))))) || ((((path) == ("orders")))));
+                if isOrderPlacement {
+                    if (self.safe_string_k_opt(&(params), "clOrdID", &[])).is_none() {
+                        let mut id: String = { let __d: &str = "CCXT123456"; self.safe_string_k_opt(&(self.options), "brokerId", &[&__d]).unwrap_or_default() };
+                        payload = { let __v = &(self.json(self.extend_t(params, &[&({ let mut __m = IndexMap::new(); __m.insert("clOrdID".to_string(), Value::from(format!("{}{}", id, self.uuid16(&[])))); Arc::new(__m) })]))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                    }
+                }
+                requestBody = Some((payload).clone());
+                { let __key = ("Content-Type").to_string(); let __item = Value::from("application/json"); Arc::make_mut(&mut privateHeaders).insert(__key, __item); }
+            }
+            let mut auth: String = format!("{}{}{}{}", requestPath, queryString, expiryString, payload);
+            { let __key = ("x-phemex-request-signature").to_string(); let __item = Value::from(self.hmac(self.encode(&(auth)), self.encode(&(self.secret)), "sha256", &[])); Arc::make_mut(&mut privateHeaders).insert(__key, __item); }
+        }
+        let mut baseApiUrl: Option<String> = self.safe_string_opt(self.urls.get("api").unwrap_or(&NULL), &(apiName), &[]);
+        if (baseApiUrl).is_none() {
+            panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " sign() has no API URL for this endpoint")));
+        }
+        url = format!("{}{}", { let __v = &(self.implode_hostname(Value::from(baseApiUrl))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, url);
+        let isPrivatePost: bool = ((((((apiName).as_str()) == ("private")))) && ((((method) == ("POST")))));
+        let mut bodyResolved: Option<String> = None;
+        if isPrivatePost {
+            bodyResolved = requestBody;
+        }
+        let mut requestHeaders: Option<Dict> = (if (((apiName).as_str()) == ("private")) { Some(privateHeaders) } else { None });
+        return Some({ let mut __m = IndexMap::with_capacity(4); __m.insert("url".to_string(), Value::from(url)); __m.insert("method".to_string(), Value::from(method)); __m.insert("body".to_string(), Value::from(bodyResolved)); __m.insert("headers".to_string(), (if let Some(__d) = requestHeaders { Value::Dict(__d) } else { Value::Null })); Arc::new(__m) });
+    }
+
+    pub fn sign(&mut self, path: &str, api: &List, method: &str, params: Value) -> Dict {
+        (Self::__slot_sign(self, path, &[Value::from(api), Value::from(method), params])).unwrap_or_default()
+    }
+
+    pub async fn set_leverage(&mut self, leverage: i64, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Option<Dict>> {
+        let mut leverage: i64 = leverage;
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            // WARNING: THIS WILL INCREASE LIQUIDATION PRICE FOR OPEN ISOLATED LONG POSITIONS
+            // AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setLeverage() requires a symbol argument")));
+            }
+            if ((((leverage) < (-(100i64)))) || (((leverage) > (100i64)))) {
+                panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setLeverage() leverage should be between -100 and 100")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let isHedged: bool = self.safe_bool_k_opt(&(params), "hedged", &[]).unwrap_or(false);
+            let longLeverageRr: Option<i64> = self.safe_integer_k(&(params), "longLeverageRr", &[]).as_i64();
+            let shortLeverageRr: Option<i64> = self.safe_integer_k(&(params), "shortLeverageRr", &[]).as_i64();
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            if (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC")))) {
+                if ((((!(isHedged)) && ((longLeverageRr).is_none()))) && ((shortLeverageRr).is_none())) {
+                    { let __key = ("leverageRr").to_string(); let __item = Value::from(leverage); request.insert(__key, __item); }
+                } else {
+                    let longVar: Option<i64> = (if (longLeverageRr).is_some() { longLeverageRr } else { Some(leverage) });
+                    let shortVar: Option<i64> = (if (shortLeverageRr).is_some() { shortLeverageRr } else { Some(leverage) });
+                    { let __key = ("longLeverageRr").to_string(); let __item = Value::from(longVar); request.insert(__key, __item); }
+                    { let __key = ("shortLeverageRr").to_string(); let __item = Value::from(shortVar); request.insert(__key, __item); }
+                }
+                return { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_put_g_positions_leverage".into()), &[&__a0]).await };
+            }
+            { let __key = ("leverage").to_string(); let __item = Value::from(leverage); request.insert(__key, __item); }
+            return { let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_put_positions_leverage".into()), &[&__a0]).await };
+        }).await?))
+    }
+
+    pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<Params> + Send) -> Result<Transfer> {
+        let mut code: String = code.to_string();
+        let mut amount: f64 = amount;
+        let mut fromAccount: String = fromAccount.to_string();
+        let mut toAccount: String = toAccount.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut currency: Currency = self.currency(Some((code).as_str()));
+            let mut accountsByType: Dict = (if let Value::Dict(__d) = self.options.get("accountsByType").unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+            let mut fromId: String = { self.safe_string_opt(&(accountsByType), &(fromAccount), &[&(fromAccount)]).unwrap_or_default() };
+            let mut toId: String = { self.safe_string_opt(&(accountsByType), &(toAccount), &[&(toAccount)]).unwrap_or_default() };
+            let scaledAmmount: Option<f64> = { let __ca0: Value = Value::from(amount); self.to_en(&(__ca0), self.safe_integer_k(&(currency), "valueScale", &[]).as_i64()) };
+            let mut direction: Option<i64> = None;
+            let mut transfer: Option<Dict> = None;
+            if (((((fromId).as_str()) == ("spot"))) && ((((toId).as_str()) == ("future")))) {
+                direction = Some(2i64);
+            } else if (((((fromId).as_str()) == ("future"))) && ((((toId).as_str()) == ("spot")))) {
+                direction = Some(1i64);
+            }
+            if (direction).is_some() {
+                let mut request: Dict = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m.insert("moveOp".to_string(), Value::from(direction)); __m.insert("amountEv".to_string(), Value::from(scaledAmmount)); Arc::new(__m) };
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(request, &[&(params)])); self.call_method(Value::Str("private_post_assets_transfer".into()), &[&__a0]).await }).unwrap_or_default();
+                //
+                //     {
+                //         "code": "0",
+                //         "msg": "OK",
+                //         "data": {
+                //             "linkKey": "8564eba4-c9ec-49d6-9b8c-2ec5001a0fb9",
+                //             "userId": "4018340",
+                //             "currency": "USD",
+                //             "amountEv": "10",
+                //             "side": "2",
+                //             "status": "10"
+                //         }
+                //     }
+                //
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                transfer = Some((Self::__slot_parse_transfer(self, Some(&(data)), Some(&(currency)))).unwrap_or_default());
+            } else {
+                let mut request: Dict = { let mut __m = IndexMap::with_capacity(5); __m.insert("fromUserId".to_string(), Value::from(fromId)); __m.insert("toUserId".to_string(), Value::from(toId)); __m.insert("amountEv".to_string(), Value::from(scaledAmmount)); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m.insert("bizType".to_string(), Value::from({ let __d: &str = "SPOT"; self.safe_string_k_opt(&(params), "bizType", &[&__d]).unwrap_or_default() })); Arc::new(__m) };
+                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(request, &[&(params)])); self.call_method(Value::Str("private_post_assets_universal_transfer".into()), &[&__a0]).await }).unwrap_or_default();
+                //
+                //     {
+                //         "code": "0",
+                //         "msg": "OK",
+                //         "data": "API-923db826-aaaa-aaaa-aaaa-4d98c3a7c9fd"
+                //     }
+                //
+                transfer = Some((Self::__slot_parse_transfer(self, Some(&(response)), None::<&Currency>)).unwrap_or_default());
+            }
+            let mut transferOptions: Dict = (if let Value::Dict(__d) = self.options.get("transfer").unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
+            let fillResponseFromRequest: bool = self.safe_bool_k_opt(&(transferOptions), "fillResponseFromRequest", &[]).unwrap_or(true);
+            if fillResponseFromRequest {
+                let mut transferOverrides: IndexMap<String, Value> = IndexMap::new();
+                if (self.safe_string_k_opt(&(transfer), "fromAccount", &[])).is_none() {
+                    { let __key = ("fromAccount").to_string(); let __item = Value::from(fromAccount); transferOverrides.insert(__key, __item); }
+                }
+                if (self.safe_string_k_opt(&(transfer), "toAccount", &[])).is_none() {
+                    { let __key = ("toAccount").to_string(); let __item = Value::from(toAccount); transferOverrides.insert(__key, __item); }
+                }
+                if (self.safe_string_k_opt(&(transfer), "amount", &[])).is_none() {
+                    { let __key = ("amount").to_string(); let __item = Value::from(amount); transferOverrides.insert(__key, __item); }
+                }
+                if (self.safe_string_k_opt(&(transfer), "currency", &[])).is_none() {
+                    { let __key = ("currency").to_string(); let __item = Value::from(code); transferOverrides.insert(__key, __item); }
+                }
+                return Value::Dict(self.extend_t(transfer, &[&(transferOverrides)]));
+            }
+            return (if let Some(__d) = transfer { Value::Dict(__d) } else { Value::Null });
+        }).await?))
+    }
+
+    pub async fn fetch_transfers(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Transfer>> {
+        let mut code: Option<String> = code.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            if (code).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTransfers() requires a code argument")));
+            }
+            let mut currency: Currency = self.currency((code).as_deref());
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m };
+            if (since).is_some() {
+                { let __key = ("start").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
+            }
+            if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_assets_transfer".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "rows": [
+            //                 {
+            //                     "linkKey": "87c071a3-8628-4ac2-aca1-6ce0d1fad66c",
+            //                     "userId": 4148428,
+            //                     "currency": "BTC",
+            //                     "amountEv": 67932,
+            //                     "side": 2,
+            //                     "status": 10,
+            //                     "createTime": 1652832467000,
+            //                     "bizType": 10
+            //                 }
+            //             ]
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut transfers: List = self.safe_list_k_t(&(data), "rows");
+            return Value::Arr(self.parse_transfers(Value::Arr(transfers), Some(&(currency)), &[Value::from(since), Value::from(limit)]));
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_transfer(&self, transfer: Option<&Dict>, currency: Option<&Currency>) -> Option<Dict> {
         //
         // transfer
         //
@@ -762,93 +4122,226 @@ impl crate::exchange::DerivedExchange for Phemex {
         //         "bizType": 10
         //     }
         //
-        let mut id: Option<String> = self.safe_string_k_opt(transfer.clone(), "linkKey", &[]);
-        let mut status: Option<String> = self.safe_string_k_opt(transfer.clone(), "status", &[]);
-        let mut amountEv: Option<String> = self.safe_string_k_opt(transfer.clone(), "amountEv", &[]);
-        let mut amountTransfered: Value = self.from_ev(amountEv.as_deref(), &[]).map(Value::from).unwrap_or(Value::Null);
-        let mut currencyId: Option<String> = self.safe_string_k_opt(transfer.clone(), "currency", &[]);
-        let mut code: Option<String> = self.safe_currency_code(currencyId.map(Value::from).unwrap_or(Value::Null), currency);
-        let mut side: Option<i64> = self.safe_integer_k(transfer.clone(), "side", &[]).as_i64();
+        let mut id: Option<String> = self.safe_string_k_opt(transfer, "linkKey", &[]);
+        let mut status: Option<String> = self.safe_string_k_opt(transfer, "status", &[]);
+        let mut amountEv: Option<String> = self.safe_string_k_opt(transfer, "amountEv", &[]);
+        let mut amountTransfered: Option<String> = self.from_ev((amountEv).as_deref(), None);
+        let mut currencyId: Option<String> = self.safe_string_k_opt(transfer, "currency", &[]);
+        let mut code: Option<String> = self.safe_currency_code((currencyId).as_deref(), currency);
+        let side: Option<i64> = self.safe_integer_k(transfer, "side", &[]).as_i64();
         let mut fromId: Option<String> = None;
         let mut toId: Option<String> = None;
-        if (side == Some(1)) {
-            fromId = Some("swap".to_string());
-            toId = Some("spot".to_string());
-        }  else if (side == Some(2)) {
-            fromId = Some("spot".to_string());
-            toId = Some("swap".to_string());
+        if ((side) == Some(1i64)) {
+            fromId = Some(("swap").to_string());
+            toId = Some(("spot").to_string());
+        } else if ((side) == Some(2i64)) {
+            fromId = Some(("spot").to_string());
+            toId = Some(("swap").to_string());
         }
-        let mut timestamp: Option<i64> = self.safe_integer_k(transfer.clone(), "createTime", &[]).as_i64();
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transfer);
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("amount".to_string(), self.parse_number(amountTransfered, &[]));
-        m.insert("fromAccount".to_string(), fromId.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("toAccount".to_string(), toId.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("status".to_string(), self.parse_transfer_status(status.as_deref()).map(Value::from).unwrap_or(Value::Null));
-    m
-});
+        let timestamp: Option<i64> = self.safe_integer_k(transfer, "createTime", &[]).as_i64();
+        return Some({ let mut __m = IndexMap::with_capacity(9); __m.insert("info".to_string(), Value::from(transfer)); __m.insert("id".to_string(), Value::from(id)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("currency".to_string(), Value::from(code)); __m.insert("amount".to_string(), Value::from(self.parse_number(&(amountTransfered), &[]).as_f64())); __m.insert("fromAccount".to_string(), Value::from(fromId)); __m.insert("toAccount".to_string(), Value::from(toId)); __m.insert("status".to_string(), Value::from(self.parse_transfer_status((status).as_deref()))); Arc::new(__m) });
+    }
 
-    Value::Null
-}
-    fn parse_currency(&self, rawCurrency: impl Into<crate::Value>) -> Value {
-        let mut rawCurrency: Value = rawCurrency.into();
-        let mut id: Option<String> = self.safe_string_k_opt(rawCurrency.clone(), "currency", &[]);
-        let mut code: Option<String> = self.safe_currency_code(id.clone().map(Value::from).unwrap_or(Value::Null), None);
-        let mut valueScaleString: Option<String> = self.safe_string_k_opt(rawCurrency.clone(), "valueScale", &[]);
-        let mut valueScale: Value = (match valueScaleString.as_deref() { Some(__parse_s) => __parse_s.trim().parse::<i64>().map(Value::Int).unwrap_or(Value::Null), None => Value::Null });
-        let mut minValueEv: Option<String> = self.safe_string_k_opt(rawCurrency.clone(), "minValueEv", &[]);
-        let mut maxValueEv: Option<String> = self.safe_string_k_opt(rawCurrency.clone(), "maxValueEv", &[]);
-        let mut minAmount: Option<f64> = None;
-        let mut maxAmount: Option<f64> = None;
-        let mut precision: Option<f64> = None;
-        if (valueScaleString.is_some()) {
-            let mut precisionString: Option<String> = self.parse_precision(&[valueScaleString.map(Value::from).unwrap_or(Value::Null)]).as_str().map(str::to_owned);
-            precision = self.parse_number(precisionString.clone().map(Value::from).unwrap_or(Value::Null), &[]).as_f64();
-            minAmount = self.parse_number(crate::precise::Precise::stringMul(&minValueEv, &precisionString), &[]).as_f64();
-            maxAmount = self.parse_number(crate::precise::Precise::stringMul(&maxValueEv, &precisionString), &[]).as_f64();
+    pub fn parse_transfer(&self, transfer: &Dict, currency: Option<&Currency>) -> Dict {
+        (Self::__slot_parse_transfer(self, Some(transfer), currency)).unwrap_or_default()
+    }
+
+    pub fn parse_transfer_status(&self, status: Option<&str>) -> Option<String> {
+        let mut statuses: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("3".to_string(), Value::from("rejected")); __m.insert("6".to_string(), Value::from("canceled")); __m.insert("10".to_string(), Value::from("ok")); __m.insert("11".to_string(), Value::from("failed")); __m };
+        return { let __d: Option<&str> = status; self.safe_string_opt(&(statuses), status, &[&__d]) };
+    }
+
+    pub async fn fetch_funding_rate_history(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<FundingRateHistory>> {
+        let mut symbol: Option<String> = symbol.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (symbol).is_none() {
+                panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingRateHistory() requires a symbol argument")));
+            }
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut marketSettle: Option<String> = self.safe_string_k_opt(&(market), "settle", &[]);
+            let isUsdtSettled: bool = (((((marketSettle).as_deref()) == Some("USDT"))) || ((((marketSettle).as_deref()) == Some("USDC"))));
+            if !((market).swap) {
+                panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingRateHistory() supports swap contracts only")));
+            }
+            let (__d0_1, __d1_2) = self.handle_option_bool_and_params(params, Value::from("fetchFundingRateHistory"), Value::from("paginate"), &[Value::from(false)]);
+            let mut paginate: Option<bool> = __d0_1;
+            let mut paramsPaginate: Dict = __d1_2;
+            if ((paginate) == Some(true)) {
+                return { let __br0 = Value::from(symbol); let __br1 = Value::from(since); let __br2 = Value::from(limit); let __br3 = Value::Dict(paramsPaginate); let __br4 = Value::from(100i64); self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&__br0, &__br1, &__br2, &__br3, &__br4]).await };
+            }
+            let mut customSymbol: Option<String> = None;
+            if isUsdtSettled {
+                customSymbol = Some(format!("{}{}{}", ".", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), "FR8H"));
+            } else {
+                customSymbol = Some(format!("{}{}{}", ".", self.safe_string_k_opt(&(market), "baseId", &[]).unwrap_or_default(), "FR8H"));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(customSymbol)); __m };
+            if (since).is_some() {
+                { let __key = ("start").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
+            }
+            if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
+            }
+            let (__d0_3, __d1_4) = self.handle_until_option(Value::from("end"), Arc::new(request), paramsPaginate, &[]);
+            let mut requestUntil: Dict = __d0_3;
+            let mut paramsUntil: Dict = __d1_4;
+            if isUsdtSettled {
+                let mut v2Response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(requestUntil, &[&(paramsUntil)])); self.call_method(Value::Str("v2_get_api_data_public_data_funding_rate_history".into()), &[&__a0]).await }).unwrap_or_default();
+                return Value::Arr(self.parse_funding_rate_history_response(&(v2Response), (symbol).as_deref(), since, limit));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(requestUntil, &[&(paramsUntil)])); self.call_method(Value::Str("v1_get_api_data_public_data_funding_rate_history".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //    {
+            //        "code":"0",
+            //        "msg":"OK",
+            //        "data":{
+            //           "rows":[
+            //              {
+            //                 "symbol":".BTCUSDTFR8H",
+            //                 "fundingRate":"0.0001",
+            //                 "fundingTime":"1682064000000",
+            //                 "intervalSeconds":"28800"
+            //              }
+            //           ]
+            //        }
+            //    }
+            //
+            return Value::Arr(self.parse_funding_rate_history_response(&(response), (symbol).as_deref(), since, limit));
+        }).await?))
+    }
+
+    pub fn parse_funding_rate_history_response(&self, response: &Dict, symbol: Option<&str>, mut since: Option<i64>, mut limit: Option<i64>) -> List {
+        let mut data: Dict = self.safe_dict_k_t(response, "data");
+        let mut rates: List = self.safe_list_k_t(&(data), "rows");
+        let mut result: List = List::default();
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((rates).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let item: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (rates).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
+                let timestamp: Option<i64> = self.safe_integer_k(item, "fundingTime", &[]).as_i64();
+                Arc::make_mut(&mut result).push(Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("info".to_string(), Value::from(item)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k(item, "fundingRate", &[]).as_f64())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); Arc::new(__m) }));
+            }
         }
-        return self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("info".to_string(), rawCurrency.clone());
-        m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
-        m.insert("name".to_string(), self.safe_string_k(rawCurrency.clone(), "name", &[]));
-        m.insert("active".to_string(), Value::Bool(self.safe_string_k(rawCurrency, "status", &[]).as_str() == Some("Listed")));
-        m.insert("deposit".to_string(), Value::Null);
-        m.insert("withdraw".to_string(), Value::Null);
-        m.insert("fee".to_string(), Value::Null);
-        m.insert("precision".to_string(), Value::from(precision));
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::from(minAmount));
-        m.insert("max".to_string(), Value::from(maxAmount));
-    m
-}));
-        m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("valueScale".to_string(), valueScale);
-        m.insert("networks".to_string(), Value::Null);
-        m.insert("type".to_string(), Value::Str("crypto".into()));
-    m
-}));
+        let mut sorted: List = self.sort_by_t(result, Value::from("timestamp"), &[]);
+        return self.filter_by_symbol_since_limit(sorted, symbol, since, limit, &[]);
+    }
 
-    Value::Null
-}
-    fn parse_open_interest(&self, interest: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut interest: Value = interest.into();
+    pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<Params> + Send) -> Result<Transaction> {
+        let mut code: String = code.to_string();
+        let mut amount: f64 = amount;
+        let mut address: String = address.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let (__d0_1, __d1_2) = self.handle_param_string(params, Value::from("tag"), &[]);
+            let mut tagWithdrawTag: Option<String> = (__d0_1).as_text().map(Cow::into_owned);
+            let mut paramsWithdrawTag: Dict = __d1_2;
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let _ = { let __br0 = Value::from((address).as_str()); let __br1 = Value::from((code).as_str()); let __br2 = Value::from((tagWithdrawTag).as_deref()); self.check_address(&[&__br0, &__br1, &__br2]) };
+            let mut currency: Currency = self.currency(Some((code).as_str()));
+            let (__d0_3, __d1_4) = self.handle_network_code_and_params(paramsWithdrawTag);
+            let mut networkCode: Option<String> = (__d0_3).as_text().map(Cow::into_owned);
+            let mut paramsNetworkCode: Dict = __d1_4;
+            let mut networkId: Option<String> = None;
+            if (networkCode).is_some() {
+                networkId = (self.network_code_to_id((networkCode).as_deref(), Some((code).as_str()))).as_text().map(Cow::into_owned);
+            }
+            let mut stableCoins: List = self.safe_list_k_t(&(self.options), "stableCoins");
+            if (networkId).is_none() {
+                if !(self.in_array(&(code), &(stableCoins))) {
+                    networkId = { self.safe_string_k_opt(&(currency), "id", &[&((currency).id)]) };
+                } else {
+                    panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " withdraw () requires an extra argument params[\"network\"]")));
+                }
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m.insert("address".to_string(), Value::from(address)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("chainName".to_string(), Value::from(((networkId).as_deref().unwrap_or("")).to_uppercase())); __m };
+            if (tagWithdrawTag).is_some() {
+                { let __key = ("addressTag").to_string(); let __item = Value::from(tagWithdrawTag); request.insert(__key, __item); }
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsNetworkCode)])); self.call_method(Value::Str("private_post_phemex_withdraw_wallets_api_create_withdraw".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "id": "10000001",
+            //             "freezeId": null,
+            //             "address": "44exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            //             "amountRv": "100",
+            //             "chainCode": "11",
+            //             "chainName": "TRX",
+            //             "currency": "USDT",
+            //             "currencyCode": 3,
+            //             "email": "abc@gmail.com",
+            //             "expiredTime": "0",
+            //             "feeRv": "1",
+            //             "nickName": null,
+            //             "phone": null,
+            //             "rejectReason": "",
+            //             "submitedAt": "1670000000000",
+            //             "submittedAt": "1670000000000",
+            //             "txHash": null,
+            //             "userId": "10000001",
+            //             "status": "Success"
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            return Value::Dict((Self::__slot_parse_transaction(self, Some(&(data)), Some(&(currency)))).unwrap_or_default());
+        }).await?))
+    }
+
+    pub async fn fetch_open_interest(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<OpenInterest> {
+        let mut symbol: String = symbol.to_string();
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            if !((market).contract) {
+                panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenInterest is only supported for contract markets.")));
+            }
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("v2_get_md_v2_ticker24hr".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //    {
+            //        error: null,
+            //        id: '0',
+            //        result: {
+            //          closeRp: '67550.1',
+            //          fundingRateRr: '0.0001',
+            //          highRp: '68400',
+            //          indexPriceRp: '67567.15389794',
+            //          lowRp: '66096.4',
+            //          markPriceRp: '67550.1',
+            //          openInterestRv: '1848.1144186',
+            //          openRp: '66330',
+            //          predFundingRateRr: '0.0001',
+            //          symbol: 'BTCUSDT',
+            //          timestamp: '1729114315443343001',
+            //          turnoverRv: '228863389.3237532',
+            //          volumeRq: '3388.5600312'
+            //        }
+            //    }
+            //
+            let mut result: Option<Dict> = self.safe_dict_k_o(&(response), "result");
+            return Value::Dict((Self::__slot_parse_open_interest(self, (result).as_ref(), Some(&(market)))).unwrap_or_default());
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_open_interest(&self, interest: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         //
         //    {
         //        closeRp: '67550.1',
@@ -866,183 +4359,434 @@ impl crate::exchange::DerivedExchange for Phemex {
         //        volumeRq: '3388.5600312'
         //    }
         //
-        let mut timestampNs: Option<i64> = self.safe_integer_k(interest.clone(), "timestamp", &[]).as_i64();
+        let timestampNs: Option<i64> = self.safe_integer_k(interest, "timestamp", &[]).as_i64();
         let mut timestamp: Option<i64> = None;
-        if (timestampNs.is_some()) {
-            timestamp = self.parse_to_int(Value::from((if let Some(__l) = timestampNs { Some((__l as f64) / 1000000.0) } else { None })));
+        if (timestampNs).is_some() {
+            timestamp = self.parse_to_int(&(((((timestampNs).unwrap_or(0) as f64)) / (((1000000i64) as f64)))));
         }
-        let mut id: Option<String> = self.safe_string_k_opt(interest.clone(), "symbol", &[]);
-        return self.safe_open_interest(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), interest.clone());
-        m.insert("symbol".to_string(), self.safe_symbol(id.map(Value::from).unwrap_or(Value::Null), market, &[]));
-        m.insert("baseVolume".to_string(), self.safe_string_k(interest.clone(), "volumeRq", &[]));
-        m.insert("quoteVolume".to_string(), Value::Null);
-        m.insert("openInterestAmount".to_string(), self.safe_string_k(interest, "openInterestRv", &[]));
-        m.insert("openInterestValue".to_string(), Value::Null);
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-    m
-}), market);
+        let mut id: Option<String> = self.safe_string_k_opt(interest, "symbol", &[]);
+        return Some(self.safe_open_interest(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("info".to_string(), Value::from(interest)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((id).as_deref(), market, &[]).as_text().map(Cow::into_owned))); __m.insert("baseVolume".to_string(), Value::from(self.safe_string_k_opt(interest, "volumeRq", &[]))); __m.insert("quoteVolume".to_string(), Value::Null); __m.insert("openInterestAmount".to_string(), Value::from(self.safe_string_k_opt(interest, "openInterestRv", &[]))); __m.insert("openInterestValue".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); Arc::new(__m) }), market));
+    }
 
-    Value::Null
-}
-    fn parse_margin_modification(&self, data: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut data: Value = data.into();
+    pub fn parse_open_interest(&self, interest: Option<&Dict>, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_open_interest(self, interest, market)).unwrap_or_default()
+    }
+
+    pub async fn fetch_convert_quote(&mut self, fromCode: &str, toCode: &str, amount: Option<f64>, params: impl Into<Params> + Send) -> Result<Conversion> {
+        let mut fromCode: String = fromCode.to_string();
+        let mut toCode: String = toCode.to_string();
+        let mut amount: Option<f64> = amount;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut fromCurrency: Currency = self.currency(Some((fromCode).as_str()));
+            let mut toCurrency: Currency = self.currency(Some((toCode).as_str()));
+            let valueScale: Option<i64> = self.safe_integer_k(&(fromCurrency), "valueScale", &[]).as_i64();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("fromCurrency".to_string(), Value::from(fromCode)); __m.insert("toCurrency".to_string(), Value::from(toCode)); __m.insert("fromAmountEv".to_string(), Value::from({ let __ca0: Value = Value::from(amount); self.to_en(&(__ca0), valueScale) })); __m };
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_get_assets_quote".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "code": "GIF...AAA",
+            //             "quoteArgs": {
+            //                 "origin": 10,
+            //                 "price": "0.00000939",
+            //                 "proceeds": "0.00000000",
+            //                 "ttlMs": 7000,
+            //                 "expireAt": 1739875826009,
+            //                 "requestAt": 1739875818009,
+            //                 "quoteAt": 1739875816594
+            //             }
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            return Value::Dict(<Dict as EndpointBody>::from_body(Self::__slot_parse_conversion(self, Some(&(data)), Some(&(fromCurrency)), Some(&(toCurrency)))).unwrap_or_default());
+        }).await?))
+    }
+
+    pub async fn create_convert_trade(&mut self, id: &str, fromCode: &str, toCode: &str, amount: Option<f64>, params: impl Into<Params> + Send) -> Result<Conversion> {
+        let mut id: String = id.to_string();
+        let mut fromCode: String = fromCode.to_string();
+        let mut toCode: String = toCode.to_string();
+        let mut amount: Option<f64> = amount;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut fromCurrency: Currency = self.currency(Some((fromCode).as_str()));
+            let mut toCurrency: Currency = self.currency(Some((toCode).as_str()));
+            let valueScale: Option<i64> = self.safe_integer_k(&(fromCurrency), "valueScale", &[]).as_i64();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("code".to_string(), Value::from(id)); __m.insert("fromCurrency".to_string(), Value::from(fromCode)); __m.insert("toCurrency".to_string(), Value::from(toCode)); __m };
+            if (amount).is_some() {
+                { let __key = ("fromAmountEv").to_string(); let __item = Value::from({ let __ca0: Value = Value::from(amount); self.to_en(&(__ca0), valueScale) }); request.insert(__key, __item); }
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("private_post_assets_convert".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "moveOp": 0,
+            //             "fromCurrency": "USDT",
+            //             "toCurrency": "BTC",
+            //             "fromAmountEv": 4000000000,
+            //             "toAmountEv": 41511,
+            //             "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
+            //             "status": 10
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut fromCurrencyId: Option<String> = self.safe_string_k_opt(&(data), "fromCurrency", &[]);
+            let mut fromResult: Currency = self.safe_currency((fromCurrencyId).as_deref(), &[(fromCurrency).raw]);
+            let mut toCurrencyId: Option<String> = self.safe_string_k_opt(&(data), "toCurrency", &[]);
+            let mut to: Currency = self.safe_currency((toCurrencyId).as_deref(), &[(toCurrency).raw]);
+            return Value::Dict(<Dict as EndpointBody>::from_body(Self::__slot_parse_conversion(self, Some(&(data)), Some(&(fromResult)), Some(&(to)))).unwrap_or_default());
+        }).await?))
+    }
+
+    pub async fn fetch_convert_trade_history(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Conversion>> {
+        let mut code: Option<String> = code.map(str::to_owned);
+        let mut since: Option<i64> = since;
+        let mut limit: Option<i64> = limit;
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut request: IndexMap<String, Value> = IndexMap::new();
+            if (code).is_some() {
+                { let __key = ("fromCurrency").to_string(); let __item = Value::from((code).as_deref()); request.insert(__key, __item); }
+            }
+            if (since).is_some() {
+                { let __key = ("startTime").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
+            }
+            if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
+            }
+            let (__d0_1, __d1_2) = self.handle_until_option(Value::from("endTime"), Arc::new(request), params, &[]);
+            let mut requestUntil: Dict = __d0_1;
+            let mut paramsUntil: Dict = __d1_2;
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(requestUntil, &[&(paramsUntil)])); self.call_method(Value::Str("private_get_assets_convert".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "OK",
+            //         "data": {
+            //             "total": 2,
+            //             "rows": [
+            //                 {
+            //                     "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
+            //                     "createTime": 1739882294000,
+            //                     "fromCurrency": "USDT",
+            //                     "toCurrency": "BTC",
+            //                     "fromAmountEv": 4000000000,
+            //                     "toAmountEv": 41511,
+            //                     "status": 10,
+            //                     "conversionRate": 1037,
+            //                     "errorCode": 0
+            //                 },
+            //             ]
+            //         }
+            //     }
+            //
+            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+            let mut rows: List = self.safe_list_k_t(&(data), "rows");
+            return self.parse_conversions(Value::Arr(rows), &[Value::from(code), Value::from("fromCurrency"), Value::from("toCurrency"), Value::from(since), Value::from(limit)]);
+        }).await?))
+    }
+
+    #[inline]
+    fn __slot_parse_conversion(&self, conversion: Option<&Dict>, fromCurrency: Option<&Currency>, toCurrency: Option<&Currency>) -> Value {
+        //
+        // fetchConvertQuote
         //
         //     {
-        //         "code": 0,
-        //         "msg": "",
-        //         "data": "OK"
+        //         "code": "GIF...AAA",
+        //         "quoteArgs": {
+        //             "origin": 10,
+        //             "price": "0.00000939",
+        //             "proceeds": "0.00000000",
+        //             "ttlMs": 7000,
+        //             "expireAt": 1739875826009,
+        //             "requestAt": 1739875818009,
+        //             "quoteAt": 1739875816594
+        //         }
         //     }
         //
-        let mut marketResolved: Value = crate::types::IntoRaw::into_raw(self.safe_market(Value::Null, market, &[]));
-        let mut inverse: bool = self.safe_bool_k_opt(marketResolved.clone(), "inverse", &[Value::Bool(false)]).unwrap_or(false);
-        let mut codeCurrency: String = (if inverse { "base".to_string() } else { "quote".to_string() });
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), data.clone());
-        m.insert("symbol".to_string(), self.safe_symbol(Value::Null, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(marketResolved.clone()).as_ref(), &[]));
-        m.insert("type".to_string(), Value::Str("set".into()));
-        m.insert("marginMode".to_string(), Value::Str("isolated".into()));
-        m.insert("amount".to_string(), Value::Null);
-        m.insert("total".to_string(), Value::Null);
-        m.insert("code".to_string(), (if let Some(__m) = marketResolved.as_map() { __m.get(codeCurrency.as_str()).cloned().unwrap_or(Value::Null) } else { Value::Null }));
-        m.insert("status".to_string(), self.parse_margin_status((self.safe_string_k(data, "code", &[])).as_str()).map(Value::from).unwrap_or(Value::Null));
-        m.insert("timestamp".to_string(), Value::Null);
-        m.insert("datetime".to_string(), Value::Null);
-    m
-});
-
-    Value::Null
-}
-    fn parse_transaction(&self, transaction: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Value {
-        let mut transaction: Value = transaction.into();
-        //
-        // withdraw
+        // createConvertTrade
         //
         //     {
-        //         "id": "10000001",
-        //         "freezeId": null,
-        //         "address": "44exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-        //         "amountRv": "100",
-        //         "chainCode": "11",
-        //         "chainName": "TRX",
-        //         "currency": "USDT",
-        //         "currencyCode": 3,
-        //         "email": "abc@gmail.com",
-        //         "expiredTime": "0",
-        //         "feeRv": "1",
-        //         "nickName": null,
-        //         "phone": null,
-        //         "rejectReason": "",
-        //         "submitedAt": "1670000000000",
-        //         "submittedAt": "1670000000000",
-        //         "txHash": null,
-        //         "userId": "10000001",
-        //         "status": "Success"
-        //
-        // fetchDeposits
-        //
-        //     {
-        //         "id": "29200",
-        //         "currency": "USDT",
-        //         "currencyCode": "3",
-        //         "chainName": "ETH",
-        //         "chainCode": "4",
-        //         "txHash": "0x0bdbdc47807769a03b158d5753f54dfc58b92993d2f5e818db21863e01238e5d",
-        //         "address": "0x5bfbf60e0fa7f63598e6cfd8a7fd3ffac4ccc6ad",
-        //         "amountEv": "3000000000",
-        //         "confirmations": "13",
-        //         "type": "Deposit",
-        //         "status": "Success",
-        //         "createdAt": "1592722565000",
+        //         "moveOp": 0,
+        //         "fromCurrency": "USDT",
+        //         "toCurrency": "BTC",
+        //         "fromAmountEv": 4000000000,
+        //         "toAmountEv": 41511,
+        //         "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
+        //         "status": 10
         //     }
         //
-        // fetchWithdrawals
+        // fetchConvertTradeHistory
         //
         //     {
-        //         "id": "10000001",
-        //         "userId": "10000001",
-        //         "freezeId": "10000002",
-        //         "phone": null,
-        //         "email": "abc@gmail.com",
-        //         "nickName": null,
-        //         "currency": "USDT",
-        //         "currencyCode": "3",
-        //         "status": "Succeed",
-        //         "withdrawStatus": "Succeed",
-        //         "amountEv": "8800000000",
-        //         "feeEv": "1200000000",
-        //         "address": "0x5xxxad",
-        //         "txHash: "0x0xxxx5d",
-        //         "submitedAt": "1702571922000",
-        //         "submittedAt": "1702571922000",
-        //         "expiredTime": "0",
-        //         "rejectReason": null,
-        //         "chainName": "ETH",
-        //         "chainCode": "4",
-        //         "proxyAddress": null
+        //         "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
+        //         "createTime": 1739882294000,
+        //         "fromCurrency": "USDT",
+        //         "toCurrency": "BTC",
+        //         "fromAmountEv": 4000000000,
+        //         "toAmountEv": 41511,
+        //         "status": 10,
+        //         "conversionRate": 1037,
+        //         "errorCode": 0
         //     }
         //
-        let mut id: Option<String> = self.safe_string_k_opt(transaction.clone(), "id", &[]);
-        let mut address: Option<String> = self.safe_string_k_opt(transaction.clone(), "address", &[]);
-        let mut tag: Option<String> = None;
-        let mut txid: Option<String> = self.safe_string_k_opt(transaction.clone(), "txHash", &[]);
-        let mut currencyId: Option<String> = self.safe_string_k_opt(transaction.clone(), "currency", &[]);
-        let mut currencyResolved: crate::types::Currency = self.safe_currency(currencyId.map(Value::from).unwrap_or(Value::Null), currency);
-        let mut code: Option<String> = crate::value::KeyRead::key_read(&&currencyResolved, "code").as_str().map(str::to_owned);
-        let mut networkId: Option<String> = self.safe_string_k_opt(transaction.clone(), "chainName", &[]);
-        let mut timestamp: Option<i64> = self.safe_integer_n(transaction.clone(), Value::from(vec![Value::Str("createdAt".into()), Value::Str("submitedAt".into()), Value::Str("submittedAt".into())]), &[]).as_i64();
-        let mut type_var: Option<String> = self.safe_string_lower_k_opt(transaction.clone(), "type", &[]);
-        let mut feeCost: Option<f64> = self.parse_number(self.from_en((self.safe_string_k(transaction.clone(), "feeEv", &[])).as_str(), (self.safe_integer_k(&currencyResolved, "valueScale", &[])).as_i64()).map(Value::from).unwrap_or(Value::Null), &[]).as_f64();
-        if (feeCost.is_none()) {
-            feeCost = self.safe_number_k(transaction.clone(), "feeRv", &[]).as_f64();
+        let mut quoteArgs: Dict = self.safe_dict_k_t(conversion, "quoteArgs");
+        let requestTime: Option<i64> = self.safe_integer_k(&(quoteArgs), "requestAt", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k(conversion, "createTime", &[]).as_i64().or(requestTime);
+        let mut fromCoin: Option<String> = { let __d = self.safe_string_k_opt(fromCurrency, "code", &[]); self.safe_string_k_opt(conversion, "fromCurrency", &[&__d]) };
+        let mut fromCode: Option<String> = self.safe_currency_code((fromCoin).as_deref(), fromCurrency);
+        let mut toCoin: Option<String> = { let __d = self.safe_string_k_opt(toCurrency, "code", &[]); self.safe_string_k_opt(conversion, "toCurrency", &[&__d]) };
+        let mut toCode: Option<String> = self.safe_currency_code((toCoin).as_deref(), toCurrency);
+        let fromValueScale: Option<i64> = self.safe_integer_k(fromCurrency, "valueScale", &[]).as_i64();
+        let toValueScale: Option<i64> = self.safe_integer_k(toCurrency, "valueScale", &[]).as_i64();
+        let mut fromAmount: Option<String> = { let __ca0 = self.safe_string_k_opt(conversion, "fromAmountEv", &[]); self.from_en(__ca0.as_deref(), fromValueScale) };
+        if (((fromAmount).is_none()) && (true)) {
+            fromAmount = { let __ca0 = self.safe_string_k_opt(&(quoteArgs), "origin", &[]); self.from_en(__ca0.as_deref(), fromValueScale) };
         }
-        let mut fee: Option<crate::value::Dict> = None;
-        if (feeCost.is_some()) {
-            type_var = Some("withdrawal".to_string());
-            fee = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("cost".to_string(), Value::from(feeCost));
-                    m.insert("currency".to_string(), Value::from(code.as_deref()));
-                m
-            }));
+        let mut toAmount: Option<String> = { let __ca0 = self.safe_string_k_opt(conversion, "toAmountEv", &[]); self.from_en(__ca0.as_deref(), toValueScale) };
+        if (((toAmount).is_none()) && (true)) {
+            toAmount = { let __ca0 = self.safe_string_k_opt(&(quoteArgs), "proceeds", &[]); self.from_en(__ca0.as_deref(), toValueScale) };
         }
-        let mut status: Option<String> = self.parse_transaction_status((self.safe_string_k(transaction.clone(), "status", &[])).as_str());
-        let mut amount: Option<f64> = self.parse_number(self.from_en((self.safe_string_k(transaction.clone(), "amountEv", &[])).as_str(), (self.safe_integer_k(&currencyResolved, "valueScale", &[])).as_i64()).map(Value::from).unwrap_or(Value::Null), &[]).as_f64();
-        if (amount.is_none()) {
-            amount = self.safe_number_k(transaction.clone(), "amountRv", &[]).as_f64();
-        }
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), transaction);
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("txid".to_string(), txid.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(&[networkId.map(Value::from).unwrap_or(Value::Null), Value::from(code.as_deref())])));
-        m.insert("address".to_string(), address.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("addressTo".to_string(), address.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("addressFrom".to_string(), Value::Null);
-        m.insert("tag".to_string(), Value::from(tag.as_deref()));
-        m.insert("tagTo".to_string(), Value::from(tag.as_deref()));
-        m.insert("tagFrom".to_string(), Value::Null);
-        m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
-        m.insert("amount".to_string(), Value::from(amount));
-        m.insert("currency".to_string(), Value::from(code.as_deref()));
-        m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
-        m.insert("updated".to_string(), Value::Null);
-        m.insert("comment".to_string(), Value::Null);
-        m.insert("internal".to_string(), Value::Null);
-        m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
-    m
-});
+        return Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("info".to_string(), Value::from(conversion)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(conversion, "code", &[]))); __m.insert("fromCurrency".to_string(), Value::from(fromCode)); __m.insert("fromAmount".to_string(), Value::from(self.parse_number(&(fromAmount), &[]).as_f64())); __m.insert("toCurrency".to_string(), Value::from(toCode)); __m.insert("toAmount".to_string(), Value::from(self.parse_number(&(toAmount), &[]).as_f64())); __m.insert("price".to_string(), Value::from(self.safe_number_k(&(quoteArgs), "price", &[]).as_f64())); __m.insert("fee".to_string(), Value::Null); Arc::new(__m) });
+    }
 
-    Value::Null
-}
-    fn parse_adl_rank(&self, info: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut info: Value = info.into();
+    pub fn parse_conversion(&self, conversion: &Dict, fromCurrency: Option<&Currency>, toCurrency: Option<&Currency>) -> Dict {
+        <Dict as EndpointBody>::from_body(Self::__slot_parse_conversion(self, Some(conversion), fromCurrency, toCurrency)).unwrap_or_default()
+    }
+
+    pub async fn fetch_positions_adl_rank(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Vec<ADL>> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(true); let __br3 = Value::from(true); let __br4 = Value::from(true); self.market_symbols(&[&__br0, &__br1, &__br2, &__br3, &__br4]) };
+            let mut code: Option<String> = Some({ let __d: &str = "USDT"; self.safe_string2_opt(&(params), Value::from("currency"), Value::from("code"), &[&__d]).unwrap_or_default() });
+            let mut paramsOmitted: Dict = self.omit_t(params, &["currency", "code"], &[]);
+            let mut paramsSettle: Dict = Arc::clone(&(paramsOmitted));
+            let mut settle: Option<String> = None;
+            let mut market: Option<Market> = None;
+            let mut firstSymbol: Option<String> = self.safe_string_opt(&(symbolsNormalized), &(0i64), &[]);
+            if (firstSymbol).is_some() {
+                market = Some(match self.market((firstSymbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) });
+                settle = self.safe_string_k_opt(&(market), "settle", &[]);
+                code = self.safe_string_k_opt(&(market), "settle", &[]);
+            } else {
+                let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsOmitted, Value::from("fetchPositionsADLRank"), Value::from("settle"), &[Value::from((code).as_deref())]);
+                settle = (__d0_1).as_text().map(Cow::into_owned);
+                paramsSettle = __d1_2;
+            }
+            let (__d0_3, __d1_4) = { let __br0 = Value::Dict(paramsSettle); self.handle_sub_type_and_params(Value::from("fetchPositionsADLRank"), (market).as_ref(), &[&__br0]) };
+            let mut subType: Option<String> = (__d0_3).as_text().map(Cow::into_owned);
+            let mut paramsSubType: Dict = __d1_4;
+            let isUSDTSettled: bool = (((settle).as_deref()) == Some("USDT"));
+            if isUSDTSettled {
+                code = Some(("USDT").to_string());
+            } else if (((settle).as_deref()) == Some("BTC")) {
+                code = Some(("BTC").to_string());
+            } else if (code).is_none() {
+                code = Some(((if (((subType).as_deref()) == Some("linear")) { "USD" } else { "BTC" })).to_string());
+            }
+            let mut currency: Currency = self.currency((code).as_deref());
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(((currency).id).as_deref())); __m };
+            if isUSDTSettled {
+                let (__d0_5, __d1_6) = self.handle_option_string_and_params(paramsSubType, Value::from("fetchPositionsADLRank"), Value::from("method"), &[Value::from("privateGetGAccountsAccountPositions")]);
+                let mut method: Option<String> = (__d0_5).as_text().map(Cow::into_owned);
+                let mut paramsMethod: Dict = __d1_6;
+                if (((method).as_deref()) == Some("privateGetGAccountsAccountPositions")) {
+                    let mut accountPositionsResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMethod)])); self.call_method(Value::Str("private_get_g_accounts_account_positions".into()), &[&__a0]).await }).unwrap_or_default();
+                    return Value::Arr(self.parse_positions_adl_rank_response(&(accountPositionsResponse), (symbolsNormalized).as_ref()));
+                }
+                let mut gPositionsResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsMethod)])); self.call_method(Value::Str("private_get_g_accounts_positions".into()), &[&__a0]).await }).unwrap_or_default();
+                //
+                //     {
+                //         "code": 0,
+                //         "msg": "",
+                //         "data": {
+                //             "account": {
+                //                 "userID": 940666,
+                //                 "accountId": 9406660003,
+                //                 "currency": "USDT",
+                //                 "accountBalanceRv": "439.96184445932",
+                //                 "totalUsedBalanceRv": "89.22502732",
+                //                 "bonusBalanceRv": "0",
+                //                 "status": 0,
+                //                 "userMode": 1
+                //             },
+                //             "positions": [
+                //                 {
+                //                     "userID": 940666,
+                //                     "accountID": 9406660003,
+                //                     "symbol": "BTCUSDT",
+                //                     "currency": "USDT",
+                //                     "side": "Buy",
+                //                     "positionStatus": "Normal",
+                //                     "crossMargin": true,
+                //                     "leverageRr": "-10",
+                //                     "initMarginReqRr": "0.1",
+                //                     "maintMarginReqRr": "0.005",
+                //                     "riskLimitRv": "20000000",
+                //                     "size": "0.01",
+                //                     "valueRv": "887.531",
+                //                     "avgEntryPriceRp": "88753.1",
+                //                     "avgEntryPrice": "88753.1",
+                //                     "posCostRv": "89.22502732",
+                //                     "assignedPosBalanceRv": "89.29802732",
+                //                     "bankruptCommRv": "0.529812426",
+                //                     "bankruptPriceRp": "44783.79",
+                //                     "positionMarginRv": "88.695214894",
+                //                     "liquidationPriceRp": "45009",
+                //                     "deleveragePercentileRr": "0",
+                //                     "buyValueToCostRr": "0.10114",
+                //                     "sellValueToCostRr": "0.10126",
+                //                     "markPriceRp": "88747.2",
+                //                     "estimatedOrdLossRv": "0",
+                //                     "usedBalanceRv": "89.22502732",
+                //                     "cumClosedPnlRv": "425.97796",
+                //                     "cumFundingFeeRv": "54.892930099379",
+                //                     "cumTransactFeeRv": "1.288782144",
+                //                     "transactTimeNs": 1767176685241254818,
+                //                     "takerFeeRateRr": "-1",
+                //                     "makerFeeRateRr": "-1",
+                //                     "term": 6,
+                //                     "lastTermEndTimeNs": 1759835547751667598,
+                //                     "lastFundingTimeNs": 1759824000000000000,
+                //                     "curTermRealisedPnlRv": "-0.5325186",
+                //                     "execSeq": 47732822790,
+                //                     "posSide": "Long",
+                //                     "posMode": "Hedged",
+                //                     "buyLeavesValueRv": "0",
+                //                     "buyLeavesQtyRq": "0",
+                //                     "sellLeavesValueRv": "0",
+                //                     "sellLeavesQtyRq": "0"
+                //                 },
+                //             ]
+                //         }
+                //     }
+                //
+                return Value::Arr(self.parse_positions_adl_rank_response(&(gPositionsResponse), (symbolsNormalized).as_ref()));
+            }
+            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsSubType)])); self.call_method(Value::Str("private_get_accounts_account_positions".into()), &[&__a0]).await }).unwrap_or_default();
+            //
+            //     {
+            //         "code": 0,
+            //         "msg": "",
+            //         "data": {
+            //             "account": {
+            //                 "userID": 940666,
+            //                 "accountId": 9406660001,
+            //                 "currency": "BTC",
+            //                 "accountBalanceEv": 50050270,
+            //                 "totalUsedBalanceEv": 58,
+            //                 "bonusBalanceEv": 0
+            //             },
+            //             "positions": [
+            //                 {
+            //                     "userID": 940666,
+            //                     "accountID": 9406660001,
+            //                     "symbol": "BTCUSD",
+            //                     "currency": "BTC",
+            //                     "side": "Buy",
+            //                     "positionStatus": "Normal",
+            //                     "crossMargin": false,
+            //                     "leverageEr": -2000000000,
+            //                     "leverage": -20.00000000,
+            //                     "initMarginReqEr": 5000000,
+            //                     "initMarginReq": 0.05000000,
+            //                     "maintMarginReqEr": 500000,
+            //                     "maintMarginReq": 0.00500000,
+            //                     "riskLimitEv": 150000000000,
+            //                     "riskLimit": 1500.00000000,
+            //                     "size": 1,
+            //                     "value": 0.00001128,
+            //                     "valueEv": 1128,
+            //                     "avgEntryPriceEp": 886524823,
+            //                     "avgEntryPrice": 88652.48230000,
+            //                     "posCostEv": 58,
+            //                     "posCost": 5.8E-7,
+            //                     "assignedPosBalanceEv": 58,
+            //                     "assignedPosBalance": 5.8E-7,
+            //                     "bankruptCommEv": 1,
+            //                     "bankruptComm": 1E-8,
+            //                     "bankruptPriceEp": 100000,
+            //                     "bankruptPrice": 10.00000000,
+            //                     "positionMarginEv": 57,
+            //                     "positionMargin": 5.7E-7,
+            //                     "liquidationPriceEp": 100000,
+            //                     "liquidationPrice": 10.00000000,
+            //                     "deleveragePercentileEr": 0,
+            //                     "deleveragePercentile": 0E-8,
+            //                     "buyValueToCostEr": 5123000,
+            //                     "buyValueToCost": 0.05123000,
+            //                     "sellValueToCostEr": 5117000,
+            //                     "sellValueToCost": 0.05117000,
+            //                     "markPriceEp": 886028000,
+            //                     "markPrice": 88602.80000000,
+            //                     "estimatedOrdLossEv": 0,
+            //                     "estimatedOrdLoss": 0E-8,
+            //                     "usedBalanceEv": 58,
+            //                     "usedBalance": 5.8E-7,
+            //                     "cumClosedPnlEv": 127,
+            //                     "cumFundingFeeEv": -146,
+            //                     "cumTransactFeeEv": 3,
+            //                     "transactTimeNs": 1767177964554892106,
+            //                     "takerFeeRateEr": 60000,
+            //                     "makerFeeRateEr": 10000,
+            //                     "term": 2,
+            //                     "lastTermEndTimeNs": 1716225275381802994,
+            //                     "lastFundingTimeNs": 1767168000000000000,
+            //                     "curTermRealisedPnlEv": -1,
+            //                     "execSeq": 1104909332,
+            //                     "freeQty": -1,
+            //                     "freeCostEv": 0,
+            //                     "buyLeavesValueEv": 0,
+            //                     "sellLeavesValueEv": 0,
+            //                     "buyLeavesQty": 0,
+            //                     "sellLeavesQty": 0
+            //                 }
+            //             ]
+            //         }
+            //     }
+            //
+            return Value::Arr(self.parse_positions_adl_rank_response(&(response), (symbolsNormalized).as_ref()));
+        }).await?))
+    }
+
+    pub fn parse_positions_adl_rank_response(&self, response: &Dict, symbols: Option<&List>) -> List {
+        let mut data: Dict = self.safe_dict_k_t(response, "data");
+        let mut ranks: List = self.safe_list_k_t(&(data), "positions");
+        let mut result: Vec<Value> = Vec::new();
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((ranks).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                result.push(Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[{ let __i = i; if __i >= 0 { (ranks).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }]); (Self::__slot_parse_adl_rank(self, Some(&__bd0), None::<&Market>)).unwrap_or_default() }));
+            }
+        }
+        return <List as EndpointBody>::from_body(self.filter_by_array_adl_ranks(Value::Array(result), Value::from("symbol"), &[(if let Some(__a) = symbols { Value::from(__a) } else { Value::Null })])).unwrap_or_default();
+    }
+
+    #[inline]
+    fn __slot_parse_adl_rank(&self, info: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         //
         // fetchPositionADLRank: linear
         //
@@ -1159,225 +4903,23 @@ impl crate::exchange::DerivedExchange for Phemex {
         //         "sellLeavesQty": 0
         //     }
         //
-        let mut marketId: Option<String> = self.safe_string_k_opt(info.clone(), "symbol", &[]);
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), info.clone());
-        m.insert("symbol".to_string(), self.safe_symbol(marketId.map(Value::from).unwrap_or(Value::Null), market, &[Value::Null, Value::Str("contract".into())]));
-        m.insert("rank".to_string(), Value::Null);
-        m.insert("rating".to_string(), Value::Null);
-        m.insert("percentage".to_string(), self.safe_number2(info, Value::Str("deleveragePercentileRr".into()), Value::Str("deleveragePercentileEr".into()), &[]));
-        m.insert("timestamp".to_string(), Value::Null);
-        m.insert("datetime".to_string(), Value::Null);
-    m
-});
-
-    Value::Null
-}
-    fn parse_conversion(&self, conversion: impl Into<crate::Value>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
-        let mut conversion: Value = conversion.into();
-        //
-        // fetchConvertQuote
-        //
-        //     {
-        //         "code": "GIF...AAA",
-        //         "quoteArgs": {
-        //             "origin": 10,
-        //             "price": "0.00000939",
-        //             "proceeds": "0.00000000",
-        //             "ttlMs": 7000,
-        //             "expireAt": 1739875826009,
-        //             "requestAt": 1739875818009,
-        //             "quoteAt": 1739875816594
-        //         }
-        //     }
-        //
-        // createConvertTrade
-        //
-        //     {
-        //         "moveOp": 0,
-        //         "fromCurrency": "USDT",
-        //         "toCurrency": "BTC",
-        //         "fromAmountEv": 4000000000,
-        //         "toAmountEv": 41511,
-        //         "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
-        //         "status": 10
-        //     }
-        //
-        // fetchConvertTradeHistory
-        //
-        //     {
-        //         "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
-        //         "createTime": 1739882294000,
-        //         "fromCurrency": "USDT",
-        //         "toCurrency": "BTC",
-        //         "fromAmountEv": 4000000000,
-        //         "toAmountEv": 41511,
-        //         "status": 10,
-        //         "conversionRate": 1037,
-        //         "errorCode": 0
-        //     }
-        //
-        let mut quoteArgs: crate::value::Dict = self.safe_dict_k(conversion.clone(), "quoteArgs", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-        let mut requestTime: Option<i64> = self.safe_integer_k(&quoteArgs, "requestAt", &[]).as_i64();
-        let mut timestamp: Option<i64> = self.safe_integer_k(conversion.clone(), "createTime", &[Value::from(requestTime)]).as_i64();
-        let mut fromCoin: Option<String> = self.safe_string_k_opt(conversion.clone(), "fromCurrency", &[self.safe_string_k(&fromCurrency, "code", &[])]);
-        let mut fromCode: Option<String> = self.safe_currency_code(fromCoin.map(Value::from).unwrap_or(Value::Null), fromCurrency);
-        let mut toCoin: Option<String> = self.safe_string_k_opt(conversion.clone(), "toCurrency", &[self.safe_string_k(&toCurrency, "code", &[])]);
-        let mut toCode: Option<String> = self.safe_currency_code(toCoin.map(Value::from).unwrap_or(Value::Null), toCurrency);
-        let mut fromValueScale: Option<i64> = self.safe_integer_k(&fromCurrency, "valueScale", &[]).as_i64();
-        let mut toValueScale: Option<i64> = self.safe_integer_k(&toCurrency, "valueScale", &[]).as_i64();
-        let mut fromAmount: Option<String> = self.from_en((self.safe_string_k(conversion.clone(), "fromAmountEv", &[])).as_str(), fromValueScale);
-        if (fromAmount.is_none()) && (true) {
-            fromAmount = self.from_en((self.safe_string_k(&quoteArgs, "origin", &[])).as_str(), fromValueScale);
-        }
-        let mut toAmount: Option<String> = self.from_en((self.safe_string_k(conversion.clone(), "toAmountEv", &[])).as_str(), toValueScale);
-        if (toAmount.is_none()) && (true) {
-            toAmount = self.from_en((self.safe_string_k(&quoteArgs, "proceeds", &[])).as_str(), toValueScale);
-        }
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), conversion.clone());
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("id".to_string(), self.safe_string_k(conversion, "code", &[]));
-        m.insert("fromCurrency".to_string(), fromCode.map(Value::from).unwrap_or(Value::Null));
-        m.insert("fromAmount".to_string(), self.parse_number(fromAmount.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("toCurrency".to_string(), toCode.map(Value::from).unwrap_or(Value::Null));
-        m.insert("toAmount".to_string(), self.parse_number(toAmount.map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("price".to_string(), self.safe_number_k(&quoteArgs, "price", &[]));
-        m.insert("fee".to_string(), Value::Null);
-    m
-});
-
-    Value::Null
-}
-    fn parse_market_leverage_tiers(&self, info: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut info: Value = info.into();
-        /*
-         * @param {object} info Exchange market response for 1 market
-         * @param {object} market CCXT market
-         */
-        //
-        //     {
-        //         "symbol":"BTCUSD",
-        //         "steps":"50",
-        //         "riskLimits":[
-        //             {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
-        //             {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
-        //             {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
-        //         ]
-        //     },
-        //
         let mut marketId: Option<String> = self.safe_string_k_opt(info, "symbol", &[]);
-        let mut marketResolved: crate::types::Market = self.safe_market(marketId.clone().map(Value::from).unwrap_or(Value::Null), market, &[]);
-        let mut riskLimits: crate::value::List = self.safe_list_k(crate::value::KeyRead::key_read(&&marketResolved, "info"), "riskLimits", &[Value::from(vec![])]).into_list();
-        let mut tiers: Vec<Value> = Vec::new();
-        let mut minNotional: Option<i64> = Some(0);
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1141: bool = true;
-            while { if !__for_first_1141 { i += 1; } __for_first_1141 = false; i < (riskLimits.len() as i64) } {
-            let mut tier: Option<crate::value::Dict> = self.safe_dict(&riskLimits, Value::Int(i), &[]).into_opt_dict();
-            let mut maxNotional: Option<i64> = self.safe_integer_k(&tier, "limit", &[]).as_i64();
-            let mut minNotionalResponse: Option<i64> = minNotional; // java req
-            tiers.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("tier".to_string(), Value::Int((i + 1)));
-                    m.insert("symbol".to_string(), self.safe_symbol(marketId.clone().map(Value::from).unwrap_or(Value::Null), Some(&marketResolved), &[]));
-                    m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "settle"));
-                    m.insert("minNotional".to_string(), Value::from(minNotionalResponse));
-                    m.insert("maxNotional".to_string(), Value::from(maxNotional));
-                    m.insert("maintenanceMarginRate".to_string(), self.safe_number_k(&tier, "maintenanceMargin", &[]));
-                    m.insert("maxLeverage".to_string(), Value::Null);
-                    m.insert("info".to_string(), tier.clone().map_or(Value::Null, Value::Dict));
-                m
-            }));
-            minNotional = maxNotional;
-        }
-        }
-        return Value::from(tiers);
+        return Some({ let mut __m = IndexMap::with_capacity(7); __m.insert("info".to_string(), Value::from(info)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), market, &[Value::Null, Value::from("contract")]).as_text().map(Cow::into_owned))); __m.insert("rank".to_string(), Value::Null); __m.insert("rating".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::from(self.safe_number2(info, Value::from("deleveragePercentileRr"), Value::from("deleveragePercentileEr"), &[]).as_f64())); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); Arc::new(__m) });
+    }
 
-    Value::Null
-}
-    fn sign(&mut self, path: &str, optional_args: &[Value]) -> Value {
-        let mut path: Value = path.into();
-        let mut api = get_arg(optional_args, 0, Value::from(vec![Value::Str("public".into())]));
-        let mut method = get_arg(optional_args, 1, Value::Str("GET".into()));
-        let mut params = get_arg(optional_args, 2, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let __api_empty = Vec::new();
-        let api = api.as_array().unwrap_or(&__api_empty);
-        let mut apiName: Option<&str> = api.get(0).and_then(Value::as_str);
-        let mut query: crate::value::Dict = self.omit(params.clone(), self.extract_params(path.clone()), &[]).into_dict();
-        let mut requestPath: String = format!("{}{}", Value::Str("/".into()), self.implode_params(path.clone(), params.clone()));
-        let mut url: String = requestPath.clone();
-        let mut queryString: String = "".to_string();
-        if (method.as_str() == Some("GET")) || (method.as_str() == Some("DELETE")) || (method.as_str() == Some("PUT")) || (url == "/positions/assign") {
-            if ((Value::Array(query.keys().cloned().map(Value::from).collect()).len() as i64) as f64) > ((0i64) as f64) {
-                queryString = self.urlencode_with_array_repeat(&query);
-                url.push_str(&format!("{}{}", "?", queryString));
-            }
-        }
-        let mut requestBody: Option<String> = None;
-        let mut privateHeaders: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        if (apiName.as_deref() == Some("private")) {
-            self.check_required_credentials(&[]);
-            let mut timestamp: i64 = self.seconds();
-            let mut xPhemexRequestExpiry: i64 = self.safe_integer_k(self.options.clone(), "x-phemex-request-expiry", &[Value::Int(60)]).as_i64().unwrap_or(60);
-            let mut expiry: i64 = (timestamp + xPhemexRequestExpiry);
-            let mut expiryString: Value = Value::Str(format!("{}", expiry).into());
-            privateHeaders.insert("x-phemex-access-token".into(), self.apiKey.clone());
-            privateHeaders.insert("x-phemex-request-expiry".into(), expiryString.clone());
-            let mut payload: Option<String> = Some("".to_string());
-            if (method.as_str() == Some("POST")) {
-                let mut isOrderPlacement: bool = (path.as_str() == Some("g-orders")) || (path.as_str() == Some("spot/orders")) || (path.as_str() == Some("orders"));
-                if isOrderPlacement {
-                    if (self.safe_string_k(params.clone(), "clOrdID", &[]) == Value::Null) {
-                        let mut id: String = self.safe_string_k(self.options.clone(), "brokerId", &[Value::Str("CCXT123456".into())]).as_str().unwrap_or("CCXT123456").to_string();
-                        if let Value::Dict(__d) = &mut params { std::sync::Arc::make_mut(__d).insert("clOrdID".into(), Value::Str(format!("{}{}", id, self.uuid16(&[])).into())); }
-                    }
-                }
-                payload = json_stringify(&params).as_str().map(str::to_owned);
-                requestBody = payload.clone();
-                privateHeaders.insert("Content-Type".into(), Value::Str("application/json".into()));
-            }
-            let mut auth: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", requestPath, queryString).into()), expiryString).into()), payload.as_deref().unwrap_or("null"));
-            privateHeaders.insert("x-phemex-request-signature".into(), Value::from(self.hmac(self.encode(Value::from(auth)), self.encode(self.secret.clone()), Value::Str("sha256".into()), &[])));
-        }
-        let mut baseApiUrl: Option<String> = self.safe_string_opt(self.urls.as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null), Value::from(apiName.as_deref()), &[]);
-        if (baseApiUrl.is_none()) {
-            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id.clone(), " sign() has no API URL for this endpoint")));
-        }
-        url = format!("{}{}", self.implode_hostname(baseApiUrl.map(Value::from).unwrap_or(Value::Null)), url);
-        let mut isPrivatePost: bool = (apiName.as_deref() == Some("private")) && (method.as_str() == Some("POST"));
-        let mut bodyResolved: Option<String> = None;
-        if isPrivatePost {
-            bodyResolved = requestBody.take();
-        }
-        let mut requestHeaders: Value = (if (apiName.as_deref() == Some("private")) { Value::Map(privateHeaders) } else { Value::Null });
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("url".to_string(), Value::from(url));
-        m.insert("method".to_string(), method);
-        m.insert("body".to_string(), bodyResolved.map(Value::from).unwrap_or(Value::Null));
-        m.insert("headers".to_string(), requestHeaders);
-    m
-});
+    pub fn parse_adl_rank(&self, info: &Dict, market: Option<&Market>) -> Dict {
+        (Self::__slot_parse_adl_rank(self, Some(info), market)).unwrap_or_default()
+    }
 
-    Value::Null
-}
-    fn handle_errors(&mut self, mut code: Value, mut reason: Value, mut url: Value, mut method: Value, mut headers: Value, mut body: Value, mut response: Value, mut requestHeaders: Value, mut requestBody: Value) -> Value {
-        if (response == Value::Null) {
-            return Value::Null;
+    #[inline]
+    fn __slot_handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &HashMap<String, Value>, body: &str, response: Value, requestHeaders: Option<&HashMap<String, Value>>, requestBody: Option<&str>) -> Option<bool> {
+        match Self::__slot_try_handle_errors(self, code, reason, url, method, headers, body, response, requestHeaders, requestBody) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }
+    }
+
+    #[inline]
+    fn __slot_try_handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &HashMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&HashMap<String, Value>>, requestBody: Option<&str>) -> std::result::Result<Option<bool>, String> {
+        if ((((matches!(&(response), Value::Null)) || (matches!(&(response), Value::Null)))) || (matches!(&(response), Value::Arr(_)))) {
+            return Ok((Value::Null).as_bool());
         }
         //
         //     {"code":30018,"msg":"phemex.data.size.uplimt","data":null}
@@ -1385,6092 +4927,25 @@ impl crate::exchange::DerivedExchange for Phemex {
         //     {"code":412,"msg":"Missing parameter - to","data":null}
         //     {"error":{"code":6001,"message":"invalid argument"},"id":null,"result":null}
         //
-        let mut error: crate::value::Dict = self.safe_dict_k(response.clone(), "error", &[response.clone()]).into_dict();
-        let mut errorCode: Option<String> = self.safe_string_k_opt(&error, "code", &[]);
-        let mut message: Option<String> = self.safe_string_k_opt(&error, "msg", &[]);
-        if (errorCode.is_some()) && (errorCode.as_deref() != Some("0")) {
-            let mut feedback: String = format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " ").into()), body);
-            self.throw_exactly_matched_exception(self.exceptions.as_map().and_then(|__m| __m.get("exact")).cloned().unwrap_or(Value::Null), errorCode.map(Value::from).unwrap_or(Value::Null), Value::from(feedback.clone()));
-            self.throw_broadly_matched_exception(self.exceptions.as_map().and_then(|__m| __m.get("broad")).cloned().unwrap_or(Value::Null), message.map(Value::from).unwrap_or(Value::Null), Value::from(feedback.clone()));
-            panic!("{}", crate::exchange_errors::exchange_error(feedback));
+        let mut error: Option<Dict> = self.safe_dict_k_or_o(&(response), "error", (response).clone());
+        let mut errorCode: Option<String> = self.safe_string_k_opt(&(error), "code", &[]);
+        let mut message: Option<String> = self.safe_string_k_opt(&(error), "msg", &[]);
+        if (((errorCode).is_some()) && ((((errorCode).as_deref()) != Some("0")))) {
+            let mut feedback: String = format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", body);
+            if let Err(__e) = self.try_throw_exactly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "exact"), &(errorCode), &(feedback)) { return Err(__e); };
+            if let Err(__e) = self.try_throw_broadly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "broad"), &(message), &(feedback)) { return Err(__e); };
+            return Err((exchange_error(feedback)).to_string());
         }
-        return Value::Null;
-
-    Value::Null
-}
-}
-
-impl crate::exchange_generated::ExchangeBase for Phemex {
-    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: Vec<crate::Value>)
-        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
-    {
-        Box::pin(async move {
-            match method {
-                "cancel_all_orders" => crate::types::IntoRaw::into_raw(self.cancel_all_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
-                "cancel_order" => crate::types::IntoRaw::into_raw(self.cancel_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "create_convert_trade" => crate::types::IntoRaw::into_raw(self.create_convert_trade(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
-                    args.get(3).and_then(crate::Value::as_f64), args.get(4).cloned().unwrap_or_default()).await),
-                "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
-                    args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
-                "custom_parse_bid_ask" => self.custom_parse_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-                "custom_parse_order_book" => self.custom_parse_order_book(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..]),
-                "edit_order" => crate::types::IntoRaw::into_raw(self.edit_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
-                    args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_f64), args.get(6).cloned().unwrap_or_default()).await),
-                "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
-                "fetch_closed_orders" => crate::types::IntoRaw::into_raw(self.fetch_closed_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_convert_quote" => crate::types::IntoRaw::into_raw(self.fetch_convert_quote(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_f64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_convert_trade_history" => crate::types::IntoRaw::into_raw(self.fetch_convert_trade_history(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_currencies" => crate::types::IntoRaw::into_raw(self.fetch_currencies(args.get(0).cloned().unwrap_or_default()).await),
-                "fetch_deposit_address" => crate::types::IntoRaw::into_raw(self.fetch_deposit_address(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_deposits" => crate::types::IntoRaw::into_raw(self.fetch_deposits(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_funding_history" => crate::types::IntoRaw::into_raw(self.fetch_funding_history(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_funding_rate" => crate::types::IntoRaw::into_raw(self.fetch_funding_rate(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_funding_rate_history" => crate::types::IntoRaw::into_raw(self.fetch_funding_rate_history(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_leverage_tiers" => crate::types::IntoRaw::into_raw(self.fetch_leverage_tiers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_markets" => crate::types::IntoRaw::into_raw(self.fetch_markets(args.get(0).cloned().unwrap_or_default()).await),
-                "fetch_my_trades" => crate::types::IntoRaw::into_raw(self.fetch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_ohlcv" => crate::types::IntoRaw::into_raw(self.fetch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
-                "fetch_open_interest" => crate::types::IntoRaw::into_raw(self.fetch_open_interest(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_open_orders" => crate::types::IntoRaw::into_raw(self.fetch_open_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_order" => crate::types::IntoRaw::into_raw(self.fetch_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
-                "fetch_orders" => crate::types::IntoRaw::into_raw(self.fetch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_position_history" => crate::types::IntoRaw::into_raw(self.fetch_position_history(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_positions" => crate::types::IntoRaw::into_raw(self.fetch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_positions_adl_rank" => crate::types::IntoRaw::into_raw(self.fetch_positions_adl_rank(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_ticker" => crate::types::IntoRaw::into_raw(self.fetch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_tickers" => crate::types::IntoRaw::into_raw(self.fetch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
-                "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_transfers" => crate::types::IntoRaw::into_raw(self.fetch_transfers(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "fetch_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
-                "from_ep" => crate::Value::from(self.from_ep(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..])),
-                "from_er" => crate::Value::from(self.from_er(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "from_ev" => crate::Value::from(self.from_ev(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..])),
-                "handle_errors" => self.handle_errors(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null), args.get(4).cloned().unwrap_or(crate::Value::Null),
-                    args.get(5).cloned().unwrap_or(crate::Value::Null), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).cloned().unwrap_or(crate::Value::Null), args.get(8).cloned().unwrap_or(crate::Value::Null)),
-                "parse_adl_rank" => self.parse_adl_rank(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_conversion" => self.parse_conversion(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref()),
-                "parse_currency" => self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "parse_funding_fee_to_precision" => self.parse_funding_fee_to_precision(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..]),
-                "parse_funding_rate" => self.parse_funding_rate(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_margin_modification" => self.parse_margin_modification(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_market_leverage_tiers" => self.parse_market_leverage_tiers(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_ohlcv" => self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_open_interest" => self.parse_open_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_order" => self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_position" => self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_safe_number" => self.parse_safe_number(args.get(0).and_then(crate::Value::as_text).as_deref()),
-                "parse_spot_balance" => self.parse_spot_balance(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "parse_spot_market" => self.parse_spot_market(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "parse_spot_order" => self.parse_spot_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_swap_balance" => self.parse_swap_balance(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "parse_swap_market" => self.parse_swap_market(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "parse_swap_order" => self.parse_swap_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_ticker" => self.parse_ticker(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_trade" => self.parse_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_transaction" => self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "parse_transfer" => self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "set_margin" => crate::types::IntoRaw::into_raw(self.set_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
-                "set_margin_mode" => crate::types::IntoRaw::into_raw(self.set_margin_mode(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "set_position_mode" => self.set_position_mode(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]).await,
-                "sign" => self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..]),
-                "to_en" => self.to_en(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_i64)),
-                "to_ep" => self.to_ep(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
-                "to_ev" => self.to_ev(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
-                "transfer" => crate::types::IntoRaw::into_raw(self.transfer(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
-                    args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).cloned().unwrap_or_default()).await),
-                "withdraw" => crate::types::IntoRaw::into_raw(self.withdraw(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).cloned().unwrap_or_default()).await),
-                // Fall through to the base-only methods (cancelOrderWithClientOrderId, …).
-                _ => self.call_dynamic_base(method, args).await,
-            }
-        })
+        return Ok((Value::Null).as_bool());
     }
+
+    pub fn try_handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &Dict, body: &str, response: &Value, requestHeaders: Option<&Dict>, requestBody: Option<&str>) -> std::result::Result<Option<bool>, String> {
+        Self::__slot_try_handle_errors(self, code, reason, url, method, &**headers, body, (response).clone(), requestHeaders.map(|__d| &**__d), requestBody)
+    }
+
+    pub fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &Dict, body: &str, response: &Value, requestHeaders: Option<&Dict>, requestBody: Option<&str>) -> Option<bool> {
+        match self.try_handle_errors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }
+    }
+
 }
 
-impl std::ops::Deref for Phemex {
-    type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { &self.exchange }
-}
-
-impl std::ops::DerefMut for Phemex {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { &mut self.exchange }
-}
-
-impl Phemex {
-    pub fn describe(&self) -> Value {
-        return self.deep_extend(self.super_describe(), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), Value::Str("phemex".into()));
-        m.insert("name".to_string(), Value::Str("Phemex".into()));
-        m.insert("countries".to_string(), Value::from(vec![Value::Str("CN".into())]));
-        m.insert("rateLimit".to_string(), Value::Float(120.5));
-        m.insert("version".to_string(), Value::Str("v1".into()));
-        m.insert("certified".to_string(), Value::Bool(false));
-        m.insert("pro".to_string(), Value::Bool(true));
-        m.insert("hostname".to_string(), Value::Str("api.phemex.com".into()));
-        m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("CORS".to_string(), Value::Null);
-        m.insert("spot".to_string(), Value::Bool(true));
-        m.insert("margin".to_string(), Value::Bool(false));
-        m.insert("swap".to_string(), Value::Bool(true));
-        m.insert("future".to_string(), Value::Bool(false));
-        m.insert("option".to_string(), Value::Bool(false));
-        m.insert("addMargin".to_string(), Value::Bool(false));
-        m.insert("borrowCrossMargin".to_string(), Value::Bool(false));
-        m.insert("borrowIsolatedMargin".to_string(), Value::Bool(false));
-        m.insert("borrowMargin".to_string(), Value::Bool(false));
-        m.insert("cancelAllOrders".to_string(), Value::Bool(true));
-        m.insert("cancelOrder".to_string(), Value::Bool(true));
-        m.insert("closePosition".to_string(), Value::Bool(false));
-        m.insert("createConvertTrade".to_string(), Value::Bool(true));
-        m.insert("createOrder".to_string(), Value::Bool(true));
-        m.insert("createReduceOnlyOrder".to_string(), Value::Bool(true));
-        m.insert("createStopLimitOrder".to_string(), Value::Bool(true));
-        m.insert("createStopMarketOrder".to_string(), Value::Bool(true));
-        m.insert("createStopOrder".to_string(), Value::Bool(true));
-        m.insert("editOrder".to_string(), Value::Bool(true));
-        m.insert("fetchAllGreeks".to_string(), Value::Bool(false));
-        m.insert("fetchBalance".to_string(), Value::Bool(true));
-        m.insert("fetchBorrowInterest".to_string(), Value::Bool(false));
-        m.insert("fetchBorrowRate".to_string(), Value::Bool(false));
-        m.insert("fetchBorrowRateHistories".to_string(), Value::Bool(false));
-        m.insert("fetchBorrowRateHistory".to_string(), Value::Bool(false));
-        m.insert("fetchBorrowRates".to_string(), Value::Bool(false));
-        m.insert("fetchBorrowRatesPerSymbol".to_string(), Value::Bool(false));
-        m.insert("fetchClosedOrders".to_string(), Value::Bool(true));
-        m.insert("fetchConvertQuote".to_string(), Value::Bool(true));
-        m.insert("fetchConvertTrade".to_string(), Value::Bool(false));
-        m.insert("fetchConvertTradeHistory".to_string(), Value::Bool(true));
-        m.insert("fetchCrossBorrowRate".to_string(), Value::Bool(false));
-        m.insert("fetchCrossBorrowRates".to_string(), Value::Bool(false));
-        m.insert("fetchCurrencies".to_string(), Value::Bool(true));
-        m.insert("fetchDepositAddress".to_string(), Value::Bool(true));
-        m.insert("fetchDepositAddresses".to_string(), Value::Bool(false));
-        m.insert("fetchDepositAddressesByNetwork".to_string(), Value::Bool(false));
-        m.insert("fetchDeposits".to_string(), Value::Bool(true));
-        m.insert("fetchFundingHistory".to_string(), Value::Bool(true));
-        m.insert("fetchFundingRate".to_string(), Value::Bool(true));
-        m.insert("fetchFundingRateHistories".to_string(), Value::Bool(false));
-        m.insert("fetchFundingRateHistory".to_string(), Value::Bool(true));
-        m.insert("fetchFundingRates".to_string(), Value::Bool(false));
-        m.insert("fetchGreeks".to_string(), Value::Bool(false));
-        m.insert("fetchIndexOHLCV".to_string(), Value::Bool(false));
-        m.insert("fetchIsolatedBorrowRate".to_string(), Value::Bool(false));
-        m.insert("fetchIsolatedBorrowRates".to_string(), Value::Bool(false));
-        m.insert("fetchLeverage".to_string(), Value::Bool(false));
-        m.insert("fetchLeverageTiers".to_string(), Value::Bool(true));
-        m.insert("fetchMarketLeverageTiers".to_string(), Value::Str("emulated".into()));
-        m.insert("fetchMarkets".to_string(), Value::Bool(true));
-        m.insert("fetchMarkOHLCV".to_string(), Value::Bool(false));
-        m.insert("fetchMyTrades".to_string(), Value::Bool(true));
-        m.insert("fetchOHLCV".to_string(), Value::Bool(true));
-        m.insert("fetchOpenInterest".to_string(), Value::Bool(true));
-        m.insert("fetchOpenOrders".to_string(), Value::Bool(true));
-        m.insert("fetchOption".to_string(), Value::Bool(false));
-        m.insert("fetchOptionChain".to_string(), Value::Bool(false));
-        m.insert("fetchOrder".to_string(), Value::Bool(true));
-        m.insert("fetchOrderBook".to_string(), Value::Bool(true));
-        m.insert("fetchOrders".to_string(), Value::Bool(true));
-        m.insert("fetchPositionADLRank".to_string(), Value::Bool(true));
-        m.insert("fetchPositionHistory".to_string(), Value::Bool(true));
-        m.insert("fetchPositions".to_string(), Value::Bool(true));
-        m.insert("fetchPositionsADLRank".to_string(), Value::Bool(true));
-        m.insert("fetchPositionsRisk".to_string(), Value::Bool(false));
-        m.insert("fetchPremiumIndexOHLCV".to_string(), Value::Bool(false));
-        m.insert("fetchTicker".to_string(), Value::Bool(true));
-        m.insert("fetchTickers".to_string(), Value::Bool(true));
-        m.insert("fetchTrades".to_string(), Value::Bool(true));
-        m.insert("fetchTradingFee".to_string(), Value::Bool(false));
-        m.insert("fetchTradingFees".to_string(), Value::Bool(false));
-        m.insert("fetchTransfers".to_string(), Value::Bool(true));
-        m.insert("fetchVolatilityHistory".to_string(), Value::Bool(false));
-        m.insert("fetchWithdrawals".to_string(), Value::Bool(true));
-        m.insert("reduceMargin".to_string(), Value::Bool(false));
-        m.insert("repayCrossMargin".to_string(), Value::Bool(false));
-        m.insert("repayIsolatedMargin".to_string(), Value::Bool(false));
-        m.insert("sandbox".to_string(), Value::Bool(true));
-        m.insert("setLeverage".to_string(), Value::Bool(true));
-        m.insert("setMargin".to_string(), Value::Bool(true));
-        m.insert("setMarginMode".to_string(), Value::Bool(true));
-        m.insert("setPositionMode".to_string(), Value::Bool(true));
-        m.insert("transfer".to_string(), Value::Bool(true));
-        m.insert("withdraw".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/85225056-221eb600-b3d7-11ea-930d-564d2690e3f6.jpg".into()));
-        m.insert("test".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("v1".to_string(), Value::Str("https://testnet-api.phemex.com/v1".into()));
-        m.insert("v2".to_string(), Value::Str("https://testnet-api.phemex.com".into()));
-        m.insert("public".to_string(), Value::Str("https://testnet-api.phemex.com/exchange/public".into()));
-        m.insert("private".to_string(), Value::Str("https://testnet-api.phemex.com".into()));
-    m
-}));
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("v1".to_string(), Value::Str("https://{hostname}/v1".into()));
-        m.insert("v2".to_string(), Value::Str("https://{hostname}".into()));
-        m.insert("public".to_string(), Value::Str("https://{hostname}/exchange/public".into()));
-        m.insert("private".to_string(), Value::Str("https://{hostname}".into()));
-    m
-}));
-        m.insert("www".to_string(), Value::Str("https://phemex.com".into()));
-        m.insert("doc".to_string(), Value::Str("https://phemex-docs.github.io/#overview".into()));
-        m.insert("fees".to_string(), Value::Str("https://phemex.com/fees-conditions".into()));
-        m.insert("referral".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("url".to_string(), Value::Str("https://phemex.com/register?referralCode=EDNVJ".into()));
-        m.insert("discount".to_string(), Value::Float(0.1));
-    m
-}));
-    m
-}));
-        m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("1m".to_string(), Value::Str("60".into()));
-        m.insert("3m".to_string(), Value::Str("180".into()));
-        m.insert("5m".to_string(), Value::Str("300".into()));
-        m.insert("15m".to_string(), Value::Str("900".into()));
-        m.insert("30m".to_string(), Value::Str("1800".into()));
-        m.insert("1h".to_string(), Value::Str("3600".into()));
-        m.insert("2h".to_string(), Value::Str("7200".into()));
-        m.insert("3h".to_string(), Value::Str("10800".into()));
-        m.insert("4h".to_string(), Value::Str("14400".into()));
-        m.insert("6h".to_string(), Value::Str("21600".into()));
-        m.insert("12h".to_string(), Value::Str("43200".into()));
-        m.insert("1d".to_string(), Value::Str("86400".into()));
-        m.insert("1w".to_string(), Value::Str("604800".into()));
-        m.insert("1M".to_string(), Value::Str("2592000".into()));
-        m.insert("3M".to_string(), Value::Str("7776000".into()));
-        m.insert("1Y".to_string(), Value::Str("31104000".into()));
-    m
-}));
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cfg/v2/products".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("cfg/fundingRates".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("products".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("nomics/trades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/kline".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/v2/kline/list".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/v2/kline".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/v2/kline/last".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/orderbook".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/trade".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/spot/ticker/24hr".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/public/cfg/chain-settings".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("v1".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("md/fullbook".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/orderbook".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/trade".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/ticker/24hr".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/ticker/24hr/all".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/spot/ticker/24hr".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/spot/ticker/24hr/all".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/public/products".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/public/data/funding-rate-history".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("v2".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public/products".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("public/products-plus".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("public/index-sources".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/v2/orderbook".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/v2/trade".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/v2/ticker/24hr".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("md/v2/ticker/24hr/all".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/public/data/funding-rate-history".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot/orders/active".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("spot/orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("spot/wallets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/spot/order".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/spot/order/trades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/order/v2/orderList".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/order/v2/tradingList".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("accounts/accountPositions".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("g-accounts/accountPositions".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("g-accounts/positions".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(25));
-    m
-}));
-        m.insert("g-accounts/risk-unit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("api-data/futures/funding-fees".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/g-futures/funding-fees".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/futures/orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/g-futures/orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/futures/orders/by-order-id".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/g-futures/orders/by-order-id".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/futures/trades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/g-futures/trades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/futures/trading-fees".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/g-futures/trading-fees".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/futures/v2/tradeAccountDetail".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/g-futures/closedPosition".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("g-orders/activeList".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("orders/activeList".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("exchange/order/list".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/order".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/order/trade".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-user/users/children".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-user/wallets/v2/depositAddress".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-user/wallets/tradeAccountDetail".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-deposit/wallets/api/depositAddress".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-deposit/wallets/api/depositHist".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-deposit/wallets/api/chainCfg".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-withdraw/wallets/api/withdrawHist".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-withdraw/wallets/api/asset/info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-user/order/closedPositionList".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/margins/transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/confirm/withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/withdrawList".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/depositList".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/v2/depositAddress".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/spots/funds".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/spots/orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/spots/orders/by-order-id".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/spots/pnls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/spots/trades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("api-data/spots/trades/by-order-id".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/convert".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/spots/sub-accounts/transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/futures/sub-accounts/transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/quote".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-lb/public/api/trader/performance-info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-api/risk/risk-mode".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-api/risk/risk-units".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-biz/assets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-funds/contract/borrow".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-funds/contract/payback".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-funds/contract/borrow/interests".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-exchanger/assets/convert".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-    m
-}));
-        m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot/orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("g-orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("positions/assign".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/transferOut".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/transferIn".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/margins".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/createWithdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/cancelWithdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("exchange/wallets/createWithdrawAddress".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/spots/sub-accounts/transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/futures/sub-accounts/transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/universal-transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("assets/convert".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-withdraw/wallets/api/createWithdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("phemex-withdraw/wallets/api/cancelWithdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-account/switch-mode".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("uta-funds/contract/payback".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-    m
-}));
-        m.insert("put".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot/orders/create".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("spot/orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("orders/replace".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("g-orders/replace".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("g-orders/create".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("positions/leverage".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("g-positions/leverage".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("g-positions/switch-pos-mode-sync".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-        m.insert("positions/riskLimit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(5));
-    m
-}));
-    m
-}));
-        m.insert("delete".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot/orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(2));
-    m
-}));
-        m.insert("spot/orders/all".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(2));
-    m
-}));
-        m.insert("orders/cancel".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("orders/all".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(3));
-    m
-}));
-        m.insert("g-orders/cancel".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("g-orders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(1));
-    m
-}));
-        m.insert("g-orders/all".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), Value::Int(3));
-    m
-}));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("precisionMode".to_string(), Value::Int(crate::runtime::TICK_SIZE));
-        m.insert("fees".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("tierBased".to_string(), Value::Bool(false));
-        m.insert("percentage".to_string(), Value::Bool(true));
-        m.insert("taker".to_string(), self.parse_number(Value::Str("0.001".into()), &[]));
-        m.insert("maker".to_string(), self.parse_number(Value::Str("0.001".into()), &[]));
-    m
-}));
-    m
-}));
-        m.insert("features".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("default".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("sandbox".to_string(), Value::Bool(true));
-        m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("triggerPrice".to_string(), Value::Bool(true));
-        m.insert("triggerPriceType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("mark".to_string(), Value::Bool(true));
-        m.insert("last".to_string(), Value::Bool(true));
-        m.insert("index".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("triggerDirection".to_string(), Value::Bool(false));
-        m.insert("stopLossPrice".to_string(), Value::Bool(false));
-        m.insert("takeProfitPrice".to_string(), Value::Bool(false));
-        m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
-        m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("IOC".to_string(), Value::Bool(true));
-        m.insert("FOK".to_string(), Value::Bool(true));
-        m.insert("PO".to_string(), Value::Bool(true));
-        m.insert("GTD".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("hedged".to_string(), Value::Bool(false));
-        m.insert("leverage".to_string(), Value::Bool(false));
-        m.insert("marketBuyByCost".to_string(), Value::Bool(true));
-        m.insert("marketBuyRequiresPrice".to_string(), Value::Bool(false));
-        m.insert("selfTradePrevention".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("iceberg".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("createOrders".to_string(), Value::Null);
-        m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("limit".to_string(), Value::Int(200));
-        m.insert("daysBack".to_string(), Value::Int(100000));
-        m.insert("untilDays".to_string(), Value::Int(2));
-        m.insert("symbolRequired".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("limit".to_string(), Value::Null);
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("limit".to_string(), Value::Null);
-        m.insert("daysBack".to_string(), Value::Null);
-        m.insert("untilDays".to_string(), Value::Null);
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("limit".to_string(), Value::Int(200));
-        m.insert("daysBack".to_string(), Value::Int(100000));
-        m.insert("daysBackCanceled".to_string(), Value::Int(100000));
-        m.insert("untilDays".to_string(), Value::Int(2));
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("fetchOHLCV".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("limit".to_string(), Value::Int(1000));
-    m
-}));
-    m
-}));
-        m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("extends".to_string(), Value::Str("default".into()));
-    m
-}));
-        m.insert("forDerivatives".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("extends".to_string(), Value::Str("default".into()));
-        m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("triggerDirection".to_string(), Value::Bool(true));
-        m.insert("attachedStopLossTakeProfit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("triggerPriceType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("mark".to_string(), Value::Bool(true));
-        m.insert("last".to_string(), Value::Bool(true));
-        m.insert("index".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("price".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("hedged".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("fetchOHLCV".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("limit".to_string(), Value::Int(2000));
-    m
-}));
-    m
-}));
-        m.insert("swap".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("linear".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("extends".to_string(), Value::Str("forDerivatives".into()));
-    m
-}));
-        m.insert("inverse".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("extends".to_string(), Value::Str("forDerivatives".into()));
-    m
-}));
-    m
-}));
-        m.insert("future".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("linear".to_string(), Value::Null);
-        m.insert("inverse".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("apiKey".to_string(), Value::Bool(true));
-        m.insert("secret".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("exceptions".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("401".to_string(), Value::Str("AuthenticationError".into()));
-        m.insert("412".to_string(), Value::Str("BadRequest".into()));
-        m.insert("6001".to_string(), Value::Str("BadRequest".into()));
-        m.insert("19999".to_string(), Value::Str("BadRequest".into()));
-        m.insert("10001".to_string(), Value::Str("DuplicateOrderId".into()));
-        m.insert("10002".to_string(), Value::Str("OrderNotFound".into()));
-        m.insert("10003".to_string(), Value::Str("CancelPending".into()));
-        m.insert("10004".to_string(), Value::Str("CancelPending".into()));
-        m.insert("10005".to_string(), Value::Str("CancelPending".into()));
-        m.insert("11001".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11002".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11003".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11004".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11005".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11006".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11007".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11008".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11009".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11010".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11011".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11012".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11013".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11014".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11015".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11016".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11017".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11018".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11019".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11020".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11021".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11022".to_string(), Value::Str("AccountSuspended".into()));
-        m.insert("11023".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11024".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11025".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11026".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11027".to_string(), Value::Str("BadSymbol".into()));
-        m.insert("11028".to_string(), Value::Str("BadSymbol".into()));
-        m.insert("11029".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11030".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11031".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11032".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11033".to_string(), Value::Str("DuplicateOrderId".into()));
-        m.insert("11034".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11035".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11036".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11037".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11038".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11039".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11040".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11041".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11042".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11043".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11044".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11045".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11046".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11047".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11048".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11049".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11050".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11051".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11052".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11053".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11054".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11055".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11056".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11057".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11058".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11059".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11060".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11061".to_string(), Value::Str("CancelPending".into()));
-        m.insert("11062".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11063".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11064".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11065".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11066".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11067".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11068".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11069".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11070".to_string(), Value::Str("BadSymbol".into()));
-        m.insert("11071".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11072".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11073".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11074".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11075".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11076".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11077".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11078".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11079".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11080".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11081".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11082".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11083".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11084".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11085".to_string(), Value::Str("DuplicateOrderId".into()));
-        m.insert("11086".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11087".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11088".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11089".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11090".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11091".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11092".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11093".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11094".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11095".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11096".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11097".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11098".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11099".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11100".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11101".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11102".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11103".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11104".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11105".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11106".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("11107".to_string(), Value::Str("ExchangeError".into()));
-        m.insert("11108".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11109".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11110".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11111".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11112".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11113".to_string(), Value::Str("BadRequest".into()));
-        m.insert("11114".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11115".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11116".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11117".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11118".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11119".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11120".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11121".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11122".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11123".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11124".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11125".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11126".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11128".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11129".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11130".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11131".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11132".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11133".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("11134".to_string(), Value::Str("InvalidOrder".into()));
-        m.insert("30000".to_string(), Value::Str("BadRequest".into()));
-        m.insert("30018".to_string(), Value::Str("BadRequest".into()));
-        m.insert("34003".to_string(), Value::Str("PermissionDenied".into()));
-        m.insert("35104".to_string(), Value::Str("InsufficientFunds".into()));
-        m.insert("39995".to_string(), Value::Str("RateLimitExceeded".into()));
-        m.insert("39996".to_string(), Value::Str("PermissionDenied".into()));
-        m.insert("39997".to_string(), Value::Str("BadSymbol".into()));
-    m
-}));
-        m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("401 Insufficient privilege".to_string(), Value::Str("PermissionDenied".into()));
-        m.insert("401 Request IP mismatch".to_string(), Value::Str("PermissionDenied".into()));
-        m.insert("Failed to find api-key".to_string(), Value::Str("AuthenticationError".into()));
-        m.insert("Missing required parameter".to_string(), Value::Str("BadRequest".into()));
-        m.insert("API Signature verification failed".to_string(), Value::Str("AuthenticationError".into()));
-        m.insert("Api key not found".to_string(), Value::Str("AuthenticationError".into()));
-    m
-}));
-    m
-}));
-        m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("brokerId".to_string(), Value::Str("CCXT123456".into()));
-        m.insert("x-phemex-request-expiry".to_string(), Value::Int(60));
-        m.insert("createOrderByQuoteRequiresPrice".to_string(), Value::Bool(true));
-        m.insert("networks".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("TRC20".to_string(), Value::Str("TRX".into()));
-        m.insert("ERC20".to_string(), Value::Str("ETH".into()));
-        m.insert("BEP20".to_string(), Value::Str("BNB".into()));
-    m
-}));
-        m.insert("defaultNetworks".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("USDT".to_string(), Value::Str("ERC20".into()));
-        m.insert("MKR".to_string(), Value::Str("ERC20".into()));
-    m
-}));
-        m.insert("defaultSubType".to_string(), Value::Str("linear".into()));
-        m.insert("accountsByType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("spot".to_string(), Value::Str("spot".into()));
-        m.insert("swap".to_string(), Value::Str("future".into()));
-    m
-}));
-        m.insert("stableCoins".to_string(), Value::from(vec![Value::Str("BUSD".into()), Value::Str("FEI".into()), Value::Str("TUSD".into()), Value::Str("USD".into()), Value::Str("USDC".into()), Value::Str("USDD".into()), Value::Str("USDP".into()), Value::Str("USDT".into())]));
-        m.insert("transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fillResponseFromRequest".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("triggerPriceTypesMap".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("last".to_string(), Value::Str("ByLastPrice".into()));
-        m.insert("mark".to_string(), Value::Str("ByMarkPrice".into()));
-        m.insert("index".to_string(), Value::Str("ByIndexPrice".into()));
-        m.insert("ask".to_string(), Value::Str("ByAskPrice".into()));
-        m.insert("bid".to_string(), Value::Str("ByBidPrice".into()));
-    m
-}));
-    m
-}));
-    m
-})]);
-
-    Value::Null
-}
-
-    pub fn parse_safe_number(&self, value: Option<&str>) -> Value {
-        let mut value: Value = value.into();
-        if (value == Value::Null) {
-            return value;
-        }
-        let mut parts: Value = Value::Array(if let Some(__s) = value.as_str() { __s.split(",").map(Value::from).collect() } else { Vec::new() });
-        let mut valueOption: String = parts.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join("")).unwrap_or_default();
-        parts = Value::Array(valueOption.split(" ").map(Value::from).collect());
-        return self.safe_number(parts, Value::Int(0), &[]);
-
-    Value::Null
-}
-
-    pub fn parse_swap_market(&self, mut market: Value) -> Value {
-        //
-        //     {
-        //         "symbol":"BTCUSD", //
-        //         "code":"1",
-        //         "type":"Perpetual",
-        //         "displaySymbol":"BTC / USD",
-        //         "indexSymbol":".BTC",
-        //         "markSymbol":".MBTC",
-        //         "fundingRateSymbol":".BTCFR",
-        //         "fundingRate8hSymbol":".BTCFR8H",
-        //         "contractUnderlyingAssets":"USD", // or eg. `1000 SHIB`
-        //         "settleCurrency":"BTC",
-        //         "quoteCurrency":"USD",
-        //         "contractSize":"1 USD",
-        //         "lotSize":1,
-        //         "tickSize":0.5,
-        //         "priceScale":4,
-        //         "ratioScale":8,
-        //         "pricePrecision":1,
-        //         "minPriceEp":5000,
-        //         "maxPriceEp":10000000000,
-        //         "maxOrderQty":1000000,
-        //         "status":"Listed",
-        //         "tipOrderQty":1000000,
-        //         "listTime":"1574650800000",
-        //         "majorSymbol":true,
-        //         "steps":"50",
-        //         "riskLimits":[
-        //             {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
-        //             {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
-        //             {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
-        //         ],
-        //         "underlyingSymbol":".BTC",
-        //         "baseCurrency":"BTC",
-        //         "settlementCurrency":"BTC",
-        //         "valueScale":8,
-        //         "defaultLeverage":0,
-        //         "maxLeverage":100,
-        //         "initMarginEr":"1000000",
-        //         "maintMarginEr":"500000",
-        //         "defaultRiskLimitEv":10000000000,
-        //         "deleverage":true,
-        //         "makerFeeRateEr":-250000,
-        //         "takerFeeRateEr":750000,
-        //         "fundingInterval":8,
-        //         "marketUrl":"https://phemex.com/trade/BTCUSD",
-        //         "description":"BTCUSD is a BTC/USD perpetual contract priced on the .BTC Index. Each contract is worth 1 USD of Bitcoin. Funding is paid and received every 8 hours. At UTC time: 00:00, 08:00, 16:00.",
-        //     }
-        //
-        let mut id: Option<String> = self.safe_string_k_opt(market.clone(), "symbol", &[]);
-        let mut contractUnderlyingAssets: Option<String> = self.safe_string_k_opt(market.clone(), "contractUnderlyingAssets", &[]);
-        let mut baseId: Option<String> = self.safe_string_k_opt(market.clone(), "baseCurrency", &[contractUnderlyingAssets.map(Value::from).unwrap_or(Value::Null)]);
-        let mut quoteId: Option<String> = self.safe_string_k_opt(market.clone(), "quoteCurrency", &[]);
-        let mut settleId: Option<String> = self.safe_string_k_opt(market.clone(), "settleCurrency", &[]);
-        let mut base: Option<String> = self.safe_currency_code(Value::from(baseId.as_deref()), None);
-        let mut quote: Option<String> = self.safe_currency_code(quoteId.clone().map(Value::from).unwrap_or(Value::Null), None);
-        if (base.is_none()) || (quote.is_none()) {
-            return Value::Null;
-        }
-        base = (if let Some(__s) = base.as_deref() { Some(__s.replace(" ", "")) } else { None }); // replace space for junction codes, eg. `1000 SHIB`
-        let mut settle: Option<String> = self.safe_currency_code(settleId.clone().map(Value::from).unwrap_or(Value::Null), None);
-        let mut inverse: bool = false;
-        if (settleId != quoteId) {
-            inverse = true;
-            // some unhandled cases
-            if !(matches!(&market, Value::Dict(__d) if __d.contains_key("baseCurrency"))) && (base == quote) {
-                base = settle.clone();
-            }
-        }
-        let mut priceScale: Option<i64> = self.safe_integer_k(market.clone(), "priceScale", &[]).as_i64();
-        let mut ratioScale: Option<i64> = self.safe_integer_k(market.clone(), "ratioScale", &[]).as_i64();
-        let mut valueScale: Option<i64> = self.safe_integer_k(market.clone(), "valueScale", &[]).as_i64();
-        let mut minPriceEp: Option<String> = self.safe_string_k_opt(market.clone(), "minPriceEp", &[]);
-        let mut maxPriceEp: Option<String> = self.safe_string_k_opt(market.clone(), "maxPriceEp", &[]);
-        let mut makerFeeRateEr: Option<String> = self.safe_string_k_opt(market.clone(), "makerFeeRateEr", &[]);
-        let mut takerFeeRateEr: Option<String> = self.safe_string_k_opt(market.clone(), "takerFeeRateEr", &[]);
-        let mut status: Option<String> = self.safe_string_k_opt(market.clone(), "status", &[]);
-        let mut contractSizeString: Value = self.safe_string_k(market.clone(), "contractSize", &[Value::Str(" ".into())]);
-        let mut contractSize: Value = Value::Null;
-        if (settle.as_deref() == Some("USDT")) {
-            contractSize = self.parse_number(Value::Str("1".into()), &[]);
-        }  else if (Value::Int(contractSizeString.as_str().and_then(|__s| __s.find(" ")).map(|__i| __i as i64).unwrap_or(-1)).as_f64() != Value::Int(-1).as_f64()) {
-            // "1 USD"
-            // "0.005 ETH"
-            let mut parts: Vec<Value> = Value::Array(if let Some(__s) = contractSizeString.as_str() { __s.split(" ").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
-            contractSize = self.parse_number(parts.get(0).cloned().unwrap_or(Value::Null), &[]);
-        }  else {
-            // "1.0"
-            contractSize = self.parse_number(contractSizeString, &[]);
-        }
-        let mut isLinear: bool = !(inverse);
-        return self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), settle.as_deref().unwrap_or("null")).into()));
-        m.insert("base".to_string(), Value::from(base.as_deref()));
-        m.insert("quote".to_string(), quote.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("settle".to_string(), settle.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("settleId".to_string(), settleId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("type".to_string(), Value::Str("swap".into()));
-        m.insert("spot".to_string(), Value::Bool(false));
-        m.insert("margin".to_string(), Value::Bool(false));
-        m.insert("swap".to_string(), Value::Bool(true));
-        m.insert("future".to_string(), Value::Bool(false));
-        m.insert("option".to_string(), Value::Bool(false));
-        m.insert("active".to_string(), Value::Bool(status.as_deref() == Some("Listed")));
-        m.insert("contract".to_string(), Value::Bool(true));
-        m.insert("linear".to_string(), Value::Bool(isLinear));
-        m.insert("inverse".to_string(), Value::Bool(inverse));
-        m.insert("taker".to_string(), self.parse_number(self.from_en(takerFeeRateEr.as_deref(), ratioScale).map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("maker".to_string(), self.parse_number(self.from_en(makerFeeRateEr.as_deref(), ratioScale).map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("contractSize".to_string(), contractSize);
-        m.insert("expiry".to_string(), Value::Null);
-        m.insert("expiryDatetime".to_string(), Value::Null);
-        m.insert("strike".to_string(), Value::Null);
-        m.insert("optionType".to_string(), Value::Null);
-        m.insert("priceScale".to_string(), Value::from(priceScale));
-        m.insert("valueScale".to_string(), Value::from(valueScale));
-        m.insert("ratioScale".to_string(), Value::from(ratioScale));
-        m.insert("precision".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), self.safe_number2(market.clone(), Value::Str("lotSize".into()), Value::Str("qtyStepSize".into()), &[]));
-        m.insert("price".to_string(), self.safe_number_k(market.clone(), "tickSize", &[]));
-    m
-}));
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("leverage".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.parse_number(Value::Str("1".into()), &[]));
-        m.insert("max".to_string(), self.safe_number_k(market.clone(), "maxLeverage", &[]));
-    m
-}));
-        m.insert("amount".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-        m.insert("price".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.parse_number(self.from_en(minPriceEp.as_deref(), priceScale).map(Value::from).unwrap_or(Value::Null), &[]));
-        m.insert("max".to_string(), self.parse_number(self.from_en(maxPriceEp.as_deref(), priceScale).map(Value::from).unwrap_or(Value::Null), &[]));
-    m
-}));
-        m.insert("cost".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), self.parse_number(self.safe_string_k(market.clone(), "maxOrderQty", &[]), &[]));
-    m
-}));
-    m
-}));
-        m.insert("created".to_string(), Value::Null);
-        m.insert("info".to_string(), market);
-    m
-})]);
-
-    Value::Null
-}
-
-    pub fn parse_spot_market(&self, mut market: Value) -> Value {
-        //
-        //     {
-        //         "symbol":"sBTCUSDT",
-        //         "code":1001,
-        //         "type":"Spot",
-        //         "displaySymbol":"BTC / USDT",
-        //         "quoteCurrency":"USDT",
-        //         "priceScale":8,
-        //         "ratioScale":8,
-        //         "pricePrecision":2,
-        //         "baseCurrency":"BTC",
-        //         "baseTickSize":"0.000001 BTC",
-        //         "baseTickSizeEv":100,
-        //         "quoteTickSize":"0.01 USDT",
-        //         "quoteTickSizeEv":1000000,
-        //         "baseQtyPrecision":6,
-        //         "quoteQtyPrecision":2,
-        //         "minOrderValue":"10 USDT",
-        //         "minOrderValueEv":1000000000,
-        //         "maxBaseOrderSize":"1000 BTC",
-        //         "maxBaseOrderSizeEv":100000000000,
-        //         "maxOrderValue":"5,000,000 USDT",
-        //         "maxOrderValueEv":500000000000000,
-        //         "defaultTakerFee":"0.001",
-        //         "defaultTakerFeeEr":100000,
-        //         "defaultMakerFee":"0.001",
-        //         "defaultMakerFeeEr":100000,
-        //         "description":"BTCUSDT is a BTC/USDT spot trading pair. Minimum order value is 1 USDT",
-        //         "status":"Listed",
-        //         "tipOrderQty":2,
-        //         "listTime":1589338800000,
-        //         "buyPriceUpperLimitPct":110,
-        //         "sellPriceLowerLimitPct":90,
-        //         "leverage":5
-        //     },
-        //
-        let mut type_var: Option<String> = self.safe_string_lower_k_opt(market.clone(), "type", &[]);
-        let mut id: Option<String> = self.safe_string_k_opt(market.clone(), "symbol", &[]);
-        let mut quoteId: Option<String> = self.safe_string_k_opt(market.clone(), "quoteCurrency", &[]);
-        let mut baseId: Option<String> = self.safe_string_k_opt(market.clone(), "baseCurrency", &[]);
-        let mut base: Option<String> = self.safe_currency_code(baseId.clone().map(Value::from).unwrap_or(Value::Null), None);
-        let mut quote: Option<String> = self.safe_currency_code(quoteId.clone().map(Value::from).unwrap_or(Value::Null), None);
-        if (base.is_none()) || (quote.is_none()) {
-            return Value::Null;
-        }
-        let mut status: Option<String> = self.safe_string_k_opt(market.clone(), "status", &[]);
-        let mut precisionAmount: Option<f64> = self.parse_safe_number((self.safe_string_k(market.clone(), "baseTickSize", &[])).as_str()).as_f64();
-        let mut precisionPrice: Option<f64> = self.parse_safe_number((self.safe_string_k(market.clone(), "quoteTickSize", &[])).as_str()).as_f64();
-        return self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()));
-        m.insert("base".to_string(), base.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("quote".to_string(), quote.clone().map(Value::from).unwrap_or(Value::Null));
-        m.insert("settle".to_string(), Value::Null);
-        m.insert("baseId".to_string(), baseId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("quoteId".to_string(), quoteId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("settleId".to_string(), Value::Null);
-        m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
-        m.insert("spot".to_string(), Value::Bool(true));
-        m.insert("margin".to_string(), Value::Bool(false));
-        m.insert("swap".to_string(), Value::Bool(false));
-        m.insert("future".to_string(), Value::Bool(false));
-        m.insert("option".to_string(), Value::Bool(false));
-        m.insert("active".to_string(), Value::Bool(status.as_deref() == Some("Listed")));
-        m.insert("contract".to_string(), Value::Bool(false));
-        m.insert("linear".to_string(), Value::Null);
-        m.insert("inverse".to_string(), Value::Null);
-        m.insert("taker".to_string(), self.safe_number_k(market.clone(), "defaultTakerFee", &[]));
-        m.insert("maker".to_string(), self.safe_number_k(market.clone(), "defaultMakerFee", &[]));
-        m.insert("contractSize".to_string(), Value::Null);
-        m.insert("expiry".to_string(), Value::Null);
-        m.insert("expiryDatetime".to_string(), Value::Null);
-        m.insert("strike".to_string(), Value::Null);
-        m.insert("optionType".to_string(), Value::Null);
-        m.insert("priceScale".to_string(), self.safe_integer_k(market.clone(), "priceScale", &[]));
-        m.insert("valueScale".to_string(), self.safe_integer_k(market.clone(), "valueScale", &[]));
-        m.insert("ratioScale".to_string(), self.safe_integer_k(market.clone(), "ratioScale", &[]));
-        m.insert("precision".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), Value::from(precisionAmount));
-        m.insert("price".to_string(), Value::from(precisionPrice));
-    m
-}));
-        m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("leverage".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Null);
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-        m.insert("amount".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::from(precisionAmount));
-        m.insert("max".to_string(), self.parse_safe_number((self.safe_string_k(market.clone(), "maxBaseOrderSize", &[])).as_str()));
-    m
-}));
-        m.insert("price".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::from(precisionPrice));
-        m.insert("max".to_string(), Value::Null);
-    m
-}));
-        m.insert("cost".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), self.parse_safe_number((self.safe_string_k(market.clone(), "minOrderValue", &[])).as_str()));
-        m.insert("max".to_string(), self.parse_safe_number((self.safe_string_k(market.clone(), "maxOrderValue", &[])).as_str()));
-    m
-}));
-    m
-}));
-        m.insert("created".to_string(), self.safe_integer_k(market.clone(), "listTime", &[]));
-        m.insert("info".to_string(), market);
-    m
-})]);
-
-    Value::Null
-}
-
-/*
- * @method
- * @name phemex#fetchMarkets
- * @description retrieves data on all markets for phemex
- * @see https://phemex-docs.github.io/#query-product-information-3
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object[]} an array of objects representing market data
- */
-    pub async fn fetch_markets(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Market>> {
-        let __args: Vec<Value> = vec![params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let mut v2ProductsPromise: crate::value::Dict = self.v2_get_public_products(&[params.clone()]).await.into_dict();
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"",
-        //         "data":{
-        //             "currencies":[
-        //                 {"currency":"BTC","name":"Bitcoin","code":1,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"BTC","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":8},
-        //                 {"currency":"USD","name":"USD","code":2,"valueScale":4,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USD","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":2},
-        //                 {"currency":"USDT","name":"TetherUS","code":3,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USDT","inAssetsDisplay":1,"perpetual":2,"stableCoin":1,"assetsPrecision":8},
-        //             ],
-        //             "products":[
-        //                 {
-        //                     "symbol":"BTCUSD",
-        //                     "code":1,
-        //                     "type":"Perpetual"
-        //                     "displaySymbol":"BTC / USD",
-        //                     "indexSymbol":".BTC",
-        //                     "markSymbol":".MBTC",
-        //                     "fundingRateSymbol":".BTCFR",
-        //                     "fundingRate8hSymbol":".BTCFR8H",
-        //                     "contractUnderlyingAssets":"USD",
-        //                     "settleCurrency":"BTC",
-        //                     "quoteCurrency":"USD",
-        //                     "contractSize":1.0,
-        //                     "lotSize":1,
-        //                     "tickSize":0.5,
-        //                     "priceScale":4,
-        //                     "ratioScale":8,
-        //                     "pricePrecision":1,
-        //                     "minPriceEp":5000,
-        //                     "maxPriceEp":10000000000,
-        //                     "maxOrderQty":1000000,
-        //                     "description":"BTC/USD perpetual contracts are priced on the .BTC Index. Each contract is worth 1 USD. Funding fees are paid and received every 8 hours at UTC time: 00:00, 08:00 and 16:00.",
-        //                     "status":"Listed",
-        //                     "tipOrderQty":1000000,
-        //                     "listTime":1574650800000,
-        //                     "majorSymbol":true,
-        //                     "defaultLeverage":"-10",
-        //                     "fundingInterval":28800,
-        //                     "maxLeverage":100
-        //                 },
-        //                 {
-        //                     "symbol":"sBTCUSDT",
-        //                     "code":1001,
-        //                     "type":"Spot",
-        //                     "displaySymbol":"BTC / USDT",
-        //                     "quoteCurrency":"USDT",
-        //                     "priceScale":8,
-        //                     "ratioScale":8,
-        //                     "pricePrecision":2,
-        //                     "baseCurrency":"BTC",
-        //                     "baseTickSize":"0.000001 BTC",
-        //                     "baseTickSizeEv":100,
-        //                     "quoteTickSize":"0.01 USDT",
-        //                     "quoteTickSizeEv":1000000,
-        //                     "baseQtyPrecision":6,
-        //                     "quoteQtyPrecision":2,
-        //                     "minOrderValue":"10 USDT",
-        //                     "minOrderValueEv":1000000000,
-        //                     "maxBaseOrderSize":"1000 BTC",
-        //                     "maxBaseOrderSizeEv":100000000000,
-        //                     "maxOrderValue":"5,000,000 USDT",
-        //                     "maxOrderValueEv":500000000000000,
-        //                     "defaultTakerFee":"0.001",
-        //                     "defaultTakerFeeEr":100000,
-        //                     "defaultMakerFee":"0.001",
-        //                     "defaultMakerFeeEr":100000,
-        //                     "description":"BTCUSDT is a BTC/USDT spot trading pair. Minimum order value is 1 USDT",
-        //                     "status":"Listed",
-        //                     "tipOrderQty":2,
-        //                     "listTime":1589338800000,
-        //                     "buyPriceUpperLimitPct":110,
-        //                     "sellPriceLowerLimitPct":90,
-        //                     "leverage":5
-        //                 },
-        //             ],
-        //             "perpProductsV2":[
-        //                 {
-        //                     "symbol":"BTCUSDT",
-        //                     "code":41541,
-        //                     "type":"PerpetualV2",
-        //                     "displaySymbol":"BTC / USDT",
-        //                     "indexSymbol":".BTCUSDT",
-        //                     "markSymbol":".MBTCUSDT",
-        //                     "fundingRateSymbol":".BTCUSDTFR",
-        //                     "fundingRate8hSymbol":".BTCUSDTFR8H",
-        //                     "contractUnderlyingAssets":"BTC",
-        //                     "settleCurrency":"USDT",
-        //                     "quoteCurrency":"USDT",
-        //                     "tickSize":"0.1",
-        //                     "priceScale":0,
-        //                     "ratioScale":0,
-        //                     "pricePrecision":1,
-        //                     "baseCurrency":"BTC",
-        //                     "description":"BTC/USDT perpetual contracts are priced on the .BTCUSDT Index. Each contract is worth 1 BTC. Funding fees are paid and received every 8 hours at UTC time: 00:00, 08:00 and 16:00.",
-        //                     "status":"Listed",
-        //                     "tipOrderQty":0,
-        //                     "listTime":1668225600000,
-        //                     "majorSymbol":true,
-        //                     "defaultLeverage":"-10",
-        //                     "fundingInterval":28800,
-        //                     "maxLeverage":100,
-        //                     "maxOrderQtyRq":"1000",
-        //                     "maxPriceRp":"2000000000",
-        //                     "minOrderValueRv":"1",
-        //                     "minPriceRp":"1000.0",
-        //                     "qtyPrecision":3,
-        //                     "qtyStepSize":"0.001",
-        //                     "tipOrderQtyRq":"200",
-        //                     "maxOpenPosLeverage":100.0
-        //                 },
-        //             ],
-        //             "riskLimits":[
-        //                 {
-        //                     "symbol":"BTCUSD",
-        //                     "steps":"50",
-        //                     "riskLimits":[
-        //                         {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
-        //                         {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
-        //                         {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
-        //                     ]
-        //                 },
-        //             ],
-        //             "leverages":[
-        //                 {"initialMargin":"1.0%","initialMarginEr":1000000,"options":[1,2,3,5,10,25,50,100]},
-        //                 {"initialMargin":"1.5%","initialMarginEr":1500000,"options":[1,2,3,5,10,25,50,66]},
-        //                 {"initialMargin":"2.0%","initialMarginEr":2000000,"options":[1,2,3,5,10,25,33,50]},
-        //             ],
-        //             "riskLimitsV2":[
-        //                 {
-        //                     "symbol":"BTCUSDT",
-        //                     "steps":"2000K",
-        //                     "riskLimits":[
-        //                         {"limit":2000000,"initialMarginRr":"0.01","maintenanceMarginRr":"0.005"},
-        //                         {"limit":4000000,"initialMarginRr":"0.015","maintenanceMarginRr":"0.0075"},
-        //                         {"limit":6000000,"initialMarginRr":"0.02","maintenanceMarginRr":"0.01"},
-        //                     ]
-        //                 },
-        //             ],
-        //             "leveragesV2":[
-        //                 {"options":[1.0,2.0,3.0,5.0,10.0,25.0,50.0,100.0],"initialMarginRr":"0.01"},
-        //                 {"options":[1.0,2.0,3.0,5.0,10.0,25.0,50.0,66.67],"initialMarginRr":"0.015"},
-        //                 {"options":[1.0,2.0,3.0,5.0,10.0,25.0,33.0,50.0],"initialMarginRr":"0.02"},
-        //             ],
-        //             "ratioScale":8,
-        //             "md5Checksum":"5c6604814d3c1bafbe602c3d11a7e8bf",
-        //         }
-        //     }
-        //
-        let mut v1ProductsPromise: crate::value::Dict = self.v1_get_exchange_public_products(&[params]).await.into_dict();
-        let v2Productsv1ProductsVariable: Vec<Value> = promise_all(&Value::from(vec![Value::Dict(v2ProductsPromise), Value::Dict(v1ProductsPromise)])).await.as_array().cloned().unwrap_or_default();
-        let mut v2Products: crate::value::Dict = v2Productsv1ProductsVariable.get(0).cloned().unwrap_or(Value::Null).into_dict();
-        let mut v1Products: crate::value::Dict = v2Productsv1ProductsVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut v1ProductsData: crate::value::List = self.safe_list_k(&v1Products, "data", &[Value::from(vec![])]).into_list();
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"OK",
-        //         "data":[
-        //             {
-        //                 "symbol":"BTCUSD",
-        //                 "underlyingSymbol":".BTC",
-        //                 "quoteCurrency":"USD",
-        //                 "baseCurrency":"BTC",
-        //                 "settlementCurrency":"BTC",
-        //                 "maxOrderQty":1000000,
-        //                 "maxPriceEp":100000000000000,
-        //                 "lotSize":1,
-        //                 "tickSize":"0.5",
-        //                 "contractSize":"1 USD",
-        //                 "priceScale":4,
-        //                 "ratioScale":8,
-        //                 "valueScale":8,
-        //                 "defaultLeverage":0,
-        //                 "maxLeverage":100,
-        //                 "initMarginEr":"1000000",
-        //                 "maintMarginEr":"500000",
-        //                 "defaultRiskLimitEv":10000000000,
-        //                 "deleverage":true,
-        //                 "makerFeeRateEr":-250000,
-        //                 "takerFeeRateEr":750000,
-        //                 "fundingInterval":8,
-        //                 "marketUrl":"https://phemex.com/trade/BTCUSD",
-        //                 "description":"BTCUSD is a BTC/USD perpetual contract priced on the .BTC Index. Each contract is worth 1 USD of Bitcoin. Funding is paid and received every 8 hours. At UTC time: 00:00, 08:00, 16:00.",
-        //                 "type":"Perpetual"
-        //             },
-        //         ]
-        //     }
-        //
-        let mut v2ProductsData: crate::value::Dict = self.safe_dict_k(&v2Products, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut products: crate::value::List = self.safe_list_k(&v2ProductsData, "products", &[Value::from(vec![])]).into_list();
-        let mut perpetualProductsV2: crate::value::List = self.safe_list_k(&v2ProductsData, "perpProductsV2", &[Value::from(vec![])]).into_list();
-        products = self.array_concat(Value::Arr(products), &perpetualProductsV2).into_list();
-        let mut riskLimits: Value = self.safe_list_k(&v2ProductsData, "riskLimits", &[Value::from(vec![])]);
-        let mut riskLimitsV2: crate::value::List = self.safe_list_k(&v2ProductsData, "riskLimitsV2", &[Value::from(vec![])]).into_list();
-        riskLimits = self.array_concat(riskLimits, &riskLimitsV2);
-        let mut currencies: crate::value::List = self.safe_list_k(&v2ProductsData, "currencies", &[Value::from(vec![])]).into_list();
-        let mut riskLimitsById: crate::value::Dict = self.index_by(riskLimits, Value::Str("symbol".into())).into_dict();
-        let mut v1ProductsById: crate::value::Dict = self.index_by(Value::Arr(v1ProductsData), Value::Str("symbol".into())).into_dict();
-        let mut currenciesByCode: crate::value::Dict = self.index_by(Value::Arr(currencies), Value::Str("currency".into())).into_dict();
-        let mut result: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1135: bool = true;
-            while { if !__for_first_1135 { i += 1; } __for_first_1135 = false; i < (products.len() as i64) } {
-            let mut market: Value = products.get(i as usize).cloned().unwrap_or(Value::Null);
-            let mut type_var: Option<String> = self.safe_string_lower_k_opt(market.clone(), "type", &[]);
-            if (type_var.as_deref() == Some("perpetual")) || (type_var.as_deref() == Some("perpetualv2")) || (type_var.as_deref() == Some("perpetualpilot")) {
-                let mut id: Option<String> = self.safe_string_k_opt(market.clone(), "symbol", &[]);
-                let mut riskLimitValues: crate::value::Dict = self.safe_dict(&riskLimitsById, id.clone().map(Value::from).unwrap_or(Value::Null), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-                market = self.extend(market.clone(), &[&riskLimitValues]);
-                let mut v1ProductsValues: crate::value::Dict = self.safe_dict(&v1ProductsById, id.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-                market = self.extend(market.clone(), &[&v1ProductsValues]);
-                market = self.parse_swap_market(market);
-            }  else {
-                let mut baseCurrency: Option<String> = self.safe_string_k_opt(market.clone(), "baseCurrency", &[]);
-                let mut currencyValues: crate::value::Dict = self.safe_dict(&currenciesByCode, baseCurrency.map(Value::from).unwrap_or(Value::Null), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-                let mut valueScale: String = self.safe_string_k(&currencyValues, "valueScale", &[Value::Str("8".into())]).as_str().unwrap_or("8").to_string();
-                market = self.extend(market, &[Value::Map({
-                    let mut m = indexmap::IndexMap::new();
-                        m.insert("valueScale".to_string(), Value::from(valueScale));
-                    m
-                })]);
-                market = self.parse_spot_market(market);
-            }
-            if (market != Value::Null) {
-                result.push(market);
-            }
-        }
-        }
-        return Value::from(result);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchCurrencies
- * @description fetches all available currencies on an exchange
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} an associative dictionary of currencies
- */
-    pub async fn fetch_currencies(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Currencies> {
-        let __args: Vec<Value> = vec![params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let mut response: crate::value::Dict = self.v2_get_public_products(&[params]).await.into_dict();
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"OK",
-        //         "data":{
-        //             ...,
-        //             "currencies":[
-        //                 {"currency":"BTC","name":"Bitcoin","code":1,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"BTC","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":8},
-        //                 {"currency":"USD","name":"USD","code":2,"valueScale":4,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USD","inAssetsDisplay":1,"perpetual":0,"stableCoin":0,"assetsPrecision":2},
-        //                 {"currency":"USDT","name":"TetherUS","code":3,"valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"needAddrTag":0,"status":"Listed","displayCurrency":"USDT","inAssetsDisplay":1,"perpetual":2,"stableCoin":1,"assetsPrecision":8},
-        //             ],
-        //             ...
-        //         }
-        //     }
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut currencies: crate::value::List = self.safe_list_k(&data, "currencies", &[Value::from(vec![])]).into_list();
-        return self.parse_currencies(&currencies);
-        Value::Null
-        }).await?))
-    }
-
-
-    pub fn custom_parse_bid_ask(&self, mut bidask: Value, optional_args: &[Value]) -> Value {
-        let mut priceKey = get_arg(optional_args, 0, Value::Int(0));
-        let mut amountKey = get_arg(optional_args, 1, Value::Int(1));
-        let mut market = get_arg(optional_args, 2, Value::Null);
-        if (market == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " customParseBidAsk() requires a market argument")));
-        }
-        let mut amount: Option<String> = self.safe_string_opt(bidask.clone(), amountKey, &[]);
-        if matches!(self.safe_bool_k(market.clone(), "spot", &[Value::Bool(false)]), Value::Bool(true)) {
-            amount = self.from_ev(amount.as_deref(), &[market.clone()]);
-        }
-        return Value::from(vec![self.parse_number(self.from_ep((self.safe_string(bidask, priceKey, &[])).as_str(), &[market]).map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[])]);
-
-    Value::Null
-}
-
-    pub fn custom_parse_order_book(&self, orderbook: impl Into<crate::Value>, symbol: &str, optional_args: &[Value]) -> Value {
-        let mut orderbook: Value = orderbook.into();
-        let mut symbol: Value = symbol.into();
-        let mut timestamp = get_arg(optional_args, 0, Value::Null);
-        let mut bidsKey = get_arg(optional_args, 1, Value::Str("bids".into()));
-        let mut asksKey = get_arg(optional_args, 2, Value::Str("asks".into()));
-        let mut priceKey = get_arg(optional_args, 3, Value::Int(0));
-        let mut amountKey = get_arg(optional_args, 4, Value::Int(1));
-        let mut market = get_arg(optional_args, 5, Value::Null);
-        let mut result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), symbol);
-                m.insert("timestamp".to_string(), timestamp.clone());
-                m.insert("datetime".to_string(), self.iso8601(timestamp));
-                m.insert("nonce".to_string(), Value::Null);
-            m
-        });
-        let mut sides: crate::value::List = std::sync::Arc::new(vec![bidsKey, asksKey]);
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1137: bool = true;
-            while { if !__for_first_1137 { i += 1; } __for_first_1137 = false; i < (sides.len() as i64) } {
-            let mut side: Option<String> = sides.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-            let mut orders: Vec<Value> = Vec::new();
-            let mut bidasks: crate::value::List = self.safe_list(orderbook.clone(), Value::from(side.as_deref()), &[Value::from(vec![])]).into_list();
-            {
-                                let mut k: i64 = 0;
-                let mut __for_first_1136: bool = true;
-                while { if !__for_first_1136 { k += 1; } __for_first_1136 = false; k < (bidasks.len() as i64) } {
-                orders.push(self.custom_parse_bid_ask(bidasks.get(k as usize).cloned().unwrap_or(Value::Null), &[priceKey.clone(), amountKey.clone(), market.clone()]));
-            }
-            }
-            let mut descending: Value = (Value::Bool(i == 0));
-            result.insert(side.as_deref().unwrap_or("null").to_string(), self.sort_by(Value::from(orders), Value::Int(0), &[descending]));
-        }
-        }
-        return Value::Map(result);
-
-    Value::Null
-}
-
-/*
- * @method
- * @name phemex#fetchOrderBook
- * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryorderbook
- * @param {string} symbol unified symbol of the market to fetch the order book for
- * @param {int} [limit] the maximum amount of order book entries to return
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
- */
-    pub async fn fetch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut limit = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isStableSettled: bool = (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC"));
-        if ((market).linear == Some(true)) && isStableSettled {
-            let __ws_arg_0 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.v2_get_md_v2_orderbook(&[__ws_arg_0]).await.into_opt_dict();
-        }  else {
-            if (limit != Value::Null) && (limit.as_f64().unwrap_or(f64::NAN) <= ((30i64) as f64)) {
-                let __ws_arg_1 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-                response = self.v1_get_md_orderbook(&[__ws_arg_1]).await.into_opt_dict();
-            }  else {
-                let __ws_arg_2 = self.extend(Value::Map(request), &[params]);
-                response = self.v1_get_md_fullbook(&[__ws_arg_2]).await.into_opt_dict();
-            }
-        }
-        //
-        //     {
-        //         "error": null,
-        //         "id": 0,
-        //         "result": {
-        //             "book": {
-        //                 "asks": [
-        //                     [ 23415000000, 105262000 ],
-        //                     [ 23416000000, 147914000 ],
-        //                     [ 23419000000, 160914000 ],
-        //                 ],
-        //                 "bids": [
-        //                     [ 23360000000, 32995000 ],
-        //                     [ 23359000000, 221887000 ],
-        //                     [ 23356000000, 284599000 ],
-        //                 ],
-        //             },
-        //             "depth": 30,
-        //             "sequence": 1592059928,
-        //             "symbol": "sETHUSDT",
-        //             "timestamp": 1592387340020000955,
-        //             "type": "snapshot"
-        //         }
-        //     }
-        //
-        let mut result: crate::value::Dict = self.safe_dict_k(&response, "result", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut book: crate::value::Dict = self.safe_dict2(&result, Value::Str("book".into()), Value::Str("orderbook_p".into()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-        let mut timestamp: Option<i64> = self.safe_integer_product_k(&result, "timestamp", Value::Float(0.000001), &[]).as_i64();
-        let mut orderbook: crate::value::Dict = self.custom_parse_order_book(&book, symbol.as_str().unwrap_or_default(), &[Value::from(timestamp), Value::Str("bids".into()), Value::Str("asks".into()), Value::Int(0), Value::Int(1), (market).raw.clone()]).into_dict();
-        let mut nonce: Option<i64> = self.safe_integer_k(&result, "sequence", &[]).as_i64();
-        return self.extend(orderbook, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("nonce".to_string(), Value::from(nonce));
-    m
-})]);
-        Value::Null
-        }).await?))
-    }
-
-    pub fn to_en(&self, mut n: Value, scale: Option<i64>) -> Value {
-        let mut scale: Value = scale.into();
-        if (n == Value::Null) || (scale == Value::Null) {
-            return Value::Null;
-        }
-        let mut stringN: Value = Value::from(self.number_to_string(n));
-        let mut precise = Precise::new(stringN);
-        { let __sv_tmp = self.sum(&[get_value(&precise, &Value::Str("decimals".into())), (match (&(scale), &(Value::Int(-1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
-            Value::Float(y)) => Value::Float(x * y), _ => Value::Null })]); crate::set_value(&mut precise, &Value::Str("decimals".into()), __sv_tmp); }
-        precise.reduce();
-        let mut preciseString: Value = to_string_val(&precise);
-        return self.parse_to_numeric(preciseString);
-
-    Value::Null
-}
-
-    pub fn to_ev(&self, amount: impl Into<crate::Value>, optional_args: &[Value]) -> Value {
-        let mut amount: Value = amount.into();
-        let mut market = get_arg(optional_args, 0, Value::Null);
-        if (amount == Value::Null) || (market == Value::Null) {
-            return amount;
-        }
-        return self.to_en(amount, (self.safe_integer_k(market, "valueScale", &[])).as_i64());
-
-    Value::Null
-}
-
-    pub fn to_ep(&self, price: impl Into<crate::Value>, market: Option<&crate::types::Market>) -> Value {
-        let mut price: Value = price.into();
-        if (price == Value::Null) || (market.is_none()) {
-            return price;
-        }
-        return self.to_en(price, (self.safe_integer_k(&market, "priceScale", &[])).as_i64());
-
-    Value::Null
-}
-
-    pub fn from_en(&self, en: Option<&str>, scale: Option<i64>) -> Option<String> {
-        let mut en: Value = en.into();
-        let mut scale: Value = scale.into();
-        if (en == Value::Null) || (scale == Value::Null) {
-            return None;
-        }
-        let mut precise = Precise::new(en);
-        { let __sv_tmp = self.sum(&[get_value(&precise, &Value::Str("decimals".into())), scale]); crate::set_value(&mut precise, &Value::Str("decimals".into()), __sv_tmp); }
-        precise.reduce();
-        return to_string_val(&precise).as_str().map(str::to_owned);
-}
-
-    pub fn from_ep(&self, ep: Option<&str>, optional_args: &[Value]) -> Option<String> {
-        let mut ep: Value = ep.into();
-        let mut market = get_arg(optional_args, 0, Value::Null);
-        if (ep == Value::Null) || (market == Value::Null) {
-            return ep.as_str().map(str::to_owned);
-        }
-        return self.from_en(ep.as_str(), (self.safe_integer_k(market, "priceScale", &[])).as_i64());
-}
-
-    pub fn from_ev(&self, ev: Option<&str>, optional_args: &[Value]) -> Option<String> {
-        let mut ev: Value = ev.into();
-        let mut market = get_arg(optional_args, 0, Value::Null);
-        if (ev == Value::Null) || (market == Value::Null) {
-            return ev.as_str().map(str::to_owned);
-        }
-        return self.from_en(ev.as_str(), (self.safe_integer_k(market, "valueScale", &[])).as_i64());
-}
-
-    pub fn from_er(&self, mut er: Value, market: Option<&crate::types::Market>) -> Option<String> {
-        if (er == Value::Null) || (market.is_none()) {
-            return er.as_str().map(str::to_owned);
-        }
-        return self.from_en(er.as_str(), (self.safe_integer_k(&market, "ratioScale", &[])).as_i64());
-}
-
-
-/*
- * @method
- * @name phemex#fetchOHLCV
- * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#querykline
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-kline
- * @param {string} symbol unified symbol of the market to fetch OHLCV data for
- * @param {string} timeframe the length of time each candle represents
- * @param {int} [since] *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch
- * @param {int} [limit] the maximum amount of candles to fetch
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] *USDT settled/ linear swaps only* end time in ms
- * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
- */
-    pub async fn fetch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::OHLCV>> {
-        let __args: Vec<Value> = vec![Value::from(symbol), timeframe.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut userLimit: Option<i64> = limit.as_i64();
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-                m.insert("resolution".to_string(), self.safe_string(self.timeframes.clone(), timeframe.clone(), &[timeframe.clone()]));
-            m
-        });
-        let mut until: Option<i64> = self.safe_integer2(params.clone(), Value::Str("until".into()), Value::Str("to".into()), &[]).as_i64();
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, &["until"], &[]).into_dict();
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isStableSettled: bool = ((marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC")));
-        let mut usesSpecialFromToEndpoint: bool = (((market).linear == Some(true)) || isStableSettled) && ((since != Value::Null) || (until.is_some()));
-        let mut maxLimit: i64 = 1000;
-        if usesSpecialFromToEndpoint {
-            maxLimit = 2000;
-        }
-        let mut limitResolved: Option<i64> = (if (limit == Value::Null) { Some(maxLimit) } else { (if let Some(__m0) = limit.as_i64() { Some(i64::min(__m0, maxLimit)) } else { None }) });
-        request.insert("limit".into(), Value::from(limitResolved));
-        let mut sinceSeconds: Value = Value::Null;
-        let mut response: Option<crate::value::Dict> = None;
-        if ((market).linear == Some(true)) || isStableSettled {
-            if (until.is_some()) || (since != Value::Null) {
-                let mut candleDuration: i64 = self.parse_timeframe(timeframe.clone());
-                if (since != Value::Null) {
-                    let mut fromSeconds: Value = ((match ((since).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.round())).unwrap_or(Value::Null);
-                    sinceSeconds = fromSeconds.clone();
-                    request.insert("from".into(), fromSeconds.clone());
-                    if (until.is_some()) {
-                        request.insert("to".into(), Value::from((if let Some(__x) = ((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })) { Some(f64::round(__x)) } else { None })));
-                    }  else {
-                        // when since is defined 'to' is mandatory
-                        let mut now: i64 = self.seconds();
-                        let mut to: Option<i64> = self.parse_to_int(Value::from((if let Some(__l) = (self.parse_to_int(fromSeconds)) { Some(__l + ((maxLimit * candleDuration))) } else { None })));
-                        request.insert("to".into(), (if (to > Some(now)) { Value::from(now) } else { Value::from(to) }));
-                    }
-                }  else if (until.is_some()) {
-                    // when 'to' is defined since is mandatory
-                    let mut untilSeconds: Option<f64> = (if let Some(__x) = ((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })) { Some(f64::round(__x)) } else { None });
-                    sinceSeconds = Value::from((if let Some(__l) = untilSeconds { Some(__l - (((maxLimit * candleDuration)) as f64)) } else { None }));
-                    request.insert("from".into(), sinceSeconds.clone());
-                    request.insert("to".into(), Value::from(untilSeconds));
-                }
-                let __ws_arg_3 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-                response = self.public_get_md_v2_kline_list(&[__ws_arg_3]).await.into_opt_dict();
-            }  else {
-                let __ws_arg_4 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-                response = self.public_get_md_v2_kline_last(&[__ws_arg_4]).await.into_opt_dict();
-            }
-        }  else {
-            let __ws_arg_5 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.public_get_md_v2_kline(&[__ws_arg_5]).await.into_opt_dict();
-        }
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"OK",
-        //         "data":{
-        //             "total":-1,
-        //             "rows":[
-        //                 [1592467200,300,23376000000,23322000000,23381000000,23315000000,23367000000,208671000,48759063370],
-        //                 [1592467500,300,23367000000,23314000000,23390000000,23311000000,23331000000,234820000,54848948710],
-        //                 [1592467800,300,23331000000,23385000000,23391000000,23326000000,23387000000,152931000,35747882250],
-        //             ]
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut rows: crate::value::List = self.safe_list_k(&data, "rows", &[Value::from(vec![])]).into_list();
-        // the from/to endpoint works in seconds and the parser receives that value
-        let mut sinceResolved: Value = since;
-        if usesSpecialFromToEndpoint {
-            sinceResolved = sinceSeconds;
-        }
-        return self.parse_ohlc_vs(&rows, Some(&market), &[timeframe, sinceResolved, Value::from(userLimit)]);
-        Value::Null
-        }).await?))
-    }
-
-
-/*
- * @method
- * @name phemex#fetchTicker
- * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query24hrsticker
- * @param {string} symbol unified symbol of the market to fetch the ticker for
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
- */
-    pub async fn fetch_ticker(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Ticker> {
-        let __args: Vec<Value> = vec![Value::from(symbol), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut response: Option<crate::value::Dict> = None;
-        if (market).swap {
-            if ((market).inverse == Some(true)) || (Value::from((market).settle.as_deref()).as_str() == Some("USD")) {
-                let __ws_arg_6 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-                response = self.v1_get_md_ticker24hr(&[__ws_arg_6]).await.into_opt_dict();
-            }  else {
-                let __ws_arg_7 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-                response = self.v2_get_md_v2_ticker24hr(&[__ws_arg_7]).await.into_opt_dict();
-            }
-        }  else {
-            let __ws_arg_8 = self.extend(Value::Map(request), &[params]);
-            response = self.v1_get_md_spot_ticker24hr(&[__ws_arg_8]).await.into_opt_dict();
-        }
-        //
-        // spot
-        //
-        //     {
-        //         "error": null,
-        //         "id": 0,
-        //         "result": {
-        //             "askEp": 943836000000,
-        //             "bidEp": 943601000000,
-        //             "highEp": 955946000000,
-        //             "lastEp": 943803000000,
-        //             "lowEp": 924973000000,
-        //             "openEp": 948693000000,
-        //             "symbol": "sBTCUSDT",
-        //             "timestamp": 1592471203505728630,
-        //             "turnoverEv": 111822826123103,
-        //             "volumeEv": 11880532281
-        //         }
-        //     }
-        //
-        // swap
-        //
-        //     {
-        //         "error": null,
-        //         "id": 0,
-        //         "result": {
-        //             "askEp": 2332500,
-        //             "bidEp": 2331000,
-        //             "fundingRateEr": 10000,
-        //             "highEp": 2380000,
-        //             "indexEp": 2329057,
-        //             "lastEp": 2331500,
-        //             "lowEp": 2274000,
-        //             "markEp": 2329232,
-        //             "openEp": 2337500,
-        //             "openInterest": 1298050,
-        //             "predFundingRateEr": 19921,
-        //             "symbol": "ETHUSD",
-        //             "timestamp": 1592474241582701416,
-        //             "turnoverEv": 47228362330,
-        //             "volume": 4053863
-        //         }
-        //     }
-        //
-        let mut result: crate::value::Dict = self.safe_dict_k(&response, "result", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_ticker(self, &result, Some(&market));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchTickers
- * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
- * @see https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols-2     // spot
- * @see https://phemex-docs.github.io/#query-24-ticker-for-all-symbols             // linear
- * @see https://phemex-docs.github.io/#query-24-hours-ticker-for-all-symbols       // inverse
- * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
- */
-    pub async fn fetch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Tickers> {
-        let __args: Vec<Value> = vec![Value::from(symbols), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbols = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: Option<crate::types::Market> = None;
-        if (symbols != Value::Null) {
-            let mut first: Option<String> = self.safe_string_opt(symbols.clone(), Value::Int(0), &[]);
-            market = Some(match self.market(first.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        }
-        let type_varparamsMarketTypeVariable: Vec<Value> = self.handle_market_type_and_params(Value::Str("fetchTickers".into()), market.as_ref(), &[params]).as_array().cloned().unwrap_or_default();
-        let mut type_var: Option<String> = type_varparamsMarketTypeVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let subTypeparamsSubTypeVariable: Vec<Value> = self.handle_sub_type_and_params(Value::Str("fetchTickers".into()), market.as_ref(), &[Value::from(&paramsMarketType)]).as_array().cloned().unwrap_or_default();
-        let mut subType: Option<String> = subTypeparamsSubTypeVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut query: crate::value::Dict = self.omit(&paramsSubType, Value::Str("type".into()), &[]).into_dict();
-        let mut response: Option<crate::value::Dict> = None;
-        if (type_var.as_deref() == Some("spot")) {
-            response = self.v1_get_md_spot_ticker24hr_all(&[Value::from(&query)]).await.into_opt_dict();
-        }  else if (subType.as_deref() == Some("inverse")) || (self.safe_string_k(&market, "settle", &[]).as_str() == Some("USD")) {
-            response = self.v1_get_md_ticker24hr_all(&[Value::from(&query)]).await.into_opt_dict();
-        }  else {
-            response = self.v2_get_md_v2_ticker24hr_all(&[Value::Dict(query)]).await.into_opt_dict();
-        }
-        let mut result: crate::value::List = self.safe_list_k(&response, "result", &[Value::from(vec![])]).into_list();
-        return self.parse_tickers(&result, &[symbols]);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchTrades
- * @description get the list of most recent trades for a particular symbol
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#querytrades
- * @param {string} symbol unified symbol of the market to fetch trades for
- * @param {int} [since] timestamp in ms of the earliest trade to fetch
- * @param {int} [limit] the maximum amount of trades to fetch
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
- */
-    pub async fn fetch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut since = get_arg(optional_args, 0, Value::Null);
-        let mut limit = get_arg(optional_args, 1, Value::Null);
-        let mut params = get_arg(optional_args, 2, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isStableSettled: bool = (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC"));
-        if ((market).linear == Some(true)) && isStableSettled {
-            let __ws_arg_9 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.v2_get_md_v2_trade(&[__ws_arg_9]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_10 = self.extend(Value::Map(request), &[params]);
-            response = self.v1_get_md_trade(&[__ws_arg_10]).await.into_opt_dict();
-        }
-        //
-        //     {
-        //         "error": null,
-        //         "id": 0,
-        //         "result": {
-        //             "sequence": 1315644947,
-        //             "symbol": "BTCUSD",
-        //             "trades": [
-        //                 [ 1592541746712239749, 13156448570000, "Buy", 93070000, 40173 ],
-        //                 [ 1592541740434625085, 13156447110000, "Sell", 93065000, 5000 ],
-        //                 [ 1592541732958241616, 13156441390000, "Buy", 93070000, 3460 ],
-        //             ],
-        //             "type": "snapshot"
-        //         }
-        //     }
-        //
-        let mut result: crate::value::Dict = self.safe_dict_k(&response, "result", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut trades: crate::value::List = self.safe_list2(&result, Value::Str("trades".into()), Value::Str("trades_p".into()), &[Value::from(vec![])]).into_list();
-        return self.parse_trades(&trades, Some(&market), &[since, limit]);
-        Value::Null
-        }).await?))
-    }
-
-
-    pub fn parse_spot_balance(&self, response: impl Into<crate::Value>) -> Value {
-        let mut response: Value = response.into();
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"",
-        //         "data":[
-        //             {
-        //                 "currency":"USDT",
-        //                 "balanceEv":0,
-        //                 "lockedTradingBalanceEv":0,
-        //                 "lockedWithdrawEv":0,
-        //                 "lastUpdateTimeNs":1592065834511322514,
-        //                 "walletVid":0
-        //             },
-        //             {
-        //                 "currency":"ETH",
-        //                 "balanceEv":0,
-        //                 "lockedTradingBalanceEv":0,
-        //                 "lockedWithdrawEv":0,
-        //                 "lastUpdateTimeNs":1592065834511322514,
-        //                 "walletVid":0
-        //             }
-        //         ]
-        //     }
-        //
-        let mut timestamp: Value = Value::Null;
-        let mut result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
-            m
-        });
-        let mut data: crate::value::List = self.safe_list_k(response, "data", &[Value::from(vec![])]).into_list();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1138: bool = true;
-            while { if !__for_first_1138 { i += 1; } __for_first_1138 = false; i < (data.len() as i64) } {
-            let mut balance: crate::value::Dict = self.safe_dict(&data, Value::Int(i), &[]).into_dict();
-            let mut currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
-            let mut code: Option<String> = self.safe_currency_code(currencyId.map(Value::from).unwrap_or(Value::Null), None);
-            let mut currency: crate::value::Dict = self.safe_dict(self.currencies.clone(), Value::from(code.as_deref()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-            let mut scale: i64 = self.safe_integer_k(&currency, "valueScale", &[Value::Int(8)]).as_i64().unwrap_or(8);
-            let mut account: indexmap::IndexMap<String, Value> = self.account().as_map().cloned().unwrap_or_default();
-            let mut balanceEv: Option<String> = self.safe_string_k_opt(&balance, "balanceEv", &[]);
-            let mut lockedTradingBalanceEv: Option<String> = self.safe_string_k_opt(&balance, "lockedTradingBalanceEv", &[]);
-            let mut lockedWithdrawEv: Option<String> = self.safe_string_k_opt(&balance, "lockedWithdrawEv", &[]);
-            let mut total: Option<String> = self.from_en(balanceEv.as_deref(), Some(scale));
-            let mut lockedTradingBalance: Option<String> = self.from_en(lockedTradingBalanceEv.as_deref(), Some(scale));
-            let mut lockedWithdraw: Option<String> = self.from_en(lockedWithdrawEv.as_deref(), Some(scale));
-            let mut used: Option<String> = crate::precise::Precise::stringAdd(&lockedTradingBalance, &lockedWithdraw).as_str().map(str::to_owned);
-            let mut lastUpdateTimeNs: Option<i64> = self.safe_integer_product_k(&balance, "lastUpdateTimeNs", Value::Float(0.000001), &[]).as_i64();
-            if (timestamp == Value::Null) || (lastUpdateTimeNs.is_none()) {
-                timestamp = Value::from(lastUpdateTimeNs);
-            }  else {
-                timestamp = crate::runtime::Math::max(&timestamp, &Value::from(lastUpdateTimeNs));
-            }
-            account.insert("total".into(), total.map(Value::from).unwrap_or(Value::Null));
-            account.insert("used".into(), used.map(Value::from).unwrap_or(Value::Null));
-            result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
-        }
-        }
-        result.insert("timestamp".into(), timestamp.clone());
-        result.insert("datetime".into(), self.iso8601(timestamp));
-        return self.safe_balance(Value::Map(result));
-
-    Value::Null
-}
-
-    pub fn parse_swap_balance(&self, response: impl Into<crate::Value>) -> Value {
-        let mut response: Value = response.into();
-        // usdt
-        //   {
-        //       "info": {
-        //         "code": "0",
-        //         "msg": '',
-        //         "data": {
-        //           "account": {
-        //             "userID": "940666",
-        //             "accountId": "9406660003",
-        //             "currency": "USDT",
-        //             "accountBalanceRv": "99.93143972",
-        //             "totalUsedBalanceRv": "0.40456",
-        //             "bonusBalanceRv": "0"
-        //           },
-        //   }
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"",
-        //         "data":{
-        //             "account":{
-        //                 "accountId":6192120001,
-        //                 "currency":"BTC",
-        //                 "accountBalanceEv":1254744,
-        //                 "totalUsedBalanceEv":0,
-        //                 "bonusBalanceEv":1254744
-        //             }
-        //         }
-        //     }
-        //
-        let mut result: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("info".to_string(), response.clone());
-            m
-        });
-        let mut data: crate::value::Dict = self.safe_dict_k(response, "data", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-        let mut balance: crate::value::Dict = self.safe_dict_k(&data, "account", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut currencyId: Option<String> = self.safe_string_k_opt(&balance, "currency", &[]);
-        let mut code: Option<String> = self.safe_currency_code(currencyId.map(Value::from).unwrap_or(Value::Null), None);
-        let mut currency: crate::types::Currency = self.currency(Value::from(code.as_deref()));
-        let mut valueScale: i64 = self.safe_integer_k(&currency, "valueScale", &[Value::Int(8)]).as_i64().unwrap_or(8);
-        let mut account: indexmap::IndexMap<String, Value> = self.account().as_map().cloned().unwrap_or_default();
-        let mut accountBalanceEv: Option<String> = self.safe_string2_opt(&balance, Value::Str("accountBalanceEv".into()), Value::Str("accountBalanceRv".into()), &[]);
-        let mut totalUsedBalanceEv: Option<String> = self.safe_string2_opt(&balance, Value::Str("totalUsedBalanceEv".into()), Value::Str("totalUsedBalanceRv".into()), &[]);
-        let mut needsConversion: bool = code.as_deref() != Some("USDT");
-        account.insert("total".into(), (if needsConversion { self.from_en(accountBalanceEv.as_deref(), Some(valueScale)).map(Value::from).unwrap_or(Value::Null) } else { accountBalanceEv.clone().map(Value::from).unwrap_or(Value::Null) }));
-        account.insert("used".into(), (if needsConversion { self.from_en(totalUsedBalanceEv.as_deref(), Some(valueScale)).map(Value::from).unwrap_or(Value::Null) } else { totalUsedBalanceEv.clone().map(Value::from).unwrap_or(Value::Null) }));
-        result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Map(account));
-        return self.safe_balance(Value::Map(result));
-
-    Value::Null
-}
-
-/*
- * @method
- * @name phemex#fetchBalance
- * @description query for balance and get the amount of funds available for trading or funds locked in orders
- * @see https://phemex-docs.github.io/#query-wallets
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query-account-positions
- * @see https://phemex-docs.github.io/#query-trading-account-and-positions
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.type] spot or swap
- * @param {string} [params.code] *swap only* currency code of the balance to query (USD, USDT, etc), default is USDT
- * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
- */
-    pub async fn fetch_balance(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Balances> {
-        let __args: Vec<Value> = vec![params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let type_varparamsMarketTypeVariable: Vec<Value> = self.handle_market_type_and_params(Value::Str("fetchBalance".into()), None, &[params]).as_array().cloned().unwrap_or_default();
-        let mut type_var: Option<String> = type_varparamsMarketTypeVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut code: Option<String> = self.safe_string_k_opt(&paramsMarketType, "code", &[]);
-        let mut paramsOmitted: crate::value::Dict = self.omit(&paramsMarketType, &["code"], &[]).into_dict();
-        let mut response: Option<crate::value::Dict> = None;
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        if (type_var.as_deref() != Some("spot")) && (type_var.as_deref() != Some("swap")) {
-            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " does not support ").into()), type_var.map(Value::from).unwrap_or(Value::Null)).into()), " markets, only spot and swap")));
-        }
-        if (type_var.as_deref() == Some("swap")) {
-            let settleparamsSettleVariable: Vec<Value> = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchBalance".into()), Value::Str("settle".into()), &[Value::Str("USDT".into())]).as_array().cloned().unwrap_or_default();
-            let mut settle: Option<String> = settleparamsSettleVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-            let mut paramsSettle: crate::value::Dict = settleparamsSettleVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-            if (code.is_some()) || (settle.is_some()) {
-                let mut coin: Option<String> = None;
-                if (code.is_some()) {
-                    coin = code;
-                }  else {
-                    coin = settle;
-                }
-                let mut currency: crate::types::Currency = self.currency(coin.map(Value::from).unwrap_or(Value::Null));
-                request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
-                if (crate::value::KeyRead::key_read(&&currency, "id").as_str() == Some("USDT")) {
-                    let __ws_arg_11 = self.extend(Value::Map(request.clone()), &[&paramsSettle]);
-                    response = self.private_get_g_accounts_account_positions(&[__ws_arg_11]).await.into_opt_dict();
-                }  else {
-                    let __ws_arg_12 = self.extend(Value::Map(request.clone()), &[&paramsSettle]);
-                    response = self.private_get_accounts_account_positions(&[__ws_arg_12]).await.into_opt_dict();
-                }
-            }  else {
-                let mut currency: Option<String> = self.safe_string_k_opt(&paramsSettle, "currency", &[]);
-                if (currency.is_none()) {
-                    panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " fetchBalance() requires a code parameter or a currency or settle parameter for ").into()), type_var.map(Value::from).unwrap_or(Value::Null)).into()), " type")));
-                }
-                let __ws_arg_13 = self.extend(Value::Map(request.clone()), &[&paramsSettle]);
-                response = self.private_get_spot_wallets(&[__ws_arg_13]).await.into_opt_dict();
-            }
-        }  else {
-            let __ws_arg_14 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.private_get_spot_wallets(&[__ws_arg_14]).await.into_opt_dict();
-        }
-        //
-        // usdt
-        //   {
-        //       "info": {
-        //         "code": "0",
-        //         "msg": '',
-        //         "data": {
-        //           "account": {
-        //             "userID": "940666",
-        //             "accountId": "9406660003",
-        //             "currency": "USDT",
-        //             "accountBalanceRv": "99.93143972",
-        //             "totalUsedBalanceRv": "0.40456",
-        //             "bonusBalanceRv": "0"
-        //           },
-        //   }
-        //
-        // spot
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"",
-        //         "data":[
-        //             {
-        //                 "currency":"USDT",
-        //                 "balanceEv":0,
-        //                 "lockedTradingBalanceEv":0,
-        //                 "lockedWithdrawEv":0,
-        //                 "lastUpdateTimeNs":1592065834511322514,
-        //                 "walletVid":0
-        //             },
-        //             {
-        //                 "currency":"ETH",
-        //                 "balanceEv":0,
-        //                 "lockedTradingBalanceEv":0,
-        //                 "lockedWithdrawEv":0,
-        //                 "lastUpdateTimeNs":1592065834511322514,
-        //                 "walletVid":0
-        //             }
-        //         ]
-        //     }
-        //
-        // swap
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"",
-        //         "data":{
-        //             "account":{
-        //                 "accountId":6192120001,
-        //                 "currency":"BTC",
-        //                 "accountBalanceEv":1254744,
-        //                 "totalUsedBalanceEv":0,
-        //                 "bonusBalanceEv":1254744
-        //             },
-        //             "positions":[
-        //                 {
-        //                     "accountID":6192120001,
-        //                     "symbol":"BTCUSD",
-        //                     "currency":"BTC",
-        //                     "side":"None",
-        //                     "positionStatus":"Normal",
-        //                     "crossMargin":false,
-        //                     "leverageEr":0,
-        //                     "leverage":0E-8,
-        //                     "initMarginReqEr":1000000,
-        //                     "initMarginReq":0.01000000,
-        //                     "maintMarginReqEr":500000,
-        //                     "maintMarginReq":0.00500000,
-        //                     "riskLimitEv":10000000000,
-        //                     "riskLimit":100.00000000,
-        //                     "size":0,
-        //                     "value":0E-8,
-        //                     "valueEv":0,
-        //                     "avgEntryPriceEp":0,
-        //                     "avgEntryPrice":0E-8,
-        //                     "posCostEv":0,
-        //                     "posCost":0E-8,
-        //                     "assignedPosBalanceEv":0,
-        //                     "assignedPosBalance":0E-8,
-        //                     "bankruptCommEv":0,
-        //                     "bankruptComm":0E-8,
-        //                     "bankruptPriceEp":0,
-        //                     "bankruptPrice":0E-8,
-        //                     "positionMarginEv":0,
-        //                     "positionMargin":0E-8,
-        //                     "liquidationPriceEp":0,
-        //                     "liquidationPrice":0E-8,
-        //                     "deleveragePercentileEr":0,
-        //                     "deleveragePercentile":0E-8,
-        //                     "buyValueToCostEr":1150750,
-        //                     "buyValueToCost":0.01150750,
-        //                     "sellValueToCostEr":1149250,
-        //                     "sellValueToCost":0.01149250,
-        //                     "markPriceEp":96359083,
-        //                     "markPrice":9635.90830000,
-        //                     "markValueEv":0,
-        //                     "markValue":null,
-        //                     "unRealisedPosLossEv":0,
-        //                     "unRealisedPosLoss":null,
-        //                     "estimatedOrdLossEv":0,
-        //                     "estimatedOrdLoss":0E-8,
-        //                     "usedBalanceEv":0,
-        //                     "usedBalance":0E-8,
-        //                     "takeProfitEp":0,
-        //                     "takeProfit":null,
-        //                     "stopLossEp":0,
-        //                     "stopLoss":null,
-        //                     "realisedPnlEv":0,
-        //                     "realisedPnl":null,
-        //                     "cumRealisedPnlEv":0,
-        //                     "cumRealisedPnl":null
-        //                 }
-        //             ]
-        //         }
-        //     }
-        //
-        if (type_var.as_deref() == Some("swap")) {
-            return self.parse_swap_balance(&response);
-        }
-        return self.parse_spot_balance(&response);
-        Value::Null
-        }).await?))
-    }
-
-    pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
-        let mut status: Value = status.into();
-        let mut statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("Created".to_string(), Value::Str("open".into()));
-                m.insert("Untriggered".to_string(), Value::Str("open".into()));
-                m.insert("Deactivated".to_string(), Value::Str("closed".into()));
-                m.insert("Triggered".to_string(), Value::Str("open".into()));
-                m.insert("Rejected".to_string(), Value::Str("rejected".into()));
-                m.insert("New".to_string(), Value::Str("open".into()));
-                m.insert("PartiallyFilled".to_string(), Value::Str("open".into()));
-                m.insert("Filled".to_string(), Value::Str("closed".into()));
-                m.insert("Canceled".to_string(), Value::Str("canceled".into()));
-                m.insert("Suspended".to_string(), Value::Str("canceled".into()));
-                m.insert("1".to_string(), Value::Str("open".into()));
-                m.insert("2".to_string(), Value::Str("canceled".into()));
-                m.insert("3".to_string(), Value::Str("closed".into()));
-                m.insert("4".to_string(), Value::Str("canceled".into()));
-                m.insert("5".to_string(), Value::Str("open".into()));
-                m.insert("6".to_string(), Value::Str("open".into()));
-                m.insert("7".to_string(), Value::Str("closed".into()));
-                m.insert("8".to_string(), Value::Str("canceled".into()));
-            m
-        });
-        return self.safe_string_opt(&statuses, status.clone(), &[status.clone()]);
-}
-
-    pub fn parse_order_type(&self, type_var: Option<&str>) -> Option<String> {
-        let mut type_var: Value = type_var.into();
-        let mut types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("1".to_string(), Value::Str("market".into()));
-                m.insert("2".to_string(), Value::Str("limit".into()));
-                m.insert("3".to_string(), Value::Str("stop".into()));
-                m.insert("4".to_string(), Value::Str("stopLimit".into()));
-                m.insert("5".to_string(), Value::Str("market".into()));
-                m.insert("6".to_string(), Value::Str("limit".into()));
-                m.insert("7".to_string(), Value::Str("market".into()));
-                m.insert("8".to_string(), Value::Str("market".into()));
-                m.insert("9".to_string(), Value::Str("stopLimit".into()));
-                m.insert("10".to_string(), Value::Str("market".into()));
-                m.insert("Limit".to_string(), Value::Str("limit".into()));
-                m.insert("Market".to_string(), Value::Str("market".into()));
-            m
-        });
-        return self.safe_string_opt(&types, type_var.clone(), &[type_var.clone()]);
-}
-
-    pub fn parse_time_in_force(&self, timeInForce: Option<&str>) -> Option<String> {
-        let mut timeInForce: Value = timeInForce.into();
-        let mut timeInForces: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("GoodTillCancel".to_string(), Value::Str("GTC".into()));
-                m.insert("PostOnly".to_string(), Value::Str("PO".into()));
-                m.insert("ImmediateOrCancel".to_string(), Value::Str("IOC".into()));
-                m.insert("FillOrKill".to_string(), Value::Str("FOK".into()));
-            m
-        });
-        return self.safe_string_opt(&timeInForces, timeInForce.clone(), &[timeInForce.clone()]);
-}
-
-    pub fn parse_spot_order(&self, mut order: Value, market: Option<&crate::types::Market>) -> Value {
-        //
-        // spot
-        //
-        //     {
-        //         "orderID": "d1d09454-cabc-4a23-89a7-59d43363f16d",
-        //         "clOrdID": "309bcd5c-9f6e-4a68-b775-4494542eb5cb",
-        //         "priceEp": 0,
-        //         "action": "New",
-        //         "trigger": "UNSPECIFIED",
-        //         "pegPriceType": "UNSPECIFIED",
-        //         "stopDirection": "UNSPECIFIED",
-        //         "bizError": 0,
-        //         "symbol": "sBTCUSDT",
-        //         "side": "Buy",
-        //         "baseQtyEv": 0,
-        //         "ordType": "Limit",
-        //         "timeInForce": "GoodTillCancel",
-        //         "ordStatus": "Created",
-        //         "cumFeeEv": 0,
-        //         "cumBaseQtyEv": 0,
-        //         "cumQuoteQtyEv": 0,
-        //         "leavesBaseQtyEv": 0,
-        //         "leavesQuoteQtyEv": 0,
-        //         "avgPriceEp": 0,
-        //         "cumBaseAmountEv": 0,
-        //         "cumQuoteAmountEv": 0,
-        //         "quoteQtyEv": 0,
-        //         "qtyType": "ByBase",
-        //         "stopPxEp": 0,
-        //         "pegOffsetValueEp": 0
-        //     }
-        //
-        //     {
-        //         "orderID":"99232c3e-3d6a-455f-98cc-2061cdfe91bc",
-        //         "stopPxEp":0,
-        //         "avgPriceEp":0,
-        //         "qtyType":"ByBase",
-        //         "leavesBaseQtyEv":0,
-        //         "leavesQuoteQtyEv":0,
-        //         "baseQtyEv":"1000000000",
-        //         "feeCurrency":"4",
-        //         "stopDirection":"UNSPECIFIED",
-        //         "symbol":"sETHUSDT",
-        //         "side":"Buy",
-        //         "quoteQtyEv":250000000000,
-        //         "priceEp":25000000000,
-        //         "ordType":"Limit",
-        //         "timeInForce":"GoodTillCancel",
-        //         "ordStatus":"Rejected",
-        //         "execStatus":"NewRejected",
-        //         "createTimeNs":1592675305266037130,
-        //         "cumFeeEv":0,
-        //         "cumBaseValueEv":0,
-        //         "cumQuoteValueEv":0
-        //     }
-        //
-        let mut id: Option<String> = self.safe_string_k_opt(order.clone(), "orderID", &[]);
-        let mut clientOrderId: Option<String> = self.safe_string_k_opt(order.clone(), "clOrdID", &[]);
-        if (clientOrderId.is_some()) && (((clientOrderId.as_deref().unwrap_or_default().chars().count() as i64)) < 1) {
-            clientOrderId = None;
-        }
-        let mut marketId: Option<String> = self.safe_string_k_opt(order.clone(), "symbol", &[]);
-        let mut marketResolved: crate::types::Market = self.safe_market(marketId.map(Value::from).unwrap_or(Value::Null), market, &[]);
-        let mut symbol: Option<String> = crate::value::KeyRead::key_read(&&marketResolved, "symbol").as_str().map(str::to_owned);
-        let mut price: Value = self.from_ep((self.safe_string_k(order.clone(), "priceEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        let mut amount: Value = self.from_ev((self.safe_string_k(order.clone(), "baseQtyEv", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        let mut remaining: Option<String> = self.omit_zero(self.from_ev((self.safe_string_k(order.clone(), "leavesBaseQtyEv", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null));
-        let mut filled: Value = self.from_ev((self.safe_string2(order.clone(), Value::Str("cumBaseQtyEv".into()), Value::Str("cumBaseValueEv".into()), &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        let mut cost: Value = self.from_er(self.safe_string2(order.clone(), Value::Str("cumQuoteValueEv".into()), Value::Str("quoteQtyEv".into()), &[]), Some(&marketResolved)).map(Value::from).unwrap_or(Value::Null);
-        let mut average: Value = self.from_ep((self.safe_string_k(order.clone(), "avgPriceEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null);
-        let mut status: Option<String> = self.parse_order_status((self.safe_string_k(order.clone(), "ordStatus", &[])).as_str());
-        let mut side: Option<String> = self.safe_string_lower_k_opt(order.clone(), "side", &[]);
-        let mut type_var: Option<String> = self.parse_order_type((self.safe_string_k(order.clone(), "ordType", &[])).as_str());
-        let mut timestamp: Option<i64> = self.safe_integer_product2(order.clone(), Value::Str("actionTimeNs".into()), Value::Str("createTimeNs".into()), Value::Float(0.000001), &[]).as_i64();
-        let mut fee: Option<crate::value::Dict> = None;
-        let mut feeCost: Option<String> = self.from_ev((self.safe_string_k(order.clone(), "cumFeeEv", &[])).as_str(), &[crate::Value::from(&marketResolved)]);
-        if (feeCost.is_some()) {
-            fee = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("cost".to_string(), feeCost.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("currency".to_string(), self.safe_currency_code(self.safe_string_k(order.clone(), "feeCurrency", &[]), None).map(Value::from).unwrap_or(Value::Null));
-                m
-            }));
-        }
-        let mut timeInForce: Option<String> = self.parse_time_in_force((self.safe_string_k(order.clone(), "timeInForce", &[])).as_str());
-        let mut triggerPrice: Option<f64> = self.parse_number(Value::from(self.omit_zero(self.from_ep((self.safe_string_k(order.clone(), "stopPxEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]).map(Value::from).unwrap_or(Value::Null))), &[]).as_f64();
-        let mut postOnly: bool = timeInForce.as_deref() == Some("PO");
-        return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order);
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("lastTradeTimestamp".to_string(), Value::Null);
-        m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
-        m.insert("postOnly".to_string(), Value::Bool(postOnly));
-        m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
-        m.insert("price".to_string(), price);
-        m.insert("triggerPrice".to_string(), Value::from(triggerPrice));
-        m.insert("amount".to_string(), amount);
-        m.insert("cost".to_string(), cost);
-        m.insert("average".to_string(), average);
-        m.insert("filled".to_string(), filled);
-        m.insert("remaining".to_string(), remaining.map(Value::from).unwrap_or(Value::Null));
-        m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
-        m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
-        m.insert("trades".to_string(), Value::Null);
-    m
-}), Some(&marketResolved));
-
-    Value::Null
-}
-
-    pub fn parse_order_side(&self, side: Option<&str>) -> Option<String> {
-        let mut side: Value = side.into();
-        let mut sides: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("1".to_string(), Value::Str("buy".into()));
-                m.insert("2".to_string(), Value::Str("sell".into()));
-            m
-        });
-        return self.safe_string_opt(&sides, side.clone(), &[side.clone()]);
-}
-
-    pub fn parse_swap_order(&self, mut order: Value, market: Option<&crate::types::Market>) -> Value {
-        //
-        //     {
-        //         "bizError":0,
-        //         "orderID":"7a1ad384-44a3-4e54-a102-de4195a29e32",
-        //         "clOrdID":"",
-        //         "symbol":"ETHUSD",
-        //         "side":"Buy",
-        //         "actionTimeNs":1592668973945065381,
-        //         "transactTimeNs":0,
-        //         "orderType":"Market",
-        //         "priceEp":2267500,
-        //         "price":226.75000000,
-        //         "orderQty":1,
-        //         "displayQty":0,
-        //         "timeInForce":"ImmediateOrCancel",
-        //         "reduceOnly":false,
-        //         "closedPnlEv":0,
-        //         "closedPnl":0E-8,
-        //         "closedSize":0,
-        //         "cumQty":0,
-        //         "cumValueEv":0,
-        //         "cumValue":0E-8,
-        //         "leavesQty":1,
-        //         "leavesValueEv":11337,
-        //         "leavesValue":1.13370000,
-        //         "stopDirection":"UNSPECIFIED",
-        //         "stopPxEp":0,
-        //         "stopPx":0E-8,
-        //         "trigger":"UNSPECIFIED",
-        //         "pegOffsetValueEp":0,
-        //         "execStatus":"PendingNew",
-        //         "pegPriceType":"UNSPECIFIED",
-        //         "ordStatus":"Created",
-        //         "execInst": "ReduceOnly"
-        //     }
-        //
-        // usdt
-        // {
-        //        "bizError":"0",
-        //        "orderID":"bd720dff-5647-4596-aa4e-656bac87aaad",
-        //        "clOrdID":"ccxt2022843dffac9477b497",
-        //        "symbol":"LTCUSDT",
-        //        "side":"Buy",
-        //        "actionTimeNs":"1677667878751724052",
-        //        "transactTimeNs":"1677667878754017434",
-        //        "orderType":"Limit",
-        //        "priceRp":"40",
-        //        "orderQtyRq":"0.1",
-        //        "displayQtyRq":"0.1",
-        //        "timeInForce":"GoodTillCancel",
-        //        "reduceOnly":false,
-        //        "closedPnlRv":"0",
-        //        "closedSizeRq":"0",
-        //        "cumQtyRq":"0",
-        //        "cumValueRv":"0",
-        //        "leavesQtyRq":"0.1",
-        //        "leavesValueRv":"4",
-        //        "stopDirection":"UNSPECIFIED",
-        //        "stopPxRp":"0",
-        //        "trigger":"UNSPECIFIED",
-        //        "pegOffsetValueRp":"0",
-        //        "pegOffsetProportionRr":"0",
-        //        "execStatus":"New",
-        //        "pegPriceType":"UNSPECIFIED",
-        //        "ordStatus":"New",
-        //        "execInst":"None",
-        //        "takeProfitRp":"0",
-        //        "stopLossRp":"0"
-        //     }
-        //
-        // v2 orderList
-        //    {
-        //        "createdAt":"1677686231301",
-        //        "symbol":"LTCUSDT",
-        //        "orderQtyRq":"0.2",
-        //        "side":"1",
-        //        "posSide":"3",
-        //        "priceRp":"50",
-        //        "execQtyRq":"0",
-        //        "leavesQtyRq":"0.2",
-        //        "execPriceRp":"0",
-        //        "orderValueRv":"10",
-        //        "leavesValueRv":"10",
-        //        "cumValueRv":"0",
-        //        "stopDirection":"0",
-        //        "stopPxRp":"0",
-        //        "trigger":"0",
-        //        "actionBy":"1",
-        //        "execFeeRv":"0",
-        //        "ordType":"2",
-        //        "ordStatus":"5",
-        //        "clOrdId":"4b3b188",
-        //        "orderId":"4b3b1884-87cf-4897-b596-6693b7ed84d1",
-        //        "execStatus":"5",
-        //        "bizError":"0",
-        //        "totalPnlRv":null,
-        //        "avgTransactPriceRp":null,
-        //        "orderDetailsVos":null,
-        //        "tradeType":"0"
-        //    }
-        //
-        let mut id: Option<String> = self.safe_string2_opt(order.clone(), Value::Str("orderID".into()), Value::Str("orderId".into()), &[]);
-        let mut clientOrderId: Option<String> = self.safe_string2_opt(order.clone(), Value::Str("clOrdID".into()), Value::Str("clOrdId".into()), &[]);
-        if (clientOrderId.is_some()) && (((clientOrderId.as_deref().unwrap_or_default().chars().count() as i64)) < 1) {
-            clientOrderId = None;
-        }
-        let mut marketId: Option<String> = self.safe_string_k_opt(order.clone(), "symbol", &[]);
-        let mut symbol: Option<String> = self.safe_symbol(marketId.clone().map(Value::from).unwrap_or(Value::Null), market, &[]).as_str().map(str::to_owned);
-        let mut marketResolved: crate::types::Market = self.safe_market(marketId.map(Value::from).unwrap_or(Value::Null), market, &[]);
-        let mut status: Option<String> = self.parse_order_status((self.safe_string_k(order.clone(), "ordStatus", &[])).as_str());
-        let mut side: Option<String> = self.parse_order_side((self.safe_string_lower_k(order.clone(), "side", &[])).as_str());
-        let mut type_var: Option<String> = self.parse_order_type((self.safe_string_k(order.clone(), "orderType", &[])).as_str());
-        let mut price: Option<String> = self.safe_string_k_opt(order.clone(), "priceRp", &[]);
-        if (price.is_none()) {
-            price = self.from_ep((self.safe_string_k(order.clone(), "priceEp", &[])).as_str(), &[crate::Value::from(&marketResolved)]);
-        }
-        let mut amount: Option<f64> = self.safe_number2(order.clone(), Value::Str("orderQty".into()), Value::Str("orderQtyRq".into()), &[]).as_f64();
-        let mut filled: Option<f64> = self.safe_number2(order.clone(), Value::Str("cumQty".into()), Value::Str("cumQtyRq".into()), &[]).as_f64();
-        let mut remaining: Option<f64> = self.safe_number2(order.clone(), Value::Str("leavesQty".into()), Value::Str("leavesQtyRq".into()), &[]).as_f64();
-        if (self.safe_string_k(order.clone(), "ordStatus", &[]).as_str() == Some("Untriggered")) {
-            // an untriggered order cannot fill, so leaves reads zero while the whole amount is outstanding
-            remaining = None;
-        }
-        let mut timestamp: Option<i64> = self.safe_integer_product_k(order.clone(), "actionTimeNs", Value::Float(0.000001), &[]).as_i64();
-        if (timestamp.is_none()) {
-            timestamp = self.safe_integer_k(order.clone(), "createdAt", &[]).as_i64();
-        }
-        let mut cost: Option<f64> = self.safe_number2(order.clone(), Value::Str("cumValue".into()), Value::Str("cumValueRv".into()), &[]).as_f64();
-        let mut lastTradeTimestamp: Option<i64> = self.safe_integer_product_k(order.clone(), "transactTimeNs", Value::Float(0.000001), &[]).as_i64();
-        if (lastTradeTimestamp == Some(0)) {
-            lastTradeTimestamp = None;
-        }
-        let mut timeInForce: Option<String> = self.parse_time_in_force((self.safe_string_k(order.clone(), "timeInForce", &[])).as_str());
-        let mut triggerPrice: Option<String> = self.omit_zero(self.safe_string2(order.clone(), Value::Str("stopPx".into()), Value::Str("stopPxRp".into()), &[]));
-        let mut postOnly: bool = timeInForce.as_deref() == Some("PO");
-        let mut reduceOnly: Option<bool> = self.safe_bool_k_opt(order.clone(), "reduceOnly", &[]);
-        let mut execInst: Option<String> = self.safe_string_k_opt(order.clone(), "execInst", &[]);
-        if (execInst.as_deref() == Some("ReduceOnly")) {
-            reduceOnly = Some(true);
-        }
-        let mut takeProfit: Option<String> = self.safe_string_k_opt(order.clone(), "takeProfitRp", &[]);
-        let mut stopLoss: Option<String> = self.safe_string_k_opt(order.clone(), "stopLossRp", &[]);
-        let mut feeValue: Option<String> = self.omit_zero(self.safe_string_k(order.clone(), "execFeeRv", &[]));
-        let mut ptFeeRv: Option<String> = self.omit_zero(self.safe_string_k(order.clone(), "ptFeeRv", &[]));
-        let mut fee: Option<crate::value::Dict> = None;
-        if (feeValue.is_some()) {
-            fee = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("cost".to_string(), feeValue.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "quote"));
-                m
-            }));
-        }  else if (ptFeeRv.is_some()) {
-            fee = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("cost".to_string(), ptFeeRv.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("currency".to_string(), Value::Str("PT".into()));
-                m
-            }));
-        }
-        return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), order);
-        m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
-        m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("datetime".to_string(), self.iso8601(timestamp));
-        m.insert("timestamp".to_string(), Value::from(timestamp));
-        m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp));
-        m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
-        m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
-        m.insert("postOnly".to_string(), Value::Bool(postOnly));
-        m.insert("reduceOnly".to_string(), reduceOnly.map_or(Value::Null, Value::Bool));
-        m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
-        m.insert("price".to_string(), price.map(Value::from).unwrap_or(Value::Null));
-        m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));
-        m.insert("takeProfitPrice".to_string(), takeProfit.map(Value::from).unwrap_or(Value::Null));
-        m.insert("stopLossPrice".to_string(), stopLoss.map(Value::from).unwrap_or(Value::Null));
-        m.insert("amount".to_string(), Value::from(amount));
-        m.insert("filled".to_string(), Value::from(filled));
-        m.insert("remaining".to_string(), Value::from(remaining));
-        m.insert("cost".to_string(), Value::from(cost));
-        m.insert("average".to_string(), Value::Null);
-        m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
-        m.insert("fee".to_string(), fee.map_or(Value::Null, Value::Dict));
-        m.insert("trades".to_string(), Value::Null);
-    m
-}), None);
-
-    Value::Null
-}
-
-
-/*
- * @method
- * @name phemex#createOrder
- * @description create a trade order
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#place-order
- * @see https://phemex-docs.github.io/#place-order-http-put-prefered-3
- * @param {string} symbol unified symbol of the market to create an order in
- * @param {string} type 'market' or 'limit'
- * @param {string} side 'buy' or 'sell'
- * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {float} [params.trigger] trigger price for conditional orders
- * @param {object} [params.takeProfit] *swap only* *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
- * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
- * @param {object} [params.stopLoss] *swap only* *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
- * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
- * @param {string} [params.posSide] *swap only* "Merged" for one way mode, "Long" for buy side of hedged mode, "Short" for sell side of hedged mode
- * @param {bool} [params.hedged] *swap only* true for hedged mode, false for one way mode, default is false
- * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let mut type_var = __it.next().unwrap_or_default();
-        let mut side = __it.next().unwrap_or_default();
-        let mut amount = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut price = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut requestSide: String = self.capitalize(side.clone());
-        let mut typeValue: String = self.capitalize(type_var);
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-                m.insert("side".to_string(), Value::from(requestSide));
-                m.insert("ordType".to_string(), Value::from(typeValue.clone()));
-            m
-        });
-        let mut clientOrderId: Option<String> = self.safe_string2_opt(params.clone(), Value::Str("clOrdID".into()), Value::Str("clientOrderId".into()), &[]);
-        let mut stopLoss: Option<crate::value::Dict> = self.safe_dict_k(params.clone(), "stopLoss", &[]).into_opt_dict();
-        let mut takeProfit: Option<crate::value::Dict> = self.safe_dict_k(params.clone(), "takeProfit", &[]).into_opt_dict();
-        let mut hasStopLoss: bool = stopLoss.is_some();
-        let mut hasTakeProfit: bool = takeProfit.is_some();
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isStableSettled: bool = (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC"));
-        if (clientOrderId.is_none()) {
-            let mut brokerId: String = self.safe_string_k(self.options.clone(), "brokerId", &[Value::Str("CCXT123456".into())]).as_str().unwrap_or("CCXT123456").to_string();
-            if (true) {
-                request.insert("clOrdID".into(), Value::Str(format!("{}{}", brokerId, self.uuid16(&[])).into()));
-            }
-        }  else {
-            request.insert("clOrdID".into(), clientOrderId.clone().map(Value::from).unwrap_or(Value::Null));
-        }
-        let mut paramsOmitted: crate::value::Dict = (if (clientOrderId.is_some()) { self.omit(params.clone(), &["clOrdID", "clientOrderId"], &[]) } else { params }).into_dict();
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(Value::from(&paramsOmitted), Value::from(vec![Value::Str("stopPx".into()), Value::Str("stopPrice".into()), Value::Str("triggerPrice".into())]), &[]);
-        if (triggerPrice.is_some()) {
-            if isStableSettled {
-                request.insert("stopPxRp".into(), Value::from(self.price_to_precision(symbol.clone(), triggerPrice.clone().map(Value::from).unwrap_or(Value::Null))));
-            }  else {
-                request.insert("stopPxEp".into(), self.to_ep(triggerPrice.clone().map(Value::from).unwrap_or(Value::Null), Some(&market)));
-            }
-        }
-        let mut orderParams: Value = self.omit(&paramsOmitted, &["stopPx", "stopPrice", "stopLoss", "takeProfit", "triggerPrice"], &[]);
-        if (market).spot {
-            let mut qtyType: String = self.safe_string_k(orderParams.clone(), "qtyType", &[Value::Str("ByBase".into())]).as_str().unwrap_or("ByBase").to_string();
-            if (typeValue == "Market") || (typeValue == "Stop") || (typeValue == "MarketIfTouched") {
-                if (price != Value::Null) {
-                    qtyType = "ByQuote".to_string();
-                }
-            }
-            if (triggerPrice.is_some()) {
-                if (typeValue == "Limit") {
-                    request.insert("ordType".into(), Value::Str("StopLimit".into()));
-                }  else if (typeValue == "Market") {
-                    request.insert("ordType".into(), Value::Str("Stop".into()));
-                }
-                request.insert("trigger".into(), Value::Str("ByLastPrice".into()));
-            }
-            request.insert("qtyType".into(), Value::from(qtyType.clone()));
-            if (qtyType == "ByQuote") {
-                let mut cost: Option<f64> = self.safe_number_k(orderParams.clone(), "cost", &[]).as_f64();
-                orderParams = self.omit(orderParams, Value::Str("cost".into()), &[]);
-                if matches!(self.safe_bool_k(self.options.clone(), "createOrderByQuoteRequiresPrice", &[Value::Bool(false)]), Value::Bool(true)) {
-                    if (price != Value::Null) {
-                        let mut amountString: Option<String> = self.number_to_string(amount.clone());
-                        let mut priceString: Option<String> = self.number_to_string(price.clone());
-                        let mut quoteAmount: Option<String> = crate::precise::Precise::stringMul(&amountString, &priceString).as_str().map(str::to_owned);
-                        cost = self.parse_number(quoteAmount.map(Value::from).unwrap_or(Value::Null), &[]).as_f64();
-                    }  else if (cost.is_none()) {
-                        panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " createOrder() ").into()), qtyType).into()), " requires a price argument or a cost parameter")));
-                    }
-                }
-                cost = (if (cost.is_none()) { amount.as_f64() } else { cost });
-                let mut costString: Option<String> = self.cost_to_precision(symbol.clone(), cost);
-                request.insert("quoteQtyEv".into(), self.to_ev(costString.map(Value::from).unwrap_or(Value::Null), &[(market).raw.clone()]));
-            }  else {
-                let mut amountString: Option<String> = self.amount_to_precision(symbol.clone(), amount.clone());
-                request.insert("baseQtyEv".into(), self.to_ev(amountString.map(Value::from).unwrap_or(Value::Null), &[(market).raw.clone()]));
-            }
-        }  else if (market).swap {
-            let mut hedged: bool = self.safe_bool_k_opt(orderParams.clone(), "hedged", &[Value::Bool(false)]).unwrap_or(false);
-            orderParams = self.omit(orderParams, Value::Str("hedged".into()), &[]);
-            let mut posSide: Option<String> = self.safe_string_lower_k_opt(orderParams.clone(), "posSide", &[]);
-            // a hedged reduceOnly order without posSide closes the opposite side
-            let mut flipSide: bool = (posSide.is_none()) && hedged && self.safe_bool_k(orderParams.clone(), "reduceOnly", &[Value::Bool(false)]).as_bool() == Some(true);
-            let mut oppositeSide: String = (if (side.as_str() == Some("buy")) { "sell".to_string() } else { "buy".to_string() });
-            let mut sideResolved: String = side.as_str().unwrap_or_default().to_string();
-            if flipSide {
-                sideResolved = oppositeSide;
-            }
-            if (posSide.is_none()) {
-                if hedged {
-                    if flipSide {
-                        orderParams = self.omit(orderParams, Value::Str("reduceOnly".into()), &[]);
-                    }
-                    posSide = (if (sideResolved == "buy") { Some("Long".to_string()) } else { Some("Short".to_string()) });
-                }  else {
-                    posSide = Some("Merged".to_string());
-                }
-            }
-            let mut posSideCapitalized: String = self.capitalize(posSide.map(Value::from).unwrap_or(Value::Null));
-            request.insert("posSide".into(), Value::from(posSideCapitalized));
-            if isStableSettled {
-                request.insert("orderQtyRq".into(), Value::from(self.amount_to_precision(symbol.clone(), amount.clone())));
-            }  else {
-                request.insert("orderQty".into(), Value::from(self.parse_to_int(Value::from(self.amount_to_precision(symbol.clone(), amount)))));
-            }
-            if (triggerPrice.is_some()) {
-                let mut triggerType: String = self.safe_string_k(orderParams.clone(), "triggerType", &[Value::Str("ByMarkPrice".into())]).as_str().unwrap_or("ByMarkPrice").to_string();
-                request.insert("triggerType".into(), Value::from(triggerType));
-                // set direction & exchange specific order type
-                let triggerDirectionparamsTriggerDirectionVariable: Vec<Value> = self.handle_param_string(orderParams.clone(), Value::Str("triggerDirection".into()), &[]).as_array().cloned().unwrap_or_default();
-                let mut triggerDirection: Option<String> = triggerDirectionparamsTriggerDirectionVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-                let mut paramsTriggerDirection: crate::value::Dict = triggerDirectionparamsTriggerDirectionVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-                orderParams = Value::Dict(paramsTriggerDirection);
-                if (triggerDirection.is_none()) {
-                    panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " createOrder() also requires a 'triggerDirection' parameter with either 'ascending' or 'descending' value")));
-                }
-                // the flow defined per https://phemex-docs.github.io/#more-order-type-examples
-                if (triggerDirection.as_deref() == Some("ascending")) || (triggerDirection.as_deref() == Some("up")) {
-                    if (sideResolved == "sell") {
-                        request.insert("ordType".into(), (if (typeValue == "Market") { Value::Str("MarketIfTouched".into()) } else { Value::Str("LimitIfTouched".into()) }));
-                    }  else if (sideResolved == "buy") {
-                        request.insert("ordType".into(), (if (typeValue == "Market") { Value::Str("Stop".into()) } else { Value::Str("StopLimit".into()) }));
-                    }
-                }  else if (triggerDirection.as_deref() == Some("descending")) || (triggerDirection.as_deref() == Some("down")) {
-                    if (sideResolved == "sell") {
-                        request.insert("ordType".into(), (if (typeValue == "Market") { Value::Str("Stop".into()) } else { Value::Str("StopLimit".into()) }));
-                    }  else if (sideResolved == "buy") {
-                        request.insert("ordType".into(), (if (typeValue == "Market") { Value::Str("MarketIfTouched".into()) } else { Value::Str("LimitIfTouched".into()) }));
-                    }
-                }
-            }
-            if hasStopLoss || hasTakeProfit {
-                if hasStopLoss {
-                    let mut stopLossTriggerPrice: Option<f64> = self.safe_number2(&stopLoss, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[]).as_f64();
-                    if (stopLossTriggerPrice.is_none()) {
-                        panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id.clone(), " createOrder() requires a trigger price in params[\"stopLoss\"][\"triggerPrice\"] for a stop loss order")));
-                    }
-                    if isStableSettled {
-                        request.insert("stopLossRp".into(), Value::from(self.price_to_precision(symbol.clone(), stopLossTriggerPrice)));
-                    }  else {
-                        request.insert("stopLossEp".into(), self.to_ep(Value::from(stopLossTriggerPrice), Some(&market)));
-                    }
-                    let mut stopLossTriggerPriceType: Option<String> = self.safe_string2_opt(&stopLoss, Value::Str("triggerPriceType".into()), Value::Str("slTrigger".into()), &[]);
-                    if (stopLossTriggerPriceType.is_some()) {
-                        request.insert("slTrigger".into(), self.safe_string(self.options.as_map().and_then(|__m| __m.get("triggerPriceTypesMap")).cloned().unwrap_or(Value::Null), stopLossTriggerPriceType.clone().map(Value::from).unwrap_or(Value::Null), &[stopLossTriggerPriceType.clone().map(Value::from).unwrap_or(Value::Null)]));
-                    }
-                    let mut slLimitPrice: Option<String> = self.safe_string_k_opt(&stopLoss, "price", &[]);
-                    if (slLimitPrice.is_some()) {
-                        request.insert("slPxRp".into(), Value::from(self.price_to_precision(symbol.clone(), slLimitPrice.map(Value::from).unwrap_or(Value::Null))));
-                    }
-                }
-                if hasTakeProfit {
-                    let mut takeProfitTriggerPrice: Option<f64> = self.safe_number2(&takeProfit, Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), &[]).as_f64();
-                    if (takeProfitTriggerPrice.is_none()) {
-                        panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id.clone(), " createOrder() requires a trigger price in params[\"takeProfit\"][\"triggerPrice\"] for a take profit order")));
-                    }
-                    if isStableSettled {
-                        request.insert("takeProfitRp".into(), Value::from(self.price_to_precision(symbol.clone(), takeProfitTriggerPrice)));
-                    }  else {
-                        request.insert("takeProfitEp".into(), self.to_ep(Value::from(takeProfitTriggerPrice), Some(&market)));
-                    }
-                    let mut takeProfitTriggerPriceType: Option<String> = self.safe_string2_opt(&takeProfit, Value::Str("triggerPriceType".into()), Value::Str("tpTrigger".into()), &[]);
-                    if (takeProfitTriggerPriceType.is_some()) {
-                        request.insert("tpTrigger".into(), self.safe_string(self.options.as_map().and_then(|__m| __m.get("triggerPriceTypesMap")).cloned().unwrap_or(Value::Null), takeProfitTriggerPriceType.clone().map(Value::from).unwrap_or(Value::Null), &[takeProfitTriggerPriceType.clone().map(Value::from).unwrap_or(Value::Null)]));
-                    }
-                    let mut tpLimitPrice: Option<String> = self.safe_string_k_opt(&takeProfit, "price", &[]);
-                    if (tpLimitPrice.is_some()) {
-                        request.insert("tpPxRp".into(), Value::from(self.price_to_precision(symbol.clone(), tpLimitPrice.map(Value::from).unwrap_or(Value::Null))));
-                    }
-                }
-            }
-        }
-        if (typeValue == "Limit") || (typeValue == "StopLimit") || (typeValue == "LimitIfTouched") {
-            if isStableSettled {
-                request.insert("priceRp".into(), Value::from(self.price_to_precision(symbol.clone(), price.clone())));
-            }  else {
-                let mut priceString: Option<String> = self.number_to_string(price);
-                request.insert("priceEp".into(), self.to_ep(priceString.map(Value::from).unwrap_or(Value::Null), Some(&market)));
-            }
-        }
-        let mut takeProfitPrice: Option<String> = self.safe_string_k_opt(orderParams.clone(), "takeProfitPrice", &[]);
-        if (takeProfitPrice.is_some()) {
-            if isStableSettled {
-                request.insert("takeProfitRp".into(), Value::from(self.price_to_precision(symbol.clone(), takeProfitPrice.clone().map(Value::from).unwrap_or(Value::Null))));
-            }  else {
-                request.insert("takeProfitEp".into(), self.to_ep(takeProfitPrice.map(Value::from).unwrap_or(Value::Null), Some(&market)));
-            }
-            orderParams = self.omit(orderParams, Value::Str("takeProfitPrice".into()), &[]);
-        }
-        let mut stopLossPrice: Option<String> = self.safe_string_k_opt(orderParams.clone(), "stopLossPrice", &[]);
-        if (stopLossPrice.is_some()) {
-            if isStableSettled {
-                request.insert("stopLossRp".into(), Value::from(self.price_to_precision(symbol, stopLossPrice.clone().map(Value::from).unwrap_or(Value::Null))));
-            }  else {
-                request.insert("stopLossEp".into(), self.to_ep(stopLossPrice.map(Value::from).unwrap_or(Value::Null), Some(&market)));
-            }
-            orderParams = self.omit(orderParams, Value::Str("stopLossPrice".into()), &[]);
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        if isStableSettled {
-            let __ws_arg_15 = self.extend(Value::Map(request.clone()), &[orderParams.clone()]);
-            response = self.private_post_g_orders(&[__ws_arg_15]).await.into_opt_dict();
-        }  else if (market).contract {
-            let __ws_arg_16 = self.extend(Value::Map(request.clone()), &[orderParams.clone()]);
-            response = self.private_post_orders(&[__ws_arg_16]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_17 = self.extend(Value::Map(request), &[orderParams]);
-            response = self.private_post_spot_orders(&[__ws_arg_17]).await.into_opt_dict();
-        }
-        //
-        // spot
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "",
-        //         "data": {
-        //             "orderID": "d1d09454-cabc-4a23-89a7-59d43363f16d",
-        //             "clOrdID": "309bcd5c-9f6e-4a68-b775-4494542eb5cb",
-        //             "priceEp": 0,
-        //             "action": "New",
-        //             "trigger": "UNSPECIFIED",
-        //             "pegPriceType": "UNSPECIFIED",
-        //             "stopDirection": "UNSPECIFIED",
-        //             "bizError": 0,
-        //             "symbol": "sBTCUSDT",
-        //             "side": "Buy",
-        //             "baseQtyEv": 0,
-        //             "ordType": "Limit",
-        //             "timeInForce": "GoodTillCancel",
-        //             "ordStatus": "Created",
-        //             "cumFeeEv": 0,
-        //             "cumBaseQtyEv": 0,
-        //             "cumQuoteQtyEv": 0,
-        //             "leavesBaseQtyEv": 0,
-        //             "leavesQuoteQtyEv": 0,
-        //             "avgPriceEp": 0,
-        //             "cumBaseAmountEv": 0,
-        //             "cumQuoteAmountEv": 0,
-        //             "quoteQtyEv": 0,
-        //             "qtyType": "ByBase",
-        //             "stopPxEp": 0,
-        //             "pegOffsetValueEp": 0
-        //         }
-        //     }
-        //
-        // swap
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"",
-        //         "data":{
-        //             "bizError":0,
-        //             "orderID":"7a1ad384-44a3-4e54-a102-de4195a29e32",
-        //             "clOrdID":"",
-        //             "symbol":"ETHUSD",
-        //             "side":"Buy",
-        //             "actionTimeNs":1592668973945065381,
-        //             "transactTimeNs":0,
-        //             "orderType":"Market",
-        //             "priceEp":2267500,
-        //             "price":226.75000000,
-        //             "orderQty":1,
-        //             "displayQty":0,
-        //             "timeInForce":"ImmediateOrCancel",
-        //             "reduceOnly":false,
-        //             "closedPnlEv":0,
-        //             "closedPnl":0E-8,
-        //             "closedSize":0,
-        //             "cumQty":0,
-        //             "cumValueEv":0,
-        //             "cumValue":0E-8,
-        //             "leavesQty":1,
-        //             "leavesValueEv":11337,
-        //             "leavesValue":1.13370000,
-        //             "stopDirection":"UNSPECIFIED",
-        //             "stopPxEp":0,
-        //             "stopPx":0E-8,
-        //             "trigger":"UNSPECIFIED",
-        //             "pegOffsetValueEp":0,
-        //             "execStatus":"PendingNew",
-        //             "pegPriceType":"UNSPECIFIED",
-        //             "ordStatus":"Created"
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, &data, Some(&market));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#editOrder
- * @description edit a trade order
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#amend-order-by-orderid
- * @param {string} id cancel order id
- * @param {string} symbol unified symbol of the market to create an order in
- * @param {string} type 'market' or 'limit'
- * @param {string} side 'buy' or 'sell'
- * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.posSide] either 'Merged' or 'Long' or 'Short'
- * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn edit_order(&mut self, id: &str, symbol: &str, type_var: &str, side: &str, amount: Option<f64>, price: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), Value::from(symbol), Value::from(type_var), Value::from(side), Value::from(amount), Value::from(price), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut id = __it.next().unwrap_or_default();
-        let mut symbol = __it.next().unwrap_or_default();
-        let mut type_var = __it.next().unwrap_or_default();
-        let mut side = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut amount = get_arg(optional_args, 0, Value::Null);
-        let mut price = get_arg(optional_args, 1, Value::Null);
-        let mut params = get_arg(optional_args, 2, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut clientOrderId: Option<String> = self.safe_string2_opt(params.clone(), Value::Str("clientOrderId".into()), Value::Str("clOrdID".into()), &[]);
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, &["clientOrderId", "clOrdID"], &[]).into_dict();
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isStableSettled: bool = (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC"));
-        if (clientOrderId.is_some()) {
-            request.insert("clOrdID".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        }  else {
-            request.insert("orderID".into(), id);
-        }
-        if (price != Value::Null) {
-            if isStableSettled {
-                request.insert("priceRp".into(), Value::from(self.price_to_precision(Value::from((market).symbol.clone()), price.clone())));
-            }  else {
-                request.insert("priceEp".into(), self.to_ep(price, Some(&market)));
-            }
-        }
-        // Note the uppercase 'V' in 'baseQtyEV' request. that is exchange's requirement at this moment. However, to avoid mistakes from user side, let's support lowercased 'baseQtyEv' too
-        let mut finalQty: Option<String> = self.safe_string_k_opt(&paramsOmitted, "baseQtyEv", &[]);
-        let mut paramsOmitted2: crate::value::Dict = self.omit(&paramsOmitted, &["baseQtyEv"], &[]).into_dict();
-        if (finalQty.is_some()) {
-            request.insert("baseQtyEV".into(), finalQty.map(Value::from).unwrap_or(Value::Null));
-        }  else if (amount != Value::Null) {
-            if isStableSettled {
-                request.insert("orderQtyRq".into(), Value::from(self.amount_to_precision(Value::from((market).symbol.clone()), amount.clone())));
-            }  else {
-                request.insert("baseQtyEV".into(), self.to_ev(amount, &[(market).raw.clone()]));
-            }
-        }
-        let mut triggerPrice: Option<String> = self.safe_string_n_opt(&paramsOmitted2, Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("stopPx".into()), Value::Str("stopPrice".into())]), &[]);
-        if (triggerPrice.is_some()) {
-            if isStableSettled {
-                request.insert("stopPxRp".into(), Value::from(self.price_to_precision(symbol, triggerPrice.clone().map(Value::from).unwrap_or(Value::Null))));
-            }  else {
-                request.insert("stopPxEp".into(), self.to_ep(triggerPrice.map(Value::from).unwrap_or(Value::Null), Some(&market)));
-            }
-        }
-        let mut paramsOmitted3: crate::value::Dict = self.omit(&paramsOmitted2, &["triggerPrice", "stopPx", "stopPrice"], &[]).into_dict();
-        let mut response: Option<crate::value::Dict> = None;
-        if isStableSettled {
-            let mut posSide: Option<String> = self.safe_string_k_opt(&paramsOmitted3, "posSide", &[]);
-            if (posSide.is_none()) {
-                request.insert("posSide".into(), Value::Str("Merged".into()));
-            }
-            let __ws_arg_18 = self.extend(Value::Map(request.clone()), &[&paramsOmitted3]);
-            response = self.private_put_g_orders_replace(&[__ws_arg_18]).await.into_opt_dict();
-        }  else if (market).swap {
-            let __ws_arg_19 = self.extend(Value::Map(request.clone()), &[&paramsOmitted3]);
-            response = self.private_put_orders_replace(&[__ws_arg_19]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_20 = self.extend(Value::Map(request), &[&paramsOmitted3]);
-            response = self.private_put_spot_orders(&[__ws_arg_20]).await.into_opt_dict();
-        }
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, &data, Some(&market));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#cancelOrder
- * @description cancels an open order
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#cancel-single-order-by-orderid
- * @param {string} id order id
- * @param {string} symbol unified symbol of the market the order was made in
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.posSide] either 'Merged' or 'Long' or 'Short'
- * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut id = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " cancelOrder() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut clientOrderId: Option<String> = self.safe_string2_opt(params.clone(), Value::Str("clientOrderId".into()), Value::Str("clOrdID".into()), &[]);
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, &["clientOrderId", "clOrdID"], &[]).into_dict();
-        if (clientOrderId.is_some()) {
-            request.insert("clOrdID".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-        }  else {
-            request.insert("orderID".into(), id);
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        if (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC")) {
-            let mut posSide: Option<String> = self.safe_string_k_opt(&paramsOmitted, "posSide", &[]);
-            if (posSide.is_none()) {
-                request.insert("posSide".into(), Value::Str("Merged".into()));
-            }
-            let __ws_arg_21 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-            response = self.private_delete_g_orders_cancel(&[__ws_arg_21]).await.into_opt_dict();
-        }  else if (market).swap {
-            let __ws_arg_22 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-            response = self.private_delete_orders_cancel(&[__ws_arg_22]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_23 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.private_delete_spot_orders(&[__ws_arg_23]).await.into_opt_dict();
-        }
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, &data, Some(&market));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#cancelAllOrders
- * @description cancel all open orders in a market
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#cancelall
- * @param {string} symbol unified market symbol of the market to cancel orders in
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn cancel_all_orders(&mut self, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
-        let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " cancelAllOrders() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut trigger: bool = self.safe_bool2_opt(params.clone(), Value::Str("stop".into()), Value::Str("trigger".into()), &[Value::Bool(false)]).unwrap_or(false);
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, &["stop", "trigger"], &[]).into_dict();
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        if trigger {
-            request.insert("untriggerred".into(), Value::Bool(trigger));
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        if (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC")) {
-            let __ws_arg_24 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-            response = self.private_delete_g_orders_all(&[__ws_arg_24]).await.into_opt_dict();
-        }  else if (market).swap {
-            let __ws_arg_25 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-            response = self.private_delete_orders_all(&[__ws_arg_25]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.private_delete_spot_orders_all(&[__ws_arg_26]).await.into_opt_dict();
-        }
-        return Value::from(vec![self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), response.map_or(Value::Null, Value::Dict));
-    m
-}), None)]);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchOrder
- * @see https://phemex-docs.github.io/#query-orders-by-ids
- * @description fetches information on an order made by the user
- * @param {string} id the order id
- * @param {string} symbol unified symbol of the market the order was made in
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Order> {
-        let __args: Vec<Value> = vec![Value::from(id), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut id = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchOrder() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut clientOrderId: Option<String> = self.safe_string2_opt(params.clone(), Value::Str("clientOrderId".into()), Value::Str("clOrdID".into()), &[]);
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, &["clientOrderId", "clOrdID"], &[]).into_dict();
-        if (clientOrderId.is_some()) {
-            request.insert("clOrdID".into(), clientOrderId.clone().map(Value::from).unwrap_or(Value::Null));
-        }  else {
-            request.insert("orderID".into(), id.clone());
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        if (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC")) {
-            let __ws_arg_27 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-            response = self.private_get_api_data_g_futures_orders_by_order_id(&[__ws_arg_27]).await.into_opt_dict();
-        }  else if (market).spot {
-            let __ws_arg_28 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
-            response = self.private_get_api_data_spots_orders_by_order_id(&[__ws_arg_28]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_29 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.private_get_exchange_order(&[__ws_arg_29]).await.into_opt_dict();
-        }
-        let mut data: Value = self.safe_value_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut order: Value = data.clone();
-        if (matches!(&data, Value::Arr(_))) {
-            let mut numOrders: i64 = data.len() as i64;
-            if numOrders < 1 {
-                if (clientOrderId.is_some()) {
-                    panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " fetchOrder() ").into()), symbol).into()), " order with clientOrderId ").into()), clientOrderId.as_deref().unwrap_or("null")).into()), " not found")));
-                }  else {
-                    panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " fetchOrder() ").into()), symbol).into()), " order with id ").into()), id).into()), " not found")));
-                }
-            }
-            order = self.safe_dict(data.clone(), Value::Int(0), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]);
-        }  else if (market).spot {
-            let mut rows: crate::value::List = self.safe_list_k(data, "rows", &[Value::from(vec![])]).into_list();
-            let mut numRows: i64 = rows.len() as i64;
-            if numRows < 1 {
-                if (clientOrderId.is_some()) {
-                    panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " fetchOrder() ").into()), symbol).into()), " order with clientOrderId ").into()), clientOrderId.as_deref().unwrap_or("null")).into()), " not found")));
-                }  else {
-                    panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id.clone(), " fetchOrder() ").into()), symbol).into()), " order with id ").into()), id).into()), " not found")));
-                }
-            }
-            order = self.safe_dict(&rows, Value::Int(0), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]);
-        }
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, order, Some(&market));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchOrders
- * @description fetches information on multiple orders made by the user
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryorder
- * @param {string} symbol unified market symbol of the market orders were made in
- * @param {int} [since] the earliest time in ms to fetch orders for
- * @param {int} [limit] the maximum number of order structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn fetch_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
-        let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchOrders() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        if (since != Value::Null) {
-            request.insert("start".into(), since.clone());
-        }
-        if (limit != Value::Null) {
-            request.insert("limit".into(), limit.clone());
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        if (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC")) {
-            request.insert("currency".into(), marketSettle.map(Value::from).unwrap_or(Value::Null));
-            let __ws_arg_30 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.private_get_exchange_order_v2_order_list(&[__ws_arg_30]).await.into_opt_dict();
-        }  else if (market).swap {
-            let __ws_arg_31 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.private_get_exchange_order_list(&[__ws_arg_31]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_32 = self.extend(Value::Map(request), &[params]);
-            response = self.private_get_api_data_spots_orders(&[__ws_arg_32]).await.into_opt_dict();
-        }
-        let mut data: Value = self.safe_value_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]);
-        let mut rows: Value = self.safe_list_k(data.clone(), "rows", &[data.clone()]);
-        return self.parse_orders(rows, Some(&market), &[since, limit]);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchOpenOrders
- * @description fetch all unfilled currently open orders
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryopenorder
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#spotListAllOpenOrder
- * @param {string} symbol unified market symbol
- * @param {int} [since] the earliest time in ms to fetch open orders for
- * @param {int} [limit] the maximum number of open order structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn fetch_open_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
-        let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchOpenOrders() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            if (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC")) {
-                let __ws_arg_33 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-                response = self.private_get_g_orders_active_list(&[__ws_arg_33]).await.into_opt_dict();
-            }  else if (market).swap {
-                let __ws_arg_34 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-                response = self.private_get_orders_active_list(&[__ws_arg_34]).await.into_opt_dict();
-            }  else {
-                let __ws_arg_35 = self.extend(Value::Map(request), &[params]);
-                response = self.private_get_spot_orders(&[__ws_arg_35]).await.into_opt_dict();
-            }
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
-            if e.names("OrderNotFound") {
-                return Value::from(vec![]);
-            }
-            panic!("{}", e);
-        }
-        let (mut data, data__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.safe_value_k(&response, "data", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]) { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
-        if (data.is_some()) {
-            return self.parse_orders(&data, Some(&market), &[since.clone(), limit.clone()]);
-        }  else {
-            let mut rows: crate::value::List = self.safe_list_k(&data__map, "rows", &[Value::from(vec![])]).into_list();
-            return self.parse_orders(&rows, Some(&market), &[since, limit]);
-        }
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchClosedOrders
- * @description fetches information on multiple closed orders made by the user
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#queryorder
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#queryorder
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedgedd-Perpetual-API.md#query-closed-orders-by-symbol
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#spotDataOrdersByIds
- * @param {string} symbol unified market symbol of the market orders were made in
- * @param {int} [since] the earliest time in ms to fetch orders for
- * @param {int} [limit] the maximum number of order structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.settle] the settlement currency to fetch orders for
- * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
- */
-    pub async fn fetch_closed_orders(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Order>> {
-        let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: Option<crate::types::Market> = None;
-        if (symbol != Value::Null) {
-            market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        if (market.is_some()) {
-            request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
-        }
-        if (since != Value::Null) {
-            request.insert("start".into(), since.clone());
-        }
-        if (limit != Value::Null) {
-            request.insert("limit".into(), limit.clone());
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        if (symbol == Value::Null) || (self.safe_string_k(&market, "settle", &[]).as_str() == Some("USDT")) {
-            request.insert("currency".into(), self.safe_string_k(params.clone(), "settle", &[Value::Str("USDT".into())]));
-            let __ws_arg_36 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.private_get_exchange_order_v2_order_list(&[__ws_arg_36]).await.into_opt_dict();
-        }  else if (market.is_some()) && matches!((self.safe_bool_k(&market, "swap", &[Value::Bool(false)])), Value::Bool(true)) {
-            let __ws_arg_37 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.private_get_exchange_order_list(&[__ws_arg_37]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_38 = self.extend(Value::Map(request), &[params]);
-            response = self.private_get_exchange_spot_order(&[__ws_arg_38]).await.into_opt_dict();
-        }
-        //
-        // spot
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"OK",
-        //         "data":{
-        //             "total":8,
-        //             "rows":[
-        //                 {
-        //                     "orderID":"99232c3e-3d6a-455f-98cc-2061cdfe91bc",
-        //                     "stopPxEp":0,
-        //                     "avgPriceEp":0,
-        //                     "qtyType":"ByBase",
-        //                     "leavesBaseQtyEv":0,
-        //                     "leavesQuoteQtyEv":0,
-        //                     "baseQtyEv":"1000000000",
-        //                     "feeCurrency":"4",
-        //                     "stopDirection":"UNSPECIFIED",
-        //                     "symbol":"sETHUSDT",
-        //                     "side":"Buy",
-        //                     "quoteQtyEv":250000000000,
-        //                     "priceEp":25000000000,
-        //                     "ordType":"Limit",
-        //                     "timeInForce":"GoodTillCancel",
-        //                     "ordStatus":"Rejected",
-        //                     "execStatus":"NewRejected",
-        //                     "createTimeNs":1592675305266037130,
-        //                     "cumFeeEv":0,
-        //                     "cumBaseValueEv":0,
-        //                     "cumQuoteValueEv":0
-        //                 },
-        //             ]
-        //         }
-        //     }
-        //
-        let (mut data, data__map): (Option<crate::value::List>, Option<crate::value::Dict>) = (match self.safe_value_k(&response, "data", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]) { Value::Arr(__l) => (Some(__l), None), __v => (None, __v.into_opt_dict()) });
-        if (data.is_some()) {
-            return self.parse_orders(&data, market.as_ref(), &[since.clone(), limit.clone()]);
-        }  else {
-            let mut rows: crate::value::List = self.safe_list_k(&data__map, "rows", &[Value::from(vec![])]).into_list();
-            return self.parse_orders(&rows, market.as_ref(), &[since, limit]);
-        }
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchMyTrades
- * @description fetch all trades made by the user
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-user-trade
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query-user-trade
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#spotDataTradesHist
- * @param {string} symbol unified market symbol
- * @param {int} [since] the earliest time in ms to fetch trades for
- * @param {int} [limit] the maximum number of trades structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
- */
-    pub async fn fetch_my_trades(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
-        let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: Option<crate::types::Market> = None;
-        if (symbol != Value::Null) {
-            market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        }
-        let type_varparamsMarketTypeVariable: Vec<Value> = self.handle_market_type_and_params(Value::Str("fetchMyTrades".into()), market.as_ref(), &[params]).as_array().cloned().unwrap_or_default();
-        let mut type_var: Option<String> = type_varparamsMarketTypeVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsMarketType: crate::value::Dict = type_varparamsMarketTypeVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        if (limit != Value::Null) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::Int(200), &limit));
-        }
-        let mut limitResolved: Option<i64> = self.safe_integer_k(&request, "limit", &[]).as_i64();
-        let mut isUSDTSettled: bool = (type_var.as_deref() != Some("spot")) && ((symbol == Value::Null) || (self.safe_string_k(&market, "settle", &[]).as_str() == Some("USDT")));
-        if isUSDTSettled {
-            request.insert("currency".into(), Value::Str("USDT".into()));
-            request.insert("offset".into(), Value::Int(0));
-            if (limitResolved.is_none()) {
-                request.insert("limit".into(), Value::Int(200));
-            }
-        }  else if (symbol != Value::Null) && (market.is_some()) {
-            request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
-        }
-        if (since != Value::Null) {
-            request.insert("start".into(), since.clone());
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        if isUSDTSettled {
-            let __ws_arg_39 = self.extend(Value::Map(request.clone()), &[&paramsMarketType]);
-            response = self.private_get_exchange_order_v2_trading_list(&[__ws_arg_39]).await.into_opt_dict();
-        }  else if (type_var.as_deref() == Some("swap")) {
-            request.insert("tradeType".into(), Value::Str("Trade".into()));
-            let __ws_arg_40 = self.extend(Value::Map(request.clone()), &[&paramsMarketType]);
-            response = self.private_get_exchange_order_trade(&[__ws_arg_40]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_41 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            response = self.private_get_exchange_spot_order_trades(&[__ws_arg_41]).await.into_opt_dict();
-        }
-        //
-        // spot
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "total": 1,
-        //             "rows": [
-        //                 {
-        //                     "qtyType": "ByQuote",
-        //                     "transactTimeNs": 1589450974800550100,
-        //                     "clOrdID": "8ba59d40-df25-d4b0-14cf-0703f44e9690",
-        //                     "orderID": "b2b7018d-f02f-4c59-b4cf-051b9c2d2e83",
-        //                     "symbol": "sBTCUSDT",
-        //                     "side": "Buy",
-        //                     "priceEP": 970056000000,
-        //                     "baseQtyEv": 0,
-        //                     "quoteQtyEv": 1000000000,
-        //                     "action": "New",
-        //                     "execStatus": "MakerFill",
-        //                     "ordStatus": "Filled",
-        //                     "ordType": "Limit",
-        //                     "execInst": "None",
-        //                     "timeInForce": "GoodTillCancel",
-        //                     "stopDirection": "UNSPECIFIED",
-        //                     "tradeType": "Trade",
-        //                     "stopPxEp": 0,
-        //                     "execId": "c6bd8979-07ba-5946-b07e-f8b65135dbb1",
-        //                     "execPriceEp": 970056000000,
-        //                     "execBaseQtyEv": 103000,
-        //                     "execQuoteQtyEv": 999157680,
-        //                     "leavesBaseQtyEv": 0,
-        //                     "leavesQuoteQtyEv": 0,
-        //                     "execFeeEv": 0,
-        //                     "feeRateEr": 0
-        //                 }
-        //             ]
-        //         }
-        //     }
-        //
-        //
-        // swap
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "total": 79,
-        //             "rows": [
-        //                 {
-        //                     "transactTimeNs": 1606054879331565300,
-        //                     "symbol": "BTCUSD",
-        //                     "currency": "BTC",
-        //                     "action": "New",
-        //                     "side": "Buy",
-        //                     "tradeType": "Trade",
-        //                     "execQty": 5,
-        //                     "execPriceEp": 182990000,
-        //                     "orderQty": 5,
-        //                     "priceEp": 183870000,
-        //                     "execValueEv": 27323,
-        //                     "feeRateEr": 75000,
-        //                     "execFeeEv": 21,
-        //                     "ordType": "Market",
-        //                     "execID": "5eee56a4-04a9-5677-8eb0-c2fe22ae3645",
-        //                     "orderID": "ee0acb82-f712-4543-a11d-d23efca73197",
-        //                     "clOrdID": "",
-        //                     "execStatus": "TakerFill"
-        //                 },
-        //             ]
-        //         }
-        //     }
-        //
-        // swap - usdt
-        //
-        // {
-        //     "code": 0,
-        //     "msg": "OK",
-        //     "data": {
-        //         "total": 4,
-        //         "rows": [
-        //             {
-        //                 "createdAt": 1666226932259,
-        //                 "symbol": "ETHUSDT",
-        //                 "currency": "USDT",
-        //                 "action": 1,
-        //                 "tradeType": 1,
-        //                 "execQtyRq": "0.01",
-        //                 "execPriceRp": "1271.9",
-        //                 "side": 1,
-        //                 "orderQtyRq": "0.78",
-        //                 "priceRp": "1271.9",
-        //                 "execValueRv": "12.719",
-        //                 "feeRateRr": "0.0001",
-        //                 "execFeeRv": "0.0012719",
-        //                 "ordType": 2,
-        //                 "execId": "8718cae",
-        //                 "execStatus": 6
-        //             },
-        //         ]
-        //     }
-        // }
-        //
-        let mut data: Option<crate::value::List> = None;
-        if isUSDTSettled {
-            data = self.safe_list_k(&response, "data", &[Value::from(vec![])]).into_opt_list();
-        }  else {
-            data = self.safe_list(self.safe_dict_k(&response, "data", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]), Value::Str("rows".into()), &[Value::from(vec![])]).into_opt_list();
-        }
-        return self.parse_trades(&data, market.as_ref(), &[since, Value::from(limitResolved)]);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchDepositAddress
- * @description fetch the deposit address for a currency associated with this account
- * @param {string} code unified currency code
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.network] the chain name to fetch the deposit address e.g. ETH, TRX, EOS, SOL, etc.
- * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
- */
-    pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
-        let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut currency: crate::types::Currency = self.currency(code.clone());
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-            m
-        });
-        let mut defaultNetworks: crate::value::Dict = self.safe_dict_k(self.options.clone(), "defaultNetworks", &[]).into_dict();
-        let mut defaultNetwork: Option<String> = self.safe_string_upper_opt(&defaultNetworks, code.clone(), &[]);
-        let mut networks: crate::value::Dict = self.safe_dict_k(self.options.clone(), "networks", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-        let mut network: Option<String> = self.safe_string_upper2_opt(params.clone(), Value::Str("network".into()), Value::Str("chainName".into()), &[defaultNetwork.map(Value::from).unwrap_or(Value::Null)]);
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, Value::Str("network".into()), &[]).into_dict();
-        if (network.is_some()) {
-            network = self.safe_string_opt(&networks, self.safe_string(self.networkAliases.clone(), Value::from(network.as_deref()), &[Value::from(network.as_deref())]), &[Value::from(network.as_deref())]);
-        }
-        if (network.is_none()) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchDepositAddress() requires a network parameter")));
-        }  else {
-            request.insert("chainName".into(), network.map(Value::from).unwrap_or(Value::Null));
-        }
-        let __ws_arg_42 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let mut response: crate::value::Dict = self.private_get_exchange_wallets_v2_deposit_address(&[__ws_arg_42]).await.into_dict();
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "address": "tb1qxel5wq5gumt",
-        //             "tag": "",
-        //             "notice": false,
-        //             "accountType": 1,
-        //             "contractName": null,
-        //             "chainTokenUrl": null,
-        //             "sign": null
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut address: Option<String> = self.safe_string_k_opt(&data, "address", &[]);
-        let mut tag: Option<String> = self.safe_string_k_opt(&data, "tag", &[]);
-        self.check_address(&[address.clone().map(Value::from).unwrap_or(Value::Null)]);
-        return Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("info".to_string(), Value::Dict(response));
-        m.insert("currency".to_string(), code);
-        m.insert("network".to_string(), Value::Null);
-        m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
-        m.insert("tag".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
-    m
-});
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchDeposits
- * @description fetch all deposits made to an account
- * @param {string} code unified currency code
- * @param {int} [since] the earliest time in ms to fetch deposits for
- * @param {int} [limit] the maximum number of deposits structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
- */
-    pub async fn fetch_deposits(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Transaction>> {
-        let __args: Vec<Value> = vec![code.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut code = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut currency: Option<crate::types::Currency> = None;
-        if (code != Value::Null) {
-            currency = Some(self.currency(code));
-        }
-        let mut response: crate::value::Dict = self.private_get_exchange_wallets_deposit_list(&[params]).await.into_dict();
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"OK",
-        //         "data":[
-        //             {
-        //                 "id":29200,
-        //                 "currency":"USDT",
-        //                 "currencyCode":3,
-        //                 "txHash":"0x0bdbdc47807769a03b158d5753f54dfc58b92993d2f5e818db21863e01238e5d",
-        //                 "address":"0x5bfbf60e0fa7f63598e6cfd8a7fd3ffac4ccc6ad",
-        //                 "amountEv":3000000000,
-        //                 "confirmations":13,
-        //                 "type":"Deposit",
-        //                 "status":"Success",
-        //                 "createdAt":1592722565000
-        //             }
-        //         ]
-        //     }
-        //
-        let mut data: crate::value::List = self.safe_list_k(&response, "data", &[Value::from(vec![])]).into_list();
-        return self.parse_transactions(&data, currency.as_ref(), &[since, limit]);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchWithdrawals
- * @description fetch all withdrawals made from an account
- * @param {string} code unified currency code
- * @param {int} [since] the earliest time in ms to fetch withdrawals for
- * @param {int} [limit] the maximum number of withdrawals structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
- */
-    pub async fn fetch_withdrawals(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Transaction>> {
-        let __args: Vec<Value> = vec![code.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut code = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut currency: Option<crate::types::Currency> = None;
-        if (code != Value::Null) {
-            currency = Some(self.currency(code));
-        }
-        let mut response: crate::value::Dict = self.private_get_exchange_wallets_withdraw_list(&[params]).await.into_dict();
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"OK",
-        //         "data":[
-        //             {
-        //                 "address": "1Lxxxxxxxxxxx"
-        //                 "amountEv": 200000
-        //                 "currency": "BTC"
-        //                 "currencyCode": 1
-        //                 "expiredTime": 0
-        //                 "feeEv": 50000
-        //                 "rejectReason": null
-        //                 "status": "Succeed"
-        //                 "txHash": "44exxxxxxxxxxxxxxxxxxxxxx"
-        //                 "withdrawStatus: ""
-        //             }
-        //         ]
-        //     }
-        //
-        let mut data: crate::value::List = self.safe_list_k(&response, "data", &[Value::from(vec![])]).into_list();
-        return self.parse_transactions(&data, currency.as_ref(), &[since, limit]);
-        Value::Null
-        }).await?))
-    }
-
-    pub fn parse_transaction_status(&self, status: Option<&str>) -> Option<String> {
-        let mut status: Value = status.into();
-        let mut statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("Success".to_string(), Value::Str("ok".into()));
-                m.insert("Succeed".to_string(), Value::Str("ok".into()));
-                m.insert("Rejected".to_string(), Value::Str("failed".into()));
-                m.insert("Security check failed".to_string(), Value::Str("failed".into()));
-                m.insert("SecurityCheckFailed".to_string(), Value::Str("failed".into()));
-                m.insert("Expired".to_string(), Value::Str("failed".into()));
-                m.insert("Address Risk".to_string(), Value::Str("failed".into()));
-                m.insert("Security Checking".to_string(), Value::Str("pending".into()));
-                m.insert("SecurityChecking".to_string(), Value::Str("pending".into()));
-                m.insert("Pending Review".to_string(), Value::Str("pending".into()));
-                m.insert("Pending Transfer".to_string(), Value::Str("pending".into()));
-                m.insert("AmlCsApporve".to_string(), Value::Str("pending".into()));
-                m.insert("New".to_string(), Value::Str("pending".into()));
-                m.insert("Confirmed".to_string(), Value::Str("pending".into()));
-                m.insert("Cancelled".to_string(), Value::Str("canceled".into()));
-            m
-        });
-        return self.safe_string_opt(&statuses, status.clone(), &[status.clone()]);
-}
-
-
-/*
- * @method
- * @name phemex#fetchPositions
- * @description fetch all open positions
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-trading-account-and-positions
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#query-account-positions
- * @see https://phemex-docs.github.io/#query-account-positions-with-unrealized-pnl
- * @param {string[]} [symbols] list of unified market symbols
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.code] the currency code to fetch positions for, USD, BTC or USDT, USDT is the default
- * @param {string} [params.method] *USDT contracts only* 'privateGetGAccountsAccountPositions' or 'privateGetGAccountsPositions' default is 'privateGetGAccountsAccountPositions'
- * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
- */
-    pub async fn fetch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Position>> {
-        let __args: Vec<Value> = vec![Value::from(symbols), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbols = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[symbols]).into_opt_list();
-        let mut code: Option<String> = self.safe_string2_opt(params.clone(), Value::Str("currency".into()), Value::Str("code".into()), &[Value::Str("USDT".into())]);
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, &["currency", "code"], &[]).into_dict();
-        let mut paramsSettle: crate::value::Dict = Value::from(&paramsOmitted).into_dict();
-        let mut settle: Option<String> = None;
-        let mut market: Option<crate::types::Market> = None;
-        let mut firstSymbol: Option<String> = self.safe_string_opt(&symbolsNormalized, Value::Int(0), &[]);
-        if (firstSymbol.is_some()) {
-            market = Some(match self.market(firstSymbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            settle = self.safe_string_k_opt(&market, "settle", &[]);
-            code = self.safe_string_k_opt(&market, "settle", &[]);
-        }  else {
-            { let __destr_tmp = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchPositions".into()), Value::Str("settle".into()), &[code.clone().map(Value::from).unwrap_or(Value::Null)]).into_list(); settle = __destr_tmp.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned); paramsSettle = __destr_tmp.get(1).cloned().unwrap_or(Value::Null).into_dict(); }
-        }
-        let subTypeparamsSubTypeVariable: Vec<Value> = self.handle_sub_type_and_params(Value::Str("fetchPositions".into()), market.as_ref(), &[Value::Dict(paramsSettle)]).as_array().cloned().unwrap_or_default();
-        let mut subType: Option<String> = subTypeparamsSubTypeVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut isUSDTSettled: bool = settle.as_deref() == Some("USDT");
-        if isUSDTSettled {
-            code = Some("USDT".to_string());
-        }  else if (settle.as_deref() == Some("BTC")) {
-            code = Some("BTC".to_string());
-        }  else if (code.is_none()) {
-            code = (if (subType.as_deref() == Some("linear")) { Some("USD".to_string()) } else { Some("BTC".to_string()) });
-        }
-        let mut currency: crate::types::Currency = self.currency(code.map(Value::from).unwrap_or(Value::Null));
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-            m
-        });
-        let mut response: Option<crate::value::Dict> = None;
-        if isUSDTSettled {
-            let methodparamsMethodVariable: Vec<Value> = self.handle_option_string_and_params(&paramsSubType, Value::Str("fetchPositions".into()), Value::Str("method".into()), &[Value::Str("privateGetGAccountsAccountPositions".into())]).as_array().cloned().unwrap_or_default();
-            let mut method: Option<String> = methodparamsMethodVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-            let mut paramsMethod: crate::value::Dict = methodparamsMethodVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-            if (method.as_deref() == Some("privateGetGAccountsAccountPositions")) {
-                let __ws_arg_43 = self.extend(Value::Map(request.clone()), &[&paramsMethod]);
-                response = self.private_get_g_accounts_account_positions(&[__ws_arg_43]).await.into_opt_dict();
-            }  else {
-                let __ws_arg_44 = self.extend(Value::Map(request.clone()), &[&paramsMethod]);
-                response = self.private_get_g_accounts_positions(&[__ws_arg_44]).await.into_opt_dict();
-            }
-        }  else {
-            let __ws_arg_45 = self.extend(Value::Map(request), &[&paramsSubType]);
-            response = self.private_get_accounts_account_positions(&[__ws_arg_45]).await.into_opt_dict();
-        }
-        //
-        //     {
-        //         "code":0,"msg":"",
-        //         "data":{
-        //             "account":{
-        //                 "accountId":6192120001,
-        //                 "currency":"BTC",
-        //                 "accountBalanceEv":1254744,
-        //                 "totalUsedBalanceEv":0,
-        //                 "bonusBalanceEv":1254744
-        //             },
-        //             "positions":[
-        //                 {
-        //                     "accountID":6192120001,
-        //                     "symbol":"BTCUSD",
-        //                     "currency":"BTC",
-        //                     "side":"None",
-        //                     "positionStatus":"Normal",
-        //                     "crossMargin":false,
-        //                     "leverageEr":100000000,
-        //                     "leverage":1.00000000,
-        //                     "initMarginReqEr":100000000,
-        //                     "initMarginReq":1.00000000,
-        //                     "maintMarginReqEr":500000,
-        //                     "maintMarginReq":0.00500000,
-        //                     "riskLimitEv":10000000000,
-        //                     "riskLimit":100.00000000,
-        //                     "size":0,
-        //                     "value":0E-8,
-        //                     "valueEv":0,
-        //                     "avgEntryPriceEp":0,
-        //                     "avgEntryPrice":0E-8,
-        //                     "posCostEv":0,
-        //                     "posCost":0E-8,
-        //                     "assignedPosBalanceEv":0,
-        //                     "assignedPosBalance":0E-8,
-        //                     "bankruptCommEv":0,
-        //                     "bankruptComm":0E-8,
-        //                     "bankruptPriceEp":0,
-        //                     "bankruptPrice":0E-8,
-        //                     "positionMarginEv":0,
-        //                     "positionMargin":0E-8,
-        //                     "liquidationPriceEp":0,
-        //                     "liquidationPrice":0E-8,
-        //                     "deleveragePercentileEr":0,
-        //                     "deleveragePercentile":0E-8,
-        //                     "buyValueToCostEr":100225000,
-        //                     "buyValueToCost":1.00225000,
-        //                     "sellValueToCostEr":100075000,
-        //                     "sellValueToCost":1.00075000,
-        //                     "markPriceEp":135736070,
-        //                     "markPrice":13573.60700000,
-        //                     "markValueEv":0,
-        //                     "markValue":null,
-        //                     "unRealisedPosLossEv":0,
-        //                     "unRealisedPosLoss":null,
-        //                     "estimatedOrdLossEv":0,
-        //                     "estimatedOrdLoss":0E-8,
-        //                     "usedBalanceEv":0,
-        //                     "usedBalance":0E-8,
-        //                     "takeProfitEp":0,
-        //                     "takeProfit":null,
-        //                     "stopLossEp":0,
-        //                     "stopLoss":null,
-        //                     "cumClosedPnlEv":0,
-        //                     "cumFundingFeeEv":0,
-        //                     "cumTransactFeeEv":0,
-        //                     "realisedPnlEv":0,
-        //                     "realisedPnl":null,
-        //                     "cumRealisedPnlEv":0,
-        //                     "cumRealisedPnl":null
-        //                 }
-        //             ]
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut positions: crate::value::List = self.safe_list_k(&data, "positions", &[Value::from(vec![])]).into_list();
-        let mut result: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1139: bool = true;
-            while { if !__for_first_1139 { i += 1; } __for_first_1139 = false; i < (positions.len() as i64) } {
-            let mut position: crate::value::Dict = positions.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
-            result.push(<Self as crate::exchange::DerivedExchange>::parse_position(self, &position, None));
-        }
-        }
-        return self.filter_by_array_positions(Value::from(result), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchPositionHistory
- * @description fetches historical positions
- * @see https://phemex-docs.github.io/#query-closed-positions
- * @param {string} symbol unified contract symbol
- * @param {int} [since] the earliest time in ms to fetch positions for
- * @param {int} [limit] the maximum amount of records to fetch
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] the latest time in ms to fetch positions for
- * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
- */
-    pub async fn fetch_position_history(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Position>> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut since = get_arg(optional_args, 0, Value::Null);
-        let mut limit = get_arg(optional_args, 1, Value::Null);
-        let mut params = get_arg(optional_args, 2, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut symbolValue: String = (market).symbol.clone();
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        if (limit != Value::Null) {
-            request.insert("limit".into(), crate::runtime::Math::min(&Value::Int(200), &limit));
-        }
-        let __ws_arg_46 = self.extend(Value::Map(request), &[params]);
-        let mut response: crate::value::Dict = self.private_get_api_data_g_futures_closed_position(&[__ws_arg_46]).await.into_dict();
-        //
-        //    {
-        //        "code": "0",
-        //        "msg": "OK",
-        //        "data": [
-        //            {
-        //                "symbol": "ETHUSDT",
-        //                "currency": "USDT",
-        //                "term": "0",
-        //                "closedSizeRq": "0.09",
-        //                "side": "1",
-        //                "cumEntryValueRv": null,
-        //                "closedPnlRv": "-0.1385",
-        //                "exchangeFeeRv": "0.2561889",
-        //                "fundingFeeRv": "0",
-        //                "realizedPnlRv": "-0.3946889",
-        //                "finished": "0",
-        //                "openedTimeNs": "1777998771316",
-        //                "updatedTimeNs": "1777998802592",
-        //                "openPrice": "2372.88888889",
-        //                "closePrice": "2371.35000000",
-        //                "roi": "-0.09702738",
-        //                "leverage": "-52.5"
-        //            },
-        //        ]
-        //    }
-        //
-        let mut data: crate::value::List = self.safe_list_k(&response, "data", &[Value::from(vec![])]).into_list();
-        let mut positions: crate::value::List = self.parse_positions(&data, &[Value::from(vec![Value::from(symbolValue.as_str())])]).into_list();
-        return self.filter_by_symbol_since_limit(&positions, Some(symbolValue.as_str()), since.as_i64(), limit.as_i64(), &[]);
-        Value::Null
-        }).await?))
-    }
-
-
-/*
- * @method
- * @name phemex#fetchFundingHistory
- * @description fetch the history of funding payments paid and received on this account
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#futureDataFundingFeesHist
- * @param {string} symbol unified market symbol
- * @param {int} [since] the earliest time in ms to fetch funding history for
- * @param {int} [limit] the maximum number of funding history structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
- */
-    pub async fn fetch_funding_history(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::FundingHistory>> {
-        let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchFundingHistory() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        if (limit != Value::Null) {
-            if limit.as_f64().unwrap_or(f64::NAN) > ((200i64) as f64) {
-                panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " fetchFundingHistory() limit argument cannot exceed 200")));
-            }
-            request.insert("limit".into(), limit);
-        }
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isStableSettled: bool = (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC"));
-        if isStableSettled {
-            let __ws_arg_47 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.private_get_api_data_g_futures_funding_fees(&[__ws_arg_47]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_48 = self.extend(Value::Map(request), &[params]);
-            response = self.private_get_api_data_futures_funding_fees(&[__ws_arg_48]).await.into_opt_dict();
-        }
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "rows": [
-        //                 {
-        //                     "symbol": "BTCUSD",
-        //                     "currency": "BTC",
-        //                     "execQty": 18, // "execQty" regular, but "execQtyRq" in hedge
-        //                     "side": "Buy",
-        //                     "execPriceEp": 360086455, // "execPriceEp" regular, but "execPriceRp" in hedge
-        //                     "execValueEv": 49987, // "execValueEv" regular, but "execValueRv" in hedge
-        //                     "fundingRateEr": 10000, // "fundingRateEr" regular, but "fundingRateRr" in hedge
-        //                     "feeRateEr": 10000, // "feeRateEr" regular, but "feeRateRr" in hedge
-        //                     "execFeeEv": 5, // "execFeeEv" regular, but "execFeeRv" in hedge
-        //                     "createTime": 1651881600000
-        //                 }
-        //             ]
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut rows: crate::value::List = self.safe_list_k(&data, "rows", &[Value::from(vec![])]).into_list();
-        let mut result: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1140: bool = true;
-            while { if !__for_first_1140 { i += 1; } __for_first_1140 = false; i < (rows.len() as i64) } {
-            let mut entry: crate::value::Dict = rows.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
-            let mut timestamp: Option<i64> = self.safe_integer_k(&entry, "createTime", &[]).as_i64();
-            let mut execFee: Option<String> = self.safe_string2_opt(&entry, Value::Str("execFeeEv".into()), Value::Str("execFeeRv".into()), &[]);
-            let mut currencyCode: Option<String> = self.safe_currency_code(self.safe_string_k(&entry, "currency", &[]), None);
-            result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("info".to_string(), Value::from(&entry));
-                    m.insert("symbol".to_string(), self.safe_string_k(&entry, "symbol", &[]));
-                    m.insert("code".to_string(), currencyCode.clone().map(Value::from).unwrap_or(Value::Null));
-                    m.insert("timestamp".to_string(), Value::from(timestamp));
-                    m.insert("datetime".to_string(), self.iso8601(timestamp));
-                    m.insert("id".to_string(), Value::Null);
-                    m.insert("amount".to_string(), self.parse_funding_fee_to_precision(execFee.map(Value::from).unwrap_or(Value::Null), Some(&market), &[currencyCode.map(Value::from).unwrap_or(Value::Null)]));
-                m
-            }));
-        }
-        }
-        return Value::from(result);
-        Value::Null
-        }).await?))
-    }
-
-    pub fn parse_funding_fee_to_precision(&self, value: impl Into<crate::Value>, market: Option<&crate::types::Market>, optional_args: &[Value]) -> Value {
-        let mut value: Value = value.into();
-        let mut currencyCode = get_arg(optional_args, 0, Value::Null);
-        if (value == Value::Null) || (currencyCode == Value::Null) || (market.is_none()) {
-            return value;
-        }
-        // it was confirmed by phemex support, that USDT contracts use direct amounts in funding fees, while USD & INVERSE needs 'valueScale'
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isStableSettled: bool = (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC"));
-        if isStableSettled {
-            return value;
-        }
-        let mut currency: crate::types::Currency = self.safe_currency(currencyCode, None);
-        let mut scale: Option<String> = self.safe_string_k_opt(crate::value::KeyRead::key_read(&&currency, "info"), "valueScale", &[]);
-        let mut tickPrecision: Option<String> = self.parse_precision(&[scale.map(Value::from).unwrap_or(Value::Null)]).as_str().map(str::to_owned);
-        return crate::precise::Precise::stringMul(&value, &tickPrecision.map(Value::from).unwrap_or(Value::Null));
-
-    Value::Null
-}
-
-/*
- * @method
- * @name phemex#fetchFundingRate
- * @description fetch the current funding rate
- * @param {string} symbol unified market symbol
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
- */
-    pub async fn fetch_funding_rate(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::FundingRate> {
-        let __args: Vec<Value> = vec![Value::from(symbol), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        if !(market).swap {
-            panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", self.id.clone(), " fetchFundingRate() supports swap contracts only")));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut response: crate::value::Dict = Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        }).into_dict();
-        if !((market).linear == Some(true)) {
-            let __ws_arg_49 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.v1_get_md_ticker24hr(&[__ws_arg_49]).await.into_dict();
-        }  else {
-            let __ws_arg_50 = self.extend(Value::Map(request), &[params]);
-            response = self.v2_get_md_v2_ticker24hr(&[__ws_arg_50]).await.into_dict();
-        }
-        //
-        //     {
-        //         "error": null,
-        //         "id": 0,
-        //         "result": {
-        //             "askEp": 2332500,
-        //             "bidEp": 2331000,
-        //             "fundingRateEr": 10000,
-        //             "highEp": 2380000,
-        //             "indexEp": 2329057,
-        //             "lastEp": 2331500,
-        //             "lowEp": 2274000,
-        //             "markEp": 2329232,
-        //             "openEp": 2337500,
-        //             "openInterest": 1298050,
-        //             "predFundingRateEr": 19921,
-        //             "symbol": "ETHUSD",
-        //             "timestamp": 1592474241582701416,
-        //             "turnoverEv": 47228362330,
-        //             "volume": 4053863
-        //         }
-        //     }
-        //
-        let mut result: crate::value::Dict = self.safe_dict_k(&response, "result", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, &result, Some(&market));
-        Value::Null
-        }).await?))
-    }
-
-
-/*
- * @method
- * @name phemex#setMargin
- * @description Either adds or reduces margin in an isolated position in order to set the margin to a specific value
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#assign-position-balance-in-isolated-marign-mode
- * @param {string} symbol unified market symbol of the market to set margin in
- * @param {float} amount the amount to set the margin to
- * @param {object} [params] parameters specific to the exchange API endpoint
- * @returns {object} A [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
- */
-    pub async fn set_margin(&mut self, symbol: &str, amount: f64, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::MarginModification> {
-        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(amount), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let mut amount = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-                m.insert("posBalanceEv".to_string(), self.to_ev(amount.clone(), &[(market).raw.clone()]));
-            m
-        });
-        let __ws_arg_51 = self.extend(Value::Map(request), &[params]);
-        let mut response: crate::value::Dict = self.private_post_positions_assign(&[__ws_arg_51]).await.into_dict();
-        let __ws_arg_52 = <Self as crate::exchange::DerivedExchange>::parse_margin_modification(self, &response, Some(&market));
-        return self.extend(__ws_arg_52, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), amount);
-    m
-})]);
-        Value::Null
-        }).await?))
-    }
-
-    pub fn parse_margin_status(&self, status: Option<&str>) -> Option<String> {
-        let mut status: Value = status.into();
-        let mut statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("0".to_string(), Value::Str("ok".into()));
-            m
-        });
-        return self.safe_string_opt(&statuses, status.clone(), &[status.clone()]);
-}
-
-
-/*
- * @method
- * @name phemex#setMarginMode
- * @description set margin mode to 'cross' or 'isolated'
- * @see https://phemex-docs.github.io/#set-leverage
- * @param {string} marginMode 'cross' or 'isolated'
- * @param {string} symbol unified market symbol
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} response from the exchange
- */
-    pub async fn set_margin_mode(&mut self, marginMode: &str, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Value> {
-        let __args: Vec<Value> = vec![Value::from(marginMode), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut marginMode = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " setMarginMode() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        if !(market).swap {
-            panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", self.id.clone(), " setMarginMode() supports swap contracts only")));
-        }
-        let mut marginModeValue: String = marginMode.as_str().unwrap_or_default().to_string().to_lowercase();
-        if (marginModeValue != "isolated") && (marginModeValue != "cross") {
-            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " setMarginMode() marginMode argument should be isolated or cross")));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut isCross: bool = marginModeValue == "cross";
-        if self.in_array(Value::from((market).settle.as_deref()), Value::from(vec![Value::Str("USDT".into()), Value::Str("USDC".into())])) {
-            let mut currentLeverage: Option<String> = self.safe_string_k_opt(params.clone(), "leverage", &[]);
-            if (currentLeverage.is_none()) {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " setMarginMode() requires a \"leverage\" parameter for USDT markets")));
-            }
-            request.insert("leverageRr".into(), (if isCross { crate::precise::Precise::stringNeg(&crate::precise::Precise::stringAbs(&currentLeverage)) } else { crate::precise::Precise::stringAbs(&currentLeverage) }));
-            let __ws_arg_53 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            return self.private_put_g_positions_leverage(&[__ws_arg_53]).await;
-        }
-        let mut leverage: Option<i64> = self.safe_integer_k(params.clone(), "leverage", &[]).as_i64();
-        if (marginModeValue == "cross") {
-            leverage = Some(0);
-        }
-        if (leverage.is_none()) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " setMarginMode() requires a leverage parameter")));
-        }
-        request.insert("leverage".into(), Value::from(leverage));
-        let __ws_arg_54 = self.extend(Value::Map(request), &[params]);
-        return self.private_put_positions_leverage(&[__ws_arg_54]).await;
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#setPositionMode
- * @description set hedged to true or false for a market
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#switch-position-mode-synchronously
- * @param {bool} hedged set to true to use dualSidePosition
- * @param {string} symbol not used by setPositionMode ()
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} response from the exchange
- */
-    pub async fn set_position_mode(&mut self, mut hedged: Value, optional_args: &[Value]) -> Value {
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        self.check_required_argument(Value::Str("setPositionMode".into()), symbol.clone(), Value::Str("symbol".into()), &[]);
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        if (Value::from((market).settle.as_deref()).as_str() != Some("USDT")) {
-            panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", self.id.clone(), " setPositionMode() supports USDT settled markets only")));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        if hedged.as_bool() == Some(true) {
-            request.insert("targetPosMode".into(), Value::Str("Hedged".into()));
-        }  else {
-            request.insert("targetPosMode".into(), Value::Str("OneWay".into()));
-        }
-        let __ws_arg_55 = self.extend(Value::Map(request), &[params]);
-        return self.private_put_g_positions_switch_pos_mode_sync(&[__ws_arg_55]).await;
-
-    Value::Null
-}
-
-/*
- * @method
- * @name phemex#fetchLeverageTiers
- * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
- * @param {string[]|undefined} symbols list of unified market symbols
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
- */
-    pub async fn fetch_leverage_tiers(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::LeverageTiers> {
-        let __args: Vec<Value> = vec![Value::from(symbols), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbols = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        if (symbols != Value::Null) {
-            let mut first: Option<String> = self.safe_string_opt(symbols.clone(), Value::Int(0), &[]);
-            let mut market: crate::types::Market = (match self.market(first.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            if (Value::from((market).settle.as_deref()).as_str() != Some("USD")) {
-                panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", self.id.clone(), " fetchLeverageTiers() supports USD settled markets only")));
-            }
-        }
-        let mut response: crate::value::Dict = self.public_get_cfg_v2_products(&[params]).await.into_dict();
-        //
-        //     {
-        //         "code":0,
-        //         "msg":"OK",
-        //         "data":{
-        //             "ratioScale":8,
-        //             "currencies":[
-        //                 {"currency":"BTC","valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"name":"Bitcoin"},
-        //                 {"currency":"USD","valueScale":4,"minValueEv":1,"maxValueEv":500000000000000,"name":"USD"},
-        //                 {"currency":"USDT","valueScale":8,"minValueEv":1,"maxValueEv":5000000000000000000,"name":"TetherUS"},
-        //             ],
-        //             "products":[
-        //                 {
-        //                     "symbol":"BTCUSD",
-        //                     "displaySymbol":"BTC / USD",
-        //                     "indexSymbol":".BTC",
-        //                     "markSymbol":".MBTC",
-        //                     "fundingRateSymbol":".BTCFR",
-        //                     "fundingRate8hSymbol":".BTCFR8H",
-        //                     "contractUnderlyingAssets":"USD",
-        //                     "settleCurrency":"BTC",
-        //                     "quoteCurrency":"USD",
-        //                     "contractSize":1.0,
-        //                     "lotSize":1,
-        //                     "tickSize":0.5,
-        //                     "priceScale":4,
-        //                     "ratioScale":8,
-        //                     "pricePrecision":1,
-        //                     "minPriceEp":5000,
-        //                     "maxPriceEp":10000000000,
-        //                     "maxOrderQty":1000000,
-        //                     "type":"Perpetual"
-        //                 },
-        //                 {
-        //                     "symbol":"sBTCUSDT",
-        //                     "displaySymbol":"BTC / USDT",
-        //                     "quoteCurrency":"USDT",
-        //                     "pricePrecision":2,
-        //                     "type":"Spot",
-        //                     "baseCurrency":"BTC",
-        //                     "baseTickSize":"0.000001 BTC",
-        //                     "baseTickSizeEv":100,
-        //                     "quoteTickSize":"0.01 USDT",
-        //                     "quoteTickSizeEv":1000000,
-        //                     "minOrderValue":"10 USDT",
-        //                     "minOrderValueEv":1000000000,
-        //                     "maxBaseOrderSize":"1000 BTC",
-        //                     "maxBaseOrderSizeEv":100000000000,
-        //                     "maxOrderValue":"5,000,000 USDT",
-        //                     "maxOrderValueEv":500000000000000,
-        //                     "defaultTakerFee":"0.001",
-        //                     "defaultTakerFeeEr":100000,
-        //                     "defaultMakerFee":"0.001",
-        //                     "defaultMakerFeeEr":100000,
-        //                     "baseQtyPrecision":6,
-        //                     "quoteQtyPrecision":2
-        //                 },
-        //             ],
-        //             "riskLimits":[
-        //                 {
-        //                     "symbol":"BTCUSD",
-        //                     "steps":"50",
-        //                     "riskLimits":[
-        //                         {"limit":100,"initialMargin":"1.0%","initialMarginEr":1000000,"maintenanceMargin":"0.5%","maintenanceMarginEr":500000},
-        //                         {"limit":150,"initialMargin":"1.5%","initialMarginEr":1500000,"maintenanceMargin":"1.0%","maintenanceMarginEr":1000000},
-        //                         {"limit":200,"initialMargin":"2.0%","initialMarginEr":2000000,"maintenanceMargin":"1.5%","maintenanceMarginEr":1500000},
-        //                     ]
-        //                 },
-        //             ],
-        //             "leverages":[
-        //                 {"initialMargin":"1.0%","initialMarginEr":1000000,"options":[1,2,3,5,10,25,50,100]},
-        //                 {"initialMargin":"1.5%","initialMarginEr":1500000,"options":[1,2,3,5,10,25,50,66]},
-        //                 {"initialMargin":"2.0%","initialMarginEr":2000000,"options":[1,2,3,5,10,25,33,50]},
-        //             ]
-        //         }
-        //     }
-        //
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut riskLimits: Option<crate::value::List> = self.safe_list_k(&data, "riskLimits", &[]).into_opt_list();
-        return self.parse_leverage_tiers(&riskLimits, &[symbols, Value::Str("symbol".into())]);
-        Value::Null
-        }).await?))
-    }
-
-
-
-/*
- * @method
- * @name phemex#setLeverage
- * @description set the level of leverage for a market
- * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#set-leverage
- * @param {float} leverage the rate of leverage, 100 > leverage > -100 excluding numbers between -1 to 1
- * @param {string} symbol unified market symbol
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {bool} [params.hedged] set to true if hedged position mode is enabled (by default long and short leverage are set to the same value)
- * @param {float} [params.longLeverageRr] *hedged mode only* set the leverage for long positions
- * @param {float} [params.shortLeverageRr] *hedged mode only* set the leverage for short positions
- * @returns {object} response from the exchange
- */
-    pub async fn set_leverage(&mut self, leverage: i64, symbol: Option<&str>, params: impl Into<crate::Params> + Send) -> crate::Result<Value> {
-        let __args: Vec<Value> = vec![Value::from(leverage), symbol.map(Value::from).unwrap_or_default(), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut leverage = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        // WARNING: THIS WILL INCREASE LIQUIDATION PRICE FOR OPEN ISOLATED LONG POSITIONS
-        // AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " setLeverage() requires a symbol argument")));
-        }
-        if (leverage.as_f64().unwrap_or(f64::NAN) < ((-100i64) as f64)) || (leverage.as_f64().unwrap_or(f64::NAN) > ((100i64) as f64)) {
-            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " setLeverage() leverage should be between -100 and 100")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut isHedged: bool = self.safe_bool_k_opt(params.clone(), "hedged", &[Value::Bool(false)]).unwrap_or(false);
-        let mut longLeverageRr: Option<i64> = self.safe_integer_k(params.clone(), "longLeverageRr", &[]).as_i64();
-        let mut shortLeverageRr: Option<i64> = self.safe_integer_k(params.clone(), "shortLeverageRr", &[]).as_i64();
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let mut response: Option<crate::value::Dict> = None;
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        if (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC")) {
-            if (!isHedged) && (longLeverageRr.is_none()) && (shortLeverageRr.is_none()) {
-                request.insert("leverageRr".into(), leverage.clone());
-            }  else {
-                let mut longVar: Option<i64> = (if (longLeverageRr.is_some()) { longLeverageRr } else { leverage.as_i64() });
-                let mut shortVar: Option<i64> = (if (shortLeverageRr.is_some()) { shortLeverageRr } else { leverage.as_i64() });
-                request.insert("longLeverageRr".into(), Value::from(longVar));
-                request.insert("shortLeverageRr".into(), Value::from(shortVar));
-            }
-            let __ws_arg_56 = self.extend(Value::Map(request.clone()), &[params.clone()]);
-            response = self.private_put_g_positions_leverage(&[__ws_arg_56]).await.into_opt_dict();
-        }  else {
-            request.insert("leverage".into(), leverage);
-            let __ws_arg_57 = self.extend(Value::Map(request), &[params]);
-            response = self.private_put_positions_leverage(&[__ws_arg_57]).await.into_opt_dict();
-        }
-        return response.map_or(Value::Null, Value::Dict);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#transfer
- * @description transfer currency internally between wallets on the same account
- * @see https://phemex-docs.github.io/#transfer-between-spot-and-futures
- * @see https://phemex-docs.github.io/#universal-transfer-main-account-only-transfer-between-sub-to-main-main-to-sub-or-sub-to-sub
- * @param {string} code unified currency code
- * @param {float} amount amount to transfer
- * @param {string} fromAccount account to transfer from
- * @param {string} toAccount account to transfer to
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.bizType] for transferring between main and sub-acounts either 'SPOT' or 'PERPETUAL' default is 'SPOT'
- * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
- */
-    pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(fromAccount), Value::from(toAccount), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
-        let mut amount = __it.next().unwrap_or_default();
-        let mut fromAccount = __it.next().unwrap_or_default();
-        let mut toAccount = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut currency: crate::types::Currency = self.currency(code.clone());
-        let mut accountsByType: crate::value::Dict = self.safe_dict_k(self.options.clone(), "accountsByType", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-        let mut fromId: Option<String> = self.safe_string_opt(&accountsByType, fromAccount.clone(), &[fromAccount.clone()]);
-        let mut toId: Option<String> = self.safe_string_opt(&accountsByType, toAccount.clone(), &[toAccount.clone()]);
-        let mut scaledAmmount: Value = self.to_en(amount.clone(), (self.safe_integer_k(&currency, "valueScale", &[])).as_i64());
-        let mut direction: Option<i64> = None;
-        let mut transfer: Value = Value::Null;
-        if (fromId.as_deref() == Some("spot")) && (toId.as_deref() == Some("future")) {
-            direction = Some(2);
-        }  else if (fromId.as_deref() == Some("future")) && (toId.as_deref() == Some("spot")) {
-            direction = Some(1);
-        }
-        if (direction.is_some()) {
-            let mut request: crate::value::Dict = Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-                    m.insert("moveOp".to_string(), Value::from(direction));
-                    m.insert("amountEv".to_string(), scaledAmmount.clone());
-                m
-            }).into_dict();
-            let __ws_arg_58 = self.extend(request, &[params.clone()]);
-            let mut response: crate::value::Dict = self.private_post_assets_transfer(&[__ws_arg_58]).await.into_dict();
-            //
-            //     {
-            //         "code": "0",
-            //         "msg": "OK",
-            //         "data": {
-            //             "linkKey": "8564eba4-c9ec-49d6-9b8c-2ec5001a0fb9",
-            //             "userId": "4018340",
-            //             "currency": "USD",
-            //             "amountEv": "10",
-            //             "side": "2",
-            //             "status": "10"
-            //         }
-            //     }
-            //
-            let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                m
-            })]).into_dict();
-            transfer = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, &data, Some(&currency));
-        }  else {
-            let mut request: crate::value::Dict = Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("fromUserId".to_string(), fromId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("toUserId".to_string(), toId.map(Value::from).unwrap_or(Value::Null));
-                    m.insert("amountEv".to_string(), scaledAmmount);
-                    m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-                    m.insert("bizType".to_string(), self.safe_string_k(params.clone(), "bizType", &[Value::Str("SPOT".into())]));
-                m
-            }).into_dict();
-            let __ws_arg_59 = self.extend(request, &[params]);
-            let mut response: crate::value::Dict = self.private_post_assets_universal_transfer(&[__ws_arg_59]).await.into_dict();
-            //
-            //     {
-            //         "code": "0",
-            //         "msg": "OK",
-            //         "data": "API-923db826-aaaa-aaaa-aaaa-4d98c3a7c9fd"
-            //     }
-            //
-            transfer = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, &response, None);
-        }
-        let mut transferOptions: crate::value::Dict = self.safe_dict_k(self.options.clone(), "transfer", &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-})]).into_dict();
-        let mut fillResponseFromRequest: bool = self.safe_bool_k_opt(&transferOptions, "fillResponseFromRequest", &[Value::Bool(true)]).unwrap_or(true);
-        if fillResponseFromRequest {
-            if (self.safe_string_k(transfer.clone(), "fromAccount", &[]) == Value::Null) {
-                if let Value::Dict(__d) = &mut transfer { std::sync::Arc::make_mut(__d).insert("fromAccount".into(), fromAccount); }
-            }
-            if (self.safe_string_k(transfer.clone(), "toAccount", &[]) == Value::Null) {
-                if let Value::Dict(__d) = &mut transfer { std::sync::Arc::make_mut(__d).insert("toAccount".into(), toAccount); }
-            }
-            if (self.safe_string_k(transfer.clone(), "amount", &[]) == Value::Null) {
-                if let Value::Dict(__d) = &mut transfer { std::sync::Arc::make_mut(__d).insert("amount".into(), amount); }
-            }
-            if (self.safe_string_k(transfer.clone(), "currency", &[]) == Value::Null) {
-                if let Value::Dict(__d) = &mut transfer { std::sync::Arc::make_mut(__d).insert("currency".into(), code); }
-            }
-        }
-        return transfer;
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchTransfers
- * @description fetch a history of internal transfers made on an account
- * @see https://phemex-docs.github.io/#query-transfer-history
- * @param {string} code unified currency code of the currency transferred
- * @param {int} [since] the earliest time in ms to fetch transfers for
- * @param {int} [limit] the maximum number of  transfers structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
- */
-    pub async fn fetch_transfers(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Transfer>> {
-        let __args: Vec<Value> = vec![code.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut code = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        if (code == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchTransfers() requires a code argument")));
-        }
-        let mut currency: crate::types::Currency = self.currency(code);
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-            m
-        });
-        if (since != Value::Null) {
-            request.insert("start".into(), since.clone());
-        }
-        if (limit != Value::Null) {
-            request.insert("limit".into(), limit.clone());
-        }
-        let __ws_arg_60 = self.extend(Value::Map(request), &[params]);
-        let mut response: crate::value::Dict = self.private_get_assets_transfer(&[__ws_arg_60]).await.into_dict();
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "rows": [
-        //                 {
-        //                     "linkKey": "87c071a3-8628-4ac2-aca1-6ce0d1fad66c",
-        //                     "userId": 4148428,
-        //                     "currency": "BTC",
-        //                     "amountEv": 67932,
-        //                     "side": 2,
-        //                     "status": 10,
-        //                     "createTime": 1652832467000,
-        //                     "bizType": 10
-        //                 }
-        //             ]
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut transfers: crate::value::List = self.safe_list_k(&data, "rows", &[Value::from(vec![])]).into_list();
-        return self.parse_transfers(&transfers, Some(&currency), &[since, limit]);
-        Value::Null
-        }).await?))
-    }
-
-
-    pub fn parse_transfer_status(&self, status: Option<&str>) -> Option<String> {
-        let mut status: Value = status.into();
-        let mut statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("3".to_string(), Value::Str("rejected".into()));
-                m.insert("6".to_string(), Value::Str("canceled".into()));
-                m.insert("10".to_string(), Value::Str("ok".into()));
-                m.insert("11".to_string(), Value::Str("failed".into()));
-            m
-        });
-        return self.safe_string_opt(&statuses, status.clone(), &[status.clone()]);
-}
-
-/*
- * @method
- * @name phemex#fetchFundingRateHistory
- * @description fetches historical funding rate prices
- * @see https://phemex-docs.github.io/#query-funding-rate-history-2
- * @param {string} symbol unified symbol of the market to fetch the funding rate history for
- * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
- * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
- * @param {int} [params.until] timestamp in ms of the latest funding rate
- * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
- */
-    pub async fn fetch_funding_rate_history(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::FundingRateHistory>> {
-        let __args: Vec<Value> = vec![symbol.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbol = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (symbol == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchFundingRateHistory() requires a symbol argument")));
-        }
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut marketSettle: Option<String> = self.safe_string_k_opt(&market, "settle", &[]);
-        let mut isUsdtSettled: bool = (marketSettle.as_deref() == Some("USDT")) || (marketSettle.as_deref() == Some("USDC"));
-        if !(market).swap {
-            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " fetchFundingRateHistory() supports swap contracts only")));
-        }
-        let paginateparamsPaginateVariable: Vec<Value> = self.handle_option_bool_and_params(params, Value::Str("fetchFundingRateHistory".into()), Value::Str("paginate".into()), &[Value::Bool(false)]).as_array().cloned().unwrap_or_default();
-        let mut paginate: bool = paginateparamsPaginateVariable.get(0).and_then(Value::as_bool) == Some(true);
-        let mut paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        if paginate {
-            return self.fetch_paginated_call_dynamic(Value::Str("fetchFundingRateHistory".into()), &[symbol.clone(), since.clone(), limit.clone(), Value::from(&paramsPaginate), Value::Int(100)]).await;
-        }
-        let mut customSymbol: Option<String> = None;
-        if isUsdtSettled {
-            customSymbol = Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(".".into()), Value::from((market).id.as_deref().unwrap_or(""))).into()), "FR8H")); // phemex requires a custom symbol for funding rate history
-        }  else {
-            customSymbol = Some(format!("{}{}", Value::Str(format!("{}{}", Value::Str(".".into()), Value::from((market).base_id.as_deref().unwrap_or(""))).into()), "FR8H"));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), customSymbol.clone().map(Value::from).unwrap_or(Value::Null));
-            m
-        });
-        if (since != Value::Null) {
-            request.insert("start".into(), since.clone());
-        }
-        if (limit != Value::Null) {
-            request.insert("limit".into(), limit.clone());
-        }
-        let requestUntilparamsUntilVariable: Vec<Value> = self.handle_until_option(Value::Str("end".into()), Value::Map(request), &paramsPaginate, &[]).as_array().cloned().unwrap_or_default();
-        let mut requestUntil: crate::value::Dict = requestUntilparamsUntilVariable.get(0).cloned().unwrap_or(Value::Null).into_dict();
-        let mut paramsUntil: crate::value::Dict = requestUntilparamsUntilVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut response: Option<crate::value::Dict> = None;
-        if isUsdtSettled {
-            let __ws_arg_61 = self.extend(&requestUntil, &[&paramsUntil]);
-            response = self.v2_get_api_data_public_data_funding_rate_history(&[__ws_arg_61]).await.into_opt_dict();
-        }  else {
-            let __ws_arg_62 = self.extend(requestUntil, &[&paramsUntil]);
-            response = self.v1_get_api_data_public_data_funding_rate_history(&[__ws_arg_62]).await.into_opt_dict();
-        }
-        //
-        //    {
-        //        "code":"0",
-        //        "msg":"OK",
-        //        "data":{
-        //           "rows":[
-        //              {
-        //                 "symbol":".BTCUSDTFR8H",
-        //                 "fundingRate":"0.0001",
-        //                 "fundingTime":"1682064000000",
-        //                 "intervalSeconds":"28800"
-        //              }
-        //           ]
-        //        }
-        //    }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut rates: crate::value::List = self.safe_list_k(&data, "rows", &[Value::from(vec![])]).into_list();
-        let mut result: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1142: bool = true;
-            while { if !__for_first_1142 { i += 1; } __for_first_1142 = false; i < (rates.len() as i64) } {
-            let mut item: crate::value::Dict = rates.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
-            let mut timestamp: Option<i64> = self.safe_integer_k(&item, "fundingTime", &[]).as_i64();
-            result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("info".to_string(), Value::from(&item));
-                    m.insert("symbol".to_string(), symbol.clone());
-                    m.insert("fundingRate".to_string(), self.safe_number_k(&item, "fundingRate", &[]));
-                    m.insert("timestamp".to_string(), Value::from(timestamp));
-                    m.insert("datetime".to_string(), self.iso8601(timestamp));
-                m
-            }));
-        }
-        }
-        let mut sorted: crate::value::List = self.sort_by(Value::from(result), Value::Str("timestamp".into()), &[]).into_list();
-        return self.filter_by_symbol_since_limit(&sorted, symbol.as_str(), since.as_i64(), limit.as_i64(), &[]);
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#withdraw
- * @description make a withdrawal
- * @see https://phemex-docs.github.io/#create-withdraw-request
- * @param {string} code unified currency code
- * @param {float} amount the amount to withdraw
- * @param {string} address the address to withdraw to
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
- * @param {string} [params.network] unified network code
- * @returns {object} a [transaction structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#transaction-structure}
- */
-    pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
-        let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
-        let mut amount = __it.next().unwrap_or_default();
-        let mut address = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        let tagWithdrawTagparamsWithdrawTagVariable: Vec<Value> = self.handle_param_string(params, Value::Str("tag".into()), &[]).as_array().cloned().unwrap_or_default();
-        let mut tagWithdrawTag: Option<String> = tagWithdrawTagparamsWithdrawTagVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsWithdrawTag: crate::value::Dict = tagWithdrawTagparamsWithdrawTagVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        self.check_address(&[address.clone(), code.clone(), tagWithdrawTag.clone().map(Value::from).unwrap_or(Value::Null)]);
-        let mut currency: crate::types::Currency = self.currency(code.clone());
-        let networkCodeparamsNetworkCodeVariable: Vec<Value> = self.handle_network_code_and_params(&paramsWithdrawTag).as_array().cloned().unwrap_or_default();
-        let mut networkCode: Option<String> = networkCodeparamsNetworkCodeVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsNetworkCode: crate::value::Dict = networkCodeparamsNetworkCodeVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut networkId: Option<String> = None;
-        if (networkCode.is_some()) {
-            networkId = self.network_code_to_id(networkCode.map(Value::from).unwrap_or(Value::Null), &[code.clone()]).as_str().map(str::to_owned);
-        }
-        let mut stableCoins: crate::value::List = self.safe_list_k(self.options.clone(), "stableCoins", &[Value::from(vec![])]).into_list();
-        if (networkId.is_none()) {
-            if !(self.in_array(code, Value::Arr(stableCoins))) {
-                networkId = crate::value::KeyRead::key_read(&&currency, "id").into_opt_string();
-            }  else {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " withdraw () requires an extra argument params[\"network\"]")));
-            }
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-                m.insert("address".to_string(), address);
-                m.insert("amount".to_string(), amount);
-                m.insert("chainName".to_string(), networkId.as_deref().map(str::to_uppercase).map(Value::from).unwrap_or(Value::Null));
-            m
-        });
-        if (tagWithdrawTag.is_some()) {
-            request.insert("addressTag".into(), tagWithdrawTag.map(Value::from).unwrap_or(Value::Null));
-        }
-        let __ws_arg_63 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
-        let mut response: crate::value::Dict = self.private_post_phemex_withdraw_wallets_api_create_withdraw(&[__ws_arg_63]).await.into_dict();
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "id": "10000001",
-        //             "freezeId": null,
-        //             "address": "44exxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-        //             "amountRv": "100",
-        //             "chainCode": "11",
-        //             "chainName": "TRX",
-        //             "currency": "USDT",
-        //             "currencyCode": 3,
-        //             "email": "abc@gmail.com",
-        //             "expiredTime": "0",
-        //             "feeRv": "1",
-        //             "nickName": null,
-        //             "phone": null,
-        //             "rejectReason": "",
-        //             "submitedAt": "1670000000000",
-        //             "submittedAt": "1670000000000",
-        //             "txHash": null,
-        //             "userId": "10000001",
-        //             "status": "Success"
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, &data, Some(&currency));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchOpenInterest
- * @description retrieves the open interest of a trading pair
- * @see https://phemex-docs.github.io/#query-24-hours-ticker
- * @param {string} symbol unified CCXT market symbol
- * @param {object} [params] exchange specific parameters
- * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
- */
-    pub async fn fetch_open_interest(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OpenInterest> {
-        let __args: Vec<Value> = vec![Value::from(symbol), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut symbol = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut params = get_arg(optional_args, 0, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        if !(market).contract {
-            panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id.clone(), " fetchOpenInterest is only supported for contract markets.")));
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-            m
-        });
-        let __ws_arg_64 = self.extend(Value::Map(request), &[params]);
-        let mut response: crate::value::Dict = self.v2_get_md_v2_ticker24hr(&[__ws_arg_64]).await.into_dict();
-        //
-        //    {
-        //        error: null,
-        //        id: '0',
-        //        result: {
-        //          closeRp: '67550.1',
-        //          fundingRateRr: '0.0001',
-        //          highRp: '68400',
-        //          indexPriceRp: '67567.15389794',
-        //          lowRp: '66096.4',
-        //          markPriceRp: '67550.1',
-        //          openInterestRv: '1848.1144186',
-        //          openRp: '66330',
-        //          predFundingRateRr: '0.0001',
-        //          symbol: 'BTCUSDT',
-        //          timestamp: '1729114315443343001',
-        //          turnoverRv: '228863389.3237532',
-        //          volumeRq: '3388.5600312'
-        //        }
-        //    }
-        //
-        let mut result: Option<crate::value::Dict> = self.safe_dict_k(&response, "result", &[]).into_opt_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, &result, Some(&market));
-        Value::Null
-        }).await?))
-    }
-
-
-/*
- * @method
- * @name phemex#fetchConvertQuote
- * @description fetch a quote for converting from one currency to another
- * @see https://phemex-docs.github.io/#rfq-quote
- * @param {string} fromCode the currency that you want to sell and convert from
- * @param {string} toCode the currency that you want to buy and convert into
- * @param {float} amount how much you want to trade in units of the from currency
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
- */
-    pub async fn fetch_convert_quote(&mut self, fromCode: &str, toCode: &str, amount: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Conversion> {
-        let __args: Vec<Value> = vec![Value::from(fromCode), Value::from(toCode), Value::from(amount), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut fromCode = __it.next().unwrap_or_default();
-        let mut toCode = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut amount = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut fromCurrency: crate::types::Currency = self.currency(fromCode.clone());
-        let mut toCurrency: crate::types::Currency = self.currency(toCode.clone());
-        let mut valueScale: Option<i64> = self.safe_integer_k(&fromCurrency, "valueScale", &[]).as_i64();
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("fromCurrency".to_string(), fromCode);
-                m.insert("toCurrency".to_string(), toCode);
-                m.insert("fromAmountEv".to_string(), self.to_en(amount, valueScale));
-            m
-        });
-        let __ws_arg_65 = self.extend(Value::Map(request), &[params]);
-        let mut response: crate::value::Dict = self.private_get_assets_quote(&[__ws_arg_65]).await.into_dict();
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "code": "GIF...AAA",
-        //             "quoteArgs": {
-        //                 "origin": 10,
-        //                 "price": "0.00000939",
-        //                 "proceeds": "0.00000000",
-        //                 "ttlMs": 7000,
-        //                 "expireAt": 1739875826009,
-        //                 "requestAt": 1739875818009,
-        //                 "quoteAt": 1739875816594
-        //             }
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, Some(&fromCurrency), Some(&toCurrency));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#createConvertTrade
- * @description convert from one currency to another
- * @see https://phemex-docs.github.io/#convert
- * @param {string} id the id of the trade that you want to make
- * @param {string} fromCode the currency that you want to sell and convert from
- * @param {string} toCode the currency that you want to buy and convert into
- * @param {float} [amount] how much you want to trade in units of the from currency
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
- */
-    pub async fn create_convert_trade(&mut self, id: &str, fromCode: &str, toCode: &str, amount: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Conversion> {
-        let __args: Vec<Value> = vec![Value::from(id), Value::from(fromCode), Value::from(toCode), Value::from(amount), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let mut id = __it.next().unwrap_or_default();
-        let mut fromCode = __it.next().unwrap_or_default();
-        let mut toCode = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut amount = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut fromCurrency: crate::types::Currency = self.currency(fromCode.clone());
-        let mut toCurrency: crate::types::Currency = self.currency(toCode.clone());
-        let mut valueScale: Option<i64> = self.safe_integer_k(&fromCurrency, "valueScale", &[]).as_i64();
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("code".to_string(), id);
-                m.insert("fromCurrency".to_string(), fromCode);
-                m.insert("toCurrency".to_string(), toCode);
-            m
-        });
-        if (amount != Value::Null) {
-            request.insert("fromAmountEv".into(), self.to_en(amount, valueScale));
-        }
-        let __ws_arg_66 = self.extend(Value::Map(request), &[params]);
-        let mut response: crate::value::Dict = self.private_post_assets_convert(&[__ws_arg_66]).await.into_dict();
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "moveOp": 0,
-        //             "fromCurrency": "USDT",
-        //             "toCurrency": "BTC",
-        //             "fromAmountEv": 4000000000,
-        //             "toAmountEv": 41511,
-        //             "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
-        //             "status": 10
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut fromCurrencyId: Option<String> = self.safe_string_k_opt(&data, "fromCurrency", &[]);
-        let mut fromResult: crate::types::Currency = self.safe_currency(fromCurrencyId.map(Value::from).unwrap_or(Value::Null), Some(&fromCurrency));
-        let mut toCurrencyId: Option<String> = self.safe_string_k_opt(&data, "toCurrency", &[]);
-        let mut to: crate::types::Currency = self.safe_currency(toCurrencyId.map(Value::from).unwrap_or(Value::Null), Some(&toCurrency));
-        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &data, Some(&fromResult), Some(&to));
-        Value::Null
-        }).await?))
-    }
-
-/*
- * @method
- * @name phemex#fetchConvertTradeHistory
- * @description fetch the users history of conversion trades
- * @see https://phemex-docs.github.io/#query-convert-history
- * @param {string} [code] the unified currency code
- * @param {int} [since] the earliest time in ms to fetch conversions for
- * @param {int} [limit] the maximum number of conversion structures to retrieve, default 20, max 200
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.until] the end time in ms
- * @param {string} [params.fromCurrency] the currency that you sold and converted from
- * @param {string} [params.toCurrency] the currency that you bought and converted into
- * @returns {object[]} a list of [conversion structures]{@link https://docs.ccxt.com/?id=conversion-structure}
- */
-    pub async fn fetch_convert_trade_history(&mut self, code: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Conversion>> {
-        let __args: Vec<Value> = vec![code.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut code = get_arg(optional_args, 0, Value::Null);
-        let mut since = get_arg(optional_args, 1, Value::Null);
-        let mut limit = get_arg(optional_args, 2, Value::Null);
-        let mut params = get_arg(optional_args, 3, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        if (code != Value::Null) {
-            request.insert("fromCurrency".into(), code.clone());
-        }
-        if (since != Value::Null) {
-            request.insert("startTime".into(), since.clone());
-        }
-        if (limit != Value::Null) {
-            request.insert("limit".into(), limit.clone());
-        }
-        let requestUntilparamsUntilVariable: Vec<Value> = self.handle_until_option(Value::Str("endTime".into()), Value::Map(request), params, &[]).as_array().cloned().unwrap_or_default();
-        let mut requestUntil: crate::value::Dict = requestUntilparamsUntilVariable.get(0).cloned().unwrap_or(Value::Null).into_dict();
-        let mut paramsUntil: crate::value::Dict = requestUntilparamsUntilVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let __ws_arg_67 = self.extend(requestUntil, &[&paramsUntil]);
-        let mut response: crate::value::Dict = self.private_get_assets_convert(&[__ws_arg_67]).await.into_dict();
-        //
-        //     {
-        //         "code": 0,
-        //         "msg": "OK",
-        //         "data": {
-        //             "total": 2,
-        //             "rows": [
-        //                 {
-        //                     "linkKey": "45c8ed8e-d3f4-472d-8262-e464e8c46247",
-        //                     "createTime": 1739882294000,
-        //                     "fromCurrency": "USDT",
-        //                     "toCurrency": "BTC",
-        //                     "fromAmountEv": 4000000000,
-        //                     "toAmountEv": 41511,
-        //                     "status": 10,
-        //                     "conversionRate": 1037,
-        //                     "errorCode": 0
-        //                 },
-        //             ]
-        //         }
-        //     }
-        //
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut rows: crate::value::List = self.safe_list_k(&data, "rows", &[Value::from(vec![])]).into_list();
-        return self.parse_conversions(&rows, &[code, Value::Str("fromCurrency".into()), Value::Str("toCurrency".into()), since, limit]);
-        Value::Null
-        }).await?))
-    }
-
-
-/*
- * @method
- * @name phemex#fetchPositionsADLRank
- * @description fetches the auto deleveraging rank and risk percentage for a list of symbols
- * @see https://phemex-docs.github.io/#query-account-positions
- * @see https://phemex-docs.github.io/#query-trading-account-and-positions
- * @see https://phemex-docs.github.io/#query-account-positions-with-unrealized-pnl
- * @param {string[]} [symbols] list of unified market symbols
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.code] the currency code to fetch ranks for, USD, BTC or USDT, USDT is the default
- * @param {string} [params.method] *USDT contracts only* 'privateGetGAccountsAccountPositions' or 'privateGetGAccountsPositions' default is 'privateGetGAccountsAccountPositions'
- * @returns {object} an array of [auto de leverage structures]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
- */
-    pub async fn fetch_positions_adl_rank(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::ADL>> {
-        let __args: Vec<Value> = vec![Value::from(symbols), params.into().into_value()];
-        let mut __it = __args.into_iter();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        let mut symbols = get_arg(optional_args, 0, Value::Null);
-        let mut params = get_arg(optional_args, 1, Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        if (self.markets.clone() == Value::Null) {
-            if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        }
-        let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[symbols, Value::Null, Value::Bool(true), Value::Bool(true), Value::Bool(true)]).into_opt_list();
-        let mut code: Option<String> = self.safe_string2_opt(params.clone(), Value::Str("currency".into()), Value::Str("code".into()), &[Value::Str("USDT".into())]);
-        let mut paramsOmitted: crate::value::Dict = self.omit(params, &["currency", "code"], &[]).into_dict();
-        let mut paramsSettle: crate::value::Dict = Value::from(&paramsOmitted).into_dict();
-        let mut settle: Option<String> = None;
-        let mut market: Option<crate::types::Market> = None;
-        let mut firstSymbol: Option<String> = self.safe_string_opt(&symbolsNormalized, Value::Int(0), &[]);
-        if (firstSymbol.is_some()) {
-            market = Some(match self.market(firstSymbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-            settle = self.safe_string_k_opt(&market, "settle", &[]);
-            code = self.safe_string_k_opt(&market, "settle", &[]);
-        }  else {
-            { let __destr_tmp = self.handle_option_string_and_params(&paramsOmitted, Value::Str("fetchPositionsADLRank".into()), Value::Str("settle".into()), &[code.clone().map(Value::from).unwrap_or(Value::Null)]).into_list(); settle = __destr_tmp.get(0).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned); paramsSettle = __destr_tmp.get(1).cloned().unwrap_or(Value::Null).into_dict(); }
-        }
-        let subTypeparamsSubTypeVariable: Vec<Value> = self.handle_sub_type_and_params(Value::Str("fetchPositionsADLRank".into()), market.as_ref(), &[Value::Dict(paramsSettle)]).as_array().cloned().unwrap_or_default();
-        let mut subType: Option<String> = subTypeparamsSubTypeVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-        let mut paramsSubType: crate::value::Dict = subTypeparamsSubTypeVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-        let mut isUSDTSettled: bool = settle.as_deref() == Some("USDT");
-        if isUSDTSettled {
-            code = Some("USDT".to_string());
-        }  else if (settle.as_deref() == Some("BTC")) {
-            code = Some("BTC".to_string());
-        }  else if (code.is_none()) {
-            code = (if (subType.as_deref() == Some("linear")) { Some("USD".to_string()) } else { Some("BTC".to_string()) });
-        }
-        let mut currency: crate::types::Currency = self.currency(code.map(Value::from).unwrap_or(Value::Null));
-        let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
-            m
-        });
-        let mut response: Option<crate::value::Dict> = None;
-        if isUSDTSettled {
-            let methodparamsMethodVariable: Vec<Value> = self.handle_option_string_and_params(&paramsSubType, Value::Str("fetchPositionsADLRank".into()), Value::Str("method".into()), &[Value::Str("privateGetGAccountsAccountPositions".into())]).as_array().cloned().unwrap_or_default();
-            let mut method: Option<String> = methodparamsMethodVariable.get(0).and_then(Value::as_str).map(str::to_owned);
-            let mut paramsMethod: crate::value::Dict = methodparamsMethodVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-            if (method.as_deref() == Some("privateGetGAccountsAccountPositions")) {
-                let __ws_arg_68 = self.extend(Value::Map(request.clone()), &[&paramsMethod]);
-                response = self.private_get_g_accounts_account_positions(&[__ws_arg_68]).await.into_opt_dict();
-            }  else {
-                let __ws_arg_69 = self.extend(Value::Map(request.clone()), &[&paramsMethod]);
-                response = self.private_get_g_accounts_positions(&[__ws_arg_69]).await.into_opt_dict();
-            }
-        }  else {
-            let __ws_arg_70 = self.extend(Value::Map(request), &[&paramsSubType]);
-            response = self.private_get_accounts_account_positions(&[__ws_arg_70]).await.into_opt_dict();
-        }
-        let mut data: crate::value::Dict = self.safe_dict_k(&response, "data", &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]).into_dict();
-        let mut ranks: crate::value::List = self.safe_list_k(&data, "positions", &[Value::from(vec![])]).into_list();
-        let mut result: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1143: bool = true;
-            while { if !__for_first_1143 { i += 1; } __for_first_1143 = false; i < (ranks.len() as i64) } {
-            let mut rank: crate::value::Dict = ranks.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
-            result.push(<Self as crate::exchange::DerivedExchange>::parse_adl_rank(self, &rank, None));
-        }
-        }
-        return self.filter_by_array_adl_ranks(Value::from(result), Value::Str("symbol".into()), &[symbolsNormalized.map_or(Value::Null, Value::Arr), Value::Bool(false)]);
-        Value::Null
-        }).await?))
-    }
-
-
-}

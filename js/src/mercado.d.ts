@@ -1,5 +1,5 @@
 import Exchange from './abstract/mercado.js';
-import type { Balances, Currency, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int } from './base/types.js';
+import type { Balances, Currency, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, List, Bool } from './base/types.js';
 /**
  * @class mercado
  * @augments Exchange
@@ -68,6 +68,7 @@ export default class mercado extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    submitOrder(request: Dict, precisionSymbol: string, type: OrderType, side: OrderSide, amount: number, price: Num, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name mercado#cancelOrder
@@ -103,7 +104,7 @@ export default class mercado extends Exchange {
      */
     withdraw(code: string, amount: number, address: string, params?: Dict): Promise<Transaction>;
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: List, market?: Market): OHLCV;
     /**
      * @method
      * @name mercado#fetchOHLCV
@@ -152,5 +153,5 @@ export default class mercado extends Exchange {
     ordersToTrades(orders: Order[]): Trade[];
     nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

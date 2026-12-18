@@ -1,5 +1,5 @@
 import krakenfuturesRest from '../krakenfutures.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Market } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class krakenfutures extends krakenfuturesRest {
     describe(): Dict;
@@ -10,7 +10,7 @@ export default class krakenfutures extends krakenfuturesRest {
      * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
      * @returns {object} response from exchange
      */
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<boolean>;
     /**
      * @method
      * @name krakenfutures#watchOrderBookForSymbols
@@ -31,7 +31,7 @@ export default class krakenfutures extends krakenfuturesRest {
      * @param {object} [params] extra parameters specific to the krakenfutures api
      * @returns {object} data from the websocket stream
      */
-    subscribePublic(name: string, symbols: string[], params?: Dict): Promise<any>;
+    subscribePublic(name: string, symbols: string[], params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -41,7 +41,7 @@ export default class krakenfutures extends krakenfuturesRest {
      * @param {object} [params] extra parameters specific to the krakenfutures api
      * @returns {object} data from the websocket stream
      */
-    subscribePrivate(name: string, messageHash: string, params?: Dict): Promise<any>;
+    subscribePrivate(name: string, messageHash: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name krakenfutures#watchTicker
@@ -180,10 +180,10 @@ export default class krakenfutures extends krakenfuturesRest {
     pruneStaleBalanceKeys(balanceObject: Dict, seenKeys: Dict): Dict;
     handleMyTrades(client: Client, message: Dict): void;
     parseWsMyTrade(trade: Dict, market?: Market): Trade;
-    watchMultiHelper(unifiedName: string, channelName: string, symbols?: any, subscriptionArgs?: Dict | undefined, params?: Dict): Promise<any>;
+    watchMultiHelper(unifiedName: string, channelName: string, symbols?: Strings, subscriptionArgs?: Dict | undefined, params?: Dict): Promise<unknown>;
     subscriptionExistsForHash(url: string, hash: string): boolean;
     getMessageHash(unifiedElementName: string, subChannelName?: Str, symbol?: Str): string;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
-    handleAuthenticate(client: Client, message: Dict): Dict;
+    handleAuthenticate(client: Client, message: Dict): void;
 }

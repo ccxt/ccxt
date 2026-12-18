@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
 use ccxt\NotSupported;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -52,10 +52,10 @@ class xt extends \ccxt\async\xt {
                 'ordersLimit' => 1000,
                 'OHLCVLimit' => 1000,
                 'watchTicker' => array(
-                    'method' => 'ticker',  // agg_ticker (contract only)
+                    'method' => 'ticker',
                 ),
                 'watchTickers' => array(
-                    'method' => 'tickers',  // agg_tickers (contract only)
+                    'method' => 'tickers',
                 ),
                 'watchPositions' => array(
                     'type' => 'swap',
@@ -84,15 +84,14 @@ class xt extends \ccxt\async\xt {
          * @see https://doc.xt.com/docs/spot/WebSocket%20Private/GetWsToken
          * @see https://doc.xt.com/docs/futures/UserWebsocket/General_WSS_information
          *
-         * @return {string} listen key / access $token
+         * @return {string} listen key / access token
          */
         $this->check_required_credentials();
         $tradeType = 'spot';
         if ($isContract) {
             $tradeType = 'contract';
         }
-        $apiUrls = $this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array());
-        $url = $this->safe_string($apiUrls, $tradeType);
+        $url = $this->safe_string($this->urls['api']['ws'], $tradeType, '');
         if (!$isContract) {
             $url = $url . '/private';
         }
@@ -107,7 +106,7 @@ class xt extends \ccxt\async\xt {
                 // a flight is already in progress - wake when the leader
                 // settles it: the token is then in the bucket
                 Async\await($client->future($messageHash));
-                return $client->subscriptions['token'];
+                return $this->safe_string($client->subscriptions, 'token');
             }
             // client.futures is the same registry Exchange.watch () dedupes on, so registering
             // the flight here, before any suspension point, makes concurrent callers wait
@@ -157,7 +156,7 @@ class xt extends \ccxt\async\xt {
             }
             Async\await($future);
         }
-        return $client->subscriptions['token'];
+        return $this->safe_string($client->subscriptions, 'token');
     }
 
     public function get_cache_index(?array $orderbook, array $cache): float {
@@ -178,67 +177,52 @@ class xt extends \ccxt\async\xt {
         return count($cache);
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $delta) {
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
         $orderbook['nonce'] = $this->safe_integer_2($delta, 'i', 'u');
         $obAsks = $this->safe_list($delta, 'a', array());
         $obBids = $this->safe_list($delta, 'b', array());
         $bids = $orderbook['bids'];
         $asks = $orderbook['asks'];
         for ($i = 0; $i < count($obBids); $i++) {
-            $bid = $this->safe_list($obBids, $i);
-            $price = $this->safe_number($bid, 0);
-            $quantity = $this->safe_number($bid, 1);
+            $price = $this->safe_number($obBids[$i], 0);
+            $quantity = $this->safe_number($obBids[$i], 1);
             $bids->store($price, $quantity);
         }
         for ($i = 0; $i < count($obAsks); $i++) {
-            $ask = $this->safe_list($obAsks, $i);
-            $price = $this->safe_number($ask, 0);
-            $quantity = $this->safe_number($ask, 1);
+            $price = $this->safe_number($obAsks[$i], 0);
+            $quantity = $this->safe_number($obAsks[$i], 1);
             $asks->store($price, $quantity);
         }
-        // this.handleBidAsks (storedBids, bids);
-        // this.handleBidAsks (storedAsks, asks);
     }
 
-    public function subscribe(string $name, string $access, string $methodName, ?array $market = null, ?array $symbols = null, $params = array()) {
+    public function subscribe(string $name, string $access, string $methodName, ?array $market = null, ?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe(...))($name, $access, $methodName, $market, $symbols, $params);
     }
 
     private function do_subscribe(string $name, string $access, string $methodName, ?array $market = null, ?array $symbols = null, $params = array()) {
-        /**
-         * @ignore
-         * Connects to a websocket channel
-         *
-         * @see https://doc.xt.com/docs/spot/WebSocket%20Private/RequestMessageFormat
-         * @see https://doc.xt.com/docs/futures/WebsocKetV2/General_WSS_information
-         *
-         * @$param {string} $name name of the channel
-         * @$param {string} $access public or private
-         * @$param {string} $methodName the $name of the CCXT class method
-         * @$param {array} [$market] CCXT $market
-         * @$param {string[]} [$symbols] unified $market $symbols
-         * @$param {array} $params extra parameters specific to the xt api
-         * @return {array} data from the websocket stream
-         */
         $privateAccess = $access === 'private';
         list($type, $paramsMarketType) = $this->handle_market_type_and_params($methodName, $market, $params);
         $isContract = ($type !== 'spot');
-        $id = (string) $this->milliseconds() . $name; // call back ID
+        $id = ((string) $this->milliseconds()) . $name; // call back ID
+        $requestMethod = $isContract ? 'SUBSCRIBE' : 'subscribe';
         $subscribe = array(
-            'method' => $isContract ? 'SUBSCRIBE' : 'subscribe',
+            'method' => $requestMethod,
             'id' => $id,
         );
         if ($privateAccess) {
             if (!$isContract) {
-                $subscribe['params'] = array( $name );
+                $subscribe['params'] = array($name);
                 $subscribe['listenKey'] = Async\await($this->get_listen_key($isContract));
             } else {
                 $listenKey = Async\await($this->get_listen_key($isContract));
+                if ($listenKey === null) {
+                    throw new AuthenticationError($this->id . ' subscribe() requires a listen key');
+                }
                 $param = $name . '@' . $listenKey;
-                $subscribe['params'] = array( $param );
+                $subscribe['params'] = array($param);
             }
         } else {
-            $subscribe['params'] = array( $name );
+            $subscribe['params'] = array($name);
         }
         $tradeType = 'spot';
         if ($isContract) {
@@ -256,16 +240,15 @@ class xt extends \ccxt\async\xt {
         $subscription = array(
             'id' => $id,
         );
-        $apiUrls = $this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array());
-        $url = $this->safe_string($apiUrls, $tradeType, '') . '/' . $tail;
+        $url = $this->safe_string($this->urls['api']['ws'], $tradeType, '') . '/' . $tail;
         return Async\await($this->watch($url, $messageHash, $request, $messageHash, $subscription));
     }
 
-    public function un_subscribe(string $messageHash, string $name, string $access, string $methodName, string $topic, ?array $market = null, ?array $symbols = null, $params = array(), $subscriptionParams = array()): PromiseInterface {
+    public function un_subscribe(string $messageHash, string $name, string $access, string $methodName, string $topic, ?array $market = null, ?array $symbols = null, $params = array(), array $subscriptionParams = array()): PromiseInterface {
         return Async\async(self::do_un_subscribe(...))($messageHash, $name, $access, $methodName, $topic, $market, $symbols, $params, $subscriptionParams);
     }
 
-    private function do_un_subscribe(string $messageHash, string $name, string $access, string $methodName, string $topic, ?array $market = null, ?array $symbols = null, $params = array(), $subscriptionParams = array()) {
+    private function do_un_subscribe(string $messageHash, string $name, string $access, string $methodName, string $topic, ?array $market = null, ?array $symbols = null, $params = array(), array $subscriptionParams = array()) {
         /**
          * @ignore
          * Connects to a websocket channel
@@ -273,36 +256,40 @@ class xt extends \ccxt\async\xt {
          * @see https://doc.xt.com/docs/spot/WebSocket%20Private/RequestMessageFormat
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/General_WSS_information
          *
-         * @$param {string} $messageHash the message hash of the $subscription
-         * @$param {string} $name name of the channel
-         * @$param {string} $access public or private
-         * @$param {string} $methodName the $name of the CCXT class method
-         * @$param {string} $topic topic of the $subscription
-         * @$param {array} [$market] CCXT $market
-         * @$param {string[]} [$symbols] unified $market $symbols
-         * @$param {array} $params extra parameters specific to the xt api
-         * @$param {array} $subscriptionParams extra parameters specific to the $subscription
+         * @param {string} $messageHash the message hash of the subscription
+         * @param {string} $name name of the channel
+         * @param {string} $access public or private
+         * @param {string} $methodName the name of the CCXT class method
+         * @param {string} $topic topic of the subscription
+         * @param {array} [$market] CCXT market
+         * @param {string[]} [$symbols] unified market symbols
+         * @param {array} $params extra parameters specific to the xt api
+         * @param {array} $subscriptionParams extra parameters specific to the subscription
          * @return {array} data from the websocket stream
          */
         $privateAccess = $access === 'private';
         list($type, $paramsMarketType) = $this->handle_market_type_and_params($methodName, $market, $params);
         $isContract = ($type !== 'spot');
-        $id = (string) $this->milliseconds() . $name; // call back ID
+        $id = ((string) $this->milliseconds()) . $name; // call back ID
+        $requestMethod = $isContract ? 'UNSUBSCRIBE' : 'unsubscribe';
         $unsubscribe = array(
-            'method' => $isContract ? 'UNSUBSCRIBE' : 'unsubscribe',
+            'method' => $requestMethod,
             'id' => $id,
         );
         if ($privateAccess) {
             if (!$isContract) {
-                $unsubscribe['params'] = array( $name );
+                $unsubscribe['params'] = array($name);
                 $unsubscribe['listenKey'] = Async\await($this->get_listen_key($isContract));
             } else {
                 $listenKey = Async\await($this->get_listen_key($isContract));
+                if ($listenKey === null) {
+                    throw new AuthenticationError($this->id . ' unSubscribe() requires a listen key');
+                }
                 $param = $name . '@' . $listenKey;
-                $unsubscribe['params'] = array( $param );
+                $unsubscribe['params'] = array($param);
             }
         } else {
-            $unsubscribe['params'] = array( $name );
+            $unsubscribe['params'] = array($name);
         }
         $tradeType = 'spot';
         if ($isContract) {
@@ -314,13 +301,12 @@ class xt extends \ccxt\async\xt {
         if ($isContract) {
             $tail = $privateAccess ? 'user' : 'market';
         }
-        $apiUrls = $this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array());
-        $url = $this->safe_string($apiUrls, $tradeType, '') . '/' . $tail;
+        $url = $this->safe_string($this->urls['api']['ws'], $tradeType, '') . '/' . $tail;
         $subscription = array(
             'unsubscribe' => true,
             'id' => $id,
-            'subMessageHashes' => array( $subMessageHash ),
-            'messageHashes' => array( $messageHash ),
+            'subMessageHashes' => array($subMessageHash),
+            'messageHashes' => array($messageHash),
             'symbols' => $symbols,
             'topic' => $topic,
         );
@@ -338,40 +324,40 @@ class xt extends \ccxt\async\xt {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/Ticker
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/AggTicker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'agg_ticker' (contract only) or 'ticker', default = 'ticker' - the endpoint that will be streamed
+         * @param {string} [$params.method] 'agg_ticker' (contract only) or 'ticker', default = 'ticker' - the endpoint that will be streamed
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $options = $this->safe_dict($this->options, 'watchTicker');
+        $options = $this->options['watchTicker'];
         $defaultMethod = $this->safe_string($options, 'method', 'ticker');
         $method = $this->safe_string($params, 'method', $defaultMethod);
         return Async\await($this->subscribe($method . '@' . $this->safe_string($market, 'id', ''), 'public', 'watchTicker', $market, null, $params));
     }
 
-    public function un_watch_ticker(string $symbol, $params = array()) {
+    public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
     }
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         * stops watching a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * stops watching a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/Ticker
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/AggTicker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'agg_ticker' (contract only) or 'ticker', default = 'ticker' - the endpoint that will be streamed
+         * @param {string} [$params.method] 'agg_ticker' (contract only) or 'ticker', default = 'ticker' - the endpoint that will be streamed
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure ticker structure}
          */
         if ($this->markets === null) {
@@ -392,20 +378,20 @@ class xt extends \ccxt\async\xt {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/Ticker
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/AggTicker
          *
-         * @param {string} [$symbols] unified $market $symbols
+         * @param {string} [$symbols] unified market symbols
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'agg_tickers' (contract only) or 'tickers', default = 'tickers' - the endpoint that will be streamed
+         * @param {string} [$params.method] 'agg_tickers' (contract only) or 'tickers', default = 'tickers' - the endpoint that will be streamed
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $options = $this->safe_dict($this->options, 'watchTickers');
+        $options = $this->options['watchTickers'];
         $defaultMethod = $this->safe_string($options, 'method', 'tickers');
         $name = $this->safe_string($params, 'method', $defaultMethod);
         if ($name === null) {
@@ -413,7 +399,7 @@ class xt extends \ccxt\async\xt {
         }
         $market = null;
         if ($symbols !== null) {
-            $market = $this->market($symbols[0]);
+            $market = $this->market($this->safe_string($symbols, 0));
         }
         if ($name !== null) {
             $tickers = Async\await($this->subscribe($name, 'public', 'watchTickers', $market, $symbols, $params));
@@ -424,7 +410,7 @@ class xt extends \ccxt\async\xt {
         return $this->filter_by_array($this->tickers, 'symbol', $symbols);
     }
 
-    public function un_watch_tickers(?array $symbols = null, $params = array()) {
+    public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_tickers(...))($symbols, $params);
     }
 
@@ -435,9 +421,9 @@ class xt extends \ccxt\async\xt {
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/Ticker
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/AggTicker
          *
-         * @param {string} [$symbols] unified market $symbols
+         * @param {string} [$symbols] unified market symbols
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->method] 'agg_tickers' (contract only) or 'tickers', default = 'tickers' - the endpoint that will be streamed
+         * @param {string} [$params.method] 'agg_tickers' (contract only) or 'tickers', default = 'tickers' - the endpoint that will be streamed
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure ticker structure}
          */
         if ($this->markets === null) {
@@ -465,12 +451,12 @@ class xt extends \ccxt\async\xt {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/Kline
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/Kline
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w, or 1M
          * @param {int} [$since] not used by xt watchOHLCV
          * @param {int} [$limit] not used by xt watchOHLCV
@@ -489,18 +475,18 @@ class xt extends \ccxt\async\xt {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
     }
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         * stops watching historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * stops watching historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/Kline
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/Kline
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w, or 1M
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
@@ -511,8 +497,12 @@ class xt extends \ccxt\async\xt {
         $market = $this->market($symbol);
         $name = 'kline@' . $this->safe_string($market, 'id', '') . ',' . $timeframe;
         $messageHash = 'unsubscribe::' . $name;
-        $symbolsAndTimeframes = array( array( $market['symbol'], $timeframe ) );
-        return Async\await($this->un_subscribe($messageHash, $name, 'public', 'unWatchOHLCV', 'ohlcv', $market, array( $symbol ), $params, array( 'symbolsAndTimeframes' => $symbolsAndTimeframes )));
+        $symbolsAndTimeframes = array(
+            array($market['symbol'], $timeframe),
+        );
+        return Async\await($this->un_subscribe($messageHash, $name, 'public', 'unWatchOHLCV', 'ohlcv', $market, array($symbol), $params, array(
+            'symbolsAndTimeframes' => $symbolsAndTimeframes,
+        )));
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -521,16 +511,16 @@ class xt extends \ccxt\async\xt {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/TradeRecord
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/TradeRecord
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/en/latest/manual.html?#public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html?#public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -544,20 +534,20 @@ class xt extends \ccxt\async\xt {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp');
     }
 
-    public function un_watch_trades(string $symbol, $params = array()) {
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_trades(...))($symbol, $params);
     }
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         * stops watching the list of most recent trades for a particular $symbol
+         * stops watching the list of most recent trades for a particular symbol
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Public/TradeRecord
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/TradeRecord
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/en/latest/manual.html?#public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html?#public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -565,7 +555,7 @@ class xt extends \ccxt\async\xt {
         $market = $this->market($symbol);
         $name = 'trade@' . $this->safe_string($market, 'id', '');
         $messageHash = 'unsubscribe::' . $name;
-        return Async\await($this->un_subscribe($messageHash, $name, 'public', 'unWatchTrades', 'trades', $market, array( $symbol ), $params));
+        return Async\await($this->un_subscribe($messageHash, $name, 'public', 'unWatchTrades', 'trades', $market, array($symbol), $params));
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -581,11 +571,11 @@ class xt extends \ccxt\async\xt {
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/LimitedDepth
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/IncrementalDepth
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] not used by xt watchOrderBook
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->levels] 5, 10, 20, or 50
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {int} [$params.levels] 5, 10, 20, or 50
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -602,7 +592,7 @@ class xt extends \ccxt\async\xt {
         return $orderbook->limit();
     }
 
-    public function un_watch_order_book(string $symbol, $params = array()) {
+    public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_order_book(...))($symbol, $params);
     }
 
@@ -615,10 +605,10 @@ class xt extends \ccxt\async\xt {
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/LimitedDepth
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/IncrementalDepth
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->levels] 5, 10, 20, or 50
-         * @return {array} A dictionary of {@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure order book structures} indexed by $market symbols
+         * @param {int} [$params.levels] 5, 10, 20, or 50
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure order book structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -632,7 +622,7 @@ class xt extends \ccxt\async\xt {
             $name = 'depth@' . $marketId . ',' . $levels;
         }
         $messageHash = 'unsubscribe::' . $name;
-        return Async\await($this->un_subscribe($messageHash, $name, 'public', 'unWatchOrderBook', 'orderbook', $market, array( $symbol ), $paramsOmitted));
+        return Async\await($this->un_subscribe($messageHash, $name, 'public', 'unWatchOrderBook', 'orderbook', $market, array($symbol), $paramsOmitted));
     }
 
     public function watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -641,14 +631,14 @@ class xt extends \ccxt\async\xt {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Private/OrderChange
          * @see https://doc.xt.com/docs/futures/UserWebsocket/UserOrder
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] not used by xt watchOrders
-         * @param {int} [$limit] the maximum number of $orders to return
+         * @param {int} [$limit] the maximum number of orders to return
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#order-structure order structures}
          */
@@ -674,16 +664,16 @@ class xt extends \ccxt\async\xt {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://doc.xt.com/docs/spot/WebSocket%20Private/OrderFilled
          * @see https://doc.xt.com/docs/futures/UserWebsocket/Transactions
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of  orde structures to retrieve
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -713,7 +703,7 @@ class xt extends \ccxt\async\xt {
          * @see https://doc.xt.com/docs/futures/UserWebsocket/BalanceChange
          *
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=balance-structure balance structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=balance-structure balance structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -728,21 +718,19 @@ class xt extends \ccxt\async\xt {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://doc.xt.com/docs/futures/UserWebsocket/ChangePosition
          *
          * watch all open positions
-         * @param {string[]|null} $symbols list of unified market $symbols
-         * @param {number} [$since] $since timestamp
-         * @param {number} [$limit] $limit
+         * @param {string[]|undefined} $symbols list of unified market symbols
+         * @param {number} [$since] since timestamp
+         * @param {number} [$limit] limit
          * @param {array} $params extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of {@link https://docs.ccxt.com/en/latest/manual.html#position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $apiUrls = $this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array());
-        $url = $this->safe_string($apiUrls, 'contract', '') . '/' . 'user';
+        $url = ($this->urls['api']['ws']['contract']) . '/' . 'user';
         $client = $this->client($url);
         $this->set_positions_cache($client);
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', true);
@@ -770,7 +758,7 @@ class xt extends \ccxt\async\xt {
          *
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/FundRate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#funding-rate-structure funding rate structure}
          */
@@ -778,7 +766,7 @@ class xt extends \ccxt\async\xt {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' watchFundingRate() supports swap contracts only');
         }
         return Async\await($this->subscribe('fund_rate@' . $this->safe_string($market, 'id', ''), 'public', 'watchFundingRate', $market, null, $params));
@@ -794,7 +782,7 @@ class xt extends \ccxt\async\xt {
          *
          * @see https://doc.xt.com/docs/futures/WebsocKetV2/FundRate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://docs.ccxt.com/en/latest/manual.html#funding-rate-structure funding rate structure}
          */
@@ -802,7 +790,7 @@ class xt extends \ccxt\async\xt {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' unWatchFundingRate() supports swap contracts only');
         }
         $name = 'fund_rate@' . $this->safe_string($market, 'id', '');
@@ -833,8 +821,8 @@ class xt extends \ccxt\async\xt {
             $timestamp = $this->safe_integer($data, 't');
             $fundingRate['timestamp'] = $timestamp;
             $fundingRate['datetime'] = $this->iso8601($timestamp);
-            $symbol = $fundingRate['symbol'];
-            $this->fundingRates[$symbol] = $fundingRate;
+            $symbol = $this->safe_string($fundingRate, 'symbol', '');
+            $this->fundingRates[($symbol)] = $fundingRate;
             $event = $this->safe_string($message, 'event');
             if ($event !== null) {
                 $messageHash = $event . '::contract';
@@ -844,7 +832,7 @@ class xt extends \ccxt\async\xt {
         return $message;
     }
 
-    public function set_positions_cache(Client $client) {
+    public function set_positions_cache(Client $client): void {
         if ($this->positions === null) {
             $this->positions = new ArrayCacheBySymbolBySide();
         }
@@ -858,7 +846,7 @@ class xt extends \ccxt\async\xt {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash) {
+    public function load_positions_snapshot(Client $client, string $messageHash): PromiseInterface {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash);
     }
 
@@ -881,7 +869,7 @@ class xt extends \ccxt\async\xt {
         }
     }
 
-    public function handle_position(Client $client, array $message) {
+    public function handle_position(Client $client, array $message): void {
         //
         //    {
         //      topic: 'position',
@@ -925,12 +913,12 @@ class xt extends \ccxt\async\xt {
             $parts = explode('::', $messageHash);
             $symbolsString = $parts[1];
             $symbols = explode(',', $symbolsString);
-            $positions = $this->filter_by_array(array( $position ), 'symbol', $symbols, false);
+            $positions = $this->filter_by_array(array($position), 'symbol', $symbols, false);
             if (!$this->is_empty($positions)) {
                 $client->resolve($positions, $messageHash);
             }
         }
-        $client->resolve(array( $position ), 'position::contract');
+        $client->resolve(array($position), 'position::contract');
     }
 
     public function handle_ticker(Client $client, array $message): array {
@@ -1109,8 +1097,8 @@ class xt extends \ccxt\async\xt {
             $parts = explode('::', $messageHash);
             $symbolsString = $parts[2];
             $symbols = explode(',', $symbolsString);
-            $tickers = $this->filter_by_array($newTickers, 'symbol', $symbols);
-            $tickersSymbols = is_array($tickers) ? array_keys($tickers) : array();
+            $tickers = $this->index_by($this->filter_by_array($newTickers, 'symbol', $symbols, false), 'symbol');
+            $tickersSymbols = (is_array($tickers) ? array_keys($tickers) : array());
             $numTickers = count($tickersSymbols);
             if ($numTickers > 0) {
                 $client->resolve($tickers, $messageHash);
@@ -1163,19 +1151,19 @@ class xt extends \ccxt\async\xt {
         if ($marketId !== null) {
             $timeframe = $this->safe_string($data, 'i', '');
             $tradeType = 'contract';
-            if (is_array($data) && array_key_exists('q' ?? '', $data)) {
+            if (is_array($data) && array_key_exists('q', $data)) {
                 $tradeType = 'spot';
             }
             $market = $this->safe_market($marketId, null, null, $tradeType);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $parsed = $this->parse_ohlcv($data, $market);
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-            if ($stored === null) {
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+            if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
                 $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
             }
+            $stored = $this->ohlcvs[$symbol][$timeframe];
             $stored->append($parsed);
             $event = $this->safe_string($message, 'event');
             if ($event !== null) {
@@ -1227,14 +1215,13 @@ class xt extends \ccxt\async\xt {
                 $tradeType = 'spot';
             }
             $market = $this->safe_market($marketId, null, null, $tradeType);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $event = $this->safe_string($message, 'event');
-            $tradesArray = $this->safe_value($this->trades, $symbol);
-            if ($tradesArray === null) {
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
                 $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-                $tradesArray = new ArrayCache($tradesLimit);
-                $this->trades[$symbol] = $tradesArray;
+                $this->trades[$symbol] = new ArrayCache($tradesLimit);
             }
+            $tradesArray = $this->trades[$symbol];
             $tradesArray->append($trade);
             if ($event !== null) {
                 $messageHash = $event . '::' . $tradeType;
@@ -1244,7 +1231,7 @@ class xt extends \ccxt\async\xt {
         return $message;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // spot
         //
@@ -1304,18 +1291,18 @@ class xt extends \ccxt\async\xt {
         //        }
         //    }
         //
-        $data = $this->safe_dict($message, 'data');
+        $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 's');
         if ($marketId !== null) {
             $event = $this->safe_string($message, 'event', '');
             $splitEvent = explode(',', $event);
             $event = $this->safe_string($splitEvent, 0, '');
             $tradeType = 'spot';
-            if (($data !== null) && (is_array($data) && array_key_exists('fu' ?? '', $data))) {
+            if (($data !== null) && (is_array($data) && array_key_exists('fu', $data))) {
                 $tradeType = 'contract';
             }
             $market = $this->safe_market($marketId, null, null, $tradeType);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $obAsks = $this->safe_list($data, 'a');
             $obBids = $this->safe_list($data, 'b');
             $messageHash = $event . '::' . $tradeType;
@@ -1327,8 +1314,9 @@ class xt extends \ccxt\async\xt {
             $orderbook = $this->orderbooks[$symbol];
             $nonce = $this->safe_integer($orderbook, 'nonce');
             if ($nonce === null) {
-                $cacheLength = count($orderbook->cache);
-                $snapshotDelay = $this->handle_option('watchOrderBook', 'snapshotDelay', 25);
+                $cache = $orderbook->cache;
+                $cacheLength = $this->parse_to_int(count($cache));
+                $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', 25));
                 if ($cacheLength === $snapshotDelay) {
                     $this->spawn(array($this, 'load_order_book'), $client, $messageHash, $symbol, null, array());
                 }
@@ -1338,18 +1326,16 @@ class xt extends \ccxt\async\xt {
             if ($obAsks !== null) {
                 $asks = $orderbook['asks'];
                 for ($i = 0; $i < count($obAsks); $i++) {
-                    $ask = $this->safe_list($obAsks, $i);
-                    $price = $this->safe_number($ask, 0);
-                    $quantity = $this->safe_number($ask, 1);
+                    $price = $this->safe_number($obAsks[$i], 0);
+                    $quantity = $this->safe_number($obAsks[$i], 1);
                     $asks->store($price, $quantity);
                 }
             }
             if ($obBids !== null) {
                 $bids = $orderbook['bids'];
                 for ($i = 0; $i < count($obBids); $i++) {
-                    $bid = $this->safe_list($obBids, $i);
-                    $price = $this->safe_number($bid, 0);
-                    $quantity = $this->safe_number($bid, 1);
+                    $price = $this->safe_number($obBids[$i], 0);
+                    $quantity = $this->safe_number($obBids[$i], 1);
                     $bids->store($price, $quantity);
                 }
             }
@@ -1397,7 +1383,7 @@ class xt extends \ccxt\async\xt {
         //
         $marketId = $this->safe_string($trade, 's');
         $tradeType = 'spot';
-        if (is_array($trade) && array_key_exists('symbol' ?? '', $trade)) {
+        if ($this->safe_string($trade, 'symbol') !== null) {
             $tradeType = 'contract';
         }
         $marketResolved = $this->safe_market($marketId, $market, null, $tradeType);
@@ -1468,7 +1454,7 @@ class xt extends \ccxt\async\xt {
         //
         $marketId = $this->safe_string_2($order, 's', 'symbol');
         $tradeType = 'spot';
-        if (is_array($order) && array_key_exists('symbol' ?? '', $order)) {
+        if ($this->safe_string($order, 'symbol') !== null) {
             $tradeType = 'contract';
         }
         $marketResolved = $this->safe_market($marketId, $market, null, $tradeType);
@@ -1555,7 +1541,7 @@ class xt extends \ccxt\async\xt {
         $marketId = $this->safe_string_2($order, 's', 'symbol');
         if ($marketId !== null) {
             $tradeType = 'spot';
-            if (is_array($order) && array_key_exists('symbol' ?? '', $order)) {
+            if (is_array($order) && array_key_exists('symbol', $order)) {
                 $tradeType = 'contract';
             }
             $market = $this->safe_market($marketId, null, null, $tradeType);
@@ -1566,7 +1552,7 @@ class xt extends \ccxt\async\xt {
         return $message;
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         // spot
         //
@@ -1613,13 +1599,13 @@ class xt extends \ccxt\async\xt {
         }
         $this->balance = $this->safe_balance($this->balance);
         $tradeType = 'spot';
-        if (is_array($data) && array_key_exists('coin' ?? '', $data)) {
+        if (is_array($data) && array_key_exists('coin', $data)) {
             $tradeType = 'contract';
         }
         $client->resolve($this->balance, 'balance::' . $tradeType);
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         // spot
         //
@@ -1668,19 +1654,19 @@ class xt extends \ccxt\async\xt {
         $market = $this->market($tradeSymbol);
         $stored->append($parsedTrade);
         $tradeType = 'spot';
-        if ($this->safe_bool($market, 'contract', false)) {
+        if ($market['contract']) {
             $tradeType = 'contract';
         }
         $client->resolve($stored, 'trade::' . $tradeType);
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         if ($message === 'pong') {
             $client->lastPong = $this->milliseconds();
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $event = $this->safe_string($message, 'event');
         if ($event === 'pong') {
             $client->onPong();
@@ -1699,16 +1685,15 @@ class xt extends \ccxt\async\xt {
                 'position' => array($this, 'handle_position'),
                 'fund_rate' => array($this, 'handle_funding_rate'),
             );
-            $method = ($topic === null) ? null : $this->safe_value($methods, $topic);
             if ($topic === 'trade') {
                 $data = $this->safe_dict($message, 'data');
-                if (($data !== null) && ((is_array($data) && array_key_exists('oi' ?? '', $data)) || (is_array($data) && array_key_exists('orderId' ?? '', $data)))) {
-                    $method = array($this, 'handle_my_trades');
+                if (($data !== null) && ((is_array($data) && array_key_exists('oi', $data)) || (is_array($data) && array_key_exists('orderId', $data)))) {
+                    $this->handle_my_trades($client, $message);
                 } else {
-                    $method = array($this, 'handle_trade');
+                    $this->handle_trade($client, $message);
                 }
-            }
-            if ($method !== null) {
+            } elseif (($topic !== null) && (is_array($methods) && array_key_exists($topic ?? '', $methods))) {
+                $method = $methods[$topic];
                 $method($client, $message);
             }
         } else {
@@ -1749,18 +1734,20 @@ class xt extends \ccxt\async\xt {
         return $message;
     }
 
-    public function handle_un_subscription(Client $client, array $subscription) {
-        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+    public function handle_un_subscription(Client $client, array $subscription): void {
+        $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
-        for ($j = 0; $j < count($messageHashes); $j++) {
-            $unsubHash = $messageHashes[$j];
-            $subHash = $subMessageHashes[$j];
-            $this->clean_unsubscription($client, $subHash, $unsubHash);
+        if ($messageHashes !== null) {
+            for ($j = 0; $j < count($messageHashes); $j++) {
+                $unsubHash = $messageHashes[$j];
+                $subHash = $this->safe_string($subMessageHashes, $j);
+                $this->clean_unsubscription($client, $subHash, $unsubHash);
+            }
         }
         $this->clean_cache($subscription);
     }
 
-    public function handle_error_message(Client $client, array $message) {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        "id": "123",
@@ -1770,13 +1757,14 @@ class xt extends \ccxt\async\xt {
         //
         $msg = $this->safe_string($message, 'msg');
         if (($msg === 'invalid_listen_key') || ($msg === 'token expire')) {
-            if (is_array($client->subscriptions) && array_key_exists('token' ?? '', $client->subscriptions)) {
+            if (is_array($client->subscriptions) && array_key_exists('token', $client->subscriptions)) {
                 unset($client->subscriptions['token']);
             }
             $this->get_listen_key(true);
-            return;
+            return false;
         }
         $error = new ExchangeError($this->id . ' ' . $this->json($message));
         $client->reject($error);
+        return false;
     }
 }

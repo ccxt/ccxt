@@ -18,19 +18,25 @@ function test_order_book($exchange, $skipped_properties, $method, $orderbook, $s
     }
     $format = array(
         'symbol' => 'ETH/BTC',
-        'asks' => [[$exchange->parse_number('1.24'), $exchange->parse_number('0.453')], [$exchange->parse_number('1.25'), $exchange->parse_number('0.157')]],
-        'bids' => [[$exchange->parse_number('1.23'), $exchange->parse_number('0.123')], [$exchange->parse_number('1.22'), $exchange->parse_number('0.543')]],
+        'asks' => array(
+            array($exchange->parse_number('1.24'), $exchange->parse_number('0.453')),
+            array($exchange->parse_number('1.25'), $exchange->parse_number('0.157')),
+        ),
+        'bids' => array(
+            array($exchange->parse_number('1.23'), $exchange->parse_number('0.123')),
+            array($exchange->parse_number('1.22'), $exchange->parse_number('0.543')),
+        ),
         'timestamp' => 1504224000000,
         'datetime' => '2017-09-01T00:00:00',
         'nonce' => 134234234,
     );
-    $empty_allowed_for = ['nonce'];
+    $empty_allowed_for = array('nonce');
     assert_structure($exchange, $skipped_properties, $method, $orderbook, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $orderbook);
     assert_symbol($exchange, $skipped_properties, $method, $orderbook, 'symbol', $symbol);
     $log_text = log_template($exchange, $method, $orderbook);
     // todo: check non-emtpy arrays for bids/asks for toptier exchanges
-    $bids = $orderbook['bids'];
+    $bids = $exchange->safe_list($orderbook, 'bids', array());
     $bids_length = count($bids);
     for ($i = 0; $i < $bids_length; $i++) {
         $current_bid_string = $exchange->safe_string($bids[$i], 0);
@@ -47,7 +53,7 @@ function test_order_book($exchange, $skipped_properties, $method, $orderbook, $s
             assert_greater($exchange, $skipped_properties, $method, $bids[$i], 1, '0');
         }
     }
-    $asks = $orderbook['asks'];
+    $asks = $exchange->safe_list($orderbook, 'asks', array());
     $asks_length = count($asks);
     for ($i = 0; $i < $asks_length; $i++) {
         $current_ask_string = $exchange->safe_string($asks[$i], 0);

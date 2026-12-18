@@ -428,6 +428,9 @@ func CreateExchange(exchangeId string, options map[string]any) IExchange {
 	case "interactivebrokers":
 		itf := NewInteractivebrokers(options)
 		return itf
+	case "kalshi":
+		itf := NewKalshi(options)
+		return itf
 	case "kraken":
 		itf := NewKraken(options)
 		return itf

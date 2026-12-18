@@ -55,7 +55,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official kraken API documentation:** [docs.kraken.com](https://docs.kraken.com/api-reference/)
 
-> 63 implicit endpoints across 3 access groups.
+> 82 implicit endpoints across 4 access groups.
 
 ## zendesk
 
@@ -140,4 +140,30 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privatePostEarnDeallocateStatus` | POST | `Earn/DeallocateStatus` | 3 |
 | `privatePostEarnStrategies` | POST | `Earn/Strategies` | 3 |
 | `privatePostEarnAllocations` | POST | `Earn/Allocations` | 3 |
+| `privatePostGetClosedStrategies` | POST | `GetClosedStrategies` | 3 |
+| `privatePostGetOpenStrategies` | POST | `GetOpenStrategies` | 3 |
+| `privatePostListAccountTransfers` | POST | `ListAccountTransfers` | 3 |
+| `privatePostQueryStrategies` | POST | `QueryStrategies` | 3 |
+
+## funding
+
+**Base URL**: `https://api.kraken.com`
+
+| Method | HTTP | Endpoint | Cost |
+| --- | --- | --- | --- |
+| `fundingGetV1FeesMethodId` | GET | `v1/fees/{method_id}` | 3 |
+| `fundingGetV1Addresses` | GET | `v1/addresses` | 3 |
+| `fundingGetV1AssetsDirection` | GET | `v1/assets/{direction}` | 3 |
+| `fundingGetV2DepositAddresses` | GET | `v2/deposit/addresses` | 3 |
+| `fundingGetV1LimitsDepositAssetClassAsset` | GET | `v1/limits/deposit/{asset_class}/{asset}` | 3 |
+| `fundingGetV1Deposits` | GET | `v1/deposits` | 3 |
+| `fundingGetV1MethodsDirection` | GET | `v1/methods/{direction}` | 3 |
+| `fundingGetV1Networks` | GET | `v1/networks` | 3 |
+| `fundingGetV1LimitsWithdrawalAssetClassAsset` | GET | `v1/limits/withdrawal/{asset_class}/{asset}` | 3 |
+| `fundingGetV1Withdrawals` | GET | `v1/withdrawals` | 3 |
+| `fundingPostV1Addresses` | POST | `v1/addresses` | 3 |
+| `fundingPostV1Withdrawals` | POST | `v1/withdrawals` | 3 |
+| `fundingPutV1DepositAddress` | PUT | `v1/deposit/address` | 3 |
+| `fundingPutV1AddressesId` | PUT | `v1/addresses/{id}` | 3 |
+| `fundingDeleteV1AddressesId` | DELETE | `v1/addresses/{id}` | 3 |
 

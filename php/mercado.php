@@ -13,7 +13,7 @@ class mercado extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'mercado',
             'name' => 'Mercado Bitcoin',
-            'countries' => array( 'BR' ), // Brazil
+            'countries' => array('BR'),
             'rateLimit' => 1000,
             'version' => 'v3',
             'has' => array(
@@ -131,57 +131,104 @@ class mercado extends Exchange {
                     'v4Private' => 'https://api.mercadobitcoin.net/api/v4',
                 ),
                 'www' => 'https://www.mercadobitcoin.com.br',
-                'doc' => array(
-                    'https://www.mercadobitcoin.com.br/api-doc',
-                    'https://www.mercadobitcoin.com.br/trade-api',
-                ),
+                'doc' => array('https://www.mercadobitcoin.com.br/api-doc', 'https://www.mercadobitcoin.com.br/trade-api'),
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'coins' => array( 'cost' => 1 ),
-                        '{coin}/orderbook/' => array( 'cost' => 1 ),
-                        '{coin}/ticker/' => array( 'cost' => 1 ),
-                        '{coin}/trades/' => array( 'cost' => 1 ),
-                        '{coin}/trades/{from}/' => array( 'cost' => 1 ),
-                        '{coin}/trades/{from}/{to}' => array( 'cost' => 1 ),
-                        '{coin}/day-summary/{year}/{month}/{day}/' => array( 'cost' => 1 ),
+                        'coins' => array(
+                            'cost' => 1,
+                        ),
+                        '{coin}/orderbook/' => array(
+                            'cost' => 1,
+                        ),
+                        '{coin}/ticker/' => array(
+                            'cost' => 1,
+                        ),
+                        '{coin}/trades/' => array(
+                            'cost' => 1,
+                        ),
+                        '{coin}/trades/{from}/' => array(
+                            'cost' => 1,
+                        ),
+                        '{coin}/trades/{from}/{to}' => array(
+                            'cost' => 1,
+                        ),
+                        '{coin}/day-summary/{year}/{month}/{day}/' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'cancel_order' => array( 'cost' => 1 ),
-                        'get_account_info' => array( 'cost' => 1 ),
-                        'get_order' => array( 'cost' => 1 ),
-                        'get_withdrawal' => array( 'cost' => 1 ),
-                        'list_system_messages' => array( 'cost' => 1 ),
-                        'list_orders' => array( 'cost' => 1 ),
-                        'list_orderbook' => array( 'cost' => 1 ),
-                        'place_buy_order' => array( 'cost' => 1 ),
-                        'place_sell_order' => array( 'cost' => 1 ),
-                        'place_market_buy_order' => array( 'cost' => 1 ),
-                        'place_market_sell_order' => array( 'cost' => 1 ),
-                        'withdraw_coin' => array( 'cost' => 1 ),
+                        'cancel_order' => array(
+                            'cost' => 1,
+                        ),
+                        'get_account_info' => array(
+                            'cost' => 1,
+                        ),
+                        'get_order' => array(
+                            'cost' => 1,
+                        ),
+                        'get_withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'list_system_messages' => array(
+                            'cost' => 1,
+                        ),
+                        'list_orders' => array(
+                            'cost' => 1,
+                        ),
+                        'list_orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'place_buy_order' => array(
+                            'cost' => 1,
+                        ),
+                        'place_sell_order' => array(
+                            'cost' => 1,
+                        ),
+                        'place_market_buy_order' => array(
+                            'cost' => 1,
+                        ),
+                        'place_market_sell_order' => array(
+                            'cost' => 1,
+                        ),
+                        'withdraw_coin' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'v4Public' => array(
                     'get' => array(
-                        '{coin}/candle/' => array( 'cost' => 1 ),
+                        '{coin}/candle/' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'v4PublicNet' => array(
                     'get' => array(
-                        'candles' => array( 'cost' => 1 ),
+                        'candles' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'v4Private' => array(
                     'post' => array(
-                        'accounts' => array( 'cost' => 1 ),
-                        'accounts/{accountId}/{symbol}/transfers/internal' => array( 'cost' => 1 ),
-                        'oauth2/token' => array( 'cost' => 1 ),
+                        'accounts' => array(
+                            'cost' => 1,
+                        ),
+                        'accounts/{accountId}/{symbol}/transfers/internal' => array(
+                            'cost' => 1,
+                        ),
+                        'oauth2/token' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'patch' => array(
-                        'accounts/{accountId}/wallet/{symbol}/deposits/{depositId}' => array( 'cost' => 1 ),
+                        'accounts/{accountId}/wallet/{symbol}/deposits/{depositId}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -214,13 +261,13 @@ class mercado extends Exchange {
                         'timeInForce' => array(
                             'IOC' => false,
                             'FOK' => false,
-                            'PO' => true, // todo
+                            'PO' => true,
                             'GTD' => false,
                         ),
                         'hedged' => false,
                         'trailing' => false,
                         'leverage' => false,
-                        'marketBuyByCost' => true, // todo
+                        'marketBuyByCost' => true,
                         'marketBuyRequiresPrice' => true,
                         'selfTradePrevention' => false,
                         'iceberg' => false,
@@ -228,9 +275,9 @@ class mercado extends Exchange {
                     'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
-                        'limit' => null, // todo
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'limit' => null,
+                        'daysBack' => 100000,
+                        'untilDays' => 100000,
                         'symbolRequired' => true,
                     ),
                     'fetchOrder' => array(
@@ -302,7 +349,7 @@ class mercado extends Exchange {
         //     ]
         //
         $result = array();
-        $amountLimits = $this->safe_dict($this->options, 'limits', array());
+        $amountLimits = $this->options['limits'];
         $coins = $this->to_array($response);
         for ($i = 0; $i < count($coins); $i++) {
             $coin = $this->safe_string($coins, $i, '');
@@ -370,10 +417,10 @@ class mercado extends Exchange {
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -428,10 +475,10 @@ class mercado extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -463,7 +510,6 @@ class mercado extends Exchange {
         $timestamp = $this->safe_timestamp_2($trade, 'date', 'executed_timestamp');
         $marketResolved = $this->safe_market(null, $market);
         $id = $this->safe_string_2($trade, 'tid', 'operation_id');
-        $type = null;
         $side = $this->safe_string($trade, 'type');
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string_2($trade, 'amount', 'quantity');
@@ -474,9 +520,13 @@ class mercado extends Exchange {
             $rate = Precise::string_div($feeRate, '100');
             $isBuy = ($side === 'buy');
             $feeBase = ($isBuy) ? $amount : Precise::string_mul($amount, $price);
+            $feeCurrency = $this->safe_string($marketResolved, 'quote');
+            if ($isBuy) {
+                $feeCurrency = $this->safe_string($marketResolved, 'base');
+            }
             $fee = array(
                 'cost' => Precise::string_mul($feeBase, $rate),
-                'currency' => ($isBuy) ? $marketResolved['base'] : $marketResolved['quote'],
+                'currency' => $feeCurrency,
                 'rate' => $rate,
             );
         }
@@ -487,7 +537,7 @@ class mercado extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $marketResolved['symbol'],
             'order' => null,
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $price,
@@ -499,12 +549,12 @@ class mercado extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market $to fetch trades for
-         * @param {int} [$since] timestamp in ms of the earliest trade $to fetch
-         * @param {int} [$limit] the maximum amount of trades $to fetch
-         * @param {array} [$params] extra parameters specific $to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -517,22 +567,25 @@ class mercado extends Exchange {
             $request['from'] = $this->parse_to_int($since / 1000);
         }
         $to = $this->safe_integer($params, 'to');
-        $response = null;
         if (($since !== null) && ($to !== null)) {
             $response = $this->publicGetCoinTradesFromTo($this->extend($request, $params));
+            return $this->parse_trades($response, $market, $since, $limit);
         } elseif ($since !== null) {
             $response = $this->publicGetCoinTradesFrom($this->extend($request, $params));
+            return $this->parse_trades($response, $market, $since, $limit);
         } else {
             $response = $this->publicGetCoinTrades($this->extend($request, $params));
+            return $this->parse_trades($response, $market, $since, $limit);
         }
-        return $this->parse_trades($response, $market, $since, $limit);
     }
 
     public function parse_balance(array $response): array {
         $data = $this->safe_dict($response, 'response_data', array());
         $balances = $this->safe_dict($data, 'balance', array());
-        $result = array( 'info' => $response );
-        $currencyIds = is_array($balances) ? array_keys($balances) : array();
+        $result = array(
+            'info' => $response,
+        );
+        $currencyIds = (is_array($balances) ? array_keys($balances) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $code = $this->safe_currency_code($currencyId);
@@ -553,7 +606,7 @@ class mercado extends Exchange {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -565,44 +618,23 @@ class mercado extends Exchange {
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
          * create a trade order
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $market['symbol'];
         $request = array(
             'coin_pair' => $market['id'],
         );
-        $response = null;
-        if ($type === 'limit') {
-            $request['limit_price'] = $this->price_to_precision($market['symbol'], $price);
-            $request['quantity'] = $this->amount_to_precision($market['symbol'], $amount);
-            if ($side === 'buy') {
-                $response = $this->privatePostPlaceBuyOrder($this->extend($request, $params));
-            } else {
-                $response = $this->privatePostPlaceSellOrder($this->extend($request, $params));
-            }
-        } else {
-            if ($side === 'buy') {
-                if ($price === null) {
-                    throw new InvalidOrder($this->id . ' createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount');
-                }
-                $amountString = $this->number_to_string($amount);
-                $priceString = $this->number_to_string($price);
-                $request['cost'] = $this->price_to_precision($market['symbol'], $this->parse_to_numeric(Precise::string_mul($amountString, $priceString)));
-                $response = $this->privatePostPlaceMarketBuyOrder($this->extend($request, $params));
-            } else {
-                $request['quantity'] = $this->amount_to_precision($market['symbol'], $amount);
-                $response = $this->privatePostPlaceMarketSellOrder($this->extend($request, $params));
-            }
-        }
+        $response = $this->submit_order($request, $precisionSymbol, $type, $side, $amount, $price, $params);
         // TODO: replace this with a call to parseOrder for unification
         return $this->safe_order(array(
             'info' => $response,
@@ -610,13 +642,36 @@ class mercado extends Exchange {
         ), $market);
     }
 
+    public function submit_order(array $request, string $precisionSymbol, string $type, string $side, float $amount, ?float $price, $params = array()): array {
+        if ($type === 'limit') {
+            $request['limit_price'] = $this->price_to_precision($precisionSymbol, $price);
+            $request['quantity'] = $this->amount_to_precision($precisionSymbol, $amount);
+            if ($side === 'buy') {
+                return $this->privatePostPlaceBuyOrder($this->extend($request, $params));
+            } else {
+                return $this->privatePostPlaceSellOrder($this->extend($request, $params));
+            }
+        } elseif ($side === 'buy') {
+            if ($price === null) {
+                throw new InvalidOrder($this->id . ' createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount');
+            }
+            $amountString = $this->number_to_string($amount);
+            $priceString = $this->number_to_string($price);
+            $request['cost'] = $this->price_to_precision($precisionSymbol, $this->parse_to_numeric(Precise::string_mul($amountString, $priceString)));
+            return $this->privatePostPlaceMarketBuyOrder($this->extend($request, $params));
+        } else {
+            $request['quantity'] = $this->amount_to_precision($precisionSymbol, $amount);
+            return $this->privatePostPlaceMarketSellOrder($this->extend($request, $params));
+        }
+    }
+
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * cancels an open $order
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * cancels an open order
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -655,7 +710,7 @@ class mercado extends Exchange {
         //
         $responseData = $this->safe_dict($response, 'response_data', array());
         $order = $this->safe_dict($responseData, 'order', array());
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function parse_order_status(?string $status): ?string {
@@ -703,9 +758,14 @@ class mercado extends Exchange {
         $marketId = $this->safe_string($order, 'coin_pair');
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($order, 'created_timestamp');
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        $feeCurrency = null;
+        if ($side !== null) {
+            $feeCurrency = ($side === 'buy') ? $marketResolved['base'] : $marketResolved['quote'];
+        }
         $fee = array(
             'cost' => $this->safe_string($order, 'fee'),
-            'currency' => $marketResolved['quote'],
+            'currency' => $feeCurrency,
         );
         $price = $this->safe_string($order, 'limit_price');
         // price = this.safeNumber (order, 'executed_price_avg', price);
@@ -717,9 +777,11 @@ class mercado extends Exchange {
         $rawTrades = array();
         for ($i = 0; $i < count($operations); $i++) {
             // operations carry no side, parseTrade reads it from 'type' like in public trades
-            $rawTrades[] = $this->extend($operations[$i], array( 'type' => $side ));
+            $rawTrades[] = $this->extend($operations[$i], array(
+                'type' => $side,
+            ));
         }
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return $this->safe_order(array(
             'info' => $order,
             'id' => $id,
@@ -747,11 +809,11 @@ class mercado extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an $order made by the user
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * fetches information on an order made by the user
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -767,18 +829,18 @@ class mercado extends Exchange {
         $response = $this->privatePostGetOrder($this->extend($request, $params));
         $responseData = $this->safe_dict($response, 'response_data', array());
         $order = $this->safe_dict($responseData, 'order');
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
-         * make a $withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * make a withdrawal
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -788,22 +850,22 @@ class mercado extends Exchange {
         $currency = $this->currency($code);
         $request = array(
             'coin' => $currency['id'],
-            'quantity' => sprintf('%.10f', $amount),
+            'quantity' => $this->decimal_to_precision($amount, ROUND, 10, DECIMAL_PLACES, PAD_WITH_ZERO),
             'address' => $address,
         );
         if ($code === 'BRL') {
-            $account_ref = (is_array($paramsWithdrawTag) && array_key_exists('account_ref' ?? '', $paramsWithdrawTag));
+            $account_ref = (is_array($paramsWithdrawTag) && array_key_exists('account_ref', $paramsWithdrawTag));
             if (!$account_ref) {
                 throw new ArgumentsRequired($this->id . ' withdraw() requires account_ref parameter to withdraw ' . $code);
             }
         } elseif ($code !== 'LTC') {
-            $tx_fee = (is_array($paramsWithdrawTag) && array_key_exists('tx_fee' ?? '', $paramsWithdrawTag));
+            $tx_fee = (is_array($paramsWithdrawTag) && array_key_exists('tx_fee', $paramsWithdrawTag));
             if (!$tx_fee) {
                 throw new ArgumentsRequired($this->id . ' withdraw() requires tx_fee parameter to withdraw ' . $code);
             }
             if ($code === 'XRP') {
                 if ($tagWithdrawTag === null) {
-                    if (!(is_array($paramsWithdrawTag) && array_key_exists('destination_tag' ?? '', $paramsWithdrawTag))) {
+                    if (!(is_array($paramsWithdrawTag) && array_key_exists('destination_tag', $paramsWithdrawTag))) {
                         throw new ArgumentsRequired($this->id . ' withdraw() requires a tag or destination_tag parameter to withdraw ' . $code);
                     }
                 } else {
@@ -888,12 +950,12 @@ class mercado extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '15m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market $to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle $to fetch
-         * @param {int} [$limit] the maximum amount of candles $to fetch
-         * @param {array} [$params] extra parameters specific $to the exchange API endpoint
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -902,13 +964,13 @@ class mercado extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'resolution' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
-            'symbol' => $this->safe_string($market, 'base', '') . '-' . $this->safe_string($market, 'quote', ''), // exceptional endpoint, that needs custom symbol syntax
+            'symbol' => $market['base'] . '-' . $market['quote'],
         );
         // set some default limit, as it's required if user doesn't provide it
         $limitResolved = ($limit === null) ? 100 : $limit;
         if ($since !== null) {
             $request['from'] = $this->parse_to_int($since / 1000);
-            $request['to'] = $this->sum($request['from'], $limitResolved * $this->parse_timeframe($timeframe));
+            $request['to'] = array_sum(array_filter(array($request['from'], $limitResolved * $this->parse_timeframe($timeframe)), 'is_numeric'));
         } else {
             $to = $this->seconds();
             $request['to'] = $to;
@@ -922,12 +984,12 @@ class mercado extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * fetches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -947,12 +1009,12 @@ class mercado extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently open $orders
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
+         * fetch all unfilled currently open orders
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
@@ -963,7 +1025,7 @@ class mercado extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'coin_pair' => $market['id'],
-            'status_list' => '[2]', // open only
+            'status_list' => '[2]',
         );
         $response = $this->privatePostListOrders($this->extend($request, $params));
         $responseData = $this->safe_dict($response, 'response_data', array());
@@ -973,12 +1035,12 @@ class mercado extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * fetch all trades made by the user
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -996,7 +1058,7 @@ class mercado extends Exchange {
         $ordersRaw = $this->safe_list($responseData, 'orders', array());
         $orders = $this->parse_orders($ordersRaw, $market, $since, $limit);
         $trades = $this->orders_to_trades($orders);
-        return $this->filter_by_symbol_since_limit($trades, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($trades, $market['symbol'], $since, $limit);
     }
 
     public function orders_to_trades(array $orders): array {
@@ -1055,10 +1117,15 @@ class mercado extends Exchange {
         if ($isPublic) {
             $requestHeaders = null;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

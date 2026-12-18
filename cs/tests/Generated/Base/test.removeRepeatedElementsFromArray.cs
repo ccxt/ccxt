@@ -7,64 +7,64 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testRemoveRepeatedElementsFromArray()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // CASE 1: by id
-            List<object> array1 = new List<object>() {new Dictionary<string, object>() {
-            { "id", "a" },
-            { "timestamp", 1 },
-            { "uniq", "x1" },
-        }, new Dictionary<string, object>() {
-            { "id", "b" },
-            { "timestamp", 2 },
-            { "uniq", "x2" },
-        }, new Dictionary<string, object>() {
-            { "id", "a" },
-            { "timestamp", 3 },
-            { "uniq", "x3" },
-        }, new Dictionary<string, object>() {
-            { "id", "c" },
-            { "timestamp", 1 },
-            { "uniq", "x4" },
+    public void testRemoveRepeatedElementsFromArray()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // CASE 1: by id
+        List<Dictionary<string, object>> array1 = new List<Dictionary<string, object>> {new Dictionary<string, object> {
+            ["id"] = "a",
+            ["timestamp"] = 1,
+            ["uniq"] = "x1",
+        }, new Dictionary<string, object> {
+            ["id"] = "b",
+            ["timestamp"] = 2,
+            ["uniq"] = "x2",
+        }, new Dictionary<string, object> {
+            ["id"] = "a",
+            ["timestamp"] = 3,
+            ["uniq"] = "x3",
+        }, new Dictionary<string, object> {
+            ["id"] = "c",
+            ["timestamp"] = 1,
+            ["uniq"] = "x4",
         }};
-            object res1 = exchange.removeRepeatedElementsFromArray(array1, false);
-            int res1Length = getArrayLength(res1);
-            Assert((res1Length == 3));
-            Assert(isEqual(getValue(getValue(res1, 0), "uniq"), "x1"));
-            Assert(isEqual(getValue(getValue(res1, 1), "uniq"), "x2"));
-            Assert(isEqual(getValue(getValue(res1, 2), "uniq"), "x4"));
-            // CASE 2: by timestamp
-            List<object> array2 = new List<object>() {new Dictionary<string, object>() {
-            { "id", null },
-            { "timestamp", 1 },
-            { "uniq", "x1" },
-        }, new Dictionary<string, object>() {
-            { "id", null },
-            { "timestamp", 2 },
-            { "uniq", "x2" },
-        }, new Dictionary<string, object>() {
-            { "id", null },
-            { "timestamp", 1 },
-            { "uniq", "x3" },
-        }, new Dictionary<string, object>() {
-            { "id", null },
-            { "timestamp", 3 },
-            { "uniq", "x4" },
+        IList<Dictionary<string, object>> res1 = exchange.removeRepeatedElementsFromArray(array1, false);
+        int res1Length = (res1?.Count ?? 0);
+        Assert((res1Length == 3));
+        Assert(((res1?.ElementAtOrDefault(0)?.TryGetValue("uniq", out var item1) == true ? item1 : null) is "x1"));
+        Assert(((res1?.ElementAtOrDefault(1)?.TryGetValue("uniq", out var item2) == true ? item2 : null) is "x2"));
+        Assert(((res1?.ElementAtOrDefault(2)?.TryGetValue("uniq", out var item3) == true ? item3 : null) is "x4"));
+        // CASE 2: by timestamp
+        List<Dictionary<string, object>> array2 = new List<Dictionary<string, object>> {new Dictionary<string, object> {
+            ["id"] = null,
+            ["timestamp"] = 1,
+            ["uniq"] = "x1",
+        }, new Dictionary<string, object> {
+            ["id"] = null,
+            ["timestamp"] = 2,
+            ["uniq"] = "x2",
+        }, new Dictionary<string, object> {
+            ["id"] = null,
+            ["timestamp"] = 1,
+            ["uniq"] = "x3",
+        }, new Dictionary<string, object> {
+            ["id"] = null,
+            ["timestamp"] = 3,
+            ["uniq"] = "x4",
         }};
-            object res2 = exchange.removeRepeatedElementsFromArray(array2, true);
-            int res2Length = getArrayLength(res2);
-            Assert((res2Length == 3));
-            Assert(isEqual(getValue(getValue(res2, 0), "uniq"), "x1"));
-            Assert(isEqual(getValue(getValue(res2, 1), "uniq"), "x2"));
-            Assert(isEqual(getValue(getValue(res2, 2), "uniq"), "x4"));
-            // CASE 3: by timestamp index (used in ohlcv)
-            List<object> array3 = new List<object>() {new List<object>() {555, 1, 1, "x1"}, new List<object>() {666, 1, 1, "x2"}, new List<object>() {555, 1, 1, "x3"}};
-            object res3 = exchange.removeRepeatedElementsFromArray(array3, true);
-            Assert((getArrayLength(res3) == 2));
-            Assert(isEqual(getValue(getValue(res3, 0), 3), "x1"));
-            Assert(isEqual(getValue(getValue(res3, 1), 3), "x2"));
-        }
+        IList<Dictionary<string, object>> res2 = exchange.removeRepeatedElementsFromArray(array2, true);
+        int res2Length = (res2?.Count ?? 0);
+        Assert((res2Length == 3));
+        Assert(((res2?.ElementAtOrDefault(0)?.TryGetValue("uniq", out var item4) == true ? item4 : null) is "x1"));
+        Assert(((res2?.ElementAtOrDefault(1)?.TryGetValue("uniq", out var item5) == true ? item5 : null) is "x2"));
+        Assert(((res2?.ElementAtOrDefault(2)?.TryGetValue("uniq", out var item6) == true ? item6 : null) is "x4"));
+        // CASE 3: by timestamp index (used in ohlcv)
+        List<List<object>> array3 = new List<List<object>> {new List<object> {555, 1, 1, "x1"}, new List<object> {666, 1, 1, "x2"}, new List<object> {555, 1, 1, "x3"}};
+        IList<List<object>> res3 = exchange.removeRepeatedElementsFromArray(array3, true);
+        Assert(((res3?.Count ?? 0) == 2));
+        Assert((res3?.ElementAtOrDefault(0)?.ElementAtOrDefault(3) is "x1"));
+        Assert((res3?.ElementAtOrDefault(1)?.ElementAtOrDefault(3) is "x2"));
+    }
 }

@@ -2,50 +2,55 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchTickers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut withoutSymbol: Value = testWatchTickersHelper(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
-    let mut withSymbol: Value = testWatchTickersHelper(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol]), &[]).await;
-    promise_all(&Value::from(vec![withSymbol, withoutSymbol])).await;
-
+pub async fn testWatchTickers(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let withoutSymbol = testWatchTickersHelper(&mut exchange, skippedProperties, None, &[]).await;
+    let withSymbol = { let __v0 = Value::Array(vec![Value::from(symbol)]); testWatchTickersHelper(&mut exchange, skippedProperties, match &__v0 { Value::Arr(a) => Some(a), _ => None }, &[]).await };
+    Arc::new(vec![withSymbol, withoutSymbol]);
     Value::Null
 }
-pub async fn testWatchTickersHelper(mut exchange: Value, mut skippedProperties: Value, mut argSymbols: Value, optional_args: &[Value]) -> Value {
-    let mut argParams: Value = get_arg(optional_args, 0, Value::Null);
-    let mut method: Value = Value::Str("watchTickers".into());
-    let mut now: i64 = exchange.milliseconds();
-    let mut ends: i64 = (now + 15000);
-    let mut maxIdleTime: i64 = 5000;
-    let mut idle: bool = false;
-    while (now < ends) && !idle {
-        let mut response: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        });
-        let mut success: bool = true;
-        let mut shouldReturn: bool = false;
-        let mut startTime: i64 = exchange.milliseconds();
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_tickers", vec![argSymbols.clone(), argParams.clone()]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            // for some exchanges, specifically watchTickers method not subscribe
-            // to "all tickers" itself, and it requires symbols to be set
-            // so, in such case, if it's arguments-required exception, we don't
-            // mark tests as failed, but just skip them
-            if (matches!(&e, Value::Str(__s) if __s.contains("[ArgumentsRequired]"))) && ((argSymbols == Value::Null) || (Value::Int(argSymbols.len() as i64).as_f64() == Some(0.0))) {
-                // todo: provide random symbols to try
-                // return Value::Null;
-                // return false;
+pub async fn testWatchTickersHelper(exchange: &mut Value, skippedProperties: Option<&Dict>, argSymbols: Option<&List>, optional_args: &[Value]) -> Value {
+    let argParams = get_arg_dict(optional_args, 0);
+    let method = "watchTickers";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    let maxIdleTime = 5000i64;
+    let mut idle = false;
+    while ((now < ends) && !(idle)) {
+        let mut response = Value::Map(IndexMap::new());
+        let mut success = true;
+        let mut shouldReturn = false;
+        let startTime = exchange.milliseconds();
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut *exchange, "watch_tickers", vec![argSymbols.map_or(Value::Null, Value::from)]).await;
+        })).await;
+        if let Err(__panic) = __result {
+            let e = CaughtError::from_panic(__panic);
+            if (e.is_instance_of("ArgumentsRequired") && (argSymbols.is_none() || ((argSymbols.map_or(0, |a| a.len()) as i64) == 0i64))) {
                 shouldReturn = true;
-            }  else if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", e);
+            } else {
+                if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                    panic!("{}", e);
+                }
             }
             success = false;
         }
@@ -54,37 +59,32 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             return Value::Bool(false);
         }
         if success {
-            assert!(ccxt::runtime::is_true(&(exchange.is_dictionary(response.clone()))));
-            let mut values: Value = object_values(&response);
-            let mut checkedSymbol: Value = Value::Null;
-            if (argSymbols != Value::Null) && (Value::Int(argSymbols.len() as i64).as_f64() == Some(1.0)) {
-                checkedSymbol = argSymbols.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+            assert!(matches!(&response, Value::Dict(_)));
+            let values = Arc::new(if let Value::Dict(__m) = response { Arc::unwrap_or_clone(__m).into_values().collect::<Vec<Value>>() } else { Vec::new() });
+            let mut checkedSymbol = None;
+            if (argSymbols.is_some() && ((argSymbols.map_or(0, |a| a.len()) as i64) == 1i64)) {
+                checkedSymbol = argSymbols.and_then(|a| a.get(0i64 as usize)).unwrap_or(&NULL).as_str();
             }
-            crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_1669: bool = true;
-                while { if !__for_first_1669 { i += 1; } __for_first_1669 = false; i < (values.len() as i64) } {
-                let mut ticker: Value = values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-                let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), ticker.clone(), checkedSymbol.clone());
-                 #[allow(unreachable_code)] { Value::Null }}));
-if let Err(_try_err) = _try_result { let ex: Value = panic_to_value(_try_err);
-                    let mut ohlcv: Value = Value::Null;
-                    let mut tickerSymbol: Option<String> = ccxt::value::KeyRead::key_read(&&ticker, "symbol").as_str().map(str::to_owned);
-                    if (tickerSymbol.is_some()) && crate::tests_support::shared::ticker_exception_needs_ohlcv(ex.clone(), exchange.clone(), ticker.clone()) {
-                        ohlcv = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![tickerSymbol.map(Value::from).unwrap_or(Value::Null), Value::Str("1d".into()), Value::Null, Value::Int(5)]).await;
+            shared::assert_non_emtpy_array(&*exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&values), Value::from(checkedSymbol)]);
+            for i in 0i64..(values.len() as i64) {
+                let ticker = if let Value::Dict(__d) = exchange.safe_dict(&values, Value::Int(i), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+                let __result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                    testTicker(&*exchange, skippedProperties, method, Some(&ticker), checkedSymbol);
+                }));
+                if let Err(__panic) = __result {
+                    let ex = CaughtError::from_panic(__panic);
+                    let mut ohlcv = Value::Null;
+                    let tickerSymbol = exchange.safe_string_opt(&ticker, "symbol", &[]);
+                    if (tickerSymbol.is_some() && shared::ticker_exception_needs_ohlcv(Value::from(&ex), (*exchange).clone(), Value::from(&ticker))) {
+                        ohlcv = live_dispatch::dispatch(&mut *exchange, "fetch_ohlcv", vec![Value::from(tickerSymbol), Value::Str("1d".into()), Value::Null, Value::Int(5i64)]).await;
                     }
-                    crate::tests_support::shared::validate_ticker_exception_for_percentage(ex.clone(), exchange.clone(), ticker.clone(), ohlcv.clone());
+                    shared::validate_ticker_exception_for_percentage(Value::from(ex), (*exchange).clone(), Value::Dict(ticker), ohlcv).await;
                 }
             }
-            }
-            if ((now - startTime)) > maxIdleTime {
+            if (((now - startTime) as f64) > (maxIdleTime as f64)) {
                 idle = true;
             }
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

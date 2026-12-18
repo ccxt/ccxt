@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,36 +44,40 @@ public final class PredictionOrder extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionOrder(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.clientOrderId = TypeHelper.safeString(data, "clientOrderId");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.lastTradeTimestamp = TypeHelper.safeInteger(data, "lastTradeTimestamp");
-        this.lastUpdateTimestamp = TypeHelper.safeInteger(data, "lastUpdateTimestamp");
-        this.type = TypeHelper.safeString(data, "type");
-        this.timeInForce = TypeHelper.safeString(data, "timeInForce");
-        this.side = TypeHelper.safeString(data, "side");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.cost = TypeHelper.safeFloat(data, "cost");
-        this.average = TypeHelper.safeFloat(data, "average");
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.filled = TypeHelper.safeFloat(data, "filled");
-        this.remaining = TypeHelper.safeFloat(data, "remaining");
-        this.status = TypeHelper.safeString(data, "status");
-        this.reduceOnly = TypeHelper.safeBool(data, "reduceOnly");
-        this.postOnly = TypeHelper.safeBool(data, "postOnly");
-        Object feeRaw = TypeHelper.safeValue(data, "fee");
-        this.fee = feeRaw != null ? new Fee(feeRaw) : null;
-        Object tradesRaw = TypeHelper.safeValue(data, "trades");
-        if (tradesRaw instanceof List<?> tradesList) {
-            this.trades = ((List<Object>) tradesList).stream().map(PredictionTrade::new).collect(Collectors.toList());
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.clientOrderId = this.raw.get("clientOrderId") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.lastTradeTimestamp = TypeHelper.safeInteger(this.raw, "lastTradeTimestamp");
+        this.lastUpdateTimestamp = TypeHelper.safeInteger(this.raw, "lastUpdateTimestamp");
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.timeInForce = this.raw.get("timeInForce") instanceof String s && !s.isEmpty() ? s : null;
+        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.cost = TypeHelper.safeFloat(this.raw, "cost");
+        this.average = TypeHelper.safeFloat(this.raw, "average");
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.filled = TypeHelper.safeFloat(this.raw, "filled");
+        this.remaining = TypeHelper.safeFloat(this.raw, "remaining");
+        this.status = this.raw.get("status") instanceof String s && !s.isEmpty() ? s : null;
+        this.reduceOnly = this.raw.get("reduceOnly") instanceof Boolean b ? b : null;
+        this.postOnly = this.raw.get("postOnly") instanceof Boolean b ? b : null;
+        if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
+            this.fee = new Fee(feeMap);
         }
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.label = TypeHelper.safeString(data, "label");
-        this.market = TypeHelper.safeString(data, "market");
-        this.eventId = TypeHelper.safeString(data, "event");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("trades") instanceof List<?> tradesList) {
+            this.trades = tradesList.stream().map(PredictionTrade::new).collect(Collectors.toList());
+        }
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.label = this.raw.get("label") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.eventId = this.raw.get("event") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

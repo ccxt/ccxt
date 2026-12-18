@@ -37,7 +37,7 @@ async def test_watch_ohlcv(exchange, skipped_properties, symbol):
         try:
             response = await exchange.watch_ohlcv(symbol, chosen_timeframe_key, since, limit)
             if response is None:
-                raise Error(exchange.id + ' watch returned undefined response')
+                raise Exception(exchange.id + ' watch returned undefined response')
         except Exception as e:
             if not test_shared_methods.is_temporary_failure(e):
                 raise e
@@ -46,7 +46,7 @@ async def test_watch_ohlcv(exchange, skipped_properties, symbol):
         if (success) and (response is not None):
             test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, response, symbol)
             for i in range(0, len(response)):
-                test_ohlcv(exchange, skipped_properties, method, response[i], symbol, now)
+                test_ohlcv(exchange, skipped_properties, method, exchange.safe_list(response, i, []), symbol, now)
             if (now - start_time) > max_idle_time:
                 idle = True
     return True

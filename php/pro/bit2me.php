@@ -6,10 +6,10 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
-use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
+use ccxt\AuthenticationError;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -47,16 +47,16 @@ class bit2me extends \ccxt\async\bit2me {
         ));
     }
 
-    public function subscribe_public(string $name, string $symbol, string $messageHash, $params = array()) {
+    public function subscribe_public(string $name, string $symbol, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_public(...))($name, $symbol, $messageHash, $params);
     }
 
     private function do_subscribe_public(string $name, string $symbol, string $messageHash, $params = array()) {
         /**
          * @ignore
-         * subscribes to a public channel of one $market
-         * @param {string} $name the channel $name
-         * @param {string} $symbol unified $market $symbol
+         * subscribes to a public channel of one market
+         * @param {string} $name the channel name
+         * @param {string} $symbol unified market symbol
          * @param {string} $messageHash the message hash the subscription resolves
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the resolved value of the subscription
@@ -74,7 +74,7 @@ class bit2me extends \ccxt\async\bit2me {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function subscribe_private(string $name, string $messageHash, $params = array()) {
+    public function subscribe_private(string $name, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_private(...))($name, $messageHash, $params);
     }
 
@@ -82,7 +82,7 @@ class bit2me extends \ccxt\async\bit2me {
         /**
          * @ignore
          * subscribes to a private channel of the account
-         * @param {string} $name the channel $name
+         * @param {string} $name the channel name
          * @param {string} $messageHash the message hash the subscription resolves
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the resolved value of the subscription
@@ -109,10 +109,10 @@ class bit2me extends \ccxt\async\bit2me {
          *
          * @see https://api.bit2me.com/docs/pro/websocket-public
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by $market symbols
+         * @return {array} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by market symbols
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -121,7 +121,7 @@ class bit2me extends \ccxt\async\bit2me {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // every message is a full snapshot of the book
         //
@@ -157,15 +157,15 @@ class bit2me extends \ccxt\async\bit2me {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://api.bit2me.com/docs/pro/websocket-public
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-$trades)
+         * @return {array[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-trades)
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -178,7 +178,7 @@ class bit2me extends \ccxt\async\bit2me {
         return $this->filter_by_since_limit($trades, $since, $finalLimit, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "event": "public-trades",
@@ -193,7 +193,7 @@ class bit2me extends \ccxt\async\bit2me {
         //
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $data = $this->safe_dict($message, 'data', array());
         $trade = $this->parse_ws_trade($data, $market);
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
@@ -279,12 +279,12 @@ class bit2me extends \ccxt\async\bit2me {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://api.bit2me.com/docs/pro/websocket-private
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
@@ -294,8 +294,9 @@ class bit2me extends \ccxt\async\bit2me {
         $unifiedSymbol = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $unifiedSymbol = $market['symbol'];
-            $messageHash = $messageHash . ':' . $unifiedSymbol;
+            $marketSymbol = $market['symbol'];
+            $messageHash = 'orders:' . $marketSymbol;
+            $unifiedSymbol = $marketSymbol;
         }
         $orders = Async\await($this->subscribe_private('my-orders', $messageHash, $params));
         $finalLimit = $limit;
@@ -305,7 +306,7 @@ class bit2me extends \ccxt\async\bit2me {
         return $this->filter_by_symbol_since_limit($orders, $unifiedSymbol, $since, $finalLimit, true);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         "event": "my-orders",
@@ -340,7 +341,7 @@ class bit2me extends \ccxt\async\bit2me {
         $orders = $this->orders;
         $orders->append($order);
         $client->resolve($orders, 'orders');
-        $client->resolve($orders, 'orders:' . $order['symbol']);
+        $client->resolve($orders, 'orders:' . $this->safe_string($order, 'symbol', ''));
     }
 
     public function parse_ws_order(array $order, ?array $market = null): array {
@@ -388,7 +389,7 @@ class bit2me extends \ccxt\async\bit2me {
             'lastTradeTimestamp' => null,
             'lastUpdateTimestamp' => null,
             'symbol' => $resolvedMarket['symbol'],
-            'type' => $this->parseOrderType($this->safe_string($order, 'type')),
+            'type' => $this->parse_order_type($this->safe_string($order, 'type')),
             'timeInForce' => $this->safe_string($order, 'timeInForce'),
             'postOnly' => null,
             'reduceOnly' => null,
@@ -412,12 +413,12 @@ class bit2me extends \ccxt\async\bit2me {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $trades made by the user
+         * watches information on multiple trades made by the user
          *
          * @see https://api.bit2me.com/docs/pro/websocket-private
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market $trades were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} [$symbol] unified market symbol of the market trades were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
@@ -427,8 +428,9 @@ class bit2me extends \ccxt\async\bit2me {
         $unifiedSymbol = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $unifiedSymbol = $market['symbol'];
-            $messageHash = $messageHash . ':' . $unifiedSymbol;
+            $marketSymbol = $market['symbol'];
+            $messageHash = 'myTrades:' . $marketSymbol;
+            $unifiedSymbol = $marketSymbol;
         }
         $trades = Async\await($this->subscribe_private('my-trades', $messageHash, $params));
         $finalLimit = $limit;
@@ -438,7 +440,7 @@ class bit2me extends \ccxt\async\bit2me {
         return $this->filter_by_symbol_since_limit($trades, $unifiedSymbol, $since, $finalLimit, true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "event": "my-trades",
@@ -468,7 +470,7 @@ class bit2me extends \ccxt\async\bit2me {
         $myTrades = $this->myTrades;
         $myTrades->append($trade);
         $client->resolve($myTrades, 'myTrades');
-        $client->resolve($myTrades, 'myTrades:' . $trade['symbol']);
+        $client->resolve($myTrades, 'myTrades:' . $this->safe_string($trade, 'symbol', ''));
     }
 
     public function watch_balance($params = array()): PromiseInterface {
@@ -487,7 +489,7 @@ class bit2me extends \ccxt\async\bit2me {
         return Async\await($this->subscribe_private('my-balance', 'balance', $params));
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         "event": "my-balance",
@@ -502,7 +504,7 @@ class bit2me extends \ccxt\async\bit2me {
         //
         $data = $this->safe_dict($message, 'data', array());
         $balances = $this->safe_list($data, 'balance', array());
-        $this->balance = $this->parseBalanceList($balances);
+        $this->balance = $this->parse_balance_list($balances);
         $client->resolve($this->balance, 'balance');
     }
 
@@ -516,15 +518,15 @@ class bit2me extends \ccxt\async\bit2me {
          *
          * @see https://api.bit2me.com/docs/pro/websocket-commands
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, required for limit orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint, the same as for createOrder
-         * @param {float} [$params->triggerPrice] the $price at which a stop-limit order is activated, requires a limit $price
-         * @param {float} [$params->cost] for $market orders only, the $amount to trade in units of the quote currency, overrides $amount
-         * @param {string} [$params->clientOrderId] a unique identifier for the order
+         * @param {float} [$params.triggerPrice] the price at which a stop-limit order is activated, requires a limit price
+         * @param {float} [$params.cost] for market orders only, the amount to trade in units of the quote currency, overrides amount
+         * @param {string} [$params.clientOrderId] a unique identifier for the order
          * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         Async\await($this->load_markets());
@@ -550,11 +552,11 @@ class bit2me extends \ccxt\async\bit2me {
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function settle_request(Client $client, string $messageHash, mixed $result, mixed $error = null) {
+    public function settle_request(Client $client, string $messageHash, mixed $result, mixed $error = null): void {
         /**
          * @ignore
          * resolves or rejects a one-shot command and forgets its subscription so the same command can be sent again
-         * @param {array} $client the websocket $client
+         * @param {array} $client the websocket client
          * @param {string} $messageHash the message hash of the command
          * @param {array} $result the value to resolve with
          * @param {array} [$error] when set the command is rejected with it instead
@@ -569,7 +571,7 @@ class bit2me extends \ccxt\async\bit2me {
         }
     }
 
-    public function handle_create_order(Client $client, array $message) {
+    public function handle_create_order(Client $client, array $message): void {
         //
         //     {
         //         "event": "added-order",
@@ -617,10 +619,10 @@ class bit2me extends \ccxt\async\bit2me {
          *
          * @see https://api.bit2me.com/docs/pro/websocket-commands
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} [$symbol] not used by bit2me.cancelOrderWs
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         Async\await($this->load_markets());
         Async\await($this->authenticate());
@@ -633,7 +635,7 @@ class bit2me extends \ccxt\async\bit2me {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_cancel_order(Client $client, array $message) {
+    public function handle_cancel_order(Client $client, array $message): void {
         //
         //     {
         //         "event": "canceled-order",
@@ -654,7 +656,7 @@ class bit2me extends \ccxt\async\bit2me {
             'symbol' => $market['symbol'],
             'status' => $this->parse_order_status($this->safe_string($data, 'status')),
         ), $market);
-        $this->settle_request($client, 'canceled-order:' . $orderId, $order);
+        $this->settle_request($client, 'canceled-order:' . $this->safe_string($data, 'orderId', ''), $order);
     }
 
     public function cancel_orders_ws(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -667,10 +669,10 @@ class bit2me extends \ccxt\async\bit2me {
          *
          * @see https://api.bit2me.com/docs/pro/websocket-commands
          *
-         * @param {string[]} $ids order $ids
+         * @param {string[]} $ids order ids
          * @param {string} [$symbol] not used by bit2me.cancelOrdersWs
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure), orders the exchange refused to cancel keep an null status and carry the reason in info
+         * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure), orders the exchange refused to cancel keep an undefined status and carry the reason in info
          */
         Async\await($this->load_markets());
         Async\await($this->authenticate());
@@ -683,7 +685,7 @@ class bit2me extends \ccxt\async\bit2me {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_cancel_orders(Client $client, array $message) {
+    public function handle_cancel_orders(Client $client, array $message): void {
         //
         //     {
         //         "event": "canceled-orders",
@@ -731,13 +733,13 @@ class bit2me extends \ccxt\async\bit2me {
 
     private function do_cancel_all_orders_ws(?string $symbol = null, $params = array()) {
         /**
-         * cancels all open orders of a $market over the websocket
+         * cancels all open orders of a market over the websocket
          *
          * @see https://api.bit2me.com/docs/pro/websocket-commands
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->side] 'buy' or 'sell', to cancel only that side
+         * @param {string} [$params.side] 'buy' or 'sell', to cancel only that side
          * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         if ($symbol === null) {
@@ -751,11 +753,11 @@ class bit2me extends \ccxt\async\bit2me {
             'symbol' => $market['id'],
         );
         $url = $this->urls['api']['ws'];
-        $messageHash = 'canceled-all-orders:' . $market['id'];
+        $messageHash = 'canceled-all-orders:' . $this->safe_string($market, 'id', '');
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
-    public function handle_cancel_all_orders(Client $client, array $message) {
+    public function handle_cancel_all_orders(Client $client, array $message): void {
         //
         //     {
         //         "event": "canceled-all-orders",
@@ -774,15 +776,15 @@ class bit2me extends \ccxt\async\bit2me {
         for ($i = 0; $i < count($ids); $i++) {
             $orders[] = $this->safe_order(array(
                 'info' => $message,
-                'id' => $ids[$i],
-                'symbol' => $market['symbol'],
+                'id' => $this->safe_string($ids, $i),
+                'symbol' => $this->safe_string($market, 'symbol'),
                 'status' => 'canceled',
             ), $market);
         }
-        $this->settle_request($client, 'canceled-all-orders:' . $marketId, $orders);
+        $this->settle_request($client, 'canceled-all-orders:' . $this->safe_string($message, 'symbol', ''), $orders);
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
@@ -797,8 +799,7 @@ class bit2me extends \ccxt\async\bit2me {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
-        if ($authenticated === null) {
+        if ($this->safe_bool($client->subscriptions, $messageHash) === null) {
             // the token is valid for one minute, it is only used to open the session
             $response = Async\await($this->privatePostV1SigninApikey($params));
             //
@@ -814,7 +815,7 @@ class bit2me extends \ccxt\async\bit2me {
         return Async\await($future);
     }
 
-    public function handle_authenticate(Client $client, array $message) {
+    public function handle_authenticate(Client $client, array $message): void {
         //
         //     { "event": "authenticate" }
         //     { "event": "authenticate", "error": "jwt expired" }
@@ -823,7 +824,7 @@ class bit2me extends \ccxt\async\bit2me {
         $error = $this->safe_string($message, 'error');
         if ($error === null) {
             // the future is reusable, every later authenticate() call awaits the same resolved value
-            $future = $this->safe_value($client->futures, $messageHash);
+            $future = $client->futures[$messageHash];
             $future->resolve($message);
         } else {
             $exception = new AuthenticationError($this->id . ' ' . $this->json($message));
@@ -834,7 +835,7 @@ class bit2me extends \ccxt\async\bit2me {
         }
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): array {
         //
         //     { "event": "subscribe", "symbol": "BTC/USDC", "subscription": { "name": "order-book" }, "result": "subscribed" }
         //     { "event": "unsubscribe" }
@@ -842,7 +843,7 @@ class bit2me extends \ccxt\async\bit2me {
         return $message;
     }
 
-    public function handle_error_message(Client $client, array $message) {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     { "event": "added-order", "symbol": "BTC/USDC", "error": { "code": "PRICE_LOWER_MARKET_MIN", "minPrice": 0.001, "message": "The price can not be lower than 0.001" } }
         //     { "event": "canceled-order", "orderId": "73352609-a885-4dc6-99c4-8a03e5df6bda", "error": { "code": "ORDER_NOT_FOUND", "message": "The order with ID 73352609-a885-4dc6-99c4-8a03e5df6bda was not found" } }
@@ -864,20 +865,21 @@ class bit2me extends \ccxt\async\bit2me {
             // the error carries no client order id, reject every order of the symbol still waiting for a response
             $marketId = $this->safe_string($message, 'symbol');
             $pending = $this->safe_dict($this->options, 'pendingWsOrders', array());
-            $clientOrderIds = is_array($pending) ? array_keys($pending) : array();
+            $clientOrderIds = (is_array($pending) ? array_keys($pending) : array());
             for ($i = 0; $i < count($clientOrderIds); $i++) {
                 $clientOrderId = $clientOrderIds[$i];
-                if ($pending[$clientOrderId] === $marketId) {
+                $pendingMarketId = $this->safe_string($pending, $clientOrderId);
+                if ($pendingMarketId === $marketId) {
                     $this->settle_request($client, 'added-order:' . $clientOrderId, null, $exception);
                     $this->options['pendingWsOrders'] = $this->omit($this->options['pendingWsOrders'], $clientOrderId);
                 }
             }
         } elseif ($event === 'canceled-order') {
-            $this->settle_request($client, 'canceled-order:' . $this->safe_string($message, 'orderId'), null, $exception);
+            $this->settle_request($client, 'canceled-order:' . $this->safe_string($message, 'orderId', ''), null, $exception);
         } elseif ($event === 'canceled-orders') {
             $this->settle_request($client, 'canceled-orders', null, $exception);
         } elseif ($event === 'canceled-all-orders') {
-            $this->settle_request($client, 'canceled-all-orders:' . $this->safe_string($message, 'symbol'), null, $exception);
+            $this->settle_request($client, 'canceled-all-orders:' . $this->safe_string($message, 'symbol', ''), null, $exception);
         } elseif ($event === 'subscribe') {
             // a refused subscription names the channel and the symbol it was asked for
             $subscription = $this->safe_dict($message, 'subscription', array());
@@ -897,7 +899,7 @@ class bit2me extends \ccxt\async\bit2me {
                 if (($name === 'my-orders') || ($name === 'my-trades')) {
                     // the private channels are account-wide, a symbol-scoped watchOrders / watchMyTrades waits on orders:SYMBOL / myTrades:SYMBOL
                     $scopedPrefix = $messageHash . ':';
-                    $pendingHashes = is_array($client->futures) ? array_keys($client->futures) : array();
+                    $pendingHashes = $this->find_message_hashes($client, '');
                     for ($i = 0; $i < count($pendingHashes); $i++) {
                         $pendingHash = $pendingHashes[$i];
                         if (str_starts_with($pendingHash, $scopedPrefix)) {
@@ -913,16 +915,16 @@ class bit2me extends \ccxt\async\bit2me {
                 }
             }
         }
+        return false;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $event = $this->safe_string($message, 'event');
         if ($event === 'authenticate') {
             $this->handle_authenticate($client, $message);
             return;
         }
-        $error = $this->safe_value($message, 'error');
-        if ($error !== null) {
+        if (($this->safe_dict($message, 'error') !== null) || ($this->safe_string($message, 'error') !== null)) {
             $this->handle_error_message($client, $message);
             return;
         }
@@ -939,8 +941,8 @@ class bit2me extends \ccxt\async\bit2me {
             'subscribe' => array($this, 'handle_subscription_status'),
             'unsubscribe' => array($this, 'handle_subscription_status'),
         );
-        $method = $this->safe_value($methods, $event);
-        if ($method !== null) {
+        if (($event !== null) && (is_array($methods) && array_key_exists($event ?? '', $methods))) {
+            $method = $methods[$event];
             $method($client, $message);
         }
     }

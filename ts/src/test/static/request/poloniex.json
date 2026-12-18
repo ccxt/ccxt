@@ -6,6 +6,17 @@
     ],
     "outputType": "json",
     "methods": {
+        "fetchOpenInterest": [
+            {
+                "description": "swap open interest",
+                "method": "fetchOpenInterest",
+                "url": "https://api.poloniex.com/v3/market/openInterest?symbol=BTC_USDT_PERP",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "output": null
+            }
+        ],
         "fetchFundingRate": [
             {
                 "description": "swap funding rate",

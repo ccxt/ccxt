@@ -7,7 +7,7 @@
 // ----------------------------------------------------------------------------
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/bitvavo.js';
-import { ExchangeError, BadSymbol, AuthenticationError, InsufficientFunds, InvalidOrder, ArgumentsRequired, OrderNotFound, InvalidAddress, BadRequest, RateLimitExceeded, PermissionDenied, ExchangeNotAvailable, AccountSuspended, OnMaintenance } from './base/errors.js';
+import { ExchangeError, BadSymbol, AuthenticationError, InsufficientFunds, InvalidOrder, ArgumentsRequired, OrderNotFound, InvalidAddress, BadRequest, RateLimitExceeded, PermissionDenied, ExchangeNotAvailable, AccountSuspended, OnMaintenance, MarketClosed } from './base/errors.js';
 import { TRUNCATE, TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 // ----------------------------------------------------------------------------
@@ -404,6 +404,7 @@ export default class bitvavo extends Exchange {
                     '412': InvalidAddress, // {"errorCode":412,"error":"eth_address_invalid."}
                     '413': InvalidAddress, // This address violates the whitelist.
                     '414': ExchangeError, // You cannot withdraw assets within 2 minutes of logging in.
+                    '431': MarketClosed, // {"errorCode":431,"error":"getBook is not available for ACE-EUR in state HALTED"}
                 },
                 'broad': {
                     'start parameter is invalid': BadRequest, // {"errorCode":205,"error":"start parameter is invalid."}
@@ -480,8 +481,8 @@ export default class bitvavo extends Exchange {
     }
     parseMarkets(markets) {
         const result = [];
-        const defaultFees = this.safeDict(this.fees, 'trading', {});
-        const feesByCategory = this.safeDict(this.fees, 'byCategory', {});
+        const defaultFees = this.fees['trading'];
+        const feesByCategory = this.fees['byCategory'];
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeDict(markets, i);
             const id = this.safeString(market, 'market');
@@ -664,6 +665,7 @@ export default class bitvavo extends Exchange {
                 };
             }
         }
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure({
             'info': rawCurrency,
             'id': id,
@@ -675,7 +677,7 @@ export default class bitvavo extends Exchange {
             'networks': networks,
             'fee': withdrawFee,
             'precision': undefined,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': undefined,
@@ -726,7 +728,7 @@ export default class bitvavo extends Exchange {
         //         "timestamp":1590381666900
         //     }
         //
-        return this.parseTicker(response, market);
+        return this.parseTicker(this.extend({}, response), market);
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -1666,7 +1668,7 @@ export default class bitvavo extends Exchange {
         if (clientOrderId === undefined) {
             request['orderId'] = id;
         }
-        const operatorId = this.handleOptionAndParams(paramsOmitted, 'editOrder', 'operatorId')[0];
+        const [operatorId] = this.handleOptionAndParams(paramsOmitted, 'editOrder', 'operatorId');
         if (operatorId !== undefined) {
             request['operatorId'] = this.parseToInt(operatorId);
         }
@@ -1801,9 +1803,10 @@ export default class bitvavo extends Exchange {
             await this.loadMarkets();
         }
         const [codGroupId, paramsCodGroupId] = this.handleOptionIntegerAndParams(params, 'cancelAllOrdersAfter', 'codGroupId', 1);
+        const expiryAfterSeconds = (timeout > 0) ? this.parseToInt(timeout / 1000) : 0;
         const request = {
             'codGroupId': codGroupId,
-            'expiryAfterSeconds': (timeout > 0) ? this.parseToInt(timeout / 1000) : 0,
+            'expiryAfterSeconds': expiryAfterSeconds,
         };
         const response = await this.privatePostCancelOrdersAfter(this.extend(request, paramsCodGroupId));
         //
@@ -2090,7 +2093,7 @@ export default class bitvavo extends Exchange {
         const timestamp = this.safeInteger(order, 'created');
         const marketId = this.safeString(order, 'market');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const side = this.safeString(order, 'side');
         const type = this.safeString(order, 'orderType');
@@ -2521,7 +2524,6 @@ export default class bitvavo extends Exchange {
         //         "txId":"0x5167b473fd37811f9ef22364c3d54726a859ef9d98934b3a1e11d7baa8d2c2e2"
         //     }
         //
-        const id = undefined;
         const timestamp = this.safeInteger(transaction, 'timestamp');
         const currencyId = this.safeString(transaction, 'symbol');
         const code = this.safeCurrencyCode(currencyId, currency);
@@ -2538,7 +2540,7 @@ export default class bitvavo extends Exchange {
             };
         }
         let type = undefined;
-        if (('success' in transaction) || ('address' in transaction)) {
+        if ((this.safeBool(transaction, 'success') !== undefined) || (this.safeString(transaction, 'address') !== undefined)) {
             type = 'withdrawal';
         }
         else {
@@ -2547,7 +2549,7 @@ export default class bitvavo extends Exchange {
         const tag = this.safeString(transaction, 'paymentId');
         return {
             'info': transaction,
-            'id': id,
+            'id': undefined,
             'txid': txid,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -2605,12 +2607,14 @@ export default class bitvavo extends Exchange {
             networkId = currencyCode;
         }
         const networkCode = this.networkIdToCode(networkId, currencyCode);
+        const networkFees = {};
         if (networkCode !== undefined) {
-            result['networks'][networkCode] = {
+            networkFees[networkCode] = {
                 'deposit': result['deposit'],
                 'withdraw': result['withdraw'],
             };
         }
+        result['networks'] = networkFees;
         return result;
     }
     /**
@@ -2710,7 +2714,8 @@ export default class bitvavo extends Exchange {
         return undefined;
     }
     calculateRateLimiterCost(api, method, path, params, config = {}) {
-        if (('noMarket' in config) && !('market' in params)) {
+        const marketId = this.safeString(params, 'market');
+        if (('noMarket' in config) && (marketId === undefined)) {
             return config['noMarket'];
         }
         return this.safeInteger(config, 'cost', 1);

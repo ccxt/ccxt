@@ -132,49 +132,49 @@ function test_decimal_to_precision() {
     assert($exchange->decimal_to_precision('1115.5', ROUND, 5, SIGNIFICANT_DIGITS) === '1115.5');
     // ----------------------------------------------------------------------------
     // Round To Tick Size
-    assert($exchange->decimal_to_precision('0.000123456700', ROUND, 0.00012, \ccxt\TICK_SIZE) === '0.00012');
-    assert($exchange->decimal_to_precision('0.0001234567', ROUND, 0.00013, \ccxt\TICK_SIZE) === '0.00013');
-    assert($exchange->decimal_to_precision('0.0001234567', TRUNCATE, 0.00013, \ccxt\TICK_SIZE) === '0');
-    assert($exchange->decimal_to_precision('101.000123456700', ROUND, 100, \ccxt\TICK_SIZE) === '100');
-    assert($exchange->decimal_to_precision('0.000123456700', ROUND, 100, \ccxt\TICK_SIZE) === '0');
-    assert($exchange->decimal_to_precision('165', TRUNCATE, 110, \ccxt\TICK_SIZE) === '110');
-    assert($exchange->decimal_to_precision('3210', TRUNCATE, 1110, \ccxt\TICK_SIZE) === '2220');
-    assert($exchange->decimal_to_precision('165', ROUND, 110, \ccxt\TICK_SIZE) === '220');
-    assert($exchange->decimal_to_precision('0.000123456789', ROUND, 1.2e-7, \ccxt\TICK_SIZE) === '0.00012348');
-    assert($exchange->decimal_to_precision('0.000123456789', TRUNCATE, 1.2e-7, \ccxt\TICK_SIZE) === '0.00012336');
-    assert($exchange->decimal_to_precision('0.000273398', ROUND, 1e-7, \ccxt\TICK_SIZE) === '0.0002734');
-    assert($exchange->decimal_to_precision('0.00005714', TRUNCATE, 1e-8, \ccxt\TICK_SIZE) === '0.00005714');
-    assert($exchange->decimal_to_precision('0.0000571495257361', TRUNCATE, 1e-8, \ccxt\TICK_SIZE) === '0.00005714');
+    assert($exchange->decimal_to_precision('0.000123456700', ROUND, 0.00012, TICK_SIZE) === '0.00012');
+    assert($exchange->decimal_to_precision('0.0001234567', ROUND, 0.00013, TICK_SIZE) === '0.00013');
+    assert($exchange->decimal_to_precision('0.0001234567', TRUNCATE, 0.00013, TICK_SIZE) === '0');
+    assert($exchange->decimal_to_precision('101.000123456700', ROUND, 100, TICK_SIZE) === '100');
+    assert($exchange->decimal_to_precision('0.000123456700', ROUND, 100, TICK_SIZE) === '0');
+    assert($exchange->decimal_to_precision('165', TRUNCATE, 110, TICK_SIZE) === '110');
+    assert($exchange->decimal_to_precision('3210', TRUNCATE, 1110, TICK_SIZE) === '2220');
+    assert($exchange->decimal_to_precision('165', ROUND, 110, TICK_SIZE) === '220');
+    assert($exchange->decimal_to_precision('0.000123456789', ROUND, 1.2e-7, TICK_SIZE) === '0.00012348');
+    assert($exchange->decimal_to_precision('0.000123456789', TRUNCATE, 1.2e-7, TICK_SIZE) === '0.00012336');
+    assert($exchange->decimal_to_precision('0.000273398', ROUND, 1e-7, TICK_SIZE) === '0.0002734');
+    assert($exchange->decimal_to_precision('0.00005714', TRUNCATE, 1e-8, TICK_SIZE) === '0.00005714');
+    assert($exchange->decimal_to_precision('0.0000571495257361', TRUNCATE, 1e-8, TICK_SIZE) === '0.00005714');
     // A result under 1e-6 is a decimal, not an exponent: '1e-8' is not a number
     // decimalToPrecision accepts back, and it is what reaches an order body.
-    assert($exchange->decimal_to_precision('0.00000001', TRUNCATE, 1e-8, \ccxt\TICK_SIZE) === '0.00000001');
-    assert($exchange->decimal_to_precision('0.000000123', TRUNCATE, 1e-8, \ccxt\TICK_SIZE) === '0.00000012');
-    assert($exchange->decimal_to_precision('0.0000009', TRUNCATE, 1e-7, \ccxt\TICK_SIZE) === '0.0000009');
-    assert($exchange->decimal_to_precision('0.0000005', TRUNCATE, 1e-7, \ccxt\TICK_SIZE) === '0.0000005');
-    assert($exchange->decimal_to_precision('0.00000001', TRUNCATE, 1e-8, \ccxt\TICK_SIZE, PAD_WITH_ZERO) === '0.00000001');
-    assert($exchange->decimal_to_precision('0.01', ROUND, 0.0001, \ccxt\TICK_SIZE, PAD_WITH_ZERO) === '0.0100');
-    assert($exchange->decimal_to_precision('0.01', TRUNCATE, 0.0001, \ccxt\TICK_SIZE, PAD_WITH_ZERO) === '0.0100');
-    assert($exchange->decimal_to_precision('-0.000123456789', ROUND, 1.2e-7, \ccxt\TICK_SIZE) === '-0.00012348');
-    assert($exchange->decimal_to_precision('-0.000123456789', TRUNCATE, 1.2e-7, \ccxt\TICK_SIZE) === '-0.00012336');
-    assert($exchange->decimal_to_precision('-165', TRUNCATE, 110, \ccxt\TICK_SIZE) === '-110');
-    assert($exchange->decimal_to_precision('-165', ROUND, 110, \ccxt\TICK_SIZE) === '-220');
-    assert($exchange->decimal_to_precision('-1650', TRUNCATE, 1100, \ccxt\TICK_SIZE) === '-1100');
-    assert($exchange->decimal_to_precision('-1650', ROUND, 1100, \ccxt\TICK_SIZE) === '-2200');
-    assert($exchange->decimal_to_precision('0.0006', TRUNCATE, 0.0001, \ccxt\TICK_SIZE) === '0.0006');
-    assert($exchange->decimal_to_precision('-0.0006', TRUNCATE, 0.0001, \ccxt\TICK_SIZE) === '-0.0006');
-    assert($exchange->decimal_to_precision('0.6', TRUNCATE, 0.2, \ccxt\TICK_SIZE) === '0.6');
-    assert($exchange->decimal_to_precision('-0.6', TRUNCATE, 0.2, \ccxt\TICK_SIZE) === '-0.6');
-    assert($exchange->decimal_to_precision('1.2', ROUND, 0.4, \ccxt\TICK_SIZE) === '1.2');
-    assert($exchange->decimal_to_precision('-1.2', ROUND, 0.4, \ccxt\TICK_SIZE) === '-1.2');
-    assert($exchange->decimal_to_precision('1.2', ROUND, 0.02, \ccxt\TICK_SIZE) === '1.2');
-    assert($exchange->decimal_to_precision('-1.2', ROUND, 0.02, \ccxt\TICK_SIZE) === '-1.2');
-    assert($exchange->decimal_to_precision('44', ROUND, 4.4, \ccxt\TICK_SIZE) === '44');
-    assert($exchange->decimal_to_precision('-44', ROUND, 4.4, \ccxt\TICK_SIZE) === '-44');
-    assert($exchange->decimal_to_precision('44.00000001', ROUND, 4.4, \ccxt\TICK_SIZE) === '44');
-    assert($exchange->decimal_to_precision('-44.00000001', ROUND, 4.4, \ccxt\TICK_SIZE) === '-44');
+    assert($exchange->decimal_to_precision('0.00000001', TRUNCATE, 1e-8, TICK_SIZE) === '0.00000001');
+    assert($exchange->decimal_to_precision('0.000000123', TRUNCATE, 1e-8, TICK_SIZE) === '0.00000012');
+    assert($exchange->decimal_to_precision('0.0000009', TRUNCATE, 1e-7, TICK_SIZE) === '0.0000009');
+    assert($exchange->decimal_to_precision('0.0000005', TRUNCATE, 1e-7, TICK_SIZE) === '0.0000005');
+    assert($exchange->decimal_to_precision('0.00000001', TRUNCATE, 1e-8, TICK_SIZE, PAD_WITH_ZERO) === '0.00000001');
+    assert($exchange->decimal_to_precision('0.01', ROUND, 0.0001, TICK_SIZE, PAD_WITH_ZERO) === '0.0100');
+    assert($exchange->decimal_to_precision('0.01', TRUNCATE, 0.0001, TICK_SIZE, PAD_WITH_ZERO) === '0.0100');
+    assert($exchange->decimal_to_precision('-0.000123456789', ROUND, 1.2e-7, TICK_SIZE) === '-0.00012348');
+    assert($exchange->decimal_to_precision('-0.000123456789', TRUNCATE, 1.2e-7, TICK_SIZE) === '-0.00012336');
+    assert($exchange->decimal_to_precision('-165', TRUNCATE, 110, TICK_SIZE) === '-110');
+    assert($exchange->decimal_to_precision('-165', ROUND, 110, TICK_SIZE) === '-220');
+    assert($exchange->decimal_to_precision('-1650', TRUNCATE, 1100, TICK_SIZE) === '-1100');
+    assert($exchange->decimal_to_precision('-1650', ROUND, 1100, TICK_SIZE) === '-2200');
+    assert($exchange->decimal_to_precision('0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '0.0006');
+    assert($exchange->decimal_to_precision('-0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '-0.0006');
+    assert($exchange->decimal_to_precision('0.6', TRUNCATE, 0.2, TICK_SIZE) === '0.6');
+    assert($exchange->decimal_to_precision('-0.6', TRUNCATE, 0.2, TICK_SIZE) === '-0.6');
+    assert($exchange->decimal_to_precision('1.2', ROUND, 0.4, TICK_SIZE) === '1.2');
+    assert($exchange->decimal_to_precision('-1.2', ROUND, 0.4, TICK_SIZE) === '-1.2');
+    assert($exchange->decimal_to_precision('1.2', ROUND, 0.02, TICK_SIZE) === '1.2');
+    assert($exchange->decimal_to_precision('-1.2', ROUND, 0.02, TICK_SIZE) === '-1.2');
+    assert($exchange->decimal_to_precision('44', ROUND, 4.4, TICK_SIZE) === '44');
+    assert($exchange->decimal_to_precision('-44', ROUND, 4.4, TICK_SIZE) === '-44');
+    assert($exchange->decimal_to_precision('44.00000001', ROUND, 4.4, TICK_SIZE) === '44');
+    assert($exchange->decimal_to_precision('-44.00000001', ROUND, 4.4, TICK_SIZE) === '-44');
     // https://github.com/ccxt/ccxt/issues/6731
-    assert($exchange->decimal_to_precision('20', TRUNCATE, 1e-8, \ccxt\TICK_SIZE) === '20');
-    assert($exchange->decimal_to_precision('0.000123456789', TRUNCATE, 1e-8, \ccxt\TICK_SIZE) === '0.00012345');
+    assert($exchange->decimal_to_precision('20', TRUNCATE, 1e-8, TICK_SIZE) === '20');
+    assert($exchange->decimal_to_precision('0.000123456789', TRUNCATE, 1e-8, TICK_SIZE) === '0.00012345');
     // ----------------------------------------------------------------------------
     // Negative Numbers
     assert($exchange->decimal_to_precision('-0.123456', TRUNCATE, 5, DECIMAL_PLACES) === '-0.12345');
@@ -211,13 +211,13 @@ function test_decimal_to_precision() {
     assert($exchange->decimal_to_precision('1602000000000000000000', TRUNCATE, 3, SIGNIFICANT_DIGITS) === '1600000000000000000000');
     // ----------------------------------------------------------------------------
     // stringified precision
-    assert($exchange->decimal_to_precision('-0.000123456789', ROUND, '0.00000012', \ccxt\TICK_SIZE) === '-0.00012348');
-    assert($exchange->decimal_to_precision('-0.000123456789', TRUNCATE, '0.00000012', \ccxt\TICK_SIZE) === '-0.00012336');
-    assert($exchange->decimal_to_precision('-165', TRUNCATE, '110', \ccxt\TICK_SIZE) === '-110');
-    assert($exchange->decimal_to_precision('-165', ROUND, '110', \ccxt\TICK_SIZE) === '-220');
+    assert($exchange->decimal_to_precision('-0.000123456789', ROUND, '0.00000012', TICK_SIZE) === '-0.00012348');
+    assert($exchange->decimal_to_precision('-0.000123456789', TRUNCATE, '0.00000012', TICK_SIZE) === '-0.00012336');
+    assert($exchange->decimal_to_precision('-165', TRUNCATE, '110', TICK_SIZE) === '-110');
+    assert($exchange->decimal_to_precision('-165', ROUND, '110', TICK_SIZE) === '-220');
     // ----------------------------------------------------------------------------
     // testDecimalToPrecisionErrorHandling (todo): negative precision (TRUNCATE, -2, DECIMAL_PLACES),
-    // illegal characters ('foo') and \ccxt\TICK_SIZE with negative numPrecisionDigits must all throw
+    // illegal characters ('foo') and TICK_SIZE with negative numPrecisionDigits must all throw
     // ----------------------------------------------------------------------------
     // Additional Edge Cases
     // Zero handling variations
@@ -255,16 +255,16 @@ function test_decimal_to_precision() {
     assert($exchange->decimal_to_precision('9.999999', ROUND, 2, DECIMAL_PLACES) === '10');
     assert($exchange->decimal_to_precision('-9.999999', ROUND, 0, DECIMAL_PLACES) === '-10');
     assert($exchange->decimal_to_precision('-99.999999', ROUND, 0, DECIMAL_PLACES) === '-100');
-    // Edge cases for \ccxt\TICK_SIZE with very small ticks
-    assert($exchange->decimal_to_precision('1.2345', ROUND, 0.0001, \ccxt\TICK_SIZE) === '1.2345');
-    assert($exchange->decimal_to_precision('1.23456', ROUND, 0.0001, \ccxt\TICK_SIZE) === '1.2346');
-    assert($exchange->decimal_to_precision('1.23454', ROUND, 0.0001, \ccxt\TICK_SIZE) === '1.2345');
-    assert($exchange->decimal_to_precision('1.23444', TRUNCATE, 0.0001, \ccxt\TICK_SIZE) === '1.2344');
-    // \ccxt\TICK_SIZE with numbers smaller than tick
-    assert($exchange->decimal_to_precision('0.05', ROUND, 0.1, \ccxt\TICK_SIZE) === '0.1');
-    assert($exchange->decimal_to_precision('0.04', ROUND, 0.1, \ccxt\TICK_SIZE) === '0');
-    assert($exchange->decimal_to_precision('0.04', TRUNCATE, 0.1, \ccxt\TICK_SIZE) === '0');
-    assert($exchange->decimal_to_precision('0.049999', ROUND, 0.1, \ccxt\TICK_SIZE) === '0');
+    // Edge cases for TICK_SIZE with very small ticks
+    assert($exchange->decimal_to_precision('1.2345', ROUND, 0.0001, TICK_SIZE) === '1.2345');
+    assert($exchange->decimal_to_precision('1.23456', ROUND, 0.0001, TICK_SIZE) === '1.2346');
+    assert($exchange->decimal_to_precision('1.23454', ROUND, 0.0001, TICK_SIZE) === '1.2345');
+    assert($exchange->decimal_to_precision('1.23444', TRUNCATE, 0.0001, TICK_SIZE) === '1.2344');
+    // TICK_SIZE with numbers smaller than tick
+    assert($exchange->decimal_to_precision('0.05', ROUND, 0.1, TICK_SIZE) === '0.1');
+    assert($exchange->decimal_to_precision('0.04', ROUND, 0.1, TICK_SIZE) === '0');
+    assert($exchange->decimal_to_precision('0.04', TRUNCATE, 0.1, TICK_SIZE) === '0');
+    assert($exchange->decimal_to_precision('0.049999', ROUND, 0.1, TICK_SIZE) === '0');
     // SIGNIFICANT_DIGITS edge cases
     assert($exchange->decimal_to_precision('10000000', TRUNCATE, 1, SIGNIFICANT_DIGITS) === '10000000');
     assert($exchange->decimal_to_precision('10000001', TRUNCATE, 1, SIGNIFICANT_DIGITS) === '10000000');
@@ -276,10 +276,10 @@ function test_decimal_to_precision() {
     assert($exchange->decimal_to_precision('1', TRUNCATE, 3, DECIMAL_PLACES, PAD_WITH_ZERO) === '1.000');
     assert($exchange->decimal_to_precision('1.1', TRUNCATE, 5, DECIMAL_PLACES, PAD_WITH_ZERO) === '1.10000');
     // Numbers that are exactly multiples of precision
-    assert($exchange->decimal_to_precision('1.2', TRUNCATE, 0.1, \ccxt\TICK_SIZE) === '1.2');
-    assert($exchange->decimal_to_precision('1.2', ROUND, 0.1, \ccxt\TICK_SIZE) === '1.2');
-    assert($exchange->decimal_to_precision('12', TRUNCATE, 4, \ccxt\TICK_SIZE) === '12');
-    assert($exchange->decimal_to_precision('12', ROUND, 4, \ccxt\TICK_SIZE) === '12');
+    assert($exchange->decimal_to_precision('1.2', TRUNCATE, 0.1, TICK_SIZE) === '1.2');
+    assert($exchange->decimal_to_precision('1.2', ROUND, 0.1, TICK_SIZE) === '1.2');
+    assert($exchange->decimal_to_precision('12', TRUNCATE, 4, TICK_SIZE) === '12');
+    assert($exchange->decimal_to_precision('12', ROUND, 4, TICK_SIZE) === '12');
     // Very high precision values
     assert($exchange->decimal_to_precision('1.123456789012345', TRUNCATE, 15, DECIMAL_PLACES) === '1.123456789012345');
     assert($exchange->decimal_to_precision('1.123456789012345', TRUNCATE, 10, DECIMAL_PLACES) === '1.123456789');
@@ -297,12 +297,12 @@ function test_decimal_to_precision() {
     assert($exchange->decimal_to_precision('0.999951', ROUND, 4, SIGNIFICANT_DIGITS, PAD_WITH_ZERO) === '1.000');
     // ----------------------------------------------------------------------------
     // https://github.com/ccxt/ccxt/issues/11765
-    assert($exchange->decimal_to_precision('123456.12345678912', TRUNCATE, 1e-8, \ccxt\TICK_SIZE) === '123456.12345678');
+    assert($exchange->decimal_to_precision('123456.12345678912', TRUNCATE, 1e-8, TICK_SIZE) === '123456.12345678');
     // todo: not sure about below
-    assert($exchange->decimal_to_precision('123456.12345674999', TRUNCATE, 5e-8, \ccxt\TICK_SIZE) === '123456.1234567');
-    assert($exchange->decimal_to_precision('123456.12345674999', TRUNCATE, 5e-8, \ccxt\TICK_SIZE, PAD_WITH_ZERO) === '123456.12345670');
-    assert($exchange->decimal_to_precision('123456.12345675001', TRUNCATE, 5e-8, \ccxt\TICK_SIZE) === '123456.12345675');
-    assert($exchange->decimal_to_precision('123456.50000000001', TRUNCATE, 0.5, \ccxt\TICK_SIZE, PAD_WITH_ZERO) === '123456.5');
-    assert($exchange->decimal_to_precision('123456.49999999999', TRUNCATE, 0.5, \ccxt\TICK_SIZE, PAD_WITH_ZERO) === '123456.0');
-    assert($exchange->decimal_to_precision('123456.12345678912', TRUNCATE, '0.00000001', \ccxt\TICK_SIZE) === '123456.12345678');
+    assert($exchange->decimal_to_precision('123456.12345674999', TRUNCATE, 5e-8, TICK_SIZE) === '123456.1234567');
+    assert($exchange->decimal_to_precision('123456.12345674999', TRUNCATE, 5e-8, TICK_SIZE, PAD_WITH_ZERO) === '123456.12345670');
+    assert($exchange->decimal_to_precision('123456.12345675001', TRUNCATE, 5e-8, TICK_SIZE) === '123456.12345675');
+    assert($exchange->decimal_to_precision('123456.50000000001', TRUNCATE, 0.5, TICK_SIZE, PAD_WITH_ZERO) === '123456.5');
+    assert($exchange->decimal_to_precision('123456.49999999999', TRUNCATE, 0.5, TICK_SIZE, PAD_WITH_ZERO) === '123456.0');
+    assert($exchange->decimal_to_precision('123456.12345678912', TRUNCATE, '0.00000001', TICK_SIZE) === '123456.12345678');
 }

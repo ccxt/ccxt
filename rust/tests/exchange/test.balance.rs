@@ -2,69 +2,58 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testBalance(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("free".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("used".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("total".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone()]);
-    let mut logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
-    //
-    let mut codesTotal: Value = object_keys(&entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null));
-    let mut codesFree: Value = object_keys(&entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null));
-    let mut codesUsed: Value = object_keys(&entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null));
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesTotal.clone(), Value::Str("total".into()).clone()]);
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesFree.clone(), Value::Str("free".into()).clone()]);
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesUsed.clone(), Value::Str("used".into()).clone()]);
-    let mut allCodes: Value = exchange.array_concat(codesTotal.clone(), codesFree.clone());
-    allCodes = exchange.array_concat(allCodes, codesUsed.clone());
-    let mut codesLength: i64 = codesTotal.len() as i64;
-    let mut freeLength: i64 = codesFree.len() as i64;
-    let mut usedLength: i64 = codesUsed.len() as i64;
-    assert!(ccxt::runtime::is_true(&(((codesLength == freeLength) || (codesLength == usedLength)))));
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1607: bool = true;
-        while { if !__for_first_1607 { i += 1; } __for_first_1607 = false; i < (allCodes.len() as i64) } {
-        let mut code: Value = allCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-        assert!(ccxt::runtime::is_true(&((in_op(&entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null), &code)))));
-        assert!(ccxt::runtime::is_true(&((in_op(&entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), &code)))));
-        assert!(ccxt::runtime::is_true(&((in_op(&entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null), &code)))));
-        let mut total: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null), code.clone(), &[]);
-        let mut free: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), code.clone(), &[]);
-        let mut used: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null), code, &[]);
-        assert!(ccxt::runtime::is_true(&((total.is_some()))));
-        assert!(ccxt::runtime::is_true(&((free.is_some()))));
-        assert!(ccxt::runtime::is_true(&((used.is_some()))));
-        assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringGe(&total, &Value::Str("0".into())))));
-        assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringGe(&free, &Value::Str("0".into())))));
-        assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringGe(&used, &Value::Str("0".into())))));
-        let mut sumFreeUsed: Option<String> = ccxt::precise::Precise::stringAdd(&free, &used).as_str().map(str::to_owned);
-        assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringEq(&total, &sumFreeUsed))));
-    }
+pub fn testBalance(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>) {
+    let format = Arc::new(IndexMap::from([("free".to_string(), Value::Map(IndexMap::new())), ("used".to_string(), Value::Map(IndexMap::new())), ("total".to_string(), Value::Map(IndexMap::new())), ("info".to_string(), Value::Map(IndexMap::new()))]));
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format)]);
+    let logText = shared::log_template(exchange, Value::from(method), Value::from(entry));
+    let totalDict = if let Value::Dict(__d) = exchange.safe_dict(entry, Value::Str("total".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+    let freeDict = if let Value::Dict(__d) = exchange.safe_dict(entry, Value::Str("free".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+    let usedDict = if let Value::Dict(__d) = exchange.safe_dict(entry, Value::Str("used".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+    let codesTotal = Arc::new(Some(totalDict.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let codesFree = Arc::new(Some(freeDict.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let codesUsed = Arc::new(Some(usedDict.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    shared::assert_non_emtpy_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&codesTotal), Value::Str("total".into())]);
+    shared::assert_non_emtpy_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&codesFree), Value::Str("free".into())]);
+    shared::assert_non_emtpy_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&codesUsed), Value::Str("used".into())]);
+    let mut allCodes = exchange.array_concat(Value::from(&codesTotal), Value::from(&codesFree));
+    allCodes = exchange.array_concat(allCodes, Value::from(&codesUsed));
+    let codesLength = (codesTotal.len() as i64);
+    let freeLength = (codesFree.len() as i64);
+    let usedLength = (codesUsed.len() as i64);
+    assert!(((codesLength == freeLength) || (codesLength == usedLength)));
+    for i in 0i64..(allCodes.len() as i64) {
+        let code = allCodes.read(&Value::Int(i));
+        assert!(totalDict.contains_key(&code.to_string()));
+        assert!(freeDict.contains_key(&code.to_string()));
+        assert!(usedDict.contains_key(&code.to_string()));
+        let total = exchange.safe_string_opt(entry.and_then(|d| d.get("total")).unwrap_or(&NULL), &code, &[]);
+        let free = exchange.safe_string_opt(entry.and_then(|d| d.get("free")).unwrap_or(&NULL), &code, &[]);
+        let used = exchange.safe_string_opt(entry.and_then(|d| d.get("used")).unwrap_or(&NULL), &code, &[]);
+        assert!(total.is_some());
+        assert!(free.is_some());
+        assert!(used.is_some());
+        assert!(Truthy::truthy(&Precise::stringGe(&total, "0")));
+        assert!(Truthy::truthy(&Precise::stringGe(&free, "0")));
+        assert!(Truthy::truthy(&Precise::stringGe(&used, "0")));
+        let sumFreeUsed = Precise::stringAdd(&free, &used);
+        assert!(Truthy::truthy(&Precise::stringEq(&total, &sumFreeUsed)));
     }
 }

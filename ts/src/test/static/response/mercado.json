@@ -135,6 +135,274 @@
                     }
                 ]
             }
+        ],
+        "fetchOrder": [
+            {
+                "description": "limit buy, partially filled (Trade API v3 order example): the order fee is in the base currency",
+                "method": "fetchOrder",
+                "input": [
+                    "4",
+                    "BTC/BRL"
+                ],
+                "httpResponse": {
+                    "response_data": {
+                        "order": {
+                            "order_id": 4,
+                            "coin_pair": "BRLBTC",
+                            "order_type": 1,
+                            "category": "limit",
+                            "status": 2,
+                            "has_fills": true,
+                            "quantity": "2.00000000",
+                            "limit_price": "900.00000",
+                            "executed_quantity": "1.00000000",
+                            "executed_price_avg": "900.00000",
+                            "fee": "0.00300000",
+                            "created_timestamp": "1453838494",
+                            "updated_timestamp": "1453838494",
+                            "operations": [
+                                {
+                                    "operation_id": 1,
+                                    "quantity": "1.00000000",
+                                    "price": "900.00000",
+                                    "fee_rate": "0.30",
+                                    "executed_timestamp": "1453838494"
+                                }
+                            ]
+                        }
+                    },
+                    "status_code": 100,
+                    "server_unix_timestamp": "1453838494"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "order_id": 4,
+                        "coin_pair": "BRLBTC",
+                        "order_type": 1,
+                        "category": "limit",
+                        "status": 2,
+                        "has_fills": true,
+                        "quantity": "2.00000000",
+                        "limit_price": "900.00000",
+                        "executed_quantity": "1.00000000",
+                        "executed_price_avg": "900.00000",
+                        "fee": "0.00300000",
+                        "created_timestamp": "1453838494",
+                        "updated_timestamp": "1453838494",
+                        "operations": [
+                            {
+                                "operation_id": 1,
+                                "quantity": "1.00000000",
+                                "price": "900.00000",
+                                "fee_rate": "0.30",
+                                "executed_timestamp": "1453838494"
+                            }
+                        ]
+                    },
+                    "id": "4",
+                    "clientOrderId": null,
+                    "timestamp": 1453838494000,
+                    "datetime": "2016-01-26T20:01:34.000Z",
+                    "lastTradeTimestamp": 1453838494000,
+                    "symbol": "BTC/BRL",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "side": "buy",
+                    "price": 900,
+                    "triggerPrice": null,
+                    "cost": 900,
+                    "average": 900,
+                    "amount": 2,
+                    "filled": 1,
+                    "remaining": 1,
+                    "status": "open",
+                    "fee": {
+                        "cost": "0.00300000",
+                        "currency": "BTC"
+                    },
+                    "trades": [
+                        {
+                            "id": "1",
+                            "info": {
+                                "operation_id": 1,
+                                "quantity": "1.00000000",
+                                "price": "900.00000",
+                                "fee_rate": "0.30",
+                                "executed_timestamp": "1453838494",
+                                "type": "buy"
+                            },
+                            "timestamp": 1453838494000,
+                            "datetime": "2016-01-26T20:01:34.000Z",
+                            "symbol": "BTC/BRL",
+                            "order": null,
+                            "type": null,
+                            "side": "buy",
+                            "takerOrMaker": null,
+                            "price": 900,
+                            "amount": 1,
+                            "cost": 900,
+                            "fee": {
+                                "currency": "BTC",
+                                "cost": 0.003,
+                                "rate": 0.003
+                            },
+                            "fees": [
+                                {
+                                    "currency": "BTC",
+                                    "cost": 0.003,
+                                    "rate": 0.003
+                                }
+                            ]
+                        }
+                    ],
+                    "fees": [
+                        {
+                            "currency": "BTC",
+                            "cost": 0.003,
+                            "rate": 0.003
+                        }
+                    ],
+                    "lastUpdateTimestamp": null,
+                    "reduceOnly": null,
+                    "stopPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "limit sell, filled: the order fee is in the quote currency",
+                "method": "fetchOrder",
+                "input": [
+                    "3",
+                    "BTC/BRL"
+                ],
+                "httpResponse": {
+                    "response_data": {
+                        "order": {
+                            "order_id": 3,
+                            "coin_pair": "BRLBTC",
+                            "order_type": 2,
+                            "category": "limit",
+                            "status": 4,
+                            "has_fills": true,
+                            "quantity": "1.00000000",
+                            "limit_price": "900.00000",
+                            "executed_quantity": "1.00000000",
+                            "executed_price_avg": "900.00000",
+                            "fee": "6.30000000",
+                            "created_timestamp": "1453838494",
+                            "updated_timestamp": "1453838494",
+                            "operations": [
+                                {
+                                    "operation_id": 1,
+                                    "quantity": "1.00000000",
+                                    "price": "900.00000",
+                                    "fee_rate": "0.70",
+                                    "executed_timestamp": "1453838494"
+                                }
+                            ]
+                        }
+                    },
+                    "status_code": 100,
+                    "server_unix_timestamp": "1453838494"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "order_id": 3,
+                        "coin_pair": "BRLBTC",
+                        "order_type": 2,
+                        "category": "limit",
+                        "status": 4,
+                        "has_fills": true,
+                        "quantity": "1.00000000",
+                        "limit_price": "900.00000",
+                        "executed_quantity": "1.00000000",
+                        "executed_price_avg": "900.00000",
+                        "fee": "6.30000000",
+                        "created_timestamp": "1453838494",
+                        "updated_timestamp": "1453838494",
+                        "operations": [
+                            {
+                                "operation_id": 1,
+                                "quantity": "1.00000000",
+                                "price": "900.00000",
+                                "fee_rate": "0.70",
+                                "executed_timestamp": "1453838494"
+                            }
+                        ]
+                    },
+                    "id": "3",
+                    "clientOrderId": null,
+                    "timestamp": 1453838494000,
+                    "datetime": "2016-01-26T20:01:34.000Z",
+                    "lastTradeTimestamp": 1453838494000,
+                    "symbol": "BTC/BRL",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "side": "sell",
+                    "price": 900,
+                    "triggerPrice": null,
+                    "cost": 900,
+                    "average": 900,
+                    "amount": 1,
+                    "filled": 1,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": {
+                        "cost": "6.30000000",
+                        "currency": "BRL"
+                    },
+                    "trades": [
+                        {
+                            "id": "1",
+                            "info": {
+                                "operation_id": 1,
+                                "quantity": "1.00000000",
+                                "price": "900.00000",
+                                "fee_rate": "0.70",
+                                "executed_timestamp": "1453838494",
+                                "type": "sell"
+                            },
+                            "timestamp": 1453838494000,
+                            "datetime": "2016-01-26T20:01:34.000Z",
+                            "symbol": "BTC/BRL",
+                            "order": null,
+                            "type": null,
+                            "side": "sell",
+                            "takerOrMaker": null,
+                            "price": 900,
+                            "amount": 1,
+                            "cost": 900,
+                            "fee": {
+                                "currency": "BRL",
+                                "cost": 6.3,
+                                "rate": 0.007
+                            },
+                            "fees": [
+                                {
+                                    "currency": "BRL",
+                                    "cost": 6.3,
+                                    "rate": 0.007
+                                }
+                            ]
+                        }
+                    ],
+                    "fees": [
+                        {
+                            "currency": "BRL",
+                            "cost": 6.3,
+                            "rate": 0.007
+                        }
+                    ],
+                    "lastUpdateTimestamp": null,
+                    "reduceOnly": null,
+                    "stopPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            }
         ]
     }
 }

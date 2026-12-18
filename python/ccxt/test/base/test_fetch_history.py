@@ -23,6 +23,7 @@ async def test_fetch_history_base():
     })
     assert test_shared_methods.exchange_prop(exchange, 'fetchHistoryCacheSize') == 2, 'fetchHistoryCacheSize should be 2'
     true_assertion = exchange.parse_number(None) is None
+    # try 3 times
     try:
         await exchange.fetch2('sample1')
     except Exception as error:
@@ -40,21 +41,20 @@ async def test_fetch_history_base():
     assert len((exchange.get_fetch_cache())) == 2, 'fetchHistoryCache should be an array with 2 elements'
     assert 1 + 1 < 3, 'sample assertion'
 
-
 # async function testFetchHistoryDerived () {
 #     const exchange = new ccxt.coinbase ({
 #         'id': 'sampleexchange',
 #         'fetchHistoryCacheSize': 2,
 #     });
-#     # try 3 times
-#     # first
-#     await exchange.fetchTime (); # https://api.coinbase.com/api/v3/brokerage/time
+#     // try 3 times
+#     // first
+#     await exchange.fetchTime (); // https://api.coinbase.com/api/v3/brokerage/time
 #     assert ((exchange.getFetchCache ()).length === 1, 'fetchHistoryCache should be an array with 1 element');
-#     # second
-#     await exchange.fetchOrderBook ('BTC/USD'); # https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD
+#     // second
+#     await exchange.fetchOrderBook ('BTC/USD'); // https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD
 #     assert ((exchange.getFetchCache ()).length === 2, 'fetchHistoryCache should be an array with 2 elements');
-#     # third
-#     await exchange.fetchTrades ('BTC/USD'); # https://api.coinbase.com/api/v3/brokerage/market/products/BTC-USD/ticker
+#     // third
+#     await exchange.fetchTrades ('BTC/USD'); // https://api.coinbase.com/api/v3/brokerage/market/products/BTC-USD/ticker
 #     assert ((exchange.getFetchCache ()).length === 2, 'fetchHistoryCache should be an array with 2 elements');
 #     const finalCache = exchange.getFetchCache ();
 #     assert (finalCache[0]['request']['url'].toString () === 'https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD', 'The first element in fetchHistoryCache is : ' + finalCache[0]['request']['url']);

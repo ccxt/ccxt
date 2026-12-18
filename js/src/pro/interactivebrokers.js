@@ -96,18 +96,19 @@ export default class interactivebrokers extends interactivebrokersRest {
     async ibkrConnect() {
         await this.authenticate();
         const useGateway = this.safeBool(this.options, 'useGateway', false);
-        let url = undefined;
+        let url = '';
+        const wsUrl = this.urls['api']['ws'];
         if (useGateway) {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
             const gatewayUrl = this.safeString(this.options, 'gatewayUrl');
-            const replacedUrl = this.urls['api']['ws'].replace('wss://', 'https://');
+            const replacedUrl = wsUrl.replace('wss://', 'https://');
             const restUrl = this.ibkrGatewayBaseUrl(replacedUrl, gatewayUrl);
             url = restUrl.replace('https://', 'wss://');
             url = url.replace('http://', 'ws://');
         }
         else {
             // this.apiKey (the oauth consumer key) is unset in gateway mode, concatenating it here would crash in python/php
-            url = this.urls['api']['ws'] + '?oauth_token=' + this.apiKey;
+            url = wsUrl + '?oauth_token=' + this.apiKey;
         }
         if (!(url in this.clients)) {
             const response = await this.webapiPostV1ApiTickle();
@@ -126,7 +127,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 },
             };
             this.extendExchangeOptions(defaultOptions);
-            const originalHeaders = this.options['ws']['options']['headers'];
+            const wsOptions = this.safeDict(this.options, 'ws', {});
             // with oauth the cookie carries the raw session id (not the {"session":"..."} json used by the
             // client portal gateway) and the upgrade is rejected with http 403 unless the user agent is ClientPortalGW
             const userAgent = this.safeString(this.options, 'wsUserAgent', 'ClientPortalGW/1');
@@ -134,27 +135,29 @@ export default class interactivebrokers extends interactivebrokersRest {
             if (useGateway) {
                 cookie = 'api=' + this.json({ 'session': session });
             }
-            const headers = this.extend(originalHeaders, {
+            const headers = this.extend(this.safeDict(this.safeDict(wsOptions, 'options'), 'headers'), {
                 'Cookie': cookie,
                 'User-Agent': userAgent,
             });
-            this.options['ws']['options']['headers'] = headers;
+            this.options['ws'] = this.extend(wsOptions, { 'options': this.extend(this.safeDict(wsOptions, 'options'), { 'headers': headers }) });
             // instantiate client
-            const newClient = this.client(url);
-            this.options['ws']['options']['headers'] = originalHeaders;
+            const client = this.client(url);
+            this.options['ws'] = wsOptions;
+            // A replacement connection can reuse the same URL while an old timer is still pending.
+            client.subscriptions['ibkrConnectionId'] = this.uuid();
             const tickleInterval = this.safeInteger(this.options, 'tickleInterval', 240000);
-            this.delay(tickleInterval, this.ibkrKeepAliveSession, newClient);
+            this.delay(tickleInterval, this.ibkrKeepAliveSession, client);
         }
-        const client = this.client(url);
+        const activeClient = this.client(url);
         const awaitAuthenticated = this.safeBool(this.options, 'awaitAuthenticated', true);
-        const isAuthenticated = this.safeBool(client.subscriptions, 'ibkrAuthenticated', false);
+        const isAuthenticated = this.safeBool(activeClient.subscriptions, 'ibkrAuthenticated', false);
         // watch () dials the connection, the raw sends (ibkrSubscribe, ibkrUnsubscribe) need it open
         if (awaitAuthenticated && !isAuthenticated) {
             // resolved by the sts message
             const messageHash = 'authenticated';
             await this.watch(url, messageHash, undefined, messageHash);
         }
-        else if (!this.safeBool(client.subscriptions, 'ibkrConnected', false)) {
+        else if (!this.safeBool(activeClient.subscriptions, 'ibkrConnected', false)) {
             // resolved by the first system message, sent by IBKR right after the connection opens
             const messageHash = 'connected';
             await this.watch(url, messageHash, undefined, messageHash);
@@ -170,9 +173,15 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @returns {undefined}
      */
     async ibkrKeepAliveSession(client) {
-        const current = this.safeValue(this.clients, client.url);
-        if (current !== client) {
-            return undefined; // the connection was closed or replaced
+        const url = client.url.toString();
+        if (!(url in this.clients)) {
+            return undefined; // the connection was closed
+        }
+        const current = this.client(url);
+        const connectionId = this.safeString(client.subscriptions, 'ibkrConnectionId');
+        const currentId = this.safeString(current.subscriptions, 'ibkrConnectionId');
+        if ((connectionId === undefined) || (currentId !== connectionId)) {
+            return undefined; // the connection was replaced
         }
         try {
             await this.webapiPostV1ApiTickle();
@@ -185,21 +194,19 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // resubscribe the market data streams before they expire
         const sent = {};
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
-            const subscription = client.subscriptions[keys[i]];
-            if (typeof subscription === 'object') {
-                const request = this.safeString(subscription, 'request');
-                if ((request !== undefined) && request.startsWith('smd+') && !(request in sent)) {
-                    sent[request] = true;
-                    try {
-                        await client.send(request);
-                    }
-                    catch (e) {
-                        // the connection is gone, the client reconnects on the next watch call
-                        if (this.verbose) {
-                            this.log('ibkrKeepAliveSession resubscribe failed ' + this.exceptionMessage(e));
-                        }
+            const request = this.safeString(subscriptionsByHash[keys[i]], 'request');
+            if ((request !== undefined) && request.startsWith('smd+') && !(request in sent)) {
+                sent[request] = true;
+                try {
+                    await client.send(request);
+                }
+                catch (e) {
+                    // the connection is gone, the client reconnects on the next watch call
+                    if (this.verbose) {
+                        this.log('ibkrKeepAliveSession resubscribe failed ' + this.exceptionMessage(e));
                     }
                 }
             }
@@ -246,8 +253,9 @@ export default class interactivebrokers extends interactivebrokersRest {
      */
     async ibkrUnsubscribe(client, subHashes, request, subscription = {}) {
         for (let i = 0; i < subHashes.length; i++) {
-            const subHash = subHashes[i];
-            this.cleanUnsubscription(client, subHash, 'unsubscribe::' + subHash);
+            const subHash = this.safeString(subHashes, i, '');
+            const unsubHash = 'unsubscribe::' + subHash;
+            this.cleanUnsubscription(client, subHash, unsubHash);
         }
         this.cleanCache(subscription);
         if (request !== undefined) {
@@ -266,13 +274,16 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @returns {undefined}
      */
     async ibkrUnsubscribeMarketData(client, marketId) {
-        const keys = Object.keys(client.subscriptions);
+        if (marketId === undefined) {
+            return undefined; // nothing to release without a conid
+        }
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
-            const subscription = client.subscriptions[keys[i]];
-            if (typeof subscription === 'object') {
-                const request = this.safeString(subscription, 'request');
-                const conid = this.safeString(subscription, 'conid');
-                if ((request !== undefined) && request.startsWith('smd+') && (conid === marketId)) {
+            const request = this.safeString(subscriptionsByHash[keys[i]], 'request');
+            if ((request !== undefined) && request.startsWith('smd+')) {
+                const conid = this.safeString(subscriptionsByHash[keys[i]], 'conid');
+                if (conid === marketId) {
                     return undefined; // still in use
                 }
             }
@@ -293,10 +304,10 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @returns {Array} the raw message and the params without fields
      */
     ibkrMarketDataRequest(marketId, params = {}) {
-        const options = this.safeDict(this.options, 'watchTickers', {});
+        const options = this.options['watchTickers'];
         const defaultFields = this.safeList(options, 'fields', []);
         const fields = this.safeList(params, 'fields', defaultFields);
-        const query = this.omit(params, 'fields');
+        const query = this.extend({}, this.omit(params, 'fields'));
         const request = 'smd+' + marketId + '+' + this.json({ 'fields': fields });
         return [request, query];
     }
@@ -314,7 +325,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const ticker = await this.ibkrWatchMarketData('ticker', symbols, params);
         if (this.newUpdates) {
             const result = {};
-            const tickerSymbol = ticker['symbol'];
+            const tickerSymbol = this.safeString(ticker, 'symbol', '');
             result[tickerSymbol] = ticker;
             return result;
         }
@@ -333,7 +344,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const ticker = await this.ibkrWatchMarketData('bidask', symbols, params);
         if (this.newUpdates) {
             const result = {};
-            const tickerSymbol = ticker['symbol'];
+            const tickerSymbol = this.safeString(ticker, 'symbol', '');
             result[tickerSymbol] = ticker;
             return result;
         }
@@ -366,9 +377,9 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         for (let i = 0; i < marketSymbols.length; i++) {
             const market = this.market(marketSymbols[i]);
-            const [request, query] = this.ibkrMarketDataRequest(market['id'], params);
+            const [request, query] = this.ibkrMarketDataRequest(this.safeString(market, 'id', ''), params);
             const subscription = this.extend({ 'conid': market['id'], 'symbol': market['symbol'] }, query);
-            await this.ibkrSubscribe(client, messageHashes[i], request, subscription);
+            await this.ibkrSubscribe(client, this.safeString(messageHashes, i, ''), request, subscription);
         }
         const ticker = await this.watchMultiple(url, messageHashes);
         return ticker;
@@ -416,8 +427,9 @@ export default class interactivebrokers extends interactivebrokersRest {
         for (let i = 0; i < marketSymbols.length; i++) {
             subHashes.push(topic + '::' + marketSymbols[i]);
         }
+        const cacheTopic = (topic === 'bidask') ? 'bidsasks' : 'ticker';
         const subscription = {
-            'topic': (topic === 'bidask') ? 'bidsasks' : 'ticker', // the cache names of cleanCache
+            'topic': cacheTopic, // the cache names of cleanCache
             'symbols': marketSymbols,
         };
         await this.ibkrUnsubscribe(client, subHashes, undefined, subscription);
@@ -445,7 +457,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const parts = topic.split('+');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         // the updates are deltas (only the changed fields are sent), they are merged into the previous raw ticker,
         // the bidsasks cache is the fallback in case the tickers cache was cleaned by unWatchTickers
         let previous = this.safeDict(this.tickers, symbol);
@@ -463,7 +475,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // a delta without bid/ask fields (e.g. only the mark price 7635) does not change the best bid and ask,
         // and nothing is emitted to watchBidsAsks until a bid or an ask has been received
         const hasBidAsk = ('84' in message) || ('85' in message) || ('86' in message) || ('88' in message);
-        const hasQuote = (ticker['bid'] !== undefined) || (ticker['ask'] !== undefined);
+        const hasQuote = (this.safeString(ticker, 'bid') !== undefined) || (this.safeString(ticker, 'ask') !== undefined);
         if (hasBidAsk && hasQuote) {
             const bidAsk = this.safeTicker({
                 'symbol': symbol,
@@ -499,16 +511,17 @@ export default class interactivebrokers extends interactivebrokersRest {
         await this.loadMarkets();
         const market = this.market(symbol);
         const unifiedSymbol = market['symbol'];
+        const historyMarketId = this.safeString(market, 'id', '');
         const url = await this.ibkrConnect();
         const client = this.client(url);
         const messageHash = 'ohlcv::' + unifiedSymbol + '::' + timeframe;
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture(messageHash);
         // the last price stream, it builds the current candles
-        const [marketDataRequest, query] = this.ibkrMarketDataRequest(market['id'], params);
+        const [marketDataRequest, query] = this.ibkrMarketDataRequest(this.safeString(market, 'id', ''), params);
         await this.ibkrSubscribe(client, messageHash, marketDataRequest, { 'conid': market['id'], 'symbol': unifiedSymbol, 'timeframe': timeframe });
         // the history, it seeds the candles
-        const historyHash = 'smh::' + market['id'] + '::' + timeframe;
+        const historyHash = 'smh::' + historyMarketId + '::' + timeframe;
         if (!(historyHash in client.subscriptions)) {
             if (!(unifiedSymbol in this.ohlcvs)) {
                 this.ohlcvs[unifiedSymbol] = {};
@@ -517,9 +530,12 @@ export default class interactivebrokers extends interactivebrokersRest {
             if (!(timeframe in this.ohlcvs[unifiedSymbol])) {
                 this.ohlcvs[unifiedSymbol][timeframe] = new ArrayCacheByTimestamp(ohlcvLimit);
             }
-            const options = this.safeDict(this.options, 'watchOHLCV', {});
+            const options = this.options['watchOHLCV'];
             const duration = this.parseTimeframe(timeframe);
-            const historyLimit = (limit === undefined) ? 100 : limit;
+            let historyLimit = 100;
+            if (limit !== undefined) {
+                historyLimit = this.parseToInt(limit);
+            }
             const historyRequest = {
                 'exchange': this.safeString(options, 'exchange', 'SMART'),
                 'period': this.ibkrWsPeriod(duration, historyLimit),
@@ -529,7 +545,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 // no 'format', the bars carry the "t" timestamp only with the default format
             };
             // keysort: the dict key order is not preserved in every language (java HashMap), the raw frame must be identical
-            const request = 'smh+' + market['id'] + '+' + this.json(this.keysort(this.extend(historyRequest, query)));
+            const request = 'smh+' + historyMarketId + '+' + this.json(this.keysort(this.extend(historyRequest, query)));
             await this.ibkrSubscribe(client, historyHash, request, { 'conid': market['id'], 'symbol': unifiedSymbol, 'timeframe': timeframe, 'duration': duration });
         }
         const ohlcv = await future;
@@ -553,15 +569,17 @@ export default class interactivebrokers extends interactivebrokersRest {
         await this.loadMarkets();
         const market = this.market(symbol);
         const unifiedSymbol = market['symbol'];
+        const historyMarketId = this.safeString(market, 'id', '');
         const url = await this.ibkrConnect();
         const client = this.client(url);
-        const subHashes = ['ohlcv::' + unifiedSymbol + '::' + timeframe, 'smh::' + market['id'] + '::' + timeframe];
+        const candlesHash = 'ohlcv::' + unifiedSymbol + '::' + timeframe;
+        const seedHash = 'smh::' + historyMarketId + '::' + timeframe;
         const subscription = {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [[unifiedSymbol, timeframe]],
         };
-        await this.ibkrUnsubscribe(client, subHashes, undefined, subscription);
-        await this.ibkrUnsubscribeMarketData(client, market['id']);
+        await this.ibkrUnsubscribe(client, [candlesHash, seedHash], undefined, subscription);
+        await this.ibkrUnsubscribeMarketData(client, historyMarketId);
         return true;
     }
     handleOHLCV(client, message) {
@@ -579,7 +597,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         //
         const topic = this.safeString(message, 'topic', '');
         const parts = topic.split('+');
-        const marketId = this.safeString(parts, 1);
+        const marketId = this.safeString(parts, 1, '');
         const serverId = this.safeString(message, 'serverId');
         if (serverId !== undefined) {
             // the history is sent once, the request must be cancelled to free one of the 5 concurrent slots
@@ -587,7 +605,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         const barLength = this.safeInteger(message, 'barLength');
         // several timeframes of a market share the topic, they are told apart by the bar length
-        const keys = Object.keys(client.subscriptions);
+        const subscriptionsByHash = client.subscriptions;
+        const keys = Object.keys(subscriptionsByHash);
         let subscription = undefined;
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -606,40 +625,49 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         const symbol = this.safeString(subscription, 'symbol');
         const timeframe = this.safeString(subscription, 'timeframe');
-        const market = this.safeMarket(marketId);
-        const stored = this.safeValue(this.safeDict(this.ohlcvs, symbol, {}), timeframe);
-        if (stored === undefined) {
+        if ((symbol === undefined) || (timeframe === undefined)) {
             return;
         }
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            return;
+        }
+        const liveCache = this.ohlcvs[symbol][timeframe];
+        const market = this.safeMarket(marketId);
+        const stored = this.toArray(liveCache);
         const data = this.safeList(message, 'data', []);
         const bars = [];
         let lastHistoryTimestamp = undefined;
         for (let i = 0; i < data.length; i++) {
-            const parsed = this.parseOHLCV(data[i], market);
-            let timestamp = parsed[0];
-            if (timestamp === undefined) {
+            let parsed = this.parseOHLCV(data[i], market);
+            if (this.safeInteger(parsed, 0) === undefined) {
                 continue;
             }
+            let timestamp = this.safeInteger(parsed, 0, 0);
             if (timestamp < 100000000000) {
                 timestamp = timestamp * 1000; // seconds
-                parsed[0] = timestamp;
+                parsed = [timestamp, this.safeNumber(parsed, 1), this.safeNumber(parsed, 2), this.safeNumber(parsed, 3), this.safeNumber(parsed, 4), this.safeNumber(parsed, 5)];
             }
             bars.push(parsed);
-            if ((lastHistoryTimestamp === undefined) || (timestamp > lastHistoryTimestamp)) {
+            if (lastHistoryTimestamp === undefined) {
+                lastHistoryTimestamp = timestamp;
+            }
+            else if (timestamp > lastHistoryTimestamp) {
                 lastHistoryTimestamp = timestamp;
             }
         }
         // the live candles built from smd before the history arrived are kept only when they are newer than the history
         for (let i = 0; i < stored.length; i++) {
-            const candle = stored[i];
-            if ((lastHistoryTimestamp === undefined) || (candle[0] > lastHistoryTimestamp)) {
+            const candle = this.safeList(stored, i);
+            const candleTimestamp = this.safeInteger(candle, 0, 0);
+            if ((lastHistoryTimestamp === undefined) || (candleTimestamp > lastHistoryTimestamp)) {
                 bars.push(candle);
             }
         }
         const sorted = this.sortBy(bars, 0);
         const ohlcvLimit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-        this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(ohlcvLimit);
-        const cache = this.ohlcvs[symbol][timeframe];
+        const cache = new ArrayCacheByTimestamp(ohlcvLimit);
+        this.ohlcvs[symbol][timeframe] = cache;
         for (let i = 0; i < sorted.length; i++) {
             cache.append(sorted[i]);
         }
@@ -659,7 +687,10 @@ export default class interactivebrokers extends interactivebrokersRest {
         const total = duration * limit;
         const minutes = this.parseToInt((total + 59) / 60);
         if (minutes <= 30) {
-            return this.numberToString(Math.max(minutes, 1)) + 'min';
+            if (minutes < 1) {
+                return '1min';
+            }
+            return this.numberToString(minutes) + 'min';
         }
         const hours = this.parseToInt((total + 3599) / 3600);
         if (hours <= 8) {
@@ -678,7 +709,10 @@ export default class interactivebrokers extends interactivebrokersRest {
             return this.numberToString(months) + 'm';
         }
         const years = this.parseToInt((total + 31535999) / 31536000);
-        return this.numberToString(Math.min(years, 15)) + 'y';
+        if (years > 15) {
+            return '15y'; // the documented maximum period
+        }
+        return this.numberToString(years) + 'y';
     }
     /**
      * @method
@@ -721,29 +755,35 @@ export default class interactivebrokers extends interactivebrokersRest {
         const timeframes = Object.keys(ohlcvsBySymbol);
         for (let i = 0; i < timeframes.length; i++) {
             const timeframe = timeframes[i];
-            const stored = ohlcvsBySymbol[timeframe];
+            const stored = this.ohlcvs[symbol][timeframe];
             const duration = this.parseTimeframe(timeframe) * 1000;
             const candleTimestamp = this.parseToInt(timestamp / duration) * duration;
-            const length = stored.length;
-            let candle = undefined;
+            const candles = stored;
+            const length = candles.length;
             if (length > 0) {
-                const lastCandle = stored[length - 1];
-                if (lastCandle[0] === candleTimestamp) {
-                    candle = lastCandle;
+                const candle = this.safeList(candles, length - 1);
+                const lastTimestamp = this.safeInteger(candle, 0, 0);
+                if (lastTimestamp > candleTimestamp) {
+                    continue;
                 }
-                else if (lastCandle[0] > candleTimestamp) {
+                if (lastTimestamp === candleTimestamp) {
+                    let high = price;
+                    const prevHigh = this.safeNumber(candle, 2);
+                    if ((prevHigh !== undefined) && (price !== undefined) && (prevHigh > price)) {
+                        high = prevHigh;
+                    }
+                    let low = price;
+                    const prevLow = this.safeNumber(candle, 3);
+                    if ((prevLow !== undefined) && (price !== undefined) && (price > prevLow)) {
+                        low = prevLow;
+                    }
+                    const volume = this.sum(this.safeNumber(candle, 5), size);
+                    stored.append([candleTimestamp, this.safeNumber(candle, 1), high, low, price, volume]);
+                    client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe);
                     continue;
                 }
             }
-            if (candle === undefined) {
-                stored.append([candleTimestamp, price, price, price, price, size]);
-            }
-            else {
-                const high = Math.max(candle[2], price);
-                const low = Math.min(candle[3], price);
-                const volume = this.sum(candle[5], size);
-                stored.append([candleTimestamp, candle[1], high, low, price, volume]);
-            }
+            stored.append([candleTimestamp, price, price, price, price, size]);
             client.resolve(stored, 'ohlcv::' + symbol + '::' + timeframe);
         }
     }
@@ -770,7 +810,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         const messageHash = 'orderbook::' + unifiedSymbol;
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture(messageHash);
-        let request = 'sbd+' + accountId + '+' + market['id'];
+        const bookMarketId = this.safeString(market, 'id', '');
+        let request = 'sbd+' + accountId + '+' + bookMarketId;
         if (bookExchange !== undefined) {
             request = request + '+' + bookExchange;
         }
@@ -825,7 +866,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const market = this.safeMarket(marketId);
         const symbol = market['symbol'];
         const messageHash = 'orderbook::' + symbol;
-        const subscription = this.safeDict(client.subscriptions, messageHash);
+        let subscription = this.safeDict(client.subscriptions, messageHash);
         if (subscription === undefined) {
             return; // unsubscribed
         }
@@ -851,7 +892,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 'ask': this.safeString(entry, 'ask'),
             };
         }
-        subscription['ladder'] = ladder;
+        subscription = this.extend(subscription, { 'ladder': ladder });
         // the order book is rebuilt from all the rows of the ladder
         const bids = [];
         const asks = [];
@@ -894,13 +935,13 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the first filled ladders carry only the best bid and ask, the deeper sizes arrive a few seconds later,
         // the top-of-book-only ladders are skipped until a deeper level arrives or skipFirstItemTimeout elapses
         if (!emitted) {
-            const options = this.safeDict(this.options, 'watchOrderBook', {});
+            const options = this.options['watchOrderBook'];
             const skipFirstItem = this.safeBool(options, 'skipFirstItem', true);
             const isTopOfBookOnly = (bidsLength <= 1) && (asksLength <= 1);
             if (skipFirstItem && isTopOfBookOnly) {
                 const now = this.milliseconds();
                 const firstFilled = this.safeInteger(subscription, 'firstFilled', now);
-                subscription['firstFilled'] = firstFilled;
+                subscription = this.extend(subscription, { 'firstFilled': firstFilled });
                 client.subscriptions[messageHash] = subscription;
                 const skipTimeout = this.safeInteger(options, 'skipFirstItemTimeout', 10000);
                 if ((now - firstFilled) < skipTimeout) {
@@ -908,15 +949,14 @@ export default class interactivebrokers extends interactivebrokersRest {
                 }
             }
         }
-        subscription['emitted'] = true;
+        subscription = this.extend(subscription, { 'emitted': true });
         client.subscriptions[messageHash] = subscription;
         const timestamp = this.milliseconds();
         const snapshot = this.parseOrderBook({ 'bids': bids, 'asks': asks }, symbol, timestamp);
-        let orderbook = this.safeValue(this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook({});
-            this.orderbooks[symbol] = orderbook;
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({});
         }
+        const orderbook = this.orderbooks[symbol];
         orderbook.reset(snapshot);
         client.resolve(orderbook, messageHash);
     }
@@ -938,7 +978,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         let messageHash = 'orders';
         let unifiedSymbol = undefined;
         if (symbol !== undefined) {
-            const watchOrdersOptions = this.safeDict(this.options, 'watchOrders', {});
+            const watchOrdersOptions = this.options['watchOrders'];
             const warnIfWithoutSymbol = this.safeBool(watchOrdersOptions, 'warnIfWithoutSymbol', true);
             if (warnIfWithoutSymbol) {
                 throw new ExchangeError(this.id + ' watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options["watchOrders"]["warnIfWithoutSymbol"] = false');
@@ -952,7 +992,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the full raw orders are seeded from the rest snapshot, the updates are merged into them by orderId
         const rawOrders = {};
         if (!('sor' in client.subscriptions)) {
-            const options = this.safeDict(this.options, 'watchOrders', {});
+            const options = this.options['watchOrders'];
             const fetchOrdersSnapshot = this.safeBool(options, 'fetchOrdersSnapshot', true);
             if (fetchOrdersSnapshot) {
                 const snapshot = await this.fetchLiveOrdersRaw();
@@ -1047,7 +1087,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 merged = this.extend(previous, rawOrder);
                 rawOrders[orderId] = merged;
             }
-            const parsed = this.parseOrder(merged);
+            const parsed = this.parseOrder(this.extend({}, merged));
             orders.append(parsed);
             const orderSymbol = parsed['symbol'];
             if (orderSymbol !== undefined) {
@@ -1055,8 +1095,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             }
         }
         if (subscription !== undefined) {
-            subscription['rawOrders'] = rawOrders;
-            client.subscriptions['sor'] = subscription;
+            client.subscriptions['sor'] = this.extend(subscription, { 'rawOrders': rawOrders });
         }
         client.resolve(orders, 'orders');
         const keys = Object.keys(symbols);
@@ -1089,7 +1128,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const client = this.client(url);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture(messageHash);
-        const options = this.safeDict(this.options, 'watchMyTrades', {});
+        const options = this.options['watchMyTrades'];
         const realtimeUpdatesOnly = this.safeBool(params, 'realtimeUpdatesOnly', this.safeBool(options, 'realtimeUpdatesOnly', true));
         // the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
         // sometimes it sends no executions at all (not even the new ones), so the stream is always requested with
@@ -1169,13 +1208,13 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // the same execution can be sent several times, first without the commission, then with it, then again unchanged,
         // an execution identical to the cached one with the same id is not emitted again
-        const options = this.safeDict(this.options, 'watchMyTrades', {});
+        const options = this.options['watchMyTrades'];
         const skipDuplicates = this.safeBool(options, 'skipDuplicates', true);
         const symbols = {};
         for (let i = 0; i < args.length; i++) {
             const rawTrade = args[i];
-            const trade = this.parseTrade(rawTrade);
-            const tradeTimestamp = trade['timestamp'];
+            const trade = this.parseTrade(this.safeDict(args, i, {}));
+            const tradeTimestamp = this.safeInteger(trade, 'timestamp');
             if ((threshold !== undefined) && (tradeTimestamp !== undefined) && (tradeTimestamp < threshold)) {
                 continue;
             }
@@ -1190,7 +1229,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 }
             }
             trades.append(trade);
-            const tradeSymbol = trade['symbol'];
+            const tradeSymbol = this.safeString(trade, 'symbol', '');
             symbols[tradeSymbol] = true;
         }
         const keys = Object.keys(symbols);
@@ -1220,7 +1259,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const messageHash = 'balance';
         const subscribeHash = 'sld::' + accountId;
         if (!(subscribeHash in client.subscriptions)) {
-            const options = this.safeDict(this.options, 'watchBalance', {});
+            const options = this.options['watchBalance'];
             const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', true);
             if (fetchBalanceSnapshot) {
                 const snapshotRequest = {
@@ -1228,8 +1267,8 @@ export default class interactivebrokers extends interactivebrokersRest {
                 };
                 const snapshot = await this.fetchBalance(this.extend(query, snapshotRequest));
                 // typed copy: the statically typed ports keep this.balance as a dictionary
-                const snapshotBalance = this.extend({}, snapshot);
-                this.balance = snapshotBalance;
+                const emptyBalance = {};
+                this.balance = this.extend(emptyBalance, snapshot);
             }
         }
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
@@ -1254,7 +1293,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         const client = this.client(url);
         this.balance = {};
         const emptyArgs = '{}'; // a separate literal, the php transpiler turns '+{}' into '+array()'
-        return await this.ibkrUnsubscribe(client, ['balance', 'sld::' + accountId], 'uld+' + accountId + '+' + emptyArgs, query);
+        const ledgerHash = 'sld::' + accountId;
+        return await this.ibkrUnsubscribe(client, ['balance', ledgerHash], 'uld+' + accountId + '+' + emptyArgs, query);
     }
     handleBalance(client, message) {
         //

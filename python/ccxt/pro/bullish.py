@@ -19,10 +19,15 @@ class bullish(ccxt.async_support.bullish):
                 'watchTicker': True,
                 'watchTickers': False,
                 'watchOrderBook': True,
+                'unWatchOrderBook': True,
                 'watchOrders': True,
+                'unWatchOrders': True,
                 'watchTrades': True,
+                'unWatchTrades': True,
                 'watchPositions': True,
+                'unWatchPositions': True,
                 'watchMyTrades': True,
+                'unWatchMyTrades': True,
                 'watchBalance': True,
                 'watchOHLCV': False,
             },
@@ -47,12 +52,12 @@ class bullish(ccxt.async_support.bullish):
             },
             'streaming': {
                 'ping': self.ping,
-                'keepAlive': 99000,  # disconnect after 100 seconds of inactivity
+                'keepAlive': 99000,
             },
         })
 
     def request_id(self) -> int:
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         return requestId
 
@@ -83,7 +88,7 @@ class bullish(ccxt.async_support.bullish):
         client.lastPong = self.milliseconds()
         return message  # current line is for transpilation compatibility
 
-    async def watch_public(self, url: str, messageHash: str, request={}, params={}) -> object:
+    async def watch_public(self, url: str, messageHash: str, request: dict = {}, params: dict = {}) -> object:
         id = str(self.request_id())
         message = {
             'jsonrpc': '2.0',
@@ -92,18 +97,77 @@ class bullish(ccxt.async_support.bullish):
             'params': request,
             'id': id,
         }
-        wsUrl = self.safe_string(self.urls['api']['ws'], 'public')
+        wsUrl = self.urls['api']['ws']['public']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchPublic() has no public websocket url')
         return await self.watch(wsUrl + url, messageHash, self.deep_extend(message, params), messageHash)
 
-    async def watch_private(self, messageHash: str, subscribeHash: str, request={}, params={}) -> object:
+    async def unsubscribe_public(self, url: str, topic: str, messageHash: str, symbol: str, request: dict = {}, params: dict = {}) -> object:
+        """
+        @ignore
+        sends an unsubscribe command for one public topic and registers the pending unsubscription under the request id
+        :param str url: path of the public websocket endpoint the subscription was opened on
+        :param str topic: unified cache topic: trades, orderbook
+        :param str messageHash: message hash the subscription was opened with
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict request: exchange-specific topic and symbol of the subscription
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        wsUrl = self.urls['api']['ws']['public']
+        if wsUrl is None:
+            raise ExchangeError(self.id + ' unsubscribePublic() has no public websocket url')
+        requestId = str(self.request_id())
+        message = {
+            'jsonrpc': '2.0',
+            'type': 'command',
+            'method': 'unsubscribe',
+            'params': request,
+            'id': requestId,
+        }
+        unsubHash = 'unsubscribe::' + messageHash
+        symbols = [symbol]
+        # the acknowledgement is matched by the request id, so the pending unsubscription is stored under it
+        subscription = {
+            'unsubscribe': True,
+            'id': requestId,
+            'topic': topic,
+            'symbols': symbols,
+            'subMessageHash': messageHash,
+            'messageHash': unsubHash,
+        }
+        return await self.watch(wsUrl + url, unsubHash, self.deep_extend(message, params), requestId, subscription)
+
+    def handle_un_subscription(self, client: Client, subscription: dict):
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "id": "2",
+        #         "result": {
+        #             "responseCode": "200",
+        #             "responseCodeName": "OK",
+        #             "message": "Successfully unsubscribed (anonymousTrades BTCUSDC)"
+        #         }
+        #     }
+        #
+        subHash = self.safe_string(subscription, 'subMessageHash')
+        unsubHash = self.safe_string(subscription, 'messageHash')
+        subHashIsPrefix = self.safe_bool(subscription, 'subHashIsPrefix', False)
+        self.clean_unsubscription(client, subHash, unsubHash, subHashIsPrefix)
+        self.clean_cache(subscription)
+        requestId = self.safe_string(subscription, 'id', '')
+        if requestId in client.subscriptions:
+            del client.subscriptions[requestId]
+
+    async def watch_private(self, messageHash: str, subscribeHash: str, request: dict = {}, params: dict = {}) -> object:
         url = self.urls['api']['ws']['private']
-        token = await self.handleToken()
+        token = await self.handle_token()
         cookies = {
             'JWT_COOKIE': token,
         }
-        self.options['ws']['cookies'] = cookies
+        wsDict = self.safe_dict(self.options, 'ws', {})
+        wsDict['cookies'] = cookies
+        self.options['ws'] = wsDict
         id = str(self.request_id())
         message = {
             'jsonrpc': '2.0',
@@ -114,6 +178,54 @@ class bullish(ccxt.async_support.bullish):
         }
         result = await self.watch(url, messageHash, self.deep_extend(message, params), subscribeHash)
         return result
+
+    async def unsubscribe_private(self, topic: str, subscribeHash: str, request: dict = {}, params: dict = {}) -> object:
+        """
+        @ignore
+        sends an unsubscribe command for one private topic and registers the pending unsubscription under the request id
+        :param str topic: unified cache topic: orders, myTrades, positions
+        :param str subscribeHash: hash the subscription was opened with, per-symbol message hashes start with it
+        :param dict request: exchange-specific topic of the subscription
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tradingAccountId]: the trading account id the subscription was opened with
+        :returns any: status of the unwatch request
+        """
+        url = self.urls['api']['ws']['private']
+        token = await self.handle_token()
+        cookies = {
+            'JWT_COOKIE': token,
+        }
+        wsDict = self.safe_dict(self.options, 'ws', {})
+        wsDict['cookies'] = cookies
+        self.options['ws'] = wsDict
+        tradingAccountId = self.safe_string(params, 'tradingAccountId')
+        paramsOmitted = params
+        requestParams = request
+        if tradingAccountId is not None:
+            accountRequest = {
+                'tradingAccountId': tradingAccountId,
+            }
+            paramsOmitted = self.omit(params, 'tradingAccountId')
+            requestParams = self.extend(request, accountRequest)
+        requestId = str(self.request_id())
+        message = {
+            'jsonrpc': '2.0',
+            'type': 'command',
+            'method': 'unsubscribe',
+            'params': requestParams,
+            'id': requestId,
+        }
+        unsubHash = 'unsubscribe::' + subscribeHash
+        # the acknowledgement is matched by the request id, so the pending unsubscription is stored under it
+        subscription = {
+            'unsubscribe': True,
+            'id': requestId,
+            'topic': topic,
+            'subMessageHash': subscribeHash,
+            'subHashIsPrefix': True,
+            'messageHash': unsubHash,
+        }
+        return await self.watch(url, unsubHash, self.deep_extend(message, paramsOmitted), requestId, subscription)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -130,7 +242,7 @@ class bullish(ccxt.async_support.bullish):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = 'trades::' + self.safe_string(market, 'symbol', '')
+        messageHash = 'trades::' + market['symbol']
         url = '/trading-api/v1/market-data/trades'
         request = {
             'topic': 'anonymousTrades',
@@ -141,6 +253,29 @@ class bullish(ccxt.async_support.bullish):
         if self.newUpdates:
             limitResolved = trades.getLimit(symbol, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
+        """
+        unsubscribes from the trades channel
+
+        https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-trades/operation-send-unsubscribe
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        marketSymbol = market['symbol']
+        marketId = market['id']
+        messageHash = 'trades::' + marketSymbol
+        url = '/trading-api/v1/market-data/trades'
+        request = {
+            'topic': 'anonymousTrades',
+            'symbol': marketId,
+        }
+        return await self.unsubscribe_public(url, 'trades', messageHash, marketSymbol, request, params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -175,16 +310,17 @@ class bullish(ccxt.async_support.bullish):
         market = self.market(symbol)
         rawTrades = self.safe_list(data, 'trades', [])
         trades = self.parse_trades(rawTrades, market)
-        if not (symbol in self.trades):
+        tradesBySymbol = self.trades
+        if not (symbol in tradesBySymbol):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            tradesArrayCache = ArrayCache(limit)
-            self.trades[symbol] = tradesArrayCache
-        tradesArray = self.trades[symbol]
+            tradesBySymbol[symbol] = ArrayCache(limit)
+            self.trades = tradesBySymbol
+        tradesArray = tradesBySymbol[symbol]
         tradesList = self.to_array(trades)
         for i in range(0, len(tradesList)):
             tradesArray.append(tradesList[i])
         self.trades[symbol] = tradesArray
-        messageHash = 'trades::' + self.safe_string(market, 'symbol', '')
+        messageHash = 'trades::' + market['symbol']
         client.resolve(tradesArray, messageHash)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -200,8 +336,8 @@ class bullish(ccxt.async_support.bullish):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
-        wsUrl = self.safe_string(self.urls['api']['ws'], 'public')
+        symbolValue = market['symbol']
+        wsUrl = self.urls['api']['ws']['public']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchTicker() has no public websocket url')
         messageHash = 'ticker::' + symbolValue
@@ -256,18 +392,18 @@ class bullish(ccxt.async_support.bullish):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         parsed = self.parse_ticker(data, market)
         if updateType == 'update':
             ticker = self.safe_dict(self.tickers, symbol, {})
             parsed = self.parse_ticker(self.extend(self.safe_dict(ticker, 'info', {}), data), market)
         self.tickers[symbol] = parsed
         messageHash = 'ticker::' + symbol
-        client.resolve(self.tickers[symbol], messageHash)
+        client.resolve(parsed, messageHash)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--multi-orderbook-websocket-unauthenticated
 
@@ -280,13 +416,36 @@ class bullish(ccxt.async_support.bullish):
             await self.load_markets()
         market = self.market(symbol)
         url = '/trading-api/v1/market-data/orderbook'
-        messageHash = 'orderbook::' + self.safe_string(market, 'symbol', '')
+        messageHash = 'orderbook::' + market['symbol']
         request = {
-            'topic': 'l2Orderbook',  # 'l2Orderbook' returns only snapshots while 'l1Orderbook' returns only updates
+            'topic': 'l2Orderbook',
             'symbol': market['id'],
         }
         orderbook = await self.watch_public(url, messageHash, request, params)
         return orderbook.limit()
+
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
+        """
+        unsubscribes from the orderbook channel
+
+        https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-orderbook/operation-send-unsubscribe
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        marketSymbol = market['symbol']
+        marketId = market['id']
+        messageHash = 'orderbook::' + marketSymbol
+        url = '/trading-api/v1/market-data/orderbook'
+        request = {
+            'topic': 'l2Orderbook',
+            'symbol': marketId,
+        }
+        return await self.unsubscribe_public(url, 'orderbook', messageHash, marketSymbol, request, params)
 
     def handle_order_book(self, client: Client, message: dict):
         #
@@ -316,9 +475,11 @@ class bullish(ccxt.async_support.bullish):
         symbol = self.safe_symbol(marketId)
         messageHash = 'orderbook::' + symbol
         timestamp = self.safe_integer(data, 'timestamp')
-        if not (symbol in self.orderbooks):
-            self.orderbooks[symbol] = self.order_book()
-        orderbook = self.orderbooks[symbol]
+        orderbooks = self.orderbooks
+        if not (symbol in orderbooks):
+            orderbooks[symbol] = self.order_book()
+            self.orderbooks = orderbooks
+        orderbook = orderbooks[symbol]
         bids = self.separate_bids_or_asks(self.safe_list(data, 'bids', []))
         asks = self.separate_bids_or_asks(self.safe_list(data, 'asks', []))
         snapshot = {
@@ -327,14 +488,15 @@ class bullish(ccxt.async_support.bullish):
         }
         parsed = self.parse_order_book(snapshot, symbol, timestamp)
         sequenceNumberRange = self.safe_list(data, 'sequenceNumberRange', [])
-        if len(sequenceNumberRange) > 0:
-            lastIndex = len(sequenceNumberRange) - 1
+        sequenceNumberRangeLength = len(sequenceNumberRange)
+        if sequenceNumberRangeLength > 0:
+            lastIndex = sequenceNumberRangeLength - 1
             parsed['nonce'] = self.safe_integer(sequenceNumberRange, lastIndex)
         orderbook.reset(parsed)
         self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
 
-    def separate_bids_or_asks(self, entry: list[object]) -> list:
+    def separate_bids_or_asks(self, entry: list) -> list:
         result = []
         # 300 = '54885.0000000'
         # 301 = '0.06141566'
@@ -380,6 +542,24 @@ class bullish(ccxt.async_support.bullish):
         if self.newUpdates:
             limitResolved = orders.getLimit(symbolResolved, limit)
         return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
+
+    async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> object:
+        """
+        unsubscribes from the orders channel, the subscription is account-wide so all symbols are unsubscribed
+
+        https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
+
+        :param str [symbol]: not used by bullish unWatchOrders
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tradingAccountId]: the trading account id the subscription was opened with
+        :returns any: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        request = {
+            'topic': 'orders',
+        }
+        return await self.unsubscribe_private('orders', 'orders', request, params)
 
     def handle_orders(self, client: Client, message: dict):
         # snapshot
@@ -441,9 +621,9 @@ class bullish(ccxt.async_support.bullish):
             orders = self.orders
             symbols = {}
             for i in range(0, len(rawOrders)):
-                parsedOrder = self.parse_order(rawOrders[i])
+                parsedOrder = self.parse_order(self.safe_dict(rawOrders, i, {}))
                 orders.append(parsedOrder)
-                symbol = self.safe_string(parsedOrder, 'symbol')
+                symbol = parsedOrder['symbol']
                 if symbol is not None:
                     symbols[symbol] = True
             messageHash = 'orders'
@@ -487,6 +667,24 @@ class bullish(ccxt.async_support.bullish):
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolResolved, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> object:
+        """
+        unsubscribes from the user trades channel, the subscription is account-wide so all symbols are unsubscribed
+
+        https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
+
+        :param str [symbol]: not used by bullish unWatchMyTrades
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tradingAccountId]: the trading account id the subscription was opened with
+        :returns any: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        request = {
+            'topic': 'trades',
+        }
+        return await self.unsubscribe_private('myTrades', 'myTrades', request, params)
 
     def handle_my_trades(self, client: Client, message: dict):
         #
@@ -541,9 +739,9 @@ class bullish(ccxt.async_support.bullish):
             trades = self.myTrades
             symbols = {}
             for i in range(0, len(rawTrades)):
-                parsedTrade = self.parse_trade(rawTrades[i])
+                parsedTrade = self.parse_trade(self.safe_dict(rawTrades, i, {}))
                 trades.append(parsedTrade)
-                symbol = self.safe_string(parsedTrade, 'symbol')
+                symbol = parsedTrade['symbol']
                 if symbol is not None:
                     symbols[symbol] = True
             messageHash = 'myTrades'
@@ -627,12 +825,13 @@ class bullish(ccxt.async_support.bullish):
         messageType = self.safe_string(message, 'type')
         if messageType == 'snapshot':
             data = self.safe_list(message, 'data', [])
-            parsed = self.parseBalanceList(data)
+            parsed = self.parse_balance_list(data)
             parsedKeys = list(parsed.keys())
+            balance = self.safe_dict(self.balance, tradingAccountId, {})
             for i in range(0, len(parsedKeys)):
                 parsedKey = parsedKeys[i]
-                self.balance[tradingAccountId][parsedKey] = parsed[parsedKey]
-            self.balance[tradingAccountId] = self.safe_balance(self.balance[tradingAccountId])
+                balance[parsedKey] = parsed[parsedKey]
+            self.balance[tradingAccountId] = self.safe_balance(balance)
         else:
             data = self.safe_dict(message, 'data', {})
             assetId = self.safe_string(data, 'assetSymbol')
@@ -640,18 +839,19 @@ class bullish(ccxt.async_support.bullish):
             account['total'] = self.safe_string(data, 'availableQuantity')
             account['used'] = self.safe_string(data, 'lockedQuantity')
             code = self.safe_currency_code(assetId)
+            deltaBalance = self.safe_dict(self.balance, tradingAccountId, {})
+            deltaBalance['info'] = message
             if (tradingAccountId is not None) and (code is not None):
-                self.balance[tradingAccountId][code] = account
-            self.balance[tradingAccountId]['info'] = message
-            self.balance[tradingAccountId] = self.safe_balance(self.balance[tradingAccountId])
+                deltaBalance[code] = account
+            self.balance[tradingAccountId] = self.safe_balance(deltaBalance)
         messageHash = 'balance'
         tradingAccountIdHash = '::' + tradingAccountId
-        client.resolve(self.balance[tradingAccountId], messageHash)
-        client.resolve(self.balance[tradingAccountId], messageHash + tradingAccountIdHash)
+        accountBalance = self.safe_dict(self.balance, tradingAccountId)
+        client.resolve(accountBalance, messageHash)
+        client.resolve(accountBalance, messageHash + tradingAccountIdHash)
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--private-data-websocket-authenticated
 
         watch all open positions
@@ -666,9 +866,7 @@ class bullish(ccxt.async_support.bullish):
         subscribeHash = 'positions'
         messageHash = subscribeHash
         hasSymbols = (symbols is not None) and not self.is_empty(symbols)
-        symbolsNormalized = symbols
-        if hasSymbols:
-            symbolsNormalized = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         if hasSymbols and (symbolsNormalized is not None):
             messageHash += '::' + ','.join(symbolsNormalized)
         request = {
@@ -678,6 +876,24 @@ class bullish(ccxt.async_support.bullish):
         if self.newUpdates:
             return positions
         return self.filter_by_symbols_since_limit(positions, symbolsNormalized, since, limit, True)
+
+    async def un_watch_positions(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+        unsubscribes from the positions channel, the subscription is account-wide so all symbols are unsubscribed
+
+        https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
+
+        :param str[] [symbols]: not used by bullish unWatchPositions
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tradingAccountId]: the trading account id the subscription was opened with
+        :returns any: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        request = {
+            'topic': 'derivativesPositionsV2',
+        }
+        return await self.unsubscribe_private('positions', 'positions', request, params)
 
     def handle_positions(self, client: Client, message: dict):
         # exchange does not return messages for sandbox mode
@@ -695,7 +911,7 @@ class bullish(ccxt.async_support.bullish):
         positions = self.positions
         newPositions = []
         for i in range(0, len(rawPositions)):
-            position = self.parse_position(rawPositions[i])
+            position = self.parse_position(self.safe_dict(rawPositions, i, {}))
             positions.append(position)
             newPositions.append(position)
         messageHashes = self.find_message_hashes(client, 'positions::')
@@ -709,7 +925,7 @@ class bullish(ccxt.async_support.bullish):
                 client.resolve(symbolPositions, messageHash)
         client.resolve(positions, 'positions')
 
-    def handle_error_message(self, client: Client, message: dict):
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "data": {
@@ -731,14 +947,55 @@ class bullish(ccxt.async_support.bullish):
             raise ExchangeError(feedback)  # unknown message
         except Exception as e:
             client.reject(e)
+        return False
+
+    def handle_un_subscription_error(self, client: Client, message: dict):
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "id": "1",
+        #         "error": {
+        #             "code": "-32602",
+        #             "errorCode": "29013",
+        #             "errorCodeName": "'abcde' is not a valid topic"
+        #         }
+        #     }
+        #
+        messageId = self.safe_string(message, 'id')
+        if (messageId is None) or not (messageId in client.subscriptions):
+            return
+        subscription = self.safe_dict(client.subscriptions, messageId)
+        if (subscription is None) or not self.safe_bool(subscription, 'unsubscribe', False):
+            return
+        # the subscription stays active, only the pending unsubscription is dropped and rejected
+        del client.subscriptions[messageId]
+        unsubHash = self.safe_string(subscription, 'messageHash')
+        errorResponse = self.safe_dict(message, 'error', {})
+        feedback = self.id + ' ' + self.json(errorResponse)
+        try:
+            errorCode = self.safe_string(errorResponse, 'errorCode')
+            errorCodeName = self.safe_string(errorResponse, 'errorCodeName')
+            self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
+            self.throw_broadly_matched_exception(self.exceptions['broad'], errorCodeName, feedback)
+            raise ExchangeError(feedback)
+        except Exception as e:
+            client.reject(e, unsubHash)
 
     def handle_message(self, client: Client, message: dict):
         dataType = self.safe_string(message, 'dataType')
         result = self.safe_dict(message, 'result')
+        errorResponse = self.safe_dict(message, 'error')
         if result is not None:
             response = self.safe_string(result, 'message')
             if response == 'Keep alive pong':
                 self.handle_pong(client, message)
+            messageId = self.safe_string(message, 'id')
+            if (messageId is not None) and (messageId in client.subscriptions):
+                subscription = self.safe_dict(client.subscriptions, messageId)
+                if (subscription is not None) and self.safe_bool(subscription, 'unsubscribe', False):
+                    self.handle_un_subscription(client, subscription)
+        elif errorResponse is not None:
+            self.handle_un_subscription_error(client, message)
         elif dataType is not None:
             if dataType == 'V1TAAnonymousTradeUpdate':
                 self.handle_trades(client, message)

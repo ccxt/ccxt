@@ -7,48 +7,48 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testMergeBalanceAccount()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // isolated margin hands one account per market; the same code across two
-            // markets is summed into a single flat entry, missing fields stay undefined.
-            // the helper returns the merged dict and callers reassign it: PHP arrays are
-            // passed by value, so mutating the argument alone is invisible there.
-            // accounts and the result are map literals; extend keeps the reassigned local a dictionary
-            Dictionary<string, object> btcAccount = new Dictionary<string, object>() {
-                { "free", "1" },
-                { "used", "0.5" },
-                { "debt", "0.1" },
-            };
-            Dictionary<string, object> result = new Dictionary<string, object>() {};
-            result = exchange.extend(exchange.mergeBalanceAccount(result, "BTC", btcAccount));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "free"), "1"));
-            Dictionary<string, object> btcAccount2 = new Dictionary<string, object>() {
-                { "free", "2" },
-                { "used", "0.25" },
-                { "total", "2.25" },
-            };
-            result = exchange.extend(exchange.mergeBalanceAccount(result, "BTC", btcAccount2));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "free"), "3"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "used"), "0.75"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "total"), "2.25"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "debt"), "0.1"));
-            Dictionary<string, object> usdtAccount = new Dictionary<string, object>() {
-                { "free", "5" },
-            };
-            result = exchange.extend(exchange.mergeBalanceAccount(result, "USDT", usdtAccount));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("USDT") ? result["USDT"] : null), "free"), "5"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("USDT") ? result["USDT"] : null), "used"), null));
-            List<object> keys = new List<object>(((IDictionary<string,object>)result).Keys);
-            Assert((keys.Count == 2));
-            // the merged dict is a regular safeBalance input. safeBalance parses to a number,
-            // and each port spells that number differently (JS "3", PHP "3.0"), so Assert on
-            // the parsed value rather than on its string form
-            Dictionary<string, object> balance = toDict(exchange.safeBalance(result));
-            Assert(isEqual(exchange.safeNumber((balance != null && balance.ContainsKey("BTC") ? balance["BTC"] : null), "free"), exchange.parseNumber("3")));
-            Assert(isEqual(exchange.safeNumber((balance != null && balance.ContainsKey("free") ? balance["free"] : null), "USDT"), exchange.parseNumber("5")));
-            Assert(isEqual(exchange.safeNumber((balance != null && balance.ContainsKey("debt") ? balance["debt"] : null), "BTC"), exchange.parseNumber("0.1")));
-        }
+    public void testMergeBalanceAccount()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // isolated margin hands one account per market; the same code across two
+        // markets is summed into a single flat entry, missing fields stay undefined.
+        // the helper returns the merged dict and callers reassign it: PHP arrays are
+        // passed by value, so mutating the argument alone is invisible there.
+        // accounts and the result are map literals; extend keeps the reassigned local a dictionary
+        Dictionary<string, object> btcAccount = new Dictionary<string, object> {
+            ["free"] = "1",
+            ["used"] = "0.5",
+            ["debt"] = "0.1",
+        };
+        Dictionary<string, object> result = new Dictionary<string, object>();
+        result = exchange.extend(exchange.mergeBalanceAccount(result, "BTC", btcAccount));
+        Assert((exchange.safeString((result?.TryGetValue("BTC", out var item1) == true ? item1 : null), "free") == "1"));
+        Dictionary<string, object> btcAccount2 = new Dictionary<string, object> {
+            ["free"] = "2",
+            ["used"] = "0.25",
+            ["total"] = "2.25",
+        };
+        result = exchange.extend(exchange.mergeBalanceAccount(result, "BTC", btcAccount2));
+        Assert((exchange.safeString((result?.TryGetValue("BTC", out var item2) == true ? item2 : null), "free") == "3"));
+        Assert((exchange.safeString((result?.TryGetValue("BTC", out var item3) == true ? item3 : null), "used") == "0.75"));
+        Assert((exchange.safeString((result?.TryGetValue("BTC", out var item4) == true ? item4 : null), "total") == "2.25"));
+        Assert((exchange.safeString((result?.TryGetValue("BTC", out var item5) == true ? item5 : null), "debt") == "0.1"));
+        Dictionary<string, object> usdtAccount = new Dictionary<string, object> {
+            ["free"] = "5",
+        };
+        result = exchange.extend(exchange.mergeBalanceAccount(result, "USDT", usdtAccount));
+        Assert((exchange.safeString((result?.TryGetValue("USDT", out var item6) == true ? item6 : null), "free") == "5"));
+        Assert((exchange.safeString((result?.TryGetValue("USDT", out var item7) == true ? item7 : null), "used") == null));
+        List<object> keys = new List<object>(result.Keys);
+        Assert(((keys?.Count ?? 0) == 2));
+        // the merged dict is a regular safeBalance input. safeBalance parses to a number,
+        // and each port spells that number differently (JS "3", PHP "3.0"), so assert on
+        // the parsed value rather than on its string form
+        Dictionary<string, object> balance = exchange.safeBalance(result);
+        Assert((exchange.safeNumber((balance?.TryGetValue("BTC", out var item8) == true ? item8 : null), "free") == exchange.parseNumber("3")));
+        Assert((exchange.safeNumber((balance?.TryGetValue("free", out var item9) == true ? item9 : null), "USDT") == exchange.parseNumber("5")));
+        Assert((exchange.safeNumber((balance?.TryGetValue("debt", out var item10) == true ? item10 : null), "BTC") == exchange.parseNumber("0.1")));
+    }
 }

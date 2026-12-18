@@ -2,81 +2,80 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchPositions(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("watchPositions".into());
-    let mut now: Value = Value::Int(exchange.milliseconds());
-    let mut ends: Value = (match (&(now), &(Value::Int(15000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-    while now.as_f64().unwrap_or(f64::NAN) < ends.as_f64().unwrap_or(f64::NAN) {
-        let mut response: Value = Value::Null;
-        let mut success: bool = true;
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::from(vec![symbol.clone()])]).await;
-            if (response == Value::Null) {
-                panic!("{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " watch returned undefined response").into()));
+pub async fn testWatchPositions(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchPositions";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    while (now < ends) {
+        let mut response = Value::Null;
+        let mut success = true;
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::Array(vec![Value::from(symbol)])]).await;
+            if matches!(&response, Value::Null) {
+                panic!("{}", Value::from(format!("{}{}", exchange.id(), " watch returned undefined response")));
             }
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+        })).await;
+        if let Err(__panic) = __result {
+            let e = CaughtError::from_panic(__panic);
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
                 panic!("{}", e);
             }
-            now = Value::Int(exchange.milliseconds());
-            // continue;
+            now = exchange.milliseconds();
             success = false;
         }
         if success {
-            if (response == Value::Null) {
-                panic!("{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " watch returned undefined response").into()));
+            if matches!(&response, Value::Null) {
+                panic!("{}", Value::from(format!("{}{}", exchange.id(), " watch returned undefined response")));
             }
-            crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
-            now = Value::Int(exchange.milliseconds());
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_1667: bool = true;
-                while { if !__for_first_1667 { i += 1; } __for_first_1667 = false; (i as f64) < get_array_length(&response).as_f64().unwrap_or(f64::NAN) } {
-                testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), get_value(&response, &Value::Int(i)), Value::Null, now.clone());
+            shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), response.clone(), Value::from(symbol)]);
+            now = exchange.milliseconds();
+            for i in 0i64..(response.len() as i64) {
+                { let __v0 = exchange.safe_value(&response, i, &[]); testPosition(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, None, now) };
             }
-            }
-            crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), response.clone()]);
+            shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), response]);
         }
-        //
-        // Test with specific symbol
-        //
-        let mut positionsForSymbols: Value = Value::Null;
-        let mut success2: bool = true;
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            positionsForSymbols = crate::live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::from(vec![symbol.clone()])]).await;
-         #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+        let mut positionsForSymbols = Value::Null;
+        let mut success2 = true;
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            positionsForSymbols = live_dispatch::dispatch(&mut exchange, "watch_positions", vec![Value::Array(vec![Value::from(symbol)])]).await;
+        })).await;
+        if let Err(__panic) = __result {
+            let e = CaughtError::from_panic(__panic);
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
                 panic!("{}", e);
             }
-            now = Value::Int(exchange.milliseconds());
-            // continue;
+            now = exchange.milliseconds();
             success2 = false;
         }
         if success2 {
-            assert!(ccxt::runtime::is_true(&((matches!(&positionsForSymbols, Value::Arr(_))))));
-            // max theoretical 4 positions: two for one-way-mode and two for two-way mode
-            assert!(ccxt::runtime::is_true(&((Value::Int(positionsForSymbols.len() as i64).as_f64().unwrap_or(f64::NAN) <= Value::Int(4).as_f64().unwrap_or(f64::NAN)))));
-            now = Value::Int(exchange.milliseconds());
-            {
-                                let mut i: i64 = 0;
-                let mut __for_first_1668: bool = true;
-                while { if !__for_first_1668 { i += 1; } __for_first_1668 = false; i < (positionsForSymbols.len() as i64) } {
-                testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
+            assert!(matches!(&positionsForSymbols, Value::Arr(_)));
+            assert!(((positionsForSymbols.len() as i64) <= 4i64));
+            now = exchange.milliseconds();
+            for i in 0i64..(positionsForSymbols.len() as i64) {
+                { let __v1 = positionsForSymbols.read(&Value::Int(i)); testPosition(&exchange, skippedProperties, method, match &__v1 { Value::Dict(d) => Some(d), _ => None }, symbol, now) };
             }
-            }
-            crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), positionsForSymbols.clone()]);
+            shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), positionsForSymbols]);
         }
     }
     return Value::Bool(true);
-
-    Value::Null
 }

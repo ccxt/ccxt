@@ -17,7 +17,7 @@ function test_fetch_closed_orders($exchange, $skipped_properties, $symbol) {
     for ($i = 0; $i < count($orders); $i++) {
         $order = $orders[$i];
         test_order($exchange, $skipped_properties, $method, $order, $symbol, $now);
-        assert_in_array($exchange, $skipped_properties, $method, $order, 'status', ['closed', 'canceled']);
+        assert_in_array($exchange, $skipped_properties, $method, $order, 'status', array('closed', 'canceled'));
     }
     assert_timestamp_order($exchange, $method, $symbol, $orders);
     return true;

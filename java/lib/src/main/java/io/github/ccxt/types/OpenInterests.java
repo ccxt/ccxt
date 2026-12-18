@@ -13,9 +13,8 @@ public final class OpenInterests extends TypedMap {
     @SuppressWarnings("unchecked")
     public OpenInterests(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         this.interests = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             this.interests.put(entry.getKey(), new OpenInterest(entry.getValue()));
         }
     }

@@ -1,6 +1,7 @@
 import Exchange from '../abstract/prediction/sxbet.js';
+import { ArrayCache } from '../base/ws/Cache.js';
 import type Client from '../base/ws/Client.js';
-import type { OrderSide, OrderType, Balances, Dict, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams } from '../base/types.js';
+import type { OrderSide, OrderType, Balances, Dict, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, Bool, List } from '../base/types.js';
 /**
  * @class sxbet
  * @augments Exchange
@@ -120,7 +121,7 @@ export default class sxbet extends Exchange {
      * @param {Uint8Array} encoded the output of this.ethEncodeStructuredData (domain, types, message)
      * @returns {string} the 32-byte digest to ecdsa-sign, in '0x'-prefixed hex form
      */
-    hashEip712Digest(encoded: any): string;
+    hashEip712Digest(encoded: Uint8Array): string;
     /**
      * @ignore
      * @method
@@ -173,7 +174,7 @@ export default class sxbet extends Exchange {
      * @param {string} [params.rpcUrl] overrides the chain's default RPC endpoint (see options.chains)
      * @returns {object} a dict with the raw response and the transfer sessionId
      */
-    approve(params?: Dict): Promise<any>;
+    approve(params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name sxbet#createOrder
@@ -238,6 +239,7 @@ export default class sxbet extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     cancelAllOrders(outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
+    cancelSxbetOrdersPage(eventId: Str, rest: Dict): Promise<Dict>;
     /**
      * @ignore
      * @method
@@ -375,7 +377,7 @@ export default class sxbet extends Exchange {
      * @param {object} [market] a resolved outcome/market hint
      * @returns {object} a prediction settlement structure
      */
-    parseSettlement(trade: Dict, market?: Market): any;
+    parseSettlement(trade: Dict, market?: Market): PredictionSettlement;
     /**
      * @ignore
      * @method
@@ -478,7 +480,7 @@ export default class sxbet extends Exchange {
      * @param {string} messageHash the future hash the caller awaits
      * @param {string} subscription the subscription hash registered by watch() ('connect' or the channel name)
      */
-    registerSxbetWsRequest(requestId: number, messageHash: string, subscription: string): void;
+    registerSxbetWsRequest(requestId: int, messageHash: string, subscription: string): void;
     /**
      * @ignore
      * @method
@@ -488,9 +490,9 @@ export default class sxbet extends Exchange {
      * @returns {string} the JWT connection token
      */
     fetchSxbetRealtimeToken(): Promise<Str>;
-    connectSxbetCentrifugo(url: Str): Promise<any>;
-    pong(client: Client, message?: any): Promise<void>;
-    subscribeSxbetChannel(messageHash: string, channel: string): Promise<any>;
+    connectSxbetCentrifugo(url: Str): Promise<Bool>;
+    pong(client: Client): Promise<void>;
+    subscribeSxbetChannel(messageHash: string, channel: string): Promise<ArrayCache>;
     handleTextMessage(client: Client, message: string): void;
     handleMessage(client: Client, message: Dict): void;
     handleCentrifugoFrame(client: Client, msg: Dict): void;
@@ -514,7 +516,7 @@ export default class sxbet extends Exchange {
      * @returns {string[]} the outcome handles whose books were refreshed
      */
     applySxbetWsSnapshot(snapshot: Dict): string[];
-    handleOrderBook(client: Client, rows: any[]): void;
+    handleOrderBook(client: Client, rows: Dict[]): void;
     /**
      * @method
      * @name sxbet#watchTicker
@@ -525,7 +527,7 @@ export default class sxbet extends Exchange {
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
     watchTicker(outcome: string, params?: Dict): Promise<PredictionTicker>;
-    handleTicker(client: Client, rows: any[]): void;
+    handleTicker(client: Client, rows: Dict[]): void;
     /**
      * @method
      * @name sxbet#watchTrades
@@ -547,7 +549,7 @@ export default class sxbet extends Exchange {
      * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     parseSxbetV3PublicTrade(trade: Dict): PredictionTrade;
-    handleTrades(client: Client, rows: any[]): void;
+    handleTrades(client: Client, rows: Dict[]): void;
     /**
      * @method
      * @name sxbet#watchMyTrades
@@ -560,7 +562,7 @@ export default class sxbet extends Exchange {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     watchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
-    handleMyTrade(client: Client, rows: any[]): void;
+    handleMyTrade(client: Client, rows: Dict[]): void;
     /**
      * @method
      * @name sxbet#watchOrders
@@ -573,8 +575,8 @@ export default class sxbet extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     watchOrders(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionOrder[]>;
-    handleOrder(client: Client, rows: any[]): void;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleOrder(client: Client, rows: Dict[]): void;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @ignore
      * @method
@@ -586,10 +588,5 @@ export default class sxbet extends Exchange {
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: any;
-        headers: any;
-    };
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

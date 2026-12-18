@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\ExchangeError;
 use ccxt\InvalidNonce;
 use ccxt\Precise;
 use React\Async;
@@ -84,7 +84,7 @@ class nado extends \ccxt\async\nado {
     }
 
     public function request_id(): int {
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
     }
@@ -95,15 +95,14 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * watches information on multiple $trades made in a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * watches information on multiple trades made in a market
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum number of $trades to fetch
+         * @param {int} [$limit] the maximum number of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/#/?id=public-trades trade structures}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -122,16 +121,15 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches information on multiple trades made in a market
-         * @param {string} $symbol unified $symbol of the market to unwatch trades for
+         * @param {string} $symbol unified symbol of the market to unwatch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
         Async\await($this->load_markets());
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -140,15 +138,14 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * get the list of most recent $trades for a list of $symbols
-         * @param {string[]} $symbols unified $symbols of the $markets to fetch $trades for
+         * get the list of most recent trades for a list of symbols
+         * @param {string[]} $symbols unified symbols of the markets to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum number of $trades to fetch
+         * @param {int} [$limit] the maximum number of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/#/?id=public-trades trade structures}
          */
         Async\await($this->load_markets());
         $symbolsLength = count($symbols);
@@ -163,7 +160,7 @@ class nado extends \ccxt\async\nado {
             $markets[] = $market;
             $messageHashes[] = 'trade:' . $market['symbol'];
         }
-        $trades = Async\await($this->watch_public_multiple('trade', $markets, $messageHashes, $params));
+        $trades = Async\await($this->watch_public_multiple('trade', $markets, $messageHashes, null, $params));
         $first = $this->safe_dict($trades, 0);
         $tradeSymbol = $this->safe_string($first, 'symbol');
         $limitResolved = $limit;
@@ -179,11 +176,10 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * unWatches information on multiple trades made in a list of $markets
-         * @param {string[]} $symbols unified $symbols of the $markets to unwatch trades for
+         * unWatches information on multiple trades made in a list of markets
+         * @param {string[]} $symbols unified symbols of the markets to unwatch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
@@ -200,7 +196,7 @@ class nado extends \ccxt\async\nado {
             $markets[] = $market;
             $messageHashes[] = 'trade:' . $market['symbol'];
         }
-        return Async\await($this->un_watch_public_multiple('trade', $markets, $messageHashes, $params));
+        return Async\await($this->un_watch_public_multiple('trade', $markets, $messageHashes, null, $params));
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -209,14 +205,13 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {OrderBook} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {OrderBook} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
@@ -235,16 +230,15 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the market to unwatch the order book for
+         * @param {string} $symbol unified symbol of the market to unwatch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
         Async\await($this->load_markets());
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -253,14 +247,13 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for a list of $symbols
-         * @param {string[]} $symbols unified $symbols of the $markets to fetch the order book for
+         * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for a list of symbols
+         * @param {string[]} $symbols unified symbols of the markets to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {OrderBook} an ~@link https://docs.ccxt.com/#/?id=order-book-structure order book structure~
+         * @return {OrderBook} an {@link https://docs.ccxt.com/#/?id=order-book-structure order book structure}
          */
         Async\await($this->load_markets());
         $symbolsLength = count($symbols);
@@ -281,7 +274,7 @@ class nado extends \ccxt\async\nado {
                 $this->orderbooks[$market['symbol']] = $this->order_book($snapshot, $limit);
             }
         }
-        $orderbook = Async\await($this->watch_public_multiple('book_depth', $markets, $messageHashes, $params));
+        $orderbook = Async\await($this->watch_public_multiple('book_depth', $markets, $messageHashes, null, $params));
         return $orderbook->limit();
     }
 
@@ -291,11 +284,10 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for a list of $symbols
-         * @param {string[]} $symbols unified $symbols of the $markets to unwatch the order book for
+         * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for a list of symbols
+         * @param {string[]} $symbols unified symbols of the markets to unwatch the order book for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
@@ -312,7 +304,7 @@ class nado extends \ccxt\async\nado {
             $markets[] = $market;
             $messageHashes[] = 'orderbook:' . $market['symbol'];
         }
-        return Async\await($this->un_watch_public_multiple('book_depth', $markets, $messageHashes, $params));
+        return Async\await($this->un_watch_public_multiple('book_depth', $markets, $messageHashes, null, $params));
     }
 
     public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -321,11 +313,10 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -347,25 +338,24 @@ class nado extends \ccxt\async\nado {
         return $this->filter_by_since_limit($stored, $since, $limitResolved, 0, true);
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
     private function do_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of multiple $markets
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of multiple markets
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to watch OHLCV data for, example [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of array(@link https://docs.ccxt.com/#/?id=ohlcv-structure OHLCV) structures indexed by $market symbols
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/#/?id=ohlcv-structure OHLCV} structures indexed by market symbols
          */
         $symbolsLength = count($symbolsAndTimeframes);
-        if ($symbolsLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]");
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT0:USDT0\', \'1m\'], [\'ETH/USDT0:USDT0\', \'5m\']]');
         }
         Async\await($this->load_markets());
         $markets = array();
@@ -382,7 +372,7 @@ class nado extends \ccxt\async\nado {
                 'granularity' => $this->safe_integer($this->timeframes, $timeframe, $this->parse_timeframe($timeframe)),
             ), $params);
         }
-        list($resultSymbol, $resultTimeframe, $stored) = Async\await($this->watch_public_multiple('latest_candlestick', $markets, $messageHashes, $params, $subscriptionParams));
+        list($resultSymbol, $resultTimeframe, $stored) = Async\await($this->watch_public_multiple('latest_candlestick', $markets, $messageHashes, $subscriptionParams, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $stored->getLimit($resultSymbol, $limit);
@@ -397,17 +387,18 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-         * @param {string} $symbol unified $symbol of the market to unwatch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to unwatch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
         Async\await($this->load_markets());
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
     }
 
     public function un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()): PromiseInterface {
@@ -416,17 +407,16 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of multiple $markets
+         * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of multiple markets
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unwatch OHLCV data for, example [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
         $symbolsLength = count($symbolsAndTimeframes);
-        if ($symbolsLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]");
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT0:USDT0\', \'1m\'], [\'ETH/USDT0:USDT0\', \'5m\']]');
         }
         Async\await($this->load_markets());
         $markets = array();
@@ -443,7 +433,7 @@ class nado extends \ccxt\async\nado {
                 'granularity' => $this->safe_integer($this->timeframes, $timeframe, $this->parse_timeframe($timeframe)),
             ), $params);
         }
-        return Async\await($this->un_watch_public_multiple('latest_candlestick', $markets, $messageHashes, $params, $subscriptionParams));
+        return Async\await($this->un_watch_public_multiple('latest_candlestick', $markets, $messageHashes, $subscriptionParams, $params));
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -452,17 +442,16 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * watches a price ticker with the best bid and ask for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structure}
          */
         Async\await($this->load_markets());
         $symbolValue = $this->symbol($symbol);
-        $tickers = Async\await($this->watch_tickers(array( $symbolValue ), $params));
+        $tickers = Async\await($this->watch_tickers(array($symbolValue), $params));
         return $tickers[$symbolValue];
     }
 
@@ -472,16 +461,15 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches a price ticker with the best bid and ask for a specific market
-         * @param {string} $symbol unified $symbol of the market to unwatch the ticker for
+         * @param {string} $symbol unified symbol of the market to unwatch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
         Async\await($this->load_markets());
-        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -490,13 +478,12 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * watches price $tickers with the best bid and ask for all markets of a specific list
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the $ticker for
+         * watches price tickers with the best bid and ask for all markets of a specific list
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
@@ -508,7 +495,7 @@ class nado extends \ccxt\async\nado {
             if ($symbolsLength === 1) {
                 $symbolMarket = $this->market($symbolsNormalized[0]);
                 $market = $symbolMarket;
-                $messageHash = 'ticker:' . $this->safe_string($symbolMarket, 'symbol', '');
+                $messageHash = 'ticker:' . $symbolMarket['symbol'];
                 $streamType = 'best_bid_offer';
             }
         }
@@ -533,11 +520,10 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches price tickers with the best bid and ask for all markets of a specific list
-         * @param {string[]} [$symbols] unified $symbols of the markets to unwatch the ticker for
+         * @param {string[]} [$symbols] unified symbols of the markets to unwatch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
@@ -551,7 +537,7 @@ class nado extends \ccxt\async\nado {
             if ($symbolsLength === 1) {
                 $symbolMarket = $this->market($symbolsNormalized[0]);
                 $market = $symbolMarket;
-                $messageHash = 'ticker:' . $this->safe_string($symbolMarket, 'symbol', '');
+                $messageHash = 'ticker:' . $symbolMarket['symbol'];
                 $streamType = 'best_bid_offer';
             }
         }
@@ -564,13 +550,12 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * watches best bid & ask for $symbols
-         * @param {string[]} $symbols unified $symbols of the markets to fetch the bids and asks for
+         * watches best bid & ask for symbols
+         * @param {string[]} $symbols unified symbols of the markets to fetch the bids and asks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/#/?id=ticker-structure ticker structure}
          */
         Async\await($this->load_markets());
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
@@ -582,7 +567,7 @@ class nado extends \ccxt\async\nado {
             if ($symbolsLength === 1) {
                 $symbolMarket = $this->market($symbolsNormalized[0]);
                 $market = $symbolMarket;
-                $messageHash = 'bidask:' . $this->safe_string($symbolMarket, 'symbol', '');
+                $messageHash = 'bidask:' . $symbolMarket['symbol'];
                 $streamType = 'best_bid_offer';
             }
         }
@@ -607,11 +592,10 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
-         * unWatches best bid & ask for $symbols
-         * @param {string[]} $symbols unified $symbols of the markets to unwatch the bids and asks for
+         * unWatches best bid & ask for symbols
+         * @param {string[]} $symbols unified symbols of the markets to unwatch the bids and asks for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
@@ -625,7 +609,7 @@ class nado extends \ccxt\async\nado {
             if ($symbolsLength === 1) {
                 $symbolMarket = $this->market($symbolsNormalized[0]);
                 $market = $symbolMarket;
-                $messageHash = 'bidask:' . $this->safe_string($symbolMarket, 'symbol', '');
+                $messageHash = 'bidask:' . $symbolMarket['symbol'];
                 $streamType = 'best_bid_offer';
             }
         }
@@ -638,17 +622,16 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/events
          *
-         * watches information on multiple $orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * watches information on multiple orders made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=order-structure order structures}
          */
         $this->check_required_credentials();
         Async\await($this->load_markets());
@@ -659,7 +642,7 @@ class nado extends \ccxt\async\nado {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $marketSymbol = $this->safe_string($market, 'symbol');
+            $marketSymbol = $market['symbol'];
             $symbolResolved = $marketSymbol;
             if ($marketSymbol !== null) {
                 $messageHash .= ':' . $marketSymbol;
@@ -687,12 +670,11 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_orders(?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches information on multiple orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
@@ -704,7 +686,7 @@ class nado extends \ccxt\async\nado {
         $productId = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $marketSymbol = $this->safe_string($market, 'symbol');
+            $marketSymbol = $market['symbol'];
             if ($marketSymbol !== null) {
                 $messageHash .= ':' . $marketSymbol;
             }
@@ -726,17 +708,16 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/events
          *
-         * watches information on multiple $trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * watches information on multiple trades made by the user
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=trade-structure trade structures}
          */
         $this->check_required_credentials();
         Async\await($this->load_markets());
@@ -747,7 +728,7 @@ class nado extends \ccxt\async\nado {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $marketSymbol = $this->safe_string($market, 'symbol');
+            $marketSymbol = $market['symbol'];
             $symbolResolved = $marketSymbol;
             if ($marketSymbol !== null) {
                 $messageHash .= ':' . $marketSymbol;
@@ -775,12 +756,11 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_my_trades(?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches information on multiple trades made by the user
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
@@ -792,7 +772,7 @@ class nado extends \ccxt\async\nado {
         $productId = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $marketSymbol = $this->safe_string($market, 'symbol');
+            $marketSymbol = $market['symbol'];
             if ($marketSymbol !== null) {
                 $messageHash .= ':' . $marketSymbol;
             }
@@ -814,17 +794,16 @@ class nado extends \ccxt\async\nado {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/events
          *
-         * watches information on user $positions
-         * @param {string[]} [$symbols] unified $market $symbols
-         * @param {int} [$since] the earliest time in ms to fetch $positions for
+         * watches information on user positions
+         * @param {string[]} [$symbols] unified market symbols
+         * @param {int} [$since] the earliest time in ms to fetch positions for
          * @param {int} [$limit] the maximum number of position structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=position-structure position structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=position-structure position structures}
          */
         $this->check_required_credentials();
         Async\await($this->load_markets());
@@ -836,7 +815,7 @@ class nado extends \ccxt\async\nado {
             $symbolsLength = count($symbolsNormalized);
             if ($symbolsLength === 1) {
                 $market = $this->market($symbolsNormalized[0]);
-                $marketSymbol = $this->safe_string($market, 'symbol');
+                $marketSymbol = $market['symbol'];
                 if ($marketSymbol !== null) {
                     $messageHash .= ':' . $marketSymbol;
                 }
@@ -852,7 +831,7 @@ class nado extends \ccxt\async\nado {
         );
         $positions = Async\await($this->watch_private('position_change', $stream, $messageHash, $paramsSubaccount));
         if ($this->newUpdates) {
-            return $positions;
+            return $this->to_array($positions);
         }
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
@@ -863,12 +842,11 @@ class nado extends \ccxt\async\nado {
 
     private function do_un_watch_positions(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/authentication
          * @see https://docs.nado.xyz/developer-resources/api/subscriptions/streams
          *
          * unWatches information on user positions
-         * @param {string[]} [$symbols] unified $market $symbols
+         * @param {string[]} [$symbols] unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} the exchange response
          */
@@ -882,7 +860,7 @@ class nado extends \ccxt\async\nado {
             $symbolsLength = count($symbolsNormalized);
             if ($symbolsLength === 1) {
                 $market = $this->market($symbolsNormalized[0]);
-                $marketSymbol = $this->safe_string($market, 'symbol');
+                $marketSymbol = $market['symbol'];
                 if ($marketSymbol !== null) {
                     $messageHash .= ':' . $marketSymbol;
                 }
@@ -910,33 +888,35 @@ class nado extends \ccxt\async\nado {
          * @see https://docs.nado.xyz/developer-resources/api/gateway/websocket-v2
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/place-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string|int} [$params->expiration] order expiration timestamp in seconds, defaults to 4294967295
-         * @param {string|int} [$params->appendix] pre-encoded order appendix
-         * @param {boolean} [$params->reduceOnly] true if the order should only reduce position
-         * @param {boolean} [$params->postOnly] true to create a post-only order
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
-         * @param {boolean} [$params->spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias $params->spot_leverage
-         * @param {int} [$params->id] client-provided $request id used to correlate the out-of-order v2 $response, autogenerated when omitted
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=order-structure order structure~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string|int} [$params.expiration] order expiration timestamp in seconds, defaults to 4294967295
+         * @param {string|int} [$params.appendix] pre-encoded order appendix
+         * @param {boolean} [$params.reduceOnly] true if the order should only reduce position
+         * @param {boolean} [$params.postOnly] true to create a post-only order
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
+         * @param {boolean} [$params.spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias params.spot_leverage
+         * @param {int} [$params.id] client-provided request id used to correlate the out-of-order v2 response, autogenerated when omitted
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
         $this->check_required_credentials();
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $paramsExtended = $this->extend(array( 'id' => $this->request_id() ), $params);
+        $paramsExtended = $this->extend(array(
+            'id' => $this->request_id(),
+        ), $params);
         $requestIdString = $this->safe_string($paramsExtended, 'id');
         if ($requestIdString === null) {
             throw new ArgumentsRequired($this->id . ' ws execute requires params.id');
         }
         $request = Async\await($this->create_order_request($symbol, $type, $side, $amount, $price, $paramsExtended));
         $placeOrder = $this->safe_dict($request, 'place_order', array());
-        if (is_array($placeOrder) && array_key_exists('trigger' ?? '', $placeOrder)) {
+        if (is_array($placeOrder) && array_key_exists('trigger', $placeOrder)) {
             throw new NotSupported($this->id . ' createOrderWs() does not support trigger orders, use createOrder() instead');
         }
         $response = Async\await($this->watch_execute_request($requestIdString, $request));
@@ -951,7 +931,9 @@ class nado extends \ccxt\async\nado {
         //         "id": 100
         //     }
         //
-        return $this->parse_order($this->extend(array( 'place_order' => $placeOrder ), $response), $market);
+        return $this->parse_order($this->extend(array(
+            'place_order' => $placeOrder,
+        ), $response), $market);
     }
 
     public function edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
@@ -965,30 +947,32 @@ class nado extends \ccxt\async\nado {
          * @see https://docs.nado.xyz/developer-resources/api/gateway/websocket-v2
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-and-place
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to edit an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to edit an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string|int} [$params->expiration] order expiration timestamp in seconds, defaults to 4294967295
-         * @param {string|int} [$params->appendix] pre-encoded order appendix
-         * @param {boolean} [$params->reduceOnly] true if the order should only reduce position
-         * @param {boolean} [$params->postOnly] true to create a post-only order
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
-         * @param {boolean} [$params->spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias $params->spot_leverage
-         * @param {boolean} [$params->placeRequiresUnfilled] when true, aborts the new order if the canceled order had partial fills or the cancel failed, exchange-specific alias $params->place_requires_unfilled, defaults to true
-         * @param {int} [$params->id] client-provided $request $id used to correlate the out-of-order v2 $response, autogenerated when omitted
-         * @param {float} [$params->triggerPrice] not supported, editing trigger orders throws NotSupported, the same applies to $params->stopPrice, $params->stopLossPrice and $params->takeProfitPrice
-         * @return {array} an ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string|int} [$params.expiration] order expiration timestamp in seconds, defaults to 4294967295
+         * @param {string|int} [$params.appendix] pre-encoded order appendix
+         * @param {boolean} [$params.reduceOnly] true if the order should only reduce position
+         * @param {boolean} [$params.postOnly] true to create a post-only order
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', 'FOK', or 'PO'
+         * @param {boolean} [$params.spotLeverage] whether leverage should be used for spot, defaults to true, exchange-specific alias params.spot_leverage
+         * @param {boolean} [$params.placeRequiresUnfilled] when true, aborts the new order if the canceled order had partial fills or the cancel failed, exchange-specific alias params.place_requires_unfilled, defaults to true
+         * @param {int} [$params.id] client-provided request id used to correlate the out-of-order v2 response, autogenerated when omitted
+         * @param {float} [$params.triggerPrice] not supported, editing trigger orders throws NotSupported, the same applies to params.stopPrice, params.stopLossPrice and params.takeProfitPrice
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-structure order structure}
          */
         $this->check_required_credentials();
         Async\await($this->load_markets());
         $market = $this->market($symbol);
         // for cancel_and_place the request id is echoed from the nested place_order object
-        $paramsExtended = $this->extend(array( 'id' => $this->request_id() ), $params);
+        $paramsExtended = $this->extend(array(
+            'id' => $this->request_id(),
+        ), $params);
         $requestIdString = $this->safe_string($paramsExtended, 'id');
         if ($requestIdString === null) {
             throw new ArgumentsRequired($this->id . ' ws execute requires params.id');
@@ -1008,7 +992,9 @@ class nado extends \ccxt\async\nado {
         //
         $cancelAndPlace = $this->safe_dict($request, 'cancel_and_place', array());
         $placeOrder = $this->safe_dict($cancelAndPlace, 'place_order', array());
-        return $this->parse_order($this->extend(array( 'place_order' => $placeOrder ), $response), $market);
+        return $this->parse_order($this->extend(array(
+            'place_order' => $placeOrder,
+        ), $response), $market);
     }
 
     public function cancel_order_ws(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1020,17 +1006,17 @@ class nado extends \ccxt\async\nado {
          * cancels an open order over the v2 gateway WebSocket
          *
          * @see https://docs.nado.xyz/developer-resources/api/gateway/websocket-v2
-         * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-$orders
+         * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-orders
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string} [$params->requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias $params->required_unfilled_amount
-         * @param {int} [$params->id] client-provided request $id used to correlate the out-of-order v2 response, autogenerated when omitted
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string} [$params.requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
+         * @param {int} [$params.id] client-provided request id used to correlate the out-of-order v2 response, autogenerated when omitted
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
-        $orders = Async\await($this->cancel_orders_ws(array( $id ), $symbol, $params));
+        $orders = Async\await($this->cancel_orders_ws(array($id), $symbol, $params));
         return $this->safe_dict($orders, 0);
     }
 
@@ -1045,13 +1031,13 @@ class nado extends \ccxt\async\nado {
          * @see https://docs.nado.xyz/developer-resources/api/gateway/websocket-v2
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-orders
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {string} [$params->requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias $params->required_unfilled_amount
-         * @param {int} [$params->id] client-provided $request id used to correlate the out-of-order v2 $response, autogenerated when omitted
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {string} [$params.requiredUnfilledAmount] cancel only if the order's absolute remaining unfilled amount matches this amount, exchange-specific raw x18 alias params.required_unfilled_amount
+         * @param {int} [$params.id] client-provided request id used to correlate the out-of-order v2 response, autogenerated when omitted
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->check_required_credentials();
         if ($symbol === null) {
@@ -1063,12 +1049,14 @@ class nado extends \ccxt\async\nado {
         if ($trigger === true) {
             throw new NotSupported($this->id . ' cancelOrdersWs() does not support trigger orders, use cancelOrders() instead');
         }
-        $paramsExtended = $this->extend(array( 'id' => $this->request_id() ), $params);
+        $paramsExtended = $this->extend(array(
+            'id' => $this->request_id(),
+        ), $params);
         $requestIdString = $this->safe_string($paramsExtended, 'id');
         if ($requestIdString === null) {
             throw new ArgumentsRequired($this->id . ' ws execute requires params.id');
         }
-        $request = Async\await($this->cancelOrdersRequest($ids, $symbol, $paramsExtended));
+        $request = Async\await($this->cancel_orders_request($ids, $symbol, $paramsExtended));
         $response = Async\await($this->watch_execute_request($requestIdString, $request));
         //
         //     {
@@ -1085,7 +1073,9 @@ class nado extends \ccxt\async\nado {
         $cancelledOrders = $this->safe_list($data, 'cancelled_orders', array());
         $result = array();
         for ($i = 0; $i < count($cancelledOrders); $i++) {
-            $result[] = $this->parse_order($this->extend(array( 'status' => 'canceled' ), $cancelledOrders[$i]), $market);
+            $result[] = $this->parse_order($this->extend(array(
+                'status' => 'canceled',
+            ), $cancelledOrders[$i]), $market);
         }
         return $result;
     }
@@ -1101,11 +1091,11 @@ class nado extends \ccxt\async\nado {
          * @see https://docs.nado.xyz/developer-resources/api/gateway/websocket-v2
          * @see https://docs.nado.xyz/developer-resources/api/gateway/executes/cancel-product-orders
          *
-         * @param {string} [$symbol] unified $market $symbol, when null all orders for all products are canceled
+         * @param {string} [$symbol] unified market symbol, when undefined all orders for all products are canceled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccount] the 12-byte subaccount identifier, defaults to 'default'
-         * @param {int} [$params->id] client-provided $request id used to correlate the out-of-order v2 $response, autogenerated when omitted
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
+         * @param {int} [$params.id] client-provided request id used to correlate the out-of-order v2 response, autogenerated when omitted
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $this->check_required_credentials();
         Async\await($this->load_markets());
@@ -1117,18 +1107,22 @@ class nado extends \ccxt\async\nado {
         if ($trigger === true) {
             throw new NotSupported($this->id . ' cancelAllOrdersWs() does not support trigger orders, use cancelAllOrders() instead');
         }
-        $paramsExtended = $this->extend(array( 'id' => $this->request_id() ), $params);
+        $paramsExtended = $this->extend(array(
+            'id' => $this->request_id(),
+        ), $params);
         $requestIdString = $this->safe_string($paramsExtended, 'id');
         if ($requestIdString === null) {
             throw new ArgumentsRequired($this->id . ' ws execute requires params.id');
         }
-        $request = Async\await($this->cancelAllOrdersRequest($symbol, $paramsExtended));
+        $request = Async\await($this->cancel_all_orders_request($symbol, $paramsExtended));
         $response = Async\await($this->watch_execute_request($requestIdString, $request));
         $data = $this->safe_dict($response, 'data', array());
         $cancelledOrders = $this->safe_list($data, 'cancelled_orders', array());
         $result = array();
         for ($i = 0; $i < count($cancelledOrders); $i++) {
-            $result[] = $this->parse_order($this->extend(array( 'status' => 'canceled' ), $cancelledOrders[$i]), $market);
+            $result[] = $this->parse_order($this->extend(array(
+                'status' => 'canceled',
+            ), $cancelledOrders[$i]), $market);
         }
         return $result;
     }
@@ -1141,21 +1135,21 @@ class nado extends \ccxt\async\nado {
         // the v2 gateway dispatches requests concurrently, so responses arrive
         // in completion order, not send order — every execute carries a unique
         // request id and its response is correlated by the echoed id
-        $url = $this->safe_string($this->urls['api']['ws'], 'gateway');
+        $url = $this->urls['api']['ws']['gateway'];
         $messageHash = 'execute:' . $requestIdString;
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function watch_public(?string $streamType, ?array $market, string $messageHash, $params = array()) {
+    public function watch_public(?string $streamType, ?array $market, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_public(...))($streamType, $market, $messageHash, $params);
     }
 
     private function do_watch_public(?string $streamType, ?array $market, string $messageHash, $params = array()) {
-        $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
+        $url = $this->urls['api']['ws']['subscriptions'];
         $stream = array(
             'type' => $streamType,
         );
-        if ($market !== null) {
+        if ($this->safe_string($market, 'id') !== null) {
             $stream['product_id'] = $this->parse_to_int($this->safe_string($market, 'id'));
         }
         $request = array(
@@ -1169,24 +1163,24 @@ class nado extends \ccxt\async\nado {
             'symbol' => $this->safe_string($market, 'symbol'),
         );
         $client = $this->client($url);
-        $clientSubscription = $this->safe_value($client->subscriptions, $subscribeHash);
+        $clientSubscription = $this->safe_dict($client->subscriptions, $subscribeHash);
         if ($clientSubscription === null) {
             $client->subscriptions['subscription:' . $this->safe_string($request, 'id', '')] = array(
                 'subscribeHash' => $subscribeHash,
             );
-            $this->watch_multiple($url, array( $subscribeHash ), $request, array( $subscribeHash ), $subscription);
+            $this->watch_multiple($url, array($subscribeHash), $request, array($subscribeHash), $subscription);
         }
         return Async\await($this->watch($url, $messageHash));
     }
 
-    public function watch_private(?string $streamType, array $stream, string $messageHash, $params = array()) {
+    public function watch_private(?string $streamType, array $stream, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_private(...))($streamType, $stream, $messageHash, $params);
     }
 
     private function do_watch_private(?string $streamType, array $stream, string $messageHash, $params = array()) {
-        $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
+        $url = $this->urls['api']['ws']['subscriptions'];
         $client = $this->client($url);
-        $clientSubscription = $this->safe_value($client->subscriptions, $messageHash);
+        $clientSubscription = $this->safe_dict($client->subscriptions, $messageHash);
         if ($clientSubscription !== null) {
             return Async\await($this->watch($url, $messageHash));
         }
@@ -1203,16 +1197,16 @@ class nado extends \ccxt\async\nado {
         $client->subscriptions['subscription:' . $this->safe_string($request, 'id', '')] = array(
             'subscribeHash' => $subscribeHash,
         );
-        $this->watch_multiple($url, array( $subscribeHash ), $request, array( $messageHash ), $subscription);
+        $this->watch_multiple($url, array($subscribeHash), $request, array($messageHash), $subscription);
         return Async\await($this->watch($url, $messageHash));
     }
 
-    public function un_watch_private(array $stream, string $messageHash, $params = array()) {
+    public function un_watch_private(array $stream, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_private(...))($stream, $messageHash, $params);
     }
 
     private function do_un_watch_private(array $stream, string $messageHash, $params = array()) {
-        $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
+        $url = $this->urls['api']['ws']['subscriptions'];
         $id = $this->request_id();
         $unsubscribeHash = 'unsubscribe:' . $messageHash;
         $request = array(
@@ -1232,33 +1226,33 @@ class nado extends \ccxt\async\nado {
         return Async\await($this->watch($url, $unsubscribeHash, $request, $unsubscribeHash, $subscription));
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
-        $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
+        $url = $this->urls['api']['ws']['subscriptions'];
         $client = $this->client($url);
         $messageHash = 'authenticated';
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
-        if ($authenticated !== null) {
-            $future = $this->safe_value($client->futures, $messageHash);
-            if ($future !== null) {
+        $subscriptions = $client->subscriptions;
+        if (is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions)) {
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $future = $client->futures[$messageHash];
                 return Async\await($future);
             }
-            return $authenticated;
+            return $subscriptions[$messageHash];
         }
         list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($params, 'authenticate', 'recvWindow', 5000);
         list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($paramsRecvWindow, 'authenticate', 'subaccount', 'default');
         $id = $this->request_id();
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
-        $expiration = $this->sum($this->milliseconds(), $recvWindow);
+        $expiration = ($this->milliseconds() + $recvWindow);
         $tx = array(
             'sender' => $sender,
             'expiration' => $this->number_to_string($expiration),
         );
-        $contracts = Async\await($this->queryContracts());
+        $contracts = Async\await($this->query_contracts());
         $chainId = $this->safe_string($contracts, 'chain_id');
         $endpointAddress = $this->safe_string($contracts, 'endpoint_addr');
         if ($endpointAddress === null) {
@@ -1284,12 +1278,18 @@ class nado extends \ccxt\async\nado {
         );
         $messageTypes = array(
             'StreamAuthentication' => array(
-                array( 'name' => 'sender', 'type' => 'bytes32' ),
-                array( 'name' => 'expiration', 'type' => 'uint64' ),
+                array(
+                    'name' => 'sender',
+                    'type' => 'bytes32',
+                ),
+                array(
+                    'name' => 'expiration',
+                    'type' => 'uint64',
+                ),
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $tx);
-        return $this->signHash($this->hash($encoded, 'keccak', 'hex'), $this->privateKey);
+        return $this->sign_hash($this->hash($encoded, 'keccak', 'hex'), $this->privateKey);
     }
 
     public function create_public_subscription_request(string $method, ?string $streamType, ?array $market = null, ?int $id = null, $params = array()): array {
@@ -1297,7 +1297,7 @@ class nado extends \ccxt\async\nado {
             'type' => $streamType,
         );
         if ($market !== null) {
-            $stream['product_id'] = $this->parse_to_int($this->safe_string($market, 'id'));
+            $stream['product_id'] = $this->parse_to_int($market['id']);
         }
         return array(
             'method' => $method,
@@ -1306,23 +1306,23 @@ class nado extends \ccxt\async\nado {
         );
     }
 
-    public function watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null) {
-        return Async\async(self::do_watch_public_multiple(...))($streamType, $markets, $messageHashes, $params, $subscriptionParams);
+    public function watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_public_multiple(...))($streamType, $markets, $messageHashes, $subscriptionParams, $params);
     }
 
-    private function do_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null) {
-        $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
+    private function do_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()) {
+        $url = $this->urls['api']['ws']['subscriptions'];
         $client = $this->client($url);
         for ($i = 0; $i < count($messageHashes); $i++) {
             $messageHash = $this->safe_string($messageHashes, $i, '');
-            $clientSubscription = $this->safe_value($client->subscriptions, $messageHash);
+            $clientSubscription = $this->safe_bool($client->subscriptions, $messageHash);
             if ($clientSubscription === null) {
-                $market = $markets[$i];
+                $market = $this->safe_dict($markets, $i);
                 $id = $this->request_id();
-                $requestParams = ($subscriptionParams === null) ? $params : $subscriptionParams[$i];
+                $requestParams = ($subscriptionParams === null) ? $params : $this->safe_dict($subscriptionParams, $i, array());
                 $request = $this->create_public_subscription_request('subscribe', $streamType, $market, $id, $requestParams);
                 $subscribeHash = 'subscribe:' . $this->json($request['stream']);
-                $streamSubscription = $this->safe_value($client->subscriptions, $subscribeHash);
+                $streamSubscription = $this->safe_dict($client->subscriptions, $subscribeHash);
                 if ($streamSubscription === null) {
                     $subscription = array(
                         'streamType' => $streamType,
@@ -1331,19 +1331,19 @@ class nado extends \ccxt\async\nado {
                     $client->subscriptions['subscription:' . $this->safe_string($request, 'id', '')] = array(
                         'subscribeHash' => $subscribeHash,
                     );
-                    $this->watch_multiple($url, array( $subscribeHash ), $request, array( $subscribeHash ), $subscription);
+                    $this->watch_multiple($url, array($subscribeHash), $request, array($subscribeHash), $subscription);
                 }
             }
         }
         return Async\await($this->watch_multiple($url, $messageHashes, null, $messageHashes));
     }
 
-    public function un_watch_public(?string $streamType, array $market, string $messageHash, $params = array()) {
+    public function un_watch_public(?string $streamType, ?array $market, string $messageHash, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_public(...))($streamType, $market, $messageHash, $params);
     }
 
-    private function do_un_watch_public(?string $streamType, array $market, string $messageHash, $params = array()) {
-        $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
+    private function do_un_watch_public(?string $streamType, ?array $market, string $messageHash, $params = array()) {
+        $url = $this->urls['api']['ws']['subscriptions'];
         $id = $this->request_id();
         $request = $this->create_public_subscription_request('unsubscribe', $streamType, $market, $id, $params);
         $subscription = array(
@@ -1359,19 +1359,19 @@ class nado extends \ccxt\async\nado {
         return Async\await($this->watch($url, $unsubscribeHash, $request, $unsubscribeHash, $subscription));
     }
 
-    public function un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null): PromiseInterface {
-        return Async\async(self::do_un_watch_public_multiple(...))($streamType, $markets, $messageHashes, $params, $subscriptionParams);
+    public function un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_public_multiple(...))($streamType, $markets, $messageHashes, $subscriptionParams, $params);
     }
 
-    private function do_un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null) {
-        $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
+    private function do_un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()) {
+        $url = $this->urls['api']['ws']['subscriptions'];
         $client = $this->client($url);
         for ($i = 0; $i < count($messageHashes); $i++) {
             $messageHash = $this->safe_string($messageHashes, $i, '');
             $id = $this->request_id();
             $unsubscribeHash = 'unsubscribe:' . $messageHash;
-            $requestParams = ($subscriptionParams === null) ? $params : $subscriptionParams[$i];
-            $request = $this->create_public_subscription_request('unsubscribe', $streamType, $markets[$i], $id, $requestParams);
+            $requestParams = ($subscriptionParams === null) ? $params : $this->safe_dict($subscriptionParams, $i, array());
+            $request = $this->create_public_subscription_request('unsubscribe', $streamType, $this->safe_dict($markets, $i), $id, $requestParams);
             $subscription = array(
                 'id' => $id,
                 'messageHash' => $messageHash,
@@ -1380,7 +1380,7 @@ class nado extends \ccxt\async\nado {
                 'messageHash' => $messageHash,
                 'unsubscribeHash' => $unsubscribeHash,
             );
-            Async\await($this->watch_multiple($url, array( $unsubscribeHash ), $request, array( $unsubscribeHash ), $subscription));
+            Async\await($this->watch_multiple($url, array($unsubscribeHash), $request, array($unsubscribeHash), $subscription));
         }
         return true;
     }
@@ -1394,7 +1394,7 @@ class nado extends \ccxt\async\nado {
         // local is the regex transpiler's ARRAY hint and would emit php count()
         // on a string, breaking every ws parser with a TypeError
         if (strlen($value) > 13) {
-            return $this->parse_to_int(mb_substr($value, 0, strlen($value) - 6 - 0));
+            return $this->parse_to_int(mb_substr($value, 0, strlen($value) - 6));
         }
         return $this->safe_integer($message, $key);
     }
@@ -1429,8 +1429,8 @@ class nado extends \ccxt\async\nado {
             'type' => null,
             'side' => $side,
             'takerOrMaker' => 'taker',
-            'price' => $this->parseX18($this->safe_string($trade, 'price')),
-            'amount' => $this->parseX18($this->safe_string($trade, 'taker_qty')),
+            'price' => $this->parse_x18($this->safe_string($trade, 'price')),
+            'amount' => $this->parse_x18($this->safe_string($trade, 'taker_qty')),
             'cost' => null,
             'fee' => null,
         ), $marketResolved);
@@ -1469,7 +1469,7 @@ class nado extends \ccxt\async\nado {
         if ($isTaker !== null) {
             $takerOrMaker = $isTaker ? 'taker' : 'maker';
         }
-        $feeCost = $this->parseX18($this->safe_string($trade, 'fee'));
+        $feeCost = $this->parse_x18($this->safe_string($trade, 'fee'));
         $fee = null;
         if ($feeCost !== null) {
             $fee = array(
@@ -1489,30 +1489,29 @@ class nado extends \ccxt\async\nado {
             'type' => null,
             'side' => $side,
             'takerOrMaker' => $takerOrMaker,
-            'price' => $this->parseX18($this->safe_string($trade, 'price')),
-            'amount' => $this->parseX18($this->safe_string($trade, 'filled_qty')),
+            'price' => $this->parse_x18($this->safe_string($trade, 'price')),
+            'amount' => $this->parse_x18($this->safe_string($trade, 'filled_qty')),
             'cost' => null,
             'fee' => $fee,
         ), $marketResolved);
     }
 
-    public function handle_trade(Client $client, array $message) {
+    public function handle_trade(Client $client, array $message): void {
         $marketId = $this->safe_string($message, 'product_id');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trade:' . $symbol;
-        $trades = $this->safe_value($this->trades, $symbol);
-        if ($trades === null) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $trades = new ArrayCache($limit);
-            $this->trades[$symbol] = $trades;
+            $this->trades[$symbol] = new ArrayCache($limit);
         }
+        $trades = $this->trades[$symbol];
         $trade = $this->parse_ws_trade($message, $market);
         $trades->append($trade);
         $client->resolve($trades, $messageHash);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         $trade = $this->parse_ws_my_trade($message);
         if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -1524,7 +1523,7 @@ class nado extends \ccxt\async\nado {
         $client->resolve($trades, 'myTrades:' . $this->safe_string($trade, 'symbol', ''));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "type": "latest_candlestick",
@@ -1541,24 +1540,22 @@ class nado extends \ccxt\async\nado {
         $marketId = $this->safe_string($message, 'product_id');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $granularity = $this->safe_integer($message, 'granularity');
+        $granularity = $this->safe_string($message, 'granularity');
         $timeframe = $this->find_timeframe($granularity);
         if ($timeframe === null) {
             return;
         }
-        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            $this->ohlcvs[$symbol] = array();
-        }
-        $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
-        if ($stored === null) {
+        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+        if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-            $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol][$timeframe] = $stored;
+            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+            $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
         }
+        $stored = $this->ohlcvs[$symbol][$timeframe];
         $parsed = $this->parse_ohlcv($message, $market);
         $stored->append($parsed);
         $messageHash = 'ohlcv:' . $timeframe . ':' . $symbol;
-        $client->resolve(array( $symbol, $timeframe, $stored ), $messageHash);
+        $client->resolve(array($symbol, $timeframe, $stored), $messageHash);
     }
 
     public function parse_ws_order(array $order, ?array $market = null): array {
@@ -1582,10 +1579,10 @@ class nado extends \ccxt\async\nado {
         $amountString = $this->safe_string($order, 'amount');
         $remaining = null;
         if ($amountString !== null) {
-            $remaining = $this->parseX18($amountString);
+            $remaining = $this->parse_x18($amountString);
         }
-        $filled = $this->parseX18($this->safe_string($order, 'filled_qty'));
-        $average = $this->parseX18($this->safe_string($order, 'filled_price'));
+        $filled = $this->parse_x18($this->safe_string($order, 'filled_qty'));
+        $average = $this->parse_x18($this->safe_string($order, 'filled_price'));
         $reason = $this->safe_string($order, 'reason');
         $status = null;
         if ($reason === 'placed') {
@@ -1598,13 +1595,14 @@ class nado extends \ccxt\async\nado {
         } elseif ($reason === 'cancelled') {
             $status = 'canceled';
         }
+        $lastTradeTimestamp = ($filled === null) ? null : $timestamp;
         return $this->safe_order(array(
             'info' => $order,
             'id' => $id,
             'clientOrderId' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'lastTradeTimestamp' => ($filled === null) ? null : $timestamp,
+            'lastTradeTimestamp' => $lastTradeTimestamp,
             'lastUpdateTimestamp' => $timestamp,
             'symbol' => $marketResolved['symbol'],
             'type' => null,
@@ -1625,7 +1623,7 @@ class nado extends \ccxt\async\nado {
         ), $marketResolved);
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         $order = $this->parse_ws_order($message);
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
@@ -1665,7 +1663,7 @@ class nado extends \ccxt\async\nado {
                 $side = 'short';
             }
             $absoluteAmount = Precise::string_abs($amountString);
-            $contracts = $this->parseX18($absoluteAmount);
+            $contracts = $this->parse_x18($absoluteAmount);
             if (($vQuoteAmount !== null) && !Precise::string_equals($absoluteAmount, '0')) {
                 $entryPrice = $this->parse_number(Precise::string_div(Precise::string_abs($vQuoteAmount), $absoluteAmount));
             }
@@ -1698,10 +1696,10 @@ class nado extends \ccxt\async\nado {
         ));
     }
 
-    public function handle_position(Client $client, array $message) {
+    public function handle_position(Client $client, array $message): void {
         $marketId = $this->safe_string($message, 'product_id');
         $market = $this->safe_market($marketId);
-        if (!$this->safe_bool($market, 'contract', false)) {
+        if (!$market['contract']) {
             return;
         }
         $position = $this->parse_ws_position($message, $market);
@@ -1743,17 +1741,17 @@ class nado extends \ccxt\async\nado {
             'symbol' => $marketResolved['symbol'],
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'ask' => $this->parseX18($this->safe_string($bidask, 'ask_price')),
-            'askVolume' => $this->parseX18($this->safe_string($bidask, 'ask_qty')),
-            'bid' => $this->parseX18($this->safe_string($bidask, 'bid_price')),
-            'bidVolume' => $this->parseX18($this->safe_string($bidask, 'bid_qty')),
+            'ask' => $this->parse_x18($this->safe_string($bidask, 'ask_price')),
+            'askVolume' => $this->parse_x18($this->safe_string($bidask, 'ask_qty')),
+            'bid' => $this->parse_x18($this->safe_string($bidask, 'bid_price')),
+            'bidVolume' => $this->parse_x18($this->safe_string($bidask, 'bid_qty')),
             'info' => $bidask,
         ), $marketResolved);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         $ticker = $this->parse_ws_bid_ask($message);
-        $symbol = $this->safe_string($ticker, 'symbol');
+        $symbol = $ticker['symbol'];
         if ($symbol === null) {
             return;
         }
@@ -1779,7 +1777,7 @@ class nado extends \ccxt\async\nado {
         //
         $timestamp = $this->safe_integer($message, 'time');
         $bbos = $this->safe_dict($message, 'bbos', array());
-        $marketIds = is_array($bbos) ? array_keys($bbos) : array();
+        $marketIds = (is_array($bbos) ? array_keys($bbos) : array());
         $result = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
@@ -1793,20 +1791,20 @@ class nado extends \ccxt\async\nado {
                     'symbol' => $market['symbol'],
                     'timestamp' => $timestamp,
                     'datetime' => $this->iso8601($timestamp),
-                    'ask' => $this->parseX18($ask),
-                    'bid' => $this->parseX18($bid),
+                    'ask' => $this->parse_x18($ask),
+                    'bid' => $this->parse_x18($bid),
                     'info' => $bbo,
                 ), $market);
-                $symbol = $market['symbol'];
+                $symbol = $this->safe_string($market, 'symbol', '');
                 $result[$symbol] = $ticker;
             }
         }
         return $result;
     }
 
-    public function handle_all_bids_asks(Client $client, array $message) {
+    public function handle_all_bids_asks(Client $client, array $message): void {
         $tickers = $this->parse_ws_all_bids_asks($message);
-        $symbols = is_array($tickers) ? array_keys($tickers) : array();
+        $symbols = (is_array($tickers) ? array_keys($tickers) : array());
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
             $ticker = $tickers[$symbol];
@@ -1819,15 +1817,15 @@ class nado extends \ccxt\async\nado {
         $client->resolve($tickers, 'ticker');
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         $bidAsk = array(
-            $this->parseX18($this->safe_string($delta, 0)),
-            $this->parseX18($this->safe_string($delta, 1)),
+            $this->parse_x18($this->safe_string($delta, 0)),
+            $this->parse_x18($this->safe_string($delta, 1)),
         );
         $bookside->storeArray($bidAsk);
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "type": "book_depth",
@@ -1850,7 +1848,8 @@ class nado extends \ccxt\async\nado {
         $maxTimestamp = $this->safe_string($orderbook, 'maxTimestamp');
         $lastMaxTimestamp = $this->safe_string($message, 'last_max_timestamp');
         if (($maxTimestamp !== null) && ($lastMaxTimestamp !== null) && ($maxTimestamp !== $lastMaxTimestamp)) {
-            $subscriptions = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+            $subscriptionsByHash = $client->subscriptions;
+            $subscriptions = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
             for ($i = 0; $i < count($subscriptions); $i++) {
                 $subscriptionHash = $subscriptions[$i];
                 $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
@@ -1860,7 +1859,7 @@ class nado extends \ccxt\async\nado {
                     unset($client->subscriptions[$subscriptionHash]);
                 }
             }
-            $subscriptionMsg = $this->safe_value($client->subscriptions, $messageHash);
+            $subscriptionMsg = $this->safe_bool($client->subscriptions, $messageHash);
             if ($subscriptionMsg !== null) {
                 unset($client->subscriptions[$messageHash]);
             }
@@ -1881,7 +1880,7 @@ class nado extends \ccxt\async\nado {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_execute_response(Client $client, array $message) {
+    public function handle_execute_response(Client $client, array $message): void {
         //
         //     {
         //         "status": "success",
@@ -1898,14 +1897,14 @@ class nado extends \ccxt\async\nado {
             return;
         }
         $messageHash = 'execute:' . $id;
-        $subscription = $this->safe_value($client->subscriptions, $messageHash);
+        $subscription = $this->safe_bool($client->subscriptions, $messageHash);
         if ($subscription !== null) {
             unset($client->subscriptions[$messageHash]);
         }
         $client->resolve($message, $messageHash);
     }
 
-    public function handle_subscription(Client $client, array $message) {
+    public function handle_subscription(Client $client, array $message): void {
         $id = $this->safe_string($message, 'id');
         if ($id === null) {
             return;
@@ -1918,7 +1917,7 @@ class nado extends \ccxt\async\nado {
         }
     }
 
-    public function handle_authentication(Client $client, array $message) {
+    public function handle_authentication(Client $client, array $message): void {
         $id = $this->safe_string($message, 'id');
         if ($id === null) {
             return;
@@ -1931,7 +1930,7 @@ class nado extends \ccxt\async\nado {
         }
     }
 
-    public function handle_unsubscription(Client $client, array $message) {
+    public function handle_unsubscription(Client $client, array $message): void {
         $id = $this->safe_string($message, 'id', '');
         $unsubscription = $this->safe_dict($client->subscriptions, 'unsubscription:' . $id);
         if ($unsubscription !== null) {
@@ -1945,15 +1944,15 @@ class nado extends \ccxt\async\nado {
             $client->resolve(true, $unsubscribeHash);
             return;
         }
-        $subscriptions = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+        $subscriptionsByHash = $client->subscriptions;
+        $subscriptions = (is_array($subscriptionsByHash) ? array_keys($subscriptionsByHash) : array());
         for ($i = 0; $i < count($subscriptions); $i++) {
             $unsubscribeHash = $subscriptions[$i];
-            $subscription = $this->safe_dict($client->subscriptions, $unsubscribeHash);
-            $subscriptionId = $this->safe_string($subscription, 'id');
+            $subscriptionId = $this->safe_string($this->safe_dict($client->subscriptions, $unsubscribeHash), 'id');
             if ($subscriptionId !== $id) {
                 continue;
             }
-            $messageHash = $this->safe_string($subscription, 'messageHash');
+            $messageHash = $this->safe_string($this->safe_dict($client->subscriptions, $unsubscribeHash), 'messageHash');
             if ($messageHash !== null) {
                 $this->clean_unsubscription($client, $messageHash, $unsubscribeHash);
                 $this->handle_unsubscription_cache($messageHash);
@@ -1963,7 +1962,7 @@ class nado extends \ccxt\async\nado {
         }
     }
 
-    public function handle_unsubscription_cache(string $messageHash) {
+    public function handle_unsubscription_cache(string $messageHash): void {
         if (mb_strpos($messageHash, 'trade:') === 0) {
             $symbol = str_replace('trade:', '', $messageHash);
             if (is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades)) {
@@ -1978,8 +1977,12 @@ class nado extends \ccxt\async\nado {
             $parts = explode(':', $messageHash);
             $timeframe = $this->safe_string($parts, 1);
             $symbol = $this->safe_string($parts, 2);
-            if (($symbol !== null) && ($timeframe !== null) && (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs)) && (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
-                unset($this->ohlcvs[$symbol][$timeframe]);
+            if (($symbol !== null) && ($timeframe !== null)) {
+                if (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs)) {
+                    if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
+                        unset($this->ohlcvs[$symbol][$timeframe]);
+                    }
+                }
             }
         } elseif (mb_strpos($messageHash, 'ticker:') === 0) {
             $symbol = str_replace('ticker:', '', $messageHash);
@@ -1987,7 +1990,8 @@ class nado extends \ccxt\async\nado {
                 unset($this->tickers[$symbol]);
             }
         } elseif ($messageHash === 'ticker') {
-            $symbols = is_array($this->tickers) ? array_keys($this->tickers) : array();
+            $tickers = $this->extend(array(), $this->tickers);
+            $symbols = (is_array($tickers) ? array_keys($tickers) : array());
             for ($i = 0; $i < count($symbols); $i++) {
                 $tickerSymbol = $symbols[$i];
                 unset($this->tickers[$tickerSymbol]);
@@ -1998,7 +2002,8 @@ class nado extends \ccxt\async\nado {
                 unset($this->bidsasks[$symbol]);
             }
         } elseif ($messageHash === 'bidask') {
-            $symbols = is_array($this->bidsasks) ? array_keys($this->bidsasks) : array();
+            $bidsAsks = $this->extend(array(), $this->bidsasks);
+            $symbols = (is_array($bidsAsks) ? array_keys($bidsAsks) : array());
             for ($i = 0; $i < count($symbols); $i++) {
                 $bidaskSymbol = $symbols[$i];
                 unset($this->bidsasks[$bidaskSymbol]);
@@ -2012,8 +2017,8 @@ class nado extends \ccxt\async\nado {
         }
     }
 
-    public function ping(Client $client) {
-        $gatewayUrl = $this->safe_string($this->urls['api']['ws'], 'gateway');
+    public function ping(Client $client): ?array {
+        $gatewayUrl = $this->urls['api']['ws']['gateway'];
         if ($client->url === $gatewayUrl) {
             // the v2 gateway is kept alive with protocol-level ping frames,
             // returning undefined makes the client send one instead of a message
@@ -2042,8 +2047,8 @@ class nado extends \ccxt\async\nado {
         return $message;
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
-        $error = $this->safe_value($message, 'error');
+    public function handle_error_message(Client $client, array $message): bool {
+        $error = $this->safe_string($message, 'error');
         $status = $this->safe_string($message, 'status');
         if (($error === null) && ($status !== 'failure')) {
             return false;
@@ -2052,7 +2057,7 @@ class nado extends \ccxt\async\nado {
         $id = $this->safe_string($message, 'id', '');
         if ($id !== null) {
             $executeHash = 'execute:' . $id;
-            $executeSubscription = $this->safe_value($client->subscriptions, $executeHash);
+            $executeSubscription = $this->safe_bool($client->subscriptions, $executeHash);
             if ($executeSubscription !== null) {
                 unset($client->subscriptions[$executeHash]);
                 $client->reject($feedback, $executeHash);
@@ -2070,12 +2075,12 @@ class nado extends \ccxt\async\nado {
         return true;
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
         $id = $this->safe_string($message, 'id');
-        $hasResult = (is_array($message) && array_key_exists('result' ?? '', $message));
+        $hasResult = (is_array($message) && array_key_exists('result', $message));
         $result = $this->safe_dict($message, 'result');
         $method = $this->safe_string($result, 'method');
         if ($method === 'pong') {
@@ -2119,8 +2124,8 @@ class nado extends \ccxt\async\nado {
             'order_update' => array($this, 'handle_order'),
             'position_change' => array($this, 'handle_position'),
         );
-        $handler = $this->safe_value($methods, $type);
-        if ($handler !== null) {
+        if (($type !== null) && (is_array($methods) && array_key_exists($type ?? '', $methods))) {
+            $handler = $methods[$type];
             $handler($client, $message);
         }
     }

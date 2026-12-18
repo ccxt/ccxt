@@ -6,35 +6,34 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.aster import ImplicitAPI
 import asyncio
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, MarginMode, MarginModes, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountNotEnabled
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, MarginMode, MarginModes, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import OperationRejected
-from ccxt.base.errors import NoChange
-from ccxt.base.errors import MarketClosed
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import NetworkError
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import DuplicateOrderId
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import BadResponse
+from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import OrderNotFillable
+from ccxt.base.errors import ExchangeClosedByUser
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import MarketClosed
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import OrderImmediatelyFillable
-from ccxt.base.errors import OrderNotFillable
-from ccxt.base.errors import DuplicateOrderId
-from ccxt.base.errors import NotSupported
-from ccxt.base.errors import ExchangeClosedByUser
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import AccountNotEnabled
+from ccxt.base.errors import NoChange
 from ccxt.base.errors import OperationFailed
-from ccxt.base.errors import NetworkError
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import InvalidNonce
-from ccxt.base.errors import RequestTimeout
-from ccxt.base.errors import BadResponse
 from ccxt.base.errors import NullResponse
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import ExchangeError
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -216,225 +215,599 @@ class aster(Exchange, ImplicitAPI):
             'api': {
                 'fapiPublic': {
                     'get': {
-                        'v1/ping': {'cost': 1},
-                        'v3/ping': {'cost': 1},
-                        'v1/time': {'cost': 1},
-                        'v3/time': {'cost': 1},
-                        'v1/exchangeInfo': {'cost': 1},
-                        'v3/exchangeInfo': {'cost': 1},
-                        'v1/depth': {'cost': 1},
-                        'v3/depth': {'cost': 2},  # dynamic: 5, 10, 20, 50->2, 100->5, 500->10, 1000->20
-                        'v1/trades': {'cost': 1},
-                        'v3/trades': {'cost': 1},
-                        'v1/historicalTrades': {'cost': 1},
-                        'v3/historicalTrades': {'cost': 20},
-                        'v1/aggTrades': {'cost': 1},
-                        'v3/aggTrades': {'cost': 20},
-                        'v1/klines': {'cost': 1},
-                        'v3/klines': {'cost': 1},  # dynamic [1,100) ->1,  [100, 500)->2, [500, 1000]->5, [1000 -> 10
-                        'v1/indexPriceKlines': {'cost': 1},
-                        'v3/indexPriceKlines': {'cost': 1},  # same as klines
-                        'v1/markPriceKlines': {'cost': 1},
-                        'v3/markPriceKlines': {'cost': 1},  # same as klines
-                        'v1/premiumIndex': {'cost': 1},
-                        'v3/premiumIndex': {'cost': 1},
-                        'v1/fundingRate': {'cost': 1},
-                        'v3/fundingRate': {'cost': 1},
-                        'v1/fundingInfo': {'cost': 1},
-                        'v3/fundingInfo': {'cost': 1},
-                        'v1/ticker/24hr': {'cost': 1},
-                        'v3/ticker/24hr': {'cost': 1},  # 1 single-symbol, otherwise 40
-                        'v1/ticker/price': {'cost': 1},
-                        'v3/ticker/price': {'cost': 1},  # 1 single-symbol, otherwise 2
-                        'v1/ticker/bookTicker': {'cost': 1},
-                        'v3/ticker/bookTicker': {'cost': 1},  # 1 single-symbol, otherwise 2
+                        'v1/ping': {
+                            'cost': 1,
+                        },
+                        'v3/ping': {
+                            'cost': 1,
+                        },
+                        'v1/time': {
+                            'cost': 1,
+                        },
+                        'v3/time': {
+                            'cost': 1,
+                        },
+                        'v1/exchangeInfo': {
+                            'cost': 1,
+                        },
+                        'v3/exchangeInfo': {
+                            'cost': 1,
+                        },
+                        'v1/depth': {
+                            'cost': 1,
+                        },
+                        'v3/depth': {
+                            'cost': 2,
+                        },
+                        'v1/trades': {
+                            'cost': 1,
+                        },
+                        'v3/trades': {
+                            'cost': 1,
+                        },
+                        'v1/historicalTrades': {
+                            'cost': 1,
+                        },
+                        'v3/historicalTrades': {
+                            'cost': 20,
+                        },
+                        'v1/aggTrades': {
+                            'cost': 1,
+                        },
+                        'v3/aggTrades': {
+                            'cost': 20,
+                        },
+                        'v1/klines': {
+                            'cost': 1,
+                        },
+                        'v3/klines': {
+                            'cost': 1,
+                        },
+                        'v1/indexPriceKlines': {
+                            'cost': 1,
+                        },
+                        'v3/indexPriceKlines': {
+                            'cost': 1,
+                        },
+                        'v1/markPriceKlines': {
+                            'cost': 1,
+                        },
+                        'v3/markPriceKlines': {
+                            'cost': 1,
+                        },
+                        'v1/premiumIndex': {
+                            'cost': 1,
+                        },
+                        'v3/premiumIndex': {
+                            'cost': 1,
+                        },
+                        'v1/fundingRate': {
+                            'cost': 1,
+                        },
+                        'v3/fundingRate': {
+                            'cost': 1,
+                        },
+                        'v1/fundingInfo': {
+                            'cost': 1,
+                        },
+                        'v3/fundingInfo': {
+                            'cost': 1,
+                        },
+                        'v1/ticker/24hr': {
+                            'cost': 1,
+                        },
+                        'v3/ticker/24hr': {
+                            'cost': 1,
+                        },
+                        'v1/ticker/price': {
+                            'cost': 1,
+                        },
+                        'v3/ticker/price': {
+                            'cost': 1,
+                        },
+                        'v1/ticker/bookTicker': {
+                            'cost': 1,
+                        },
+                        'v3/ticker/bookTicker': {
+                            'cost': 1,
+                        },
                         # different endpoints
-                        'v1/adlQuantile': {'cost': 1},
-                        'v1/forceOrders': {'cost': 1},
-                        'v3/indexreferences': {'cost': 1},
+                        'v1/adlQuantile': {
+                            'cost': 1,
+                        },
+                        'v1/forceOrders': {
+                            'cost': 1,
+                        },
+                        'v3/indexreferences': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'fapiPrivate': {
                     'get': {
-                        'v1/positionSide/dual': {'cost': 1},
-                        'v3/positionSide/dual': {'cost': 30},
-                        'v1/multiAssetsMargin': {'cost': 1},
-                        'v3/multiAssetsMargin': {'cost': 1},
-                        'v1/order': {'cost': 1},
-                        'v3/order': {'cost': 1},
-                        'v1/openOrder': {'cost': 1},
-                        'v3/openOrder': {'cost': 1},
-                        'v1/openOrders': {'cost': 1},
-                        'v3/openOrders': {'cost': 1},
-                        'v1/allOrders': {'cost': 1},
-                        'v3/allOrders': {'cost': 1},
-                        'v2/balance': {'cost': 1},
-                        'v3/balance': {'cost': 1},
-                        'v3/account': {'cost': 1},
-                        'v1/positionMargin/history': {'cost': 1},
-                        'v3/positionMargin/history': {'cost': 1},
-                        'v2/positionRisk': {'cost': 1},
-                        'v3/positionRisk': {'cost': 1},
-                        'v1/userTrades': {'cost': 1},
-                        'v3/userTrades': {'cost': 5},
-                        'v1/income': {'cost': 1},
-                        'v3/income': {'cost': 1},
-                        'v1/leverageBracket': {'cost': 1},
-                        'v3/leverageBracket': {'cost': 1},
-                        'v1/commissionRate': {'cost': 1},
-                        'v3/commissionRate': {'cost': 1},
+                        'v1/positionSide/dual': {
+                            'cost': 1,
+                        },
+                        'v3/positionSide/dual': {
+                            'cost': 30,
+                        },
+                        'v1/multiAssetsMargin': {
+                            'cost': 1,
+                        },
+                        'v3/multiAssetsMargin': {
+                            'cost': 1,
+                        },
+                        'v1/order': {
+                            'cost': 1,
+                        },
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v1/openOrder': {
+                            'cost': 1,
+                        },
+                        'v3/openOrder': {
+                            'cost': 1,
+                        },
+                        'v1/openOrders': {
+                            'cost': 1,
+                        },
+                        'v3/openOrders': {
+                            'cost': 1,
+                        },
+                        'v1/allOrders': {
+                            'cost': 1,
+                        },
+                        'v3/allOrders': {
+                            'cost': 1,
+                        },
+                        'v2/balance': {
+                            'cost': 1,
+                        },
+                        'v3/balance': {
+                            'cost': 1,
+                        },
+                        'v3/account': {
+                            'cost': 1,
+                        },
+                        'v1/positionMargin/history': {
+                            'cost': 1,
+                        },
+                        'v3/positionMargin/history': {
+                            'cost': 1,
+                        },
+                        'v2/positionRisk': {
+                            'cost': 1,
+                        },
+                        'v3/positionRisk': {
+                            'cost': 1,
+                        },
+                        'v1/userTrades': {
+                            'cost': 1,
+                        },
+                        'v3/userTrades': {
+                            'cost': 5,
+                        },
+                        'v1/income': {
+                            'cost': 1,
+                        },
+                        'v3/income': {
+                            'cost': 1,
+                        },
+                        'v1/leverageBracket': {
+                            'cost': 1,
+                        },
+                        'v3/leverageBracket': {
+                            'cost': 1,
+                        },
+                        'v1/commissionRate': {
+                            'cost': 1,
+                        },
+                        'v3/commissionRate': {
+                            'cost': 1,
+                        },
                         # others
-                        'v3/adlQuantile': {'cost': 1},
-                        'v3/forceOrders': {'cost': 1},
-                        'v3/mmp': {'cost': 1},
-                        'v3/accountWithJoinMargin': {'cost': 1},
-                        'v4/account': {'cost': 1},
+                        'v3/adlQuantile': {
+                            'cost': 1,
+                        },
+                        'v3/forceOrders': {
+                            'cost': 1,
+                        },
+                        'v3/mmp': {
+                            'cost': 1,
+                        },
+                        'v3/accountWithJoinMargin': {
+                            'cost': 1,
+                        },
+                        'v4/account': {
+                            'cost': 1,
+                        },
                         # builder
-                        'v3/agent': {'cost': 1},
-                        'v3/builder': {'cost': 1},
-                        'v3/builder/userTrades': {'cost': 5},
-                        'v3/builder/approvedUserList': {'cost': 5},
-                        'v3/stpMode': {'cost': 30},
-                        'v3/asset/migrateUser/history': {'cost': 50},
+                        'v3/agent': {
+                            'cost': 1,
+                        },
+                        'v3/builder': {
+                            'cost': 1,
+                        },
+                        'v3/builder/userTrades': {
+                            'cost': 5,
+                        },
+                        'v3/builder/approvedUserList': {
+                            'cost': 5,
+                        },
+                        'v3/stpMode': {
+                            'cost': 30,
+                        },
+                        'v3/asset/migrateUser/history': {
+                            'cost': 50,
+                        },
                         # strategy
-                        'v3/strategyOpenOrder': {'cost': 5},
-                        'v3/strategyHistoryOrder': {'cost': 5},
+                        'v3/strategyOpenOrder': {
+                            'cost': 5,
+                        },
+                        'v3/strategyHistoryOrder': {
+                            'cost': 5,
+                        },
                     },
                     'post': {
-                        'v1/positionSide/dual': {'cost': 1},
-                        'v3/positionSide/dual': {'cost': 1},
-                        'v1/multiAssetsMargin': {'cost': 1},
-                        'v3/multiAssetsMargin': {'cost': 1},
-                        'v1/order': {'cost': 1},
-                        'v3/order': {'cost': 1},
-                        'v1/order/test': {'cost': 1},
-                        'v3/order/test': {'cost': 1},
-                        'v1/batchOrders': {'cost': 1},
-                        'v3/batchOrders': {'cost': 1},
-                        'v1/asset/wallet/transfer': {'cost': 1},
-                        'v3/asset/wallet/transfer': {'cost': 1},
-                        'v1/countdownCancelAll': {'cost': 1},
-                        'v3/countdownCancelAll': {'cost': 1},
-                        'v1/leverage': {'cost': 1},
-                        'v3/leverage': {'cost': 1},
-                        'v1/marginType': {'cost': 1},
-                        'v3/marginType': {'cost': 1},
-                        'v1/positionMargin': {'cost': 1},
-                        'v3/positionMargin': {'cost': 1},
-                        'v1/listenKey': {'cost': 1},
-                        'v3/listenKey': {'cost': 1},
+                        'v1/positionSide/dual': {
+                            'cost': 1,
+                        },
+                        'v3/positionSide/dual': {
+                            'cost': 1,
+                        },
+                        'v1/multiAssetsMargin': {
+                            'cost': 1,
+                        },
+                        'v3/multiAssetsMargin': {
+                            'cost': 1,
+                        },
+                        'v1/order': {
+                            'cost': 1,
+                        },
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v1/order/test': {
+                            'cost': 1,
+                        },
+                        'v3/order/test': {
+                            'cost': 1,
+                        },
+                        'v1/batchOrders': {
+                            'cost': 1,
+                        },
+                        'v3/batchOrders': {
+                            'cost': 1,
+                        },
+                        'v1/asset/wallet/transfer': {
+                            'cost': 1,
+                        },
+                        'v3/asset/wallet/transfer': {
+                            'cost': 1,
+                        },
+                        'v1/countdownCancelAll': {
+                            'cost': 1,
+                        },
+                        'v3/countdownCancelAll': {
+                            'cost': 1,
+                        },
+                        'v1/leverage': {
+                            'cost': 1,
+                        },
+                        'v3/leverage': {
+                            'cost': 1,
+                        },
+                        'v1/marginType': {
+                            'cost': 1,
+                        },
+                        'v3/marginType': {
+                            'cost': 1,
+                        },
+                        'v1/positionMargin': {
+                            'cost': 1,
+                        },
+                        'v3/positionMargin': {
+                            'cost': 1,
+                        },
+                        'v1/listenKey': {
+                            'cost': 1,
+                        },
+                        'v3/listenKey': {
+                            'cost': 1,
+                        },
                         # others
-                        'v3/mmp': {'cost': 1},
-                        'v3/mmpReset': {'cost': 1},
-                        'v3/noop': {'cost': 1},
+                        'v3/mmp': {
+                            'cost': 1,
+                        },
+                        'v3/mmpReset': {
+                            'cost': 1,
+                        },
+                        'v3/noop': {
+                            'cost': 1,
+                        },
                         # builder
-                        'v3/approveAgent': {'cost': 1},
-                        'v3/updateAgent': {'cost': 1},
-                        'v3/approveBuilder': {'cost': 1},
-                        'v3/updateBuilder': {'cost': 1},
-                        'v3/registerAndApproveAgent': {'cost': 50},
-                        'v3/asset/migrateUser': {'cost': 50},
-                        'v3/chase': {'cost': 1},
-                        'v3/stpMode': {'cost': 1},
+                        'v3/approveAgent': {
+                            'cost': 1,
+                        },
+                        'v3/updateAgent': {
+                            'cost': 1,
+                        },
+                        'v3/approveBuilder': {
+                            'cost': 1,
+                        },
+                        'v3/updateBuilder': {
+                            'cost': 1,
+                        },
+                        'v3/registerAndApproveAgent': {
+                            'cost': 50,
+                        },
+                        'v3/asset/migrateUser': {
+                            'cost': 50,
+                        },
+                        'v3/chase': {
+                            'cost': 1,
+                        },
+                        'v3/stpMode': {
+                            'cost': 1,
+                        },
                         # strategy
-                        'v3/placeStrategyOrder': {'cost': 50},
-                        'v3/updateStrategyOrder': {'cost': 50},
+                        'v3/placeStrategyOrder': {
+                            'cost': 50,
+                        },
+                        'v3/updateStrategyOrder': {
+                            'cost': 50,
+                        },
                     },
                     'put': {
-                        'v1/listenKey': {'cost': 1},
-                        'v3/listenKey': {'cost': 1},
+                        'v1/listenKey': {
+                            'cost': 1,
+                        },
+                        'v3/listenKey': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'v1/order': {'cost': 1},
-                        'v3/order': {'cost': 1},
-                        'v1/allOpenOrders': {'cost': 1},
-                        'v3/allOpenOrders': {'cost': 1},
-                        'v1/batchOrders': {'cost': 1},
-                        'v3/batchOrders': {'cost': 1},
-                        'v3/guardedCancelOrder': {'cost': 1},
-                        'v3/guardedBatchOrders': {'cost': 1},
-                        'v3/mmp': {'cost': 1},
-                        'v1/listenKey': {'cost': 1},
-                        'v3/listenKey': {'cost': 1},
+                        'v1/order': {
+                            'cost': 1,
+                        },
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v1/allOpenOrders': {
+                            'cost': 1,
+                        },
+                        'v3/allOpenOrders': {
+                            'cost': 1,
+                        },
+                        'v1/batchOrders': {
+                            'cost': 1,
+                        },
+                        'v3/batchOrders': {
+                            'cost': 1,
+                        },
+                        'v3/guardedCancelOrder': {
+                            'cost': 1,
+                        },
+                        'v3/guardedBatchOrders': {
+                            'cost': 1,
+                        },
+                        'v3/mmp': {
+                            'cost': 1,
+                        },
+                        'v1/listenKey': {
+                            'cost': 1,
+                        },
+                        'v3/listenKey': {
+                            'cost': 1,
+                        },
                         # builder
-                        'v3/agent': {'cost': 1},
-                        'v3/builder': {'cost': 1},
+                        'v3/agent': {
+                            'cost': 1,
+                        },
+                        'v3/builder': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'sapiPublic': {
                     'get': {
                         # v1
-                        'v1/ping': {'cost': 1},
-                        'v1/time': {'cost': 1},
-                        'v1/exchangeInfo': {'cost': 1},
-                        'v1/depth': {'cost': 1},
-                        'v1/trades': {'cost': 1},
-                        'v1/historicalTrades': {'cost': 1},
-                        'v1/aggTrades': {'cost': 1},
-                        'v1/klines': {'cost': 1},
-                        'v1/ticker/24hr': {'cost': 1},
-                        'v1/ticker/price': {'cost': 1},
-                        'v1/ticker/bookTicker': {'cost': 1},
-                        'v1/aster/withdraw/estimateFee': {'cost': 1},
+                        'v1/ping': {
+                            'cost': 1,
+                        },
+                        'v1/time': {
+                            'cost': 1,
+                        },
+                        'v1/exchangeInfo': {
+                            'cost': 1,
+                        },
+                        'v1/depth': {
+                            'cost': 1,
+                        },
+                        'v1/trades': {
+                            'cost': 1,
+                        },
+                        'v1/historicalTrades': {
+                            'cost': 1,
+                        },
+                        'v1/aggTrades': {
+                            'cost': 1,
+                        },
+                        'v1/klines': {
+                            'cost': 1,
+                        },
+                        'v1/ticker/24hr': {
+                            'cost': 1,
+                        },
+                        'v1/ticker/price': {
+                            'cost': 1,
+                        },
+                        'v1/ticker/bookTicker': {
+                            'cost': 1,
+                        },
+                        'v1/aster/withdraw/estimateFee': {
+                            'cost': 1,
+                        },
                         # v3
-                        'v3/ping': {'cost': 1},
-                        'v3/time': {'cost': 1},
-                        'v3/exchangeInfo': {'cost': 1},
-                        'v3/depth': {'cost': 2, 'byLimit': [[50, 2], [100, 5], [500, 10], [1000, 20]]},
-                        'v3/trades': {'cost': 1},
-                        'v3/historicalTrades': {'cost': 20},
-                        'v3/aggTrades': {'cost': 20},
-                        'v3/klines': {'cost': 1, 'byLimit': [[99, 1], [499, 2], [1000, 5], [10000, 10]]},  # todo: not specified in docs
-                        'v3/ticker/24hr': {'cost': 1, 'noSymbol': 40},
-                        'v3/ticker/price': {'cost': 1, 'noSymbol': 2},
-                        'v3/ticker/bookTicker': {'cost': 1, 'noSymbol': 2},
-                        'v3/aster/withdraw/estimateFee': {'cost': 1},
+                        'v3/ping': {
+                            'cost': 1,
+                        },
+                        'v3/time': {
+                            'cost': 1,
+                        },
+                        'v3/exchangeInfo': {
+                            'cost': 1,
+                        },
+                        'v3/depth': {
+                            'cost': 2,
+                            'byLimit': [
+                                [50, 2],
+                                [100, 5],
+                                [500, 10],
+                                [1000, 20],
+                            ],
+                        },
+                        'v3/trades': {
+                            'cost': 1,
+                        },
+                        'v3/historicalTrades': {
+                            'cost': 20,
+                        },
+                        'v3/aggTrades': {
+                            'cost': 20,
+                        },
+                        'v3/klines': {
+                            'cost': 1,
+                            'byLimit': [
+                                [99, 1],
+                                [499, 2],
+                                [1000, 5],
+                                [10000, 10],
+                            ],
+                        },
+                        'v3/ticker/24hr': {
+                            'cost': 1,
+                            'noSymbol': 40,
+                        },
+                        'v3/ticker/price': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'v3/ticker/bookTicker': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'v3/aster/withdraw/estimateFee': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'sapiPrivate': {
                     'get': {
                         # v1
-                        'v1/commissionRate': {'cost': 1},
-                        'v1/order': {'cost': 1},
-                        'v1/openOrders': {'cost': 1},
-                        'v1/allOrders': {'cost': 1},
-                        'v1/transactionHistory': {'cost': 1},
-                        'v1/account': {'cost': 1},
-                        'v1/userTrades': {'cost': 1},
+                        'v1/commissionRate': {
+                            'cost': 1,
+                        },
+                        'v1/order': {
+                            'cost': 1,
+                        },
+                        'v1/openOrders': {
+                            'cost': 1,
+                        },
+                        'v1/allOrders': {
+                            'cost': 1,
+                        },
+                        'v1/transactionHistory': {
+                            'cost': 1,
+                        },
+                        'v1/account': {
+                            'cost': 1,
+                        },
+                        'v1/userTrades': {
+                            'cost': 1,
+                        },
                         # v3
-                        'v3/commissionRate': {'cost': 1, 'noSymbol': 2},
-                        'v3/order': {'cost': 1},
-                        'v3/openOrders': {'cost': 1},  # with symbol 1, otherwise 40
-                        'v3/allOrders': {'cost': 5},
-                        'v3/account': {'cost': 5},
-                        'v3/userTrades': {'cost': 5},
-                        'v3/openOrder': {'cost': 1},
+                        'v3/commissionRate': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v3/openOrders': {
+                            'cost': 1,
+                        },
+                        'v3/allOrders': {
+                            'cost': 5,
+                        },
+                        'v3/account': {
+                            'cost': 5,
+                        },
+                        'v3/userTrades': {
+                            'cost': 5,
+                        },
+                        'v3/openOrder': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
                         # v1
-                        'v1/order': {'cost': 1},
-                        'v1/asset/wallet/transfer': {'cost': 5},
-                        'v1/asset/sendToAddress': {'cost': 1},  # inexistent in v3
-                        'v1/listenKey': {'cost': 1},
+                        'v1/order': {
+                            'cost': 1,
+                        },
+                        'v1/asset/wallet/transfer': {
+                            'cost': 5,
+                        },
+                        'v1/asset/sendToAddress': {
+                            'cost': 1,
+                        },
+                        'v1/listenKey': {
+                            'cost': 1,
+                        },
                         # v3
-                        'v3/order': {'cost': 1},
-                        'v3/asset/wallet/transfer': {'cost': 5},
-                        'v3/aster/user-withdraw': {'cost': 1},
-                        'v3/listenKey': {'cost': 1},
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v3/asset/wallet/transfer': {
+                            'cost': 5,
+                        },
+                        'v3/aster/user-withdraw': {
+                            'cost': 1,
+                        },
+                        'v3/listenKey': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'v1/listenKey': {'cost': 1},
-                        'v3/listenKey': {'cost': 1},
+                        'v1/listenKey': {
+                            'cost': 1,
+                        },
+                        'v3/listenKey': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
                         # v1
-                        'v1/order': {'cost': 1},
-                        'v1/allOpenOrders': {'cost': 1},
-                        'v1/listenKey': {'cost': 1},
+                        'v1/order': {
+                            'cost': 1,
+                        },
+                        'v1/allOpenOrders': {
+                            'cost': 1,
+                        },
+                        'v1/listenKey': {
+                            'cost': 1,
+                        },
                         # v3
-                        'v3/allOpenOrders': {'cost': 1},
-                        'v3/order': {'cost': 1},
-                        'v3/listenKey': {'cost': 1},
+                        'v3/allOpenOrders': {
+                            'cost': 1,
+                        },
+                        'v3/order': {
+                            'cost': 1,
+                        },
+                        'v3/listenKey': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -601,12 +974,12 @@ class aster(Exchange, ImplicitAPI):
             },
             'options': {
                 'defaultType': 'spot',
-                'recvWindow': 10 * 1000,  # 10 sec
+                'recvWindow': 10 * 1000,
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
-                'v3ChainId': 1666,  # Aster chain ID used for EIP-712 v3 signing
+                'v3ChainId': 1666,
                 'createOrder': {
-                    'timeInForce': 'GTC',  # 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
-                    'quoteOrderQty': True,  # whether market orders support amounts in quote currency
+                    'timeInForce': 'GTC',
+                    'quoteOrderQty': True,
                 },
                 'accountsByType': {
                     'spot': 'SPOT',
@@ -625,7 +998,7 @@ class aster(Exchange, ImplicitAPI):
                     'Arbitrum': 42161,
                 },
                 'fetchOpenOrders': {
-                    'warnIfNoSymbol': True,  # set to false to suppress warning when calling fetchOpenOrders without symbol
+                    'warnIfNoSymbol': True,
                 },
                 'builderFee': True,
                 'builder': '0x1F5877C19e3777Cfd15F9d57253eA4aA5254Ec39',
@@ -634,186 +1007,185 @@ class aster(Exchange, ImplicitAPI):
             'exceptions': {
                 'exact': {
                     # 10xx - General Server or Network issues
-                    '-1000': OperationRejected,  # UNKNOWN
-                    '-1001': NetworkError,  # DISCONNECTED
-                    '-1002': AuthenticationError,  # UNAUTHORIZED
-                    '-1003': RateLimitExceeded,  # TOO_MANY_REQUESTS
-                    '-1004': DuplicateOrderId,  # DUPLICATE_IP
-                    '-1005': BadRequest,  # NO_SUCH_IP
-                    '-1006': BadResponse,  # UNEXPECTED_RESP
-                    '-1007': RequestTimeout,  # TIMEOUT
-                    '-1010': OperationRejected,  # ERROR_MSG_RECEIVED
-                    '-1011': PermissionDenied,  # NON_WHITE_LIST
-                    '-1013': BadRequest,  # INVALID_MESSAGE
-                    '-1014': OrderNotFillable,  # UNKNOWN_ORDER_COMPOSITION
-                    '-1015': RateLimitExceeded,  # TOO_MANY_ORDERS
-                    '-1016': ExchangeClosedByUser,  # SERVICE_SHUTTING_DOWN
-                    '-1020': NotSupported,  # UNSUPPORTED_OPERATION
-                    '-1021': InvalidNonce,  # INVALID_TIMESTAMP
-                    '-1022': AuthenticationError,  # INVALID_SIGNATURE
-                    '-1023': BadRequest,  # START_TIME_GREATER_THAN_END_TIME
+                    '-1000': OperationRejected,
+                    '-1001': NetworkError,
+                    '-1002': AuthenticationError,
+                    '-1003': RateLimitExceeded,
+                    '-1004': DuplicateOrderId,
+                    '-1005': BadRequest,
+                    '-1006': BadResponse,
+                    '-1007': RequestTimeout,
+                    '-1010': OperationRejected,
+                    '-1011': PermissionDenied,
+                    '-1013': BadRequest,
+                    '-1014': OrderNotFillable,
+                    '-1015': RateLimitExceeded,
+                    '-1016': ExchangeClosedByUser,
+                    '-1020': NotSupported,
+                    '-1021': InvalidNonce,
+                    '-1022': AuthenticationError,
+                    '-1023': BadRequest,
                     # 11xx - Request issues
-                    '-1100': BadRequest,  # ILLEGAL_CHARS
-                    '-1101': BadRequest,  # TOO_MANY_PARAMETERS
-                    '-1102': ArgumentsRequired,  # MANDATORY_PARAM_EMPTY_OR_MALFORMED
-                    '-1103': BadRequest,  # UNKNOWN_PARAM
-                    '-1104': BadRequest,  # UNREAD_PARAMETERS
-                    '-1105': ArgumentsRequired,  # PARAM_EMPTY
-                    '-1106': BadRequest,  # PARAM_NOT_REQUIRED
-                    '-1108': BadRequest,  # BAD_ASSET
-                    '-1109': BadRequest,  # BAD_ACCOUNT
-                    '-1110': BadSymbol,  # BAD_INSTRUMENT_TYPE
-                    '-1111': BadRequest,  # BAD_PRECISION
-                    '-1112': BadRequest,  # NO_DEPTH
-                    '-1113': BadRequest,  # WITHDRAW_NOT_NEGATIVE
-                    '-1114': BadRequest,  # TIF_NOT_REQUIRED
-                    '-1115': InvalidOrder,  # INVALID_TIF
-                    '-1116': InvalidOrder,  # INVALID_ORDER_TYPE
-                    '-1117': InvalidOrder,  # INVALID_SIDE
-                    '-1118': InvalidOrder,  # EMPTY_NEW_CL_ORD_ID
-                    '-1119': InvalidOrder,  # EMPTY_ORG_CL_ORD_ID
-                    '-1120': BadRequest,  # BAD_INTERVAL
-                    '-1121': BadSymbol,  # BAD_SYMBOL
-                    '-1125': AuthenticationError,  # INVALID_LISTEN_KEY
-                    '-1127': BadRequest,  # MORE_THAN_XX_HOURS
-                    '-1128': BadRequest,  # OPTIONAL_PARAMS_BAD_COMBO
-                    '-1130': BadRequest,  # INVALID_PARAMETER
-                    '-1136': InvalidOrder,  # INVALID_NEW_ORDER_RESP_TYPE
+                    '-1100': BadRequest,
+                    '-1101': BadRequest,
+                    '-1102': ArgumentsRequired,
+                    '-1103': BadRequest,
+                    '-1104': BadRequest,
+                    '-1105': ArgumentsRequired,
+                    '-1106': BadRequest,
+                    '-1108': BadRequest,
+                    '-1109': BadRequest,
+                    '-1110': BadSymbol,
+                    '-1111': BadRequest,
+                    '-1112': BadRequest,
+                    '-1113': BadRequest,
+                    '-1114': BadRequest,
+                    '-1115': InvalidOrder,
+                    '-1116': InvalidOrder,
+                    '-1117': InvalidOrder,
+                    '-1118': InvalidOrder,
+                    '-1119': InvalidOrder,
+                    '-1120': BadRequest,
+                    '-1121': BadSymbol,
+                    '-1125': AuthenticationError,
+                    '-1127': BadRequest,
+                    '-1128': BadRequest,
+                    '-1130': BadRequest,
+                    '-1136': InvalidOrder,
                     # 20xx - Processing Issues
-                    '-2010': InvalidOrder,  # NEW_ORDER_REJECTED
-                    '-2011': OrderNotFound,  # CANCEL_REJECTED
-                    '-2013': OrderNotFound,  # NO_SUCH_ORDER
-                    '-2014': AuthenticationError,  # BAD_API_KEY_FMT
-                    '-2015': AuthenticationError,  # REJECTED_MBX_KEY
-                    '-2016': MarketClosed,  # NO_TRADING_WINDOW
-                    '-2018': InsufficientFunds,  # BALANCE_NOT_SUFFICIENT
-                    '-2019': InsufficientFunds,  # MARGIN_NOT_SUFFICIEN
-                    '-2020': OrderNotFillable,  # UNABLE_TO_FILL
-                    '-2021': OrderImmediatelyFillable,  # ORDER_WOULD_IMMEDIATELY_TRIGGER
-                    '-2022': OperationRejected,  # REDUCE_ONLY_REJECT
-                    '-2023': AccountSuspended,  # USER_IN_LIQUIDATION
-                    '-2024': InsufficientFunds,  # POSITION_NOT_SUFFICIENT
-                    '-2025': RateLimitExceeded,  # MAX_OPEN_ORDER_EXCEEDED
-                    '-2026': NotSupported,  # REDUCE_ONLY_ORDER_TYPE_NOT_SUPPORTED
-                    '-2027': BadRequest,  # MAX_LEVERAGE_RATIO
-                    '-2028': BadRequest,  # MIN_LEVERAGE_RATIO
+                    '-2010': InvalidOrder,
+                    '-2011': OrderNotFound,
+                    '-2013': OrderNotFound,
+                    '-2014': AuthenticationError,
+                    '-2015': AuthenticationError,
+                    '-2016': MarketClosed,
+                    '-2018': InsufficientFunds,
+                    '-2019': InsufficientFunds,
+                    '-2020': OrderNotFillable,
+                    '-2021': OrderImmediatelyFillable,
+                    '-2022': OperationRejected,
+                    '-2023': AccountSuspended,
+                    '-2024': InsufficientFunds,
+                    '-2025': RateLimitExceeded,
+                    '-2026': NotSupported,
+                    '-2027': BadRequest,
+                    '-2028': BadRequest,
                     # 40xx - Filters and other Issues
-                    '-4000': InvalidOrder,  # INVALID_ORDER_STATUS
-                    '-4001': InvalidOrder,  # PRICE_LESS_THAN_ZERO
-                    '-4002': InvalidOrder,  # PRICE_GREATER_THAN_MAX_PRICE
-                    '-4003': InvalidOrder,  # QTY_LESS_THAN_ZERO
-                    '-4004': InvalidOrder,  # QTY_LESS_THAN_MIN_QTY
-                    '-4005': InvalidOrder,  # QTY_GREATER_THAN_MAX_QTY
-                    '-4006': InvalidOrder,  # STOP_PRICE_LESS_THAN_ZERO
-                    '-4007': InvalidOrder,  # STOP_PRICE_GREATER_THAN_MAX_PRICE
-                    '-4008': InvalidOrder,  # TICK_SIZE_LESS_THAN_ZERO
-                    '-4009': InvalidOrder,  # MAX_PRICE_LESS_THAN_MIN_PRICE
-                    '-4010': InvalidOrder,  # MAX_QTY_LESS_THAN_MIN_QTY
-                    '-4011': InvalidOrder,  # STEP_SIZE_LESS_THAN_ZERO
-                    '-4012': RateLimitExceeded,  # MAX_NUM_ORDERS_LESS_THAN_ZERO
-                    '-4013': InvalidOrder,  # PRICE_LESS_THAN_MIN_PRICE
-                    '-4014': InvalidOrder,  # PRICE_NOT_INCREASED_BY_TICK_SIZE
-                    '-4015': InvalidOrder,  # INVALID_CL_ORD_ID_LEN
-                    '-4016': InvalidOrder,  # PRICE_HIGHTER_THAN_MULTIPLIER_UP
-                    '-4017': InvalidOrder,  # MULTIPLIER_UP_LESS_THAN_ZERO
-                    '-4018': InvalidOrder,  # MULTIPLIER_DOWN_LESS_THAN_ZERO
-                    '-4019': BadRequest,  # COMPOSITE_SCALE_OVERFLOW
-                    '-4020': BadRequest,  # TARGET_STRATEGY_INVALID
-                    '-4021': BadRequest,  # INVALID_DEPTH_LIMIT
-                    '-4022': MarketClosed,  # WRONG_MARKET_STATUS
-                    '-4023': InvalidOrder,  # QTY_NOT_INCREASED_BY_STEP_SIZE
-                    '-4024': InvalidOrder,  # PRICE_LOWER_THAN_MULTIPLIER_DOWN
-                    '-4025': BadRequest,  # MULTIPLIER_DECIMAL_LESS_THAN_ZERO
-                    '-4026': BadRequest,  # COMMISSION_INVALID
-                    '-4027': BadRequest,  # INVALID_ACCOUNT_TYPE
-                    '-4028': BadRequest,  # INVALID_LEVERAGE
-                    '-4029': BadRequest,  # INVALID_TICK_SIZE_PRECISION
-                    '-4030': BadRequest,  # INVALID_STEP_SIZE_PRECISION
-                    '-4031': BadRequest,  # INVALID_WORKING_TYPE
-                    '-4032': RateLimitExceeded,  # EXCEED_MAX_CANCEL_ORDER_SIZE
-                    '-4033': AccountNotEnabled,  # INSURANCE_ACCOUNT_NOT_FOUND
-                    '-4044': BadRequest,  # INVALID_BALANCE_TYPE
-                    '-4045': RateLimitExceeded,  # MAX_STOP_ORDER_EXCEEDED
-                    '-4046': NoChange,  # NO_NEED_TO_CHANGE_MARGIN_TYPE
-                    '-4047': OperationRejected,  # THERE_EXISTS_OPEN_ORDERS
-                    '-4048': OperationRejected,  # THERE_EXISTS_QUANTITY
-                    '-4049': OperationRejected,  # ADD_ISOLATED_MARGIN_REJECT
-                    '-4050': InsufficientFunds,  # CROSS_BALANCE_INSUFFICIENT
-                    '-4051': InsufficientFunds,  # ISOLATED_BALANCE_INSUFFICIENT
-                    '-4052': NoChange,  # NO_NEED_TO_CHANGE_AUTO_ADD_MARGIN
-                    '-4053': OperationRejected,  # AUTO_ADD_CROSSED_MARGIN_REJECT
-                    '-4054': OperationRejected,  # ADD_ISOLATED_MARGIN_NO_POSITION_REJECT
-                    '-4055': ArgumentsRequired,  # AMOUNT_MUST_BE_POSITIVE
-                    '-4056': AuthenticationError,  # INVALID_API_KEY_TYPE
-                    '-4057': AuthenticationError,  # INVALID_RSA_PUBLIC_KEY
-                    '-4058': InvalidOrder,  # MAX_PRICE_TOO_LARGE
-                    '-4059': NoChange,  # NO_NEED_TO_CHANGE_POSITION_SIDE
-                    '-4060': InvalidOrder,  # INVALID_POSITION_SIDE
-                    '-4061': InvalidOrder,  # POSITION_SIDE_NOT_MATCH
-                    '-4062': OperationRejected,  # REDUCE_ONLY_CONFLICT
-                    '-4063': BadRequest,  # INVALID_OPTIONS_REQUEST_TYPE
-                    '-4064': BadRequest,  # INVALID_OPTIONS_TIME_FRAME
-                    '-4065': BadRequest,  # INVALID_OPTIONS_AMOUNT
-                    '-4066': BadRequest,  # INVALID_OPTIONS_EVENT_TYPE
-                    '-4067': OperationRejected,  # POSITION_SIDE_CHANGE_EXISTS_OPEN_ORDERS
-                    '-4068': OperationRejected,  # POSITION_SIDE_CHANGE_EXISTS_QUANTITY
-                    '-4069': BadRequest,  # INVALID_OPTIONS_PREMIUM_FEE
-                    '-4070': InvalidOrder,  # INVALID_CL_OPTIONS_ID_LEN
-                    '-4071': InvalidOrder,  # INVALID_OPTIONS_DIRECTION
-                    '-4072': NoChange,  # OPTIONS_PREMIUM_NOT_UPDATE
-                    '-4073': BadRequest,  # OPTIONS_PREMIUM_INPUT_LESS_THAN_ZERO
-                    '-4074': InvalidOrder,  # OPTIONS_AMOUNT_BIGGER_THAN_UPPER
-                    '-4075': OperationRejected,  # OPTIONS_PREMIUM_OUTPUT_ZERO
-                    '-4076': OperationRejected,  # OPTIONS_PREMIUM_TOO_DIFF
-                    '-4077': RateLimitExceeded,  # OPTIONS_PREMIUM_REACH_LIMIT
-                    '-4078': BadRequest,  # OPTIONS_COMMON_ERROR
-                    '-4079': BadRequest,  # INVALID_OPTIONS_ID
-                    '-4080': BadRequest,  # OPTIONS_USER_NOT_FOUND
-                    '-4081': BadRequest,  # OPTIONS_NOT_FOUND
-                    '-4082': RateLimitExceeded,  # INVALID_BATCH_PLACE_ORDER_SIZE
-                    '-4083': OperationFailed,  # PLACE_BATCH_ORDERS_FAIL
-                    '-4084': NotSupported,  # UPCOMING_METHOD
-                    '-4085': BadRequest,  # INVALID_NOTIONAL_LIMIT_COEF
-                    '-4086': BadRequest,  # INVALID_PRICE_SPREAD_THRESHOLD
-                    '-4087': PermissionDenied,  # REDUCE_ONLY_ORDER_PERMISSION
-                    '-4088': PermissionDenied,  # NO_PLACE_ORDER_PERMISSION
-                    '-4104': BadSymbol,  # INVALID_CONTRACT_TYPE
-                    '-4114': InvalidOrder,  # INVALID_CLIENT_TRAN_ID_LEN
-                    '-4115': DuplicateOrderId,  # DUPLICATED_CLIENT_TRAN_ID
-                    '-4118': InsufficientFunds,  # REDUCE_ONLY_MARGIN_CHECK_FAILED
-                    '-4131': InvalidOrder,  # MARKET_ORDER_REJECT
-                    '-4135': InvalidOrder,  # INVALID_ACTIVATION_PRICE
-                    '-4137': InvalidOrder,  # QUANTITY_EXISTS_WITH_CLOSE_POSITION
-                    '-4138': OperationRejected,  # REDUCE_ONLY_MUST_BE_TRUE
-                    '-4139': InvalidOrder,  # ORDER_TYPE_CANNOT_BE_MKT
-                    '-4140': OperationRejected,  # INVALID_OPENING_POSITION_STATUS
-                    '-4141': MarketClosed,  # SYMBOL_ALREADY_CLOSED
-                    '-4142': InvalidOrder,  # STRATEGY_INVALID_TRIGGER_PRICE
-                    '-4144': BadSymbol,  # INVALID_PAIR
-                    '-4161': OperationRejected,  # ISOLATED_LEVERAGE_REJECT_WITH_POSITION
-                    '-4164': InvalidOrder,  # MIN_NOTIONAL
-                    '-4165': BadRequest,  # INVALID_TIME_INTERVAL
-                    '-4183': InvalidOrder,  # PRICE_HIGHTER_THAN_STOP_MULTIPLIER_UP
-                    '-4184': InvalidOrder,  # PRICE_LOWER_THAN_STOP_MULTIPLIER_DOWN
-                    '-5060': OperationRejected,  # {"code":-5060,"msg":"The limit order price does not meet the PERCENT_PRICE filter limit."}
-                    '-5076': OperationRejected,  # {"code":-5076,"msg":"Total order value should be more than 5 USDT"}
+                    '-4000': InvalidOrder,
+                    '-4001': InvalidOrder,
+                    '-4002': InvalidOrder,
+                    '-4003': InvalidOrder,
+                    '-4004': InvalidOrder,
+                    '-4005': InvalidOrder,
+                    '-4006': InvalidOrder,
+                    '-4007': InvalidOrder,
+                    '-4008': InvalidOrder,
+                    '-4009': InvalidOrder,
+                    '-4010': InvalidOrder,
+                    '-4011': InvalidOrder,
+                    '-4012': RateLimitExceeded,
+                    '-4013': InvalidOrder,
+                    '-4014': InvalidOrder,
+                    '-4015': InvalidOrder,
+                    '-4016': InvalidOrder,
+                    '-4017': InvalidOrder,
+                    '-4018': InvalidOrder,
+                    '-4019': BadRequest,
+                    '-4020': BadRequest,
+                    '-4021': BadRequest,
+                    '-4022': MarketClosed,
+                    '-4023': InvalidOrder,
+                    '-4024': InvalidOrder,
+                    '-4025': BadRequest,
+                    '-4026': BadRequest,
+                    '-4027': BadRequest,
+                    '-4028': BadRequest,
+                    '-4029': BadRequest,
+                    '-4030': BadRequest,
+                    '-4031': BadRequest,
+                    '-4032': RateLimitExceeded,
+                    '-4033': AccountNotEnabled,
+                    '-4044': BadRequest,
+                    '-4045': RateLimitExceeded,
+                    '-4046': NoChange,
+                    '-4047': OperationRejected,
+                    '-4048': OperationRejected,
+                    '-4049': OperationRejected,
+                    '-4050': InsufficientFunds,
+                    '-4051': InsufficientFunds,
+                    '-4052': NoChange,
+                    '-4053': OperationRejected,
+                    '-4054': OperationRejected,
+                    '-4055': ArgumentsRequired,
+                    '-4056': AuthenticationError,
+                    '-4057': AuthenticationError,
+                    '-4058': InvalidOrder,
+                    '-4059': NoChange,
+                    '-4060': InvalidOrder,
+                    '-4061': InvalidOrder,
+                    '-4062': OperationRejected,
+                    '-4063': BadRequest,
+                    '-4064': BadRequest,
+                    '-4065': BadRequest,
+                    '-4066': BadRequest,
+                    '-4067': OperationRejected,
+                    '-4068': OperationRejected,
+                    '-4069': BadRequest,
+                    '-4070': InvalidOrder,
+                    '-4071': InvalidOrder,
+                    '-4072': NoChange,
+                    '-4073': BadRequest,
+                    '-4074': InvalidOrder,
+                    '-4075': OperationRejected,
+                    '-4076': OperationRejected,
+                    '-4077': RateLimitExceeded,
+                    '-4078': BadRequest,
+                    '-4079': BadRequest,
+                    '-4080': BadRequest,
+                    '-4081': BadRequest,
+                    '-4082': RateLimitExceeded,
+                    '-4083': OperationFailed,
+                    '-4084': NotSupported,
+                    '-4085': BadRequest,
+                    '-4086': BadRequest,
+                    '-4087': PermissionDenied,
+                    '-4088': PermissionDenied,
+                    '-4104': BadSymbol,
+                    '-4114': InvalidOrder,
+                    '-4115': DuplicateOrderId,
+                    '-4118': InsufficientFunds,
+                    '-4131': InvalidOrder,
+                    '-4135': InvalidOrder,
+                    '-4137': InvalidOrder,
+                    '-4138': OperationRejected,
+                    '-4139': InvalidOrder,
+                    '-4140': OperationRejected,
+                    '-4141': MarketClosed,
+                    '-4142': InvalidOrder,
+                    '-4144': BadSymbol,
+                    '-4161': OperationRejected,
+                    '-4164': InvalidOrder,
+                    '-4165': BadRequest,
+                    '-4183': InvalidOrder,
+                    '-4184': InvalidOrder,
+                    '-5060': OperationRejected,
+                    '-5076': OperationRejected,
                     # occured errors:
-                    '-4168': OperationRejected,  # Unable to adjust to isolated-margin mode under the Multi-Assets mode.
+                    '-4168': OperationRejected,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
         })
 
     def is_inverse(self, type: str, subType: Str = None) -> bool:
         if subType is None:
-            return(type == 'delivery')
+            return (type == 'delivery')
         else:
             return subType == 'inverse'
 
     def is_linear(self, type: str, subType: Str = None) -> bool:
         if subType is None:
-            return(type == 'future') or (type == 'swap')
+            return (type == 'future') or (type == 'swap')
         else:
             return subType == 'linear'
 
@@ -869,7 +1241,7 @@ class aster(Exchange, ImplicitAPI):
                 },
             },
             'networks': None,
-            'type': 'crypto',  # atm exchange api provides only cryptos
+            'type': 'crypto',
         })
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
@@ -882,10 +1254,7 @@ class aster(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        promises = [
-            self.sapiPublicGetV3ExchangeInfo(params),
-            self.fapiPublicGetV3ExchangeInfo(params),
-        ]
+        promises = [self.sapiPublicGetV3ExchangeInfo(params), self.fapiPublicGetV3ExchangeInfo(params)]
         promises.append(self.sign_in())
         results = await asyncio.gather(*promises)
         sapiResult = self.safe_dict(results, 0, {})
@@ -992,7 +1361,7 @@ class aster(Exchange, ImplicitAPI):
             # tmp skip some markets with base = undefined
             if self.safe_string(market, 'baseAsset') is not None:
                 fapiRowsFiltered.append(market)
-        rows = self.array_concat(sapiRows, fapiRowsFiltered)
+        rows = (sapiRows + fapiRowsFiltered)
         return self.parse_markets(rows)
 
     def parse_market(self, market: dict) -> Market:
@@ -1004,7 +1373,7 @@ class aster(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         active = self.safe_string(market, 'status') == 'TRADING'
-        tradingFees = self.safe_dict(self.fees, 'trading', {})
+        tradingFees = self.fees['trading']
         spot = None
         symbol = None
         settle = None
@@ -1021,6 +1390,8 @@ class aster(Exchange, ImplicitAPI):
             swap = True
             settleId = self.safe_string(market, 'marginAsset')
             settleCode = self.safe_currency_code(settleId)
+            if settleCode is None:
+                return None
             settle = settleCode
             symbol = base + '/' + quote + ':' + settleCode
             linear = settleCode == quote
@@ -1041,6 +1412,7 @@ class aster(Exchange, ImplicitAPI):
         if pricePrecision is None:
             pricePrecision = self.parse_number(self.parse_precision(self.safe_string(market, 'pricePrecision')))
         amountPrecision = self.safe_number(filterLotSize, 'stepSize') if (filterLotSize is not None) else self.parse_number(self.parse_precision(self.safe_string(market, 'quantityPrecision')))
+        marketType = 'swap' if isContract else 'spot'
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -1050,7 +1422,7 @@ class aster(Exchange, ImplicitAPI):
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': 'swap' if isContract else 'spot',
+            'type': marketType,
             'spot': spot,
             'margin': False,
             'swap': swap,
@@ -1110,11 +1482,7 @@ class aster(Exchange, ImplicitAPI):
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchTime', None, params)
-        response: dict
-        if marketType == 'swap':
-            response = await self.fapiPublicGetV3Time(paramsMarketType)
-        else:
-            response = await self.sapiPublicGetV3Time(paramsMarketType)
+        response = await self.fapiPublicGetV3Time(paramsMarketType) if (marketType == 'swap') else await self.sapiPublicGetV3Time(paramsMarketType)
         #
         # both SPOT & PERP has same format
         #
@@ -1124,7 +1492,7 @@ class aster(Exchange, ImplicitAPI):
         #
         return self.safe_integer(response, 'serverTime')
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         # spot:
         #
@@ -1181,22 +1549,18 @@ class aster(Exchange, ImplicitAPI):
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         requestUntil['interval'] = self.safe_string(self.timeframes, timeframe, timeframe)
         price = self.safe_string(paramsUntil, 'price')
-        isMark = (price == 'mark')
-        isIndex = (price == 'index')
+        symbolKey = 'pair' if (price == 'index') else 'symbol'
+        requestUntil[symbolKey] = market['id']
         paramsOmitted = self.omit(paramsUntil, 'price')
-        response: dict | List
-        if isMark:
-            requestUntil['symbol'] = self.safe_string(market, 'id', '')
-            response = await self.fapiPublicGetV3MarkPriceKlines(self.extend(requestUntil, paramsOmitted))
-        elif isIndex:
-            requestUntil['pair'] = self.safe_string(market, 'id', '')
-            response = await self.fapiPublicGetV3IndexPriceKlines(self.extend(requestUntil, paramsOmitted))
+        response = await self.fetch_klines_by_price(market, price, self.extend(requestUntil, paramsOmitted))
+        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
+
+    async def fetch_klines_by_price(self, market: Market, price: Str, request: dict) -> list:
+        if price == 'mark':
+            return await self.fapiPublicGetV3MarkPriceKlines(request)
+        elif price == 'index':
+            return await self.fapiPublicGetV3IndexPriceKlines(request)
         else:
-            requestUntil['symbol'] = self.safe_string(market, 'id', '')
-            if self.safe_bool(market, 'linear', False):
-                response = await self.fapiPublicGetV3Klines(self.extend(requestUntil, paramsOmitted))
-            else:
-                response = await self.sapiPublicGetV3Klines(self.extend(requestUntil, paramsOmitted))
             #
             # both SPOT & PERP has same format
             #
@@ -1217,7 +1581,9 @@ class aster(Exchange, ImplicitAPI):
             #     ]
             #  ]
             #
-        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
+            if self.safe_bool(market, 'linear', False):
+                return await self.fapiPublicGetV3Klines(request)
+            return await self.sapiPublicGetV3Klines(request)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1272,7 +1638,7 @@ class aster(Exchange, ImplicitAPI):
         id = self.safe_string_2(trade, 'id', 'a')
         marketId = self.safe_string(trade, 'symbol')
         marketType = 'spot'
-        if 'positionSide' in trade:
+        if self.safe_string(trade, 'positionSide') is not None:
             marketType = 'swap'
         marketResolved = self.safe_market(marketId, market, None, marketType)
         currencyId = self.safe_string_2(trade, 'commissionAsset', 'marginAsset')
@@ -1335,19 +1701,18 @@ class aster(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 1000)
-        response: List
         sinceDefined = since is not None
         untilDefined = ('until' in params)
         if sinceDefined:
             request['startTime'] = since
+        paramsUntil = params
         if untilDefined:
-            request = self.handle_until_option('endTime', request, params)
+            request, paramsUntil = self.handle_until_option('endTime', request, params)
+        query = self.extend(request, paramsUntil)
+        swap = market['swap']
         # use historical endpoint for targeted requests
         if sinceDefined:
-            if self.safe_bool(market, 'swap', False):
-                response = await self.fapiPublicGetV3AggTrades(self.extend(request, params))
-            else:
-                response = await self.sapiPublicGetV3AggTrades(self.extend(request, params))
+            trades = await self.fapiPublicGetV3AggTrades(query) if (swap) else await self.sapiPublicGetV3AggTrades(query)
             #
             # both FAPI and SAPI have same response format
             #
@@ -1363,11 +1728,9 @@ class aster(Exchange, ImplicitAPI):
             #     }
             # ]
             #
+            return self.parse_trades(trades, market, since, limit)
         else:
-            if self.safe_bool(market, 'swap', False):
-                response = await self.fapiPublicGetV3Trades(self.extend(request, params))
-            else:
-                response = await self.sapiPublicGetV3Trades(self.extend(request, params))
+            trades = await self.fapiPublicGetV3Trades(query) if (swap) else await self.sapiPublicGetV3Trades(query)
             #
             # SAPI & FAPI have only one field difference
             #
@@ -1382,7 +1745,7 @@ class aster(Exchange, ImplicitAPI):
             #            "isBuyerMaker": false
             #        }, ...
             #
-        return self.parse_trades(response, market, since, limit)
+            return self.parse_trades(trades, market, since, limit)
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1410,11 +1773,8 @@ class aster(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = min(limit, 1000)
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
-        response: List
-        if marketType == 'swap':
-            response = await self.fapiPrivateGetV3UserTrades(self.extend(requestUntil, paramsUntil))
-        else:
-            response = await self.sapiPrivateGetV3UserTrades(self.extend(requestUntil, paramsUntil))
+        query = self.extend(requestUntil, paramsUntil)
+        response = await self.fapiPrivateGetV3UserTrades(query) if (marketType == 'swap') else await self.sapiPrivateGetV3UserTrades(query)
         #
         # SPOT & PERP have similar format
         #
@@ -1442,7 +1802,7 @@ class aster(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://asterdex.github.io/aster-api-website/spot-v3/market-data/#depth-information
         https://asterdex.github.io/aster-api-website/futures-v3/market-data/#order-book
@@ -1458,13 +1818,18 @@ class aster(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
         if limit is not None:
-            request['limit'] = self.find_nearest_ceiling([5, 10, 20, 50, 100, 500, 1000], limit)
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPublicGetV3Depth(self.extend(request, params))
-        else:
-            response = await self.sapiPublicGetV3Depth(self.extend(request, params))
+            request['limit'] = self.find_nearest_ceiling([
+                5,
+                10,
+                20,
+                50,
+                100,
+                500,
+                1000,
+            ], limit)
+        query = self.extend(request, params)
+        response = await self.fapiPublicGetV3Depth(query) if (market['swap']) else await self.sapiPublicGetV3Depth(query)
         #
         # both SPOT & PERP has same format
         #
@@ -1540,12 +1905,12 @@ class aster(Exchange, ImplicitAPI):
         baseVolume = self.safe_string(ticker, 'volume')
         high = self.safe_string(ticker, 'highPrice')
         low = self.safe_string(ticker, 'lowPrice')
-        isTickerResponse = ('priceChange' in ticker)
+        isTickerResponse = (self.safe_string(ticker, 'priceChange') is not None)
         marketType = None
         if isTickerResponse:
-            marketType = 'spot' if ('baseAsset' in ticker) else 'swap'
+            marketType = 'spot' if (self.safe_string(ticker, 'baseAsset') is not None) else 'swap'
         else:
-            marketType = 'swap' if ('lastUpdateId' in ticker) else 'spot'
+            marketType = 'swap' if (self.safe_integer(ticker, 'lastUpdateId') is not None) else 'spot'
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId, market, None, marketType)
         return self.safe_ticker({
@@ -1590,11 +1955,8 @@ class aster(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPublicGetV3Ticker24hr(self.extend(request, params))
-        else:
-            response = await self.sapiPublicGetV3Ticker24hr(self.extend(request, params))
+        query = self.extend(request, params)
+        response = await self.fapiPublicGetV3Ticker24hr(query) if (market['swap']) else await self.sapiPublicGetV3Ticker24hr(query)
         #
         # both SPOT & PERP has same format
         #
@@ -1623,7 +1985,7 @@ class aster(Exchange, ImplicitAPI):
         #        "askQty": "0.32399"            // only in SPOT
         #    }
         #
-        return self.parse_ticker(response, market)
+        return self.parse_ticker(self.extend({}, response), market)
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -1643,11 +2005,6 @@ class aster(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
         market = self.get_market_from_symbols(symbolsNormalized)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
-        response = None
-        if marketType == 'swap':
-            response = await self.fapiPublicGetV3Ticker24hr(paramsMarketType)
-        elif marketType == 'spot':
-            response = await self.sapiPublicGetV3Ticker24hr(paramsMarketType)
         #
         #     [
         #         {
@@ -1676,7 +2033,11 @@ class aster(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_tickers(response, symbolsNormalized)
+        if marketType == 'swap':
+            return self.parse_tickers(await self.fapiPublicGetV3Ticker24hr(paramsMarketType), symbolsNormalized)
+        elif marketType == 'spot':
+            return self.parse_tickers(await self.sapiPublicGetV3Ticker24hr(paramsMarketType), symbolsNormalized)
+        return self.parse_tickers(None, symbolsNormalized)
 
     async def fetch_last_prices(self, symbols: Strings = None, params: dict = {}) -> LastPrices:
         """
@@ -1695,11 +2056,9 @@ class aster(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
         market = self.get_market_from_symbols(symbolsNormalized)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchLastPrices', market, params)
-        response = None
-        if marketType == 'swap':
-            response = await self.fapiPublicGetV3TickerPrice(paramsMarketType)
-        elif marketType == 'spot':
-            response = await self.sapiPublicGetV3TickerPrice(paramsMarketType)
+        if (marketType != 'swap') and (marketType != 'spot'):
+            raise NullResponse(self.id + ' fetchLastPrices() returned empty response')
+        response = await self.fapiPublicGetV3TickerPrice(paramsMarketType) if (marketType == 'swap') else await self.sapiPublicGetV3TickerPrice(paramsMarketType)
         #
         # both SPOT & SWAP has same format
         #
@@ -1719,7 +2078,7 @@ class aster(Exchange, ImplicitAPI):
         for i in range(0, len(rows)):
             marketId = self.safe_string(rows[i], 'symbol')
             safeMarket = self.safe_market(marketId, None, None, marketType)
-            priceData = self.extend(self.parse_last_price(rows[i], safeMarket), paramsMarketType)
+            priceData = self.extend(self.parse_last_price(self.extend({}, rows[i]), safeMarket), paramsMarketType)
             results.append(priceData)
         symbolsNormalized2 = self.market_symbols(symbolsNormalized)
         return self.index_by(self.filter_by_array(results, 'symbol', symbolsNormalized2, False), 'symbol')
@@ -1761,11 +2120,9 @@ class aster(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
         market = self.get_market_from_symbols(symbolsNormalized)
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBidsAsks', market, params)
-        response = None
-        if marketType == 'swap':
-            response = await self.fapiPublicGetV3TickerBookTicker(paramsMarketType)
-        elif marketType == 'spot':
-            response = await self.sapiPublicGetV3TickerBookTicker(paramsMarketType)
+        if (marketType != 'swap') and (marketType != 'spot'):
+            return self.parse_tickers(None, symbolsNormalized)
+        response = await self.fapiPublicGetV3TickerBookTicker(paramsMarketType) if (marketType == 'swap') else await self.sapiPublicGetV3TickerBookTicker(paramsMarketType)
         #
         # SPOT & PERP have only one field difference
         #
@@ -1867,7 +2224,7 @@ class aster(Exchange, ImplicitAPI):
         #         "time": 1750146970000
         #     }
         #
-        return self.parse_funding_rate(response, market)
+        return self.parse_funding_rate(self.extend({}, response), market)
 
     async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -1964,7 +2321,7 @@ class aster(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rate_histories(response, market)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "symbol": "BTCUSDT",
@@ -1995,10 +2352,8 @@ class aster(Exchange, ImplicitAPI):
         """
         await self.load_markets_and_sign_in()
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
-        response = None
-        data = []
         if marketType == 'swap':
-            data = await self.fapiPrivateGetV3Balance(paramsMarketType)
+            balances = await self.fapiPrivateGetV3Balance(paramsMarketType)
             #
             #    [
             #        {
@@ -2013,9 +2368,10 @@ class aster(Exchange, ImplicitAPI):
             #            "updateTime": "0"
             #        }, ...
             #
+            return self.parse_balance_list(balances)
         elif marketType == 'spot':
-            response = await self.sapiPrivateGetV3Account(paramsMarketType)
-            data = self.safe_list(response, 'balances', [])
+            account = await self.sapiPrivateGetV3Account(paramsMarketType)
+            balances = self.safe_list(account, 'balances', [])
             #
             #     [
             #         {
@@ -2025,10 +2381,13 @@ class aster(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-        return self.parse_balance_list(data)
+            return self.parse_balance_list(balances)
+        return self.parse_balance_list([])
 
     def parse_balance_list(self, response: list[dict]) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         rows = self.to_array(response)
         for i in range(0, len(rows)):
             balance = self.safe_dict(rows, i)
@@ -2042,7 +2401,7 @@ class aster(Exchange, ImplicitAPI):
                 result[code] = account
         return self.safe_balance(result)
 
-    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}):
+    async def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode to 'cross' or 'isolated'
 
@@ -2092,14 +2451,14 @@ class aster(Exchange, ImplicitAPI):
             'hedged': self.safe_bool(response, 'dualSidePosition'),
         }
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
         https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-position-modetrade
 
         :param bool hedged: set to True to use dualSidePosition
-        :param str symbol: not used by setPositionMode()
+        :param str symbol: not used by setPositionMode ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
@@ -2146,11 +2505,8 @@ class aster(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPrivateGetV3CommissionRate(self.extend(request, params))
-        else:
-            response = await self.sapiPrivateGetV3CommissionRate(self.extend(request, params))
+        query = self.extend(request, params)
+        response = await self.fapiPrivateGetV3CommissionRate(query) if (market['swap']) else await self.sapiPrivateGetV3CommissionRate(query)
         #
         # both SPOT & SWAP has same format
         #
@@ -2171,7 +2527,7 @@ class aster(Exchange, ImplicitAPI):
             'REJECTED': 'canceled',
             'EXPIRED': 'canceled',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_order_type(self, type: Str) -> Str:
         types = {
@@ -2183,7 +2539,7 @@ class aster(Exchange, ImplicitAPI):
             'TAKE_PROFIT_MARKET': 'market',
             'TRAILING_STOP_MARKET': 'market',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -2302,11 +2658,8 @@ class aster(Exchange, ImplicitAPI):
             request['origClientOrderId'] = clientOrderId
         else:
             request['orderId'] = id
-        response: dict
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPrivateGetV3Order(self.extend(request, paramsOmitted))
-        else:
-            response = await self.sapiPrivateGetV3Order(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.fapiPrivateGetV3Order(query) if (market['swap']) else await self.sapiPrivateGetV3Order(query)
         #
         # SPOT & SWAP has similar formats
         #
@@ -2363,11 +2716,8 @@ class aster(Exchange, ImplicitAPI):
             request['origClientOrderId'] = clientOrderId
         else:
             request['orderId'] = id
-        response: dict
-        if self.safe_bool(market, 'spot', False):
-            response = await self.sapiPrivateGetV3OpenOrder(self.extend(request, paramsOmitted))
-        else:
-            response = await self.fapiPrivateGetV3OpenOrder(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.sapiPrivateGetV3OpenOrder(query) if (market['spot']) else await self.fapiPrivateGetV3OpenOrder(query)
         #
         # SPOT & SWAP has similar formats
         #
@@ -2425,11 +2775,8 @@ class aster(Exchange, ImplicitAPI):
         if since is not None:
             request['startTime'] = since
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
-        response: List
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPrivateGetV3AllOrders(self.extend(requestUntil, paramsUntil))
-        else:
-            response = await self.sapiPrivateGetV3AllOrders(self.extend(requestUntil, paramsUntil))
+        query = self.extend(requestUntil, paramsUntil)
+        response = await self.fapiPrivateGetV3AllOrders(query) if (market['swap']) else await self.sapiPrivateGetV3AllOrders(query)
         #
         # SPOT & SWAP has similar responses
         #
@@ -2485,17 +2832,16 @@ class aster(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         if symbol is None:
             if self.safe_bool(self.options['fetchOpenOrders'], 'warnIfNoSymbol', False):
-                raise ExchangeError(self.id + ' fetchOpenOrders(): WARNING - self method without providing "symbol" argument uses 40 times more rate-limit quota. If you acknowledge self warning, set ' + self.id + '.options["fetchOpenOrders"]["warnIfNoSymbol"] = False to suppress self warning message.')
+                raise ExchangeError(self.id + ' fetchOpenOrders(): WARNING - this method without providing "symbol" argument uses 40 times more rate-limit quota. If you acknowledge this warning, set ' + self.id + '.options["fetchOpenOrders"]["warnIfNoSymbol"] = false to suppress this warning message.')
         else:
             market = self.market(symbol)
             request['symbol'] = market['id']
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchOpenOrders', market, paramsMarketType)
-        response = None
         if self.is_linear(marketType, subType):
-            response = await self.fapiPrivateGetV3OpenOrders(self.extend(request, paramsSubType))
-        elif marketType == 'spot':
-            response = await self.sapiPrivateGetV3OpenOrders(self.extend(request, paramsSubType))
+            orders = await self.fapiPrivateGetV3OpenOrders(self.extend(request, paramsSubType))
+            return self.parse_orders(orders, market, since, limit)
+        response = await self.sapiPrivateGetV3OpenOrders(self.extend(request, paramsSubType)) if (marketType == 'spot') else None
         #
         # SPOT & SWAP has similar responses
         #
@@ -2555,11 +2901,7 @@ class aster(Exchange, ImplicitAPI):
         await self.load_markets_and_sign_in()
         market = self.market(symbol)
         request = self.create_order_request(symbol, type, side, amount, price, params)
-        response: dict
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPrivatePostV3Order(request)
-        else:
-            response = await self.sapiPrivatePostV3Order(request)
+        response = await self.fapiPrivatePostV3Order(request) if (market['swap']) else await self.sapiPrivatePostV3Order(request)
         #
         # SPOT & SWAP has similar responses
         #
@@ -2622,8 +2964,8 @@ class aster(Exchange, ImplicitAPI):
             ordersRequests.append(orderRequest)
         orderSymbolsResolved = self.market_symbols(orderSymbols, None, False, True, True)
         market = self.market(orderSymbolsResolved[0])
-        if self.safe_bool(market, 'spot', False):
-            raise NotSupported(self.id + ' createOrders() does not support ' + self.safe_string(market, 'type', '') + ' orders')
+        if market['spot']:
+            raise NotSupported(self.id + ' createOrders() does not support ' + market['type'] + ' orders')
         request = {
             'batchOrders': ordersRequests,
         }
@@ -2665,17 +3007,19 @@ class aster(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
-        """
- @ignore
-        helper function to build the request
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: request to be sent to the exchange
-        """
+        # *
+        # @method
+        # @ignore
+        # @name aster#createOrderRequest
+        # @description helper function to build the request
+        # @param {string} symbol unified symbol of the market to create an order in
+        # @param {string} type 'market' or 'limit'
+        # @param {string} side 'buy' or 'sell'
+        # @param {float} amount how much you want to trade in units of the base currency
+        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {object} [params] extra parameters specific to the exchange API endpoint
+        # @returns {object} request to be sent to the exchange
+        #
         market = self.market(symbol)
         initialUppercaseType = type.upper()
         isMarketOrder = initialUppercaseType == 'MARKET'
@@ -2699,7 +3043,7 @@ class aster(Exchange, ImplicitAPI):
         uppercaseType = initialUppercaseType
         stopPrice = None
         if isTrailingPercentOrder:
-            if self.safe_bool(market, 'swap', False):
+            if market['swap']:
                 uppercaseType = 'TRAILING_STOP_MARKET'
                 request['callbackRate'] = trailingPercent
                 if trailingTriggerPrice is not None:
@@ -2716,7 +3060,7 @@ class aster(Exchange, ImplicitAPI):
                 uppercaseType = 'TAKE_PROFIT_MARKET'
             elif isLimitOrder:
                 uppercaseType = 'TAKE_PROFIT'
-        postOnly = self.is_post_only(isMarketOrder, None, params)
+        postOnly = self.is_post_only(isMarketOrder, False, params)
         if postOnly:
             request['timeInForce'] = 'GTX'
         # additional required fields per order type
@@ -2731,7 +3075,7 @@ class aster(Exchange, ImplicitAPI):
         quantityIsRequired = False
         request['type'] = uppercaseType
         if uppercaseType == 'MARKET':
-            if self.safe_bool(market, 'spot', False):
+            if market['spot']:
                 quoteOrderQty = self.handle_option('createOrder', 'quoteOrderQty', True)
                 if quoteOrderQty is True:
                     quoteOrderQtyNew = self.safe_string_2(params, 'quoteOrderQty', 'cost')
@@ -2788,14 +3132,25 @@ class aster(Exchange, ImplicitAPI):
             request['stopPrice'] = self.price_to_precision(symbol, stopPrice)
         tifOption, paramsTifOption = self.handle_option_string_and_params(params, 'createOrder', 'timeInForce')
         tifIsMissing = timeInForceIsRequired and (self.safe_string(params, 'timeInForce') is None) and (self.safe_string(request, 'timeInForce') is None)
-        omitKeys = ['newClientOrderId', 'clientOrderId', 'stopPrice', 'triggerPrice', 'trailingTriggerPrice', 'trailingPercent', 'trailingDelta', 'stopPrice', 'stopLossPrice', 'takeProfitPrice']
+        omitKeys = [
+            'newClientOrderId',
+            'clientOrderId',
+            'stopPrice',
+            'triggerPrice',
+            'trailingTriggerPrice',
+            'trailingPercent',
+            'trailingDelta',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ]
         requestParams = None
         if tifIsMissing:
             request['timeInForce'] = tifOption
             requestParams = self.omit(paramsTifOption, omitKeys)
         else:
             requestParams = self.omit(params, omitKeys)
-        if (self.safe_bool(self.options, 'builderFee', False)) and (self.safe_bool(market, 'swap', False)):
+        if (self.safe_bool(self.options, 'builderFee', False)) and (market['swap']):
             request['builder'] = self.safe_string(self.options, 'builder')
             request['feeRate'] = self.safe_string(self.options, 'builderRate')
         return self.extend(request, requestParams)
@@ -2818,11 +3173,14 @@ class aster(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response: dict
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPrivateDeleteV3AllOpenOrders(self.extend(request, params))
-        else:
-            response = await self.sapiPrivateDeleteV3AllOpenOrders(self.extend(request, params))
+        if market['swap']:
+            result = await self.fapiPrivateDeleteV3AllOpenOrders(self.extend(request, params))
+            return [
+                self.safe_order({
+                    'info': result,
+                }),
+            ]
+        response = await self.sapiPrivateDeleteV3AllOpenOrders(self.extend(request, params))
         #
         # SPOT & SWAP has same response
         #
@@ -2862,11 +3220,8 @@ class aster(Exchange, ImplicitAPI):
         else:
             request['orderId'] = id
         paramsOmitted = self.omit(params, ['origClientOrderId', 'clientOrderId'])
-        response: dict
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPrivateDeleteV3Order(self.extend(request, paramsOmitted))
-        else:
-            response = await self.sapiPrivateDeleteV3Order(self.extend(request, paramsOmitted))
+        query = self.extend(request, paramsOmitted)
+        response = await self.fapiPrivateDeleteV3Order(query) if (market['swap']) else await self.sapiPrivateDeleteV3Order(query)
         return self.parse_order(response, market)
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -2880,7 +3235,7 @@ class aster(Exchange, ImplicitAPI):
         :param str [symbol]: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str[] [params.origClientOrderIdList]: max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
         :param int[] [params.recvWindow]:
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -2901,9 +3256,8 @@ class aster(Exchange, ImplicitAPI):
             for i in range(0, len(ids)):
                 orderIdList.append(self.parse_to_numeric(ids[i]))
             request['orderIdList'] = orderIdList
-        response: List
-        if self.safe_bool(market, 'swap', False):
-            response = await self.fapiPrivateDeleteV3BatchOrders(self.extend(request, params))
+        if market['swap']:
+            orders = await self.fapiPrivateDeleteV3BatchOrders(self.extend(request, params))
             #
             #    [
             #        {
@@ -2936,14 +3290,15 @@ class aster(Exchange, ImplicitAPI):
             #        }
             #    ]
             #
+            return self.parse_orders(orders, market)
         else:
-            response = await self.sapiPrivateDeleteV3AllOpenOrders(self.extend(request, params))
+            orders = await self.sapiPrivateDeleteV3AllOpenOrders(self.extend(request, params))
             #
             #  {"code": 200,"msg": "The operation of cancel all open order is done."}
             #
-        return self.parse_orders(response, market)
+            return self.parse_orders(orders, market)
 
-    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
 
@@ -3115,7 +3470,7 @@ class aster(Exchange, ImplicitAPI):
             'marginMode': self.safe_string_lower(marginMode, 'marginType'),
         }
 
-    async def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Num = None, limit: Num = None, params: dict = {}) -> list[MarginModification]:
+    async def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[MarginModification]:
         """
         fetches the history of margin added or reduced from contract isolated positions
 
@@ -3187,20 +3542,22 @@ class aster(Exchange, ImplicitAPI):
         marketResolved = self.safe_market(marketId, market, None, 'swap')
         noErrorCode = errorCode is None
         success = errorCode == '200'
+        changeType = 'add' if (rawType == 1) else 'reduce'
+        status = 'ok' if (success or noErrorCode) else 'failed'
         return {
             'info': data,
             'symbol': marketResolved['symbol'],
-            'type': 'add' if (rawType == 1) else 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': self.safe_number(data, 'amount'),
             'code': self.safe_string(data, 'asset'),
             'total': None,
-            'status': 'ok' if (success or noErrorCode) else 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }
 
-    async def modify_margin_helper(self, symbol: str, amount: object, addOrReduce: float, params: dict = {}) -> MarginModification:
+    async def modify_margin_helper(self, symbol: str, amount: float, addOrReduce: float, params: dict = {}) -> MarginModification:
         await self.load_markets_and_sign_in()
         market = self.market(symbol)
         amountValue = self.amount_to_precision(symbol, amount)
@@ -3219,7 +3576,9 @@ class aster(Exchange, ImplicitAPI):
         #         "type": 1
         #     }
         #
-        return self.extend(self.parse_margin_modification(response, market), {'code': code})
+        return self.extend(self.parse_margin_modification(response, market), {
+            'code': code,
+        })
 
     async def reduce_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
         """
@@ -3275,7 +3634,7 @@ class aster(Exchange, ImplicitAPI):
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-income-historyuser_data
 
@@ -3291,7 +3650,7 @@ class aster(Exchange, ImplicitAPI):
         await self.load_markets_and_sign_in()
         market = None
         request = {
-            'incomeType': 'FUNDING_FEE',  # "TRANSFER"，"WELCOME_BONUS", "REALIZED_PNL"，"FUNDING_FEE", "COMMISSION", "INSURANCE_CLEAR", and "MARKET_MERCHANT_RETURN_REWARD"
+            'incomeType': 'FUNDING_FEE',
         }
         if symbol is not None:
             market = self.market(symbol)
@@ -3357,7 +3716,7 @@ class aster(Exchange, ImplicitAPI):
             'INSURANCE_CLEAR': 'settlement',
             'MARKET_MERCHANT_RETURN_REWARD': 'cashback',
         }
-        return self.safe_string(ledgerType, type, type)
+        return self.safe_string(ledgerType, (type), type)
 
     async def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -3430,10 +3789,9 @@ class aster(Exchange, ImplicitAPI):
         notionalStringAbs = Precise.string_abs(notionalString)
         maintenanceMarginPercentageString = None
         for i in range(0, len(leverageBracket)):
-            bracket = leverageBracket[i]
-            if Precise.string_lt(notionalStringAbs, self.safe_string(bracket, 0)):
+            if Precise.string_lt(notionalStringAbs, self.safe_string(leverageBracket[i], 0)):
                 break
-            maintenanceMarginPercentageString = self.safe_string(bracket, 1)
+            maintenanceMarginPercentageString = self.safe_string(leverageBracket[i], 1)
         notional = self.parse_number(notionalStringAbs)
         contractsAbs = Precise.string_abs(self.safe_string(position, 'positionAmt'))
         contracts = self.parse_number(contractsAbs)
@@ -3455,7 +3813,7 @@ class aster(Exchange, ImplicitAPI):
         contractSize = self.safe_number(marketResolved, 'contractSize')
         contractSizeString = self.number_to_string(contractSize)
         # as oppose to notionalValue
-        linear = ('notional' in position)
+        linear = (self.safe_string(position, 'notional') is not None)
         if marginMode == 'cross':
             # calculate collateral
             precision = self.safe_dict(marketResolved, 'precision', {})
@@ -3650,7 +4008,11 @@ class aster(Exchange, ImplicitAPI):
             position = positions[i]
             marketId = self.safe_string(position, 'symbol')
             market = self.safe_market(marketId, None, None, 'contract')
-            code = market['quote'] if (self.safe_bool(market, 'linear', False)) else market['base']
+            code = None
+            if market['linear']:
+                code = self.safe_string(market, 'quote')
+            else:
+                code = self.safe_string(market, 'base')
             maintenanceMargin = self.safe_string(position, 'maintMargin')
             # check for maintenance margin so empty positions are not returned
             isPositionOpen = (maintenanceMargin != '0') and (maintenanceMargin != '0.00000000')
@@ -3700,10 +4062,9 @@ class aster(Exchange, ImplicitAPI):
         leverageBracket = self.safe_list(leverageBrackets, symbol, [])
         maintenanceMarginPercentageString = None
         for i in range(0, len(leverageBracket)):
-            bracket = leverageBracket[i]
-            if Precise.string_lt(notionalStringAbs, self.safe_string(bracket, 0)):
+            if Precise.string_lt(notionalStringAbs, self.safe_string(leverageBracket[i], 0)):
                 break
-            maintenanceMarginPercentageString = self.safe_string(bracket, 1)
+            maintenanceMarginPercentageString = self.safe_string(leverageBracket[i], 1)
         maintenanceMarginPercentage = self.parse_number(maintenanceMarginPercentageString)
         unrealizedPnlString = self.safe_string(position, 'unrealizedProfit')
         unrealizedPnl = self.parse_number(unrealizedPnlString)
@@ -3824,7 +4185,7 @@ class aster(Exchange, ImplicitAPI):
 
     async def fetch_account_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
- @ignore
+        @ignore
         fetch account positions
 
         https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
@@ -3887,16 +4248,18 @@ class aster(Exchange, ImplicitAPI):
                     floorValue = self.safe_string(bracket, 'notionalFloor')
                     maintenanceMarginPercentage = self.safe_string(bracket, 'maintMarginRatio')
                     result.append([floorValue, maintenanceMarginPercentage])
-                self.options['leverageBrackets'][symbol] = result
+                leverageBracketsDict = self.safe_dict(self.options, 'leverageBrackets', {})
+                leverageBracketsDict[symbol] = result
+                self.options['leverageBrackets'] = leverageBracketsDict
         return self.options['leverageBrackets']
 
-    def keccak_message(self, message: object) -> str:
+    def keccak_message(self, message: bytes) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
 
-    def sign_message(self, message: object, privateKey: str) -> str:
+    def sign_message(self, message: bytes, privateKey: str) -> str:
         return self.sign_hash(self.keccak_message(message), privateKey[-64:])
 
-    def sign_withdraw_payload(self, withdrawPayload: object, network: object) -> str:
+    def sign_withdraw_payload(self, withdrawPayload: dict, network: Str) -> str:
         chainId = self.safe_integer(withdrawPayload, 'chainId')
         domain = {
             'chainId': chainId,
@@ -3906,14 +4269,38 @@ class aster(Exchange, ImplicitAPI):
         }
         messageTypes = {
             'Action': [
-                {'name': 'type', 'type': 'string'},
-                {'name': 'destination', 'type': 'address'},
-                {'name': 'destination Chain', 'type': 'string'},
-                {'name': 'token', 'type': 'string'},
-                {'name': 'amount', 'type': 'string'},
-                {'name': 'fee', 'type': 'string'},
-                {'name': 'nonce', 'type': 'uint256'},
-                {'name': 'aster chain', 'type': 'string'},
+                {
+                    'name': 'type',
+                    'type': 'string',
+                },
+                {
+                    'name': 'destination',
+                    'type': 'address',
+                },
+                {
+                    'name': 'destination Chain',
+                    'type': 'string',
+                },
+                {
+                    'name': 'token',
+                    'type': 'string',
+                },
+                {
+                    'name': 'amount',
+                    'type': 'string',
+                },
+                {
+                    'name': 'fee',
+                    'type': 'string',
+                },
+                {
+                    'name': 'nonce',
+                    'type': 'uint256',
+                },
+                {
+                    'name': 'aster chain',
+                    'type': 'string',
+                },
             ],
         }
         request = {
@@ -3957,13 +4344,13 @@ class aster(Exchange, ImplicitAPI):
         }
         chainId = self.safe_integer(paramsWithdrawTag, 'chainId')
         # TODO: check how ARBI signature would work
-        networks = self.safe_dict(self.options, 'networks', {})
+        networks = self.options['networks']
         network = self.safe_string_upper(paramsWithdrawTag, 'network')
         if network is not None:
             network = self.safe_string(self.networkAliases, network, network)  # accepts aliases like ETH for ERC20
         network = self.safe_string(networks, network, network)
         if (chainId is None) and (network is not None):
-            chainIds = self.safe_dict(self.options, 'networksToChainId', {})
+            chainIds = self.options['networksToChainId']
             chainId = self.safe_integer(chainIds, network)
         if chainId is None:
             raise ArgumentsRequired(self.id + ' withdraw require chainId or network parameter')
@@ -4062,29 +4449,29 @@ class aster(Exchange, ImplicitAPI):
         statuses = {
             'SUCCESS': 'ok',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
-    def hash_message(self, binaryMessage: object) -> str:
+    def hash_message(self, binaryMessage: bytes) -> str:
         # const binaryMessage = this.encode (message);
-        binaryMessageLength = self.binary_length(binaryMessage)
+        binaryMessageLength = len(binaryMessage)
         x19 = self.base16_to_binary('19')
         newline = self.base16_to_binary('0a')
-        prefix = self.binary_concat(x19, self.encode('Ethereum Signed Message:'), newline, self.encode(self.number_to_string(binaryMessageLength)))
-        return '0x' + self.hash(self.binary_concat(prefix, binaryMessage), 'keccak', 'hex')
+        prefix = (x19 + self.encode('Ethereum Signed Message:') + newline + self.encode(self.number_to_string(binaryMessageLength)))
+        return '0x' + self.hash((prefix + binaryMessage), 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> str:
         self.check_required_credentials()
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
-        r = signature['r']
-        s = signature['s']
-        v = self.int_to_base16(self.sum(27, signature['v']))
+        r = self.safe_string(signature, 'r', '')
+        s = self.safe_string(signature, 's', '')
+        v = self.int_to_base16((27 + (signature['v'] if isinstance(signature['v'], (int, float)) else 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = baseApiUrl + '/' + path
         if apiName == 'fapiPublic' or apiName == 'sapiPublic':
             if len(params) > 0:
@@ -4113,7 +4500,10 @@ class aster(Exchange, ImplicitAPI):
             }
             messageTypes = {
                 'Message': [
-                    {'name': 'msg', 'type': 'string'},
+                    {
+                        'name': 'msg',
+                        'type': 'string',
+                    },
                 ],
             }
             # Build v3 params: original endpoint params + nonce (microseconds) + user + signer
@@ -4124,26 +4514,46 @@ class aster(Exchange, ImplicitAPI):
                 'signer': signerAddress,
             }, params)
             paramString = None
-            paramsToEncode: dict
+            paramsToEncode = None
             isApproveBuilder = (path.find('/approveBuilder') >= 0)
             if isApproveBuilder:
                 # domain['name'] = 'Aster';
                 messageTypes = {
                     'ApproveBuilder': [
-                        {'name': 'Builder', 'type': 'string'},
-                        {'name': 'MaxFeeRate', 'type': 'string'},
-                        {'name': 'BuilderName', 'type': 'string'},
-                        {'name': 'AsterChain', 'type': 'string'},
-                        {'name': 'User', 'type': 'string'},
-                        {'name': 'Nonce', 'type': 'uint256'},
+                        {
+                            'name': 'Builder',
+                            'type': 'string',
+                        },
+                        {
+                            'name': 'MaxFeeRate',
+                            'type': 'string',
+                        },
+                        {
+                            'name': 'BuilderName',
+                            'type': 'string',
+                        },
+                        {
+                            'name': 'AsterChain',
+                            'type': 'string',
+                        },
+                        {
+                            'name': 'User',
+                            'type': 'string',
+                        },
+                        {
+                            'name': 'Nonce',
+                            'type': 'uint256',
+                        },
                     ],
                 }
-                del finalParams['signer']  # signer is not needed for approveBuilder endpoint
-                paramString = self.encode_values_with_json(finalParams)
-                paramsToEncode = self.capitalize_keys(finalParams)
+                builderParams = self.omit(finalParams, 'signer')  # signer is not needed for approveBuilder endpoint
+                paramString = self.encode_values_with_json(builderParams)
+                paramsToEncode = self.capitalize_keys(builderParams)
             else:
                 paramString = self.encode_values_with_json(finalParams)
-                paramsToEncode = {'msg': paramString}
+                paramsToEncode = {
+                    'msg': paramString,
+                }
             encodedMessage = self.eth_encode_structured_data(domain, messageTypes, paramsToEncode)
             signature = self.sign_message(encodedMessage, self.privateKey)
             queryString = paramString + '&' + 'signature=' + signature
@@ -4153,8 +4563,18 @@ class aster(Exchange, ImplicitAPI):
                 formHeaders = {
                     'Content-Type': 'application/x-www-form-urlencoded',
                 }
-                return {'url': url, 'method': method, 'body': queryString, 'headers': formHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+                return {
+                    'url': url,
+                    'method': method,
+                    'body': queryString,
+                    'headers': formHeaders,
+                }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
     def encode_values_with_json(self, values: dict) -> str:
         encodedString = ''
@@ -4163,7 +4583,12 @@ class aster(Exchange, ImplicitAPI):
             key = keys[i]
             value = values[key]
             isObj = isinstance(value, list) or self.is_dictionary(value)
-            valueJsonified = self.json(value) if isObj else str(value)
+            isBool = self.safe_bool(values, key) is not None
+            valueJsonified = ''
+            if isObj or isBool:
+                valueJsonified = self.json(value)
+            else:
+                valueJsonified = self.safe_string(values, key, '')
             encoded = self.encode_uri_component(valueJsonified)
             encodedString += key + '=' + encoded + '&'
         return encodedString[0:-1]
@@ -4181,7 +4606,7 @@ class aster(Exchange, ImplicitAPI):
     async def load_markets_and_sign_in(self):
         await asyncio.gather(*[self.load_markets(), self.sign_in()])
 
-    async def sign_in(self, params: dict = {}):
+    async def sign_in(self, params: dict = {}) -> bool:
         """
         sign in, must be called prior to using other authenticated methods
 
@@ -4249,7 +4674,7 @@ class aster(Exchange, ImplicitAPI):
                 self.options['builderFee'] = False  # disable if err
         return None  # just c#
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

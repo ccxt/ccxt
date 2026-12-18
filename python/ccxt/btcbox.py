@@ -7,15 +7,15 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.btcbox import ImplicitAPI
 import hashlib
 import json
-from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import InvalidNonce
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -135,32 +135,56 @@ class btcbox(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'depth': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'tickers': {'cost': 1},
+                        'depth': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'balance': {'cost': 1},
-                        'order_history': {'cost': 1},
-                        'trade_add': {'cost': 1},
-                        'trade_cancel': {'cost': 1},
-                        'trade_list': {'cost': 1},
-                        'trade_view': {'cost': 1},
-                        'wallet': {'cost': 1},
+                        'balance': {
+                            'cost': 1,
+                        },
+                        'order_history': {
+                            'cost': 1,
+                        },
+                        'trade_add': {
+                            'cost': 1,
+                        },
+                        'trade_cancel': {
+                            'cost': 1,
+                        },
+                        'trade_list': {
+                            'cost': 1,
+                        },
+                        'trade_view': {
+                            'cost': 1,
+                        },
+                        'wallet': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'webApi': {
                     'get': {
-                        'ajax/coin/coinInfo': {'cost': 1},
+                        'ajax/coin/coinInfo': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
             'options': {
                 'fetchMarkets': {
-                    'webApiEnable': True,  # fetches from WEB
+                    'webApiEnable': True,
                     'webApiRetries': 3,
                 },
             },
@@ -230,12 +254,12 @@ class btcbox(Exchange, ImplicitAPI):
                 '104': AuthenticationError,
                 '105': PermissionDenied,
                 '106': InvalidNonce,
-                '107': InvalidOrder,  # price should be an integer
+                '107': InvalidOrder,
                 '200': InsufficientFunds,
-                '201': InvalidOrder,  # amount too small
-                '202': InvalidOrder,  # price should be [0 : 1000000]
+                '201': InvalidOrder,
+                '202': InvalidOrder,
                 '203': OrderNotFound,
-                '401': OrderNotFound,  # cancel canceled, closed or non-existent order
+                '401': OrderNotFound,
                 '402': DDoSProtection,
             },
         })
@@ -251,7 +275,8 @@ class btcbox(Exchange, ImplicitAPI):
         response1, response2 = [promise1, promise2]
         #
         result2Data = self.safe_dict(response2, 'data', {})
-        marketIds = list(response1.keys())
+        tickersById = self.extend({}, response1)
+        marketIds = list(tickersById.keys())
         markets = []
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
@@ -260,7 +285,7 @@ class btcbox(Exchange, ImplicitAPI):
             quote = self.safe_string(symbolParts, 1, '')
             quoteId = quote.lower()
             id = baseCurr.lower()
-            res = self.safe_dict(response1, marketId, {})
+            res = self.safe_dict(tickersById, marketId, {})
             symbol = baseCurr + '/' + quote
             fee = self.parse_number('0.0005') if (id == 'BTC') else self.parse_number('0.0010')
             details = self.safe_dict(result2Data, id, {})
@@ -379,17 +404,20 @@ class btcbox(Exchange, ImplicitAPI):
         })
 
     def parse_balance(self, response: dict) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         codes = list(self.currencies.keys())
         for i in range(0, len(codes)):
             code = codes[i]
             currency = self.currency(code)
             currencyId = self.safe_string(currency, 'id', '')
             free = currencyId + '_balance'
-            if free in response:
+            freeValue = self.safe_string(response, free)
+            if freeValue is not None:
                 account = self.account()
                 used = currencyId + '_lock'
-                account['free'] = self.safe_string(response, free)
+                account['free'] = freeValue
                 account['used'] = self.safe_string(response, used)
                 result[code] = account
         return self.safe_balance(result)
@@ -410,7 +438,7 @@ class btcbox(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://blog.btcbox.jp/en/archives/8762#toc6
 
@@ -504,7 +532,6 @@ class btcbox(Exchange, ImplicitAPI):
         id = self.safe_string(trade, 'tid')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'amount')
-        type = None
         side = self.safe_string(trade, 'type')
         return self.safe_trade({
             'info': trade,
@@ -513,7 +540,7 @@ class btcbox(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'symbol': marketResolved['symbol'],
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': None,
             'price': priceString,
@@ -616,11 +643,11 @@ class btcbox(Exchange, ImplicitAPI):
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
             # TODO: complete list
-            'part': 'open',  # partially or not at all executed
-            'all': 'closed',  # fully executed
+            'part': 'open',
+            'all': 'closed',
             'cancelled': 'canceled',
-            'closed': 'closed',  # never encountered, seems to be bug in the doc
-            'no': 'closed',  # not clarified in the docs...
+            'closed': 'closed',
+            'no': 'closed',
         }
         if status is None:
             return None
@@ -722,7 +749,7 @@ class btcbox(Exchange, ImplicitAPI):
         symbolResolved = 'BTC/JPY' if (symbol is None) else symbol
         market = self.market(symbolResolved)
         request = {
-            'type': type,  # 'open' or 'all'
+            'type': type,
             'coin': market['baseId'],
         }
         response = self.privatePostTradeList(self.extend(request, params))
@@ -778,15 +805,15 @@ class btcbox(Exchange, ImplicitAPI):
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + self.version + '/' + path
         if apiName == 'public':
             if len(params) > 0:
                 url = apiUrl + '/' + self.version + '/' + path + '?' + self.urlencode(params)
         elif apiName == 'webApi':
-            url = self.safe_string(self.urls, 'www', '') + '/' + path
+            url = (self.urls['www']) + '/' + path
         else:
             self.check_required_credentials()
             nonce = self.number_to_string(self.nonce())
@@ -801,10 +828,20 @@ class btcbox(Exchange, ImplicitAPI):
             signedHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
             }
-            return {'url': url, 'method': method, 'body': signedBody, 'headers': signedHeaders}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': signedBody,
+                'headers': signedHeaders,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # resort to defaultErrorHandler
         # typical error response: {"result":false,"code":"401"}
@@ -818,12 +855,18 @@ class btcbox(Exchange, ImplicitAPI):
         self.throw_exactly_matched_exception(self.exceptions, codeError, feedback)
         raise ExchangeError(feedback)  # unknown message
 
-    def request(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}, config: dict = {}):
+    def request(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}, config: dict = {}) -> dict | list:
         response = self.fetch2(path, api, method, params, config)
-        if isinstance(response, str):
-            # sometimes the exchange returns whitespace prepended to json
-            strippedResponse = self.strip(response)
-            if not self.is_json_encoded_object(strippedResponse):
-                raise ExchangeError(self.id + ' ' + strippedResponse)
-            response = json.loads(strippedResponse)
-        return response
+        text = self.get_response_text(response)
+        if text is None:
+            return response
+        return json.loads(text)
+
+    def get_response_text(self, response: dict | list | str) -> Str:
+        if not isinstance(response, str):
+            return None
+        # sometimes the exchange returns whitespace prepended to json
+        strippedResponse = response.strip()
+        if not self.is_json_encoded_object(strippedResponse):
+            raise ExchangeError(self.id + ' ' + strippedResponse)
+        return strippedResponse

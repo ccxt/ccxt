@@ -4,10 +4,11 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import apexRest from '../apex.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Bool, Dict, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Dict, Dictionary, Int, List, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, NetworkError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -102,7 +103,7 @@ export default class apex extends apexRest {
             const messageHash = 'trade:' + symbol;
             messageHashes.push (messageHash);
         }
-        const trades = await this.watchTopics (url, messageHashes, topics, params);
+        const trades = await this.watchTopics (url, messageHashes, topics, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -112,7 +113,7 @@ export default class apex extends apexRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "recentlyTrade.H.BTCUSDT",
@@ -139,12 +140,11 @@ export default class apex extends apexRest {
         const marketId = this.safeString (parts, 2);
         const market = this.safeMarket (marketId, undefined, undefined);
         const symbol = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const length = trades.length;
         for (let j = 0; j < length; j++) {
             const index = length - j - 1;
@@ -172,7 +172,7 @@ export default class apex extends apexRest {
         const id = this.safeStringN (trade, [ 'i', 'id', 'v' ]);
         const marketId = this.safeString2 (trade, 's', 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market, undefined);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeIntegerN (trade, [ 't', 'T', 'createdAt' ]);
         const side = this.safeStringLower2 (trade, 'S', 'side');
         const price = this.safeString2 (trade, 'p', 'price');
@@ -239,11 +239,11 @@ export default class apex extends apexRest {
             const messageHash = 'orderbook:' + symbol;
             messageHashes.push (messageHash);
         }
-        const orderbook: WsOrderBook = await this.watchTopics (url, messageHashes, topics, params);
+        const orderbook = await this.watchTopics (url, messageHashes, topics, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    async watchTopics (url: string, messageHashes: string[], topics: string[], params: Dict = {}) {
+    async watchTopics (url: string, messageHashes: string[], topics: string[], params: Dict = {}): Promise<unknown> {
         // apex's server rejects a subscribe whose args include any
         // already-subscribed topic ("topic:already subscribed ..."). Since the
         // connection is now reused across watch* calls, filter to only the
@@ -252,7 +252,8 @@ export default class apex extends apexRest {
         const client = this.client (url);
         const newTopics: string[] = [];
         for (let i = 0; i < topics.length; i++) {
-            if (!(messageHashes[i] in client.subscriptions)) {
+            const messageHash = this.safeString (messageHashes, i, '');
+            if (!(messageHash in client.subscriptions)) {
                 newTopics.push (topics[i]);
             }
         }
@@ -276,7 +277,7 @@ export default class apex extends apexRest {
         let url = this.safeString (this.options, 'wsPublicUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds ().toString ();
-            const wsEndpoint: Str = this.safeString (this.urls['api']['ws'], 'public', '');
+            const wsEndpoint: string = this.urls['api']['ws']['public'];
             this.options['wsPublicUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
             url = this.safeString (this.options, 'wsPublicUrl', '');
         }
@@ -287,14 +288,14 @@ export default class apex extends apexRest {
         let url = this.safeString (this.options, 'wsPrivateUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds ().toString ();
-            const wsEndpoint: Str = this.safeString (this.urls['api']['ws'], 'private', '');
+            const wsEndpoint: string = this.urls['api']['ws']['private'];
             this.options['wsPrivateUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
             url = this.safeString (this.options, 'wsPrivateUrl', '');
         }
         return url;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "orderbook25.H.BTCUSDT",
@@ -351,16 +352,15 @@ export default class apex extends apexRest {
             orderbook['datetime'] = this.iso8601 (timestamp);
         }
         const messageHash = 'orderbook' + ':' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve (orderbook, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const bidAsk = this.parseOrderBookBidAsk (delta, 0, 1);
         bookside.storeArray (bidAsk);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -380,12 +380,12 @@ export default class apex extends apexRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const url = this.getWsPublicUrl ();
         const messageHash = 'ticker:' + symbolValue;
         const marketId: Str = this.safeString (market, 'id2', '');
         const topics = [ 'instrumentInfo' + '.H.' + marketId ];
-        return await this.watchTopics (url, [ messageHash ], topics, params);
+        return await this.watchTopics (url, [ messageHash ], topics, params) as Ticker;
     }
 
     /**
@@ -425,7 +425,7 @@ export default class apex extends apexRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         // "topic":"instrumentInfo.H.BTCUSDT",
         //     "type":"snapshot",
         //     "data":{
@@ -450,11 +450,11 @@ export default class apex extends apexRest {
         const topic = this.safeString (message, 'topic', '');
         const updateType = this.safeString (message, 'type', '');
         const data = this.safeDict (message, 'data', {});
-        let symbol: Str = undefined;
         let parsed = this.parseTicker (data);
+        let symbol = parsed['symbol'];
         if ((updateType === 'snapshot')) {
             parsed = this.parseTicker (data);
-            symbol = this.safeString (parsed, 'symbol');
+            symbol = parsed['symbol'];
         } else if (updateType === 'delta') {
             const topicParts = topic.split ('.');
             const topicLength = topicParts.length;
@@ -465,13 +465,17 @@ export default class apex extends apexRest {
             const rawTicker = this.safeDict (ticker, 'info', {});
             const merged = this.extend (rawTicker, data);
             parsed = this.parseTicker (merged);
+        } else {
+            symbol = undefined;
         }
         const timestamp = this.safeIntegerProduct (message, 'ts', 0.001);
         parsed['timestamp'] = timestamp;
         parsed['datetime'] = this.iso8601 (timestamp);
-        this.tickers[symbol as string] = parsed;
-        const messageHash = 'ticker:' + symbol;
-        client.resolve (this.tickers[symbol as string], messageHash);
+        if (symbol !== undefined) {
+            this.tickers[symbol] = parsed;
+            const messageHash = 'ticker:' + symbol;
+            client.resolve (parsed, messageHash);
+        }
     }
 
     /**
@@ -488,8 +492,9 @@ export default class apex extends apexRest {
      */
     override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         params['callerMethodName'] = 'watchOHLCV';
-        const result = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, params);
-        return result[symbol][timeframe];
+        const result: Dictionary<Dictionary<OHLCV[]>> = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, params);
+        const bySymbol: Dict = result[symbol];
+        return bySymbol[timeframe];
     }
 
     /**
@@ -503,7 +508,7 @@ export default class apex extends apexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -520,7 +525,7 @@ export default class apex extends apexRest {
             rawHashes.push ('candle.' + timeframeId + '.' + marketId);
             messageHashes.push ('ohlcv::' + market['symbol'] + '::' + unfiedTimeframe);
         }
-        const [ symbol, timeframe, stored ] = await this.watchTopics (url, messageHashes, rawHashes, params);
+        const [ symbol, timeframe, stored ] = await this.watchTopics (url, messageHashes, rawHashes, params) as [string, string, ArrayCacheByTimestamp];
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit (symbol, limit);
@@ -529,7 +534,7 @@ export default class apex extends apexRest {
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "candle.5.BTCUSDT",
@@ -558,6 +563,9 @@ export default class apex extends apexRest {
         const topicLength = topicParts.length;
         const timeframeId = this.safeString (topicParts, 1);
         const timeframe = this.findTimeframe (timeframeId);
+        if (timeframe === undefined) {
+            return;
+        }
         const marketId = this.safeString (topicParts, topicLength - 1);
         const isSpot = client.url.indexOf ('spot') > -1;
         let marketType: Str = 'contract';
@@ -567,12 +575,10 @@ export default class apex extends apexRest {
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol = this.safeString (market, 'symbol', '');
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe as string);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe as string] = stored;
+        if (!(timeframe in this.ohlcvs[symbol])) {
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (this.safeInteger (this.options, 'OHLCVLimit', 1000));
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV (data[i]);
             stored.append (parsed);
@@ -582,7 +588,7 @@ export default class apex extends apexRest {
         client.resolve (resolveData, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "start": 1670363160000,
@@ -632,7 +638,7 @@ export default class apex extends apexRest {
         }
         const url = this.getWsPrivateUrl ();
         await this.authenticate (url);
-        const trades = await this.watchTopics (url, [ messageHash ], [ 'myTrades' ], params);
+        const trades = await this.watchTopics (url, [ messageHash ], [ 'myTrades' ], params) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -656,12 +662,7 @@ export default class apex extends apexRest {
             await this.loadMarkets ();
         }
         let messageHash: string = '';
-        let symbolsNormalized2: Strings = undefined;
-        if (this.isEmpty (symbols)) {
-            symbolsNormalized2 = symbols;
-        } else {
-            symbolsNormalized2 = this.marketSymbols (symbols);
-        }
+        const symbolsNormalized2: Strings = this.marketSymbols (symbols);
         if (!this.isEmpty (symbols)) {
             messageHash = '::' + (symbolsNormalized2 as string[]).join (',');
         }
@@ -676,7 +677,7 @@ export default class apex extends apexRest {
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized2, since, limit, true);
         }
         const topics = [ 'positions' ];
-        const newPositions = await this.watchTopics (url, [ messageHash ], topics, params);
+        const newPositions = await this.watchTopics (url, [ messageHash ], topics, params) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
@@ -707,7 +708,7 @@ export default class apex extends apexRest {
         const url = this.getWsPrivateUrl ();
         await this.authenticate (url);
         const topics = [ 'orders' ];
-        const orders = await this.watchTopics (url, [ messageHash ], topics, params);
+        const orders = await this.watchTopics (url, [ messageHash ], topics, params) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -715,7 +716,7 @@ export default class apex extends apexRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrades (client: Client, lists: any[]) {
+    handleMyTrades (client: Client, lists: Dict[]): void {
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -740,8 +741,7 @@ export default class apex extends apexRest {
         const trades = this.myTrades;
         const symbols: Dict = {};
         for (let i = 0; i < lists.length; i++) {
-            const rawTrade = this.safeDict (lists, i, {});
-            const parsed = this.parseWsTrade (rawTrade);
+            const parsed = this.parseWsTrade (this.safeDict (lists, i, {}));
             const symbol = parsed['symbol'];
             symbols[symbol as string] = true;
             trades.append (parsed);
@@ -757,7 +757,7 @@ export default class apex extends apexRest {
         client.resolve (trades, messageHash);
     }
 
-    handleOrder (client: Client, lists: any[]) {
+    handleOrder (client: Client, lists: Dict[]): void {
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -809,7 +809,7 @@ export default class apex extends apexRest {
         client.resolve (orders, messageHash);
     }
 
-    setPositionsCache (client: Client, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, symbols: Strings = undefined): void {
         if (this.positions !== undefined) {
             return;
         }
@@ -820,19 +820,13 @@ export default class apex extends apexRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
-        const fetchFunctions = [
-            this.fetchPositions (),
-        ];
-        const promises = await Promise.all (fetchFunctions);
+        const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
-        for (let i = 0; i < promises.length; i++) {
-            const positions = promises[i];
-            for (let ii = 0; ii < positions.length; ii++) {
-                cache.append (positions[ii]);
-            }
+        for (let i = 0; i < positions.length; i++) {
+            cache.append (positions[i]);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
@@ -842,7 +836,7 @@ export default class apex extends apexRest {
         }
     }
 
-    handlePositions (client: Client, lists: any[]) {
+    handlePositions (client: Client, lists: Dict[]): void {
         //
         // [
         //     {
@@ -871,8 +865,7 @@ export default class apex extends apexRest {
         const cache = this.positions;
         const newPositions: Position[] = [];
         for (let i = 0; i < lists.length; i++) {
-            const rawPosition = this.safeDict (lists, i, {});
-            const position = this.parsePosition (rawPosition);
+            const position = this.parsePosition (this.safeDict (lists, i, {}));
             const side = this.safeString (position, 'side');
             // hacky solution to handle closing positions
             // without crashing, we should handle this properly later
@@ -890,7 +883,7 @@ export default class apex extends apexRest {
                 cache.append (position);
             }
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -904,7 +897,7 @@ export default class apex extends apexRest {
         client.resolve (newPositions, 'positions');
     }
 
-    async authenticate (url: string, params: Dict = {}) {
+    async authenticate (url: string, params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const timestamp = this.milliseconds ().toString ();
         const request_path = '/ws/accounts';
@@ -914,12 +907,11 @@ export default class apex extends apexRest {
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool (client.subscriptions, messageHash) === undefined) {
             // auth sign
             const message = {
                 'op': 'login',
-                'args': [ JSON.stringify ({
+                'args': [ this.json ({
                     'type': 'login',
                     'topics': [ 'ws_zk_accounts_v3' ],
                     'httpMethod': http_method,
@@ -935,7 +927,7 @@ export default class apex extends apexRest {
         return await future;
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //   {
         //       "success": false,
@@ -1013,7 +1005,7 @@ export default class apex extends apexRest {
             if (error instanceof AuthenticationError) {
                 const messageHash = 'authenticated';
                 client.reject (error, messageHash);
-                if (messageHash in client.subscriptions) {
+                if (this.safeBool (client.subscriptions, messageHash) !== undefined) {
                     delete client.subscriptions[messageHash];
                 }
             } else {
@@ -1024,7 +1016,7 @@ export default class apex extends apexRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -1049,9 +1041,9 @@ export default class apex extends apexRest {
             'auth': this.handleAuthenticate,
             'ping': this.handlePing,
         };
-        const exacMethod = this.safeValue (methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call (this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call (this, client, message);
             return;
         }
         const keys = Object.keys (methods);
@@ -1070,7 +1062,7 @@ export default class apex extends apexRest {
         }
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         const timeStamp = this.milliseconds ();
         client.lastPong = timeStamp;
         return {
@@ -1079,7 +1071,7 @@ export default class apex extends apexRest {
         };
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         //
         //     {"op": "ping", "args": ["1761069137485"]}
         //
@@ -1107,12 +1099,12 @@ export default class apex extends apexRest {
         return message;
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         client.lastPong = this.milliseconds ();
         this.spawn (this.pong, client, message);
     }
 
-    handleAccount (client: Client, message: Dict) {
+    handleAccount (client: Client, message: Dict): void {
         const contents = this.safeDict (message, 'contents', {});
         const fills = this.safeList (contents, 'fills', []);
         if (fills !== undefined) {
@@ -1141,12 +1133,13 @@ export default class apex extends apexRest {
         const code = this.safeInteger (message, 'retCode');
         const messageHash = 'authenticated';
         if (success || (code === 0)) {
-            const future = this.safeValue (client.futures, messageHash);
-            future.resolve (true);
+            if (messageHash in client.futures) {
+                client.reusableFuture (messageHash).resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);
-            if (messageHash in client.subscriptions) {
+            if (this.safeBool (client.subscriptions, messageHash) !== undefined) {
                 delete client.subscriptions[messageHash];
             }
         }
