@@ -126,7 +126,7 @@ impl Luno {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             if (self.markets).is_none() {
@@ -180,7 +180,7 @@ impl Luno {
         let symbolValue: &str = ((market).symbol).as_str();
         let mut messageHash: String = format!("{}{}", "trades:", symbolValue);
         if !(self.trades.has(&(symbolValue))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbolValue); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut stored: Option<Cache> = self.trades.lookup(&(symbolValue));
@@ -223,7 +223,7 @@ impl Luno {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             if (self.markets).is_none() {
@@ -282,7 +282,7 @@ impl Luno {
         //
         let mut symbol: String = self.safe_string_k_opt(subscription, "symbol", &[]).unwrap_or_default();
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
-        let timestamp: Option<i64> = self.safe_integer_k(message, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "timestamp");
         if !(self.orderbooks.has(&(symbol))) {
             { let __key = &(symbol); let __book = self.indexed_order_book(&[Value::Dict(Dict::default())]); CacheStore::put(&mut self.orderbooks, __key, __book); }
         }
@@ -302,7 +302,7 @@ impl Luno {
             orderbook.set_book_meta("timestamp", Value::from(timestamp));
             orderbook.set_book_meta("datetime", self.iso8601(&(timestamp)));
         }
-        let nonce: Option<i64> = self.safe_integer_k(message, "sequence", &[]).as_i64();
+        let nonce: Option<i64> = self.safe_integer_k_i64(message, "sequence");
         orderbook.set_book_meta("nonce", Value::from(nonce));
         { (client).resolve(Value::from(orderbook), Some((messageHash).as_str())); };
     }
@@ -350,8 +350,8 @@ impl Luno {
         let amountKey: &Value = if matches!(amountKey, Value::Null) { __def_2 = Value::from("volume"); &__def_2 } else { amountKey };
         let __def_3: Value;
         let thirdKey: &Value = if matches!(thirdKey, Value::Null) { __def_3 = Value::from(2i64); &__def_3 } else { thirdKey };
-        let price: Option<f64> = self.safe_number(bidask, (priceKey).clone(), &[]).as_f64();
-        let amount: Option<f64> = self.safe_number(bidask, (amountKey).clone(), &[]).as_f64();
+        let price: Option<f64> = self.safe_number_f64(bidask, (priceKey).clone());
+        let amount: Option<f64> = self.safe_number_f64(bidask, (amountKey).clone());
         let mut result: Vec<Value> = vec![Value::from(price), Value::from(amount)];
         if !matches!(thirdKey, Value::Null) {
             result.push(Value::from(self.safe_string_opt(bidask, thirdKey, &[])));
@@ -456,14 +456,14 @@ impl Luno {
                 searching = ((order).is_some());
                 let mut entryId: Option<String> = self.safe_string_opt(&(order), &(2i64), &[]);
                 if ((searching) && ((((entryId).as_deref()) == Some(orderId)))) {
-                    let price: Option<f64> = self.safe_number(&(order), Value::from(0i64), &[]).as_f64();
+                    let price: Option<f64> = self.safe_number_f64(&(order), Value::from(0i64));
                     let mut currentAmount: Option<String> = self.safe_string_opt(&(order), &(1i64), &[]);
                     let mut remainingAmount: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&(currentAmount), tradedAmount) { Some(__s.into_owned()) } else { None });
                     if (Precise::stringLe(&(remainingAmount), "0")).as_bool().unwrap_or(false) {
                         // fully filled, storing a zero amount deletes the order
                         { let mut __s = (orderSide).clone(); __s.store_array(Value::Arr(Arc::new(vec![Value::from(price), Value::from(0i64), Value::from(orderId)]))); };
                     } else {
-                        { let mut __s = (orderSide).clone(); __s.store_array(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.parse_number(&(remainingAmount), &[]).as_f64()), Value::from(orderId)]))); };
+                        { let mut __s = (orderSide).clone(); __s.store_array(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.parse_number_f64(&(remainingAmount))), Value::from(orderId)]))); };
                     }
                     return true;
                 }
@@ -473,14 +473,14 @@ impl Luno {
     }
 
     pub fn handle_order_book_sequence(&mut self, mut client: ClientHandle, message: &Dict, symbol: &str, mut orderbook: Option<Book>) -> bool {
-        let storedNonce: Option<i64> = self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64();
+        let storedNonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
         if (storedNonce).is_none() {
             // no snapshot was received yet, deltas cannot be applied to an
             // empty book: luno sends the snapshot as the first frame after
             // the handshake, so discard the delta
             return false;
         }
-        let messageSequence: Option<i64> = self.safe_integer_k(message, "sequence", &[]).as_i64();
+        let messageSequence: Option<i64> = self.safe_integer_k_i64(message, "sequence");
         if (messageSequence).is_none() {
             return true;
         }
