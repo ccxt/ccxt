@@ -1,5 +1,5 @@
 import Exchange from '../abstract/prediction/kalshi.js';
-import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Balances, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams, NullableDict } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Balances, Status, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams, Bool, NullableDict, List } from '../base/types.js';
 /**
  * @class kalshi
  * @augments Exchange
@@ -30,7 +30,7 @@ export default class kalshi extends Exchange {
      * @param {string} outcomeSymbol an outcome id — a kalshi ticker, or a ticker with a '-NO' suffix — or a unified handle like KXBTCD_26JUL1417_53_000_ABOVE:YES
      * @returns {object} the resolved outcome object
      */
-    fetchOutcome(outcomeSymbol: string): Promise<any>;
+    fetchOutcome(outcomeSymbol: string): Promise<Dict>;
     /**
      * @ignore
      * @method
@@ -40,8 +40,8 @@ export default class kalshi extends Exchange {
      * @param {string[]} outcomeSymbols kalshi tickers (optionally with a '-NO' suffix) or outcome handles
      * @returns {object} the outcome cache
      */
-    fetchOutcomes(outcomeSymbols: string[]): Promise<any>;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    fetchOutcomes(outcomeSymbols: string[]): Promise<NullableDict>;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     calculateFee(symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker?: string, params?: Dict): {
         type: string;
         currency: string;
@@ -67,7 +67,7 @@ export default class kalshi extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
      */
-    fetchStatus(params?: Dict): Promise<any>;
+    fetchStatus(params?: Dict): Promise<Status>;
     /**
      * @method
      * @name kalshi#fetchOpenInterest
@@ -121,7 +121,7 @@ export default class kalshi extends Exchange {
      * @param {object[]} asks array of [price, size] ask levels
      * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    sortedOrders(outcome: Str, timestamp: Int, bids: any[], asks: any[]): PredictionOrderBook;
+    sortedOrders(outcome: Str, timestamp: Int, bids: Num[][], asks: Num[][]): PredictionOrderBook;
     /**
      * @method
      * @name kalshi#fetchOHLCV
@@ -144,7 +144,7 @@ export default class kalshi extends Exchange {
      * @param {object} [market] the outcome object the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name kalshi#fetchTrades
@@ -391,7 +391,7 @@ export default class kalshi extends Exchange {
      * @param {object} [rest] extra params forwarded verbatim to the events endpoint
      * @returns {object[]} raw kalshi event objects with nested markets
      */
-    fetchEventsByQuery(queries: string[], limit: Int, rest?: Dict): Promise<any[]>;
+    fetchEventsByQuery(queries: string[], limit: Int, rest?: Dict): Promise<Dict[]>;
     /**
      * @ignore
      * @method
@@ -422,7 +422,7 @@ export default class kalshi extends Exchange {
      * @param {object} [rest] extra params forwarded verbatim to the events endpoint
      * @returns {object[]} raw kalshi event objects with nested markets
      */
-    fetchSeriesEvents(seriesTickers: string[], status: Str, limit: Int, rest?: Dict): Promise<any[]>;
+    fetchSeriesEvents(seriesTickers: string[], status: Str, limit: Int, rest?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name kalshi#fetchEvent
@@ -453,10 +453,5 @@ export default class kalshi extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: any;
-        headers: any;
-    };
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
 }

@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class Fee extends TypedMap {
     public Double rate;
     public Double cost;
@@ -13,9 +11,8 @@ public final class Fee extends TypedMap {
     @SuppressWarnings("unchecked")
     public Fee(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.rate = TypeHelper.safeFloat(data, "rate");
-        this.cost = TypeHelper.safeFloat(data, "cost");
-        this.currency = TypeHelper.safeString(data, "currency");
+        this.rate = TypeHelper.safeFloat(this.raw, "rate");
+        this.cost = TypeHelper.safeFloat(this.raw, "cost");
+        this.currency = this.raw.get("currency") instanceof String s && !s.isEmpty() ? s : null;
     }
 }

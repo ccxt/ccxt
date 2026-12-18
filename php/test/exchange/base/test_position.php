@@ -58,12 +58,20 @@ function test_position($exchange, $skipped_properties, $method, $entry, $symbol,
         'side' => 'long',
         'percentage' => $exchange->parse_number('1.234'),
     );
-    $emptyot_allowed_for = ['positionMargin', 'liquidationPrice', 'initialMargin', 'initialMarginPercentage', 'maintenanceMargin', 'maintenanceMarginPercentage', 'marginRatio'];
+    $emptyot_allowed_for = array(
+        'positionMargin',
+        'liquidationPrice',
+        'initialMargin',
+        'initialMarginPercentage',
+        'maintenanceMargin',
+        'maintenanceMarginPercentage',
+        'marginRatio',
+    );
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $emptyot_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $now);
     assert_symbol($exchange, $skipped_properties, $method, $entry, 'symbol', $symbol);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'side', ['long', 'short']);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'marginMode', ['cross', 'isolated']);
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'side', array('long', 'short'));
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'marginMode', array('cross', 'isolated'));
     assert_greater($exchange, $skipped_properties, $method, $entry, 'leverage', '0');
     assert_less_or_equal($exchange, $skipped_properties, $method, $entry, 'leverage', '200');
     assert_greater($exchange, $skipped_properties, $method, $entry, 'initialMargin', '0');
@@ -125,7 +133,7 @@ function test_position($exchange, $skipped_properties, $method, $entry, $symbol,
         if ($has_entry_margin && $has_entry_price && $has_liq_price && $has_contracts && $has_contract_size && $has_mm) {
             $symbol_for_market = ($symbol !== null) ? $symbol : $exchange->safe_string($entry, 'symbol');
             $market = null;
-            if (($symbol_for_market !== null) && ($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol_for_market, $exchange->markets))) {
+            if (($symbol_for_market !== null) && ($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol_for_market ?? '', $exchange->markets))) {
                 $market = $exchange->market($symbol_for_market);
             }
             $is_inverse = ($market !== null) && $exchange->safe_bool($market, 'inverse', false);

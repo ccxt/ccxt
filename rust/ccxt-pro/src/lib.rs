@@ -7,11 +7,11 @@
 // re-exports below resolve.
 
 pub use ccxt_base::{
-    error, value, types, params, exchange, precise, runtime, exchange_errors, exchange_stubs,
+    error, value, types, params, exchange, precise, runtime, serde_json, exchange_errors, exchange_stubs,
     exchange_generated, exchanges,
 };
 pub use ccxt_base::{
-    Value, get_value, set_value, safe_string, safe_number, safe_integer, safe_bool,
+    Value, safe_string,
     ExchangeError, Exchange, TypedExchange, ExchangeVisitor, Result, Params, Config,
 };
 pub use ccxt_base::exchange_generated::ExchangeBase;

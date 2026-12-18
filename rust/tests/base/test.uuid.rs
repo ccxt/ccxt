@@ -2,47 +2,52 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testUuid() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // uuid() - standard UUID v4: xxxxxxxx-xxxx-4xxx-[89ab]xxx-xxxxxxxxxxxx
-    let mut id1: String = exchange.uuid(&[]); // need type for .length understanding
-    let mut id2: String = exchange.uuid(&[]);
-    assert!(ccxt::runtime::is_true(&((true))));
-    assert!(ccxt::runtime::is_true(&((true))));
-    assert!(ccxt::runtime::is_true(&((id1 != id2))));
-    assert!(ccxt::runtime::is_true(&(((id1) == id1))));
-    assert!(ccxt::runtime::is_true(&(((id2) == id2))));
-    assert!(ccxt::runtime::is_true(&((((id1.chars().count() as i64)) == 36))));
-    assert!(ccxt::runtime::is_true(&((((id2.chars().count() as i64)) == 36))));
-    assert!(ccxt::runtime::is_true(&((((if let (Some(__h), Some(__n)) = (Some(id1.as_str()), Some("-")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 })) == 8))));
-    // uuid16() - 16-char hex string
-    let mut id16a: String = exchange.uuid16(&[]);
-    let mut id16b: String = exchange.uuid16(&[]);
-    assert!(ccxt::runtime::is_true(&((true))));
-    assert!(ccxt::runtime::is_true(&((true))));
-    assert!(ccxt::runtime::is_true(&((id16a != id16b))));
-    assert!(ccxt::runtime::is_true(&(((id16a) == id16a))));
-    assert!(ccxt::runtime::is_true(&(((id16b) == id16b))));
-    assert!(ccxt::runtime::is_true(&((((id16a.chars().count() as i64)) == 16))));
-    assert!(ccxt::runtime::is_true(&((((id16b.chars().count() as i64)) == 16))));
-    // uuid22() - 22-char hex string
-    let mut id22a: String = exchange.uuid22(&[]);
-    let mut id22b: String = exchange.uuid22(&[]);
-    assert!(ccxt::runtime::is_true(&((true))));
-    assert!(ccxt::runtime::is_true(&((true))));
-    assert!(ccxt::runtime::is_true(&((id22a != id22b))));
-    assert!(ccxt::runtime::is_true(&(((id22a) == id22a))));
-    assert!(ccxt::runtime::is_true(&(((id22b) == id22b))));
-    assert!(ccxt::runtime::is_true(&((((id22a.chars().count() as i64)) == 22))));
-    assert!(ccxt::runtime::is_true(&((((id22b.chars().count() as i64)) == 22))));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let id1 = exchange.uuid(&[]);
+    let id2 = exchange.uuid(&[]);
+    assert!(true);
+    assert!(true);
+    assert!((id1.as_str() != id2.as_str()));
+    assert!((&Value::from(id1.as_str().to_owned()) == &Value::from(id1.as_str())));
+    assert!((&Value::from(id2.as_str().to_owned()) == &Value::from(id2.as_str())));
+    assert!(((id1.chars().count() as i64) == 36i64));
+    assert!(((id2.chars().count() as i64) == 36i64));
+    assert!((id1.as_str().find("-").map_or(-1i64, |i| i as i64) == 8i64));
+    let id16a = exchange.uuid16(&[]);
+    let id16b = exchange.uuid16(&[]);
+    assert!(true);
+    assert!(true);
+    assert!((id16a.as_str() != id16b.as_str()));
+    assert!((&Value::from(id16a.as_str().to_owned()) == &Value::from(id16a.as_str())));
+    assert!((&Value::from(id16b.as_str().to_owned()) == &Value::from(id16b.as_str())));
+    assert!(((id16a.chars().count() as i64) == 16i64));
+    assert!(((id16b.chars().count() as i64) == 16i64));
+    let id22a = exchange.uuid22(&[]);
+    let id22b = exchange.uuid22(&[]);
+    assert!(true);
+    assert!(true);
+    assert!((id22a.as_str() != id22b.as_str()));
+    assert!((&Value::from(id22a.as_str().to_owned()) == &Value::from(id22a.as_str())));
+    assert!((&Value::from(id22b.as_str().to_owned()) == &Value::from(id22b.as_str())));
+    assert!(((id22a.chars().count() as i64) == 22i64));
+    assert!(((id22b.chars().count() as i64) == 22i64));
 }

@@ -6,14 +6,14 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.p2b import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 
 
@@ -163,28 +163,64 @@ class p2b(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'markets': {'cost': 1},
-                        'market': {'cost': 1},
-                        'tickers': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'book': {'cost': 1},
-                        'history': {'cost': 1},
-                        'depth/result': {'cost': 1},
-                        'market/kline': {'cost': 1},
+                        'markets': {
+                            'cost': 1,
+                        },
+                        'market': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'book': {
+                            'cost': 1,
+                        },
+                        'history': {
+                            'cost': 1,
+                        },
+                        'depth/result': {
+                            'cost': 1,
+                        },
+                        'market/kline': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'post': {
-                        'account/balances': {'cost': 1},
-                        'account/balance': {'cost': 1},
-                        'order/new': {'cost': 1},
-                        'order/cancel': {'cost': 1},
-                        'orders': {'cost': 1},
-                        'account/market_order_history': {'cost': 1},
-                        'account/market_deal_history': {'cost': 1},
-                        'account/order': {'cost': 1},
-                        'account/order_history': {'cost': 1},
-                        'account/executed_history': {'cost': 1},
+                        'account/balances': {
+                            'cost': 1,
+                        },
+                        'account/balance': {
+                            'cost': 1,
+                        },
+                        'order/new': {
+                            'cost': 1,
+                        },
+                        'order/cancel': {
+                            'cost': 1,
+                        },
+                        'orders': {
+                            'cost': 1,
+                        },
+                        'account/market_order_history': {
+                            'cost': 1,
+                        },
+                        'account/market_deal_history': {
+                            'cost': 1,
+                        },
+                        'account/order': {
+                            'cost': 1,
+                        },
+                        'account/order_history': {
+                            'cost': 1,
+                        },
+                        'account/executed_history': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -253,11 +289,11 @@ class p2b(Exchange, ImplicitAPI):
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 90,  # 3 months
+                        'daysBack': 90,
                         'untilDays': 1,
                         'symbolRequired': True,
                     },
-                    'fetchOrder': None,  # todo
+                    'fetchOrder': None,
                     'fetchOpenOrders': {
                         'marginMode': False,
                         'limit': 100,
@@ -265,12 +301,12 @@ class p2b(Exchange, ImplicitAPI):
                         'trailing': False,
                         'symbolRequired': True,
                     },
-                    'fetchOrders': None,  # todo
+                    'fetchOrders': None,
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 90,  # 3 months
-                        'daysBackCanceled': None,  # the orders history endpoint returns only filled or partially filled orders
+                        'daysBack': 90,
+                        'daysBackCanceled': None,
                         'untilDays': 1,
                         'trigger': False,
                         'trailing': False,
@@ -289,56 +325,54 @@ class p2b(Exchange, ImplicitAPI):
                     'inverse': None,
                 },
             },
-            'commonCurrencies': {
-            },
+            'commonCurrencies': {},
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    '1001': AuthenticationError,    # Key not provided. X-TXC-APIKEY header is missing in the request or empty.
-                    '1002': AuthenticationError,    # Payload not provided. X-TXC-PAYLOAD header is missing in the request or empty.
-                    '1003': AuthenticationError,    # Signature not provided. X-TXC-SIGNATURE header is missing in the request or empty.
-                    '1004': AuthenticationError,    # Nonce and url not provided. Request body is empty. Missing required parameters "request", "nonce".
-                    '1005': AuthenticationError,    # Invalid body data. Invalid request body
-                    '1006': AuthenticationError,    # Nonce not provided. Request body missing required parameter "nonce".
-                    '1007': AuthenticationError,    # Request not provided. Request body missing required parameter "request".
-                    '1008': AuthenticationError,    # Invalid request in body. The passed request parameter does not match the URL of this request.
-                    '1009': AuthenticationError,    # Invalid payload. The transmitted payload value (X-TXC-PAYLOAD header) does not match the request body.
-                    '1010': AuthenticationError,    # This action is unauthorized. - API key passed in the X-TXC-APIKEY header does not exist. - Access to API is not activated. Go to profile and activate access.
-                    '1011': AuthenticationError,    # This action is unauthorized. Please, enable two-factor authentication. Two-factor authentication is not activated for the user.
-                    '1012': AuthenticationError,    # Invalid nonce. Parameter "nonce" is not a number.
-                    '1013': RateLimitExceeded,      # Too many requests. - A request came with a repeated value of nonce. - Received more than the limited value of requests (10) within one second.
-                    '1014': AuthenticationError,    # Unauthorized request. Signature value passed (in the X-TXC-SIGNATURE header) does not match the request body.
-                    '1015': ExchangeNotAvailable,   # Temporary block. Temporary blocking. There is a cancellation of orders.
-                    '1016': AuthenticationError,    # Not unique nonce. The request was sent with a repeated parameter "nonce" within 10 seconds.
-                    '2010': BadRequest,             # Currency not found. Currency not found.
-                    '2020': BadRequest,             # Market is not available. Market is not available.
-                    '2021': BadRequest,             # Unknown market. Unknown market.
-                    '2030': BadRequest,             # Order not found. Order not found.
-                    '2040': InsufficientFunds,      # Balance not enough. Insufficient balance.
-                    '2050': BadRequest,             # Amount less than the permitted minimum. Amount less than the permitted minimum.
-                    '2051': BadRequest,             # Amount is greater than the maximum allowed. Amount exceeds the allowed maximum.
-                    '2052': BadRequest,             # Amount step size error. Amount step size error.
-                    '2060': BadRequest,             # Price less than the permitted minimum. Price is less than the permitted minimum.
-                    '2061': BadRequest,             # Price is greater than the maximum allowed. Price exceeds the allowed maximum.
-                    '2062': BadRequest,             # Price pick size error. Price pick size error.
-                    '2070': BadRequest,             # Total less than the permitted minimum. Total less than the permitted minimum.
-                    '3001': BadRequest,             # Validation exception. The given data was invalid.
-                    '3020': BadRequest,             # Invalid currency value. Incorrect parameter, check your request.
-                    '3030': BadRequest,             # Invalid market value. Incorrect "market" parameter, check your request.
-                    '3040': BadRequest,             # Invalid amount value. Incorrect "amount" parameter, check your request.
-                    '3050': BadRequest,             # Invalid price value. Incorrect "price" parameter, check your request.
-                    '3060': BadRequest,             # Invalid limit value. Incorrect "limit" parameter, check your request.
-                    '3070': BadRequest,             # Invalid offset value. Incorrect "offset" parameter, check your request.
-                    '3080': BadRequest,             # Invalid orderId value. Incorrect "orderId" parameter, check your request.
-                    '3090': BadRequest,             # Invalid lastId value. Incorrect "lastId" parameter, check your request.
-                    '3100': BadRequest,             # Invalid side value. Incorrect "side" parameter, check your request.
-                    '3110': BadRequest,             # Invalid interval value. Incorrect "interval" parameter, check your request.
-                    '4001': ExchangeNotAvailable,   # Service temporary unavailable. An unexpected system error has occurred. Try again after a while. If the error persists, please contact support.
-                    '6010': InsufficientFunds,      # Balance not enough. Insufficient balance.
+                    '1001': AuthenticationError,
+                    '1002': AuthenticationError,
+                    '1003': AuthenticationError,
+                    '1004': AuthenticationError,
+                    '1005': AuthenticationError,
+                    '1006': AuthenticationError,
+                    '1007': AuthenticationError,
+                    '1008': AuthenticationError,
+                    '1009': AuthenticationError,
+                    '1010': AuthenticationError,
+                    '1011': AuthenticationError,
+                    '1012': AuthenticationError,
+                    '1013': RateLimitExceeded,
+                    '1014': AuthenticationError,
+                    '1015': ExchangeNotAvailable,
+                    '1016': AuthenticationError,
+                    '2010': BadRequest,
+                    '2020': BadRequest,
+                    '2021': BadRequest,
+                    '2030': BadRequest,
+                    '2040': InsufficientFunds,
+                    '2050': BadRequest,
+                    '2051': BadRequest,
+                    '2052': BadRequest,
+                    '2060': BadRequest,
+                    '2061': BadRequest,
+                    '2062': BadRequest,
+                    '2070': BadRequest,
+                    '3001': BadRequest,
+                    '3020': BadRequest,
+                    '3030': BadRequest,
+                    '3040': BadRequest,
+                    '3050': BadRequest,
+                    '3060': BadRequest,
+                    '3070': BadRequest,
+                    '3080': BadRequest,
+                    '3090': BadRequest,
+                    '3100': BadRequest,
+                    '3110': BadRequest,
+                    '4001': ExchangeNotAvailable,
+                    '6010': InsufficientFunds,
                 },
             },
-            'options': {
-            },
+            'options': {},
         })
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
@@ -391,7 +425,7 @@ class p2b(Exchange, ImplicitAPI):
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
             return None
-        limits = self.safe_dict(market, 'limits')
+        limits = self.safe_dict(market, 'limits', {})
         maxAmount = self.safe_string(limits, 'max_amount')
         maxPrice = self.safe_string(limits, 'max_price')
         return {
@@ -525,7 +559,7 @@ class p2b(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_ticker(result, market)
 
-    def parse_ticker(self, ticker: object, market: Market = None):
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         # parseTickers
         #
@@ -585,7 +619,7 @@ class p2b(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md#depth-result
 
@@ -593,8 +627,8 @@ class p2b(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
-        :param str [params.interval]: 0(default), 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1
+        EXCHANGE SPECIFIC PARAMETERS
+        :param str [params.interval]: 0 (default), 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -760,7 +794,7 @@ class p2b(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: 1-500, default=50
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.offset]: default=0, with self value the last candles are returned
+        :param int [params.offset]: default=0, with this value the last candles are returned
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -798,7 +832,7 @@ class p2b(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         return self.parse_ohlcvs(result, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #    [
         #        1699253400,       // Kline open time
@@ -871,7 +905,7 @@ class p2b(Exchange, ImplicitAPI):
         keys = list(response.keys())
         for i in range(0, len(keys)):
             currencyId = keys[i]
-            balance = self.safe_dict(response, currencyId)
+            balance = self.safe_dict(response, currencyId, {})
             code = self.safe_currency_code(currencyId)
             used = self.safe_string(balance, 'freeze')
             available = self.safe_string(balance, 'available')
@@ -931,7 +965,7 @@ class p2b(Exchange, ImplicitAPI):
         #    }
         #
         result = self.safe_dict(response, 'result')
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -977,7 +1011,7 @@ class p2b(Exchange, ImplicitAPI):
         #    }
         #
         result = self.safe_dict(response, 'result')
-        return self.parse_order(result)
+        return self.parse_order(self.extend({}, result))
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -990,7 +1024,7 @@ class p2b(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.offset]: 0-10000, default=0
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1045,7 +1079,7 @@ class p2b(Exchange, ImplicitAPI):
         :param int [limit]: 1-100, default=50
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.offset]: 0-10000, default=0
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
@@ -1097,7 +1131,7 @@ class p2b(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch orders for, default = current timestamp or since + 86400000
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.offset]: 0-10000, default=0
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
@@ -1177,7 +1211,7 @@ class p2b(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch orders for, default = current timestamp or since + 86400000
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param int [params.offset]: 0-10000, default=0
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1249,7 +1283,7 @@ class p2b(Exchange, ImplicitAPI):
             marketId = keys[i]
             marketOrders = result[marketId]
             parsedOrders = self.parse_orders(marketOrders, market, sinceResolved, limit)
-            orders = self.array_concat(orders, parsedOrders)
+            orders = (orders + parsedOrders)
         return orders
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
@@ -1324,7 +1358,7 @@ class p2b(Exchange, ImplicitAPI):
         apiName = api[0]
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         baseUrl = baseApiUrl
         url = baseUrl + '/' + self.implode_params(path, params)
         paramsOmitted = self.omit(params, self.extract_params(path))
@@ -1346,10 +1380,20 @@ class p2b(Exchange, ImplicitAPI):
                 'X-TXC-SIGNATURE': self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha512),
             }
             bodyJson = self.json(paramsOmitted)
-            return {'url': url, 'method': method, 'body': bodyJson, 'headers': headersSigned}
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodyJson,
+                'headers': headersSigned,
+            }
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #
@@ -1367,5 +1411,4 @@ class p2b(Exchange, ImplicitAPI):
             if (statusCode < 400) or not (codeAsString in self.httpExceptions):
                 # an error envelope must always throw — also for statuses the http-status handler has no entry for
                 raise ExchangeError(feedback)
-            # unmapped codes on the remaining error statuses fall through to the default http-status handler
         return None

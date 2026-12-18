@@ -2,7 +2,7 @@
 
 import xtRest from '../xt.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import { Balances, Dict, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import { Balances, Bool, Dict, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -79,8 +79,7 @@ export default class xt extends xtRest {
         if (isContract) {
             tradeType = 'contract';
         }
-        const apiUrls = this.safeDict (this.safeDict (this.urls, 'api', {}), 'ws', {});
-        let url = this.safeString (apiUrls, tradeType);
+        let url = this.safeString (this.urls['api']['ws'], tradeType, '');
         if (!isContract) {
             url = url + '/private';
         }
@@ -95,7 +94,7 @@ export default class xt extends xtRest {
                 // a flight is already in progress - wake when the leader
                 // settles it: the token is then in the bucket
                 await client.future (messageHash);
-                return client.subscriptions['token'];
+                return this.safeString (client.subscriptions, 'token');
             }
             // client.futures is the same registry Exchange.watch () dedupes on, so registering
             // the flight here, before any suspension point, makes concurrent callers wait
@@ -145,10 +144,10 @@ export default class xt extends xtRest {
             }
             await future;
         }
-        return client.subscriptions['token'];
+        return this.safeString (client.subscriptions, 'token');
     }
 
-    override getCacheIndex (orderbook: NullableDict, cache: any[]): number {
+    override getCacheIndex (orderbook: NullableDict, cache: List): number {
         // return the first index of the cache that can be applied to the orderbook or -1 if not possible
         const nonce = this.safeInteger (orderbook, 'nonce');
         const firstDelta = this.safeDict (cache, 0);
@@ -166,22 +165,20 @@ export default class xt extends xtRest {
         return cache.length;
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List): void {
         orderbook['nonce'] = this.safeInteger2 (delta, 'i', 'u');
         const obAsks: Dict[] = this.safeList (delta, 'a', []);
         const obBids: Dict[] = this.safeList (delta, 'b', []);
         const bids = orderbook['bids'];
         const asks = orderbook['asks'];
         for (let i = 0; i < obBids.length; i++) {
-            const bid = this.safeList (obBids, i);
-            const price = this.safeNumber (bid, 0);
-            const quantity = this.safeNumber (bid, 1);
+            const price = this.safeNumber (obBids[i], 0);
+            const quantity = this.safeNumber (obBids[i], 1);
             bids.store (price, quantity);
         }
         for (let i = 0; i < obAsks.length; i++) {
-            const ask = this.safeList (obAsks, i);
-            const price = this.safeNumber (ask, 0);
-            const quantity = this.safeNumber (ask, 1);
+            const price = this.safeNumber (obAsks[i], 0);
+            const quantity = this.safeNumber (obAsks[i], 1);
             asks.store (price, quantity);
         }
         // this.handleBidAsks (storedBids, bids);
@@ -202,13 +199,23 @@ export default class xt extends xtRest {
      * @param {object} params extra parameters specific to the xt api
      * @returns {object} data from the websocket stream
      */
-    async subscribe (name: string, access: string, methodName: string, market: Market = undefined, symbols: Strings = undefined, params: Dict = {}) {
+    async subscribe (name: string, api: string, methodName: 'watchTicker', market?: Market, symbols?: Strings, params?: Dict): Promise<Ticker>;
+    async subscribe (name: string, api: string, methodName: 'watchTickers', market?: Market, symbols?: Strings, params?: Dict): Promise<Tickers>;
+    async subscribe (name: string, api: string, methodName: 'watchOHLCV', market?: Market, symbols?: Strings, params?: Dict): Promise<ArrayCacheByTimestamp>;
+    async subscribe (name: string, api: string, methodName: 'watchTrades' | 'watchOrders' | 'watchMyTrades', market?: Market, symbols?: Strings, params?: Dict): Promise<ArrayCache>;
+    async subscribe (name: string, api: string, methodName: 'watchOrderBook', market?: Market, symbols?: Strings, params?: Dict): Promise<WsOrderBook>;
+    async subscribe (name: string, api: string, methodName: 'watchBalance', market?: Market, symbols?: Strings, params?: Dict): Promise<Balances>;
+    async subscribe (name: string, api: string, methodName: 'watchPositions', market?: Market, symbols?: Strings, params?: Dict): Promise<Position[]>;
+    async subscribe (name: string, api: string, methodName: 'watchFundingRate', market?: Market, symbols?: Strings, params?: Dict): Promise<FundingRate>;
+    async subscribe (name: string, api: string, methodName: string, market?: Market, symbols?: Strings, params?: Dict): Promise<unknown>;
+    async subscribe (name: string, access: string, methodName: string, market: Market = undefined, symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         const privateAccess = access === 'private';
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, params);
         const isContract = (type !== 'spot');
         const id = this.milliseconds ().toString () + name; // call back ID
+        const requestMethod = isContract ? 'SUBSCRIBE' : 'subscribe';
         const subscribe: Dict = {
-            'method': isContract ? 'SUBSCRIBE' : 'subscribe',
+            'method': requestMethod,
             'id': id,
         };
         if (privateAccess) {
@@ -217,6 +224,9 @@ export default class xt extends xtRest {
                 subscribe['listenKey'] = await this.getListenKey (isContract);
             } else {
                 const listenKey = await this.getListenKey (isContract);
+                if (listenKey === undefined) {
+                    throw new AuthenticationError (this.id + ' subscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 subscribe['params'] = [ param ];
             }
@@ -239,8 +249,7 @@ export default class xt extends xtRest {
         const subscription: Dict = {
             'id': id,
         };
-        const apiUrls = this.safeDict (this.safeDict (this.urls, 'api', {}), 'ws', {});
-        const url = this.safeString (apiUrls, tradeType, '') + '/' + tail;
+        const url = this.safeString (this.urls['api']['ws'], tradeType, '') + '/' + tail;
         return await this.watch (url, messageHash, request, messageHash, subscription);
     }
 
@@ -261,13 +270,14 @@ export default class xt extends xtRest {
      * @param {object} subscriptionParams extra parameters specific to the subscription
      * @returns {object} data from the websocket stream
      */
-    async unSubscribe (messageHash: string, name: string, access: string, methodName: string, topic: string, market: Market = undefined, symbols: Strings = undefined, params: Dict = {}, subscriptionParams = {}): Promise<any> {
+    async unSubscribe (messageHash: string, name: string, access: string, methodName: string, topic: string, market: Market = undefined, symbols: Strings = undefined, params: Dict = {}, subscriptionParams: Dict = {}): Promise<unknown> {
         const privateAccess = access === 'private';
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, params);
         const isContract = (type !== 'spot');
         const id = this.milliseconds ().toString () + name; // call back ID
+        const requestMethod = isContract ? 'UNSUBSCRIBE' : 'unsubscribe';
         const unsubscribe: Dict = {
-            'method': isContract ? 'UNSUBSCRIBE' : 'unsubscribe',
+            'method': requestMethod,
             'id': id,
         };
         if (privateAccess) {
@@ -276,6 +286,9 @@ export default class xt extends xtRest {
                 unsubscribe['listenKey'] = await this.getListenKey (isContract);
             } else {
                 const listenKey = await this.getListenKey (isContract);
+                if (listenKey === undefined) {
+                    throw new AuthenticationError (this.id + ' unSubscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 unsubscribe['params'] = [ param ];
             }
@@ -292,8 +305,7 @@ export default class xt extends xtRest {
         if (isContract) {
             tail = privateAccess ? 'user' : 'market';
         }
-        const apiUrls = this.safeDict (this.safeDict (this.urls, 'api', {}), 'ws', {});
-        const url = this.safeString (apiUrls, tradeType, '') + '/' + tail;
+        const url = this.safeString (this.urls['api']['ws'], tradeType, '') + '/' + tail;
         const subscription: Dict = {
             'unsubscribe': true,
             'id': id,
@@ -326,7 +338,7 @@ export default class xt extends xtRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const options = this.safeDict (this.options, 'watchTicker');
+        const options: Dict = this.options['watchTicker'];
         const defaultMethod = this.safeString (options, 'method', 'ticker');
         const method = this.safeString (params, 'method', defaultMethod);
         return await this.subscribe (method + '@' + this.safeString (market, 'id', ''), 'public', 'watchTicker', market, undefined, params);
@@ -343,7 +355,7 @@ export default class xt extends xtRest {
      * @param {string} [params.method] 'agg_ticker' (contract only) or 'ticker', default = 'ticker' - the endpoint that will be streamed
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}) {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -371,7 +383,7 @@ export default class xt extends xtRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'watchTickers');
+        const options: Dict = this.options['watchTickers'];
         const defaultMethod = this.safeString (options, 'method', 'tickers');
         const name = this.safeString (params, 'method', defaultMethod);
         if (name === undefined) {
@@ -379,7 +391,7 @@ export default class xt extends xtRest {
         }
         let market: Market = undefined;
         if (symbols !== undefined) {
-            market = this.market (symbols[0]);
+            market = this.market (this.safeString (symbols, 0));
         }
         if (name !== undefined) {
             const tickers = await this.subscribe (name, 'public', 'watchTickers', market, symbols, params);
@@ -401,7 +413,7 @@ export default class xt extends xtRest {
      * @param {string} [params.method] 'agg_tickers' (contract only) or 'tickers', default = 'tickers' - the endpoint that will be streamed
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}) {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -439,7 +451,7 @@ export default class xt extends xtRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const ohlcv = await this.subscribe ('kline@' + this.safeString (market, 'id', '') + ',' + timeframe, 'public', 'watchOHLCV', market, undefined, params);
+        const ohlcv: ArrayCacheByTimestamp = await this.subscribe ('kline@' + this.safeString (market, 'id', '') + ',' + timeframe, 'public', 'watchOHLCV', market, undefined, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbol, limit);
@@ -458,7 +470,7 @@ export default class xt extends xtRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}) {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -486,7 +498,7 @@ export default class xt extends xtRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const trades = await this.subscribe ('trade@' + this.safeString (market, 'id', ''), 'public', 'watchTrades', market, undefined, params);
+        const trades: ArrayCache = await this.subscribe ('trade@' + this.safeString (market, 'id', ''), 'public', 'watchTrades', market, undefined, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -504,7 +516,7 @@ export default class xt extends xtRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}) {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -557,7 +569,7 @@ export default class xt extends xtRest {
      * @param {int} [params.levels] 5, 10, 20, or 50
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure} indexed by market symbols
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}) {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -594,7 +606,7 @@ export default class xt extends xtRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const orders = await this.subscribe (name, 'private', 'watchOrders', market, undefined, params);
+        const orders: ArrayCache = await this.subscribe (name, 'private', 'watchOrders', market, undefined, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbol, limit);
@@ -623,7 +635,7 @@ export default class xt extends xtRest {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const trades = await this.subscribe (name, 'private', 'watchMyTrades', market, undefined, params);
+        const trades: ArrayCache = await this.subscribe (name, 'private', 'watchMyTrades', market, undefined, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -663,12 +675,11 @@ export default class xt extends xtRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const apiUrls = this.safeDict (this.safeDict (this.urls, 'api', {}), 'ws', {});
-        const url = this.safeString (apiUrls, 'contract', '') + '/' + 'user';
+        const url = (this.urls['api']['ws']['contract'] as string) + '/' + 'user';
         const client = this.client (url);
         this.setPositionsCache (client);
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
-        const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
+        const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         const cache = this.positions;
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && this.isEmpty (cache)) {
             const snapshot = await client.future ('fetchPositionsSnapshot');
@@ -696,7 +707,7 @@ export default class xt extends xtRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' watchFundingRate() supports swap contracts only');
         }
         return await this.subscribe ('fund_rate@' + this.safeString (market, 'id', ''), 'public', 'watchFundingRate', market, undefined, params);
@@ -711,12 +722,12 @@ export default class xt extends xtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/en/latest/manual.html#funding-rate-structure}
      */
-    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
+    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' unWatchFundingRate() supports swap contracts only');
         }
         const name = 'fund_rate@' + this.safeString (market, 'id', '');
@@ -747,7 +758,7 @@ export default class xt extends xtRest {
             const timestamp = this.safeInteger (data, 't');
             fundingRate['timestamp'] = timestamp;
             fundingRate['datetime'] = this.iso8601 (timestamp);
-            const symbol = fundingRate['symbol'];
+            const symbol: string = this.safeString (fundingRate, 'symbol', '');
             this.fundingRates[(symbol as string)] = fundingRate;
             const event = this.safeString (message, 'event');
             if (event !== undefined) {
@@ -758,11 +769,11 @@ export default class xt extends xtRest {
         return message;
     }
 
-    setPositionsCache (client: Client) {
+    setPositionsCache (client: Client): void {
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot');
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot');
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
             if (!(messageHash in client.futures)) {
@@ -772,8 +783,8 @@ export default class xt extends xtRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
-        const positions = await this.fetchPositions ();
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
+        const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {
@@ -791,7 +802,7 @@ export default class xt extends xtRest {
         }
     }
 
-    handlePosition (client: Client, message: Dict) {
+    handlePosition (client: Client, message: Dict): void {
         //
         //    {
         //      topic: 'position',
@@ -829,7 +840,7 @@ export default class xt extends xtRest {
         const data = this.safeDict (message, 'data', {});
         const position = this.parsePosition (data);
         cache.append (position);
-        const messageHashes = this.findMessageHashes (client, 'position::contract');
+        const messageHashes: string[] = this.findMessageHashes (client, 'position::contract');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -1013,13 +1024,13 @@ export default class xt extends xtRest {
             newTickers.push (ticker);
         }
         const messageHashStart = this.safeString (message, 'topic', '') + '::' + tradeType;
-        const messageHashes = this.findMessageHashes (client, messageHashStart + '::');
+        const messageHashes: string[] = this.findMessageHashes (client, messageHashStart + '::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
             const symbolsString = parts[2];
             const symbols = symbolsString.split (',');
-            const tickers = this.filterByArray (newTickers, 'symbol', symbols);
+            const tickers = this.indexBy (this.filterByArray (newTickers, 'symbol', symbols, false), 'symbol');
             const tickersSymbols = Object.keys (tickers);
             const numTickers = tickersSymbols.length;
             if (numTickers > 0) {
@@ -1077,15 +1088,15 @@ export default class xt extends xtRest {
                 tradeType = 'spot';
             }
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
-            const symbol = market['symbol'];
+            const symbol: string = this.safeString (market, 'symbol', '');
             const parsed = this.parseOHLCV (data, market);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-            if (stored === undefined) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
             }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append (parsed);
             const event = this.safeString (message, 'event');
             if (event !== undefined) {
@@ -1137,14 +1148,13 @@ export default class xt extends xtRest {
                 tradeType = 'spot';
             }
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
-            const symbol = market['symbol'];
+            const symbol: string = this.safeString (market, 'symbol', '');
             const event = this.safeString (message, 'event');
-            let tradesArray = this.safeValue (this.trades, symbol);
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                tradesArray = new ArrayCache (tradesLimit);
-                this.trades[symbol] = tradesArray;
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const tradesArray = this.trades[symbol];
             tradesArray.append (trade);
             if (event !== undefined) {
                 const messageHash = event + '::' + tradeType;
@@ -1154,7 +1164,7 @@ export default class xt extends xtRest {
         return message;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -1214,7 +1224,7 @@ export default class xt extends xtRest {
         //        }
         //    }
         //
-        const data = this.safeDict (message, 'data');
+        const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         if (marketId !== undefined) {
             let event = this.safeString (message, 'event', '');
@@ -1225,7 +1235,7 @@ export default class xt extends xtRest {
                 tradeType = 'contract';
             }
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
-            const symbol = market['symbol'];
+            const symbol: string = this.safeString (market, 'symbol', '');
             const obAsks = this.safeList (data, 'a');
             const obBids = this.safeList (data, 'b');
             const messageHash = event + '::' + tradeType;
@@ -1237,8 +1247,9 @@ export default class xt extends xtRest {
             const orderbook = this.orderbooks[symbol];
             const nonce = this.safeInteger (orderbook, 'nonce');
             if (nonce === undefined) {
-                const cacheLength = orderbook.cache.length;
-                const snapshotDelay = this.handleOption ('watchOrderBook', 'snapshotDelay', 25);
+                const cache: List = orderbook.cache;
+                const cacheLength = this.parseToInt (cache.length);
+                const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 25));
                 if (cacheLength === snapshotDelay) {
                     this.spawn (this.loadOrderBook, client, messageHash, symbol, undefined, {});
                 }
@@ -1248,18 +1259,16 @@ export default class xt extends xtRest {
             if (obAsks !== undefined) {
                 const asks = orderbook['asks'];
                 for (let i = 0; i < obAsks.length; i++) {
-                    const ask = this.safeList (obAsks, i);
-                    const price = this.safeNumber (ask, 0);
-                    const quantity = this.safeNumber (ask, 1);
+                    const price = this.safeNumber (obAsks[i], 0);
+                    const quantity = this.safeNumber (obAsks[i], 1);
                     asks.store (price, quantity);
                 }
             }
             if (obBids !== undefined) {
                 const bids = orderbook['bids'];
                 for (let i = 0; i < obBids.length; i++) {
-                    const bid = this.safeList (obBids, i);
-                    const price = this.safeNumber (bid, 0);
-                    const quantity = this.safeNumber (bid, 1);
+                    const price = this.safeNumber (obBids[i], 0);
+                    const quantity = this.safeNumber (obBids[i], 1);
                     bids.store (price, quantity);
                 }
             }
@@ -1307,7 +1316,7 @@ export default class xt extends xtRest {
         //
         const marketId = this.safeString (trade, 's');
         let tradeType: Str = 'spot';
-        if ('symbol' in trade) {
+        if (this.safeString (trade, 'symbol') !== undefined) {
             tradeType = 'contract';
         }
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, tradeType);
@@ -1378,7 +1387,7 @@ export default class xt extends xtRest {
         //
         const marketId = this.safeString2 (order, 's', 'symbol');
         let tradeType: Str = 'spot';
-        if ('symbol' in order) {
+        if (this.safeString (order, 'symbol') !== undefined) {
             tradeType = 'contract';
         }
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, tradeType);
@@ -1476,7 +1485,7 @@ export default class xt extends xtRest {
         return message;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -1514,7 +1523,7 @@ export default class xt extends xtRest {
         const data = this.safeDict (message, 'data', {});
         const currencyId = this.safeString2 (data, 'c', 'coin');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString (data, 'availableBalance');
         account['used'] = this.safeString (data, 'f');
         account['total'] = this.safeString2 (data, 'b', 'walletBalance');
@@ -1529,7 +1538,7 @@ export default class xt extends xtRest {
         client.resolve (this.balance, 'balance::' + tradeType);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -1578,25 +1587,25 @@ export default class xt extends xtRest {
         const market = this.market (tradeSymbol);
         stored.append (parsedTrade);
         let tradeType: Str = 'spot';
-        if (this.safeBool (market, 'contract', false)) {
+        if (market['contract']) {
             tradeType = 'contract';
         }
         client.resolve (stored, 'trade::' + tradeType);
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         if (message === 'pong') {
             client.lastPong = this.milliseconds ();
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const event = this.safeString (message, 'event');
         if (event === 'pong') {
             client.onPong ();
         } else if (event !== undefined) {
             const topic = this.safeString (message, 'topic');
-            const methods = {
+            const methods: Dict = {
                 'kline': this.handleOHLCV,
                 'depth': this.handleOrderBook,
                 'depth_update': this.handleOrderBook,
@@ -1609,16 +1618,15 @@ export default class xt extends xtRest {
                 'position': this.handlePosition,
                 'fund_rate': this.handleFundingRate,
             };
-            let method = (topic === undefined) ? undefined : this.safeValue (methods, topic);
             if (topic === 'trade') {
                 const data = this.safeDict (message, 'data');
                 if ((data !== undefined) && (('oi' in data) || ('orderId' in data))) {
-                    method = this.handleMyTrades;
+                    this.handleMyTrades (client, message);
                 } else {
-                    method = this.handleTrade;
+                    this.handleTrade (client, message);
                 }
-            }
-            if (method !== undefined) {
+            } else if ((topic !== undefined) && (topic in methods)) {
+                const method = methods[topic];
                 method.call (this, client, message);
             }
         } else {
@@ -1659,18 +1667,20 @@ export default class xt extends xtRest {
         return message;
     }
 
-    handleUnSubscription (client: Client, subscription: Dict) {
-        const messageHashes: string[] = this.safeList (subscription, 'messageHashes', []);
+    handleUnSubscription (client: Client, subscription: Dict): void {
+        const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
         const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
-        for (let j = 0; j < messageHashes.length; j++) {
-            const unsubHash = messageHashes[j];
-            const subHash = subMessageHashes[j];
-            this.cleanUnsubscription (client, subHash, unsubHash);
+        if (messageHashes !== undefined) {
+            for (let j = 0; j < messageHashes.length; j++) {
+                const unsubHash = messageHashes[j];
+                const subHash = this.safeString (subMessageHashes, j);
+                this.cleanUnsubscription (client, subHash, unsubHash);
+            }
         }
         this.cleanCache (subscription);
     }
 
-    handleErrorMessage (client: Client, message: Dict) {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //    {
         //        "id": "123",
@@ -1684,9 +1694,10 @@ export default class xt extends xtRest {
                 delete client.subscriptions['token'];
             }
             this.getListenKey (true);
-            return;
+            return false;
         }
         const error = new ExchangeError (this.id + ' ' + this.json (message));
         client.reject (error);
+        return false;
     }
 }

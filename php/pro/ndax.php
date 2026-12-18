@@ -30,16 +30,11 @@ class ndax extends \ccxt\async\ndax {
                     'ws' => 'wss://api.ndax.io/WSGateway',
                 ),
             ),
-            // 'options': {
-            //     'tradesLimit': 1000,
-            //     'ordersLimit': 1000,
-            //     'OHLCVLimit': 1000,
-            // },
         ));
     }
 
     public function request_id(): int {
-        $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
+        $requestId = ($this->safe_integer($this->options, 'requestId', 0) + 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
     }
@@ -50,13 +45,13 @@ class ndax extends \ccxt\async\ndax {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://apidoc.ndax.io/#subscribelevel1
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -66,24 +61,23 @@ class ndax extends \ccxt\async\ndax {
         $marketId = $this->safe_string($market, 'id', '');
         $name = 'SubscribeLevel1';
         $messageHash = $name . ':' . $marketId;
-        $url = $this->safe_string($this->safe_dict($this->urls, 'api', array()), 'ws');
+        $url = $this->urls['api']['ws'];
         $requestId = $this->request_id();
         $payload = array(
             'OMSId' => $omsId,
-            'InstrumentId' => $this->safe_integer($market, 'id'), // conditionally optional
-            // 'Symbol': market['info']['symbol'], // conditionally optional
+            'InstrumentId' => $this->safe_integer($market, 'id'),
         );
         $request = array(
-            'm' => 0, // message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i' => $requestId, // sequence number identifies an individual request or request-and-response pair, to your application
-            'n' => $name, // function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o' => $this->json($payload), // JSON-formatted string containing the data being sent with the message
+            'm' => 0,
+            'i' => $requestId,
+            'n' => $name,
+            'o' => $this->json($payload),
         );
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         $payload = $this->safe_dict($message, 'o', array());
         //
         //     {
@@ -111,7 +105,7 @@ class ndax extends \ccxt\async\ndax {
         //     }
         //
         $ticker = $this->parse_ticker($payload);
-        $symbol = $this->safe_string($ticker, 'symbol');
+        $symbol = $ticker['symbol'];
         $market = $this->market($symbol);
         if ($symbol !== null) {
             $this->tickers[$symbol] = $ticker;
@@ -128,37 +122,37 @@ class ndax extends \ccxt\async\ndax {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://apidoc.ndax.io/#subscribetrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $name = 'SubscribeTrades';
         $messageHash = $name . ':' . $marketId;
-        $url = $this->safe_string($this->safe_dict($this->urls, 'api', array()), 'ws');
+        $url = $this->urls['api']['ws'];
         $requestId = $this->request_id();
         $payload = array(
             'OMSId' => $omsId,
-            'InstrumentId' => $this->safe_integer($market, 'id'), // conditionally optional
-            'IncludeLastCount' => 100, // the number of previous trades to retrieve in the immediate snapshot, 100 by default
+            'InstrumentId' => $this->safe_integer($market, 'id'),
+            'IncludeLastCount' => 100,
         );
         $request = array(
-            'm' => 0, // message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i' => $requestId, // sequence number identifies an individual request or request-and-response pair, to your application
-            'n' => $name, // function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o' => $this->json($payload), // JSON-formatted string containing the data being sent with the message
+            'm' => 0,
+            'i' => $requestId,
+            'n' => $name,
+            'o' => $this->json($payload),
         );
         $message = $this->extend($request, $params);
         $trades = Async\await($this->watch($url, $messageHash, $message, $messageHash));
@@ -169,7 +163,20 @@ class ndax extends \ccxt\async\ndax {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function last_update_by_market(array $payload, int $marketIdIndex): array {
+        // Resolve once per market, after all of its rows have reached the cache.
+        $updates = array();
+        for ($i = 0; $i < count($payload); $i++) {
+            $row = $this->safe_list($payload, $i);
+            $marketId = $this->safe_string($row, $marketIdIndex, '');
+            if ($marketId !== '') {
+                $updates[$marketId] = $i;
+            }
+        }
+        return $updates;
+    }
+
+    public function handle_trades(Client $client, array $message): void {
         $payload = $this->safe_list($message, 'o', array());
         //
         // initial snapshot
@@ -191,31 +198,25 @@ class ndax extends \ccxt\async\ndax {
         //     ]
         //
         $name = 'SubscribeTrades';
-        $updates = array();
+        $updates = $this->last_update_by_market($payload, 1);
         for ($i = 0; $i < count($payload); $i++) {
             $trade = $this->parse_trade($payload[$i]);
-            $symbol = $this->safe_string($trade, 'symbol');
-            $tradesArray = ($symbol === null) ? null : $this->safe_value($this->trades, $symbol);
-            if ($tradesArray === null) {
+            $symbol = $trade['symbol'];
+            if ($symbol === null) {
+                continue;
+            }
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
                 $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-                $tradesArray = new ArrayCache($limit);
+                $this->trades[$symbol] = new ArrayCache($limit);
             }
+            $tradesArray = $this->trades[$symbol];
             $tradesArray->append($trade);
-            if ($symbol !== null) {
-                $this->trades[$symbol] = $tradesArray;
+            $marketId = $this->safe_string($payload[$i], 1, '');
+            $lastIndex = $this->safe_integer($updates, $marketId);
+            if (($lastIndex !== null) && ($i >= $lastIndex)) {
+                $messageHash = $name . ':' . $marketId;
+                $client->resolve($tradesArray, $messageHash);
             }
-            if ($symbol !== null) {
-                $updates[$symbol] = true;
-            }
-        }
-        $symbols = is_array($updates) ? array_keys($updates) : array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $symbol = $symbols[$i];
-            $market = $this->market($symbol);
-            $marketId = $this->safe_string($market, 'id', '');
-            $messageHash = $name . ':' . $marketId;
-            $symbolTrades = $this->safe_value($this->trades, $symbol);
-            $client->resolve($symbolTrades, $messageHash);
         }
     }
 
@@ -225,11 +226,11 @@ class ndax extends \ccxt\async\ndax {
 
     private function do_watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://apidoc.ndax.io/#subscribeticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -241,23 +242,23 @@ class ndax extends \ccxt\async\ndax {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $name = 'SubscribeTicker';
         $messageHash = $name . ':' . $timeframe . ':' . $marketId;
-        $url = $this->safe_string($this->safe_dict($this->urls, 'api', array()), 'ws');
+        $url = $this->urls['api']['ws'];
         $requestId = $this->request_id();
         $payload = array(
             'OMSId' => $omsId,
-            'InstrumentId' => $this->safe_integer($market, 'id'), // conditionally optional
+            'InstrumentId' => $this->safe_integer($market, 'id'),
             'Interval' => $this->parse_to_int($this->safe_string($this->timeframes, $timeframe, $timeframe)),
-            'IncludeLastCount' => 100, // the number of previous candles to retrieve in the immediate snapshot, 100 by default
+            'IncludeLastCount' => 100,
         );
         $request = array(
-            'm' => 0, // message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i' => $requestId, // sequence number identifies an individual request or request-and-response pair, to your application
-            'n' => $name, // function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o' => $this->json($payload), // JSON-formatted string containing the data being sent with the message
+            'm' => 0,
+            'i' => $requestId,
+            'n' => $name,
+            'o' => $this->json($payload),
         );
         $message = $this->extend($request, $params);
         $ohlcv = Async\await($this->watch($url, $messageHash, $message, $messageHash));
@@ -268,7 +269,7 @@ class ndax extends \ccxt\async\ndax {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "m": 1,
@@ -294,15 +295,15 @@ class ndax extends \ccxt\async\ndax {
         //         ]
         //     ]
         //
-        $updates = array();
+        $updates = $this->last_update_by_market($payload, 8);
+        $keys = (is_array($this->timeframes) ? array_keys($this->timeframes) : array());
         for ($i = 0; $i < count($payload); $i++) {
             $ohlcv = $this->safe_list($payload, $i);
             $marketId = $this->safe_string($ohlcv, 8);
             $market = $this->safe_market($marketId);
             $symbol = $this->safe_string($market, 'symbol', '');
-            $marketUpdates = array();
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $keys = is_array($this->timeframes) ? array_keys($this->timeframes) : array();
+            $lastIndex = $this->safe_integer($updates, $marketId);
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
             for ($j = 0; $j < count($keys); $j++) {
                 $timeframe = $keys[$j];
                 $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
@@ -311,7 +312,7 @@ class ndax extends \ccxt\async\ndax {
                 if ($timestamp === null) {
                     continue;
                 }
-                $candleTimestamp = $this->parse_to_int(($timestamp / $duration) * $duration);
+                $candleTimestamp = $this->parse_to_int($timestamp / $duration) * $duration;
                 $parsed = array(
                     $candleTimestamp,
                     $this->safe_float($ohlcv, 3),
@@ -320,14 +321,16 @@ class ndax extends \ccxt\async\ndax {
                     $this->safe_float($ohlcv, 4),
                     $this->safe_float($ohlcv, 5),
                 );
-                $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-                if ($stored === null) {
+                if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
                     $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                    $stored = new ArrayCacheByTimestamp($limit);
-                    $this->ohlcvs[$symbol][$timeframe] = $stored;
+                    $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                    $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
                 }
-                $length = count($stored);
-                $previous = $this->safe_value($stored, $length - 1);
+                $current = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $stored = $current[$timeframe];
+                $candles = $stored;
+                $length = count($candles);
+                $previous = $this->safe_list($candles, $length - 1, $parsed);
                 $previousTimestamp = $this->safe_integer($previous, 0);
                 if (($length > 0) && ($previousTimestamp !== null) && ($previousTimestamp === $candleTimestamp)) {
                     $parsedHigh = $this->safe_float($ohlcv, 1);
@@ -354,11 +357,8 @@ class ndax extends \ccxt\async\ndax {
                         $high,
                         $low,
                         $this->safe_float($ohlcv, 4),
-                        $this->sum($this->safe_float($ohlcv, 5), $this->safe_float($previous, 5)),
+                        (($this->safe_float($ohlcv, 5) ?? 0) + ($this->safe_float($previous, 5) ?? 0)),
                     ));
-                    if ($marketId !== null) {
-                        $marketUpdates[$timeframe] = true;
-                    }
                 } else {
                     if ($length > 0) {
                         if (($previousTimestamp !== null) && ($previousTimestamp > $candleTimestamp)) {
@@ -366,27 +366,11 @@ class ndax extends \ccxt\async\ndax {
                         }
                     }
                     $stored->append($parsed);
-                    if ($marketId !== null) {
-                        $marketUpdates[$timeframe] = true;
-                    }
                 }
-            }
-            if ($marketId !== null) {
-                $updates[$marketId] = $marketUpdates;
-            }
-        }
-        $name = 'SubscribeTicker';
-        $marketIds = is_array($updates) ? array_keys($updates) : array();
-        for ($i = 0; $i < count($marketIds); $i++) {
-            $marketId = $marketIds[$i];
-            $timeframes = is_array($updates[$marketId]) ? array_keys($updates[$marketId]) : array();
-            for ($j = 0; $j < count($timeframes); $j++) {
-                $timeframe = $timeframes[$j];
-                $messageHash = $name . ':' . $timeframe . ':' . $marketId;
-                $market = $this->safe_market($marketId);
-                $symbol = $this->safe_string($market, 'symbol', '');
-                $symbolOhlcv = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-                $client->resolve($symbolOhlcv, $messageHash);
+                if (($marketId !== null) && ($lastIndex !== null) && ($i >= $lastIndex)) {
+                    $messageHash = 'SubscribeTicker:' . $timeframe . ':' . $marketId;
+                    $client->resolve($stored, $messageHash);
+                }
             }
         }
     }
@@ -401,34 +385,34 @@ class ndax extends \ccxt\async\ndax {
          *
          * @see https://apidoc.ndax.io/#subscribelevel2
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $marketId = $this->safe_string($market, 'id', '');
         $name = 'SubscribeLevel2';
         $messageHash = $name . ':' . $marketId;
-        $url = $this->safe_string($this->safe_dict($this->urls, 'api', array()), 'ws');
+        $url = $this->urls['api']['ws'];
         $requestId = $this->request_id();
         $limitValue = ($limit === null) ? 100 : $limit;
         $payload = array(
             'OMSId' => $omsId,
-            'InstrumentId' => $this->safe_integer($market, 'id'), // conditionally optional
+            'InstrumentId' => $this->safe_integer($market, 'id'),
             // 'Symbol': market['info']['symbol'], // conditionally optional
-            'Depth' => $limitValue, // default 100
+            'Depth' => $limitValue,
         );
         $request = array(
-            'm' => 0, // message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i' => $requestId, // sequence number identifies an individual request or request-and-response pair, to your application
-            'n' => $name, // function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o' => $this->json($payload), // JSON-formatted string containing the data being sent with the message
+            'm' => 0,
+            'i' => $requestId,
+            'n' => $name,
+            'o' => $this->json($payload),
         );
         $subscription = array(
             'id' => $requestId,
@@ -445,7 +429,7 @@ class ndax extends \ccxt\async\ndax {
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "m": 3,
@@ -476,10 +460,18 @@ class ndax extends \ccxt\async\ndax {
         }
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $orderbook = $this->safe_value($this->orderbooks, $symbol);
-        if ($orderbook === null) {
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             return;
         }
+        $orderbook = $this->orderbooks[$symbol];
+        $this->handle_book_deltas($orderbook, $payload);
+        $messageHash = 'SubscribeLevel2:' . $marketId;
+        $client->resolve($orderbook, $messageHash);
+    }
+
+    public function handle_book_deltas(mixed $orderbook, array $payload): void {
+        $firstBidAsk = $this->safe_list($payload, 0, array());
+        $sides = $orderbook;
         // seeded from the first entry so the locals keep a typed initializer (the loop re-reads it as a no-op)
         $timestamp = $this->safe_integer($firstBidAsk, 2);
         $nonce = $this->safe_integer($firstBidAsk, 0);
@@ -506,27 +498,27 @@ class ndax extends \ccxt\async\ndax {
             $price = $this->safe_float($bidask, 6);
             $amount = $this->safe_float($bidask, 8);
             $side = $this->safe_integer($bidask, 9);
+            $size = $amount;
+            if ($type === 2) {
+                $size = 0;
+            } elseif (($type !== 0) && ($type !== 1)) {
+                continue;
+            }
             // 0 buy, 1 sell, 2 short reserved for future use, 3 unknown
-            $orderbookSide = ($side === 0) ? $orderbook['bids'] : $orderbook['asks'];
-            // 0 new, 1 update, 2 remove
-            if ($type === 0) {
-                $orderbookSide->store($price, $amount);
-            } elseif ($type === 1) {
-                $orderbookSide->store($price, $amount);
-            } elseif ($type === 2) {
-                $orderbookSide->store($price, 0);
+            if ($side === 0) {
+                $bids = $sides['bids'];
+                $bids->store($price, $size);
+            } else {
+                $asks = $sides['asks'];
+                $asks->store($price, $size);
             }
         }
-        $orderbook['nonce'] = $nonce;
-        $orderbook['timestamp'] = $timestamp;
-        $orderbook['datetime'] = $this->iso8601($timestamp);
-        $name = 'SubscribeLevel2';
-        $messageHash = $name . ':' . $marketId;
-        $this->orderbooks[$symbol] = $orderbook;
-        $client->resolve($orderbook, $messageHash);
+        $sides['nonce'] = $nonce;
+        $sides['timestamp'] = $timestamp;
+        $sides['datetime'] = $this->iso8601($timestamp);
     }
 
-    public function handle_order_book_subscription(Client $client, array $message, array $subscription) {
+    public function handle_order_book_subscription(Client $client, array $message, array $subscription): void {
         //
         //     {
         //         "m": 1,
@@ -570,7 +562,7 @@ class ndax extends \ccxt\async\ndax {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_subscription_status(Client $client, array $message) {
+    public function handle_subscription_status(Client $client, array $message): void {
         //
         //     {
         //         "m": 1,
@@ -581,16 +573,13 @@ class ndax extends \ccxt\async\ndax {
         //
         $subscriptionsById = $this->index_by($client->subscriptions, 'id');
         $id = $this->safe_integer($message, 'i');
-        $subscription = $this->safe_dict($subscriptionsById, $id);
-        if ($subscription !== null) {
-            $method = $this->safe_value($subscription, 'method');
-            if ($method !== null) {
-                $method($client, $message, $subscription);
-            }
+        $subscription = $this->safe_dict($subscriptionsById, $id, array());
+        if (is_array($subscription) && array_key_exists('method', $subscription)) {
+            $this->handle_order_book_subscription($client, $message, $subscription);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         //
         //     {
         //         "m": 0, // message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
@@ -629,8 +618,8 @@ class ndax extends \ccxt\async\ndax {
             'TickerDataUpdateEvent' => array($this, 'handle_ohlcv'),
         );
         $event = $this->safe_string($message, 'n');
-        $method = $this->safe_value($methods, $event);
-        if ($method !== null) {
+        if (($event !== null) && (is_array($methods) && array_key_exists($event ?? '', $methods))) {
+            $method = $methods[$event];
             $method($client, $message);
         }
     }

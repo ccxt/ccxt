@@ -2,154 +2,119 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value, mut now: Value) {
-    // a prediction position is a simple outcome-share holding keyed by an outcome handle (not a
-    // `symbol`), with no opened-at timestamp and none of the derivatives semantics — skip the
-    // leverage / margin / mark-price / liquidation / pnl fields that don't apply
-    if matches!(exchange.safe_bool(get_value(&exchange, &Value::Str("has".into())), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
-        skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Bool(true));
-                m.insert("timestamp".to_string(), Value::Bool(true));
-                m.insert("datetime".to_string(), Value::Bool(true));
-                m.insert("leverage".to_string(), Value::Bool(true));
-                m.insert("initialMargin".to_string(), Value::Bool(true));
-                m.insert("initialMarginPercentage".to_string(), Value::Bool(true));
-                m.insert("maintenanceMargin".to_string(), Value::Bool(true));
-                m.insert("maintenanceMarginPercentage".to_string(), Value::Bool(true));
-                m.insert("entryPrice".to_string(), Value::Bool(true));
-                m.insert("notional".to_string(), Value::Bool(true));
-                m.insert("unrealizedPnl".to_string(), Value::Bool(true));
-                m.insert("marginRatio".to_string(), Value::Bool(true));
-                m.insert("liquidationPrice".to_string(), Value::Bool(true));
-                m.insert("markPrice".to_string(), Value::Bool(true));
-                m.insert("positionMargin".to_string(), Value::Bool(true));
-                m.insert("collateral".to_string(), Value::Bool(true));
-                m.insert("percentage".to_string(), Value::Bool(true));
-            m
-        }), &[skippedProperties.clone()]);
+pub fn testPosition(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, symbol: Option<&str>, now: i64) {
+    let mut __skippedProperties_owned: Dict;
+    let mut skippedProperties = skippedProperties;
+    if (exchange.safe_bool_opt(&exchange.has(), "prediction", &[Value::Bool(false)]) == Some(true)) {
+        __skippedProperties_owned = if let Value::Dict(d) = exchange.extend(Value::Map(IndexMap::from([("symbol".to_string(), Value::Bool(true)), ("timestamp".to_string(), Value::Bool(true)), ("datetime".to_string(), Value::Bool(true)), ("leverage".to_string(), Value::Bool(true)), ("initialMargin".to_string(), Value::Bool(true)), ("initialMarginPercentage".to_string(), Value::Bool(true)), ("maintenanceMargin".to_string(), Value::Bool(true)), ("maintenanceMarginPercentage".to_string(), Value::Bool(true)), ("entryPrice".to_string(), Value::Bool(true)), ("notional".to_string(), Value::Bool(true)), ("unrealizedPnl".to_string(), Value::Bool(true)), ("marginRatio".to_string(), Value::Bool(true)), ("liquidationPrice".to_string(), Value::Bool(true)), ("markPrice".to_string(), Value::Bool(true)), ("positionMargin".to_string(), Value::Bool(true)), ("collateral".to_string(), Value::Bool(true)), ("percentage".to_string(), Value::Bool(true))])), &[Value::from(skippedProperties)]) { d } else { Default::default() };
+        skippedProperties = Some(&__skippedProperties_owned);
     }
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("XYZ/USDT".into()));
-            m.insert("timestamp".to_string(), Value::Int(1504224000000));
-            m.insert("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()));
-            m.insert("initialMargin".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("initialMarginPercentage".to_string(), exchange.parse_number(Value::Str("0.123".into()), &[]));
-            m.insert("maintenanceMargin".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("maintenanceMarginPercentage".to_string(), exchange.parse_number(Value::Str("0.123".into()), &[]));
-            m.insert("entryPrice".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("notional".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("leverage".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("unrealizedPnl".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("contracts".to_string(), exchange.parse_number(Value::Str("1".into()), &[]));
-            m.insert("contractSize".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("marginRatio".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("liquidationPrice".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("markPrice".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("positionMargin".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("collateral".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("marginMode".to_string(), Value::Str("cross".into()));
-            m.insert("side".to_string(), Value::Str("long".into()));
-            m.insert("percentage".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-        m
-    });
-    let mut emptyotAllowedFor: Value = Value::from(vec![Value::Str("positionMargin".into()), Value::Str("liquidationPrice".into()), Value::Str("initialMargin".into()), Value::Str("initialMarginPercentage".into()), Value::Str("maintenanceMargin".into()), Value::Str("maintenanceMarginPercentage".into()), Value::Str("marginRatio".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyotAllowedFor.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone()]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()).clone(), symbol.clone()]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("side".into()).clone(), Value::from(vec![Value::Str("long".into()), Value::Str("short".into())]).clone()]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("marginMode".into()).clone(), Value::from(vec![Value::Str("cross".into()), Value::Str("isolated".into())]).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("leverage".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_less_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("leverage".into()).clone(), Value::Str("200".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("initialMargin".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("initialMarginPercentage".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maintenanceMargin".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("maintenanceMarginPercentage".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("entryPrice".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("notional".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("contracts".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("contractSize".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("marginRatio".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("liquidationPrice".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("markPrice".into()).clone(), Value::Str("0".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("collateral".into()).clone(), Value::Str("0".into()).clone()]);
-    // testSharedMethods.assertGreaterOrEqual (exchange, skippedProperties, method, entry, 'percentage', '0'); // percentage might be < 0
-    let mut marginMode: Option<String> = exchange.safe_string_opt(&entry, Value::Str("marginMode".into()), &[]);
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("symbol".to_string(), Value::Str("XYZ/USDT".into())), ("timestamp".to_string(), Value::Int(1504224000000i64)), ("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into())), ("initialMargin".to_string(), exchange.parse_number("1.234", &[])), ("initialMarginPercentage".to_string(), exchange.parse_number("0.123", &[])), ("maintenanceMargin".to_string(), exchange.parse_number("1.234", &[])), ("maintenanceMarginPercentage".to_string(), exchange.parse_number("0.123", &[])), ("entryPrice".to_string(), exchange.parse_number("1.234", &[])), ("notional".to_string(), exchange.parse_number("1.234", &[])), ("leverage".to_string(), exchange.parse_number("1.234", &[])), ("unrealizedPnl".to_string(), exchange.parse_number("1.234", &[])), ("contracts".to_string(), exchange.parse_number("1", &[])), ("contractSize".to_string(), exchange.parse_number("1.234", &[])), ("marginRatio".to_string(), exchange.parse_number("1.234", &[])), ("liquidationPrice".to_string(), exchange.parse_number("1.234", &[])), ("markPrice".to_string(), exchange.parse_number("1.234", &[])), ("positionMargin".to_string(), exchange.parse_number("1.234", &[])), ("collateral".to_string(), exchange.parse_number("1.234", &[])), ("marginMode".to_string(), Value::Str("cross".into())), ("side".to_string(), Value::Str("long".into())), ("percentage".to_string(), exchange.parse_number("1.234", &[]))]));
+    let emptyotAllowedFor = Arc::new(vec![Value::Str("positionMargin".into()), Value::Str("liquidationPrice".into()), Value::Str("initialMargin".into()), Value::Str("initialMarginPercentage".into()), Value::Str("maintenanceMargin".into()), Value::Str("maintenanceMarginPercentage".into()), Value::Str("marginRatio".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyotAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Int(now)]);
+    shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("side".into()), Value::Array(vec![Value::Str("long".into()), Value::Str("short".into())])]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("marginMode".into()), Value::Array(vec![Value::Str("cross".into()), Value::Str("isolated".into())])]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("leverage".into()), Value::Str("0".into())]);
+    shared::assert_less_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("leverage".into()), Value::Str("200".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("initialMargin".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("initialMarginPercentage".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maintenanceMargin".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("maintenanceMarginPercentage".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("entryPrice".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("notional".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("contracts".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("contractSize".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("marginRatio".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("liquidationPrice".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("markPrice".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("collateral".into()), Value::Str("0".into())]);
+    let marginMode = exchange.safe_string_opt(entry, "marginMode", &[]);
     if (marginMode.as_deref() == Some("isolated")) {
-        let mut logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
-        let mut side: Option<String> = exchange.safe_string_opt(&entry, Value::Str("side".into()), &[]);
-        let mut entryPriceString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("entryPrice".into()), &[]);
-        let mut liquidationPriceString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("liquidationPrice".into()), &[]);
-        let mut contractsString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("contracts".into()), &[]);
-        let mut contractSizeString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("contractSize".into()), &[]);
-        let mut maintenanceMarginString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("maintenanceMargin".into()), &[]);
-        let mut collateralString: Value = exchange.safe_string(&entry, Value::Str("collateral".into()), &[]);
-        let mut initialMarginString: Value = exchange.safe_string(&entry, Value::Str("initialMargin".into()), &[]);
-        let mut unrealizedPnlString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("unrealizedPnl".into()), &[]);
-        if (entryPriceString.is_some()) && (liquidationPriceString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&entryPriceString, &Value::Str("0".into()))) && is_true(&ccxt::precise::Precise::stringGt(&liquidationPriceString, &Value::Str("0".into()))) {
+        let logText = shared::log_template(exchange, Value::from(method), Value::from(entry));
+        let side = exchange.safe_string_opt(entry, "side", &[]);
+        let entryPriceString = exchange.safe_string_opt(entry, "entryPrice", &[]);
+        let liquidationPriceString = exchange.safe_string_opt(entry, "liquidationPrice", &[]);
+        let contractsString = exchange.safe_string_opt(entry, "contracts", &[]);
+        let contractSizeString = exchange.safe_string_opt(entry, "contractSize", &[]);
+        let maintenanceMarginString = exchange.safe_string_opt(entry, "maintenanceMargin", &[]);
+        let collateralString = exchange.safe_string_opt(entry, "collateral", &[]);
+        let initialMarginString = exchange.safe_string_opt(entry, "initialMargin", &[]);
+        let unrealizedPnlString = exchange.safe_string_opt(entry, "unrealizedPnl", &[]);
+        if (((entryPriceString.is_some() && liquidationPriceString.is_some()) && Truthy::truthy(&Precise::stringGt(&entryPriceString, "0"))) && Truthy::truthy(&Precise::stringGt(&liquidationPriceString, "0"))) {
             if (side.as_deref() == Some("long")) {
-                crate::tests_support::shared::assert_less(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("liquidationPrice".into()).clone(), Value::from(entryPriceString.as_deref()).clone()]);
-            }  else if (side.as_deref() == Some("short")) {
-                crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("liquidationPrice".into()).clone(), Value::from(entryPriceString.as_deref()).clone()]);
+                shared::assert_less(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("liquidationPrice".into()), Value::from(&entryPriceString)]);
+            } else {
+                if (side.as_deref() == Some("short")) {
+                    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("liquidationPrice".into()), Value::from(&entryPriceString)]);
+                }
             }
         }
-        let mut marginString: Value = exchange.safe_string(&entry, Value::Str("positionMargin".into()), &[]);
-        if (marginString != Value::Null) && (collateralString != Value::Null) && (unrealizedPnlString.is_some()) {
-            // collateral is margin + unrealizedPnl
-            let mut expectedCollateral: Option<String> = ccxt::precise::Precise::stringAdd(&marginString, &unrealizedPnlString).as_str().map(str::to_owned);
-            let mut collateralDiff: Option<String> = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&collateralString, &expectedCollateral)).as_str().map(str::to_owned);
-            let mut collateralTolerance: Option<String> = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringAbs(&marginString), &Value::Str("0.05".into())).as_str().map(str::to_owned);
-            assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringLe(&collateralDiff, &collateralTolerance))));
+        let marginString = exchange.safe_string_opt(entry, "positionMargin", &[]);
+        if ((marginString.is_some() && collateralString.is_some()) && unrealizedPnlString.is_some()) {
+            let expectedCollateral = Precise::stringAdd(&marginString, &unrealizedPnlString);
+            let collateralDiff = Precise::stringAbs(&Precise::stringSub(&collateralString, &expectedCollateral));
+            let collateralTolerance = Precise::stringMul(&Precise::stringAbs(&marginString), "0.05");
+            assert!(Truthy::truthy(&Precise::stringLe(&collateralDiff, &collateralTolerance)));
         }
-        let mut entryMarginString: Value = marginString;
-        if (entryMarginString == Value::Null) && (collateralString != Value::Null) {
-            if (unrealizedPnlString.is_some()) && !is_true(&ccxt::precise::Precise::stringEq(&collateralString, &initialMarginString)) {
-                entryMarginString = ccxt::precise::Precise::stringSub(&collateralString, &unrealizedPnlString);
-            }  else {
-                entryMarginString = collateralString;
+        let mut entryMarginString = Value::from(marginString);
+        if (matches!(&entryMarginString, Value::Null) && collateralString.is_some()) {
+            if (unrealizedPnlString.is_some() && !(Truthy::truthy(&Precise::stringEq(&collateralString, &initialMarginString)))) {
+                entryMarginString = Precise::stringSub(&collateralString, &unrealizedPnlString);
+            } else {
+                entryMarginString = Value::from(collateralString);
             }
-        }  else if (entryMarginString == Value::Null) && (initialMarginString != Value::Null) {
-            entryMarginString = initialMarginString;
+        } else {
+            if (matches!(&entryMarginString, Value::Null) && initialMarginString.is_some()) {
+                entryMarginString = Value::from(initialMarginString);
+            }
         }
-        let mut hasEntryMargin: bool = (entryMarginString != Value::Null) && is_true(&ccxt::precise::Precise::stringGt(&entryMarginString, &Value::Str("0".into())));
-        let mut hasEntryPrice: bool = (entryPriceString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&entryPriceString, &Value::Str("0".into())));
-        let mut hasLiqPrice: bool = (liquidationPriceString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&liquidationPriceString, &Value::Str("0".into())));
-        let mut hasContracts: bool = (contractsString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&contractsString, &Value::Str("0".into())));
-        let mut hasContractSize: bool = (contractSizeString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&contractSizeString, &Value::Str("0".into())));
-        let mut hasMm: bool = (maintenanceMarginString.is_some()) && is_true(&ccxt::precise::Precise::stringGt(&maintenanceMarginString, &Value::Str("0".into())));
-        if hasEntryMargin && hasEntryPrice && hasLiqPrice && hasContracts && hasContractSize && hasMm {
-            let mut symbolForMarket: Value = (if (symbol != Value::Null) { symbol.clone() } else { exchange.safe_string(&entry, Value::Str("symbol".into()), &[]) });
-            let mut market: Value = Value::Null;
-            if (symbolForMarket != Value::Null) && (get_value(&exchange, &Value::Str("markets".into())) != Value::Null) && is_true(&(crate::tests_support::shared::market_exists(&exchange, &symbolForMarket))) {
+        let hasEntryMargin = (!matches!(&entryMarginString, Value::Null) && Truthy::truthy(&Precise::stringGt(&entryMarginString, "0")));
+        let hasEntryPrice = (entryPriceString.is_some() && Truthy::truthy(&Precise::stringGt(&entryPriceString, "0")));
+        let hasLiqPrice = (liquidationPriceString.is_some() && Truthy::truthy(&Precise::stringGt(&liquidationPriceString, "0")));
+        let hasContracts = (contractsString.is_some() && Truthy::truthy(&Precise::stringGt(&contractsString, "0")));
+        let hasContractSize = (contractSizeString.is_some() && Truthy::truthy(&Precise::stringGt(&contractSizeString, "0")));
+        let hasMm = (maintenanceMarginString.is_some() && Truthy::truthy(&Precise::stringGt(&maintenanceMarginString, "0")));
+        if (((((hasEntryMargin && hasEntryPrice) && hasLiqPrice) && hasContracts) && hasContractSize) && hasMm) {
+            let symbolForMarket = (if symbol.is_some() { Value::from(symbol) } else { Value::from(exchange.safe_string_opt(entry, "symbol", &[])) });
+            let mut market = Value::Null;
+            if ((!matches!(&symbolForMarket, Value::Null) && !matches!(&exchange.markets(), Value::Null)) && shared::market_exists(exchange, &symbolForMarket)) {
                 market = exchange.market(symbolForMarket);
             }
-            let mut isInverse: bool = (market != Value::Null) && is_true(&exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]));
-            let mut priceDiff: Option<String> = None;
+            let isInverse = (!matches!(&market, Value::Null) && (exchange.safe_bool_opt(&market, "inverse", &[Value::Bool(false)]) == Some(true)));
+            let mut priceDiff = Value::Null;
             if isInverse {
-                let mut invEntry: Option<String> = ccxt::precise::Precise::stringDiv(&Value::Str("1".into()), &entryPriceString).as_str().map(str::to_owned);
-                let mut invLiq: Option<String> = ccxt::precise::Precise::stringDiv(&Value::Str("1".into()), &liquidationPriceString).as_str().map(str::to_owned);
-                priceDiff = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&invEntry, &invLiq)).as_str().map(str::to_owned);
-            }  else {
-                priceDiff = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&entryPriceString, &liquidationPriceString)).as_str().map(str::to_owned);
+                let invEntry = Precise::stringDiv("1", &entryPriceString);
+                let invLiq = Precise::stringDiv("1", &liquidationPriceString);
+                priceDiff = Precise::stringAbs(&Precise::stringSub(&invEntry, &invLiq));
+            } else {
+                priceDiff = Precise::stringAbs(&Precise::stringSub(&entryPriceString, &liquidationPriceString));
             }
-            let mut lossFromEntry: Option<String> = ccxt::precise::Precise::stringMul(&priceDiff, &ccxt::precise::Precise::stringMul(&contractsString, &contractSizeString)).as_str().map(str::to_owned);
-            let mut calculatedMm: Value = ccxt::precise::Precise::stringSub(&entryMarginString, &lossFromEntry);
-            assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringGt(&calculatedMm, &Value::Str("0".into())))));
-            let mut mmDiff: Option<String> = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&calculatedMm, &maintenanceMarginString)).as_str().map(str::to_owned);
-            let mut maxTolerance: Option<String> = ccxt::precise::Precise::stringMul(&entryMarginString, &Value::Str("0.05".into())).as_str().map(str::to_owned);
-            assert!(ccxt::runtime::is_true(&(ccxt::precise::Precise::stringLe(&mmDiff, &maxTolerance))));
+            let lossFromEntry = Precise::stringMul(&priceDiff, &Precise::stringMul(&contractsString, &contractSizeString));
+            let calculatedMm = Precise::stringSub(&entryMarginString, &lossFromEntry);
+            assert!(Truthy::truthy(&Precise::stringGt(&calculatedMm, "0")));
+            let mmDiff = Precise::stringAbs(&Precise::stringSub(&calculatedMm, &maintenanceMarginString));
+            let maxTolerance = Precise::stringMul(&entryMarginString, "0.05");
+            assert!(Truthy::truthy(&Precise::stringLe(&mmDiff, &maxTolerance)));
         }
     }
 }

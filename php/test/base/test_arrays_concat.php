@@ -13,5 +13,8 @@ function test_arrays_concat() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    assert_deep_equal($exchange, null, 'testArraysConcat', $exchange->arrays_concat([['b'], ['a', 'c']]), ['b', 'a', 'c']);
+    assert_deep_equal($exchange, null, 'testArraysConcat', $exchange->arrays_concat(array(
+        array('b'),
+        array('a', 'c'),
+    )), array('b', 'a', 'c'));
 }

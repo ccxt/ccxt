@@ -21,8 +21,8 @@ function example() {
         $prefix = '-';
         $exchange_1 = new \ccxt\async\okx();
         $exchange_2 = new \ccxt\async\htx();
-        $keys_1 = is_array($exchange_1->has) ? array_keys($exchange_1->has) : array();
-        $keys_2 = is_array($exchange_2->has) ? array_keys($exchange_2->has) : array();
+        $keys_1 = (is_array($exchange_1->has) ? array_keys($exchange_1->has) : array());
+        $keys_2 = (is_array($exchange_2->has) ? array_keys($exchange_2->has) : array());
         // check missing from exchange-1
         var_dump('### checking missing functionalities from exchange-1:', $exchange_1->id);
         for ($i = 0; $i < count($keys_2); $i++) {
@@ -50,5 +50,4 @@ function example() {
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());

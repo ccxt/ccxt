@@ -1482,6 +1482,11 @@ func (this *Okx) PrivateGetAffiliateInviteeList(args ...any) <-chan EndpointResu
 	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetAffiliateInviteeList", args...))
 }
 
+// PrivateGetAffiliateInviteeRelation returns a channel that yields a JSON object.
+func (this *Okx) PrivateGetAffiliateInviteeRelation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetAffiliateInviteeRelation", args...))
+}
+
 // PrivateGetAffiliateLinkList returns a channel that yields a JSON object.
 func (this *Okx) PrivateGetAffiliateLinkList(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetAffiliateLinkList", args...))

@@ -2,74 +2,48 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testTrade(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value, mut now: Value, mut isPublicTrade: Value) {
-    // prediction-market structures are keyed by an outcome handle, not a `symbol`, and the
-    // PredictionTrade type carries a single `fee` but omits the `fees` list entirely
-    if matches!(exchange.safe_bool(get_value(&exchange, &Value::Str("has".into())), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
-        skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Bool(true));
-                m.insert("fees".to_string(), Value::Bool(true));
-            m
-        }), &[skippedProperties.clone()]);
+pub fn testTrade(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, symbol: Option<&str>, now: i64, isPublicTrade: bool) {
+    let mut __skippedProperties_owned: Dict;
+    let mut skippedProperties = skippedProperties;
+    if (exchange.safe_bool_opt(&exchange.has(), "prediction", &[Value::Bool(false)]) == Some(true)) {
+        __skippedProperties_owned = if let Value::Dict(d) = exchange.extend(Value::Map(IndexMap::from([("symbol".to_string(), Value::Bool(true)), ("fees".to_string(), Value::Bool(true))])), &[Value::from(skippedProperties)]) { d } else { Default::default() };
+        skippedProperties = Some(&__skippedProperties_owned);
     }
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("id".to_string(), Value::Str("12345-67890:09876/54321".into()));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into()));
-            m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
-            m.insert("order".to_string(), Value::Str("12345-67890:09876/54321".into()));
-            m.insert("side".to_string(), Value::Str("buy".into()));
-            m.insert("takerOrMaker".to_string(), Value::Str("taker".into()));
-            m.insert("price".to_string(), exchange.parse_number(Value::Str("0.06917684".into()), &[]));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("1.5".into()), &[]));
-            m.insert("cost".to_string(), exchange.parse_number(Value::Str("0.10376526".into()), &[]));
-            m.insert("fees".to_string(), Value::from(vec![]));
-            m.insert("fee".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), exchange.parse_number(Value::Str("0.001".into()), &[]));
-        m.insert("currency".to_string(), Value::Str("USDT".into()));
-    m
-}));
-        m
-    });
-    // todo: add takeOrMaker as mandatory (atm, many exchanges fail)
-    // removed side because some public endpoints return trades without side
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("fees".into()), Value::Str("fee".into()), Value::Str("symbol".into()), Value::Str("order".into()), Value::Str("id".into()), Value::Str("takerOrMaker".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone()]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()).clone(), symbol.clone()]);
-    //
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("side".into()).clone(), Value::from(vec![Value::Str("buy".into()), Value::Str("sell".into())]).clone()]);
-    if isPublicTrade.as_bool() == Some(true) {
-        // for public trades (fetchTrades & watchTrades), it must be either 'taker' or undefined
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("takerOrMaker".into()).clone(), Value::from(vec![Value::Str("taker".into()), Value::Null]).clone()]);
-    }  else {
-        // for private trades (fetchMyTrades & watchMyTrades), it can be any
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("takerOrMaker".into()).clone(), Value::from(vec![Value::Str("taker".into()), Value::Str("maker".into()), Value::Null]).clone()]);
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("id".to_string(), Value::Str("12345-67890:09876/54321".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("order".to_string(), Value::Str("12345-67890:09876/54321".into())), ("side".to_string(), Value::Str("buy".into())), ("takerOrMaker".to_string(), Value::Str("taker".into())), ("price".to_string(), exchange.parse_number("0.06917684", &[])), ("amount".to_string(), exchange.parse_number("1.5", &[])), ("cost".to_string(), exchange.parse_number("0.10376526", &[])), ("fees".to_string(), Value::Array(Vec::<Value>::new())), ("fee".to_string(), Value::Map(IndexMap::from([("cost".to_string(), exchange.parse_number("0.001", &[])), ("currency".to_string(), Value::Str("USDT".into()))])))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("fees".into()), Value::Str("fee".into()), Value::Str("symbol".into()), Value::Str("order".into()), Value::Str("id".into()), Value::Str("takerOrMaker".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Int(now)]);
+    shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("side".into()), Value::Array(vec![Value::Str("buy".into()), Value::Str("sell".into())])]);
+    if isPublicTrade {
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("takerOrMaker".into()), Value::Array(vec![Value::Str("taker".into()), Value::Null])]);
+    } else {
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("takerOrMaker".into()), Value::Array(vec![Value::Str("taker".into()), Value::Str("maker".into()), Value::Null])]);
     }
-    crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into()).clone()]);
-    if !(in_op(&skippedProperties, &Value::Str("fees".into()))) {
-        // todo: remove undefined check and probably non-empty array check later
-        if (entry.as_map().and_then(|__m| __m.get("fees")).cloned().unwrap_or(Value::Null) != Value::Null) {
-            {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_1627: bool = true;
-                while { if !__for_first_1627 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_1627 = false; i.as_f64().unwrap_or(f64::NAN) < get_array_length(&get_value(&entry, &Value::Str("fees".into()))).as_f64().unwrap_or(f64::NAN) } {
-                crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.as_map().and_then(|__m| __m.get("fees")).cloned().unwrap_or(Value::Null).clone(), i.clone()]);
-            }
+    shared::assert_fee_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("fee".into())]);
+    if !(skippedProperties.is_some_and(|d| d.contains_key("fees"))) {
+        let fees = exchange.safe_list(entry, Value::Str("fees".into()), &[]);
+        if !matches!(&fees, Value::Null) {
+            for i in 0i64..(fees.len() as i64) {
+                shared::assert_fee_structure(exchange, &[Value::from(skippedProperties), Value::from(method), fees.clone(), Value::Int(i)]);
             }
         }
     }

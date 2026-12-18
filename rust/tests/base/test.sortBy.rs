@@ -2,620 +2,73 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testSortBy1() {
-    // todo: other argument checks
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let mut arr: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-})]);
-    let mut newArray: Value = exchange.sort_by(arr.clone(), Value::Str("x".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), newArray.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-})]).clone()]);
-    let mut newArrayDescending: Value = exchange.sort_by(arr, Value::Str("x".into()), &[Value::Bool(true)]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), newArrayDescending.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-    m
-})]).clone()]);
-    let mut emptyArray: Value = exchange.sort_by(Value::from(vec![]), Value::Str("x".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), emptyArray.clone(), Value::from(vec![]).clone()]);
-    // regression: keys crossing a digit-count boundary must sort numerically, a lexicographic comparison yields 1, 10, 2 .. 9
-    let mut arrTwoDigits: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(10));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(7));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(9));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(8));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(6));
-    m
-})]);
-    let mut sortedTwoDigits: Value = exchange.sort_by(arrTwoDigits, Value::Str("x".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), sortedTwoDigits.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(6));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(7));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(8));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(9));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(10));
-    m
-})]).clone()]);
-    // immutability - original array should not be modified (ascending)
-    let mut original: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-})]);
-    exchange.sort_by(original.clone(), Value::Str("x".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), original.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-})]).clone()]);
-    // immutability - original array should not be modified (descending)
-    let mut originalDescending: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-})]);
-    exchange.sort_by(originalDescending.clone(), Value::Str("x".into()), &[Value::Bool(true)]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), originalDescending.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-    m
-})]).clone()]);
-    // immutability - array rows (orderbook-style numeric keys) should not be modified
-    let mut originalRows: Value = Value::from(vec![Value::from(vec![Value::Float(3000.5), Value::Int(1)]), Value::from(vec![Value::Float(2900.5), Value::Int(2)]), Value::from(vec![Value::Float(2950.5), Value::Int(3)])]);
-    exchange.sort_by(originalRows.clone(), Value::Int(0), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), originalRows.clone(), Value::from(vec![Value::from(vec![Value::Float(3000.5), Value::Int(1)]), Value::from(vec![Value::Float(2900.5), Value::Int(2)]), Value::from(vec![Value::Float(2950.5), Value::Int(3)])]).clone()]);
-    exchange.sort_by(originalRows.clone(), Value::Int(0), &[Value::Bool(true)]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy".into()).clone(), originalRows.clone(), Value::from(vec![Value::from(vec![Value::Float(3000.5), Value::Int(1)]), Value::from(vec![Value::Float(2900.5), Value::Int(2)]), Value::from(vec![Value::Float(2950.5), Value::Int(3)])]).clone()]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let arr = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))]))]);
+    let newArray = exchange.sort_by(&arr, Value::Str("x".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), newArray, Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))]))])]);
+    let newArrayDescending = exchange.sort_by(&arr, Value::Str("x".into()), &[Value::Bool(true)]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), newArrayDescending, Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64))]))])]);
+    let emptyArray = exchange.sort_by(Value::Array(Vec::<Value>::new()), Value::Str("x".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), emptyArray, Value::Array(Vec::<Value>::new())]);
+    let arrTwoDigits = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(10i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(7i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(9i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(8i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(6i64))]))]);
+    let sortedTwoDigits = exchange.sort_by(&arrTwoDigits, Value::Str("x".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), sortedTwoDigits, Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(6i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(7i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(8i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(9i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(10i64))]))])]);
+    let original = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))]))]);
+    exchange.sort_by(&original, Value::Str("x".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), Value::Arr(original), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))]))])]);
+    let originalDescending = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))]))]);
+    exchange.sort_by(&originalDescending, Value::Str("x".into()), &[Value::Bool(true)]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), Value::Arr(originalDescending), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64))]))])]);
+    let originalRows = Arc::new(vec![Value::Array(vec![Value::Float(3000.5f64), Value::Int(1i64)]), Value::Array(vec![Value::Float(2900.5f64), Value::Int(2i64)]), Value::Array(vec![Value::Float(2950.5f64), Value::Int(3i64)])]);
+    exchange.sort_by(&originalRows, Value::Int(0i64), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), Value::from(&originalRows), Value::Array(vec![Value::Array(vec![Value::Float(3000.5f64), Value::Int(1i64)]), Value::Array(vec![Value::Float(2900.5f64), Value::Int(2i64)]), Value::Array(vec![Value::Float(2950.5f64), Value::Int(3i64)])])]);
+    exchange.sort_by(&originalRows, Value::Int(0i64), &[Value::Bool(true)]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy".into()), Value::Arr(originalRows), Value::Array(vec![Value::Array(vec![Value::Float(3000.5f64), Value::Int(1i64)]), Value::Array(vec![Value::Float(2900.5f64), Value::Int(2i64)]), Value::Array(vec![Value::Float(2950.5f64), Value::Int(3i64)])])]);
 }
 pub fn testSortBy2() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // sort ascending by key1, then key2 (key1 values are all distinct here)
-    let mut arr: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-})]);
-    let mut sorted: Value = exchange.sort_by2(arr, Value::Str("x".into()), Value::Str("y".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), sorted.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-})]).clone()]);
-    // sort descending by key1
-    let mut arr2: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-})]);
-    let mut sortedDescending: Value = exchange.sort_by2(arr2, Value::Str("x".into()), Value::Str("y".into()), &[Value::Bool(true)]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), sortedDescending.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-})]).clone()]);
-    // when key1 values are equal, sort by key2 ascending
-    let mut arr3: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(9));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-})]);
-    let mut sortedByKey2: Value = exchange.sort_by2(arr3, Value::Str("x".into()), Value::Str("y".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), sortedByKey2.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(9));
-    m
-})]).clone()]);
-    // when key1 values are equal, sort by key2 descending
-    let mut arr4: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(9));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-})]);
-    let mut sortedByKey2Descending: Value = exchange.sort_by2(arr4, Value::Str("x".into()), Value::Str("y".into()), &[Value::Bool(true)]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), sortedByKey2Descending.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(9));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-})]).clone()]);
-    // mixed: sort by key1 first, then key2 as tiebreaker
-    let mut arr5: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-})]);
-    let mut sortedMixed: Value = exchange.sort_by2(arr5, Value::Str("x".into()), Value::Str("y".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), sortedMixed.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(5));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-})]).clone()]);
-    // empty array
-    let mut emptyArray: Value = exchange.sort_by2(Value::from(vec![]), Value::Str("x".into()), Value::Str("y".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), emptyArray.clone(), Value::from(vec![]).clone()]);
-    // immutability - original array should not be modified (ascending)
-    let mut original: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-})]);
-    exchange.sort_by2(original.clone(), Value::Str("x".into()), Value::Str("y".into()), &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), original.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-})]).clone()]);
-    // immutability - original array should not be modified (descending)
-    let mut originalDescending: Value = Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-})]);
-    exchange.sort_by2(originalDescending.clone(), Value::Str("x".into()), Value::Str("y".into()), &[Value::Bool(true)]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("sortBy2".into()).clone(), originalDescending.clone(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(3));
-        m.insert("y".to_string(), Value::Int(1));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(1));
-        m.insert("y".to_string(), Value::Int(2));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(2));
-        m.insert("y".to_string(), Value::Int(3));
-    m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("x".to_string(), Value::Int(0));
-        m.insert("y".to_string(), Value::Int(4));
-    m
-})]).clone()]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let arr = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))]))]);
+    let sorted = exchange.sort_by2(&arr, Value::Str("x".into()), Value::Str("y".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(sorted), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))]))])]);
+    let arr2 = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))]))]);
+    let sortedDescending = exchange.sort_by2(&arr2, Value::Str("x".into()), Value::Str("y".into()), &[Value::Bool(true)]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(sortedDescending), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))]))])]);
+    let arr3 = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(9i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(1i64))]))]);
+    let sortedByKey2 = exchange.sort_by2(&arr3, Value::Str("x".into()), Value::Str("y".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(sortedByKey2), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(9i64))]))])]);
+    let arr4 = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(9i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(1i64))]))]);
+    let sortedByKey2Descending = exchange.sort_by2(&arr4, Value::Str("x".into()), Value::Str("y".into()), &[Value::Bool(true)]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(sortedByKey2Descending), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(9i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(1i64))]))])]);
+    let arr5 = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(2i64))]))]);
+    let sortedMixed = exchange.sort_by2(&arr5, Value::Str("x".into()), Value::Str("y".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(sortedMixed), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(5i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))]))])]);
+    let emptyArray = exchange.sort_by2(Value::Array(Vec::<Value>::new()), Value::Str("x".into()), Value::Str("y".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(emptyArray), Value::Array(Vec::<Value>::new())]);
+    let original = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))]))]);
+    exchange.sort_by2(&original, Value::Str("x".into()), Value::Str("y".into()), &[]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(original), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))]))])]);
+    let originalDescending = Arc::new(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))]))]);
+    exchange.sort_by2(&originalDescending, Value::Str("x".into()), Value::Str("y".into()), &[Value::Bool(true)]);
+    shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sortBy2".into()), Value::Arr(originalDescending), Value::Array(vec![Value::Map(IndexMap::from([("x".to_string(), Value::Int(3i64)), ("y".to_string(), Value::Int(1i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(1i64)), ("y".to_string(), Value::Int(2i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(2i64)), ("y".to_string(), Value::Int(3i64))])), Value::Map(IndexMap::from([("x".to_string(), Value::Int(0i64)), ("y".to_string(), Value::Int(4i64))]))])]);
 }
 pub fn testSortBy() {
     testSortBy1();

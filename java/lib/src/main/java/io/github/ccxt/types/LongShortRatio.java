@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class LongShortRatio extends TypedMap {
@@ -16,12 +17,16 @@ public final class LongShortRatio extends TypedMap {
     @SuppressWarnings("unchecked")
     public LongShortRatio(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.timeframe = TypeHelper.safeString(data, "timeframe");
-        this.longShortRatio = TypeHelper.safeFloat(data, "longShortRatio");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.timeframe = this.raw.get("timeframe") instanceof String s && !s.isEmpty() ? s : null;
+        this.longShortRatio = TypeHelper.safeFloat(this.raw, "longShortRatio");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

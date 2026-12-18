@@ -7,65 +7,36 @@ public partial class kucoinfutures : kucoin
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() {
-            { "id", "kucoinfutures" },
-            { "name", "KuCoin Futures" },
-            { "urls", new Dictionary<string, object>() {
-                { "logo", "https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg" },
-                { "www", "https://futures.kucoin.com/" },
-                { "referral", "https://futures.kucoin.com/?rcode=E5wkqe" },
-            } },
-            { "has", new Dictionary<string, object>() {
-                { "CORS", null },
-                { "spot", false },
-                { "margin", false },
-                { "swap", true },
-                { "future", true },
-                { "option", null },
-                { "editOrder", false },
-                { "fetchBidsAsks", true },
-                { "transfer", true },
-            } },
-            { "options", new Dictionary<string, object>() {
-                { "fetchMarkets", new Dictionary<string, object>() {
-                    { "types", new List<object>() {"swap", "future", "contract"} },
-                    { "fetchTickersFees", false },
-                } },
-                { "defaultType", "swap" },
-                { "defaultAccountType", "contract" },
-            } },
-        });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "kucoinfutures" }, { "name", "KuCoin Futures" }, { "urls", new Dictionary<string, object>() { { "logo", "https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg" }, { "www", "https://futures.kucoin.com/" }, { "referral", "https://futures.kucoin.com/?rcode=E5wkqe" } } }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", true }, { "future", true }, { "option", null }, { "editOrder", false }, { "fetchBidsAsks", true }, { "transfer", true } } }, { "options", new Dictionary<string, object>() { { "fetchMarkets", new Dictionary<string, object>() { { "types", new List<object>() { "swap", "future", "contract" } }, { "fetchTickersFees", false } } }, { "defaultType", "swap" }, { "defaultAccountType", "contract" } } } });
     }
 
     /**
-     * @method
-     * @name kucoinfutures#fetchBidsAsks
-     * @description fetches the bid and ask price and volume for multiple markets
-     * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
+    * @method
+    * @name kucoinfutures#fetchBidsAsks
+    * @description fetches the bid and ask price and volume for multiple markets
+    * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+    */
     public async override Task<ccxt.Tickers> FetchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "method", "futuresPublicGetAllTickers" },
-        };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "futuresPublicGetAllTickers" } };
         Dictionary<string, object> extendedRequest = this.extend(request, parameters);
         return await this.FetchTickers(symbols, extendedRequest);
     }
 
     /**
-     * @method
-     * @name kucoinfutures#transfer
-     * @description transfer currency internally between wallets on the same account
-     * @param {string} code unified currency code
-     * @param {float} amount amount to transfer
-     * @param {string} fromAccount account to transfer from
-     * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
-     */
+    * @method
+    * @name kucoinfutures#transfer
+    * @description transfer currency internally between wallets on the same account
+    * @param {string} code unified currency code
+    * @param {float} amount amount to transfer
+    * @param {string} fromAccount account to transfer from
+    * @param {string} toAccount account to transfer to
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+    */
     public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -74,35 +45,31 @@ public partial class kucoinfutures : kucoin
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        string? amountToPrecision = this.currencyToPrecision(code, amount);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "currency", this.safeString(currency, "id") },
-            { "amount", amountToPrecision },
-        };
-        string? toAccountString = this.parseTransferType(toAccount);
-        Dictionary<string, object> response = null;
-        if (toAccountString == "TRADE" || toAccountString == "MAIN")
+        string amountToPrecision = this.currencyToPrecision(code, amount);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", this.safeString(currency, "id") }, { "amount", amountToPrecision } };
+        string toAccountString = this.parseTransferType(toAccount);
+        bool transferOut = (((toAccountString == "TRADE")) || ((toAccountString == "MAIN")));
+        if (transferOut)
         {
             request["recAccountType"] = toAccountString;
-            response = await this.futuresPrivatePostTransferOut(this.extend(request, parameters));
-        } else if ((toAccount == "future") || (toAccount == "swap") || (toAccount == "contract"))
+        }
+        else if ((((toAccount == "future") || (toAccount == "swap")) || (toAccount == "contract")))
         {
             request["payAccountType"] = this.parseTransferType(fromAccount);
-            response = await this.futuresPrivatePostTransferIn(this.extend(request, parameters));
-        } else
-        {
-            throw new BadRequest ((this.id + " transfer() only supports transfers between future/swap, spot and funding accounts")) ;
         }
+        else
+        {
+            throw new BadRequest((this.id + " transfer() only supports transfers between future/swap, spot and funding accounts"));
+        }
+        Dictionary<string, object> query = this.extend(request, parameters);
+        Dictionary<string, object> response = ((transferOut) ? await this.futuresPrivatePostTransferOut(query) : await this.futuresPrivatePostTransferIn(query));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransferEntry(this.extend(this.parseTransfer(data, currency), new Dictionary<string, object>() {             { "amount", this.parseNumber(amountToPrecision) },             { "fromAccount", fromAccount },             { "toAccount", toAccount },         }));
+        return new ccxt.TransferEntry(this.extend(this.parseTransfer(data, currency), new Dictionary<string, object>() { { "amount", this.parseNumber(amountToPrecision) }, { "fromAccount", fromAccount }, { "toAccount", toAccount } }));
     }
 
-    public virtual string? parseTransferType(string? transferType)
+    public virtual string parseTransferType(string transferType)
     {
-        Dictionary<string, object> transferTypes = new Dictionary<string, object>() {
-            { "spot", "TRADE" },
-            { "funding", "MAIN" },
-        };
+        Dictionary<string, object> transferTypes = new Dictionary<string, object>() { { "spot", "TRADE" }, { "funding", "MAIN" } };
         return this.safeStringUpper(transferTypes, transferType, transferType);
     }
 }

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -72,70 +73,76 @@ public final class PredictionMarket extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionMarket(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.market = TypeHelper.safeString(data, "market");
-        this.eventId = TypeHelper.safeString(data, "event");
-        this.marketType = TypeHelper.safeString(data, "marketType");
-        this.executionModel = TypeHelper.safeString(data, "executionModel");
-        this.title = TypeHelper.safeString(data, "title");
-        this.description = TypeHelper.safeString(data, "description");
-        Object outcomesRaw = TypeHelper.safeValue(data, "outcomes");
-        if (outcomesRaw instanceof List<?> outcomesList) {
-            this.outcomes = ((List<Object>) outcomesList).stream().map(PredictionOutcome::new).collect(Collectors.toList());
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.eventId = this.raw.get("event") instanceof String s && !s.isEmpty() ? s : null;
+        this.marketType = this.raw.get("marketType") instanceof String s && !s.isEmpty() ? s : null;
+        this.executionModel = this.raw.get("executionModel") instanceof String s && !s.isEmpty() ? s : null;
+        this.title = this.raw.get("title") instanceof String s && !s.isEmpty() ? s : null;
+        this.description = this.raw.get("description") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("outcomes") instanceof List<?> outcomesList) {
+            this.outcomes = outcomesList.stream().map(PredictionOutcome::new).collect(Collectors.toList());
         }
-        this.underlying = TypeHelper.safeString(data, "underlying");
-        this.floorStrike = TypeHelper.safeFloat(data, "floorStrike");
-        this.capStrike = TypeHelper.safeFloat(data, "capStrike");
-        this.strikeType = TypeHelper.safeString(data, "strikeType");
-        this.collateral = TypeHelper.safeString(data, "collateral");
-        this.active = TypeHelper.safeBool(data, "active");
-        this.closed = TypeHelper.safeBool(data, "closed");
-        this.resolved = TypeHelper.safeBool(data, "resolved");
-        this.resolvedOutcome = TypeHelper.safeString(data, "resolvedOutcome");
-        this.settlementValue = TypeHelper.safeFloat(data, "settlementValue");
-        this.created = TypeHelper.safeInteger(data, "created");
-        this.createdDatetime = TypeHelper.safeString(data, "createdDatetime");
-        this.end = TypeHelper.safeInteger(data, "end");
-        this.endDatetime = TypeHelper.safeString(data, "endDatetime");
-        this.volume = TypeHelper.safeFloat(data, "volume");
-        this.liquidity = TypeHelper.safeFloat(data, "liquidity");
-        this.openInterest = TypeHelper.safeFloat(data, "openInterest");
-        this.tickSize = TypeHelper.safeFloat(data, "tickSize");
-        Object limitsRaw = TypeHelper.safeValue(data, "limits");
-        this.limits = limitsRaw != null ? new Limits(limitsRaw) : null;
-        Object feesRaw = TypeHelper.safeValue(data, "fees");
-        this.fees = feesRaw != null ? new PredictionFees(feesRaw) : null;
-        this.resolutionSource = TypeHelper.safeString(data, "resolutionSource");
-        this.image = TypeHelper.safeString(data, "image");
-        this.base = TypeHelper.safeString(data, "base");
-        this.quote = TypeHelper.safeString(data, "quote");
-        this.settle = TypeHelper.safeString(data, "settle");
-        this.baseId = TypeHelper.safeString(data, "baseId");
-        this.quoteId = TypeHelper.safeString(data, "quoteId");
-        this.settleId = TypeHelper.safeString(data, "settleId");
-        this.type = TypeHelper.safeString(data, "type");
-        this.spot = TypeHelper.safeBool(data, "spot");
-        this.margin = TypeHelper.safeBool(data, "margin");
-        this.swap = TypeHelper.safeBool(data, "swap");
-        this.future = TypeHelper.safeBool(data, "future");
-        this.option = TypeHelper.safeBool(data, "option");
-        this.prediction = TypeHelper.safeBool(data, "prediction");
-        this.contract = TypeHelper.safeBool(data, "contract");
-        this.linear = TypeHelper.safeBool(data, "linear");
-        this.inverse = TypeHelper.safeBool(data, "inverse");
-        this.contractSize = TypeHelper.safeFloat(data, "contractSize");
-        this.expiry = TypeHelper.safeInteger(data, "expiry");
-        this.expiryDatetime = TypeHelper.safeString(data, "expiryDatetime");
-        this.strike = TypeHelper.safeFloat(data, "strike");
-        this.optionType = TypeHelper.safeString(data, "optionType");
-        this.taker = TypeHelper.safeFloat(data, "taker");
-        this.maker = TypeHelper.safeFloat(data, "maker");
-        this.percentage = TypeHelper.safeBool(data, "percentage");
-        this.tierBased = TypeHelper.safeBool(data, "tierBased");
-        this.feeSide = TypeHelper.safeString(data, "feeSide");
-        Object precisionRaw = TypeHelper.safeValue(data, "precision");
-        this.precision = precisionRaw != null ? new Precision(precisionRaw) : null;
-        this.info = TypeHelper.getInfo(data);
+        this.underlying = this.raw.get("underlying") instanceof String s && !s.isEmpty() ? s : null;
+        this.floorStrike = TypeHelper.safeFloat(this.raw, "floorStrike");
+        this.capStrike = TypeHelper.safeFloat(this.raw, "capStrike");
+        this.strikeType = this.raw.get("strikeType") instanceof String s && !s.isEmpty() ? s : null;
+        this.collateral = this.raw.get("collateral") instanceof String s && !s.isEmpty() ? s : null;
+        this.active = this.raw.get("active") instanceof Boolean b ? b : null;
+        this.closed = this.raw.get("closed") instanceof Boolean b ? b : null;
+        this.resolved = this.raw.get("resolved") instanceof Boolean b ? b : null;
+        this.resolvedOutcome = this.raw.get("resolvedOutcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.settlementValue = TypeHelper.safeFloat(this.raw, "settlementValue");
+        this.created = TypeHelper.safeInteger(this.raw, "created");
+        this.createdDatetime = this.raw.get("createdDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.end = TypeHelper.safeInteger(this.raw, "end");
+        this.endDatetime = this.raw.get("endDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.volume = TypeHelper.safeFloat(this.raw, "volume");
+        this.liquidity = TypeHelper.safeFloat(this.raw, "liquidity");
+        this.openInterest = TypeHelper.safeFloat(this.raw, "openInterest");
+        this.tickSize = TypeHelper.safeFloat(this.raw, "tickSize");
+        if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
+            this.limits = new Limits(limitsMap);
+        }
+        if (this.raw.get("fees") instanceof Map<?, ?> feesMap) {
+            this.fees = new PredictionFees(feesMap);
+        }
+        this.resolutionSource = this.raw.get("resolutionSource") instanceof String s && !s.isEmpty() ? s : null;
+        this.image = this.raw.get("image") instanceof String s && !s.isEmpty() ? s : null;
+        this.base = this.raw.get("base") instanceof String s && !s.isEmpty() ? s : null;
+        this.quote = this.raw.get("quote") instanceof String s && !s.isEmpty() ? s : null;
+        this.settle = this.raw.get("settle") instanceof String s && !s.isEmpty() ? s : null;
+        this.baseId = this.raw.get("baseId") instanceof String s && !s.isEmpty() ? s : null;
+        this.quoteId = this.raw.get("quoteId") instanceof String s && !s.isEmpty() ? s : null;
+        this.settleId = this.raw.get("settleId") instanceof String s && !s.isEmpty() ? s : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.spot = this.raw.get("spot") instanceof Boolean b ? b : null;
+        this.margin = this.raw.get("margin") instanceof Boolean b ? b : null;
+        this.swap = this.raw.get("swap") instanceof Boolean b ? b : null;
+        this.future = this.raw.get("future") instanceof Boolean b ? b : null;
+        this.option = this.raw.get("option") instanceof Boolean b ? b : null;
+        this.prediction = this.raw.get("prediction") instanceof Boolean b ? b : null;
+        this.contract = this.raw.get("contract") instanceof Boolean b ? b : null;
+        this.linear = this.raw.get("linear") instanceof Boolean b ? b : null;
+        this.inverse = this.raw.get("inverse") instanceof Boolean b ? b : null;
+        this.contractSize = TypeHelper.safeFloat(this.raw, "contractSize");
+        this.expiry = TypeHelper.safeInteger(this.raw, "expiry");
+        this.expiryDatetime = this.raw.get("expiryDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.strike = TypeHelper.safeFloat(this.raw, "strike");
+        this.optionType = this.raw.get("optionType") instanceof String s && !s.isEmpty() ? s : null;
+        this.taker = TypeHelper.safeFloat(this.raw, "taker");
+        this.maker = TypeHelper.safeFloat(this.raw, "maker");
+        this.percentage = this.raw.get("percentage") instanceof Boolean b ? b : null;
+        this.tierBased = this.raw.get("tierBased") instanceof Boolean b ? b : null;
+        this.feeSide = this.raw.get("feeSide") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("precision") instanceof Map<?, ?> precisionMap) {
+            this.precision = new Precision(precisionMap);
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

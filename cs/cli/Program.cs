@@ -118,7 +118,12 @@ public static class Program
                     continue;
                 }
                 var parsedKey = instance.id.ToUpper() + "_" + key.ToUpper();
-                var credentialValue = Environment.GetEnvironmentVariable(parsedKey);
+                // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+                var credentialValue = Environment.GetEnvironmentVariable("CCXT_" + parsedKey);
+                if (string.IsNullOrEmpty(credentialValue))
+                {
+                    credentialValue = Environment.GetEnvironmentVariable(parsedKey);
+                }
                 if (credentialValue != null && credentialValue.StartsWith("-----BEGIN"))
                 {
                     credentialValue = credentialValue.Replace("\\n", "\n");
@@ -130,7 +135,6 @@ public static class Program
             }
         }
     }
-
 
     public static void Main(string[] args)
     {
@@ -218,11 +222,16 @@ public static class Program
         // in one class — never route them through ccxt.pro even for watch* methods
         var isPredictionOnly = predictionOnlyIds.Contains(exchangeName);
         var exchangeNameAdapted = ((isWsMethod || isWsCrudeMethod) && !forcePrediction && !isPredictionOnly) ? "ccxt.pro." + exchangeName : exchangeName;
-        var settings = LoadSettings(exchangeName.ToLower());
+        // --no-keys: neither keys.json / keys.local.json nor the environment variables are read
+        var noKeys = flags.Contains("--no-keys");
+        var settings = noKeys ? new dict() : LoadSettings(exchangeName.ToLower());
         var instance = Exchange.DynamicallyCreateInstance(exchangeNameAdapted, settings, false, forcePrediction);
 
         InitOptions(instance, flags);
-        SetCredentials(instance);
+        if (!noKeys)
+        {
+            SetCredentials(instance);
+        }
 
         // tmp
         // instance.setSandboxMode(true);

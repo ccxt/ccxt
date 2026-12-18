@@ -4,15 +4,15 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
 import hashlib
-from ccxt.base.types import Bool, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
+from ccxt.base.types import Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.precise import Precise
 
 
@@ -22,7 +22,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         return self.deep_extend(super(coinbaseexchange, self).describe(), {
             'has': {
                 'ws': True,
-                'watchOHLCV': False,  # missing on the exchange side
+                'watchOHLCV': False,
                 'watchOrderBook': True,
                 'watchOrderBookForSymbols': True,
                 'watchTicker': True,
@@ -31,7 +31,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
                 'watchTradesForSymbols': True,
                 'watchMyTradesForSymbols': True,
                 'watchBalance': False,
-                'watchStatus': False,  # for now
+                'watchStatus': False,
                 'watchOrders': True,
                 'watchOrdersForSymbols': True,
                 'watchMyTrades': True,
@@ -64,20 +64,21 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
             'passphrase': self.password,
         }
 
-    async def subscribe(self, name: str, symbol: Str = None, messageHashStart: Str = None, params: dict = {}):
+    async def subscribe(self, name: str, symbol: Str = None, messageHashStart: Str = None, params: dict = {}) -> object:
         if messageHashStart is None:
             raise ArgumentsRequired(self.id + ' ' + name + ' subscription requires a messageHashStart argument')
         if self.markets is None:
             await self.load_markets()
         market = None
-        messageHash = messageHashStart
+        messageHashEnd = ''
         productIds = []
         if symbol is not None:
             market = self.market(symbol)
             marketId = self.safe_string(market, 'id', '')
-            messageHash += ':' + marketId
+            messageHashEnd = ':' + marketId
             productIds.append(marketId)
-        url = self.safe_string(self.urls['api'], 'ws')
+        messageHash = messageHashStart + messageHashEnd
+        url = self.urls['api']['ws']
         if url is None:
             raise ExchangeError(self.id + ' urls.api.ws is not set')
         if 'signature' in params:
@@ -86,14 +87,12 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         subscribe = {
             'type': 'subscribe',
             'product_ids': productIds,
-            'channels': [
-                name,
-            ],
+            'channels': [name],
         }
         request = self.extend(subscribe, params)
         return await self.watch(url, messageHash, request, messageHash)
 
-    async def subscribe_multiple(self, name: str, symbols: list[str] = [], messageHashStart: Str = None, params: dict = {}):
+    async def subscribe_multiple(self, name: str, symbols: list[str] = [], messageHashStart: Str = None, params: dict = {}) -> object:
         if messageHashStart is None:
             raise ArgumentsRequired(self.id + ' ' + name + ' subscription requires a messageHashStart argument')
         if self.markets is None:
@@ -105,10 +104,10 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = self.safe_string(market, 'id', '')
+            marketId = market['id']
             productIds.append(marketId)
-            messageHashes.append(messageHashStart + ':' + self.safe_string(market, 'symbol', ''))
-        url = self.safe_string(self.urls['api'], 'ws')
+            messageHashes.append(messageHashStart + ':' + market['symbol'])
+        url = self.urls['api']['ws']
         if url is None:
             raise ExchangeError(self.id + ' urls.api.ws is not set')
         if 'signature' in params:
@@ -117,9 +116,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         subscribe = {
             'type': 'subscribe',
             'product_ids': productIds,
-            'channels': [
-                name,
-            ],
+            'channels': [name],
         }
         request = self.extend(subscribe, params)
         return await self.watch_multiple(url, messageHashes, request, messageHashes)
@@ -219,8 +216,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         symbolValue = self.symbol(symbol)
         name = 'user'
         messageHash = 'myTrades'
-        authentication = self.authenticate()
-        trades = await self.subscribe(name, symbolValue, messageHash, self.extend(params, authentication))
+        trades = await self.subscribe(name, symbolValue, messageHash, self.extend(params, self.authenticate()))
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
@@ -240,8 +236,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
             await self.load_markets()
         name = 'user'
         messageHash = 'myTrades'
-        authentication = self.authenticate()
-        trades = await self.subscribe_multiple(name, symbolsNormalized, messageHash, self.extend(params, authentication))
+        trades = await self.subscribe_multiple(name, symbolsNormalized, messageHash, self.extend(params, self.authenticate()))
         first = self.safe_dict(trades, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
         limitResolved = limit
@@ -263,8 +258,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         symbolsNormalized = self.market_symbols(symbols, None, False)
         name = 'user'
         messageHash = 'orders'
-        authentication = self.authenticate()
-        orders = await self.subscribe_multiple(name, symbolsNormalized, messageHash, self.extend(params, authentication))
+        orders = await self.subscribe_multiple(name, symbolsNormalized, messageHash, self.extend(params, self.authenticate()))
         first = self.safe_dict(orders, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
         limitResolved = limit
@@ -288,8 +282,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         symbolValue = self.symbol(symbol)
         name = 'user'
         messageHash = 'orders'
-        authentication = self.authenticate()
-        orders = await self.subscribe(name, symbolValue, messageHash, self.extend(params, authentication))
+        orders = await self.subscribe(name, symbolValue, messageHash, self.extend(params, self.authenticate()))
         limitResolved = limit
         if self.newUpdates:
             limitResolved = orders.getLimit(symbolValue, limit)
@@ -297,7 +290,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str[] symbols: unified array of symbols
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -318,9 +311,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         subscribe = {
             'type': 'subscribe',
             'product_ids': marketIds,
-            'channels': [
-                name,
-            ],
+            'channels': [name],
         }
         request = self.extend(subscribe, params)
         subscription = {
@@ -329,13 +320,12 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
             'marketIds': marketIds,
             'limit': limit,
         }
-        authentication = self.authenticate()
-        orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, authentication), messageHashes, subscription)
+        orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, self.authenticate()), messageHashes, subscription)
         return orderbook.limit()
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -345,27 +335,21 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
         messageHash = name + ':' + self.safe_string(market, 'id', '')
         url = self.urls['api']['ws']
         subscribe = {
             'type': 'subscribe',
-            'product_ids': [
-                market['id'],
-            ],
-            'channels': [
-                name,
-            ],
+            'product_ids': [market['id']],
+            'channels': [name],
         }
         request = self.extend(subscribe, params)
         subscription = {
             'messageHash': messageHash,
-            'symbol': symbolValue,
+            'symbol': market['symbol'],
             'marketId': market['id'],
             'limit': limit,
         }
-        authentication = self.authenticate()
-        orderbook = await self.watch(url, messageHash, self.extend(request, authentication), messageHash, subscription)
+        orderbook = await self.watch(url, messageHash, self.extend(request, self.authenticate()), messageHash, subscription)
         return orderbook.limit()
 
     def handle_trade(self, client: Client, message: dict) -> dict:
@@ -386,18 +370,21 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         marketId = self.safe_string(message, 'product_id')
         if marketId is not None:
             trade = self.parse_ws_trade(message)
-            symbol = trade['symbol']
+            symbol = self.safe_string(trade, 'symbol', '')
             # the exchange sends type = 'match'
             # but requires 'matches' upon subscribing
             # therefore we resolve 'matches' here instead of 'match'
             type = 'matches'
             messageHash = type + ':' + marketId
-            tradesArray = self.safe_value(self.trades, symbol)
-            if tradesArray is None:
+            if not (symbol in self.trades):
                 tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
-                tradesArray = ArrayCache(tradesLimit)
-                if symbol is not None:
-                    self.trades[symbol] = tradesArray
+                cache = ArrayCache(tradesLimit)
+                if symbol == '':
+                    cache.append(trade)
+                    client.resolve(cache, messageHash)
+                    return message
+                self.trades[symbol] = cache
+            tradesArray = self.trades[symbol]
             tradesArray.append(trade)
             client.resolve(tradesArray, messageHash)
         return message
@@ -489,7 +476,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         if isMaker:
             idKey = 'maker_order_id'
         parsed['order'] = self.safe_string(trade, idKey)
-        parsedSymbol = parsed['symbol']
+        parsedSymbol = self.safe_string(parsed, 'symbol', '')
         marketResolved = self.market(parsedSymbol)
         feeCurrency = marketResolved['quote']
         feeCost = None
@@ -620,16 +607,15 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
                 if (previousSequence is None) or (sequence > previousSequence):
                     if type == 'match':
                         trade = self.parse_ws_trade(message)
-                        previousTrades = self.safe_list(previousOrder, 'trades', [])
-                        previousTrades.append(trade)
+                        previousTrades = (self.safe_list(previousOrder, 'trades', []) + [trade])
                         previousOrder['trades'] = previousTrades
-                        previousOrder['lastTradeTimestamp'] = trade['timestamp']
+                        previousOrder['lastTradeTimestamp'] = self.safe_integer(trade, 'timestamp')
                         totalCost = '0'
                         totalAmount = '0'
                         for i in range(0, len(previousTrades)):
                             tradeEntry = self.safe_dict(previousTrades, i)
-                            totalCost = self.safe_string(tradeEntry, 'cost', '0')
-                            totalAmount = self.safe_string(tradeEntry, 'amount', '0')
+                            totalCost = Precise.string_add(totalCost, self.safe_string(tradeEntry, 'cost', '0'))
+                            totalAmount = Precise.string_add(totalAmount, self.safe_string(tradeEntry, 'amount', '0'))
                         if not Precise.string_eq(totalAmount, '0'):
                             previousOrder['average'] = self.parse_number(Precise.string_div(totalCost, totalAmount))
                         previousOrder['cost'] = self.parse_number(totalCost)
@@ -639,13 +625,15 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
                             if self.safe_string(previousOrder, 'amount') is not None:
                                 previousOrder['remaining'] = self.parse_number(Precise.string_sub(self.safe_string(previousOrder, 'amount'), self.safe_string(previousOrder, 'filled')))
                         if self.safe_dict(previousOrder, 'fee') is None:
-                            previousOrder['fee'] = {
+                            newFee = {
                                 'cost': 0,
                                 'currency': self.safe_string(trade['fee'], 'currency'),
                             }
+                            previousOrder['fee'] = newFee
                         previousOrderFee = self.safe_dict(previousOrder, 'fee', {})
                         if (self.safe_number(previousOrderFee, 'cost') is not None) and (self.safe_number(trade['fee'], 'cost') is not None):
-                            previousOrder['fee']['cost'] = self.parse_number(Precise.string_add(self.safe_string(previousOrderFee, 'cost'), self.safe_string(trade['fee'], 'cost')))
+                            previousOrderFee['cost'] = self.parse_number(Precise.string_add(self.safe_string(previousOrderFee, 'cost'), self.safe_string(trade['fee'], 'cost')))
+                            previousOrder['fee'] = previousOrderFee
                         # update the newUpdates count
                         orders.append(previousOrder)
                         client.resolve(orders, messageHash)
@@ -654,14 +642,16 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
                         order = self.parse_ws_order(info)
                         keys = list(order.keys())
                         # update the reference
+                        orderUpdates = {}
                         for i in range(0, len(keys)):
                             key = keys[i]
                             if order[key] is not None:
-                                previousOrder[key] = order[key]
+                                orderUpdates[key] = order[key]
                         # update the newUpdates count
                         if self.orders is None:
                             return
-                        orders.append(previousOrder)
+                        updatedOrder = self.extend(previousOrder, orderUpdates)
+                        orders.append(updatedOrder)
                         client.resolve(orders, messageHash)
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
@@ -743,7 +733,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
             client.resolve(ticker, idMessageHash)
         return message
 
-    def parse_ticker(self, ticker: dict | list, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         #     {
         #         "type": "ticker",
@@ -795,12 +785,12 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
             'info': ticker,
         })
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         price = self.safe_number(delta, 0)
         amount = self.safe_number(delta, 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: list[object]):
+    def handle_deltas(self, bookside: object, deltas: list):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -833,34 +823,36 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         type = self.safe_string(message, 'type')
         marketId = self.safe_string(message, 'product_id')
         market = self.safe_market(marketId, None, '-')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         name = 'level2'
         messageHash = name + ':' + self.safe_string(market, 'id', '')
         subscription = self.safe_dict(client.subscriptions, messageHash, {})
         limit = self.safe_integer(subscription, 'limit')
+        if not (symbol in self.orderbooks):
+            if type != 'snapshot':
+                return
+            self.orderbooks[symbol] = self.order_book({}, limit)
+        orderbook = self.orderbooks[symbol]
         if type == 'snapshot':
-            if not (symbol in self.orderbooks):
-                self.orderbooks[symbol] = self.order_book({}, limit)
-            orderbook = self.orderbooks[symbol]
             snapshot = self.parse_order_book(message, symbol)
             orderbook.reset(snapshot)
             client.resolve(orderbook, messageHash)
         elif type == 'l2update':
-            orderbook = self.orderbooks[symbol]
             timestamp = self.parse8601(self.safe_string(message, 'time'))
             changes = self.safe_list(message, 'changes', [])
-            sides = {
-                'sell': 'asks',
-                'buy': 'bids',
-            }
             for i in range(0, len(changes)):
                 change = self.safe_list(changes, i)
-                key = self.safe_string(change, 0)
-                side = self.safe_string(sides, key)
+                side = self.safe_string(change, 0)
                 price = self.safe_number(change, 1)
                 amount = self.safe_number(change, 2)
-                bookside = self.safe_value(orderbook, side)
-                bookside.store(price, amount)
+                if side == 'sell':
+                    asks = orderbook['asks']
+                    asks.store(price, amount)
+                elif side == 'buy':
+                    bids = orderbook['bids']
+                    bids.store(price, amount)
+                else:
+                    raise ExchangeError(self.id + ' invalid order book side')
             orderbook['timestamp'] = timestamp
             orderbook['datetime'] = self.iso8601(timestamp)
             client.resolve(orderbook, messageHash)
@@ -879,7 +871,7 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
         #
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "type": "error",
@@ -920,13 +912,12 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
             'error': self.handle_error_message,
         }
         authenticated = client.url.endswith('?')
-        method = self.safe_value(methods, type)
-        if method is None:
-            if type == 'match':
-                if authenticated:
-                    self.handle_my_trade(client, message)
-                    self.handle_order(client, message)
-                else:
-                    self.handle_trade(client, message)
-        else:
+        if (type is not None) and (type in methods):
+            method = methods[type]
             method(client, message)
+        elif type == 'match':
+            if authenticated:
+                self.handle_my_trade(client, message)
+                self.handle_order(client, message)
+            else:
+                self.handle_trade(client, message)

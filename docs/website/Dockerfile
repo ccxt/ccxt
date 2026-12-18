@@ -34,10 +34,16 @@ FROM node:24-slim AS runner
 WORKDIR /app
 # same key at runtime — server.js decrypts incoming Server Action payloads with it
 ARG NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+# The same PostHog token and host at runtime for the server-side client
+# (src/lib/posthog-server.ts: exceptions, logs, Ask-AI generations); empty = off.
+ARG NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=""
+ARG NEXT_PUBLIC_POSTHOG_HOST="https://eu.i.posthog.com"
 ENV NODE_ENV=production \
     PORT=3005 \
     HOSTNAME=0.0.0.0 \
-    NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+    NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
+    NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=$NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN \
+    NEXT_PUBLIC_POSTHOG_HOST=$NEXT_PUBLIC_POSTHOG_HOST
 # standalone bundle (flat, thanks to outputFileTracingRoot) + static assets
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static

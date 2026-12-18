@@ -3,7 +3,6 @@ package io.github.ccxt.types;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
-import io.github.ccxt.Helpers;
 import io.github.ccxt.base.Functions;
 import io.github.ccxt.base.Generic;
 import io.github.ccxt.ws.ArrayCache;
@@ -35,7 +34,7 @@ class TypedViewTest {
         assertSame(raw, t.raw());
         assertEquals("BTC/USDT", t.symbol);
         assertEquals("BTC/USDT", t.get("symbol"));
-        assertEquals(100.0, Helpers.GetValue(t, "last"));
+        assertEquals(100.0, t.get("last"));
         assertTrue(t.containsKey("info"));
         assertEquals(raw.size(), t.size());
         assertEquals(raw, t);

@@ -48,7 +48,7 @@ class okxus extends okx {
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'types' => array( 'spot' ), // only spot supported for now
+                    'types' => array('spot'),
                 ),
             ),
         ));

@@ -7,29 +7,30 @@ namespace ccxt\prediction;
 
 use Exception; // a common import
 use ccxt\abstract\prediction\opinion as Exchange;
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\InvalidOrder;
+use ccxt\AuthenticationError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
 use ccxt\pro\ArrayCacheByOutcomeById;
+use ccxt\pro\Client;
 
+use const ccxt\DECIMAL_PLACES;
 use const ccxt\ROUND;
 use const ccxt\TRUNCATE;
-use const ccxt\DECIMAL_PLACES;
 
 class opinion extends Exchange {
     public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'opinion',
             'name' => 'Opinion',
-            'countries' => array( 'HK' ),
-            'rateLimit' => 67, // 15 requests per second per API key
+            'countries' => array('HK'),
+            'rateLimit' => 67,
             'certified' => false,
             'pro' => true,
             'has' => array(
@@ -75,40 +76,78 @@ class opinion extends Exchange {
                     'ws' => 'wss://ws.opinion.trade',
                 ),
                 'www' => 'https://opinion.trade',
-                'doc' => array( 'https://docs.opinion.trade' ),
+                'doc' => array('https://docs.opinion.trade'),
             ),
             'api' => array(
                 'opinion' => array(
                     'public' => array(
                         'get' => array(
-                            'market' => array( 'cost' => 1 ),
-                            'market/{marketId}' => array( 'cost' => 1 ),
-                            'market/categorical/{marketId}' => array( 'cost' => 1 ),
-                            'market/slug/{slug}' => array( 'cost' => 1 ),
+                            'market' => array(
+                                'cost' => 1,
+                            ),
+                            'market/{marketId}' => array(
+                                'cost' => 1,
+                            ),
+                            'market/categorical/{marketId}' => array(
+                                'cost' => 1,
+                            ),
+                            'market/slug/{slug}' => array(
+                                'cost' => 1,
+                            ),
                             'label' => 1,
-                            'token/latest-price' => array( 'cost' => 1 ),
-                            'token/orderbook' => array( 'cost' => 1 ),
-                            'token/price-history' => array( 'cost' => 1 ),
-                            'quoteToken' => array( 'cost' => 1 ),
+                            'token/latest-price' => array(
+                                'cost' => 1,
+                            ),
+                            'token/orderbook' => array(
+                                'cost' => 1,
+                            ),
+                            'token/price-history' => array(
+                                'cost' => 1,
+                            ),
+                            'quoteToken' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'get' => array(
-                            'order' => array( 'cost' => 1 ),
-                            'order/{orderId}' => array( 'cost' => 1 ),
-                            'positions/user/{walletAddress}' => array( 'cost' => 1 ),
-                            'trade/user/{walletAddress}' => array( 'cost' => 1 ),
-                            'auth/api-key' => array( 'cost' => 1 ),
-                            'user/auth' => array( 'cost' => 1 ),
-                            'user/balance' => array( 'cost' => 1 ),
+                            'order' => array(
+                                'cost' => 1,
+                            ),
+                            'order/{orderId}' => array(
+                                'cost' => 1,
+                            ),
+                            'positions/user/{walletAddress}' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/user/{walletAddress}' => array(
+                                'cost' => 1,
+                            ),
+                            'auth/api-key' => array(
+                                'cost' => 1,
+                            ),
+                            'user/auth' => array(
+                                'cost' => 1,
+                            ),
+                            'user/balance' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'auth/api-key' => array( 'cost' => 1 ),
-                            'order' => array( 'cost' => 1 ),
-                            'order/cancel' => array( 'cost' => 1 ),
+                            'auth/api-key' => array(
+                                'cost' => 1,
+                            ),
+                            'order' => array(
+                                'cost' => 1,
+                            ),
+                            'order/cancel' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'delete' => array(
-                            'auth/api-key' => array( 'cost' => 1 ),
+                            'auth/api-key' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
@@ -129,19 +168,19 @@ class opinion extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '10014' => '\\ccxt\\AccountNotEnabled', // "Please enable trading first" - live-verified: account onboarded but trading wallet not enabled yet
-                    '10403' => '\\ccxt\\PermissionDenied', // "API is not available to persons located in the United States, China, or persons located in restricted jurisdictions"
-                    '11001' => '\\ccxt\\AuthenticationError', // "This API Key has no related Opinion Login Wallet yet"
-                    '11002' => '\\ccxt\\AuthenticationError', // "Invalid API key"
-                    '10605' => '\\ccxt\\InvalidOrder', // "Depth not enough" - live-verified: a market order with no matching book depth
-                    '10610' => '\\ccxt\\InvalidOrder', // "postOnly is not allowed for market orders"
-                    '11004' => '\\ccxt\\AuthenticationError', // "Self-service key issuance is temporarily disabled"
-                    '11005' => '\\ccxt\\AuthenticationError', // "Wallet is not a registered Opinion account"
-                    '11009' => '\\ccxt\\AuthenticationError', // "API key already exists"
-                    '11010' => '\\ccxt\\AuthenticationError', // "No API key found for this wallet"
-                    '11011' => '\\ccxt\\AuthenticationError', // "Invalid signature"
-                    '11012' => '\\ccxt\\AuthenticationError', // "Signature expired"
-                    '11013' => '\\ccxt\\AuthenticationError', // "Signature already used"
+                    '10014' => '\\ccxt\\AccountNotEnabled',
+                    '10403' => '\\ccxt\\PermissionDenied',
+                    '11001' => '\\ccxt\\AuthenticationError',
+                    '11002' => '\\ccxt\\AuthenticationError',
+                    '10605' => '\\ccxt\\InvalidOrder',
+                    '10610' => '\\ccxt\\InvalidOrder',
+                    '11004' => '\\ccxt\\AuthenticationError',
+                    '11005' => '\\ccxt\\AuthenticationError',
+                    '11009' => '\\ccxt\\AuthenticationError',
+                    '11010' => '\\ccxt\\AuthenticationError',
+                    '11011' => '\\ccxt\\AuthenticationError',
+                    '11012' => '\\ccxt\\AuthenticationError',
+                    '11013' => '\\ccxt\\AuthenticationError',
                 ),
                 'broad' => array(
                     'Insufficient token balance' => '\\ccxt\\InsufficientFunds',
@@ -157,10 +196,10 @@ class opinion extends Exchange {
                 'tradesLimit' => 1000,
                 'ordersLimit' => 1000,
                 'myTradesLimit' => 1000,
-                'eventScopeParams' => array( 'labelId' ),
-                'defaultFetchEventsLimit' => 20,   // events page size for the paginated categorical listing
-                'maxFetchEventsResults' => 100,    // default cap on events fetched when the caller gives no limit
-                'maxEventsPages' => 50,            // safety cap on event pages fetched per call
+                'eventScopeParams' => array('labelId'),
+                'defaultFetchEventsLimit' => 20,
+                'maxFetchEventsResults' => 100,
+                'maxEventsPages' => 50,
                 'marketsPageLimit' => 20,
                 'maxMarketsPages' => 50,
             ),
@@ -174,15 +213,15 @@ class opinion extends Exchange {
     private function do_fetch_markets($params = array()) {
         /**
          * fetches every kind of opinion market
-         * categorical parents double as our unified "events" and are cached into $this->events as a side effect
+         * categorical parents double as our unified "events" and are cached into this.events as a side effect
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/market
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] max number of markets to collect (defaults to options.marketsPageLimit * options.maxMarketsPages, 1000)
+         * @param {int} [$params.limit] max number of markets to collect (defaults to options.marketsPageLimit * options.maxMarketsPages, 1000)
          * @return {array[]} an array of objects representing market data
          */
-        $rest = $this->omit($params, array( 'limit' ));
+        $rest = $this->omit($params, array('limit'));
         $userLimit = $this->safe_integer($params, 'limit');
         $pageLimit = $this->safe_integer($this->options, 'marketsPageLimit', 20);
         $maxPages = $this->safe_integer($this->options, 'maxMarketsPages', 50);
@@ -195,7 +234,7 @@ class opinion extends Exchange {
         $fetchedRawRows = array();
         for ($page = 1; $page <= $maxPages; $page++) {
             $request = array(
-                'marketType' => 2, // all - both standalone binaries and categorical parents
+                'marketType' => 2,
                 'limit' => $pageLimit,
                 'page' => $page,
             );
@@ -212,7 +251,7 @@ class opinion extends Exchange {
                 $fetchedRawRows[] = $raw;
                 $marketType = $this->safe_integer($raw, 'marketType');
                 if ($marketType === 1) {
-                    $event = $this->parse_event($raw);
+                    $event = $this->parse_event($this->extend(array(), $rawMarkets[$i]));
                     $childMarkets = $this->safe_list($event, 'markets', array());
                     $childMarketsLength = count($childMarkets);
                     for ($ci = 0; $ci < $childMarketsLength; $ci++) {
@@ -236,7 +275,7 @@ class opinion extends Exchange {
         $this->set_events($eventsList);
         $flatMarketsLength = count($flatMarkets);
         if (($userLimit !== null) && ($flatMarketsLength > $userLimit)) {
-            return $this->array_slice($flatMarkets, 0, $userLimit);
+            return array_slice($flatMarkets, 0, $userLimit);
         }
         return $flatMarkets;
     }
@@ -263,12 +302,12 @@ class opinion extends Exchange {
         return Async\await(parent::fetch_outcome($outcomeSymbol));
     }
 
-    public function parse_opinion_market(array $raw, ?string $eventSlug = null): array {
+    public function parse_opinion_market(array $raw, ?string $eventSlug = null): ?array {
         /**
          * @ignore
-         * converts a single $raw opinion market into one ccxt market with yes/no $outcomes
-         * @param {array} $raw the $raw opinion market object
-         * @param {string} [$eventSlug] the $slug of the parent event
+         * converts a single raw opinion market into one ccxt market with yes/no outcomes
+         * @param {array} $raw the raw opinion market object
+         * @param {string} [$eventSlug] the slug of the parent event
          * @return {array} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
          */
         // {
@@ -308,14 +347,8 @@ class opinion extends Exchange {
         $resolved = ($statusEnum === 'Resolved');
         $resultTokenId = $this->safe_string($raw, 'resultTokenId');
         $hasResult = $resolved && ($resultTokenId !== null) && ($resultTokenId !== '');
-        $outcomeLabels = array(
-            $this->safe_string($raw, 'yesLabel', 'YES'),
-            $this->safe_string($raw, 'noLabel', 'NO'),
-        );
-        $outcomeTokenIds = array(
-            $this->safe_string($raw, 'yesTokenId'),
-            $this->safe_string($raw, 'noTokenId'),
-        );
+        $outcomeLabels = array($this->safe_string($raw, 'yesLabel', 'YES'), $this->safe_string($raw, 'noLabel', 'NO'));
+        $outcomeTokenIds = array($this->safe_string($raw, 'yesTokenId'), $this->safe_string($raw, 'noTokenId'));
         $outcomes = array();
         $resolvedOutcome = null;
         for ($i = 0; $i < count($outcomeLabels); $i++) {
@@ -347,7 +380,7 @@ class opinion extends Exchange {
         // the venue sends cutoffAt 0 for markets without a scheduled cutoff - map it to
         // undefined instead of the epoch, same for the event-level end date
         $expiryTimestamp = null;
-        if ($this->safe_integer($raw, 'cutoffAt', 0) !== 0) {
+        if (!in_array($this->safe_integer($raw, 'cutoffAt', 0), array(0, 0.0), true)) {
             $expiryTimestamp = $this->safe_timestamp($raw, 'cutoffAt');
         }
         $created = $this->safe_timestamp($raw, 'createdAt');
@@ -380,8 +413,8 @@ class opinion extends Exchange {
             'expiryDatetime' => $this->iso8601($expiryTimestamp),
             'strike' => null,
             'optionType' => null,
-            'taker' => $this->safe_number($this->fees['trading'], 'taker'),
-            'maker' => $this->safe_number($this->fees['trading'], 'maker'),
+            'taker' => $this->fees['trading']['taker'],
+            'maker' => $this->fees['trading']['maker'],
             'percentage' => true,
             'tierBased' => false,
             'feeSide' => 'get',
@@ -390,10 +423,22 @@ class opinion extends Exchange {
                 'price' => null,
             ),
             'limits' => array(
-                'leverage' => array( 'min' => 1, 'max' => 1 ),
-                'amount' => array( 'min' => null, 'max' => null ),
-                'price' => array( 'min' => 0, 'max' => 1 ),
-                'cost' => array( 'min' => null, 'max' => null ),
+                'leverage' => array(
+                    'min' => 1,
+                    'max' => 1,
+                ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => 0,
+                    'max' => 1,
+                ),
+                'cost' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
             ),
             'outcomes' => $outcomes,
             'info' => $raw,
@@ -412,29 +457,52 @@ class opinion extends Exchange {
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/market
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->labelId] filter by opinion category label id
-         * @param {int} [$params->limit] max number of events to fetch (paginated server-side; defaults to options.maxFetchEventsResults, 100)
-         * @return {array[]} an array of $event structures
+         * @param {int} [$params.labelId] filter by opinion category label id
+         * @param {int} [$params.limit] max number of events to fetch (paginated server-side; defaults to options.maxFetchEventsResults, 100)
+         * @return {array[]} an array of event structures
          */
         $this->require_event_query($params);
         $queries = $this->parse_search_queries($params);
         $eventId = $this->safe_string($params, 'eventId');
         $slug = $this->safe_string($params, 'slug');
         if (($eventId !== null) || ($slug !== null)) {
-            $singleRest = $this->omit($params, array( 'eventId', 'slug', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit' ));
-            $singleResponse = null;
+            $singleRest = $this->omit($params, array(
+                'eventId',
+                'slug',
+                'query',
+                'queries',
+                'tags',
+                'status',
+                'sort',
+                'searchIn',
+                'limit',
+            ));
+            $singleResult = null;
             if ($slug !== null) {
-                $singleResponse = Async\await($this->opinionPublicGetMarketSlugSlug($this->extend(array( 'slug' => $slug ), $singleRest)));
+                $response = Async\await($this->opinionPublicGetMarketSlugSlug($this->extend(array(
+                    'slug' => $slug,
+                ), $singleRest)));
+                $singleResult = $this->safe_dict($response, 'result', array());
             } else {
-                $singleResponse = Async\await($this->opinionPublicGetMarketCategoricalMarketId($this->extend(array( 'marketId' => $eventId ), $singleRest)));
+                $response = Async\await($this->opinionPublicGetMarketCategoricalMarketId($this->extend(array(
+                    'marketId' => $eventId,
+                ), $singleRest)));
+                $singleResult = $this->safe_dict($response, 'result', array());
             }
-            $singleResult = $this->safe_dict($singleResponse, 'result', array());
             $singleData = $this->safe_dict($singleResult, 'data', array());
             $single = $this->parse_event($singleData);
             $this->index_event_outcomes($single);
-            return $this->apply_event_fetch_params(array( $single ), $params, $queries);
+            return $this->apply_event_fetch_params(array($single), $params, $queries);
         }
-        $rest = $this->omit($params, array( 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit' ));
+        $rest = $this->omit($params, array(
+            'query',
+            'queries',
+            'tags',
+            'status',
+            'sort',
+            'searchIn',
+            'limit',
+        ));
         $pageLimit = $this->parse_to_int($this->safe_integer($this->options, 'defaultFetchEventsLimit', 20));
         // bound how many events are actually FETCHED: the user limit when given, otherwise
         // options.maxFetchEventsResults - the scope filters keep the listing narrow, but a broad
@@ -450,7 +518,7 @@ class opinion extends Exchange {
                 break;
             }
             $request = array(
-                'marketType' => 1, // categorical only - these are the ones with childMarkets, our unified "event"
+                'marketType' => 1,
                 'limit' => $reqLimit,
                 'page' => $page,
             );
@@ -474,14 +542,17 @@ class opinion extends Exchange {
             $this->markets = $this->create_safe_dictionary();
         }
         for ($i = 0; $i < $rawEventsLength; $i++) {
-            $event = $this->parse_event($rawEvents[$i]);
+            $event = $this->parse_event($this->extend(array(), $rawEvents[$i]));
             $parsedEvents[] = $event;
             // register the parsed markets so populateOutcomes can index their outcomes
             $eventMarkets = $this->safe_list($event, 'markets', array());
             $eventMarketsLength = count($eventMarkets);
             for ($mi = 0; $mi < $eventMarketsLength; $mi++) {
                 $m = $eventMarkets[$mi];
-                $this->markets[$m['market']] = $m;
+                $marketKey = $this->safe_string($m, 'market');
+                if ($marketKey !== null) {
+                    $this->markets[$marketKey] = $m;
+                }
             }
         }
         $this->populate_outcomes();
@@ -494,22 +565,27 @@ class opinion extends Exchange {
 
     private function do_fetch_event(string $id, $params = array()) {
         /**
-         * fetches a single prediction-market $event by its market $id, or slug
+         * fetches a single prediction-market event by its market id, or slug
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/market
          *
          * @param {string} $id the numeric marketId, or the market slug
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction $event structure](https://docs.ccxt.com/#/?$id=prediction-$event-structure)
+         * @return {array} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
          */
         $isSlug = (mb_strpos($id, '-') !== false);
-        $response = null;
+        $result = null;
         if ($isSlug) {
-            $response = Async\await($this->opinionPublicGetMarketSlugSlug($this->extend(array( 'slug' => $id ), $params)));
+            $response = Async\await($this->opinionPublicGetMarketSlugSlug($this->extend(array(
+                'slug' => $id,
+            ), $params)));
+            $result = $this->safe_dict($response, 'result', array());
         } else {
-            $response = Async\await($this->opinionPublicGetMarketCategoricalMarketId($this->extend(array( 'marketId' => $id ), $params)));
+            $response = Async\await($this->opinionPublicGetMarketCategoricalMarketId($this->extend(array(
+                'marketId' => $id,
+            ), $params)));
+            $result = $this->safe_dict($response, 'result', array());
         }
-        $result = $this->safe_dict($response, 'result', array());
         $data = $this->safe_dict($result, 'data', array());
         $event = $this->parse_event($data);
         $this->index_event_outcomes($event);
@@ -630,7 +706,7 @@ class opinion extends Exchange {
         $active = ($statusEnum === 'Activated');
         $resolved = ($statusEnum === 'Resolved');
         $end = null;
-        if ($this->safe_integer($rawEvent, 'cutoffAt', 0) !== 0) {
+        if (!in_array($this->safe_integer($rawEvent, 'cutoffAt', 0), array(0, 0.0), true)) {
             $end = $this->safe_timestamp($rawEvent, 'cutoffAt');
         }
         $created = $this->safe_timestamp($rawEvent, 'createdAt');
@@ -662,32 +738,39 @@ class opinion extends Exchange {
 
     private function do_fetch_ticker(string $outcome, $params = array()) {
         /**
-         * fetches the latest trade price and top of book for a single $outcome token
+         * fetches the latest trade price and top of book for a single outcome token
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
          *
-         * @param {string} $outcome unified $outcome or $outcome token id
+         * @param {string} $outcome unified outcome or outcome token id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         $outcomeObj = Async\await($this->load_outcome($outcome));
         $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
         $promises = array(
-            $this->opinionPublicGetTokenLatestPrice($this->extend(array( 'token_id' => $tokenId ), $params)),
-            $this->opinionPublicGetTokenOrderbook($this->extend(array( 'token_id' => $tokenId ), $params)),
+            $this->opinionPublicGetTokenLatestPrice($this->extend(array(
+                'token_id' => $tokenId,
+            ), $params)),
+            $this->opinionPublicGetTokenOrderbook($this->extend(array(
+                'token_id' => $tokenId,
+            ), $params)),
         );
         list($priceResponse, $bookResponse) = Async\await(Promise\all($promises));
-        $response = array( 'price' => $priceResponse, 'book' => $bookResponse );
+        $response = array(
+            'price' => $priceResponse,
+            'book' => $bookResponse,
+        );
         return $this->parse_prediction_ticker($response, $outcomeObj);
     }
 
     public function parse_prediction_ticker(array $ticker, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw opinion latest-price . orderbook pair into a unified $ticker object
-         * @param {array} $ticker a array( price, book ) dict of the two raw responses
-         * @param {array} [$market] the outcome object the $ticker belongs to
-         * @return {array} a [prediction $ticker structure](https://docs.ccxt.com/#/?id=prediction-$ticker-structure)
+         * parses a raw opinion latest-price + orderbook pair into a unified ticker object
+         * @param {array} $ticker a { price, book } dict of the two raw responses
+         * @param {array} [$market] the outcome object the ticker belongs to
+         * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         //
         //     {
@@ -703,7 +786,6 @@ class opinion extends Exchange {
         //         }
         //     }
         //
-        $marketAny = $market;
         $priceResponse = $this->safe_dict($ticker, 'price', array());
         $priceResult = $this->safe_dict($priceResponse, 'result', array());
         $bookResponse = $this->safe_dict($ticker, 'book', array());
@@ -718,10 +800,10 @@ class opinion extends Exchange {
             $timestamp = null; // the venue reports timestamp 0 for outcomes that have not traded yet
         }
         return $this->safe_prediction_ticker(array(
-            'outcome' => $this->safe_string($marketAny, 'outcome'),
-            'outcomeId' => $this->safe_string_2($marketAny, 'outcomeId', 'id'),
-            'label' => $this->safe_string($marketAny, 'label'),
-            'market' => $this->safe_string_2($marketAny, 'market', 'outcome'),
+            'outcome' => $this->safe_string($market, 'outcome'),
+            'outcomeId' => $this->safe_string_2($market, 'outcomeId', 'id'),
+            'label' => $this->safe_string($market, 'label'),
+            'market' => $this->safe_string_2($market, 'market', 'outcome'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => null,
@@ -748,13 +830,13 @@ class opinion extends Exchange {
 
     private function do_fetch_tickers(?array $outcomes = null, $params = array()) {
         /**
-         * fetches tickers for multiple outcome tokens - opinion has no all-tickers endpoint, each token needs its own latest-price . orderbook request
+         * fetches tickers for multiple outcome tokens - opinion has no all-tickers endpoint, each token needs its own latest-price + orderbook request
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
          *
-         * @param {string[]} $outcomes unified $outcomes or outcome token ids - required, opinion has no all-tickers endpoint
+         * @param {string[]} $outcomes unified outcomes or outcome token ids - required, opinion has no all-tickers endpoint
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of [prediction $ticker structures](https://docs.ccxt.com/#/?id=prediction-$ticker-structure) indexed by outcome
+         * @return {array} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
          */
         if ($outcomes === null) {
             throw new ArgumentsRequired($this->id . ' fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())');
@@ -765,8 +847,12 @@ class opinion extends Exchange {
         for ($i = 0; $i < $outcomesLength; $i++) {
             $outcomeObj = $this->outcome($outcomes[$i]);
             $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
-            $promises[] = $this->opinionPublicGetTokenLatestPrice($this->extend(array( 'token_id' => $tokenId ), $params));
-            $promises[] = $this->opinionPublicGetTokenOrderbook($this->extend(array( 'token_id' => $tokenId ), $params));
+            $promises[] = $this->opinionPublicGetTokenLatestPrice($this->extend(array(
+                'token_id' => $tokenId,
+            ), $params));
+            $promises[] = $this->opinionPublicGetTokenOrderbook($this->extend(array(
+                'token_id' => $tokenId,
+            ), $params));
         }
         $responses = Async\await(Promise\all($promises));
         $result = array();
@@ -774,8 +860,11 @@ class opinion extends Exchange {
             $outcomeObj = $this->outcome($outcomes[$i]);
             $priceIndex = $i * 2;
             $priceResponse = $this->safe_dict($responses, $priceIndex);
-            $bookResponse = $this->safe_dict($responses, $this->sum($priceIndex, 1));
-            $response = array( 'price' => $priceResponse, 'book' => $bookResponse );
+            $bookResponse = $this->safe_dict($responses, ($priceIndex + 1));
+            $response = array(
+                'price' => $priceResponse,
+                'book' => $bookResponse,
+            );
             $ticker = $this->parse_prediction_ticker($response, $outcomeObj);
             $symbolKey = $this->safe_string($ticker, 'outcome');
             if ($symbolKey !== null) {
@@ -791,11 +880,11 @@ class opinion extends Exchange {
 
     private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * fetches the order book for a single $outcome token
+         * fetches the order book for a single outcome token
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
          *
-         * @param {string} $outcome unified $outcome or $outcome token id
+         * @param {string} $outcome unified outcome or outcome token id
          * @param {int} [$limit] not used by opinion fetchOrderBook
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
@@ -833,20 +922,20 @@ class opinion extends Exchange {
 
     private function do_fetch_ohlcv(string $outcome, $timeframe = '1d', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data for an $outcome token
+         * fetches historical candlestick data for an outcome token
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
          *
-         * @param {string} $outcome unified $outcome or $outcome token id
+         * @param {string} $outcome unified outcome or outcome token id
          * @param {string} $timeframe the length of time each candle represents - only '1h' and '1d' are supported live
-         * @param {int} [$since] $timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum number of $candles to return
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum number of candles to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} a list of $candles ordered as $timestamp, open, high, low, close, volume
+         * @return {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
          */
         $interval = $this->safe_string($this->timeframes, $timeframe);
         if ($interval === null) {
-            $supportedKeys = is_array($this->timeframes) ? array_keys($this->timeframes) : array();
+            $supportedKeys = (is_array($this->timeframes) ? array_keys($this->timeframes) : array());
             throw new BadRequest($this->id . ' fetchOHLCV() unsupported timeframe ' . $timeframe . ', supported timeframes are ' . implode(', ', $supportedKeys));
         }
         $outcomeObj = Async\await($this->load_outcome($outcome));
@@ -875,7 +964,7 @@ class opinion extends Exchange {
             $price = $this->safe_number($point, 'p');
             $timestamp = $this->safe_timestamp($point, 't');
             if (($price !== null) && ($timestamp !== null)) {
-                $candles[] = array( $timestamp, $price, $price, $price, $price, null );
+                $candles[] = array($timestamp, $price, $price, $price, $price, null);
             }
         }
         $sorted = $this->sort_by($candles, 0);
@@ -884,8 +973,8 @@ class opinion extends Exchange {
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
         /**
-         * parses a single opinion $price-history point into a unified OHLCV candle
-         * @param {array} $ohlcv the raw array( p, t ) point
+         * parses a single opinion price-history point into a unified OHLCV candle
+         * @param {array} $ohlcv the raw { p, t } point
          * @param {array} [$market] the outcome object the candle belongs to
          * @return {int[]} a candle ordered as timestamp, open, high, low, close, volume
          */
@@ -894,7 +983,7 @@ class opinion extends Exchange {
         //     { "p": "0.001", "t": 1785495600 }
         //
         $price = $this->safe_number($ohlcv, 'p');
-        return array( $this->safe_timestamp($ohlcv, 't'), $price, $price, $price, $price, null );
+        return array($this->safe_timestamp($ohlcv, 't'), $price, $price, $price, $price, null);
     }
 
     public function load_quote_token(?string $quoteTokenAddress): PromiseInterface {
@@ -905,8 +994,8 @@ class opinion extends Exchange {
         /**
          * @ignore
          * fetches and caches quote-token metadata needed to sign orders
-         * @param {string} $quoteTokenAddress the on-chain quote-token contract $address, read from a 'quoteToken' field
-         * @return {array} the matching quote-token $entry
+         * @param {string} $quoteTokenAddress the on-chain quote-token contract address, read from a 'quoteToken' field
+         * @return {array} the matching quote-token entry
          */
         if ($quoteTokenAddress === null) {
             throw new ArgumentsRequired($this->id . ' loadQuoteToken() requires a quoteTokenAddress');
@@ -945,7 +1034,7 @@ class opinion extends Exchange {
         /**
          * @ignore
          * fetches and caches the per-wallet multi-signature address that owns order assets
-         * @return {string} the multi-sig wallet address for $this->walletAddress on chain 56, or $this->walletAddress itself if none exists yet
+         * @return {string} the multi-sig wallet address for this.walletAddress on chain 56, or this.walletAddress itself if none exists yet
          */
         $cached = $this->safe_string($this->options, 'multiSignAddress');
         if ($cached !== null) {
@@ -968,18 +1057,54 @@ class opinion extends Exchange {
         );
         $messageTypes = array(
             'Order' => array(
-                array( 'name' => 'salt', 'type' => 'uint256' ),
-                array( 'name' => 'maker', 'type' => 'address' ),
-                array( 'name' => 'signer', 'type' => 'address' ),
-                array( 'name' => 'taker', 'type' => 'address' ),
-                array( 'name' => 'tokenId', 'type' => 'uint256' ),
-                array( 'name' => 'makerAmount', 'type' => 'uint256' ),
-                array( 'name' => 'takerAmount', 'type' => 'uint256' ),
-                array( 'name' => 'expiration', 'type' => 'uint256' ),
-                array( 'name' => 'nonce', 'type' => 'uint256' ),
-                array( 'name' => 'feeRateBps', 'type' => 'uint256' ),
-                array( 'name' => 'side', 'type' => 'uint8' ),
-                array( 'name' => 'signatureType', 'type' => 'uint8' ),
+                array(
+                    'name' => 'salt',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'maker',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'signer',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'taker',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'tokenId',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'makerAmount',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'takerAmount',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'expiration',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'feeRateBps',
+                    'type' => 'uint256',
+                ),
+                array(
+                    'name' => 'side',
+                    'type' => 'uint8',
+                ),
+                array(
+                    'name' => 'signatureType',
+                    'type' => 'uint8',
+                ),
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $order);
@@ -998,7 +1123,10 @@ class opinion extends Exchange {
         $amountStr = $this->number_to_string($amount);
         if ($isMarket && ($side === 'BUY')) {
             $marketMakerAmountWei = $this->decimal_to_precision(Precise::string_mul($amountStr, $decimalsStr), TRUNCATE, 0, DECIMAL_PLACES);
-            return array( 'makerAmount' => $marketMakerAmountWei, 'takerAmount' => '0' );
+            return array(
+                'makerAmount' => $marketMakerAmountWei,
+                'takerAmount' => '0',
+            );
         }
         $priceStr = $this->decimal_to_precision($this->number_to_string($price), ROUND, 6, DECIMAL_PLACES);
         $priceParts = explode('.', $priceStr);
@@ -1014,6 +1142,8 @@ class opinion extends Exchange {
             $makerRaw = Precise::string_mul($amountStr, $priceStr);
         }
         $makerAmountWei = $this->decimal_to_precision(Precise::string_mul($makerRaw, $decimalsStr), TRUNCATE, 0, DECIMAL_PLACES);
+        $makerAmount = null;
+        $takerAmount = null;
         if ($side === 'BUY') {
             $k = Precise::string_div($makerAmountWei, $priceNum, 0);
             $makerAmount = Precise::string_mul($k, $priceNum);
@@ -1023,7 +1153,10 @@ class opinion extends Exchange {
             $makerAmount = Precise::string_mul($k, $priceDenom);
             $takerAmount = Precise::string_mul($k, $priceNum);
         }
-        return array( 'makerAmount' => $makerAmount, 'takerAmount' => $takerAmount );
+        return array(
+            'makerAmount' => $makerAmount,
+            'takerAmount' => $takerAmount,
+        );
     }
 
     public function create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -1032,25 +1165,25 @@ class opinion extends Exchange {
 
     private function do_create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * places a limit or market $order on the CLOB for the given $outcome token
+         * places a limit or market order on the CLOB for the given outcome token
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
          *
-         * @param {string} $outcome unified $outcome or $outcome token id
+         * @param {string} $outcome unified outcome or outcome token id
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount for limit orders, the number of $outcome shares to trade; for market orders, the quote (USDT) to spend on a BUY or the shares to sell on a SELL
-         * @param {float} [$price] the $price per $outcome token between 0 and 1; required for limit orders and market SELL orders (where it acts as the reference / worst acceptable $price for the taker $amount); ignored for market BUY orders ($amount is already the quote to spend)
+         * @param {float} $amount for limit orders, the number of outcome shares to trade; for market orders, the quote (USDT) to spend on a BUY or the shares to sell on a SELL
+         * @param {float} [$price] the price per outcome token between 0 and 1; required for limit orders and market SELL orders (where it acts as the reference / worst acceptable price for the taker amount); ignored for market BUY orders (amount is already the quote to spend)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->postOnly] limit orders only - reject the $order if it would cross the spread
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * @param {bool} [$params.postOnly] limit orders only - reject the order if it would cross the spread
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         Async\await($this->load_api_key());
         $this->check_required_credentials();
         $outcomeObj = Async\await($this->load_outcome($outcome));
         $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
         $isMarket = ($type === 'market');
-        $sideStr = strtoupper($side);
+        $sideStr = strtoupper(($side));
         if ($price === null) {
             if (!$isMarket) {
                 throw new ArgumentsRequired($this->id . ' createOrder() requires a price for limit orders');
@@ -1074,7 +1207,7 @@ class opinion extends Exchange {
         $sideInt = ($sideStr === 'BUY') ? 0 : 1;
         $salt = $this->number_to_string($this->milliseconds());
         $postOnly = $this->safe_bool($params, 'postOnly', false);
-        $rest = $this->omit($params, array( 'postOnly' ));
+        $rest = $this->omit($params, array('postOnly'));
         $maker = Async\await($this->load_multi_sign_address());
         // Ethereum addresses are case-insensitive - a checksummed multiSignAddress compared
         // against a differently-cased walletAddress with strict equality would pick the wrong
@@ -1098,10 +1231,16 @@ class opinion extends Exchange {
         );
         $signature = $this->sign_opinion_order($order, $this->safe_string($quoteToken, 'ctfExchangeAddress', ''));
         $signatureNo0x = $this->remove0x_prefix($signature);
+        $signer = $this->walletAddress;
+        $sideString = ((string) $sideInt);
+        $signatureTypeString = ((string) $signatureType);
+        $signaturePrefix = mb_substr($signatureNo0x, 0, 64);
+        $priceValue = $isMarket ? $marketOrderPrice : $this->number_to_string($price);
+        $tradingMethod = $isMarket ? 1 : 2;
         $orderBody = $this->extend(array(
             'salt' => $salt,
             'maker' => $maker,
-            'signer' => $this->walletAddress,
+            'signer' => $signer,
             'taker' => '0x0000000000000000000000000000000000000000',
             'tokenId' => $tokenId,
             'makerAmount' => $makerAmount,
@@ -1109,15 +1248,15 @@ class opinion extends Exchange {
             'expiration' => '0',
             'nonce' => '0',
             'feeRateBps' => '0',
-            'side' => (string) $sideInt,
-            'signatureType' => (string) $signatureType,
+            'side' => $sideString,
+            'signatureType' => $signatureTypeString,
             'signature' => $signature,
-            'sign' => mb_substr($signatureNo0x, 0, 64 - 0),
+            'sign' => $signaturePrefix,
             'contractAddress' => '',
             'currencyAddress' => $quoteTokenAddress,
             'topicId' => $topicId,
-            'price' => $isMarket ? $marketOrderPrice : $this->number_to_string($price),
-            'tradingMethod' => $isMarket ? 1 : 2,
+            'price' => $priceValue,
+            'tradingMethod' => $tradingMethod,
             'timestamp' => $this->seconds(),
             'safeRate' => '0',
             'orderExpTime' => '0',
@@ -1135,17 +1274,19 @@ class opinion extends Exchange {
 
     private function do_cancel_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * cancels a single open order by $id
+         * cancels a single open order by id
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
          *
-         * @param {string} $id the order $id
+         * @param {string} $id the order id
          * @param {string} [$outcome] not used by opinion cancelOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         Async\await($this->load_api_key());
-        $request = array( 'orderId' => $id );
+        $request = array(
+            'orderId' => $id,
+        );
         $response = Async\await($this->opinionPrivatePostOrderCancel($this->extend($request, $params)));
         $result = $this->safe_dict($response, 'result', array());
         $canceled = $this->safe_bool($result, 'result', false);
@@ -1153,15 +1294,19 @@ class opinion extends Exchange {
         // already cancelled, or unknown; don't invent a status the venue didn't report.
         // error responses with an errno never reach this line, handleErrors throws on them
         $status = ($canceled) ? 'canceled' : null;
-        return $this->safe_prediction_order(array( 'id' => $id, 'status' => $status, 'info' => $response ));
+        return $this->safe_prediction_order(array(
+            'id' => $id,
+            'status' => $status,
+            'info' => $response,
+        ));
     }
 
     public function parse_order_status(?string $status): ?string {
         /**
          * @ignore
-         * maps an opinion order statusEnum string to the unified $status vocabulary
+         * maps an opinion order statusEnum string to the unified status vocabulary
          * @param {string} $status the raw opinion order statusEnum
-         * @return {string} a unified order $status
+         * @return {string} a unified order status
          */
         $statuses = array(
             'Pending' => 'open',
@@ -1175,10 +1320,10 @@ class opinion extends Exchange {
 
     public function parse_prediction_order(array $order, ?array $market = null): array {
         /**
-         * parses a raw opinion $order object into a unified prediction $order structure
+         * parses a raw opinion order object into a unified prediction order structure
          * @param {array} $order the raw opinion OrderData object
-         * @param {array} [$market] the outcome object the $order belongs to
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?$id=prediction-$order-structure)
+         * @param {array} [$market] the outcome object the order belongs to
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         //
         //     {
@@ -1202,7 +1347,6 @@ class opinion extends Exchange {
         //     }
         //
         $id = $this->safe_string($order, 'orderId');
-        $marketAny = $market;
         $statusEnum = $this->safe_string($order, 'statusEnum');
         $status = $this->parse_order_status($statusEnum);
         $sideEnum = $this->safe_string_lower($order, 'sideEnum');
@@ -1216,10 +1360,10 @@ class opinion extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'lastTradeTimestamp' => null,
             'status' => $status,
-            'outcome' => $this->safe_string($marketAny, 'outcome'),
-            'outcomeId' => $this->safe_string_2($marketAny, 'outcomeId', 'id'),
-            'label' => $this->safe_string($marketAny, 'label'),
-            'market' => $this->safe_string_2($marketAny, 'market', 'outcome'),
+            'outcome' => $this->safe_string($market, 'outcome'),
+            'outcomeId' => $this->safe_string_2($market, 'outcomeId', 'id'),
+            'label' => $this->safe_string($market, 'label'),
+            'market' => $this->safe_string_2($market, 'market', 'outcome'),
             'type' => $tradingMethodEnum,
             'side' => $sideEnum,
             'price' => $this->safe_number($order, 'price'),
@@ -1239,21 +1383,22 @@ class opinion extends Exchange {
 
     private function do_fetch_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches all of the authenticated user's $orders
+         * fetches all of the authenticated user's orders
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
          *
-         * @param {string} [$outcome] filter by unified $outcome or $outcome token id
+         * @param {string} [$outcome] filter by unified outcome or outcome token id
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
-         * @param {int} [$limit] the maximum number of $orders to fetch
+         * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         Async\await($this->load_api_key());
-        $outcomeObj = null;
         $request = array();
+        $outcomeObj = null;
         if ($outcome !== null) {
-            $outcomeObj = Async\await($this->load_outcome($outcome));
+            Async\await($this->load_outcome($outcome));
+            $outcomeObj = $this->outcome($outcome);
             $info = $this->safe_dict($outcomeObj, 'info', array());
             $request['marketId'] = $this->safe_integer($info, 'marketId');
         }
@@ -1269,21 +1414,24 @@ class opinion extends Exchange {
 
     private function do_fetch_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * fetches a single order by $id
+         * fetches a single order by id
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
          *
-         * @param {string} $id the order $id
-         * @param {string} [$outcome] unified $outcome or $outcome token $id
+         * @param {string} $id the order id
+         * @param {string} [$outcome] unified outcome or outcome token id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         Async\await($this->load_api_key());
         $outcomeObj = null;
         if ($outcome !== null) {
-            $outcomeObj = Async\await($this->load_outcome($outcome));
+            Async\await($this->load_outcome($outcome));
+            $outcomeObj = $this->outcome($outcome);
         }
-        $response = Async\await($this->opinionPrivateGetOrderOrderId($this->extend(array( 'orderId' => $id ), $params)));
+        $response = Async\await($this->opinionPrivateGetOrderOrderId($this->extend(array(
+            'orderId' => $id,
+        ), $params)));
         $result = $this->safe_dict($response, 'result', array());
         $orderData = $this->safe_dict($result, 'orderData', array());
         return $this->parse_prediction_order($orderData, $outcomeObj);
@@ -1299,14 +1447,16 @@ class opinion extends Exchange {
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
          *
-         * @param {string} [$outcome] filter by unified $outcome or $outcome token id
+         * @param {string} [$outcome] filter by unified outcome or outcome token id
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
          * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         // 1 = pending - open status
-        $request = array( 'status' => '1' );
+        $request = array(
+            'status' => '1',
+        );
         return Async\await($this->fetch_orders($outcome, $since, $limit, $this->extend($request, $params)));
     }
 
@@ -1320,14 +1470,16 @@ class opinion extends Exchange {
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
          *
-         * @param {string} [$outcome] filter by unified $outcome or $outcome token id
+         * @param {string} [$outcome] filter by unified outcome or outcome token id
          * @param {int} [$since] timestamp in ms of the earliest order to fetch
          * @param {int} [$limit] the maximum number of orders to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         // 2 = filled, 3 = canceled, 4 = expired, 5 = failed
-        $request = array( 'status' => '2,3,4,5' );
+        $request = array(
+            'status' => '2,3,4,5',
+        );
         return Async\await($this->fetch_orders($outcome, $since, $limit, $this->extend($request, $params)));
     }
 
@@ -1337,24 +1489,27 @@ class opinion extends Exchange {
 
     private function do_fetch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the authenticated user's $trades
+         * fetches the authenticated user's trades
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/trade
          *
-         * @param {string} [$outcome] filter by unified $outcome or $outcome token id
-         * @param {int} [$since] timestamp in ms of the earliest $trade to fetch
-         * @param {int} [$limit] the maximum number of $trades to fetch
+         * @param {string} [$outcome] filter by unified outcome or outcome token id
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$limit] the maximum number of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $trade structures](https://docs.ccxt.com/#/?id=prediction-$trade-structure)
+         * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a walletAddress');
         }
         Async\await($this->load_api_key());
+        $request = array(
+            'walletAddress' => $this->walletAddress,
+        );
         $outcomeObj = null;
-        $request = array( 'walletAddress' => $this->walletAddress );
         if ($outcome !== null) {
-            $outcomeObj = Async\await($this->load_outcome($outcome));
+            Async\await($this->load_outcome($outcome));
+            $outcomeObj = $this->outcome($outcome);
             $info = $this->safe_dict($outcomeObj, 'info', array());
             $request['marketId'] = $this->safe_integer($info, 'marketId');
         }
@@ -1362,18 +1517,26 @@ class opinion extends Exchange {
         $result = $this->safe_dict($response, 'result', array());
         $trades = $this->safe_list($result, 'list', array());
         $tradesLength = count($trades);
+        $filled = array();
         for ($i = 0; $i < $tradesLength; $i++) {
-            $trade = $trades[$i];
-            $tokenId = $this->safe_string($trade, 'tokenId');
-            $marketId = $this->safe_integer($trade, 'marketId');
+            $tokenId = $this->safe_string($trades[$i], 'tokenId');
+            $marketId = $this->safe_integer($trades[$i], 'marketId');
             if (($tokenId === null) && ($marketId !== null)) {
                 $tradeMarket = Async\await($this->load_trade_market($marketId));
                 $info = $this->safe_dict($tradeMarket, 'info', array());
-                $isYes = ($this->safe_string_lower($trade, 'outcomeSideEnum') === 'yes');
-                $trade['tokenId'] = $isYes ? $this->safe_string($info, 'yesTokenId') : $this->safe_string($info, 'noTokenId');
+                $isYes = ($this->safe_string_lower($trades[$i], 'outcomeSideEnum') === 'yes');
+                $extra = array();
+                if ($isYes) {
+                    $extra['tokenId'] = $this->safe_string($info, 'yesTokenId');
+                } else {
+                    $extra['tokenId'] = $this->safe_string($info, 'noTokenId');
+                }
+                $filled[] = $this->extend($trades[$i], $extra);
+            } else {
+                $filled[] = $trades[$i];
             }
         }
-        return $this->parse_prediction_trades($trades, $outcomeObj, $since, $limit);
+        return $this->parse_prediction_trades($filled, $outcomeObj, $since, $limit);
     }
 
     public function load_trade_market(int $marketId): PromiseInterface {
@@ -1383,18 +1546,20 @@ class opinion extends Exchange {
     private function do_load_trade_market(int $marketId) {
         /**
          * @ignore
-         * fetches and caches a single $market by its numeric $marketId, and indexes its outcomes
-         * @param {int} $marketId the numeric $market id
-         * @return {array} the parsed $market
+         * fetches and caches a single market by its numeric marketId, and indexes its outcomes
+         * @param {int} $marketId the numeric market id
+         * @return {array} the parsed market
          */
         $cacheKey = 'tradeMarketsById';
         $cached = $this->safe_dict($this->options, $cacheKey, array());
-        $idStr = (string) $marketId;
+        $idStr = ((string) $marketId);
         $existing = $this->safe_dict($cached, $idStr);
         if ($existing !== null) {
             return $existing;
         }
-        $response = Async\await($this->opinionPublicGetMarketMarketId(array( 'marketId' => $marketId )));
+        $response = Async\await($this->opinionPublicGetMarketMarketId(array(
+            'marketId' => $marketId,
+        )));
         $result = $this->safe_dict($response, 'result', array());
         $data = $this->safe_dict($result, 'data', array());
         $market = $this->parse_opinion_market($data);
@@ -1415,10 +1580,10 @@ class opinion extends Exchange {
     public function parse_prediction_trade(array $trade, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw opinion $trade object into a unified $trade object
+         * parses a raw opinion trade object into a unified trade object
          * @param {array} $trade the raw opinion TradeData object
-         * @param {array} [$market] the outcome object the $trade belongs to
-         * @return {array} a [prediction $trade structure](https://docs.ccxt.com/#/?id=prediction-$trade-structure)
+         * @param {array} [$market] the outcome object the trade belongs to
+         * @return {array} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $tokenId = $this->safe_string($trade, 'tokenId');
         $outcomeObj = $this->safe_outcome($tokenId, $market);
@@ -1456,28 +1621,39 @@ class opinion extends Exchange {
          * @return {array} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
          */
         Async\await($this->load_api_key());
-        $request = array( 'chain_id' => '56' );
+        $request = array(
+            'chain_id' => '56',
+        );
         $response = Async\await($this->opinionPrivateGetUserBalance($this->extend($request, $params)));
         $result = $this->safe_dict($response, 'result', array());
         $rawBalances = $this->safe_list($result, 'balances', array());
+        $enrichedBalances = array();
         $rawBalancesLength = count($rawBalances);
         for ($i = 0; $i < $rawBalancesLength; $i++) {
-            $rawBalance = $rawBalances[$i];
+            $rawBalance = $this->extend(array(), $rawBalances[$i]);
             $quoteTokenAddress = $this->safe_string($rawBalance, 'quoteToken');
             $quoteToken = Async\await($this->load_quote_token($quoteTokenAddress));
             $rawBalance['symbol'] = $this->safe_string($quoteToken, 'symbol', 'USDT');
+            $enrichedBalances[] = $rawBalance;
         }
-        return $this->parse_balance($response);
+        $enrichedResult = $this->extend($result, array(
+            'balances' => $enrichedBalances,
+        ));
+        return $this->parse_balance($this->extend($response, array(
+            'result' => $enrichedResult,
+        )));
     }
 
     public function parse_balance(array $response): array {
         /**
          * @ignore
-         * parses an opinion user-$balance $response into a unified $balances object
-         * @param {array} $response the raw user-$balance $response
-         * @return {array} a [$balance structure](https://docs.ccxt.com/#/?id=$balance-structure)
+         * parses an opinion user-balance response into a unified balances object
+         * @param {array} $response the raw user-balance response
+         * @return {array} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
          */
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $data = $this->safe_dict($response, 'result', array());
         $balances = $this->safe_list($data, 'balances', array());
         $balancesLength = count($balances);
@@ -1499,13 +1675,13 @@ class opinion extends Exchange {
 
     private function do_fetch_positions(?array $outcomes = null, $params = array()) {
         /**
-         * fetches the authenticated user's open $positions
+         * fetches the authenticated user's open positions
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/position
          *
-         * @param {string[]} [$outcomes] filter by unified $outcomes or outcome token ids
+         * @param {string[]} [$outcomes] filter by unified outcomes or outcome token ids
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $position structures](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * @return {array[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchPositions() requires a walletAddress');
@@ -1516,7 +1692,9 @@ class opinion extends Exchange {
             $outcomesLength = count($outcomes);
             Async\await($this->load_outcomes($outcomes));
         }
-        $request = array( 'walletAddress' => $this->walletAddress );
+        $request = array(
+            'walletAddress' => $this->walletAddress,
+        );
         $response = Async\await($this->opinionPrivateGetPositionsUserWalletAddress($this->extend($request, $params)));
         $result = $this->safe_dict($response, 'result', array());
         $positions = $this->safe_list($result, 'list', array());
@@ -1525,13 +1703,13 @@ class opinion extends Exchange {
         }
         $parsed = $this->parse_prediction_positions($positions);
         $wantedTokenIds = array();
-        // copy to a plain list so the strict null checks see one shape
-        $outcomesList = ($outcomes === null) ? array() : $outcomes;
-        for ($i = 0; $i < count($outcomesList); $i++) {
-            $outcomeObj = $this->outcome($outcomesList[$i]);
-            $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
-            if ($tokenId !== null) {
-                $wantedTokenIds[$tokenId] = true;
+        if ($outcomes !== null) {
+            for ($i = 0; $i < count($outcomes); $i++) {
+                $outcomeObj = $this->outcome($outcomes[$i]);
+                $tokenId = $this->safe_string($outcomeObj, 'outcomeId');
+                if ($tokenId !== null) {
+                    $wantedTokenIds[$tokenId] = true;
+                }
             }
         }
         $filtered = array();
@@ -1549,10 +1727,10 @@ class opinion extends Exchange {
     public function parse_prediction_position(array $position, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw opinion $position object into a unified $position object
+         * parses a raw opinion position object into a unified position object
          * @param {array} $position the raw opinion PositionData object
-         * @param {array} [$market] the outcome object the $position belongs to
-         * @return {array} a [prediction $position structure](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * @param {array} [$market] the outcome object the position belongs to
+         * @return {array} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         $tokenId = $this->safe_string($position, 'tokenId');
         $outcomeObj = $this->safe_outcome($tokenId, $market);
@@ -1584,7 +1762,7 @@ class opinion extends Exchange {
         return array(
             'r' => '0x' . $r,
             's' => '0x' . $s,
-            'v' => $this->sum(27, $signature['v']),
+            'v' => (27 + ($this->safe_integer($signature, 'v') ?? 0)),
         );
     }
 
@@ -1601,9 +1779,18 @@ class opinion extends Exchange {
         );
         $messageTypes = array(
             'OpinionApiKeyAuth' => array(
-                array( 'name' => 'walletAddress', 'type' => 'address' ),
-                array( 'name' => 'action', 'type' => 'string' ),
-                array( 'name' => 'timestamp', 'type' => 'string' ),
+                array(
+                    'name' => 'walletAddress',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'action',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'timestamp',
+                    'type' => 'string',
+                ),
             ),
         );
         $messageData = array(
@@ -1622,14 +1809,14 @@ class opinion extends Exchange {
 
     private function do_create_api_key($params = array()) {
         /**
-         * self-service creation of an Open API key linked to $this->walletAddress via
+         * self-service creation of an Open API key linked to this.walletAddress via
          * an EIP-712-signed request - there is no "generate key" button in the Opinion GUI, this is
          * the only documented way to obtain a wallet-linked key
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
          *
          * @param {array} [$params] extra parameters
-         * @return {array} the api credentials array( apiKey, walletAddress )
+         * @return {array} the api credentials { apiKey, walletAddress }
          */
         $response = Async\await($this->opinionPrivatePostAuthApiKey($params));
         $result = $this->safe_dict($response, 'result', array());
@@ -1642,12 +1829,12 @@ class opinion extends Exchange {
 
     private function do_fetch_api_key($params = array()) {
         /**
-         * fetches the currently active Open API key for $this->walletAddress
+         * fetches the currently active Open API key for this.walletAddress
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
          *
          * @param {array} [$params] extra parameters
-         * @return {array} the api credentials array( apiKey, walletAddress )
+         * @return {array} the api credentials { apiKey, walletAddress }
          */
         $response = Async\await($this->opinionPrivateGetAuthApiKey($params));
         $result = $this->safe_dict($response, 'result', array());
@@ -1660,12 +1847,12 @@ class opinion extends Exchange {
 
     private function do_delete_api_key($params = array()) {
         /**
-         * revokes the Open API key for $this->walletAddress
+         * revokes the Open API key for this.walletAddress
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
          *
          * @param {array} [$params] extra parameters
-         * @return {array} raw $response, result.deleted confirms revocation
+         * @return {array} raw response, result.deleted confirms revocation
          */
         $response = Async\await($this->opinionPrivateDeleteAuthApiKey($params));
         $this->options['apiKey'] = null;
@@ -1700,15 +1887,24 @@ class opinion extends Exchange {
         if (($this->walletAddress === null) || ($this->privateKey === null)) {
             throw new AuthenticationError($this->id . ' private endpoints require an apiKey, or a walletAddress and privateKey to self-issue one');
         }
-        $creds = null;
+        $creds = Async\await($this->load_api_key_credentials());
+        return $this->safe_string($creds, 'apiKey');
+    }
+
+    public function load_api_key_credentials(): PromiseInterface {
+        return Async\async(self::do_load_api_key_credentials(...))();
+    }
+
+    private function do_load_api_key_credentials() {
         try {
-            $creds = Async\await($this->fetch_api_key());
+            $fetched = Async\await($this->fetch_api_key());
+            return $fetched;
         } catch (Exception $e) {
             // no key exists for this wallet yet (11010) - self-issue one; any other
             // failure (unregistered wallet, disabled issuance) surfaces from the create call
-            $creds = Async\await($this->create_api_key());
+            $issued = Async\await($this->create_api_key());
+            return $issued;
         }
-        return $this->safe_string($creds, 'apiKey');
     }
 
     public function set_api_credentials(array $response): array {
@@ -1730,7 +1926,7 @@ class opinion extends Exchange {
     public function opinion_ws_url(): string {
         /**
          * @ignore
-         * builds the websocket url - the venue authenticates the whole connection with the $apiKey passed as a query parameter, for public and private channels alike
+         * builds the websocket url - the venue authenticates the whole connection with the apiKey passed as a query parameter, for public and private channels alike
          * @return {string} the websocket url
          */
         $hasDirectApiKey = !$this->is_empty_string($this->apiKey);
@@ -1742,9 +1938,11 @@ class opinion extends Exchange {
         return $wsUrl . '?apikey=' . $apiKey;
     }
 
-    public function ping(mixed $client) {
+    public function ping(Client $client): array|string|null {
         // the venue keeps the socket open only while application-level heartbeats arrive
-        return array( 'action' => 'HEARTBEAT' );
+        return array(
+            'action' => 'HEARTBEAT',
+        );
     }
 
     public function subscribe_opinion_channel(string $messageHash, string $channel, ?int $marketId): PromiseInterface {
@@ -1754,11 +1952,11 @@ class opinion extends Exchange {
     private function do_subscribe_opinion_channel(string $messageHash, string $channel, ?int $marketId) {
         /**
          * @ignore
-         * subscribes to one venue $channel scoped by the binary $marketId and waits on the given message hash
+         * subscribes to one venue channel scoped by the binary marketId and waits on the given message hash
          * @param {string} $messageHash the internal hash the awaited payload resolves on
-         * @param {string} $channel the venue $channel name (e.g. 'market.depth.diff')
+         * @param {string} $channel the venue channel name (e.g. 'market.depth.diff')
          * @param {int} $marketId the numeric binary market id
-         * @return {any} the first resolved payload
+         * @return {array} the ticker or trade/order cache resolved by the channel
          */
         Async\await($this->load_api_key());
         $url = $this->opinion_ws_url();
@@ -1771,7 +1969,7 @@ class opinion extends Exchange {
         return Async\await($this->watch($url, $messageHash, $subscribeMsg, $subscriptionKey));
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         // every data payload carries its channel name in msgType; frames without one -
         // subscribe acks and heartbeat echoes - carry nothing to route
         $msgType = $this->safe_string($message, 'msgType');
@@ -1794,15 +1992,15 @@ class opinion extends Exchange {
     public function opinion_outcome_by_market_id_side(?int $marketId, ?int $outcomeSide): ?array {
         /**
          * @ignore
-         * resolves a cached outcome object from the numeric $marketId . $outcomeSide (1 yes / 2 no) the user channels report instead of a tokenId - cache-only, returns null on a cold cache
-         * @param {int} $marketId the numeric binary $market id
+         * resolves a cached outcome object from the numeric marketId + outcomeSide (1 yes / 2 no) the user channels report instead of a tokenId - cache-only, returns undefined on a cold cache
+         * @param {int} $marketId the numeric binary market id
          * @param {int} $outcomeSide 1 for the yes token, 2 for the no token
-         * @return {array} the outcome object, or null
+         * @return {array} the outcome object, or undefined
          */
         if (($marketId === null) || ($this->markets === null)) {
             return null;
         }
-        $marketKeys = is_array($this->markets) ? array_keys($this->markets) : array();
+        $marketKeys = (is_array($this->markets) ? array_keys($this->markets) : array());
         $marketKeysLength = count($marketKeys);
         for ($i = 0; $i < $marketKeysLength; $i++) {
             $market = $this->safe_dict($this->markets, $marketKeys[$i]);
@@ -1822,11 +2020,11 @@ class opinion extends Exchange {
 
     private function do_watch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * streams the order book of an $outcome token; the $channel is delta-only so the live book is seeded from the REST snapshot
+         * streams the order book of an outcome token; the channel is delta-only so the live book is seeded from the REST snapshot
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-websocket/market-channels
          *
-         * @param {string} $outcome unified $outcome or $outcome token id
+         * @param {string} $outcome unified outcome or outcome token id
          * @param {int} [$limit] the maximum number of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
@@ -1835,8 +2033,9 @@ class opinion extends Exchange {
         $info = $this->safe_dict($outcomeObj, 'info', array());
         $marketId = $this->safe_integer($info, 'marketId');
         $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
+        $symStr = ($sym !== null) ? $sym : '';
         $channel = 'market.depth.diff';
-        $messageHash = 'orderbook::' . $sym;
+        $messageHash = 'orderbook::' . $symStr;
         Async\await($this->load_api_key());
         $url = $this->opinion_ws_url();
         $client = $this->client($url);
@@ -1846,20 +2045,24 @@ class opinion extends Exchange {
             'marketId' => $marketId,
         );
         $subscriptionKey = $channel . ':' . $this->safe_string($subscribeMsg, 'marketId', '');
-        $isNewSubscription = $this->safe_value($client->subscriptions, $subscriptionKey) === null;
+        $isNewSubscription = $this->safe_bool($client->subscriptions, $subscriptionKey) === null;
         if ($isNewSubscription) {
             Async\await($this->seed_order_book($outcome, $sym, $limit));
         }
         $future = $this->watch($url, $messageHash, $subscribeMsg, $subscriptionKey);
         if ($isNewSubscription) {
             // return the freshly-seeded book immediately instead of blocking until the next delta
-            $client->resolve($this->safe_value($this->orderbooks, $sym), $messageHash);
+            if ($sym !== null) {
+                $client->resolve($this->orderbooks[$sym], $messageHash);
+            } else {
+                $client->resolve(null, $messageHash);
+            }
         }
         $orderbook = Async\await($future);
         return $orderbook->limit();
     }
 
-    public function seed_order_book(string $outcome, ?string $sym, ?int $limit = null) {
+    public function seed_order_book(string $outcome, ?string $sym, ?int $limit = null): PromiseInterface {
         return Async\async(self::do_seed_order_book(...))($outcome, $sym, $limit);
     }
 
@@ -1871,7 +2074,7 @@ class opinion extends Exchange {
         $this->orderbooks[$sym] = $orderbook;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         //     {
         //         "marketId": 2764,
@@ -1898,7 +2101,7 @@ class opinion extends Exchange {
         $bookSide = ($sideStr === 'bids') ? $orderbook['bids'] : $orderbook['asks'];
         $price = $this->safe_number($message, 'price');
         $size = $this->safe_number($message, 'size');
-        $bookSide->storeArray(array( $price, $size ));
+        $bookSide->storeArray(array($price, $size));
         $orderbook['timestamp'] = null;
         $orderbook['datetime'] = null;
         $client->resolve($orderbook, 'orderbook::' . $sym);
@@ -1910,11 +2113,11 @@ class opinion extends Exchange {
 
     private function do_watch_ticker(string $outcome, $params = array()) {
         /**
-         * streams last-price updates of an $outcome token
+         * streams last-price updates of an outcome token
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-websocket/market-channels
          *
-         * @param {string} $outcome unified $outcome or $outcome token id
+         * @param {string} $outcome unified outcome or outcome token id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
@@ -1922,11 +2125,12 @@ class opinion extends Exchange {
         $info = $this->safe_dict($outcomeObj, 'info', array());
         $marketId = $this->safe_integer($info, 'marketId');
         $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
-        $messageHash = 'ticker::' . $sym;
+        $symStr = ($sym !== null) ? $sym : '';
+        $messageHash = 'ticker::' . $symStr;
         return Async\await($this->subscribe_opinion_channel($messageHash, 'market.last.price', $marketId));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "tokenId": "19120407572139442221452465677574895365338028945317996490376653704877573103648",
@@ -1966,13 +2170,13 @@ class opinion extends Exchange {
 
     private function do_watch_trades(string $outcome, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * streams public $trades of an $outcome token
+         * streams public trades of an outcome token
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-websocket/market-channels
          *
-         * @param {string} $outcome unified $outcome or $outcome token id
+         * @param {string} $outcome unified outcome or outcome token id
          * @param {int} [$since] timestamp in ms of the earliest trade to return
-         * @param {int} [$limit] the maximum number of $trades to return
+         * @param {int} [$limit] the maximum number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
@@ -1980,12 +2184,13 @@ class opinion extends Exchange {
         $info = $this->safe_dict($outcomeObj, 'info', array());
         $marketId = $this->safe_integer($info, 'marketId');
         $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
-        $messageHash = 'trades::' . $sym;
+        $symStr = ($sym !== null) ? $sym : '';
+        $messageHash = 'trades::' . $symStr;
         $trades = Async\await($this->subscribe_opinion_channel($messageHash, 'market.last.trade', $marketId));
         return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "tokenId": "19120407572139442221452465677574895365338028945317996490376653704877573103648",
@@ -2025,7 +2230,7 @@ class opinion extends Exchange {
         if ($this->trades === null) {
             $this->trades = $this->create_safe_dictionary();
         }
-        if ($this->safe_value($this->trades, $sym) === null) {
+        if (!(is_array($this->trades) && array_key_exists($sym ?? '', $this->trades))) {
             $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $this->trades[$sym] = new ArrayCache($tradesLimit);
         }
@@ -2040,13 +2245,13 @@ class opinion extends Exchange {
 
     private function do_watch_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * streams the authenticated user's order updates of one market - the venue channel is per-market, so the $outcome argument is required
+         * streams the authenticated user's order updates of one market - the venue channel is per-market, so the outcome argument is required
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-websocket/user-channels
          *
-         * @param {string} $outcome unified $outcome or $outcome token id whose market to watch
+         * @param {string} $outcome unified outcome or outcome token id whose market to watch
          * @param {int} [$since] timestamp in ms of the earliest order to return
-         * @param {int} [$limit] the maximum number of $orders to return
+         * @param {int} [$limit] the maximum number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
@@ -2058,16 +2263,16 @@ class opinion extends Exchange {
         $marketId = $this->safe_integer($info, 'marketId');
         $messageHash = 'orders';
         $orders = Async\await($this->subscribe_opinion_channel($messageHash, 'trade.order.update', $marketId));
-        $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
+        $sym = $this->safe_string($outcomeObj, 'outcome');
         return $this->filter_by_value_since_limit($orders, 'outcome', $sym, $since, $limit, 'timestamp', true);
     }
 
     public function parse_ws_order_status(?int $status): ?string {
         /**
          * @ignore
-         * maps the numeric order $status of the websocket order channel onto the unified vocabulary
-         * @param {int} $status the numeric order $status
-         * @return {string} a unified order $status, or null
+         * maps the numeric order status of the websocket order channel onto the unified vocabulary
+         * @param {int} $status the numeric order status
+         * @return {string} a unified order status, or undefined
          */
         // per the venue docs: 1 pending, 2 finished, 3 canceled, 4 expired, 5 failed
         if ($status === 1) {
@@ -2088,7 +2293,7 @@ class opinion extends Exchange {
         return null;
     }
 
-    public function handle_order(Client $client, array $message) {
+    public function handle_order(Client $client, array $message): void {
         //
         //     {
         //         "orderUpdateType": "orderConfirm",
@@ -2163,13 +2368,13 @@ class opinion extends Exchange {
 
     private function do_watch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * streams the authenticated user's executed $trades of one market - the venue channel is per-market, so the $outcome argument is required
+         * streams the authenticated user's executed trades of one market - the venue channel is per-market, so the outcome argument is required
          *
          * @see https://docs.opinion.trade/developer-guide/opinion-websocket/user-channels
          *
-         * @param {string} $outcome unified $outcome or $outcome token id whose market to watch
+         * @param {string} $outcome unified outcome or outcome token id whose market to watch
          * @param {int} [$since] timestamp in ms of the earliest trade to return
-         * @param {int} [$limit] the maximum number of $trades to return
+         * @param {int} [$limit] the maximum number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
@@ -2181,11 +2386,11 @@ class opinion extends Exchange {
         $marketId = $this->safe_integer($info, 'marketId');
         $messageHash = 'myTrades';
         $trades = Async\await($this->subscribe_opinion_channel($messageHash, 'trade.record.new', $marketId));
-        $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
+        $sym = $this->safe_string($outcomeObj, 'outcome');
         return $this->filter_by_value_since_limit($trades, 'outcome', $sym, $since, $limit, 'timestamp', true);
     }
 
-    public function handle_my_trade(Client $client, array $message) {
+    public function handle_my_trade(Client $client, array $message): void {
         //
         //     {
         //         "orderId": "3c7af25f-e21f-11f0-9714-0a58a9feac02",
@@ -2242,7 +2447,7 @@ class opinion extends Exchange {
         $client->resolve($stored, 'myTrades');
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -2250,22 +2455,23 @@ class opinion extends Exchange {
         if (($errno !== null) && ($errno !== 0)) {
             $errmsg = $this->safe_string($response, 'errmsg', '');
             $feedback = $this->id . ' ' . $body;
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $this->number_to_string($errno), $feedback);
+            $errnoStr = $this->number_to_string($errno);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $errnoStr, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $errmsg, $feedback);
             throw new ExchangeError($feedback);
         }
         return null;
     }
 
-    public function sign(string $path, array $api = array('opinion'), string $method = 'GET', $params = array()) {
+    public function sign(string $path, array $api = array('opinion'), string $method = 'GET', $params = array()): array {
         /**
          * @ignore
-         * builds the request $url and attaches the apikey/EIP-712 authentication headers for private endpoints
-         * @param {string} $path the endpoint $path
-         * @param {string[]} $api the $api group and $access level
-         * @param {string} $method the http $method
+         * builds the request url and attaches the apikey/EIP-712 authentication headers for private endpoints
+         * @param {string} $path the endpoint path
+         * @param {string[]} $api the api group and access level
+         * @param {string} $method the http method
          * @param {array} $params the request parameters
-         * @return {array} a dict with $url, $method, body and headers
+         * @return {array} a dict with url, method, body and headers
          */
         $apiGroup = $api[0];
         $access = $api[1];
@@ -2284,7 +2490,11 @@ class opinion extends Exchange {
                 if (($this->walletAddress === null) || ($this->privateKey === null)) {
                     throw new ArgumentsRequired($this->id . ' ' . $path . ' requires a walletAddress and privateKey');
                 }
-                $actionByMethod = array( 'POST' => 'create', 'GET' => 'get', 'DELETE' => 'delete' );
+                $actionByMethod = array(
+                    'POST' => 'create',
+                    'GET' => 'get',
+                    'DELETE' => 'delete',
+                );
                 $timestamp = $this->number_to_string($this->seconds());
                 $headersExtended['OPINION_ADDRESS'] = $this->walletAddress;
                 $headersExtended['OPINION_SIGNATURE'] = $this->sign_api_key_auth($this->walletAddress, $this->safe_string($actionByMethod, $method, 'get'), $timestamp);
@@ -2308,6 +2518,11 @@ class opinion extends Exchange {
         } else {
             $bodyValue = $this->json($query);
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersExtended );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyValue,
+            'headers' => $headersExtended,
+        );
     }
 }

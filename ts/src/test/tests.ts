@@ -193,7 +193,7 @@ class testMainClass {
 
     loadCredentialsFromEnv (exchange: Exchange) {
         const exchangeId = exchange.id;
-        const reqCreds = getExchangeProp (exchange, 're' + 'quiredCredentials'); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
+        const reqCreds = exchange.extend (getExchangeProp (exchange, 're' + 'quiredCredentials'), {}); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
         const objkeys = Object.keys (reqCreds);
         for (let i = 0; i < objkeys.length; i++) {
             const credential = objkeys[i];
@@ -202,7 +202,7 @@ class testMainClass {
                 const fullKey = exchangeId + '_' + credential;
                 const credentialEnvName = fullKey.toUpperCase (); // example: KRAKEN_APIKEY
                 const envVars = getEnvVars ();
-                const credentialValue = (credentialEnvName in envVars) ? envVars[credentialEnvName] : undefined;
+                const credentialValue = exchange.safeString2 (envVars, 'CCXT_' + credentialEnvName, credentialEnvName);
                 if (credentialValue !== undefined && credentialValue !== '') {
                     setExchangeProp (exchange, credential, credentialValue);
                 }
@@ -225,7 +225,7 @@ class testMainClass {
             localSettings = ioFileRead (keysLocal);
         }
         const allSettings = exchange.deepExtend (globalSettings, localSettings);
-        const exchangeSettings = exchange.safeValue (allSettings, exchangeId, {});
+        const exchangeSettings = exchange.safeDict (allSettings, exchangeId, {});
         if (exchangeSettings !== undefined) {
             const settingKeys = Object.keys (exchangeSettings);
             for (let i = 0; i < settingKeys.length; i++) {
@@ -264,11 +264,11 @@ class testMainClass {
             exchange.wsProxy = exchange.safeString (skippedSettingsForExchange, 'wsProxy');
             exchange.wssProxy = exchange.safeString (skippedSettingsForExchange, 'wssProxy');
         }
-        this.skippedMethods = exchange.safeValue (skippedSettingsForExchange, 'skipMethods', {});
+        this.skippedMethods = exchange.safeDict (skippedSettingsForExchange, 'skipMethods', {});
         this.checkedPublicTests = {};
     }
 
-    addPadding (message: string, size: any) {
+    addPadding (message: string, size: number) {
         // has to be transpilable
         let res = '';
         const messageLength = message.length; // avoid php transpilation issue
@@ -395,7 +395,7 @@ class testMainClass {
         return finalSkips;
     }
 
-    async testSafe (methodName: any, exchange: any, args = [], isPublic = false) {
+    async testSafe (methodName: any, exchange: any, args: any[], isPublic: boolean) {
         // `testSafe` method does not throw an exception, instead mutes it. The reason we
         // mute the thrown exceptions here is because we don't want to stop the whole
         // tests queue if any single test-method fails. Instead, they are echoed with
@@ -508,7 +508,7 @@ class testMainClass {
     }
 
     async runPublicTests (exchange: any, symbols: any) {
-        const primarySymbol = symbols[0];
+        const primarySymbol = exchange.safeString (symbols, 0);
         let tests: Dict = {
             'features': [],
             'afterConstruct': [],
@@ -609,7 +609,7 @@ class testMainClass {
             return preferredSwapSymbol;
         }
         for (let i = 0; i < symbols.length; i++) {
-            const s = symbols[i];
+            const s = exchange.safeString (symbols, i);
             const market = exchange.safeValue (exchange.markets, s);
             if (market !== undefined) {
                 const active = exchange.safeValue (market, 'active');
@@ -641,7 +641,7 @@ class testMainClass {
         const keys = Object.keys (markets);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const market = markets[key];
+            const market = exchange.safeDict (markets, key, {});
             if (spot && (market['spot'] === true)) {
                 res[market['symbol']] = market;
             } else if (!spot && (market['spot'] !== true)) {
@@ -739,7 +739,10 @@ class testMainClass {
             const activeMarkets = exchange.filterBy (currentTypeMarkets, 'active', true);
             const activeSymbols: string[] = [];
             for (let i = 0; i < activeMarkets.length; i++) {
-                activeSymbols.push (activeMarkets[i]['symbol']);
+                const activeSymbol = exchange.safeString (activeMarkets[i], 'symbol');
+                if (activeSymbol !== undefined) {
+                    activeSymbols.push (activeSymbol);
+                }
             }
             symbol = this.getTestSymbol (exchange, spot, activeSymbols);
         }
@@ -749,7 +752,7 @@ class testMainClass {
             if (valuesLength > 0) {
                 const first = values[0];
                 if (first !== undefined) {
-                    symbol = first['symbol'];
+                    symbol = exchange.safeString (first, 'symbol');
                 }
             }
         }
@@ -817,7 +820,8 @@ class testMainClass {
         const quote = exchange.safeString (defaultMarket, 'quote');
         const settle = exchange.safeString (defaultMarket, 'settle');
         const candidates = [];
-        const tickerSymbols = Object.keys (tickers);
+        const tickersDict = exchange.extend (tickers, {});
+        const tickerSymbols = Object.keys (tickersDict);
         for (let i = 0; i < tickerSymbols.length; i++) {
             const tickerSymbol = tickerSymbols[i];
             const market = exchange.safeDict (exchange.markets, tickerSymbol);
@@ -1017,7 +1021,7 @@ class testMainClass {
                     // derive one from the selected outcome handle (the market words with
                     // separators as spaces) so the scoped contract holds even without a pin
                     const handleParts = outcomeSymbol.split (':');
-                    const marketPart = handleParts[0];
+                    const marketPart = exchange.safeString (handleParts, 0, '');
                     const lowerPart = marketPart.toLowerCase ();
                     const dedashed = lowerPart.replaceAll ('-', ' ');
                     eventQuery = dedashed.replaceAll ('_', ' ');
@@ -1269,7 +1273,7 @@ class testMainClass {
         // mirrors runPublicTests: the caller always passes the selected symbols as an array
         // (even a CLI-provided symbol arrives as a one-element array), and private tests run
         // on the primary symbol per market type
-        const symbol = symbols[0];
+        const symbol = exchange.safeString (symbols, 0);
         if (exchange.checkRequiredCredentials (false) !== true) {
             dump ('[INFO] Skipping private tests', 'Keys not found');
             return true;
@@ -1395,11 +1399,15 @@ class testMainClass {
         // todo: this might be moved in base tests later
         if (exchange.id === 'binance') {
             assert (exchange.hostname === undefined || exchange.hostname === '', 'binance.com hostname should be empty');
-            assert (exchange.urls['api']['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + exchange.urls['api']['public']);
-            assert (('lending/union/account' in exchange.api['sapi']['get']), 'SAPI should contain the endpoint lending/union/account, ' + jsonStringify (exchange.api['sapi']['get']));
+            const apiUrls = exchange.safeDict (exchange.urls, 'api', {});
+            assert (apiUrls['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + apiUrls['public']);
+            const sapiApi = exchange.safeDict (exchange.api, 'sapi', {});
+            const sapiGet = exchange.safeDict (sapiApi, 'get', {});
+            assert (('lending/union/account' in sapiGet), 'SAPI should contain the endpoint lending/union/account, ' + jsonStringify (sapiGet));
         } else if (exchange.id === 'binanceus') {
             assert (exchange.hostname === 'binance.us', 'binance.us hostname does not match ' + exchange.hostname);
-            assert (exchange.urls['api']['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + exchange.urls['api']['public']);
+            const apiUrlsUs = exchange.safeDict (exchange.urls, 'api', {});
+            assert (apiUrlsUs['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + apiUrlsUs['public']);
             // todo: assert (!('lending/union/account' in exchange.api['sapi']['get']), 'SAPI should NOT contain the endpoint lending/union/account, ' + jsonStringify (exchange.api['sapi']['get']));
         }
     }
@@ -1411,7 +1419,7 @@ class testMainClass {
         exchange.returnResponseHeaders = true;
         const ticker = await exchange.fetchTicker ('BTC/USDT');
         const info = ticker["info"];
-        const headers = info["responseHeaders"];
+        const headers = exchange.safeDict (info, "responseHeaders", {});
         const headersKeys = Object.keys (headers);
         assert (headersKeys.length > 0, 'Response headers should not be empty');
         const headerValues = Object.values (headers);
@@ -1571,8 +1579,11 @@ class testMainClass {
         return res;
     }
 
-    urlencodedToDict (url: string) {
+    urlencodedToDict (url: Str) {
         const result: Dict = {};
+        if (url === undefined) {
+            return result;
+        }
         const parts = url.split ('&');
         for (let i = 0; i < parts.length; i++) {
             const part = parts[i];
@@ -1596,7 +1607,7 @@ class testMainClass {
     // note: a plain `value === 0` is not enough, php's strict comparison says `0.0 !== 0`, so a
     // computed float zero would not be treated as empty and would mismatch a stored null (#30082)
     isEmptyOutputValue (exchange: Exchange, value: any) {
-        if ((value === undefined) || (value === false) || (value === '')) {
+        if ((value === undefined) || isNullValue (value) || (value === false) || (value === '')) {
             return true;
         }
         if (exchange.isDictionary (value) || Array.isArray (value)) {
@@ -1607,7 +1618,8 @@ class testMainClass {
         }
         // whatever is left is numeric - compare with inequalities so that int and float zero
         // are both detected in every language
-        return (value <= 0) && (value >= 0);
+        const numericValue = exchange.parseNumber (exchange.numberToString (value));
+        return (numericValue !== undefined) && (numericValue <= 0) && (numericValue >= 0);
     }
 
     isVacantValue (exchange: Exchange, value: any) {
@@ -1632,9 +1644,10 @@ class testMainClass {
             return true;
         }
         if (exchange.isDictionary (value)) {
-            const keys = Object.keys (value);
+            const valueDict = exchange.extend (value, {});
+            const keys = Object.keys (valueDict);
             for (let i = 0; i < keys.length; i++) {
-                if (!this.isVacantValue (exchange, value[keys[i]])) {
+                if (!this.isVacantValue (exchange, exchange.safeValue (valueDict, keys[i]))) {
                     return false;
                 }
             }
@@ -1650,7 +1663,7 @@ class testMainClass {
         let count = 0;
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (!(exchange.inArray (key, otherKeys)) && this.isVacantValue (exchange, target[key])) {
+            if (!(exchange.inArray (key, otherKeys)) && this.isVacantValue (exchange, exchange.safeValue (target, key))) {
                 continue;
             }
             count = count + 1;
@@ -1701,23 +1714,25 @@ class testMainClass {
         }
 
         if (exchange.isDictionary (storedOutput) && exchange.isDictionary (newOutput)) {
-            const storedOutputKeys = Object.keys (storedOutput);
-            const newOutputKeys = Object.keys (newOutput);
+            const storedOutputDict = exchange.extend (storedOutput, {});
+            const newOutputDict = exchange.extend (newOutput, {});
+            const storedOutputKeys = Object.keys (storedOutputDict);
+            const newOutputKeys = Object.keys (newOutputDict);
             let storedKeysLength = storedOutputKeys.length;
             let newKeysLength = newOutputKeys.length;
             if ((this.lang === 'C#') || (this.lang === 'GO')) {
                 // the unified types are structs there, so an unpopulated field still
                 // comes back (as an explicit null) and a unified key with no struct
                 // field cannot come back at all; count only the keys that carry data
-                storedKeysLength = this.countSignificantKeys (exchange, storedOutput, newOutputKeys);
-                newKeysLength = this.countSignificantKeys (exchange, newOutput, storedOutputKeys);
+                storedKeysLength = this.countSignificantKeys (exchange, storedOutputDict, newOutputKeys);
+                newKeysLength = this.countSignificantKeys (exchange, newOutputDict, storedOutputKeys);
             }
             this.assertStaticError (storedKeysLength === newKeysLength, 'output length mismatch', storedOutput, newOutput);
             // iterate over the keys
             for (let i = 0; i < storedOutputKeys.length; i++) {
                 const key = storedOutputKeys[i];
                 if (!(exchange.inArray (key, newOutputKeys))) {
-                    if (((this.lang === 'C#') || (this.lang === 'GO')) && this.isVacantValue (exchange, storedOutput[key])) {
+                    if (((this.lang === 'C#') || (this.lang === 'GO')) && this.isVacantValue (exchange, exchange.safeValue (storedOutput, key))) {
                         continue; // the struct has no field for it and it carries no data
                     }
                     this.assertStaticError (false, 'output key missing: ' + key, storedOutput, newOutput);
@@ -1725,8 +1740,8 @@ class testMainClass {
                 if (exchange.inArray (key, skipKeys)) {
                     continue; // the key must be present (asserted above), but its value is not compared
                 }
-                const storedValue = storedOutput[key];
-                const newValue = newOutput[key];
+                const storedValue = exchange.safeValue (storedOutput, key);
+                const newValue = exchange.safeValue (newOutput, key);
                 // Recurse into the *inner* (non-try/catch) variant: the
                 // wrapper's try/catch is only for top-level failure
                 // reporting, and in the Rust port it transpiles to a
@@ -1868,7 +1883,7 @@ class testMainClass {
         return newString;
     }
 
-    assertStaticRequestOutput (exchange: any, type: Str, skipKeys: string[], storedUrl: string, requestUrl: string, storedOutput: any, newOutput: any) {
+    assertStaticRequestOutput (exchange: any, type: Str, skipKeys: string[], storedUrl: string, requestUrl: string, storedOutput: any, newOutput: Str, storedOutputStr: Str) {
         if (storedUrl !== requestUrl) {
             // remove the host part from the url
             const firstPath = this.removeHostnamefromUrl (storedUrl);
@@ -1881,8 +1896,8 @@ class testMainClass {
             if ((storedUrl !== undefined) && (requestUrl !== undefined)) {
                 const storedUrlParts = storedUrl.split ('?');
                 const newUrlParts = requestUrl.split ('?');
-                const storedUrlQuery = exchange.safeValue (storedUrlParts, 1);
-                const newUrlQuery = exchange.safeValue (newUrlParts, 1);
+                const storedUrlQuery = exchange.safeString (storedUrlParts, 1);
+                const newUrlQuery = exchange.safeString (newUrlParts, 1);
                 if ((storedUrlQuery === undefined) && (newUrlQuery === undefined)) {
                     // might be a get request without any query parameters
                     // example: https://api.gateio.ws/api/v4/delivery/usdt/positions
@@ -1895,27 +1910,31 @@ class testMainClass {
             }
         // body is defined
         }
+        let newOutputVal: any = undefined;
+        if (newOutput !== undefined) {
+            newOutputVal = newOutput;
+        }
         if (type === 'json' && (storedOutput !== undefined) && (newOutput !== undefined)) {
             if (typeof storedOutput === 'string') {
                 storedOutput = jsonParse (storedOutput);
             }
             if (typeof newOutput === 'string') {
-                newOutput = jsonParse (newOutput);
+                newOutputVal = jsonParse (newOutput);
             }
         } else if (type === 'urlencoded' && (storedOutput !== undefined) && (newOutput !== undefined)) {
-            storedOutput = this.urlencodedToDict (storedOutput);
-            newOutput = this.urlencodedToDict (newOutput);
+            storedOutput = this.urlencodedToDict (storedOutputStr);
+            newOutputVal = this.urlencodedToDict (newOutput);
         } else if (type === 'both') {
-            if ((storedOutput.startsWith ('{') === true) || (storedOutput.startsWith ('[') === true)) {
+            if ((storedOutputStr !== undefined) && ((storedOutputStr.startsWith ('{') === true) || (storedOutputStr.startsWith ('[') === true))) {
                 storedOutput = jsonParse (storedOutput);
-                newOutput = jsonParse (newOutput);
+                newOutputVal = jsonParse (newOutput);
             } else {
-                storedOutput = this.urlencodedToDict (storedOutput);
-                newOutput = this.urlencodedToDict (newOutput);
+                storedOutput = this.urlencodedToDict (storedOutputStr);
+                newOutputVal = this.urlencodedToDict (newOutput);
 
             }
         }
-        this.assertNewAndStoredOutput (exchange, skipKeys, newOutput, storedOutput);
+        this.assertNewAndStoredOutput (exchange, skipKeys, newOutputVal, storedOutput);
         return true;
     }
 
@@ -2019,10 +2038,11 @@ class testMainClass {
             dump ('[INFO] STATIC REQUEST TEST:', method, ':', data['description']);
         }
         try {
+            const inputArgs = exchange.safeList (data, 'input');
             if (!isSync ()) {
-                await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (data['input']));
+                await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (inputArgs));
             } else {
-                callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (data['input']));
+                callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (inputArgs));
             }
         } catch (e) {
             if (!(e instanceof InvalidProxySettings)) {
@@ -2035,7 +2055,9 @@ class testMainClass {
         }
         try {
             const callOutput = exchange.safeValue (data, 'output');
-            this.assertStaticRequestOutput (exchange, type, skipKeys, data['url'], requestUrl as string, callOutput, output);
+            const callOutputStr = exchange.safeString (data, 'output');
+            const storedUrl = exchange.safeString (data, 'url');
+            this.assertStaticRequestOutput (exchange, type, skipKeys, storedUrl as string, requestUrl as string, callOutput, output, callOutputStr);
             // optional per-test header pinning. only the keys the fixture lists are compared, so a
             // fixture can pin one auth header without freezing the whole header set. this is the
             // only cross-language assertion on header *names*, which the php transpiler can
@@ -2076,12 +2098,13 @@ class testMainClass {
             dump ('[INFO] STATIC RESPONSE TEST:', method, ':', data['description']);
         }
         try {
+            const inputArgs = exchange.safeList (data, 'input');
             if (!isSync ()) {
-                const unifiedResult = await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (data['input']));
+                const unifiedResult = await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (inputArgs));
                 this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResult, expectedResult);
                 this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
             } else {
-                const unifiedResultSync = callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (data['input']));
+                const unifiedResultSync = callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (inputArgs));
                 this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResultSync, expectedResult);
                 this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
             }
@@ -2219,7 +2242,7 @@ class testMainClass {
         }
         try {
             const messages = exchange.safeList (data, 'messages', []);
-            const input = this.sanitizeDataInput (data['input']);
+            const input = this.sanitizeDataInput (exchange.safeList (data, 'input'));
             const expectedResults = exchange.safeList (data, 'parsedResponses');
             if (expectedResults !== undefined) {
                 // 'parsedResponses' asserts one result per successive watch
@@ -2258,14 +2281,15 @@ class testMainClass {
     }
 
     async testExchangeWsStatically (exchangeName: string, exchangeData: Dict, testName: Str = undefined) {
-        const globalOptions = exchangeData['options'] === undefined ? {} : exchangeData['options'];
-        const methods = exchangeData['methods'] === undefined ? {} : exchangeData['methods'];
+        let exchange = this.initOfflineExchange (exchangeName, true);
+        const globalOptions = exchange.safeDict (exchangeData, 'options', {});
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
-                const result = results[j];
+                const result = exchange.safeDict (results, j, {});
                 const description = result['description'];
                 if ((testName !== undefined) && (testName !== description)) {
                     continue;
@@ -2273,7 +2297,7 @@ class testMainClass {
                 // a fresh exchange per entry: ws caches (trades, orderbooks,
                 // ohlcvs) and request-id counters survive between watch calls
                 // and would leak state across entries otherwise
-                const exchange = this.initOfflineExchange (exchangeName, true);
+                exchange = this.initOfflineExchange (exchangeName, true);
                 const isDisabled = exchange.safeBool (result, 'disabled', false);
                 if (isDisabled) {
                     continue;
@@ -2477,13 +2501,13 @@ class testMainClass {
         }
         // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
         exchange.extendExchangeOptions (globalOptions);
-        const methods = exchange.safeValue (exchangeData, 'methods', {});
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
-                const result = results[j];
+                const result = exchange.safeDict (results, j, {});
                 const oldExchangeOptions = exchange.options; // snapshot options;
                 const testExchangeOptions = exchange.safeValue (result, 'options', {});
                 // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
@@ -2553,16 +2577,16 @@ class testMainClass {
             // c# to string requirement
             exchange.walletAddress = (walletAddress as string).toString ();
         }
-        const methods = exchange.safeValue (exchangeData, 'methods', {});
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const options = exchange.safeValue (exchangeData, 'options', {});
         // exchange.options = exchange.deepExtend (exchange.options, options); // custom options to be used in the tests
         exchange.extendExchangeOptions (options);
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
-                const result = results[j];
+                const result = exchange.safeDict (results, j, {});
                 const description = exchange.safeValue (result, 'description');
                 const oldExchangeOptions = exchange.options; // snapshot options;
                 const testExchangeOptions = exchange.safeValue (result, 'options', {});
@@ -2614,11 +2638,11 @@ class testMainClass {
             return 1;
         }
         let sum = 0;
-        const methods = exchangeData['methods'];
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             const resultsLength = results.length;
             sum = exchange.sum (sum, resultsLength);
         }
@@ -2926,9 +2950,9 @@ class testMainClass {
         } catch (e) {
             createOrdersRequest = this.urlencodedToDict (exchange.last_request_body);
         }
-        const batchOrders = createOrdersRequest['batchOrders'];
+        const batchOrders = exchange.safeList (createOrdersRequest, 'batchOrders', []);
         for (let i = 0; i < batchOrders.length; i++) {
-            const current = batchOrders[i];
+            const current = exchange.safeDict (batchOrders, i, {});
             const currentClientOrderId = current['newClientOrderId'];
             assert (currentClientOrderId.startsWith (swapId) === true, 'binance createOrders - clientOrderId: ' + currentClientOrderId + ' does not start with swapId' + swapId);
         }
@@ -3255,10 +3279,11 @@ class testMainClass {
         } catch (e) {
             spotOrderRequest = jsonParse (exchange.last_request_body);
         }
-        const clientOrderId = spotOrderRequest[0]['clOrdId']; // returns order inside array
+        const spotOrder = exchange.safeDict (spotOrderRequest, 0, {});
+        const clientOrderId = spotOrder['clOrdId']; // returns order inside array
         const idString = id.toString ();
         assert (clientOrderId.startsWith (idString) === true, 'okx - spot clientOrderId: ' + clientOrderId + ' does not start with id: ' + idString);
-        const spotTag = spotOrderRequest[0]['tag'];
+        const spotTag = spotOrder['tag'];
         assert (spotTag === id, 'okx - id: ' + id + ' different from spot tag: ' + spotTag);
         let swapOrderRequest: Dict = {};
         try {
@@ -3266,9 +3291,10 @@ class testMainClass {
         } catch (e) {
             swapOrderRequest = jsonParse (exchange.last_request_body);
         }
-        const clientOrderIdSwap = swapOrderRequest[0]['clOrdId'];
+        const swapOrder = exchange.safeDict (swapOrderRequest, 0, {});
+        const clientOrderIdSwap = swapOrder['clOrdId'];
         assert (clientOrderIdSwap.startsWith (idString) === true, 'okx - swap clientOrderId: ' + clientOrderIdSwap + ' does not start with id: ' + idString);
-        const swapTag = swapOrderRequest[0]['tag'];
+        const swapTag = swapOrder['tag'];
         assert (swapTag === id, 'okx - id: ' + id + ' different from swap tag: ' + swapTag);
         if (!isSync ()) {
             await close (exchange);
@@ -3286,7 +3312,8 @@ class testMainClass {
         } catch (e) {
             request = jsonParse (exchange.last_request_body);
         }
-        const brokerId = request['params']['broker_id'];
+        const requestParams = exchange.safeDict (request, 'params', {});
+        const brokerId = requestParams['broker_id'];
         assert (brokerId === id, 'cryptocom - id: ' + id + ' different from  broker_id: ' + brokerId);
         if (!isSync ()) {
             await close (exchange);
@@ -3405,12 +3432,15 @@ class testMainClass {
         const exchange = this.initOfflineExchange ('kucoin');
         exchange.options['uta'] = false; // prevents fetching account mode inside createOrder
         let reqHeaders: Dict = {};
-        const spotId =  exchange.options['partner']['spot']['id'];
-        const spotKey =  exchange.options['partner']['spot']['key'];
+        const partner = exchange.safeDict (exchange.options, 'partner', {});
+        const partnerSpot = exchange.safeDict (partner, 'spot', {});
+        const partnerFuture = exchange.safeDict (partner, 'future', {});
+        const spotId = partnerSpot['id'];
+        const spotKey = partnerSpot['key'];
         assert (spotId === 'ccxt', 'kucoin - id: ' + spotId + ' not in options');
         assert (spotKey === '9e58cc35-5b5e-4133-92ec-166e3f077cb8', 'kucoin - key: ' + spotKey + ' not in options.');
-        const futureId = exchange.options['partner']['future']['id'];
-        const futureKey = exchange.options['partner']['future']['key'];
+        const futureId = partnerFuture['id'];
+        const futureKey = partnerFuture['key'];
         assert (futureId === 'ccxtfutures', 'kucoin - id: ' + futureId + ' not in options.');
         assert (futureKey === '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoin - key: ' + futureKey + ' not in options.');
         try {
@@ -3450,8 +3480,10 @@ class testMainClass {
         const exchange = this.initOfflineExchange ('kucoinfutures');
         let reqHeaders: Dict = {};
         const id = 'ccxtfutures';
-        const futureId = exchange.options['partner']['future']['id'];
-        const futureKey = exchange.options['partner']['future']['key'];
+        const partner = exchange.safeDict (exchange.options, 'partner', {});
+        const partnerFuture = exchange.safeDict (partner, 'future', {});
+        const futureId = partnerFuture['id'];
+        const futureKey = partnerFuture['key'];
         assert (futureId === id, 'kucoinfutures - id: ' + futureId + ' not in options.');
         assert (futureKey === '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoinfutures - key: ' + futureKey + ' not in options.');
         try {
@@ -3637,7 +3669,9 @@ class testMainClass {
         } catch (e) {
             request = jsonParse (exchange.last_request_body);
         }
-        const brokerId = (request['action']['builder']['b']).toString ();
+        const action = exchange.safeDict (request, 'action', {});
+        const builder = exchange.safeDict (action, 'builder', {});
+        const brokerId = (builder['b']).toString ();
         assert (brokerId === id, 'hyperliquid - brokerId: ' + brokerId + ' does not start with id: ' + id);
         if (!isSync ()) {
             await close (exchange);
@@ -3665,7 +3699,8 @@ class testMainClass {
             const url = exchange.last_request_url as string;
             const urlParts = url.split ('?');
             assert (urlParts.length > 1, 'last_request_url has no query string: ' + url);
-            const query = this.urlencodedToDict (urlParts[1]);
+            const queryStr = exchange.safeString (urlParts, 1);
+            const query = this.urlencodedToDict (queryStr);
             clientOrderId = query['label'];
         }
         // the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id

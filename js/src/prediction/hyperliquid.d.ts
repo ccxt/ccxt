@@ -1,5 +1,5 @@
 import Exchange from '../abstract/prediction/hyperliquid.js';
-import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Market, PredictionOrderBook, OHLCV, Balances, fetchEventsParams, Strings, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, NullableDict } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Market, PredictionOrderBook, OHLCV, Balances, fetchEventsParams, Strings, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, NullableDict, List, Bool } from '../base/types.js';
 /**
  * @class hyperliquid
  * @augments Exchange
@@ -71,12 +71,12 @@ export default class hyperliquid extends Exchange {
      * @name hyperliquid#buildOutcomeParentSymbol
      * @description builds a market id (parent outcome without YES/NO) from a parsed description, e.g. BTC_ABOVE_78213_20260503 for priceBinary outcomes or OUTCOME_9345 for non-priceBinary outcomes using the name field
      * @param {object} desc parsed outcome description
-     * @param {int} outcomeId integer outcome id
+     * @param {string} outcomeId outcome id
      * @param {string} [name] outcome name
      * @param {object} [question] linked question object from outcomeMeta
      * @returns {string} the parent market outcome
      */
-    buildOutcomeParentSymbol(desc: Dict, outcomeId: number, name?: string, question?: Dict): string;
+    buildOutcomeParentSymbol(desc: Dict, outcomeId: string, name?: string, question?: Dict): string;
     /**
      * @method
      * @name hyperliquid#fetchMarkets
@@ -93,11 +93,12 @@ export default class hyperliquid extends Exchange {
      * @name hyperliquid#parseOutcomeMarket
      * @description parses a single binary outcome market into a CCXT market structure with outcomes[]
      * @param {object} outcomeInfo raw entry from outcomeMeta outcomes array
+     * @param {string} outcomeKey outcome id as a string
      * @param {int} outcomeId integer outcome id
      * @param {object} [question] linked question object from outcomeMeta questions array
      * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
      */
-    parseOutcomeMarket(outcomeInfo: Dict, outcomeId: number, question?: Dict): Market;
+    parseOutcomeMarket(outcomeInfo: Dict, outcomeKey: string, outcomeId: number, question?: Dict): Market;
     /**
      * @ignore
      * @method
@@ -172,7 +173,7 @@ export default class hyperliquid extends Exchange {
      * @param {object} [market] the market the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name hyperliquid#fetchBalance
@@ -359,13 +360,13 @@ export default class hyperliquid extends Exchange {
      * @returns {object} an event structure
      */
     parseEvent(raw: Dict): PredictionEvent;
-    amountToPrecision(outcome: Str, amount: any): string;
-    priceToPrecision(outcome: Str, price: any): string;
-    hashMessage(message: any): string;
+    amountToPrecision(outcome: Str, amount: Num | Str): string;
+    priceToPrecision(outcome: Str, price: Num | Str): string;
+    hashMessage(message: string | Uint8Array): string;
     signHash(hash: string, privateKey: string): Dict;
-    signMessage(message: any, privateKey: string): Dict;
-    constructPhantomAgent(hash: any, isTestnet?: boolean): Dict;
-    actionHash(action: Dict, vaultAddress: Str, nonce: number): any;
+    signMessage(message: string | Uint8Array, privateKey: string): Dict;
+    constructPhantomAgent(hash: Uint8Array, isTestnet?: boolean): Dict;
+    actionHash(action: Dict, vaultAddress: Str, nonce: number): Uint8Array;
     signL1Action(action: Dict, nonce: number, vaultAddress?: Str): Dict;
     signUserSignedAction(messageTypes: Dict, message: Dict): Dict;
     buildApproveBuilderFeeSig(message: Dict): Dict;
@@ -378,16 +379,27 @@ export default class hyperliquid extends Exchange {
      * @param {string} maxFeeRate the maximum builder fee rate to approve, e.g. '0%'
      * @returns {object} the raw exchange response
      */
-    approveBuilderFee(builder: string, maxFeeRate: string): Promise<any>;
-    initializeClient(): Promise<any>;
+    approveBuilderFee(builder: string, maxFeeRate: string): Promise<Dict>;
+    initializeClient(): Promise<void>;
     handlePublicAddress(methodName: string, params: Dict): [Str, Dict];
     formatVaultAddress(address?: Str): Str;
-    sign(path: string, api?: string[], method?: string, params?: Dict): {
-        url: string;
-        method: string;
-        body: Str;
-        headers: NullableDict;
-    };
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: Dict): any;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): Num;
+    /**
+     * @ignore
+     * @method
+     * @description narrows an info endpoint response for a request type that answers with a JSON array
+     * @param {object|object[]|string} response the info endpoint response
+     * @returns {object[]} the response array, or an empty array for any other response
+     */
+    infoList(response: Dict | List | string): Dict[];
+    /**
+     * @ignore
+     * @method
+     * @description narrows an info endpoint response for a request type that answers with a JSON object
+     * @param {object|object[]|string} response the info endpoint response
+     * @returns {object} the response object, or an empty object for any other response
+     */
+    infoDict(response: Dict | List | string): Dict;
 }

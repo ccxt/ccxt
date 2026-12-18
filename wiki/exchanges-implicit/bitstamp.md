@@ -55,7 +55,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official bitstamp API documentation:** [bitstamp.net](https://www.bitstamp.net/api)
 
-> 274 implicit endpoints across 2 access groups.
+> 303 implicit endpoints across 2 access groups.
 
 ## public
 
@@ -78,6 +78,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `publicGetFundingRateHistoryPair` | GET | `funding_rate_history/{pair}/` | 1 |
 | `publicGetDerivativesMarketHours` | GET | `derivatives/market_hours/` | 1 |
 | `publicGetDerivativesMarketHoursMarketSymbol` | GET | `derivatives/market_hours/{market_symbol}/` | 1 |
+| `publicGetMarginTiers` | GET | `margin_tiers/` | 1 |
 
 ## private
 
@@ -90,11 +91,25 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privateGetTravelRuleUtxoXpubRegistrations` | GET | `travel_rule/utxo/xpub_registrations/` | 1 |
 | `privateGetTravelRuleUtxoXpubRegistrationsRegistrationId` | GET | `travel_rule/utxo/xpub_registrations/{registration_id}/` | 1 |
 | `privateGetTravelRuleAddressVerification` | GET | `travel_rule/address_verification/` | 1 |
+| `privateGetTravelRuleContactsContactUuid` | GET | `travel_rule/contacts/{contact_uuid}/` | 1 |
+| `privateGetTravelRuleSatoshiTest` | GET | `travel_rule/satoshi_test/` | 1 |
+| `privateGetTravelRuleSatoshiTestSatoshiTestUid` | GET | `travel_rule/satoshi_test/{satoshi_test_uid}/` | 1 |
 | `privateGetCryptoTransactionsDeposits` | GET | `crypto-transactions/deposits/` | 1 |
 | `privateGetEarnSubscriptions` | GET | `earn/subscriptions/` | 1 |
 | `privateGetEarnTransactions` | GET | `earn/transactions/` | 1 |
 | `privateGetTradeHistory` | GET | `trade_history/` | 1 |
-| `privateGetTradeHistoryPair` | GET | `trade_history/{pair}` | 1 |
+| `privateGetTradeHistoryPair` | GET | `trade_history/{pair}/` | 1 |
+| `privateGetMyMarkets` | GET | `my_markets/` | 1 |
+| `privateGetOpenPositions` | GET | `open_positions/` | 1 |
+| `privateGetOpenPositionsMarketSymbol` | GET | `open_positions/{market_symbol}/` | 1 |
+| `privateGetPositionStatusPositionId` | GET | `position_status/{position_id}/` | 1 |
+| `privateGetPositionHistory` | GET | `position_history/` | 1 |
+| `privateGetPositionHistoryMarketSymbol` | GET | `position_history/{market_symbol}/` | 1 |
+| `privateGetPositionSettlementTransactions` | GET | `position_settlement_transactions/` | 1 |
+| `privateGetPositionSettlementTransactionsTransactionId` | GET | `position_settlement_transactions/{transaction_id}/` | 1 |
+| `privateGetMarginInfo` | GET | `margin_info/` | 1 |
+| `privateGetLeverageSettings` | GET | `leverage_settings/` | 1 |
+| `privateGetCollateralCurrencies` | GET | `collateral_currencies/` | 1 |
 | `privatePostAccountBalances` | POST | `account_balances/` | 1 |
 | `privatePostAccountBalancesCurrency` | POST | `account_balances/{currency}/` | 1 |
 | `privatePostBalance` | POST | `balance/` | 1 |
@@ -104,8 +119,10 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privatePostUserTransactions` | POST | `user_transactions/` | 1 |
 | `privatePostUserTransactionsPair` | POST | `user_transactions/{pair}/` | 1 |
 | `privatePostCryptoTransactions` | POST | `crypto-transactions/` | 1 |
+| `privatePostCryptoTransactionsDepositsDepositId` | POST | `crypto-transactions/deposits/{deposit_id}/` | 1 |
 | `privatePostCryptoTransactionsDepositsDepositIdReject` | POST | `crypto-transactions/deposits/{deposit_id}/reject/` | 1 |
 | `privatePostOpenOrder` | POST | `open_order` | 1 |
+| `privatePostOpenOrders` | POST | `open_orders/` | 1 |
 | `privatePostOpenOrdersAll` | POST | `open_orders/all/` | 1 |
 | `privatePostOpenOrdersPair` | POST | `open_orders/{pair}/` | 1 |
 | `privatePostReplaceOrder` | POST | `replace_order/` | 1 |
@@ -123,7 +140,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privatePostTransferFromMain` | POST | `transfer-from-main/` | 1 |
 | `privatePostMyTradingPairs` | POST | `my_trading_pairs/` | 1 |
 | `privatePostFeesTrading` | POST | `fees/trading/` | 1 |
-| `privatePostFeesTradingMarketSymbol` | POST | `fees/trading/{market_symbol}` | 1 |
+| `privatePostFeesTradingMarketSymbol` | POST | `fees/trading/{market_symbol}/` | 1 |
 | `privatePostFeesWithdrawal` | POST | `fees/withdrawal/` | 1 |
 | `privatePostFeesWithdrawalCurrency` | POST | `fees/withdrawal/{currency}/` | 1 |
 | `privatePostWithdrawalRequests` | POST | `withdrawal-requests/` | 1 |
@@ -132,12 +149,22 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privatePostWithdrawalCancel` | POST | `withdrawal/cancel/` | 1 |
 | `privatePostLiquidationAddressNew` | POST | `liquidation_address/new/` | 1 |
 | `privatePostLiquidationAddressInfo` | POST | `liquidation_address/info/` | 1 |
+| `privatePostInstantConvertAddressNew` | POST | `instant_convert_address/new/` | 1 |
+| `privatePostInstantConvertAddressInfo` | POST | `instant_convert_address/info/` | 1 |
+| `privatePostClosePosition` | POST | `close_position/` | 1 |
+| `privatePostClosePositions` | POST | `close_positions/` | 1 |
+| `privatePostAdjustPositionCollateral` | POST | `adjust_position_collateral/` | 1 |
+| `privatePostCollateralChangeImpact` | POST | `collateral_change_impact/` | 1 |
+| `privatePostEstimatedOrderImpact` | POST | `estimated_order_impact/` | 1 |
+| `privatePostLeverageSettings` | POST | `leverage_settings/` | 1 |
 | `privatePostBtcUnconfirmed` | POST | `btc_unconfirmed/` | 1 |
 | `privatePostWebsocketsToken` | POST | `websockets_token/` | 1 |
 | `privatePostRevokeAllApiKeys` | POST | `revoke_all_api_keys/` | 1 |
 | `privatePostGetMaxOrderAmount` | POST | `get_max_order_amount/` | 1 |
 | `privatePostOrderData` | POST | `order_data/` | 1 |
 | `privatePostAccountOrderData` | POST | `account_order_data/` | 1 |
+| `privatePostCurrencyWithdrawal` | POST | `{currency}_withdrawal/` | 1 |
+| `privatePostCurrencyAddress` | POST | `{currency}_address/` | 1 |
 | `privatePostBtcWithdrawal` | POST | `btc_withdrawal/` | 1 |
 | `privatePostBtcAddress` | POST | `btc_address/` | 1 |
 | `privatePostRippleWithdrawal` | POST | `ripple_withdrawal/` | 1 |
@@ -301,11 +328,13 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privatePostLdoWithdrawal` | POST | `ldo_withdrawal/` | 1 |
 | `privatePostLdoAddress` | POST | `ldo_address/` | 1 |
 | `privatePostTravelRuleContacts` | POST | `travel_rule/contacts/` | 1 |
+| `privatePostTravelRuleAddresses` | POST | `travel_rule/addresses/` | 1 |
+| `privatePostTravelRuleSatoshiTest` | POST | `travel_rule/satoshi_test/` | 1 |
 | `privatePostTravelRuleUtxoXpubRegistrations` | POST | `travel_rule/utxo/xpub_registrations/` | 1 |
 | `privatePostTravelRuleUtxoXpubRegistrationsRegistrationIdRevoke` | POST | `travel_rule/utxo/xpub_registrations/{registration_id}/revoke/` | 1 |
 | `privatePostEarnSubscribe` | POST | `earn/subscribe/` | 1 |
 | `privatePostEarnSubscriptionsSetting` | POST | `earn/subscriptions/setting/` | 1 |
-| `privatePostEarnUnsubscribe` | POST | `earn/unsubscribe` | 1 |
+| `privatePostEarnUnsubscribe` | POST | `earn/unsubscribe/` | 1 |
 | `privatePostWecanWithdrawal` | POST | `wecan_withdrawal/` | 1 |
 | `privatePostWecanAddress` | POST | `wecan_address/` | 1 |
 | `privatePostTracWithdrawal` | POST | `trac_withdrawal/` | 1 |

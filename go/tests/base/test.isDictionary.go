@@ -8,23 +8,21 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestIsDictionary() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	// populated dict
-	Assert(exchange.IsDictionary(map[string]any{
-		"a": 1,
-	}))
-	// populated list is not a dict
-	Assert(!ccxt.EvalTruthy(exchange.IsDictionary([]any{1, 2, 3})))
-	// null is not a dict, in js typeof null is object so the explicit
-	// null check matters, see https://github.com/ccxt/ccxt/pull/29704
-	Assert(!ccxt.EvalTruthy(exchange.IsDictionary(nil)))
-	// undefined is not a dict
-	Assert(!ccxt.EvalTruthy(exchange.IsDictionary(nil)))
-	// scalars are not dicts
-	Assert(!ccxt.EvalTruthy(exchange.IsDictionary("str")))
-	Assert(!ccxt.EvalTruthy(exchange.IsDictionary(5)))
-	Assert(!ccxt.EvalTruthy(exchange.IsDictionary(true)))
-	Assert(exchange.IsDictionary(map[string]any{}))
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	dict2, matches1 := any(map[string]any{"a": 1}).(map[string]any)
+	Assert(matches1 && (dict2 != nil))
+	dict4, matches3 := any([]any{1, 2, 3}).(map[string]any)
+	Assert(!(matches3 && (dict4 != nil)))
+	dict6, matches5 := any(nil).(map[string]any)
+	Assert(!(matches5 && (dict6 != nil)))
+	dict8, matches7 := any(nil).(map[string]any)
+	Assert(!(matches7 && (dict8 != nil)))
+	dict10, matches9 := any("str").(map[string]any)
+	Assert(!(matches9 && (dict10 != nil)))
+	dict12, matches11 := any(5).(map[string]any)
+	Assert(!(matches11 && (dict12 != nil)))
+	dict14, matches13 := any(true).(map[string]any)
+	Assert(!(matches13 && (dict14 != nil)))
+	dict16, matches15 := any(map[string]any{}).(map[string]any)
+	Assert(matches15 && (dict16 != nil))
 }

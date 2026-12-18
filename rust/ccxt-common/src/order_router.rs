@@ -20,7 +20,6 @@
 //     names the other ports throw, so `is("NetworkError")` answers the same
 //     question `isOutcomeUnknownError` asks there.
 
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::future::Future;
 use std::sync::Arc;
@@ -210,7 +209,7 @@ struct RouterShared {
 /// In TypeScript, Python, PHP, C# and Go the hook travels inside `options`,
 /// because in those languages a dictionary value can be a function. Rust's
 /// `options` is a `Value`, and `Value` is a closed, JSON-shaped enum that
-/// derives `Debug`, `Clone` and `PartialEq` and answers `to_json` — none of
+/// derives `Debug`, `Clone` and `PartialEq` and converts via `From<&Value> for serde_json::Value` — none of
 /// which a closure can. Adding a `Value::Fn` variant would mean answering
 /// "what does it mean for two closures to be equal, and how does one
 /// serialise" for every existing Value site in the crate, which is a redesign
@@ -265,7 +264,7 @@ pub struct OrderRouter<V: RouterVenue = std::convert::Infallible> {
 // ---------------------------------------------------------------------------
 
 /// Plain container read: the field if the container is a dict and the field is
-/// present and not null, `None` otherwise. Deliberately NOT `get_value_k`, which
+/// present and not null, `None` otherwise. Deliberately NOT `key_read`, which
 /// also routes shared-order-book meta keys and live-client lookups — this class
 /// reads inert JSON structures, and picking up those side effects would make the
 /// accessors mean something the other five ports' accessors do not.
@@ -451,7 +450,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     /// Reads a boolean field, with a default for missing and null values.
     /// Whether the key holds the boolean `true` and nothing else. A config that
     /// stringifies its booleans must not silently stop trading, so `"true"` is NOT true here.
-    pub fn is_exactly_true(&self, container: &Value, key: &str) -> bool {
+    fn is_exactly_true(&self, container: &Value, key: &str) -> bool {
         matches!(field(container, key), Some(Value::Bool(true)))
     }
 
@@ -763,7 +762,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     /// internal consistency against whatever market that named — so a
     /// compromised, or simply buggy, router response could steer real orders
     /// into any real market and every check would pass it, under the 25 USD cap.
-    pub fn assert_route_chain_is_coherent(&self, route: &Value, hops: &[Value]) -> RouterResult<()> {
+    fn assert_route_chain_is_coherent(&self, route: &Value, hops: &[Value]) -> RouterResult<()> {
         if hops.is_empty() {
             return Ok(());
         }
@@ -778,8 +777,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 )));
             }
             // A buy spends the quote to acquire the base; a sell is the reverse.
-            let spends = if side == "buy" { quote.clone() } else { base_code.clone() };
-            let produces = if side == "buy" { base_code } else { quote };
+            let (spends, produces) = if side == "buy" { (quote, base_code) } else { (base_code, quote) };
             if index > 0 && spends != carried {
                 // Hop N+1 must spend exactly what hop N produced, or the plan
                 // strands the proceeds of one order and funds the next from a
@@ -843,10 +841,10 @@ impl<V: RouterVenue> OrderRouter<V> {
                 step.insert("hopIndex".into(), Value::Float(hop_index as f64));
                 step.insert("legIndex".into(), Value::Float(leg_index as f64));
                 step.insert("exchangeId".into(), Value::Str(self.string_at(leg, "exchangeId", "").into()));
-                step.insert("symbol".into(), Value::Str(symbol.clone().into()));
+                step.insert("symbol".into(), Value::from(symbol.as_str()));
                 step.insert("side".into(), Value::Str(side.clone().into()));
                 step.insert("base".into(), Value::Str(base_code.clone().into()));
-                step.insert("quote".into(), Value::Str(quote.clone().into()));
+                step.insert("quote".into(), Value::from(quote.as_str()));
                 step.insert("amount".into(), Value::Float(amount));
                 step.insert("expectedPrice".into(), Value::Float(expected_price));
                 step.insert("effectivePrice".into(), Value::Float(effective_price));
@@ -899,7 +897,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         plan.insert("stepCount".into(), Value::Float(steps.len() as f64));
         plan.insert("slippageBps".into(), Value::Float(slippage_bps));
         plan.insert("reconcileToleranceRatio".into(), Value::Float(tolerance));
-        plan.insert("steps".into(), Value::List(steps));
+        plan.insert("steps".into(), Value::from(steps));
         Ok(Value::Map(plan))
     }
 }
@@ -1332,7 +1330,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             verdict.insert("scale".into(), Value::Float(0.0));
             verdict.insert("verdict".into(), Value::Str("halt".into()));
             verdict.insert("reason".into(), Value::Str("zero_expected_output".into()));
-            verdict.insert("resizedSteps".into(), Value::List(resized));
+            verdict.insert("resizedSteps".into(), Value::from(resized));
             return Ok(Value::Map(verdict));
         }
         let mut shortfall = expected_out - realised_out;
@@ -1432,7 +1430,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         verdict.insert("scale".into(), Value::Float(scale));
         verdict.insert("verdict".into(), Value::Str(verdict_text.into()));
         verdict.insert("reason".into(), Value::Str(reason.into()));
-        verdict.insert("resizedSteps".into(), Value::List(resized));
+        verdict.insert("resizedSteps".into(), Value::from(resized));
         Ok(Value::Map(verdict))
     }
 
@@ -1668,8 +1666,8 @@ impl<V: RouterVenue> OrderRouter<V> {
         plan.insert("residualCount".into(), Value::Float(residual_count as f64));
         plan.insert("requiresConfirmation".into(), Value::Bool(true));
         plan.insert("automatic".into(), Value::Bool(false));
-        plan.insert("steps".into(), Value::List(steps));
-        plan.insert("unresolved".into(), Value::List(unresolved));
+        plan.insert("steps".into(), Value::from(steps));
+        plan.insert("unresolved".into(), Value::from(unresolved));
         Value::Map(plan)
     }
 
@@ -1789,7 +1787,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             let mut scoped = params.as_map().cloned().unwrap_or_default();
             let stored_ids: Vec<String> = self.venues.keys().cloned().collect();
             scoped.insert("exchanges".to_string(), Value::from(stored_ids.join(",")));
-            scoped_params = Value::map(scoped);
+            scoped_params = Value::Map(scoped);
             &scoped_params
         } else {
             params
@@ -1935,7 +1933,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 Message::Text(text) => {
                     let parsed: serde_json::Value = serde_json::from_str(&text)
                         .map_err(|_| exchange_error("OrderRouter stream sent a non-JSON frame"))?;
-                    let mut frame = Value::from_json(&parsed);
+                    let mut frame = Value::from(parsed);
                     // Held whether or not it looks like a route: a REFUSAL arrives as one
                     // ordinary frame and only the close code that follows says it was one.
                     last_frame = frame.clone();
@@ -2220,7 +2218,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             client
                 .post(url)
                 .header("Content-Type", "application/json")
-                .body(request_body.to_json().to_string())
+                .body(serde_json::Value::from(request_body).to_string())
         } else {
             client.get(url)
         };
@@ -2281,7 +2279,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         })?;
         let parsed: serde_json::Value = serde_json::from_str(&text)
             .map_err(|_| exchange_error("OrderRouter returned a non-JSON body"))?;
-        let body = Value::from_json(&parsed);
+        let body = Value::from(parsed);
         if (200..300).contains(&status) {
             return Ok(body);
         }
@@ -2426,7 +2424,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     /// generated identity would be either random, which defeats the guard that
     /// depends on it, or a fingerprint of the plan's contents, which makes two
     /// plans that happen to agree indistinguishable.
-    pub fn plan_identity(&self, plan: &Value, options: &Value) -> String {
+    fn plan_identity(&self, plan: &Value, options: &Value) -> String {
         let idempotency_key = self.string_at(options, "idempotencyKey", "");
         if !idempotency_key.is_empty() {
             return idempotency_key;
@@ -2514,13 +2512,13 @@ impl<V: RouterVenue> OrderRouter<V> {
             result.insert("filledAmount".into(), Value::Float(0.0));
             result.insert("averagePrice".into(), Value::Float(0.0));
             result.insert("cost".into(), Value::Float(0.0));
-            result.insert("inAsset".into(), Value::Str(Cow::Borrowed("")));
+            result.insert("inAsset".into(), Value::Str("".into()));
             result.insert("inAmount".into(), Value::Float(0.0));
-            result.insert("outAsset".into(), Value::Str(Cow::Borrowed("")));
+            result.insert("outAsset".into(), Value::Str("".into()));
             result.insert("outAmount".into(), Value::Float(0.0));
-            result.insert("orderId".into(), Value::Str(Cow::Borrowed("")));
-            result.insert("clientOrderId".into(), Value::Str(Cow::Borrowed("")));
-            result.insert("errorCode".into(), Value::Str(Cow::Borrowed("")));
+            result.insert("orderId".into(), Value::Str("".into()));
+            result.insert("clientOrderId".into(), Value::Str("".into()));
+            result.insert("errorCode".into(), Value::Str("".into()));
             // which retry produced this result; 0 unless retryFailedSteps re-placed it
             result.insert("attempt".into(), Value::Float(0.0));
             // False until an order is actually dispatched — a failure before
@@ -2531,7 +2529,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         let mut report = HashMap::new();
         // A placeholder: execute resolves the real identity from the plan AND the
         // options and overwrites it before anything reads this field.
-        report.insert("planId".into(), Value::Str(Cow::Borrowed("")));
+        report.insert("planId".into(), Value::Str("".into()));
         report.insert("strategy".into(), Value::Str(strategy.to_string().into()));
         report.insert("dryRun".into(), Value::Bool(dry_run));
         report.insert("live".into(), Value::Bool(!dry_run));
@@ -2546,14 +2544,14 @@ impl<V: RouterVenue> OrderRouter<V> {
         report.insert("wouldPlaceOrders".into(), Value::Float(0.0));
         report.insert("ordersPlaced".into(), Value::Float(0.0));
         report.insert("halted".into(), Value::Bool(false));
-        report.insert("haltReason".into(), Value::Str(Cow::Borrowed("")));
+        report.insert("haltReason".into(), Value::Str("".into()));
         report.insert("haltStepIndex".into(), Value::Float(-1.0));
         report.insert("filledIn".into(), Value::Float(0.0));
         report.insert("filledOut".into(), Value::Float(0.0));
-        report.insert("steps".into(), Value::List(results));
-        report.insert("openOrders".into(), Value::List(Vec::new()));
-        report.insert("errors".into(), Value::List(Vec::new()));
-        report.insert("reconciliations".into(), Value::List(Vec::new()));
+        report.insert("steps".into(), Value::from(results));
+        report.insert("openOrders".into(), Value::from(Vec::<Value>::new()));
+        report.insert("errors".into(), Value::from(Vec::<Value>::new()));
+        report.insert("reconciliations".into(), Value::from(Vec::<Value>::new()));
         Value::Map(report)
     }
 
@@ -2564,7 +2562,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             _ => Vec::new(),
         };
         items.push(entry);
-        Self::put(container, key, Value::List(items));
+        Self::put(container, key, Value::from(items));
     }
 
     /// Records an error against the report.
@@ -2636,7 +2634,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 Self::put(result, "status", Value::Str("skipped".into()));
             }
         }
-        Self::put(report, "steps", Value::List(results));
+        Self::put(report, "steps", Value::from(results));
     }
 
     /// Totals the report's fills once the loops are done.
@@ -2805,20 +2803,20 @@ impl<V: RouterVenue> OrderRouter<V> {
         result.insert("hopIndex".into(), Value::Float(self.number_at(step, "hopIndex", 0.0)));
         result.insert("legIndex".into(), Value::Float(self.number_at(step, "legIndex", 0.0)));
         result.insert("exchangeId".into(), Value::Str(exchange_id.clone().into()));
-        result.insert("symbol".into(), Value::Str(symbol.clone().into()));
+        result.insert("symbol".into(), Value::from(symbol.as_str()));
         result.insert("side".into(), Value::Str(side.clone().into()));
         result.insert("status".into(), Value::Str("failed".into()));
         result.insert("requestedAmount".into(), Value::Float(self.number_at(step, "amount", 0.0)));
         result.insert("filledAmount".into(), Value::Float(0.0));
         result.insert("averagePrice".into(), Value::Float(0.0));
         result.insert("cost".into(), Value::Float(0.0));
-        result.insert("inAsset".into(), Value::Str(Cow::Borrowed("")));
+        result.insert("inAsset".into(), Value::Str("".into()));
         result.insert("inAmount".into(), Value::Float(0.0));
-        result.insert("outAsset".into(), Value::Str(Cow::Borrowed("")));
+        result.insert("outAsset".into(), Value::Str("".into()));
         result.insert("outAmount".into(), Value::Float(0.0));
-        result.insert("orderId".into(), Value::Str(Cow::Borrowed("")));
-        result.insert("clientOrderId".into(), Value::Str(Cow::Borrowed("")));
-        result.insert("errorCode".into(), Value::Str(Cow::Borrowed("")));
+        result.insert("orderId".into(), Value::Str("".into()));
+        result.insert("clientOrderId".into(), Value::Str("".into()));
+        result.insert("errorCode".into(), Value::Str("".into()));
         result.insert("placementAttempted".into(), Value::Bool(false));
         let mut result = Value::Map(result);
 
@@ -3310,7 +3308,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             let result = self.place_step_with_retry(&step, venues, options, usd_rates, strategy, report).await;
             let mut results = self.list_at(report, "steps");
             results[i] = result.clone();
-            Self::put(report, "steps", Value::List(results));
+            Self::put(report, "steps", Value::from(results));
             let status = self.string_at(&result, "status", "");
             if status == "failed" || status == "outcome_unknown" {
                 Self::put(report, "halted", Value::Bool(true));
@@ -3327,7 +3325,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 return;
             }
             let mut reconcile_plan = HashMap::new();
-            reconcile_plan.insert("steps".to_string(), Value::List(steps.clone()));
+            reconcile_plan.insert("steps".to_string(), Value::from(steps.clone()));
             reconcile_plan.insert(
                 "reconcileToleranceRatio".to_string(),
                 Value::Float(self.number_at(report, "reconcileToleranceRatio", DEFAULT_RECONCILE_TOLERANCE)),
@@ -3416,7 +3414,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                         .await;
                     let mut results = self.list_at(report, "steps");
                     results[i] = result;
-                    Self::put(report, "steps", Value::List(results));
+                    Self::put(report, "steps", Value::from(results));
                 }
             }
             for i in cursor..end {
@@ -3433,7 +3431,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                     return;
                 }
                 let mut reconcile_plan = HashMap::new();
-                reconcile_plan.insert("steps".to_string(), Value::List(steps.clone()));
+                reconcile_plan.insert("steps".to_string(), Value::from(steps.clone()));
                 reconcile_plan.insert(
                     "reconcileToleranceRatio".to_string(),
                     Value::Float(self.number_at(report, "reconcileToleranceRatio", DEFAULT_RECONCILE_TOLERANCE)),
@@ -3483,14 +3481,14 @@ impl<V: RouterVenue> OrderRouter<V> {
             if placed >= max_orders {
                 Self::put(&mut results[i], "status", Value::Str("skipped".into()));
                 Self::put(&mut results[i], "errorCode", Value::Str("max_orders_reached".into()));
-                Self::put(report, "steps", Value::List(results));
+                Self::put(report, "steps", Value::from(results));
                 continue;
             }
             let step = steps[i].clone();
             let result = self.place_step_with_retry(&step, venues, options, usd_rates, "best_effort", report).await;
             let mut results = self.list_at(report, "steps");
             results[i] = result.clone();
-            Self::put(report, "steps", Value::List(results));
+            Self::put(report, "steps", Value::from(results));
             placed += 1.0;
             // No reconciliation and no halt: that is the whole point of the strategy, and why
             // it is refused on anything but a single hop. The hook is still offered every step,
@@ -3806,7 +3804,7 @@ impl<V: RouterVenue> OrderRouter<V> {
     //  nothing to read.
 
     /// Refuses plan-shaping options alongside an already-built plan, where they cannot apply.
-    pub fn assert_no_plan_shaping_options(&self, options: &Value) -> RouterResult<()> {
+    fn assert_no_plan_shaping_options(&self, options: &Value) -> RouterResult<()> {
         for key in ["slippageBps", "reconcileToleranceRatio"] {
             if field(options, key).is_some() {
                 return Err(bad_request(&format!(
@@ -3858,7 +3856,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                     if amount > 0.0 {
                         //  no venue: a bare ASSET:amount means "wherever you hold it"
                         let mut entry = HashMap::new();
-                        entry.insert("exchangeId".to_string(), Value::Str(Cow::Borrowed("")));
+                        entry.insert("exchangeId".to_string(), Value::Str("".into()));
                         entry.insert("asset".to_string(), Value::Str(outer.clone().into()));
                         entry.insert("amount".to_string(), Value::Float(amount));
                         entries.push(Value::Map(entry));
@@ -3937,7 +3935,7 @@ impl<V: RouterVenue> OrderRouter<V> {
 
     /// Reads every supplied venue's wallet and renders it as the router's balances string,
     /// trimmed to the router's caps. Returns the string and the entries that did not fit.
-    pub async fn collect_balances(
+    async fn collect_balances(
         &self,
         venues: &std::collections::BTreeMap<String, V>,
     ) -> RouterResult<(String, Vec<Value>)> {
@@ -4040,7 +4038,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             ));
         }
         Self::put(&mut route, "balancesUsed", Value::Str(balances.into()));
-        Self::put(&mut route, "balancesDropped", Value::List(dropped));
+        Self::put(&mut route, "balancesDropped", Value::from(dropped));
         Ok(route)
     }
 }

@@ -7,18 +7,18 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testStrip()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            Assert(isEqual(exchange.strip(" asd"), "asd"));
-            Assert(isEqual(exchange.strip("    asd"), "asd"));
-            Assert(isEqual(exchange.strip("asd "), "asd"));
-            Assert(isEqual(exchange.strip("asd    "), "asd"));
-            Assert(isEqual(exchange.strip(" asd "), "asd"));
-            Assert(isEqual(exchange.strip("    asd    "), "asd"));
-            Assert(isEqual(exchange.strip("asd"), "asd"));
-            Assert(isEqual(exchange.strip(""), ""));
-        }
+    public void testStrip()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        Assert((exchange.strip(" asd") == "asd"));
+        Assert((exchange.strip("    asd") == "asd"));
+        Assert((exchange.strip("asd ") == "asd"));
+        Assert((exchange.strip("asd    ") == "asd"));
+        Assert((exchange.strip(" asd ") == "asd"));
+        Assert((exchange.strip("    asd    ") == "asd"));
+        Assert((exchange.strip("asd") == "asd"));
+        Assert((exchange.strip("") == ""));
+    }
 }

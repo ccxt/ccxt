@@ -7,8 +7,8 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
 from ccxt.base.precise import Precise
 
@@ -55,8 +55,8 @@ class modetrade(ccxt.async_support.modetrade):
                 'ordersLimit': 1000,
                 'requestId': {},
                 'watchPositions': {
-                    'fetchPositionsSnapshot': True,  # or false
-                    'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
+                    'fetchPositionsSnapshot': True,
+                    'awaitPositionsSnapshot': True,
                 },
             },
             'streaming': {
@@ -75,14 +75,13 @@ class modetrade(ccxt.async_support.modetrade):
     def request_id(self, url: str) -> int:
         options = self.safe_dict(self.options, 'requestId', {})
         previousValue = self.safe_integer(options, url, 0)
-        newValue = self.sum(previousValue, 1)
-        self.options['requestId'][url] = newValue
+        newValue = (previousValue + 1)
+        options[url] = newValue
+        self.options['requestId'] = options
         return newValue
 
-    async def watch_public(self, messageHash: str, message: dict):
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        wsUrl = self.safe_string(wsUrls, 'public')
+    async def watch_public(self, messageHash: str, message: dict) -> object:
+        wsUrl = self.urls['api']['ws']['public']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchPublic() has no public websocket url')
         # the default id
@@ -98,10 +97,9 @@ class modetrade(ccxt.async_support.modetrade):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://orderly.network/docs/build-on-omnichain/websocket-api/public/orderbook
 
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return.
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -158,7 +156,6 @@ class modetrade(ccxt.async_support.modetrade):
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://orderly.network/docs/build-on-omnichain/websocket-api/public/24-hour-ticker
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -238,7 +235,9 @@ class modetrade(ccxt.async_support.modetrade):
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
         timestamp = self.safe_integer(message, 'ts')
-        ticker = self.parse_ws_ticker(self.extend(data, {'timestamp': timestamp}), market)
+        ticker = self.parse_ws_ticker(self.extend(data, {
+            'timestamp': timestamp,
+        }), market)
         ticker['symbol'] = market['symbol']
         self.tickers[market['symbol']] = ticker
         client.resolve(ticker, topic)
@@ -246,7 +245,6 @@ class modetrade(ccxt.async_support.modetrade):
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://orderly.network/docs/build-on-omnichain/websocket-api/public/24-hour-tickers
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
@@ -294,14 +292,15 @@ class modetrade(ccxt.async_support.modetrade):
         for i in range(0, len(data)):
             marketId = self.safe_string(data[i], 'symbol')
             market = self.safe_market(marketId)
-            ticker = self.parse_ws_ticker(self.extend(data[i], {'timestamp': timestamp}), market)
+            ticker = self.parse_ws_ticker(self.extend(data[i], {
+                'timestamp': timestamp,
+            }), market)
             self.tickers[market['symbol']] = ticker
             result.append(ticker)
         client.resolve(result, topic)
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://orderly.network/docs/build-on-omnichain/websocket-api/public/bbos
 
         watches best bid & ask for symbols
@@ -343,8 +342,10 @@ class modetrade(ccxt.async_support.modetrade):
         timestamp = self.safe_integer(message, 'ts')
         result = []
         for i in range(0, len(data)):
-            ticker = self.parse_ws_bid_ask(self.extend(data[i], {'ts': timestamp}))
-            symbol = self.safe_string(ticker, 'symbol')
+            ticker = self.parse_ws_bid_ask(self.extend(data[i], {
+                'ts': timestamp,
+            }))
+            symbol = ticker['symbol']
             if symbol is not None:
                 self.tickers[symbol] = ticker
             result.append(ticker)
@@ -435,15 +436,15 @@ class modetrade(ccxt.async_support.modetrade):
             self.safe_number(data, 'close'),
             self.safe_number(data, 'volume'),
         ]
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
-        ohlcvCache = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
-        ohlcvCache.append(parsed)
-        client.resolve(ohlcvCache, topic)
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        current = self.safe_dict(self.ohlcvs, symbol, {})
+        stored = current[timeframe]
+        stored.append(parsed)
+        client.resolve(stored, topic)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -491,8 +492,10 @@ class modetrade(ccxt.async_support.modetrade):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
-        trade = self.parse_ws_trade(self.extend(data, {'timestamp': timestamp}), market)
+        symbol = self.safe_string(market, 'symbol', '')
+        trade = self.parse_ws_trade(self.extend(data, {
+            'timestamp': timestamp,
+        }), market)
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = ArrayCache(limit)
@@ -541,7 +544,7 @@ class modetrade(ccxt.async_support.modetrade):
         #
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string_2(trade, 'executedPrice', 'price')
         amount = self.safe_string_2(trade, 'executedQuantity', 'size')
         cost = Precise.string_mul(price, amount)
@@ -586,8 +589,7 @@ class modetrade(ccxt.async_support.modetrade):
         success = self.safe_bool(message, 'success', False)
         if success:
             # client.resolve (message, messageHash);
-            future = self.safe_value(client.futures, 'authenticated')
-            future.resolve(True)
+            client.reusableFuture(messageHash).resolve(True)
         else:
             error = AuthenticationError(self.json(message))
             client.reject(error, messageHash)
@@ -595,11 +597,9 @@ class modetrade(ccxt.async_support.modetrade):
             if messageHash in client.subscriptions:
                 del client.subscriptions['authenticated']
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> bool:
         self.check_required_credentials()
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        wsUrl = self.safe_string(wsUrls, 'private')
+        wsUrl = self.urls['api']['ws']['private']
         if wsUrl is None:
             raise ExchangeError(self.id + ' authenticate() has no private websocket url')
         url = wsUrl + '/' + self.accountId
@@ -607,7 +607,7 @@ class modetrade(ccxt.async_support.modetrade):
         messageHash = 'authenticated'
         event = 'auth'
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
+        authenticated = self.safe_bool(client.subscriptions, messageHash)
         if authenticated is None:
             ts = str(self.nonce())
             secret = self.secret
@@ -627,11 +627,9 @@ class modetrade(ccxt.async_support.modetrade):
             self.watch(url, messageHash, message, messageHash)
         return await future
 
-    async def watch_private(self, messageHash: str, message: dict, params: dict = {}):
+    async def watch_private(self, messageHash: str, message: dict, params: dict = {}) -> object:
         await self.authenticate(params)
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        wsUrl = self.safe_string(wsUrls, 'private')
+        wsUrl = self.urls['api']['ws']['private']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchPrivate() has no private websocket url')
         url = wsUrl + '/' + self.accountId
@@ -642,11 +640,9 @@ class modetrade(ccxt.async_support.modetrade):
         request = self.extend(subscribe, message)
         return await self.watch(url, messageHash, request, messageHash, subscribe)
 
-    async def watch_private_multiple(self, messageHashes: list[str], message: dict, params: dict = {}):
+    async def watch_private_multiple(self, messageHashes: list[str], message: dict, params: dict = {}) -> list[Position]:
         await self.authenticate(params)
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        wsUrl = self.safe_string(wsUrls, 'private')
+        wsUrl = self.urls['api']['ws']['private']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchPrivateMultiple() has no private websocket url')
         url = wsUrl + '/' + self.accountId
@@ -682,8 +678,8 @@ class modetrade(ccxt.async_support.modetrade):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash = topic + ':' + self.safe_string(market, 'symbol', '')
+            symbolResolved = market['symbol']
+            messageHash = topic + ':' + market['symbol']
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -720,8 +716,8 @@ class modetrade(ccxt.async_support.modetrade):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash = 'myTrades' + ':' + self.safe_string(market, 'symbol', '')
+            symbolResolved = market['symbol']
+            messageHash = 'myTrades' + ':' + market['symbol']
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -802,7 +798,7 @@ class modetrade(ccxt.async_support.modetrade):
         orderId = self.safe_string(order, 'orderId')
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(order, 'timestamp')
         fee = {
             'cost': self.safe_string(order, 'totalFee'),
@@ -880,32 +876,32 @@ class modetrade(ccxt.async_support.modetrade):
         #         }
         #     }
         #
-        topic = self.safe_string(message, 'topic')
-        data = self.safe_value(message, 'data')
-        dataIsArray = isinstance(data, list)
-        if dataIsArray:
+        topic = self.safe_string(message, 'topic', '')
+        dataRows = self.safe_list(message, 'data')
+        if dataRows is not None:
             # algoexecutionreport
             dataList = self.safe_list(message, 'data', [])
             dataListLength = len(dataList)
             for i in range(0, dataListLength):
                 order = dataList[i]
-                tradeIdStr = self.safe_string(data, 'tradeId')
+                tradeIdStr = self.safe_string(dataRows, 'tradeId')
                 tradeId = None if (tradeIdStr is None) else self.omit_zero(tradeIdStr)
                 if tradeId is not None:
                     self.handle_my_trade(client, order)
                 self.handle_order(client, order, topic)
         else:
             # executionreport
-            tradeIdStr = self.safe_string(data, 'tradeId')
+            dataDict = self.safe_dict(message, 'data', {})
+            tradeIdStr = self.safe_string(dataDict, 'tradeId')
             tradeId = None if (tradeIdStr is None) else self.omit_zero(tradeIdStr)
             if tradeId is not None:
-                self.handle_my_trade(client, data)
-            self.handle_order(client, data, topic)
+                self.handle_my_trade(client, dataDict)
+            self.handle_order(client, dataDict, topic)
 
-    def handle_order(self, client: Client, message: dict, topic: Str):
+    def handle_order(self, client: Client, message: dict, topic: str):
         parsed = self.parse_ws_order(message)
-        symbol = self.safe_string(parsed, 'symbol')
-        orderId = self.safe_string(parsed, 'id')
+        symbol = parsed['symbol']
+        orderId = parsed['id']
         if symbol is not None:
             if self.orders is None:
                 limit = self.safe_integer(self.options, 'ordersLimit', 1000)
@@ -914,7 +910,7 @@ class modetrade(ccxt.async_support.modetrade):
             orders = self.safe_dict(cachedOrders.hashmap, symbol, {})
             order = None if (orderId is None) else self.safe_dict(orders, orderId)
             if order is not None:
-                fee = self.safe_value(order, 'fee')
+                fee = self.safe_dict(order, 'fee')
                 if fee is not None:
                     parsed['fee'] = fee
                 fees = self.safe_list(order, 'fees')
@@ -959,7 +955,7 @@ class modetrade(ccxt.async_support.modetrade):
         messageHash = 'myTrades'
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         trade = self.parse_ws_trade(message, market)
         trades = self.myTrades
         if trades is None:
@@ -968,12 +964,12 @@ class modetrade(ccxt.async_support.modetrade):
             self.myTrades = trades
         trades.append(trade)
         client.resolve(trades, messageHash)
-        symbolSpecificMessageHash = messageHash + ':' + symbol
-        client.resolve(trades, symbolSpecificMessageHash)
+        if symbol is not None:
+            symbolSpecificMessageHash = messageHash + ':' + symbol
+            client.resolve(trades, symbolSpecificMessageHash)
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://orderly.network/docs/build-on-omnichain/websocket-api/private/position-push
 
         watch all open positions
@@ -993,9 +989,7 @@ class modetrade(ccxt.async_support.modetrade):
                 messageHashes.append('positions::' + symbol)
         else:
             messageHashes.append('positions')
-        apiUrls = self.safe_dict(self.urls, 'api', {})
-        wsUrls = self.safe_dict(apiUrls, 'ws', {})
-        wsUrl = self.safe_string(wsUrls, 'private')
+        wsUrl = self.urls['api']['ws']['private']
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchPositions() has no private websocket url')
         url = wsUrl + '/' + self.accountId
@@ -1035,9 +1029,8 @@ class modetrade(ccxt.async_support.modetrade):
             if Precise.string_gt(contracts, '0'):
                 cache.append(position)
         # don't remove the future from the .futures cache
-        future = self.safe_value(client.futures, messageHash)
-        if future is not None:
-            future.resolve(cache)
+        if messageHash in client.futures:
+            client.reusableFuture(messageHash).resolve(cache)
             client.resolve(cache, 'positions')
 
     def handle_positions(self, client: Client, message: dict):
@@ -1088,7 +1081,7 @@ class modetrade(ccxt.async_support.modetrade):
             cache.append(position)
             marketSymbol = self.safe_string(market, 'symbol', '')
             messageHash = 'positions::' + marketSymbol
-            client.resolve(position, messageHash)
+            client.resolve([position], messageHash)
         client.resolve(newPositions, 'positions')
 
     def parse_ws_position(self, position: dict, market: Market = None) -> Position:
@@ -1276,40 +1269,30 @@ class modetrade(ccxt.async_support.modetrade):
             'balance': self.handle_balance,
             'bbos': self.handle_bid_ask,
         }
-        event = self.safe_string(message, 'event')
-        method = None if (event is None) else self.safe_value(methods, event)
-        if method is not None:
-            method(client, message)
-            return
-        topic = self.safe_string(message, 'topic')
-        if topic is not None:
-            method = self.safe_value(methods, topic)
-            if method is not None:
-                method(client, message)
-                return
-            splitTopic = topic.split('@')
+        name = self.safe_string(message, 'event', '')
+        if not (name in methods):
+            name = self.safe_string(message, 'topic', '')
+        if not (name in methods):
+            splitTopic = name.split('@')
             splitLength = len(splitTopic)
-            if splitLength == 2:
-                name = self.safe_string(splitTopic, 1)
-                if name is None:
-                    return
-                method = self.safe_value(methods, name)
-                if method is not None:
-                    method(client, message)
-                    return
-                splitName = name.split('_')
-                splitNameLength = len(splitTopic)
-                if splitNameLength == 2:
-                    splitNameFirst = self.safe_string(splitName, 0)
-                    method = None if (splitNameFirst is None) else self.safe_value(methods, splitNameFirst)
-                    if method is not None:
-                        method(client, message)
+            if splitLength != 2:
+                return
+            name = self.safe_string(splitTopic, 1, '')
+            if not (name in methods):
+                name = self.safe_string(name.split('_'), 0, '')
+        if name in methods:
+            method = methods[name]
+            method(client, message)
 
     def ping(self, client: Client) -> dict:
-        return {'event': 'ping'}
+        return {
+            'event': 'ping',
+        }
 
     async def pong(self, client: Client, message: dict):
-        await client.send({'event': 'pong'})
+        await client.send({
+            'event': 'pong',
+        })
 
     def handle_ping(self, client: Client, message: dict):
         self.spawn(self.pong, client, message)

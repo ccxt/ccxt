@@ -7,11 +7,11 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\hashkey as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\NotSupported;
 use ccxt\BadRequest;
 use ccxt\BadSymbol;
-use ccxt\NotSupported;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -23,7 +23,7 @@ class hashkey extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'hashkey',
             'name' => 'HashKey Global',
-            'countries' => array( 'BM' ), // Bermuda
+            'countries' => array('BM'),
             'rateLimit' => 100,
             'version' => 'v1',
             'certified' => true,
@@ -145,8 +145,8 @@ class hashkey extends Exchange {
                 'fetchTickers' => true,
                 'fetchTime' => true,
                 'fetchTrades' => true,
-                'fetchTradingFee' => true, // emulated for spot markets
-                'fetchTradingFees' => true, // for spot markets only
+                'fetchTradingFee' => true,
+                'fetchTradingFees' => true,
                 'fetchTransactions' => false,
                 'fetchTransfers' => false,
                 'fetchUnderlyingAssets' => false,
@@ -197,86 +197,226 @@ class hashkey extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'api/v1/exchangeInfo' => array( 'cost' => 5 ),
-                        'quote/v1/depth' => array( 'cost' => 1 ),
-                        'quote/v1/trades' => array( 'cost' => 1 ),
-                        'quote/v1/klines' => array( 'cost' => 1 ),
-                        'quote/v1/ticker/24hr' => array( 'cost' => 1 ),
-                        'quote/v1/ticker/price' => array( 'cost' => 1 ),
-                        'quote/v1/ticker/bookTicker' => array( 'cost' => 1 ), // not unified
-                        'quote/v1/depth/merged' => array( 'cost' => 1 ),
-                        'quote/v1/markPrice' => array( 'cost' => 1 ),
-                        'quote/v1/index' => array( 'cost' => 1 ),
-                        'api/v1/futures/fundingRate' => array( 'cost' => 1 ),
-                        'api/v1/futures/historyFundingRate' => array( 'cost' => 1 ),
-                        'api/v1/ping' => array( 'cost' => 1 ),
-                        'api/v1/time' => array( 'cost' => 1 ),
+                        'api/v1/exchangeInfo' => array(
+                            'cost' => 5,
+                        ),
+                        'quote/v1/depth' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/ticker/24hr' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/ticker/bookTicker' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/depth/merged' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/markPrice' => array(
+                            'cost' => 1,
+                        ),
+                        'quote/v1/index' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/fundingRate' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/historyFundingRate' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/ping' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/time' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'api/v1/spot/order' => array( 'cost' => 1 ),
-                        'api/v1/spot/openOrders' => array( 'cost' => 1 ),
-                        'api/v1/spot/tradeOrders' => array( 'cost' => 5 ),
-                        'api/v1/futures/leverage' => array( 'cost' => 1 ),
-                        'api/v1/futures/order' => array( 'cost' => 1 ),
-                        'api/v1/futures/openOrders' => array( 'cost' => 1 ),
-                        'api/v1/futures/userTrades' => array( 'cost' => 1 ),
-                        'api/v1/futures/positions' => array( 'cost' => 1 ),
-                        'api/v1/futures/historyOrders' => array( 'cost' => 1 ),
-                        'api/v1/futures/balance' => array( 'cost' => 1 ),
-                        'api/v1/futures/liquidationAssignStatus' => array( 'cost' => 1 ),
-                        'api/v1/futures/riskLimit' => array( 'cost' => 1 ),
-                        'api/v1/futures/commissionRate' => array( 'cost' => 1 ),
-                        'api/v1/futures/getBestOrder' => array( 'cost' => 1 ),
-                        'api/v1/coinInfo' => array( 'cost' => 1 ),
-                        'api/v1/account/vipInfo' => array( 'cost' => 1 ),
-                        'api/v1/account' => array( 'cost' => 1 ),
-                        'api/v1/account/trades' => array( 'cost' => 5 ),
-                        'api/v1/account/type' => array( 'cost' => 5 ),
-                        'api/v1/account/chainType' => array( 'cost' => 1 ),
-                        'api/v1/account/checkApiKey' => array( 'cost' => 1 ),
-                        'api/v1/account/balanceFlow' => array( 'cost' => 5 ),
-                        'api/v1/spot/subAccount/openOrders' => array( 'cost' => 1 ),
-                        'api/v1/spot/subAccount/tradeOrders' => array( 'cost' => 1 ),
-                        'api/v1/subAccount/trades' => array( 'cost' => 1 ),
-                        'api/v1/futures/subAccount/openOrders' => array( 'cost' => 1 ),
-                        'api/v1/futures/subAccount/historyOrders' => array( 'cost' => 1 ),
-                        'api/v1/futures/subAccount/userTrades' => array( 'cost' => 1 ),
-                        'api/v1/account/deposit/address' => array( 'cost' => 1 ),
-                        'api/v1/account/depositOrders' => array( 'cost' => 1 ),
-                        'api/v1/account/withdrawOrders' => array( 'cost' => 1 ),
-                        'api/v1/affiliate/inviteeInfo' => array( 'cost' => 1 ),
+                        'api/v1/spot/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/tradeOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/userTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/historyOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/liquidationAssignStatus' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/riskLimit' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/commissionRate' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/getBestOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/coinInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/vipInfo' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/type' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/chainType' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/checkApiKey' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/balanceFlow' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/spot/subAccount/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/subAccount/tradeOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/subAccount/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/subAccount/openOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/subAccount/historyOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/subAccount/userTrades' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/deposit/address' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/depositOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/withdrawOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/affiliate/inviteeInfo' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'api/v1/userDataStream' => array( 'cost' => 1 ),
-                        'api/v1/spot/orderTest' => array( 'cost' => 1 ),
-                        'api/v1/spot/order' => array( 'cost' => 1 ),
-                        'api/v1.1/spot/order' => array( 'cost' => 1 ),
-                        'api/v1/spot/batchOrders' => array( 'cost' => 5 ),
-                        'api/v1/futures/leverage' => array( 'cost' => 1 ),
-                        'api/v1/futures/order' => array( 'cost' => 1 ),
-                        'api/v1/futures/marginType' => array( 'cost' => 1 ),
-                        'api/v1/futures/positionMargin' => array( 'cost' => 1 ),
-                        'api/v1/futures/position/trading-stop' => array( 'cost' => 3 ),
-                        'api/v1/futures/batchOrders' => array( 'cost' => 5 ),
-                        'api/v1/account/assetTransfer' => array( 'cost' => 1 ),
-                        'api/v1/account/authAddress' => array( 'cost' => 1 ),
-                        'api/v1/account/withdraw' => array( 'cost' => 1 ),
+                        'api/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/orderTest' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1.1/spot/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/batchOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/leverage' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/marginType' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/positionMargin' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/position/trading-stop' => array(
+                            'cost' => 3,
+                        ),
+                        'api/v1/futures/batchOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/account/assetTransfer' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/authAddress' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/account/withdraw' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'api/v1/userDataStream' => array( 'cost' => 1 ),
+                        'api/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'api/v1/spot/order' => array( 'cost' => 1 ),
-                        'api/v1/spot/openOrders' => array( 'cost' => 5 ),
-                        'api/v1/spot/cancelOrderByIds' => array( 'cost' => 5 ),
-                        'api/v1/spot/cancelAllOpenOrders' => array( 'cost' => 5 ),
-                        'api/v1/futures/order' => array( 'cost' => 1 ),
-                        'api/v1/futures/batchOrders' => array( 'cost' => 1 ),
-                        'api/v1/futures/cancelOrderByIds' => array( 'cost' => 1 ),
-                        'api/v1/futures/cancelAllOpenOrders' => array( 'cost' => 1 ),
-                        'api/v1/userDataStream' => array( 'cost' => 1 ),
+                        'api/v1/spot/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/spot/openOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/spot/cancelOrderByIds' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/spot/cancelAllOpenOrders' => array(
+                            'cost' => 5,
+                        ),
+                        'api/v1/futures/order' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/batchOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/cancelOrderByIds' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/futures/cancelAllOpenOrders' => array(
+                            'cost' => 1,
+                        ),
+                        'api/v1/userDataStream' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -290,24 +430,24 @@ class hashkey extends Exchange {
                         'taker' => $this->parse_number('0.0012'),
                         'tiers' => array(
                             'maker' => array(
-                                array( $this->parse_number('0'), $this->parse_number('0.0012') ),
-                                array( $this->parse_number('1000000'), $this->parse_number('0.00080') ),
-                                array( $this->parse_number('5000000'), $this->parse_number('0.00070') ),
-                                array( $this->parse_number('10000000'), $this->parse_number('0.00060') ),
-                                array( $this->parse_number('50000000'), $this->parse_number('0.00040') ),
-                                array( $this->parse_number('200000000'), $this->parse_number('0.00030') ),
-                                array( $this->parse_number('400000000'), $this->parse_number('0.00010') ),
-                                array( $this->parse_number('800000000'), $this->parse_number('0.00') ),
+                                array($this->parse_number('0'), $this->parse_number('0.0012')),
+                                array($this->parse_number('1000000'), $this->parse_number('0.00080')),
+                                array($this->parse_number('5000000'), $this->parse_number('0.00070')),
+                                array($this->parse_number('10000000'), $this->parse_number('0.00060')),
+                                array($this->parse_number('50000000'), $this->parse_number('0.00040')),
+                                array($this->parse_number('200000000'), $this->parse_number('0.00030')),
+                                array($this->parse_number('400000000'), $this->parse_number('0.00010')),
+                                array($this->parse_number('800000000'), $this->parse_number('0.00')),
                             ),
                             'taker' => array(
-                                array( $this->parse_number('0'), $this->parse_number('0.0012') ),
-                                array( $this->parse_number('1000000'), $this->parse_number('0.00090') ),
-                                array( $this->parse_number('5000000'), $this->parse_number('0.00085') ),
-                                array( $this->parse_number('10000000'), $this->parse_number('0.00075') ),
-                                array( $this->parse_number('50000000'), $this->parse_number('0.00065') ),
-                                array( $this->parse_number('200000000'), $this->parse_number('0.00045') ),
-                                array( $this->parse_number('400000000'), $this->parse_number('0.00040') ),
-                                array( $this->parse_number('800000000'), $this->parse_number('0.00035') ),
+                                array($this->parse_number('0'), $this->parse_number('0.0012')),
+                                array($this->parse_number('1000000'), $this->parse_number('0.00090')),
+                                array($this->parse_number('5000000'), $this->parse_number('0.00085')),
+                                array($this->parse_number('10000000'), $this->parse_number('0.00075')),
+                                array($this->parse_number('50000000'), $this->parse_number('0.00065')),
+                                array($this->parse_number('200000000'), $this->parse_number('0.00045')),
+                                array($this->parse_number('400000000'), $this->parse_number('0.00040')),
+                                array($this->parse_number('800000000'), $this->parse_number('0.00035')),
                             ),
                         ),
                     ),
@@ -319,24 +459,24 @@ class hashkey extends Exchange {
                         'taker' => $this->parse_number('0.00060'),
                         'tiers' => array(
                             'maker' => array(
-                                array( $this->parse_number('0'), $this->parse_number('0.00025') ),
-                                array( $this->parse_number('1000000'), $this->parse_number('0.00016') ),
-                                array( $this->parse_number('5000000'), $this->parse_number('0.00014') ),
-                                array( $this->parse_number('10000000'), $this->parse_number('0.00012') ),
-                                array( $this->parse_number('50000000'), $this->parse_number('0.000080') ),
-                                array( $this->parse_number('200000000'), $this->parse_number('0.000060') ),
-                                array( $this->parse_number('400000000'), $this->parse_number('0.000020') ),
-                                array( $this->parse_number('800000000'), $this->parse_number('0.00') ),
+                                array($this->parse_number('0'), $this->parse_number('0.00025')),
+                                array($this->parse_number('1000000'), $this->parse_number('0.00016')),
+                                array($this->parse_number('5000000'), $this->parse_number('0.00014')),
+                                array($this->parse_number('10000000'), $this->parse_number('0.00012')),
+                                array($this->parse_number('50000000'), $this->parse_number('0.000080')),
+                                array($this->parse_number('200000000'), $this->parse_number('0.000060')),
+                                array($this->parse_number('400000000'), $this->parse_number('0.000020')),
+                                array($this->parse_number('800000000'), $this->parse_number('0.00')),
                             ),
                             'taker' => array(
-                                array( $this->parse_number('0'), $this->parse_number('0.00060') ),
-                                array( $this->parse_number('1000000'), $this->parse_number('0.00050') ),
-                                array( $this->parse_number('5000000'), $this->parse_number('0.00045') ),
-                                array( $this->parse_number('10000000'), $this->parse_number('0.00040') ),
-                                array( $this->parse_number('50000000'), $this->parse_number('0.00035') ),
-                                array( $this->parse_number('200000000'), $this->parse_number('0.00030') ),
-                                array( $this->parse_number('400000000'), $this->parse_number('0.00025') ),
-                                array( $this->parse_number('800000000'), $this->parse_number('0.00020') ),
+                                array($this->parse_number('0'), $this->parse_number('0.00060')),
+                                array($this->parse_number('1000000'), $this->parse_number('0.00050')),
+                                array($this->parse_number('5000000'), $this->parse_number('0.00045')),
+                                array($this->parse_number('10000000'), $this->parse_number('0.00040')),
+                                array($this->parse_number('50000000'), $this->parse_number('0.00035')),
+                                array($this->parse_number('200000000'), $this->parse_number('0.00030')),
+                                array($this->parse_number('400000000'), $this->parse_number('0.00025')),
+                                array($this->parse_number('800000000'), $this->parse_number('0.00020')),
                             ),
                         ),
                     ),
@@ -411,8 +551,8 @@ class hashkey extends Exchange {
                         'trailing' => false,
                         'leverage' => false,
                         'marketBuyByCost' => true,
-                        'marketBuyRequiresPrice' => true, // todo fix
-                        'selfTradePrevention' => true, // todo implement
+                        'marketBuyRequiresPrice' => true,
+                        'selfTradePrevention' => true,
                         'iceberg' => false,
                     ),
                     'createOrders' => array(
@@ -439,7 +579,7 @@ class hashkey extends Exchange {
                         'symbolRequired' => false,
                     ),
                     'fetchOrders' => null,
-                    'fetchClosedOrders' => null, // todo
+                    'fetchClosedOrders' => null,
                     'fetchOHLCV' => array(
                         'limit' => 1000,
                     ),
@@ -472,170 +612,170 @@ class hashkey extends Exchange {
             'commonCurrencies' => array(),
             'exceptions' => array(
                 'exact' => array(
-                    '0001' => '\\ccxt\\BadRequest', // Required field '%s' missing or invalid.
-                    '0002' => '\\ccxt\\AuthenticationError', // Incorrect signature
-                    '0003' => '\\ccxt\\RateLimitExceeded', // Rate limit exceeded
-                    '0102' => '\\ccxt\\AuthenticationError', // Invalid APIKey
-                    '0103' => '\\ccxt\\AuthenticationError', // APIKey expired
-                    '0104' => '\\ccxt\\PermissionDenied',  // The accountId defined is not permissible
-                    '0201' => '\\ccxt\\ExchangeError', // Instrument not found
-                    '0202' => '\\ccxt\\PermissionDenied', // Invalid IP
-                    '0206' => '\\ccxt\\BadRequest', // Unsupported order type
-                    '0207' => '\\ccxt\\BadRequest', // Invalid price
-                    '0209' => '\\ccxt\\BadRequest', // Invalid price precision
-                    '0210' => '\\ccxt\\BadRequest', // Price outside of allowed range
-                    '0211' => '\\ccxt\\OrderNotFound', // Order not found
-                    '0401' => '\\ccxt\\InsufficientFunds', // Insufficient asset
-                    '0402' => '\\ccxt\\BadRequest', // Invalid asset
-                    '-1000' => '\\ccxt\\ExchangeError', // An unknown error occurred while processing the request
-                    '-1001' => '\\ccxt\\ExchangeError', // Internal error
-                    '-100010' => '\\ccxt\\BadSymbol', // Invalid Symbols!
-                    '-100012' => '\\ccxt\\BadSymbol', // Parameter symbol [String] missing!
-                    '-1002' => '\\ccxt\\AuthenticationError', // Unauthorized operation
-                    '-1004' => '\\ccxt\\BadRequest', // Bad request
-                    '-1005' => '\\ccxt\\PermissionDenied', // No permission
-                    '-1006' => '\\ccxt\\ExchangeError', // Execution status unknown
-                    '-1007' => '\\ccxt\\RequestTimeout', // Timeout waiting for response from server
-                    '-1014' => '\\ccxt\\InvalidOrder', // Unsupported order combination
-                    '-1015' => '\\ccxt\\InvalidOrder', // Too many new orders
-                    '-1020' => '\\ccxt\\OperationRejected', // Unsupported operation
-                    '-1021' => '\\ccxt\\InvalidNonce', // Timestamp for this request is outside of the recvWindow
-                    '-1024' => '\\ccxt\\BadRequest', // Duplicate request
-                    '-1101' => '\\ccxt\\ExchangeNotAvailable', // Feature has been offline
-                    '-1115' => '\\ccxt\\InvalidOrder', // Invalid timeInForce
-                    '-1117' => '\\ccxt\\InvalidOrder', // Invalid order side
-                    '-1123' => '\\ccxt\\InvalidOrder', // Invalid client order id
-                    '-1124' => '\\ccxt\\InvalidOrder', // Invalid price
-                    '-1126' => '\\ccxt\\InvalidOrder', // Invalid quantity
-                    '-1129' => '\\ccxt\\BadRequest', // Invalid parameters, quantity and amount are not allowed to be sent at the same time.
-                    '-1130' => '\\ccxt\\BadRequest', // Illegal parameter '%s'
-                    '-1132' => '\\ccxt\\BadRequest', // Order price greater than the maximum
-                    '-1133' => '\\ccxt\\BadRequest', // Order price lower than the minimum
-                    '-1135' => '\\ccxt\\BadRequest', // Order quantity greater than the maximum
-                    '-1136' => '\\ccxt\\BadRequest', // Order quantity lower than the minimum
-                    '-1138' => '\\ccxt\\InvalidOrder', // Order has been partially cancelled
-                    '-1137' => '\\ccxt\\InvalidOrder', // Order quantity precision too large
-                    '-1139' => '\\ccxt\\OrderImmediatelyFillable', // Order has been filled
-                    '-1140' => '\\ccxt\\InvalidOrder', // Order amount lower than the minimum
-                    '-1141' => '\\ccxt\\DuplicateOrderId', // Duplicate order
-                    '-1142' => '\\ccxt\\OrderNotFillable', // Order has been cancelled
-                    '-1143' => '\\ccxt\\OrderNotFound', // Order not found on order book
-                    '-1144' => '\\ccxt\\OperationRejected', // Order has been locked
-                    '-1145' => '\\ccxt\\NotSupported', // Cancellation on this order type not supported
-                    '-1146' => '\\ccxt\\RequestTimeout', // Order creation timeout
-                    '-1147' => '\\ccxt\\RequestTimeout', // Order cancellation timeout
-                    '-1148' => '\\ccxt\\InvalidOrder', // Order amount precision too large
-                    '-1149' => '\\ccxt\\OperationRejected', // Order creation failed
-                    '-1150' => '\\ccxt\\OperationFailed', // Order cancellation failed
-                    '-1151' => '\\ccxt\\OperationRejected', // The trading pair is not open yet
-                    '-1152' => '\\ccxt\\AccountNotEnabled', // User does not exist
-                    '-1153' => '\\ccxt\\InvalidOrder', // Invalid price type
-                    '-1154' => '\\ccxt\\InvalidOrder', // Invalid position side
-                    '-1155' => '\\ccxt\\OperationRejected', // The trading pair is not available for api trading
-                    '-1156' => '\\ccxt\\OperationFailed', // Limit maker order creation failed
-                    '-1157' => '\\ccxt\\OperationFailed', // Modify futures margin failed
-                    '-1158' => '\\ccxt\\OperationFailed', // Reduce margin is forbidden
-                    '-1159' => '\\ccxt\\AccountNotEnabled', // Finance account already exists
-                    '-1160' => '\\ccxt\\AccountNotEnabled', // Account does not exist
-                    '-1161' => '\\ccxt\\OperationFailed', // Balance transfer failed
-                    '-1162' => '\\ccxt\\ContractUnavailable', // Unsupport contract address
-                    '-1163' => '\\ccxt\\InvalidAddress', // Illegal withdrawal address
-                    '-1164' => '\\ccxt\\OperationFailed', // Withdraw failed
-                    '-1165' => '\\ccxt\\ArgumentsRequired', // Withdrawal amount cannot be null
-                    '-1166' => '\\ccxt\\OperationRejected', // Withdrawal amount exceeds the daily limit
-                    '-1167' => '\\ccxt\\BadRequest', // Withdrawal amount less than the minimum
-                    '-1168' => '\\ccxt\\BadRequest', // Illegal withdrawal amount
-                    '-1169' => '\\ccxt\\PermissionDenied', // Withdraw not allowed
-                    '-1170' => '\\ccxt\\PermissionDenied', // Deposit not allowed
-                    '-1171' => '\\ccxt\\PermissionDenied', // Withdrawal address not in whitelist
-                    '-1172' => '\\ccxt\\BadRequest', // Invalid from account id
-                    '-1173' => '\\ccxt\\BadRequest', // Invalid to account i
-                    '-1174' => '\\ccxt\\PermissionDenied', // Transfer not allowed between the same account
-                    '-1175' => '\\ccxt\\BadRequest', // Invalid fiat deposit status
-                    '-1176' => '\\ccxt\\BadRequest', // Invalid fiat withdrawal status
-                    '-1177' => '\\ccxt\\InvalidOrder', // Invalid fiat order type
-                    '-1178' => '\\ccxt\\AccountNotEnabled', // Brokerage account does not exist
-                    '-1179' => '\\ccxt\\AccountSuspended', // Address owner is not true
-                    '-1181' => '\\ccxt\\ExchangeError', // System error
-                    '-1193' => '\\ccxt\\OperationRejected', // Order creation count exceeds the limit
-                    '-1194' => '\\ccxt\\OperationRejected', // Market order creation forbidden
-                    '-1195' => '\\ccxt\\BadRequest', // Market order long position cannot exceed %s above the market price
-                    '-1196' => '\\ccxt\\BadRequest', // Market order short position cannot be below %s of the market price
-                    '-1200' => '\\ccxt\\BadRequest', // Order buy quantity too small
-                    '-1201' => '\\ccxt\\BadRequest', // Order buy quantity too large
-                    '-1202' => '\\ccxt\\BadRequest', // Order sell quantity too small
-                    '-1203' => '\\ccxt\\BadRequest', // Order sell quantity too large
-                    '-1204' => '\\ccxt\\BadRequest', // From account must be a main account
-                    '-1205' => '\\ccxt\\AccountNotEnabled', // Account not authorized
-                    '-1206' => '\\ccxt\\BadRequest', // Order amount greater than the maximum
-                    '-1207' => '\\ccxt\\BadRequest', // The status of deposit is invalid
-                    '-1208' => '\\ccxt\\BadRequest', // The orderType of fiat is invalid
-                    '-1209' => '\\ccxt\\BadRequest', // The status of withdraw is invalid
-                    '-2001' => '\\ccxt\\ExchangeNotAvailable', // Platform is yet to open trading
-                    '-2002' => '\\ccxt\\OperationFailed', // The number of open orders exceeds the limit 300
-                    '-2003' => '\\ccxt\\OperationFailed', // Position size cannot meet target leverage
-                    '-2004' => '\\ccxt\\OperationFailed', // Adjust leverage fail
-                    '-2005' => '\\ccxt\\RequestTimeout', // Adjust leverage timeout
-                    '-2010' => '\\ccxt\\OperationRejected', // New order rejected
-                    '-2011' => '\\ccxt\\OperationRejected', // Order cancellation rejected
-                    '-2016' => '\\ccxt\\OperationRejected', // API key creation exceeds the limit
-                    '-2017' => '\\ccxt\\OperationRejected', // Open orders exceeds the limit of the trading pair
-                    '-2018' => '\\ccxt\\OperationRejected', // Trade user creation exceeds the limit
-                    '-2019' => '\\ccxt\\PermissionDenied', // Trader and omnibus user not allowed to login app
-                    '-2020' => '\\ccxt\\PermissionDenied', // Not allowed to trade this trading pair
-                    '-2021' => '\\ccxt\\PermissionDenied', // Not allowed to trade this trading pair
-                    '-2022' => '\\ccxt\\OperationRejected', // Order batch size exceeds the limit
-                    '-2023' => '\\ccxt\\AuthenticationError', // Need to pass KYC verification
-                    '-2024' => '\\ccxt\\AccountNotEnabled', // Fiat account does not exist
-                    '-2025' => '\\ccxt\\AccountNotEnabled', // Custody account not exist
-                    '-2026' => '\\ccxt\\BadRequest', // Invalid type
-                    '-2027' => '\\ccxt\\OperationRejected', // Exceed maximum time range of 30 days
-                    '-2028' => '\\ccxt\\OperationRejected', // The search is limited to data within the last one month
-                    '-2029' => '\\ccxt\\OperationRejected', // The search is limited to data within the last three months
-                    '-2030' => '\\ccxt\\InsufficientFunds', // Insufficient margin
-                    '-2031' => '\\ccxt\\NotSupported', // Leverage reduction is not supported in Isolated Margin Mode with open positions
-                    '-2032' => '\\ccxt\\OperationRejected', // After the transaction, your %s position will account for %s of the total position, which poses concentration risk. Do you want to continue with the transaction?
-                    '-2033' => '\\ccxt\\OperationFailed', // Order creation failed. Please verify if the order parameters comply with the trading rules
-                    '-2034' => '\\ccxt\\InsufficientFunds', // Trade account holding limit is zero
-                    '-2035' => '\\ccxt\\OperationRejected', // The sub account has been frozen and cannot transfer
-                    '-2036' => '\\ccxt\\NotSupported', // We do not support queries for records exceeding 30 days
-                    '-2037' => '\\ccxt\\ExchangeError', // Position and order data error
-                    '-2038' => '\\ccxt\\InsufficientFunds', // Insufficient margin
-                    '-2039' => '\\ccxt\\NotSupported', // Leverage reduction is not supported in Isolated Margin Mode with open positions
-                    '-2040' => '\\ccxt\\ExchangeNotAvailable', // There is a request being processed. Please try again later
-                    '-2041' => '\\ccxt\\BadRequest', // Token does not exist
-                    '-2042' => '\\ccxt\\OperationRejected', // You have passed the trade limit, please pay attention to the risks
-                    '-2043' => '\\ccxt\\OperationRejected', // Maximum allowed leverage reached, please lower your leverage
-                    '-2044' => '\\ccxt\\BadRequest', // This order price is unreasonable to exceed (or be lower than) the liquidation price
-                    '-2045' => '\\ccxt\\BadRequest', // Price too low, please order again!
-                    '-2046' => '\\ccxt\\BadRequest', // Price too high, please order again!
-                    '-2048' => '\\ccxt\\BadRequest', // Exceed the maximum number of conditional orders of %s
-                    '-2049' => '\\ccxt\\BadRequest', // Create stop order buy price too big
-                    '-2050' => '\\ccxt\\BadRequest', // Create stop order sell price too small
-                    '-2051' => '\\ccxt\\OperationRejected', // Create order rejected
-                    '-2052' => '\\ccxt\\OperationRejected', // Create stop profit-loss plan order reject
-                    '-2053' => '\\ccxt\\OperationRejected', // Position not enough
-                    '-2054' => '\\ccxt\\BadRequest', // Invalid long stop profit price
-                    '-2055' => '\\ccxt\\BadRequest', // Invalid long stop loss price
-                    '-2056' => '\\ccxt\\BadRequest', // Invalid short stop profit price
-                    '-2057' => '\\ccxt\\BadRequest', // Invalid short stop loss price
-                    '-3117' => '\\ccxt\\PermissionDenied', // Invalid permission
-                    '-3143' => '\\ccxt\\PermissionDenied', // According to KYC and risk assessment, your trading account has exceeded the limit.
-                    '-3144' => '\\ccxt\\PermissionDenied', // Currently, your trading account has exceeded its limit and is temporarily unable to perform transfers
-                    '-3145' => '\\ccxt\\DDoSProtection', // Please DO NOT submit request too frequently
-                    '-4001' => '\\ccxt\\BadRequest', // Invalid asset
-                    '-4002' => '\\ccxt\\BadRequest', // Withdrawal amount less than Minimum Withdrawal Amount
-                    '-4003' => '\\ccxt\\InsufficientFunds', // Insufficient Balance
-                    '-4004' => '\\ccxt\\BadRequest', // Invalid bank account number
-                    '-4005' => '\\ccxt\\BadRequest', // Assets are not listed
-                    '-4006' => '\\ccxt\\AccountNotEnabled', // KYC is not certified
-                    '-4007' => '\\ccxt\\NotSupported', // Withdrawal channels are not supported
-                    '-4008' => '\\ccxt\\AccountNotEnabled', // This currency does not support this customer type
-                    '-4009' => '\\ccxt\\PermissionDenied', // No withdrawal permission
-                    '-4010' => '\\ccxt\\PermissionDenied', // Withdrawals on the same day exceed the maximum limit for a single day
-                    '-4011' => '\\ccxt\\ExchangeError', // System error
-                    '-4012' => '\\ccxt\\ExchangeError', // Parameter error
-                    '-4013' => '\\ccxt\\OperationFailed', // Withdraw repeatly
+                    '0001' => '\\ccxt\\BadRequest',
+                    '0002' => '\\ccxt\\AuthenticationError',
+                    '0003' => '\\ccxt\\RateLimitExceeded',
+                    '0102' => '\\ccxt\\AuthenticationError',
+                    '0103' => '\\ccxt\\AuthenticationError',
+                    '0104' => '\\ccxt\\PermissionDenied',
+                    '0201' => '\\ccxt\\ExchangeError',
+                    '0202' => '\\ccxt\\PermissionDenied',
+                    '0206' => '\\ccxt\\BadRequest',
+                    '0207' => '\\ccxt\\BadRequest',
+                    '0209' => '\\ccxt\\BadRequest',
+                    '0210' => '\\ccxt\\BadRequest',
+                    '0211' => '\\ccxt\\OrderNotFound',
+                    '0401' => '\\ccxt\\InsufficientFunds',
+                    '0402' => '\\ccxt\\BadRequest',
+                    '-1000' => '\\ccxt\\ExchangeError',
+                    '-1001' => '\\ccxt\\ExchangeError',
+                    '-100010' => '\\ccxt\\BadSymbol',
+                    '-100012' => '\\ccxt\\BadSymbol',
+                    '-1002' => '\\ccxt\\AuthenticationError',
+                    '-1004' => '\\ccxt\\BadRequest',
+                    '-1005' => '\\ccxt\\PermissionDenied',
+                    '-1006' => '\\ccxt\\ExchangeError',
+                    '-1007' => '\\ccxt\\RequestTimeout',
+                    '-1014' => '\\ccxt\\InvalidOrder',
+                    '-1015' => '\\ccxt\\InvalidOrder',
+                    '-1020' => '\\ccxt\\OperationRejected',
+                    '-1021' => '\\ccxt\\InvalidNonce',
+                    '-1024' => '\\ccxt\\BadRequest',
+                    '-1101' => '\\ccxt\\ExchangeNotAvailable',
+                    '-1115' => '\\ccxt\\InvalidOrder',
+                    '-1117' => '\\ccxt\\InvalidOrder',
+                    '-1123' => '\\ccxt\\InvalidOrder',
+                    '-1124' => '\\ccxt\\InvalidOrder',
+                    '-1126' => '\\ccxt\\InvalidOrder',
+                    '-1129' => '\\ccxt\\BadRequest',
+                    '-1130' => '\\ccxt\\BadRequest',
+                    '-1132' => '\\ccxt\\BadRequest',
+                    '-1133' => '\\ccxt\\BadRequest',
+                    '-1135' => '\\ccxt\\BadRequest',
+                    '-1136' => '\\ccxt\\BadRequest',
+                    '-1138' => '\\ccxt\\InvalidOrder',
+                    '-1137' => '\\ccxt\\InvalidOrder',
+                    '-1139' => '\\ccxt\\OrderImmediatelyFillable',
+                    '-1140' => '\\ccxt\\InvalidOrder',
+                    '-1141' => '\\ccxt\\DuplicateOrderId',
+                    '-1142' => '\\ccxt\\OrderNotFillable',
+                    '-1143' => '\\ccxt\\OrderNotFound',
+                    '-1144' => '\\ccxt\\OperationRejected',
+                    '-1145' => '\\ccxt\\NotSupported',
+                    '-1146' => '\\ccxt\\RequestTimeout',
+                    '-1147' => '\\ccxt\\RequestTimeout',
+                    '-1148' => '\\ccxt\\InvalidOrder',
+                    '-1149' => '\\ccxt\\OperationRejected',
+                    '-1150' => '\\ccxt\\OperationFailed',
+                    '-1151' => '\\ccxt\\OperationRejected',
+                    '-1152' => '\\ccxt\\AccountNotEnabled',
+                    '-1153' => '\\ccxt\\InvalidOrder',
+                    '-1154' => '\\ccxt\\InvalidOrder',
+                    '-1155' => '\\ccxt\\OperationRejected',
+                    '-1156' => '\\ccxt\\OperationFailed',
+                    '-1157' => '\\ccxt\\OperationFailed',
+                    '-1158' => '\\ccxt\\OperationFailed',
+                    '-1159' => '\\ccxt\\AccountNotEnabled',
+                    '-1160' => '\\ccxt\\AccountNotEnabled',
+                    '-1161' => '\\ccxt\\OperationFailed',
+                    '-1162' => '\\ccxt\\ContractUnavailable',
+                    '-1163' => '\\ccxt\\InvalidAddress',
+                    '-1164' => '\\ccxt\\OperationFailed',
+                    '-1165' => '\\ccxt\\ArgumentsRequired',
+                    '-1166' => '\\ccxt\\OperationRejected',
+                    '-1167' => '\\ccxt\\BadRequest',
+                    '-1168' => '\\ccxt\\BadRequest',
+                    '-1169' => '\\ccxt\\PermissionDenied',
+                    '-1170' => '\\ccxt\\PermissionDenied',
+                    '-1171' => '\\ccxt\\PermissionDenied',
+                    '-1172' => '\\ccxt\\BadRequest',
+                    '-1173' => '\\ccxt\\BadRequest',
+                    '-1174' => '\\ccxt\\PermissionDenied',
+                    '-1175' => '\\ccxt\\BadRequest',
+                    '-1176' => '\\ccxt\\BadRequest',
+                    '-1177' => '\\ccxt\\InvalidOrder',
+                    '-1178' => '\\ccxt\\AccountNotEnabled',
+                    '-1179' => '\\ccxt\\AccountSuspended',
+                    '-1181' => '\\ccxt\\ExchangeError',
+                    '-1193' => '\\ccxt\\OperationRejected',
+                    '-1194' => '\\ccxt\\OperationRejected',
+                    '-1195' => '\\ccxt\\BadRequest',
+                    '-1196' => '\\ccxt\\BadRequest',
+                    '-1200' => '\\ccxt\\BadRequest',
+                    '-1201' => '\\ccxt\\BadRequest',
+                    '-1202' => '\\ccxt\\BadRequest',
+                    '-1203' => '\\ccxt\\BadRequest',
+                    '-1204' => '\\ccxt\\BadRequest',
+                    '-1205' => '\\ccxt\\AccountNotEnabled',
+                    '-1206' => '\\ccxt\\BadRequest',
+                    '-1207' => '\\ccxt\\BadRequest',
+                    '-1208' => '\\ccxt\\BadRequest',
+                    '-1209' => '\\ccxt\\BadRequest',
+                    '-2001' => '\\ccxt\\ExchangeNotAvailable',
+                    '-2002' => '\\ccxt\\OperationFailed',
+                    '-2003' => '\\ccxt\\OperationFailed',
+                    '-2004' => '\\ccxt\\OperationFailed',
+                    '-2005' => '\\ccxt\\RequestTimeout',
+                    '-2010' => '\\ccxt\\OperationRejected',
+                    '-2011' => '\\ccxt\\OperationRejected',
+                    '-2016' => '\\ccxt\\OperationRejected',
+                    '-2017' => '\\ccxt\\OperationRejected',
+                    '-2018' => '\\ccxt\\OperationRejected',
+                    '-2019' => '\\ccxt\\PermissionDenied',
+                    '-2020' => '\\ccxt\\PermissionDenied',
+                    '-2021' => '\\ccxt\\PermissionDenied',
+                    '-2022' => '\\ccxt\\OperationRejected',
+                    '-2023' => '\\ccxt\\AuthenticationError',
+                    '-2024' => '\\ccxt\\AccountNotEnabled',
+                    '-2025' => '\\ccxt\\AccountNotEnabled',
+                    '-2026' => '\\ccxt\\BadRequest',
+                    '-2027' => '\\ccxt\\OperationRejected',
+                    '-2028' => '\\ccxt\\OperationRejected',
+                    '-2029' => '\\ccxt\\OperationRejected',
+                    '-2030' => '\\ccxt\\InsufficientFunds',
+                    '-2031' => '\\ccxt\\NotSupported',
+                    '-2032' => '\\ccxt\\OperationRejected',
+                    '-2033' => '\\ccxt\\OperationFailed',
+                    '-2034' => '\\ccxt\\InsufficientFunds',
+                    '-2035' => '\\ccxt\\OperationRejected',
+                    '-2036' => '\\ccxt\\NotSupported',
+                    '-2037' => '\\ccxt\\ExchangeError',
+                    '-2038' => '\\ccxt\\InsufficientFunds',
+                    '-2039' => '\\ccxt\\NotSupported',
+                    '-2040' => '\\ccxt\\ExchangeNotAvailable',
+                    '-2041' => '\\ccxt\\BadRequest',
+                    '-2042' => '\\ccxt\\OperationRejected',
+                    '-2043' => '\\ccxt\\OperationRejected',
+                    '-2044' => '\\ccxt\\BadRequest',
+                    '-2045' => '\\ccxt\\BadRequest',
+                    '-2046' => '\\ccxt\\BadRequest',
+                    '-2048' => '\\ccxt\\BadRequest',
+                    '-2049' => '\\ccxt\\BadRequest',
+                    '-2050' => '\\ccxt\\BadRequest',
+                    '-2051' => '\\ccxt\\OperationRejected',
+                    '-2052' => '\\ccxt\\OperationRejected',
+                    '-2053' => '\\ccxt\\OperationRejected',
+                    '-2054' => '\\ccxt\\BadRequest',
+                    '-2055' => '\\ccxt\\BadRequest',
+                    '-2056' => '\\ccxt\\BadRequest',
+                    '-2057' => '\\ccxt\\BadRequest',
+                    '-3117' => '\\ccxt\\PermissionDenied',
+                    '-3143' => '\\ccxt\\PermissionDenied',
+                    '-3144' => '\\ccxt\\PermissionDenied',
+                    '-3145' => '\\ccxt\\DDoSProtection',
+                    '-4001' => '\\ccxt\\BadRequest',
+                    '-4002' => '\\ccxt\\BadRequest',
+                    '-4003' => '\\ccxt\\InsufficientFunds',
+                    '-4004' => '\\ccxt\\BadRequest',
+                    '-4005' => '\\ccxt\\BadRequest',
+                    '-4006' => '\\ccxt\\AccountNotEnabled',
+                    '-4007' => '\\ccxt\\NotSupported',
+                    '-4008' => '\\ccxt\\AccountNotEnabled',
+                    '-4009' => '\\ccxt\\PermissionDenied',
+                    '-4010' => '\\ccxt\\PermissionDenied',
+                    '-4011' => '\\ccxt\\ExchangeError',
+                    '-4012' => '\\ccxt\\ExchangeError',
+                    '-4013' => '\\ccxt\\OperationFailed',
                 ),
                 'broad' => array(),
             ),
@@ -676,7 +816,7 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/test-connectivity
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->publicGetApiV1Ping($params));
         //
@@ -697,12 +837,12 @@ class hashkey extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all $markets for the exchange
+         * retrieves data on all markets for the exchange
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/exchangeinfo
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->symbol] the id of the market to fetch
+         * @param {string} [$params.symbol] the id of the market to fetch
          * @return {array[]} an array of objects representing market data
          */
         $request = array();
@@ -884,14 +1024,14 @@ class hashkey extends Exchange {
         //
         $spotMarkets = $this->safe_list($response, 'symbols', array());
         $swapMarkets = $this->safe_list($response, 'contracts', array());
-        $markets = $this->array_concat($spotMarkets, $swapMarkets);
+        $markets = array_merge($spotMarkets, $swapMarkets);
         if ($this->is_empty($markets)) {
-            $markets = array( $response ); // if user provides params.symbol the exchange returns a single object instead of list of objects
+            $markets = array($response); // if user provides params.symbol the exchange returns a single object instead of list of objects
         }
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         // spot
         //     {
         //         "symbol": "BTCUSDT",
@@ -1047,7 +1187,7 @@ class hashkey extends Exchange {
         $isSpot = true;
         $isSwap = false;
         $suffix = '';
-        $parts = explode('-', $marketId);
+        $parts = explode('-', ($marketId));
         $secondPart = $this->safe_string($parts, 1);
         if ($secondPart === 'PERPETUAL') {
             $marketType = 'swap';
@@ -1107,13 +1247,12 @@ class hashkey extends Exchange {
                 $maxLeverage = $this->parse_to_int(Precise::string_div('1', $minInitialMargin));
             }
         }
-        $tradingFees = $this->safe_dict($this->fees, 'trading');
-        $fees = null;
+        $tradingFees = $this->fees['trading'];
+        $feeKey = 'swap';
         if ($isSpot) {
-            $fees = $this->safe_dict($tradingFees, 'spot');
-        } else {
-            $fees = $this->safe_dict($tradingFees, 'swap');
+            $feeKey = 'spot';
         }
+        $fees = $this->safe_dict($tradingFees, $feeKey);
         return $this->safe_market_structure(array(
             'id' => $marketId,
             'symbol' => $symbol,
@@ -1288,10 +1427,10 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-order-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return (maximum value is 200)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1329,15 +1468,15 @@ class hashkey extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-recent-trade-list
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch (maximum value is 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1376,16 +1515,16 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/query-futures-trades
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-sub-account-user
          *
-         * @param {string} $symbol *is mandatory for swap markets* unified $market $symbol
+         * @param {string} $symbol *is mandatory for swap markets* unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum amount of trades to fetch (default 200, max 500)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' - the type of the $market to fetch trades for (default 'spot')
-         * @param {int} [$params->until] the latest time in ms to fetch trades for, only supports the last 30 days timeframe
-         * @param {string} [$params->fromId] srarting trade id
-         * @param {string} [$params->toId] ending trade id
-         * @param {string} [$params->clientOrderId] *spot markets only* filter trades by orderId
-         * @param {string} [$params->accountId] account id to fetch the orders from
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to fetch trades for (default 'spot')
+         * @param {int} [$params.until] the latest time in ms to fetch trades for, only supports the last 30 days timeframe
+         * @param {string} [$params.fromId] srarting trade id
+         * @param {string} [$params.toId] ending trade id
+         * @param {string} [$params.clientOrderId] *spot markets only* filter trades by orderId
+         * @param {string} [$params.accountId] account id to fetch the orders from
          * @return {Trade[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#trade-structure trade structures}
          */
         $methodName = 'fetchMyTrades';
@@ -1409,7 +1548,6 @@ class hashkey extends Exchange {
             $request['endTime'] = $until;
         }
         list($accountId, $paramsAccountId) = $this->handle_option_string_and_params($paramsUntil, $methodName, 'accountId');
-        $response = null;
         if ($marketType === 'spot') {
             if ($market !== null) {
                 $request['symbol'] = $market['id'];
@@ -1447,6 +1585,7 @@ class hashkey extends Exchange {
             //         ...
             //     ]
             //
+            return $this->parse_trades($response, $market, $since, $limit);
         } elseif ($marketType === 'swap') {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a symbol argument for swap markets');
@@ -1455,6 +1594,7 @@ class hashkey extends Exchange {
             if ($accountId !== null) {
                 $request['subAccountId'] = $accountId;
                 $response = Async\await($this->privateGetApiV1FuturesSubAccountUserTrades($this->extend($request, $paramsAccountId)));
+                return $this->parse_trades($response, $market, $since, $limit);
             } else {
                 $response = Async\await($this->privateGetApiV1FuturesUserTrades($this->extend($request, $paramsAccountId)));
                 //
@@ -1476,11 +1616,11 @@ class hashkey extends Exchange {
                 //         }
                 //     ]
                 //
+                return $this->parse_trades($response, $market, $since, $limit);
             }
         } else {
             throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for ' . $marketType . ' type of markets');
         }
-        return $this->parse_trades($response, $market, $since, $limit);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1580,7 +1720,7 @@ class hashkey extends Exchange {
             'symbol' => $marketResolved['symbol'],
             'side' => $side,
             'price' => $this->safe_string_2($trade, 'p', 'price'),
-            'amount' => $this->safe_string_n($trade, array( 'q', 'qty', 'quantity' )),
+            'amount' => $this->safe_string_n($trade, array('q', 'qty', 'quantity')),
             'cost' => null,
             'takerOrMaker' => $takerOrMaker,
             'type' => null,
@@ -1596,17 +1736,16 @@ class hashkey extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-kline
          *
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $methodName = 'fetchOHLCV';
@@ -1684,13 +1823,13 @@ class hashkey extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://hashkeyglobal-apidoc.readme.io/reference/get-24hr-$ticker-price-change
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/get-24hr-ticker-price-change
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1730,9 +1869,9 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-24hr-ticker-price-change
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1760,11 +1899,11 @@ class hashkey extends Exchange {
         $timestamp = $this->safe_integer($ticker, 't');
         $marketId = $this->safe_string($ticker, 's');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'c');
         $baseVolume = $this->safe_string($ticker, 'v');
         $contractSizeValue = $this->safe_string($marketResolved, 'contractSize');
-        if (($this->safe_bool($marketResolved, 'contract', false)) && ($contractSizeValue !== null)) {
+        if (($marketResolved['contract']) && ($contractSizeValue !== null)) {
             // 'v' counts contracts, and a ticker reports base volume
             $baseVolume = Precise::string_mul($baseVolume, $this->number_to_string($contractSizeValue));
         }
@@ -1802,9 +1941,9 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-symbol-price-ticker
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the last prices
+         * @param {string[]} [$symbols] unified symbols of the markets to fetch the last prices
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->symbol] the id of the market to fetch last price for
+         * @param {string} [$params.symbol] the id of the market to fetch last price for
          * @return {array} a dictionary of lastprices structures
          */
         if ($this->markets === null) {
@@ -1846,14 +1985,14 @@ class hashkey extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * query for $balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-account-information
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->accountId] account ID, for Master Key only
-         * @param {string} [$params->type] 'spot' or 'swap' - the type of the market to fetch $balance for (default 'spot')
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {string} [$params.accountId] account ID, for Master Key only
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to fetch balance for (default 'spot')
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1925,8 +2064,7 @@ class hashkey extends Exchange {
         $balances = $this->safe_list($balance, 'balances', array());
         for ($i = 0; $i < count($balances); $i++) {
             $balanceEntry = $this->safe_dict($balances, $i);
-            $currencyId = $this->safe_string($balanceEntry, 'asset');
-            $code = $this->safe_currency_code($currencyId);
+            $code = $this->safe_currency_code($this->safe_string($balanceEntry, 'asset'));
             $account = $this->account();
             $account['total'] = $this->safe_string($balanceEntry, 'total');
             $account['free'] = $this->safe_string($balanceEntry, 'free');
@@ -1971,14 +2109,14 @@ class hashkey extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-deposit-address
          *
-         * @param {string} $code unified $currency $code (default is 'USDT')
+         * @param {string} $code unified currency code (default is 'USDT')
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->network] network for fetch deposit address (default is 'ERC20')
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.network] network for fetch deposit address (default is 'ERC20')
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1988,7 +2126,10 @@ class hashkey extends Exchange {
             'coin' => $currency['id'],
         );
         list($networkCodeInParams, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
-        $networkCode = ($networkCodeInParams === null) ? $this->safe_string($this->safe_dict($this->options, 'defaultNetworks', array()), $code, $this->safe_string($this->options, 'defaultNetwork')) : $networkCodeInParams;
+        $networkCode = $networkCodeInParams;
+        if ($networkCode === null) {
+            $networkCode = $this->safe_string($this->safe_dict($this->options, 'defaultNetworks', array()), $code, $this->safe_string($this->options, 'defaultNetwork'));
+        }
         $request['chainType'] = $this->network_code_to_id($networkCode, $code);
         $response = Async\await($this->privateGetApiV1AccountDepositAddress($this->extend($request, $paramsNetworkCode)));
         //
@@ -2046,13 +2187,13 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-deposit-history
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for (default 24 hours ago)
          * @param {int} [$limit] the maximum number of transfer structures to retrieve (default 50, max 200)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for (default time now)
-         * @param {int} [$params->fromId] starting ID (To be released)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for (default time now)
+         * @param {int} [$params.fromId] starting ID (To be released)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         $methodName = 'fetchDeposits';
         if ($this->markets === null) {
@@ -2089,7 +2230,9 @@ class hashkey extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_transactions($response, $currency, $since, $limit, array( 'type' => 'deposit' ));
+        return $this->parse_transactions($response, $currency, $since, $limit, array(
+            'type' => 'deposit',
+        ));
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2102,12 +2245,12 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/withdrawal-records
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
+         * @param {string} $code unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for (default 24 hours ago)
          * @param {int} [$limit] the maximum number of transfer structures to retrieve (default 50, max 200)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for (default time now)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for (default time now)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $methodName = 'fetchWithdrawals';
         if ($this->markets === null) {
@@ -2151,7 +2294,9 @@ class hashkey extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_transactions($response, $currency, $since, $limit, array( 'type' => 'withdrawal' ));
+        return $this->parse_transactions($response, $currency, $since, $limit, array(
+            'type' => 'withdrawal',
+        ));
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
@@ -2164,15 +2309,15 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/withdraw
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @param {string} [$params->network] network for withdraw
-         * @param {string} [$params->clientOrderId] client order id
-         * @param {string} [$params->platform] the platform to withdraw to (hashkey, HashKey HK)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @param {string} [$params.network] network for withdraw
+         * @param {string} [$params.clientOrderId] client order id
+         * @param {string} [$params.platform] the platform to withdraw to (hashkey, HashKey HK)
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -2190,7 +2335,7 @@ class hashkey extends Exchange {
         }
         list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($paramsWithdrawTag);
         if ($networkCode !== null) {
-            $request['chainType'] = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
+            $request['chainType'] = $this->network_code_to_id($networkCode, $currency['code']);
         }
         $response = Async\await($this->privatePostApiV1AccountWithdraw($this->extend($request, $paramsNetworkCode)));
         //
@@ -2320,18 +2465,18 @@ class hashkey extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/new-account-transfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account id to transfer from
          * @param {string} $toAccount account id to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] a unique id for the transfer
-         * @param {string} [$params->remark] a note for the transfer
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @param {string} [$params.clientOrderId] a unique id for the transfer
+         * @param {string} [$params.remark] a note for the transfer
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2387,7 +2532,7 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/query-sub-account
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=account-structure account structures} indexed by the account type
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2416,7 +2561,7 @@ class hashkey extends Exchange {
             $label = 'sub';
         }
         $accountType = $this->parse_account_type($this->safe_string($account, 'accountType'));
-        $type = $label . ' ' . $accountType;
+        $type = ($accountType !== null) ? ($label . ' ' . $accountType) : $label;
         return array(
             'id' => $this->safe_string($account, 'accountId'),
             'type' => $type,
@@ -2432,19 +2577,23 @@ class hashkey extends Exchange {
             '5' => 'custody account',
             '6' => 'fiat account',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
-    public function encode_account_type(mixed $type) {
+    public function encode_account_type(string $type): int|string {
         $types = array(
             'spot' => '1',
             'swap' => '3',
             'custody' => '5',
         );
-        return $this->safe_integer($types, $type, $type);
+        $accountType = $this->safe_integer($types, $type);
+        if ($accountType === null) {
+            return $type;
+        }
+        return $accountType;
     }
 
-    public function encode_flow_type(mixed $type) {
+    public function encode_flow_type(string $type): int|string {
         $types = array(
             'trade' => '1',
             'fee' => '3',
@@ -2452,7 +2601,11 @@ class hashkey extends Exchange {
             'deposit' => '900',
             'withdraw' => '904',
         );
-        return $this->safe_integer($types, $type, $type);
+        $flowType = $this->safe_integer($types, $type);
+        if ($flowType === null) {
+            return $type;
+        }
+        return $flowType;
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2465,14 +2618,14 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-account-transaction-list
          *
-         * @param {string} [$code] unified $currency $code, default is null (not used)
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined (not used)
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {int} [$params->flowType] trade, fee, transfer, deposit, withdrawal
-         * @param {int} [$params->accountType] spot, swap, custody
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {int} [$params.flowType] trade, fee, transfer, deposit, withdrawal
+         * @param {int} [$params.accountType] spot, swap, custody
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         $methodName = 'fetchLedger';
         if ($since === null) {
@@ -2524,13 +2677,13 @@ class hashkey extends Exchange {
 
     public function parse_ledger_entry_type(?string $type): ?string {
         $types = array(
-            '1' => 'trade', // transfer
-            '2' => 'fee', // trade
+            '1' => 'trade',
+            '2' => 'fee',
             '51' => 'transfer',
             '900' => 'deposit',
             '904' => 'withdraw',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2559,7 +2712,7 @@ class hashkey extends Exchange {
         $amountString = $this->safe_string($item, 'change');
         $amount = $this->parse_number($amountString);
         $direction = 'in';
-        if (mb_strpos($amountString, '-') !== false) {
+        if (mb_strpos(($amountString), '-') !== false) {
             $direction = 'out';
         }
         $afterString = $this->safe_string($item, 'total');
@@ -2597,30 +2750,30 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/create-order
          * @see https://hashkeyglobal-apidoc.readme.io/reference/create-new-futures-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' or 'LIMIT_MAKER' for spot, 'market' or 'limit' or 'STOP' for swap
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {boolean} [$params->test] *spot markets only* whether to use the test endpoint or not, default is false
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately
-         * @param {string} [$params->timeInForce] "GTC" or "IOC" or "PO" for spot, 'GTC' or 'FOK' or 'IOC' or 'LIMIT_MAKER' or 'PO' for swap
-         * @param {string} [$params->clientOrderId] a unique id for the order - is mandatory for swap
-         * @param {float} [$params->triggerPrice] *swap markets only* The $price at which a trigger order is triggered at
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {boolean} [$params.test] *spot markets only* whether to use the test endpoint or not, default is false
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @param {string} [$params.timeInForce] "GTC" or "IOC" or "PO" for spot, 'GTC' or 'FOK' or 'IOC' or 'LIMIT_MAKER' or 'PO' for swap
+         * @param {string} [$params.clientOrderId] a unique id for the order - is mandatory for swap
+         * @param {float} [$params.triggerPrice] *swap markets only* The price at which a trigger order is triggered at
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             return Async\await($this->create_spot_order($symbol, $type, $side, $amount, $price, $params));
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+        } elseif ($market['swap']) {
             return Async\await($this->create_swap_order($symbol, $type, $side, $amount, $price, $params));
         } else {
-            $marketTypeValue = $this->safe_string($market, 'type', '');
+            $marketTypeValue = $market['type'];
             throw new NotSupported($this->id . ' createOrder() is not supported for ' . $marketTypeValue . ' type of markets');
         }
     }
@@ -2631,17 +2784,17 @@ class hashkey extends Exchange {
 
     private function do_create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()) {
         /**
-         * create a $market buy order by providing the $symbol and $cost
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * create a market buy order by providing the symbol and cost
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() is supported for spot markets only');
         }
         $req = array(
@@ -2656,23 +2809,23 @@ class hashkey extends Exchange {
 
     private function do_create_spot_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade order on spot $market
+         * create a trade order on spot market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/test-new-order
          * @see https://hashkeyglobal-apidoc.readme.io/reference/create-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' or 'LIMIT_MAKER'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] *$market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {bool} [$params->test] whether to use the $test endpoint or not, default is false
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately
-         * @param {string} [$params->timeInForce] 'GTC', 'IOC', or 'PO'
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.cost] *market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {bool} [$params.test] whether to use the test endpoint or not, default is false
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @param {string} [$params.timeInForce] 'GTC', 'IOC', or 'PO'
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $triggerPrice = $this->safe_string_2($params, 'stopPrice', 'triggerPrice');
         if ($triggerPrice !== null) {
@@ -2688,10 +2841,10 @@ class hashkey extends Exchange {
             throw new NotSupported($this->id . ' createOrder() supports cost parameter for spot market buy orders only');
         }
         $request = $this->create_spot_order_request($symbol, $type, $side, $amount, $price, $params);
-        $response = array();
         $test = $this->safe_bool($params, 'test', false);
         if ($test) {
             $response = Async\await($this->privatePostApiV1SpotOrderTest($request));
+            return $this->parse_order($response, $market);
         } elseif ($isMarketBuy && ($cost === null)) {
             $response = Async\await($this->privatePostApiV11SpotOrder($request)); // the endpoint for market buy orders by amount
             //
@@ -2713,6 +2866,7 @@ class hashkey extends Exchange {
             //         "concentration": ""
             //     }
             //
+            return $this->parse_order($response, $market);
         } else {
             $response = Async\await($this->privatePostApiV1SpotOrder($request)); // the endpoint for market buy orders by cost and other orders
             //
@@ -2773,8 +2927,8 @@ class hashkey extends Exchange {
             //         "concentration": ""
             //     }
             //
+            return $this->parse_order($response, $market);
         }
-        return $this->parse_order($response, $market);
     }
 
     public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
@@ -2785,12 +2939,12 @@ class hashkey extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             return $this->create_spot_order_request($symbol, $type, $side, $amount, $price, $params);
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+        } elseif ($market['swap']) {
             return $this->create_swap_order_request($symbol, $type, $side, $amount, $price, $params);
         } else {
-            $marketTypeValue = $this->safe_string($market, 'type', '');
+            $marketTypeValue = $market['type'];
             throw new NotSupported($this->id . ' ' . 'createOrderRequest() is not supported for ' . $marketTypeValue . ' type of markets');
         }
     }
@@ -2803,25 +2957,27 @@ class hashkey extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * helper function to build $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit' or 'LIMIT_MAKER'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->cost] *$market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO"
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @return {array} $request to be sent to the exchange
+         * @name hashkey#createSpotOrderRequest
+         * @description helper function to build request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit' or 'LIMIT_MAKER'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much of you want to trade in units of the base currency
+         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {float} [params.cost] *market buy only* the quote quantity that can be used as an alternative for the amount
+         * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @param {string} [params.timeInForce] "GTC", "IOC", or "PO"
+         * @param {string} [params.clientOrderId] a unique id for the order
+         * @returns {object} request to be sent to the exchange
          */
         $market = $this->market($symbol);
         $typeValue = strtoupper($type);
         $request = array(
             'symbol' => $market['id'],
-            'side' => strtoupper($side),
+            'side' => strtoupper(($side)),
             'type' => $typeValue,
         );
         if ($amount !== null) {
@@ -2850,20 +3006,22 @@ class hashkey extends Exchange {
 
     public function create_swap_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         /**
+         * @method
          * @ignore
-         * helper function to build $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit' or 'STOP'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately
-         * @param {bool} [$params->reduceOnly] true or false whether the order is reduce only
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {string} [$params->timeInForce] 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @return {array} $request to be sent to the exchange
+         * @name hashkey#createSwapOrderRequest
+         * @description helper function to build request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit' or 'STOP'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much of you want to trade in units of the base currency
+         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @param {bool} [params.reduceOnly] true or false whether the order is reduce only
+         * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {string} [params.timeInForce] 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
+         * @param {string} [params.clientOrderId] a unique id for the order
+         * @returns {object} request to be sent to the exchange
          */
         $market = $this->market($symbol);
         $request = array(
@@ -2884,7 +3042,7 @@ class hashkey extends Exchange {
         if ($reduceOnly === true) {
             $suffix = '_CLOSE';
         }
-        $request['side'] = strtoupper($side) . $suffix;
+        $request['side'] = strtoupper(($side)) . $suffix;
         list($timeInForceParam, $paramsTimeInForce) = $this->handle_param_string($paramsReduceOnly, 'timeInForce');
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($isMarketOrder, $timeInForceParam === 'LIMIT_MAKER', $paramsTimeInForce);
         $timeInForce = $timeInForceParam;
@@ -2913,22 +3071,22 @@ class hashkey extends Exchange {
 
     private function do_create_swap_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade order on swap $market
+         * create a trade order on swap market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/create-new-futures-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit' or 'STOP'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of you want to trade in units of the base currency
-         * @param {float} [$price] the $price that the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->postOnly] if true, the order will only be posted to the order book and not executed immediately
-         * @param {bool} [$params->reduceOnly] true or false whether the order is reduce only
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {string} [$params->timeInForce] 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
-         * @param {string} [$params->clientOrderId] a unique id for the order
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {bool} [$params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+         * @param {bool} [$params.reduceOnly] true or false whether the order is reduce only
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {string} [$params.timeInForce] 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
+         * @param {string} [$params.clientOrderId] a unique id for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2966,14 +3124,14 @@ class hashkey extends Exchange {
 
     private function do_create_orders(array $orders, $params = array()) {
         /**
-         * create a list of trade $orders (all $orders should be of the same $symbol)
+         * create a list of trade orders (all orders should be of the same symbol)
          *
-         * @see https://hashkeyglobal-apidoc.readme.io/reference/create-multiple-$orders
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/create-multiple-orders
          * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-create-new-futures-order
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the api endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2995,13 +3153,11 @@ class hashkey extends Exchange {
             $ordersRequests[] = $orderRequest;
         }
         $firstOrder = $this->safe_dict($ordersRequests, 0);
-        $firstSymbol = $this->safe_string($firstOrder, 'symbol');
-        $market = $this->market($firstSymbol);
+        $market = $this->market($this->safe_string($firstOrder, 'symbol'));
         $request = array(
             'orders' => $ordersRequests,
         );
-        $response = null;
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $response = Async\await($this->privatePostApiV1SpotBatchOrders($this->extend($request, $params)));
             //
             //     {
@@ -3030,7 +3186,8 @@ class hashkey extends Exchange {
             //         "concentration": ""
             //     }
             //
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+            return $this->parse_batch_orders($response);
+        } elseif ($market['swap']) {
             $response = Async\await($this->privatePostApiV1FuturesBatchOrders($this->extend($request, $params)));
             //
             //     {
@@ -3067,10 +3224,14 @@ class hashkey extends Exchange {
             //         ]
             //     }
             //
+            return $this->parse_batch_orders($response);
         } else {
-            $marketTypeValue = $this->safe_string($market, 'type', '');
+            $marketTypeValue = $market['type'];
             throw new NotSupported($this->id . ' ' . 'createOrderRequest() is not supported for ' . $marketTypeValue . ' type of markets');
         }
+    }
+
+    public function parse_batch_orders(array $response): array {
         $result = $this->safe_list($response, 'result', array());
         $responseOrders = array();
         for ($i = 0; $i < count($result); $i++) {
@@ -3092,14 +3253,14 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-order
          * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-futures-order
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' - the type of the $market to fetch entry for (default 'spot')
-         * @param {string} [$params->clientOrderId] a unique $id for the order that can be used as an alternative for the $id
-         * @param {bool} [$params->trigger] *swap markets only* true for canceling a trigger order (default false)
-         * @param {bool} [$params->stop] *swap markets only* an alternative for trigger param
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
+         * @param {string} [$params.clientOrderId] a unique id for the order that can be used as an alternative for the id
+         * @param {bool} [$params.trigger] *swap markets only* true for canceling a trigger order (default false)
+         * @param {bool} [$params.stop] *swap markets only* an alternative for trigger param
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $methodName = 'cancelOrder';
         $this->check_type_param($methodName, $params);
@@ -3116,7 +3277,6 @@ class hashkey extends Exchange {
             $market = $this->market($symbol);
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params($methodName, $market, $params, 'spot');
-        $response = null;
         if ($marketType === 'spot') {
             $response = Async\await($this->privateDeleteApiV1SpotOrder($this->extend($request, $paramsMarketType)));
             //
@@ -3135,6 +3295,7 @@ class hashkey extends Exchange {
             //         "side": "SELL"
             //     }
             //
+            return $this->parse_order($this->extend(array(), $response));
         } elseif ($marketType === 'swap') {
             list($isTrigger, $paramsTrigger) = $this->handle_option_bool_and_params_2($paramsMarketType, $methodName, 'stop', 'trigger', false);
             if ($isTrigger) {
@@ -3169,10 +3330,10 @@ class hashkey extends Exchange {
             //         "liquidationType": ""
             //     }
             //
+            return $this->parse_order($this->extend(array(), $response));
         } else {
             throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for ' . $marketType . ' type of markets');
         }
-        return $this->parse_order($response);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -3184,12 +3345,12 @@ class hashkey extends Exchange {
          * cancel all open orders
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-all-open-orders
-         * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-$order
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-order
          *
-         * @param {string} $symbol unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} $symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->side] 'buy' or 'sell'
-         * @return {array} $response from exchange
+         * @param {string} [$params.side] 'buy' or 'sell'
+         * @return {array} response from exchange
          */
         // Does not cancel trigger orders. For canceling trigger order use cancelOrder() or cancelOrders()
         $methodName = 'cancelAllOrders';
@@ -3207,23 +3368,28 @@ class hashkey extends Exchange {
         if ($side !== null) {
             $request['side'] = $side;
         }
-        if ($this->safe_bool($market, 'spot', false)) {
+        if ($market['spot']) {
             $response = Async\await($this->privateDeleteApiV1SpotOpenOrders($this->extend($request, $params)));
             //
             //     { "success": true }
             //
-        } elseif ($this->safe_bool($market, 'swap', false)) {
+            return $this->parse_canceled_batch($response);
+        } elseif ($market['swap']) {
             $response = Async\await($this->privateDeleteApiV1FuturesBatchOrders($this->extend($request, $params)));
             //
             //     { "message": "success", "timestamp": "1723127222198", "code": "0000" }
             //
+            return $this->parse_canceled_batch($response);
         } else {
-            $marketTypeValue = $this->safe_string($market, 'type', '');
+            $marketTypeValue = $market['type'];
             throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for ' . $marketTypeValue . ' type of markets');
         }
+    }
+
+    public function parse_canceled_batch(array $response): array {
         $order = $this->safe_order($response);
         $order['info'] = $response;
-        return array( $order );
+        return array($order);
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -3235,13 +3401,13 @@ class hashkey extends Exchange {
          * cancel multiple orders
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-multiple-orders
-         * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-$order-by-$order-id
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-order-by-order-id
          *
-         * @param {string[]} $ids $order $ids
-         * @param {string} [$symbol] unified $market $symbol (not used by hashkey)
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol (not used by hashkey)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' - the type of the $market to fetch entry for (default 'spot')
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=$order-structure $order structures~
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $methodName = 'cancelOrders';
         if ($this->markets === null) {
@@ -3264,14 +3430,13 @@ class hashkey extends Exchange {
             //         "result": []
             //     }
             //
+            return $this->parse_canceled_batch($response);
         } elseif ($marketTypeOption === 'swap') {
             $response = Async\await($this->privateDeleteApiV1FuturesCancelOrderByIds($request));
+            return $this->parse_canceled_batch($response);
         } else {
             throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for ' . $marketTypeOption . ' type of markets');
         }
-        $order = $this->safe_order($response);
-        $order['info'] = $response;
-        return array( $order );
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -3285,15 +3450,15 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/query-order
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-order
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' - the type of the $market to fetch entry for (default 'spot')
-         * @param {string} [$params->clientOrderId] a unique $id for the order that can be used as an alternative for the $id
-         * @param {string} [$params->accountId] *spot markets only* account $id to fetch the order from
-         * @param {bool} [$params->trigger] *swap markets only* true for fetching a trigger order (default false)
-         * @param {bool} [$params->stop] *swap markets only* an alternative for trigger param
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
+         * @param {string} [$params.clientOrderId] a unique id for the order that can be used as an alternative for the id
+         * @param {string} [$params.accountId] *spot markets only* account id to fetch the order from
+         * @param {bool} [$params.trigger] *swap markets only* true for fetching a trigger order (default false)
+         * @param {bool} [$params.stop] *swap markets only* an alternative for trigger param
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $methodName = 'fetchOrder';
         $this->check_type_param($methodName, $params);
@@ -3310,7 +3475,6 @@ class hashkey extends Exchange {
             $market = $this->market($symbol);
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params($methodName, $market, $paramsClientOrderId, 'spot');
-        $response = null;
         if ($marketType === 'spot') {
             if ($clientOrderId !== null) {
                 $request['origClientOrderId'] = $clientOrderId;
@@ -3345,6 +3509,7 @@ class hashkey extends Exchange {
             //         "sumFeeAmount": "0"
             //     }
             //
+            return $this->parse_order($this->extend(array(), $response));
         } elseif ($marketType === 'swap') {
             list($isTrigger, $paramsTrigger) = $this->handle_option_bool_and_params_2($paramsMarketType, $methodName, 'stop', 'trigger', false);
             if ($isTrigger) {
@@ -3374,10 +3539,10 @@ class hashkey extends Exchange {
             //         "liquidationType": ""
             //     }
             //
+            return $this->parse_order($this->extend(array(), $response));
         } else {
             throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for ' . $marketType . ' type of markets');
         }
-        return $this->parse_order($response);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3393,18 +3558,18 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/sub
          * @see https://hashkeyglobal-apidoc.readme.io/reference/query-open-futures-orders
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in - is mandatory for swap markets
+         * @param {string} [$symbol] unified market symbol of the market orders were made in - is mandatory for swap markets
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve - default 500, maximum 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'spot' or 'swap' - the type of the $market to fetch entries for (default 'spot')
-         * @param {string} [$params->orderId] *spot markets only* the id of the order to fetch
-         * @param {string} [$params->side] *spot markets only* 'buy' or 'sell' - the side of the orders to fetch
-         * @param {string} [$params->fromOrderId] *swap markets only* the id of the order to start from
-         * @param {bool} [$params->trigger] *swap markets only* true for fetching trigger orders (default false)
-         * @param {bool} [$params->stop] *swap markets only* an alternative for trigger param
-         * @param {string} [$params->accountId] account id to fetch the orders from
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to fetch entries for (default 'spot')
+         * @param {string} [$params.orderId] *spot markets only* the id of the order to fetch
+         * @param {string} [$params.side] *spot markets only* 'buy' or 'sell' - the side of the orders to fetch
+         * @param {string} [$params.fromOrderId] *swap markets only* the id of the order to start from
+         * @param {bool} [$params.trigger] *swap markets only* true for fetching trigger orders (default false)
+         * @param {bool} [$params.stop] *swap markets only* an alternative for trigger param
+         * @param {string} [$params.accountId] account id to fetch the orders from
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $methodName = 'fetchOpenOrders';
         $this->check_type_param($methodName, $params);
@@ -3417,7 +3582,9 @@ class hashkey extends Exchange {
         }
         $marketType = 'spot';
         list($marketTypeOption, $paramsMarketType) = $this->handle_market_type_and_params($methodName, $market, $params, $marketType);
-        $paramsExtended = $this->extend(array( 'methodName' => $methodName ), $paramsMarketType);
+        $paramsExtended = $this->extend(array(
+            'methodName' => $methodName,
+        ), $paramsMarketType);
         if ($marketTypeOption === 'spot') {
             return Async\await($this->fetch_open_spot_orders($symbol, $since, $limit, $paramsExtended));
         } elseif ($marketTypeOption === 'swap') {
@@ -3439,14 +3606,14 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-current-open-orders
          * @see https://hashkeyglobal-apidoc.readme.io/reference/sub
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market orders were made in
+         * @param {string} [$symbol] unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve - default 500, maximum 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->orderId] the id of the order to fetch
-         * @param {string} [$params->side] 'buy' or 'sell' - the side of the orders to fetch
-         * @param {string} [$params->accountId] account id to fetch the orders from
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.orderId] the id of the order to fetch
+         * @param {string} [$params.side] 'buy' or 'sell' - the side of the orders to fetch
+         * @param {string} [$params.accountId] account id to fetch the orders from
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3456,11 +3623,11 @@ class hashkey extends Exchange {
         $paramsMethodName = $this->omit($params, 'methodName');
         $market = null;
         $request = array();
-        $response = null;
         list($accountId, $paramsAccountId) = $this->handle_option_string_and_params($paramsMethodName, $methodNameOption, 'accountId');
         if ($accountId !== null) {
             $request['subAccountId'] = $accountId;
             $response = Async\await($this->privateGetApiV1SpotSubAccountOpenOrders($this->extend($request, $paramsAccountId)));
+            return $this->parse_orders($response, $market, $since, $limit);
         } else {
             if ($symbol !== null) {
                 $market = $this->market($symbol);
@@ -3498,8 +3665,8 @@ class hashkey extends Exchange {
             //         }
             //     ]
             //
+            return $this->parse_orders($response, $market, $since, $limit);
         }
-        return $this->parse_orders($response, $market, $since, $limit);
     }
 
     public function fetch_open_swap_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3514,15 +3681,15 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/query-open-futures-orders
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-sub-account-open-orders
          *
-         * @param {string} $symbol *is mandatory* unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol *is mandatory* unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve - maximum 500
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->fromOrderId] the id of the order to start from
-         * @param {bool} [$params->trigger] true for fetching trigger orders (default false)
-         * @param {bool} [$params->stop] an alternative for trigger param
-         * @param {string} [$params->accountId] account id to fetch the orders from
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string} [$params.fromOrderId] the id of the order to start from
+         * @param {bool} [$params.trigger] true for fetching trigger orders (default false)
+         * @param {bool} [$params.stop] an alternative for trigger param
+         * @param {string} [$params.accountId] account id to fetch the orders from
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $methodName = 'fetchOpenSwapOrders';
         $methodNameOption = $this->safe_string($params, 'methodName', $methodName);
@@ -3544,11 +3711,11 @@ class hashkey extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = null;
         list($accountId, $paramsAccountId) = $this->handle_option_string_and_params($paramsTrigger, $methodNameOption, 'accountId');
         if ($accountId !== null) {
             $request['subAccountId'] = $accountId;
             $response = Async\await($this->privateGetApiV1FuturesSubAccountOpenOrders($this->extend($request, $paramsAccountId)));
+            return $this->parse_orders($response, $market, $since, $limit);
         } else {
             $response = Async\await($this->privateGetApiV1FuturesOpenOrders($this->extend($request, $paramsAccountId)));
             // 'LIMIT'
@@ -3594,8 +3761,8 @@ class hashkey extends Exchange {
             //             "stopPrice": "3600"
             //         }
             //     ]
+            return $this->parse_orders($response, $market, $since, $limit);
         }
-        return $this->parse_orders($response, $market, $since, $limit);
     }
 
     public function fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3610,19 +3777,19 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/query-futures-history-orders
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-sub-account-history-orders
          *
-         * @param {string} $symbol *is mandatory for swap markets* unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol *is mandatory for swap markets* unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve - default 500, maximum 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for - only supports the last 90 days timeframe
-         * @param {string} [$params->type] 'spot' or 'swap' - the type of the $market to fetch entries for (default 'spot')
-         * @param {string} [$params->orderId] *spot markets only* the id of the order to fetch
-         * @param {string} [$params->side] *spot markets only* 'buy' or 'sell' - the side of the orders to fetch
-         * @param {string} [$params->fromOrderId] *swap markets only* the id of the order to start from
-         * @param {bool} [$params->trigger] *swap markets only* the id of the order to start from true for fetching trigger orders (default false)
-         * @param {bool} [$params->stop] *swap markets only* the id of the order to start from an alternative for trigger param
-         * @param {string} [$params->accountId] account id to fetch the orders from
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for - only supports the last 90 days timeframe
+         * @param {string} [$params.type] 'spot' or 'swap' - the type of the market to fetch entries for (default 'spot')
+         * @param {string} [$params.orderId] *spot markets only* the id of the order to fetch
+         * @param {string} [$params.side] *spot markets only* 'buy' or 'sell' - the side of the orders to fetch
+         * @param {string} [$params.fromOrderId] *swap markets only* the id of the order to start from
+         * @param {bool} [$params.trigger] *swap markets only* the id of the order to start from true for fetching trigger orders (default false)
+         * @param {bool} [$params.stop] *swap markets only* the id of the order to start from an alternative for trigger param
+         * @param {string} [$params.accountId] account id to fetch the orders from
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $methodName = 'fetchCanceledAndClosedOrders';
         $this->check_type_param($methodName, $params);
@@ -3646,7 +3813,6 @@ class hashkey extends Exchange {
             $market = $this->market($symbol);
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params($methodName, $market, $paramsAccountId, 'spot');
-        $response = null;
         if ($marketType === 'spot') {
             if ($market !== null) {
                 $request['symbol'] = $market['id'];
@@ -3684,6 +3850,7 @@ class hashkey extends Exchange {
             //         ...
             //     ]
             //
+            return $this->parse_orders($response, $market, $since, $limit);
         } elseif ($marketType === 'swap') {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a symbol argument for swap markets');
@@ -3698,6 +3865,7 @@ class hashkey extends Exchange {
             if ($accountId !== null) {
                 $request['subAccountId'] = $accountId;
                 $response = Async\await($this->privateGetApiV1FuturesSubAccountHistoryOrders($this->extend($request, $paramsTrigger)));
+                return $this->parse_orders($response, $market, $since, $limit);
             } else {
                 $response = Async\await($this->privateGetApiV1FuturesHistoryOrders($this->extend($request, $paramsTrigger)));
                 //
@@ -3725,14 +3893,14 @@ class hashkey extends Exchange {
                 //         }
                 //     ]
                 //
+                return $this->parse_orders($response, $market, $since, $limit);
             }
         } else {
             throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for ' . $marketType . ' type of markets');
         }
-        return $this->parse_orders($response, $market, $since, $limit);
     }
 
-    public function check_type_param(string $methodName, array $params) {
+    public function check_type_param(string $methodName, array $params): void {
         // some hashkey endpoints have a type param for swap markets that defines the type of an order
         // type param is reserved in ccxt for defining the type of the market
         // current method warns user if he provides the exchange specific value in type parameter
@@ -3744,7 +3912,7 @@ class hashkey extends Exchange {
 
     public function handle_trigger_option_and_params(array $params, string $methodName, ?bool $defaultValue = null): array {
         list($isTriggerStop, $paramsStop) = $this->handle_option_bool_and_params_2($params, $methodName, 'stop', 'trigger', $defaultValue);
-        return array( $isTriggerStop, $paramsStop );
+        return array($isTriggerStop, $paramsStop);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -3874,16 +4042,15 @@ class hashkey extends Exchange {
                 $type = 'limit';
             }
         }
-        $timeInForce = $this->safe_string($order, 'timeInForce');
-        $postOnly = null;
-        list($type, $timeInForce, $postOnly) = $this->parse_order_type_time_in_force_and_post_only($type, $timeInForce);
+        $rawTimeInForce = $this->safe_string($order, 'timeInForce');
+        $timeInForce = $this->parse_order_time_in_force_value($type, $rawTimeInForce);
+        $typeParsed = $this->parse_order_type($type);
         $average = $this->omit_zero($this->safe_string($order, 'avgPrice'));
         if ($price === null) {
             $price = $average;
         }
-        $side = $this->safe_string_lower($order, 'side');
-        $reduceOnly = null;
-        list($side, $reduceOnly) = $this->parse_order_side_and_reduce_only($side);
+        $rawSide = $this->safe_string_lower($order, 'side');
+        $side = $this->parse_order_side_value($rawSide);
         $feeCurrncyId = $this->safe_string($order, 'feeCoin');
         if ($feeCurrncyId === '') {
             $feeCurrncyId = null;
@@ -3897,7 +4064,7 @@ class hashkey extends Exchange {
             'lastUpdateTimestamp' => $this->safe_integer($order, 'updateTime'),
             'status' => $this->parse_order_status($status),
             'symbol' => $marketResolved['symbol'],
-            'type' => $type,
+            'type' => $typeParsed,
             'timeInForce' => $timeInForce,
             'side' => $side,
             'price' => $price,
@@ -3914,23 +4081,31 @@ class hashkey extends Exchange {
                 'currency' => $this->safe_currency_code($feeCurrncyId),
                 'cost' => $this->omit_zero($this->safe_string($order, 'feeAmount')),
             ),
-            'reduceOnly' => $reduceOnly,
-            'postOnly' => $postOnly,
+            'reduceOnly' => $this->parse_order_reduce_only_value($rawSide),
+            'postOnly' => $this->parse_order_post_only_value($type, $rawTimeInForce),
             'info' => $order,
         ), $marketResolved);
     }
 
-    public function parse_order_side_and_reduce_only(mixed $unparsed) {
-        $parts = explode('_', $unparsed);
-        $side = $parts[0];
-        $secondPart = $this->safe_string($parts, 1);
+    public function parse_order_side_value(?string $unparsed): ?string {
+        if ($unparsed === null) {
+            return null;
+        }
+        return $this->safe_string(explode('_', $unparsed), 0);
+    }
+
+    public function parse_order_reduce_only_value(?string $unparsed): ?bool {
+        if ($unparsed === null) {
+            return null;
+        }
+        $secondPart = $this->safe_string(explode('_', $unparsed), 1);
         if ($secondPart === 'open') {
-            return array( $side, false );
+            return false;
         }
         if ($secondPart === 'close') {
-            return array( $side, true );
+            return true;
         }
-        return array( $side, null );
+        return null;
     }
 
     public function parse_order_status(?string $status): ?string {
@@ -3948,17 +4123,20 @@ class hashkey extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type_time_in_force_and_post_only(?string $type, ?string $timeInForce): array {
+    public function parse_order_time_in_force_value(?string $type, ?string $timeInForce): ?string {
         $isMakerTimeInForce = ($timeInForce === 'LIMIT_MAKER') || ($timeInForce === 'MAKER');
-        $timeInForceParsed = $timeInForce;
         if (($type !== 'LIMIT_MAKER') && $isMakerTimeInForce) {
-            $timeInForceParsed = 'PO';
+            return 'PO';
         }
-        $typeValue = $this->parse_order_type($type);
+        return $timeInForce;
+    }
+
+    public function parse_order_post_only_value(?string $type, ?string $timeInForce): ?bool {
+        $isMakerTimeInForce = ($timeInForce === 'LIMIT_MAKER') || ($timeInForce === 'MAKER');
         if (($type === 'LIMIT_MAKER') || $isMakerTimeInForce) {
-            return array( $typeValue, $timeInForceParsed, true );
+            return true;
         }
-        return array( $typeValue, $timeInForceParsed, null );
+        return null;
     }
 
     public function parse_order_type(?string $type): ?string {
@@ -3968,7 +4146,7 @@ class hashkey extends Exchange {
             'LIMIT_MAKER' => 'limit',
             'MARKET_OF_BASE' => 'market',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function fetch_funding_rate(string $symbol, $params = array()): PromiseInterface {
@@ -3977,13 +4155,13 @@ class hashkey extends Exchange {
 
     private function do_fetch_funding_rate(string $symbol, $params = array()) {
         /**
-         * fetch the current funding $rate
+         * fetch the current funding rate
          *
-         * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-funding-$rate
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-funding-rate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-$rate-structure funding $rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4013,9 +4191,9 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-funding-rate
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures~, indexed by market $symbols
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4078,13 +4256,13 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-history-funding-rate
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->fromId] the id of the $entry to start from
-         * @param {int} [$params->endId] the id of the $entry to end with
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @param {int} [$params.fromId] the id of the entry to start from
+         * @param {int} [$params.endId] the id of the entry to end with
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4139,13 +4317,13 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-positions
          *
          * fetch all open positions
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->side] 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.side] 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         $methodName = 'fetchPositions';
-        if (($symbols === null)) {
+        if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a symbol argument with one single market symbol');
         } else {
             $symbolsLength = count($symbols);
@@ -4156,7 +4334,10 @@ class hashkey extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        return Async\await($this->fetch_positions_for_symbol($symbols[0], $this->extend(array( 'methodName' => 'fetchPositions' ), $params)));
+        $firstSymbol = $this->safe_string($symbols, 0, '');
+        return Async\await($this->fetch_positions_for_symbol($firstSymbol, $this->extend(array(
+            'methodName' => 'fetchPositions',
+        ), $params)));
     }
 
     public function fetch_positions_for_symbol(string $symbol, $params = array()): PromiseInterface {
@@ -4165,15 +4346,15 @@ class hashkey extends Exchange {
 
     private function do_fetch_positions_for_symbol(string $symbol, $params = array()) {
         /**
-         * fetch open positions for a single $market
+         * fetch open positions for a single market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-positions
          *
-         * fetch all open positions for specific $symbol
-         * @param {string} $symbol unified $market $symbol
+         * fetch all open positions for specific symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->side] 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @param {string} [$params.side] 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4182,7 +4363,7 @@ class hashkey extends Exchange {
         $methodName = 'fetchPosition';
         $methodNameOption = $this->safe_string($params, 'methodName', $methodName);
         $paramsMethodName = $this->omit($params, 'methodName');
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new NotSupported($this->id . ' ' . $methodNameOption . '() supports swap markets only');
         }
         $request = array(
@@ -4210,13 +4391,13 @@ class hashkey extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_positions($response, array( $symbol ));
+        return $this->parse_positions($response, array($symbol));
     }
 
     public function parse_position(array $position, ?array $market = null): array {
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return $this->safe_position(array(
             'symbol' => $symbol,
             'id' => null,
@@ -4255,13 +4436,13 @@ class hashkey extends Exchange {
 
     private function do_fetch_leverage(string $symbol, $params = array()) {
         /**
-         * fetch the set $leverage for a $market
+         * fetch the set leverage for a market
          *
-         * @see https://hashkeyglobal-apidoc.readme.io/reference/query-futures-$leverage-trade
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/query-futures-leverage-trade
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$leverage-structure $leverage structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-structure leverage structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4302,14 +4483,14 @@ class hashkey extends Exchange {
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
-         * @see https://hashkeyglobal-apidoc.readme.io/reference/change-futures-$leverage-trade
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/change-futures-leverage-trade
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $response from the exchange
+         * @return {array} response from the exchange
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
@@ -4344,7 +4525,7 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/change-margin-type
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -4360,7 +4541,7 @@ class hashkey extends Exchange {
             throw new ArgumentsRequired($this->id . ' setMarginMode() marginMode must be either cross or isolated');
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' setMarginMode() supports swap markets only');
         }
         $request = array(
@@ -4380,11 +4561,11 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/modify-isolated-position-margin
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->side position side, either 'long' or 'short'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} $params.side position side, either 'long' or 'short'
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'add', $params));
     }
@@ -4399,11 +4580,11 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/modify-isolated-position-margin
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->side position side, either 'long' or 'short'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} $params.side position side, either 'long' or 'short'
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         return Async\await($this->modify_margin_helper($symbol, $amount, 'reduce', $params));
     }
@@ -4417,7 +4598,7 @@ class hashkey extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' modifyMarginHelper() supports swap markets only');
         }
         $sideParam = $this->safe_string($params, 'side');
@@ -4459,6 +4640,7 @@ class hashkey extends Exchange {
         $timestamp = $this->safe_integer($data, 'timestamp');
         $errorCode = $this->safe_string($data, 'code');
         $success = $errorCode === '0000';
+        $status = ($success) ? 'ok' : 'failed';
         return array(
             'info' => $data,
             'symbol' => $marketResolved['symbol'],
@@ -4467,7 +4649,7 @@ class hashkey extends Exchange {
             'amount' => null,
             'total' => $this->safe_number($data, 'margin'),
             'code' => $marketResolved['settle'],
-            'status' => ($success) ? 'ok' : 'failed',
+            'status' => $status,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
         );
@@ -4483,9 +4665,9 @@ class hashkey extends Exchange {
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/exchangeinfo
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures~, indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4583,7 +4765,7 @@ class hashkey extends Exchange {
             $tier = $riskLimits[$i];
             $initialMarginRate = $this->safe_string($tier, 'initialMargin');
             $tiers[] = array(
-                'tier' => $this->sum($i, 1),
+                'tier' => ($i + 1),
                 'symbol' => $this->safe_symbol($marketId, $marketResolved),
                 'currency' => $marketResolved['settle'],
                 'minNotional' => null,
@@ -4602,38 +4784,31 @@ class hashkey extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-vip-information // spot
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-commission-rate-request-weight // swap
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$fee-structure $fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $methodName = 'fetchTradingFee';
-        $response = null;
-        if ($this->safe_bool($market, 'spot', false)) {
-            $response = Async\await($this->fetch_trading_fees($params));
-            $fee = $this->safe_dict($response, $symbol);
+        if ($market['spot']) {
+            $fees = Async\await($this->fetch_trading_fees($params));
+            $fee = $this->safe_dict($fees, $symbol);
             return $fee;
-        } elseif ($this->safe_bool($market, 'swap', false)) {
-            $response = Async\await($this->privateGetApiV1FuturesCommissionRate($this->extend(array( 'symbol' => $market['id'] ), $params)));
-            return $this->parse_trading_fee($response, $market);
-            //
-            //     {
-            //         "openMakerFee": "0.00025",
-            //         "openTakerFee": "0.0006",
-            //         "closeMakerFee": "0.00025",
-            //         "closeTakerFee": "0.0006"
-            //     }
-            //
+        } elseif ($market['swap']) {
+            $swapResponse = Async\await($this->privateGetApiV1FuturesCommissionRate($this->extend(array(
+                'symbol' => $market['id'],
+            ), $params)));
+            return $this->parse_trading_fee($swapResponse, $market);
         } else {
-            $marketTypeValue = $this->safe_string($market, 'type', '');
+            $marketTypeValue = $market['type'];
             throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for ' . $marketTypeValue . ' type of markets');
         }
     }
@@ -4649,7 +4824,7 @@ class hashkey extends Exchange {
          * @see https://hashkeyglobal-apidoc.readme.io/reference/get-vip-information
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4682,7 +4857,8 @@ class hashkey extends Exchange {
         for ($i = 0; $i < count($data); $i++) {
             $fee = $this->safe_dict($data, $i, array());
             $parsedFee = $this->parse_trading_fee($fee);
-            $result[$parsedFee['symbol']] = $parsedFee;
+            $feeSymbol = $this->safe_string($parsedFee, 'symbol', '');
+            $result[$feeSymbol] = $parsedFee;
         }
         return $result;
     }
@@ -4749,7 +4925,9 @@ class hashkey extends Exchange {
                 $headersSigned['Content-Type'] = 'application/json';
                 $bodySigned = $this->json($this->safe_list($params, 'orders'));
                 $signature = $this->hmac($this->encode($this->custom_urlencode($additionalParams)), $this->encode($this->secret), 'sha256');
-                $query = $this->custom_urlencode($this->extend($additionalParams, array( 'signature' => $signature )));
+                $query = $this->custom_urlencode($this->extend($additionalParams, array(
+                    'signature' => $signature,
+                )));
                 $url = $apiUrl . '/' . $path . '?' . $query;
             } else {
                 $totalParams = $this->extend($additionalParams, $params);
@@ -4765,23 +4943,33 @@ class hashkey extends Exchange {
             $headersSigned['INPUT-SOURCE'] = $this->safe_string($this->options, 'broker', '10000700011');
             $headersSigned['broker_sign'] = $signature;
             $bodyResolved = ($method === 'GET') ? null : $bodySigned;
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersSigned );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodyResolved,
+                'headers' => $headersSigned,
+            );
         } else {
             $query = $this->urlencode($params);
             if (strlen($query) !== 0) {
                 $url = $apiUrl . '/' . $path . '?' . $query;
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function custom_urlencode($params = array()): ?string {
+    public function custom_urlencode($params = array()): string {
         $result = $this->urlencode($params);
         $result = str_replace('%2C', ',', $result);
         return $result;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

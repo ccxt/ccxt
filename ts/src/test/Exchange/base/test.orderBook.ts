@@ -29,7 +29,7 @@ function testOrderBook (exchange: Exchange, skippedProperties: object, method: s
     testSharedMethods.assertSymbol (exchange, skippedProperties, method, orderbook, 'symbol', symbol);
     const logText = testSharedMethods.logTemplate (exchange, method, orderbook);
     // todo: check non-emtpy arrays for bids/asks for toptier exchanges
-    const bids = orderbook['bids'];
+    const bids = exchange.safeList (orderbook, 'bids', []);
     const bidsLength = bids.length;
     for (let i = 0; i < bidsLength; i++) {
         const currentBidString = exchange.safeString (bids[i], 0);
@@ -46,7 +46,7 @@ function testOrderBook (exchange: Exchange, skippedProperties: object, method: s
             testSharedMethods.assertGreater (exchange, skippedProperties, method, bids[i], 1, '0');
         }
     }
-    const asks = orderbook['asks'];
+    const asks = exchange.safeList (orderbook, 'asks', []);
     const asksLength = asks.length;
     for (let i = 0; i < asksLength; i++) {
         const currentAskString = exchange.safeString (asks[i], 0);

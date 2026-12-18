@@ -10,721 +10,721 @@ abstract class dydx extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_addresses_address($params = array()) {
+    public function indexer_get_addresses_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_addresses_address_parentsubaccountnumber_number($params = array()) {
+    public function indexer_get_addresses_address_parentsubaccountnumber_number($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/parentSubaccountNumber/{number}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber($params = array()) {
+    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_assetpositions($params = array()) {
+    public function indexer_get_assetpositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('assetPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_assetpositions_parentsubaccountnumber($params = array()) {
+    public function indexer_get_assetpositions_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('assetPositions/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_candles_perpetualmarkets_market($params = array()) {
+    public function indexer_get_candles_perpetualmarkets_market($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/perpetualMarkets/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_compliance_screen_address($params = array()) {
+    public function indexer_get_compliance_screen_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('compliance/screen/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_fills($params = array()) {
+    public function indexer_get_fills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_fills_parentsubaccountnumber($params = array()) {
+    public function indexer_get_fills_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_fundingpayments($params = array()) {
+    public function indexer_get_fundingpayments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fundingPayments', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_fundingpayments_parentsubaccount($params = array()) {
+    public function indexer_get_fundingpayments_parentsubaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fundingPayments/parentSubaccount', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_height($params = array()) {
+    public function indexer_get_height($params = array()): \React\Promise\PromiseInterface {
         return $this->request('height', array('indexer'), 'GET', $params, array("cost" => 0.1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_historical_pnl($params = array()) {
+    public function indexer_get_historical_pnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historical-pnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_historical_pnl_parentsubaccountnumber($params = array()) {
+    public function indexer_get_historical_pnl_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historical-pnl/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_historicalblocktradingrewards_address($params = array()) {
+    public function indexer_get_historicalblocktradingrewards_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalBlockTradingRewards/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_historicalfunding_market($params = array()) {
+    public function indexer_get_historicalfunding_market($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalFunding/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_historicaltradingrewardaggregations_address($params = array()) {
+    public function indexer_get_historicaltradingrewardaggregations_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalTradingRewardAggregations/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_orderbooks_perpetualmarket_market($params = array()) {
+    public function indexer_get_orderbooks_perpetualmarket_market($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbooks/perpetualMarket/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function indexer_get_orders($params = array()) {
+    public function indexer_get_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_orders_parentsubaccountnumber($params = array()) {
+    public function indexer_get_orders_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_orders_orderid($params = array()) {
+    public function indexer_get_orders_orderid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/{orderId}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_perpetualmarkets($params = array()) {
+    public function indexer_get_perpetualmarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarkets', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_perpetualpositions($params = array()) {
+    public function indexer_get_perpetualpositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_perpetualpositions_parentsubaccountnumber($params = array()) {
+    public function indexer_get_perpetualpositions_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualPositions/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_screen($params = array()) {
+    public function indexer_get_screen($params = array()): \React\Promise\PromiseInterface {
         return $this->request('screen', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_sparklines($params = array()) {
+    public function indexer_get_sparklines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sparklines', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_time($params = array()) {
+    public function indexer_get_time($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_trades_perpetualmarket_market($params = array()) {
+    public function indexer_get_trades_perpetualmarket_market($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades/perpetualMarket/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_transfers($params = array()) {
+    public function indexer_get_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_transfers_between($params = array()) {
+    public function indexer_get_transfers_between($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/between', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_transfers_parentsubaccountnumber($params = array()) {
+    public function indexer_get_transfers_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_vault_v1_megavault_historicalpnl($params = array()) {
+    public function indexer_get_vault_v1_megavault_historicalpnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vault/v1/megavault/historicalPnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_vault_v1_megavault_positions($params = array()) {
+    public function indexer_get_vault_v1_megavault_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vault/v1/megavault/positions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_vault_v1_vaults_historicalpnl($params = array()) {
+    public function indexer_get_vault_v1_vaults_historicalpnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vault/v1/vaults/historicalPnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_perpetualmarketsparklines($params = array()) {
+    public function indexer_get_perpetualmarketsparklines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarketSparklines', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_perpetualmarkets_ticker($params = array()) {
+    public function indexer_get_perpetualmarkets_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarkets/{ticker}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_perpetualmarkets_ticker_orderbook($params = array()) {
+    public function indexer_get_perpetualmarkets_ticker_orderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarkets/{ticker}/orderbook', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_trades_perpetualmarket_ticker($params = array()) {
+    public function indexer_get_trades_perpetualmarket_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades/perpetualMarket/{ticker}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_historicalfunding_ticker($params = array()) {
+    public function indexer_get_historicalfunding_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalFunding/{ticker}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_candles_ticker_resolution($params = array()) {
+    public function indexer_get_candles_ticker_resolution($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/{ticker}/{resolution}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_addresses_address_subaccounts($params = array()) {
+    public function indexer_get_addresses_address_subaccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccounts', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber_assetpositions($params = array()) {
+    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber_assetpositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}/assetPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber_perpetualpositions($params = array()) {
+    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber_perpetualpositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}/perpetualPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber_orders($params = array()) {
+    public function indexer_get_addresses_address_subaccountnumber_subaccountnumber_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}/orders', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_fills_parentsubaccount($params = array()) {
+    public function indexer_get_fills_parentsubaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills/parentSubaccount', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_historical_pnl_parentsubaccount($params = array()) {
+    public function indexer_get_historical_pnl_parentsubaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historical-pnl/parentSubaccount', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_pnl($params = array()) {
+    public function indexer_get_pnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_pnl_parentsubaccountnumber($params = array()) {
+    public function indexer_get_pnl_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pnl/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_tradehistory($params = array()) {
+    public function indexer_get_tradehistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tradeHistory', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_get_tradehistory_parentsubaccountnumber($params = array()) {
+    public function indexer_get_tradehistory_parentsubaccountnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tradeHistory/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_post_turnkey_signin($params = array()) {
+    public function indexer_post_turnkey_signin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('turnkey/signin', array('indexer'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexer_post_turnkey_uploadaddress($params = array()) {
+    public function indexer_post_turnkey_uploadaddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('turnkey/uploadAddress', array('indexer'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderpc_get_abci_info($params = array()) {
+    public function noderpc_get_abci_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('abci_info', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderpc_get_block($params = array()) {
+    public function noderpc_get_block($params = array()): \React\Promise\PromiseInterface {
         return $this->request('block', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderpc_get_broadcast_tx_async($params = array()) {
+    public function noderpc_get_broadcast_tx_async($params = array()): \React\Promise\PromiseInterface {
         return $this->request('broadcast_tx_async', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderpc_get_broadcast_tx_sync($params = array()) {
+    public function noderpc_get_broadcast_tx_sync($params = array()): \React\Promise\PromiseInterface {
         return $this->request('broadcast_tx_sync', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderpc_get_tx($params = array()) {
+    public function noderpc_get_tx($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tx', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderest_get_cosmos_auth_v1beta1_account_info_dydxaddress($params = array()) {
+    public function noderest_get_cosmos_auth_v1beta1_account_info_dydxaddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cosmos/auth/v1beta1/account_info/{dydxAddress}', array('nodeRest'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderest_post_cosmos_tx_v1beta1_encode($params = array()) {
+    public function noderest_post_cosmos_tx_v1beta1_encode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cosmos/tx/v1beta1/encode', array('nodeRest'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function noderest_post_cosmos_tx_v1beta1_simulate($params = array()) {
+    public function noderest_post_cosmos_tx_v1beta1_simulate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cosmos/tx/v1beta1/simulate', array('nodeRest'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAddressesAddress($params = array()) {
+    public function indexerGetAddressesAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAddressesAddressParentSubaccountNumberNumber($params = array()) {
+    public function indexerGetAddressesAddressParentSubaccountNumberNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/parentSubaccountNumber/{number}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumber($params = array()) {
+    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAssetPositions($params = array()) {
+    public function indexerGetAssetPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('assetPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAssetPositionsParentSubaccountNumber($params = array()) {
+    public function indexerGetAssetPositionsParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('assetPositions/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetCandlesPerpetualMarketsMarket($params = array()) {
+    public function indexerGetCandlesPerpetualMarketsMarket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/perpetualMarkets/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetComplianceScreenAddress($params = array()) {
+    public function indexerGetComplianceScreenAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('compliance/screen/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetFills($params = array()) {
+    public function indexerGetFills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetFillsParentSubaccountNumber($params = array()) {
+    public function indexerGetFillsParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetFundingPayments($params = array()) {
+    public function indexerGetFundingPayments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fundingPayments', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetFundingPaymentsParentSubaccount($params = array()) {
+    public function indexerGetFundingPaymentsParentSubaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fundingPayments/parentSubaccount', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHeight($params = array()) {
+    public function indexerGetHeight($params = array()): \React\Promise\PromiseInterface {
         return $this->request('height', array('indexer'), 'GET', $params, array("cost" => 0.1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHistoricalPnl($params = array()) {
+    public function indexerGetHistoricalPnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historical-pnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHistoricalPnlParentSubaccountNumber($params = array()) {
+    public function indexerGetHistoricalPnlParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historical-pnl/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHistoricalBlockTradingRewardsAddress($params = array()) {
+    public function indexerGetHistoricalBlockTradingRewardsAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalBlockTradingRewards/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHistoricalFundingMarket($params = array()) {
+    public function indexerGetHistoricalFundingMarket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalFunding/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHistoricalTradingRewardAggregationsAddress($params = array()) {
+    public function indexerGetHistoricalTradingRewardAggregationsAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalTradingRewardAggregations/{address}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetOrderbooksPerpetualMarketMarket($params = array()) {
+    public function indexerGetOrderbooksPerpetualMarketMarket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbooks/perpetualMarket/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function indexerGetOrders($params = array()) {
+    public function indexerGetOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetOrdersParentSubaccountNumber($params = array()) {
+    public function indexerGetOrdersParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetOrdersOrderId($params = array()) {
+    public function indexerGetOrdersOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/{orderId}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPerpetualMarkets($params = array()) {
+    public function indexerGetPerpetualMarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarkets', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPerpetualPositions($params = array()) {
+    public function indexerGetPerpetualPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPerpetualPositionsParentSubaccountNumber($params = array()) {
+    public function indexerGetPerpetualPositionsParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualPositions/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetScreen($params = array()) {
+    public function indexerGetScreen($params = array()): \React\Promise\PromiseInterface {
         return $this->request('screen', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetSparklines($params = array()) {
+    public function indexerGetSparklines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sparklines', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTime($params = array()) {
+    public function indexerGetTime($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTradesPerpetualMarketMarket($params = array()) {
+    public function indexerGetTradesPerpetualMarketMarket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades/perpetualMarket/{market}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTransfers($params = array()) {
+    public function indexerGetTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTransfersBetween($params = array()) {
+    public function indexerGetTransfersBetween($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/between', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTransfersParentSubaccountNumber($params = array()) {
+    public function indexerGetTransfersParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('transfers/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetVaultV1MegavaultHistoricalPnl($params = array()) {
+    public function indexerGetVaultV1MegavaultHistoricalPnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vault/v1/megavault/historicalPnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetVaultV1MegavaultPositions($params = array()) {
+    public function indexerGetVaultV1MegavaultPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vault/v1/megavault/positions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetVaultV1VaultsHistoricalPnl($params = array()) {
+    public function indexerGetVaultV1VaultsHistoricalPnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('vault/v1/vaults/historicalPnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPerpetualMarketSparklines($params = array()) {
+    public function indexerGetPerpetualMarketSparklines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarketSparklines', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPerpetualMarketsTicker($params = array()) {
+    public function indexerGetPerpetualMarketsTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarkets/{ticker}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPerpetualMarketsTickerOrderbook($params = array()) {
+    public function indexerGetPerpetualMarketsTickerOrderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('perpetualMarkets/{ticker}/orderbook', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTradesPerpetualMarketTicker($params = array()) {
+    public function indexerGetTradesPerpetualMarketTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades/perpetualMarket/{ticker}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHistoricalFundingTicker($params = array()) {
+    public function indexerGetHistoricalFundingTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalFunding/{ticker}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetCandlesTickerResolution($params = array()) {
+    public function indexerGetCandlesTickerResolution($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/{ticker}/{resolution}', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAddressesAddressSubaccounts($params = array()) {
+    public function indexerGetAddressesAddressSubaccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccounts', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumberAssetPositions($params = array()) {
+    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumberAssetPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}/assetPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumberPerpetualPositions($params = array()) {
+    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumberPerpetualPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}/perpetualPositions', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumberOrders($params = array()) {
+    public function indexerGetAddressesAddressSubaccountNumberSubaccountNumberOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('addresses/{address}/subaccountNumber/{subaccountNumber}/orders', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetFillsParentSubaccount($params = array()) {
+    public function indexerGetFillsParentSubaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('fills/parentSubaccount', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetHistoricalPnlParentSubaccount($params = array()) {
+    public function indexerGetHistoricalPnlParentSubaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historical-pnl/parentSubaccount', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPnl($params = array()) {
+    public function indexerGetPnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pnl', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetPnlParentSubaccountNumber($params = array()) {
+    public function indexerGetPnlParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pnl/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTradeHistory($params = array()) {
+    public function indexerGetTradeHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tradeHistory', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerGetTradeHistoryParentSubaccountNumber($params = array()) {
+    public function indexerGetTradeHistoryParentSubaccountNumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tradeHistory/parentSubaccountNumber', array('indexer'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerPostTurnkeySignin($params = array()) {
+    public function indexerPostTurnkeySignin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('turnkey/signin', array('indexer'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function indexerPostTurnkeyUploadAddress($params = array()) {
+    public function indexerPostTurnkeyUploadAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('turnkey/uploadAddress', array('indexer'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRpcGetAbciInfo($params = array()) {
+    public function nodeRpcGetAbciInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('abci_info', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRpcGetBlock($params = array()) {
+    public function nodeRpcGetBlock($params = array()): \React\Promise\PromiseInterface {
         return $this->request('block', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRpcGetBroadcastTxAsync($params = array()) {
+    public function nodeRpcGetBroadcastTxAsync($params = array()): \React\Promise\PromiseInterface {
         return $this->request('broadcast_tx_async', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRpcGetBroadcastTxSync($params = array()) {
+    public function nodeRpcGetBroadcastTxSync($params = array()): \React\Promise\PromiseInterface {
         return $this->request('broadcast_tx_sync', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRpcGetTx($params = array()) {
+    public function nodeRpcGetTx($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tx', array('nodeRpc'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress($params = array()) {
+    public function nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cosmos/auth/v1beta1/account_info/{dydxAddress}', array('nodeRest'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRestPostCosmosTxV1beta1Encode($params = array()) {
+    public function nodeRestPostCosmosTxV1beta1Encode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cosmos/tx/v1beta1/encode', array('nodeRest'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function nodeRestPostCosmosTxV1beta1Simulate($params = array()) {
+    public function nodeRestPostCosmosTxV1beta1Simulate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cosmos/tx/v1beta1/simulate', array('nodeRest'), 'POST', $params, array("cost" => 1));
     }
 }

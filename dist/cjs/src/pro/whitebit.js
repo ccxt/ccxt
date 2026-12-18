@@ -118,20 +118,18 @@ class whitebit extends whitebit$1["default"] {
             const data = params[i];
             const marketId = this.safeString(data, 7);
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             const messageHash = 'candles' + ':' + symbol;
             const parsed = this.parseOHLCV(data, market);
-            if (!(symbol in this.ohlcvs)) {
-                this.ohlcvs[symbol] = {};
-            }
-            if (!('unknown' in this.ohlcvs[symbol])) {
+            const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+            if (!('unknown' in symbolOhlcvs)) {
                 const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                const stored = new Cache.ArrayCacheByTimestamp(limit);
-                this.ohlcvs[symbol]['unknown'] = stored;
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol]['unknown'] = new Cache.ArrayCacheByTimestamp(limit);
             }
-            const ohlcv = this.ohlcvs[symbol]['unknown'];
-            ohlcv.append(parsed);
-            client.resolve(ohlcv, messageHash);
+            const stored = this.ohlcvs[symbol]['unknown'];
+            stored.append(parsed);
+            client.resolve(stored, messageHash);
         }
         return message;
     }
@@ -275,7 +273,7 @@ class whitebit extends whitebit$1["default"] {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const method = 'market_subscribe';
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const id = this.incrementingNonce();
         const messageHashes = [];
         const args = [];
@@ -315,7 +313,7 @@ class whitebit extends whitebit$1["default"] {
         const tickers = this.safeList(message, 'params', []);
         const marketId = this.safeString(tickers, 0);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const rawTicker = this.safeDict(tickers, 1, {});
         const messageHash = 'ticker' + ':' + symbol;
         const ticker = this.parseTicker(rawTicker, market);
@@ -323,7 +321,7 @@ class whitebit extends whitebit$1["default"] {
         // watchTicker
         client.resolve(ticker, messageHash);
         // watchTickers
-        const messageHashes = Object.keys(client.futures);
+        const messageHashes = this.findMessageHashes(client, '');
         for (let i = 0; i < messageHashes.length; i++) {
             const currentMessageHash = messageHashes[i];
             if (currentMessageHash.indexOf('tickers') >= 0 && currentMessageHash.indexOf(symbol) >= 0) {
@@ -396,31 +394,27 @@ class whitebit extends whitebit$1["default"] {
         const params = this.safeList(message, 'params', []);
         const marketId = this.safeString(params, 0);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        const symbol = this.safeString(market, 'symbol', '');
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList(params, 1, []);
         const parsedTrades = this.parseTrades(data, market);
         // every re-subscribe replays the recent trades of the markets already subscribed
-        const storedIds = {};
-        for (let i = 0; i < stored.length; i++) {
-            const storedId = this.safeString(stored[i], 'id');
-            if (storedId !== undefined) {
-                storedIds[storedId] = true;
-            }
-        }
+        const tradeIdPrefix = 'tradeId:' + symbol + ':';
         let appended = 0;
         for (let j = 0; j < parsedTrades.length; j++) {
-            const trade = parsedTrades[j];
-            const tradeId = this.safeString(trade, 'id');
-            if ((tradeId !== undefined) && this.safeBool(storedIds, tradeId, false)) {
-                continue;
+            const tradeId = this.safeString(parsedTrades[j], 'id');
+            if (tradeId !== undefined) {
+                const seenKey = tradeIdPrefix + tradeId;
+                if (this.safeBool(this.options, seenKey, false)) {
+                    continue;
+                }
+                this.options[seenKey] = true;
             }
-            stored.append(trade);
+            stored.append(parsedTrades[j]);
             appended = appended + 1;
         }
         if (appended > 0) {
@@ -522,7 +516,7 @@ class whitebit extends whitebit$1["default"] {
                 feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
             }
             else {
-                feeCurrencyCode = marketResolved['quote'];
+                feeCurrencyCode = this.safeString(marketResolved, 'quote');
             }
             fee = {
                 'cost': feeCost,
@@ -678,7 +672,7 @@ class whitebit extends whitebit$1["default"] {
         }
         const timestamp = this.safeTimestamp(order, 'ctime');
         const lastTradeTimestamp = this.safeTimestamp(order, 'mtime');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const rawSide = this.safeInteger(order, 'side');
         let side = 'buy';
         if (rawSide === 1) {
@@ -761,16 +755,15 @@ class whitebit extends whitebit$1["default"] {
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchBalance', undefined, params);
         let messageHash = 'wallet:';
-        let method = undefined;
+        let method = 'balanceMargin_subscribe';
         if (type === 'spot') {
             method = 'balanceSpot_subscribe';
             messageHash += 'spot';
         }
         else {
-            method = 'balanceMargin_subscribe';
             messageHash += 'margin';
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const client = this.client(url);
         this.setBalanceCache(client, type, messageHash);
         const [fetchBalanceSnapshot, paramsFetchBalanceSnapshot] = this.handleOptionBoolAndParams(paramsMarketType, 'watchBalance', 'fetchBalanceSnapshot', true);
@@ -887,8 +880,8 @@ class whitebit extends whitebit$1["default"] {
         }
         client.resolve(this.balance, messageHash);
     }
-    async watchPublic(messageHash, method, reqParams = [], params = {}) {
-        const url = this.safeString(this.urls['api'], 'ws');
+    async watchPublic(messageHash, method, reqParams, params = {}) {
+        const url = this.urls['api']['ws'];
         const id = this.incrementingNonce();
         const request = {
             'id': id,
@@ -902,12 +895,11 @@ class whitebit extends whitebit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const id = this.incrementingNonce();
-        const client = this.safeValue(this.clients, url);
         let request = undefined;
         let marketIds = [];
-        if (client === undefined) {
+        if ((url === undefined) || !(url in this.clients)) {
             const subscription = {};
             const market = this.market(symbol);
             const marketId = market['id'];
@@ -927,7 +919,9 @@ class whitebit extends whitebit$1["default"] {
             return await this.watch(url, messageHash, message, method, subscription);
         }
         else {
-            const subscription = this.safeDict(client.subscriptions, method, {});
+            const client = this.client(url);
+            const subscriptions = client.subscriptions;
+            const subscription = this.safeDict(subscriptions, method, {});
             let hasSymbolSubscription = true;
             const market = this.market(symbol);
             const marketId = market['id'];
@@ -945,7 +939,8 @@ class whitebit extends whitebit$1["default"] {
             else {
                 // resubscribe
                 let marketIdsNew = [];
-                marketIdsNew = Object.keys(subscription);
+                const subscribed = this.extend({}, subscription);
+                marketIdsNew = Object.keys(subscribed);
                 if (isNested) {
                     marketIdsNew = [marketIdsNew];
                 }
@@ -961,10 +956,10 @@ class whitebit extends whitebit$1["default"] {
             }
         }
     }
-    async watchPrivate(messageHash, method, reqParams = [], params = {}) {
+    async watchPrivate(messageHash, method, reqParams, params = {}) {
         this.checkRequiredCredentials();
         await this.authenticate();
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const id = this.incrementingNonce();
         const request = {
             'id': id,
@@ -976,7 +971,7 @@ class whitebit extends whitebit$1["default"] {
     }
     async authenticate(params = {}) {
         this.checkRequiredCredentials();
-        const url = this.safeString(this.urls['api'], 'ws');
+        const url = this.urls['api']['ws'];
         const client = this.client(url);
         const subscribeHash = 'authenticated';
         // handleAuthenticate () resolves the handshake future with 1, so 1 is
@@ -998,7 +993,7 @@ class whitebit extends whitebit$1["default"] {
             await client.future(messageHash);
             return authorized;
         }
-        const authenticated = this.safeValue(client.subscriptions, subscribeHash);
+        const authenticated = this.safeDict(client.subscriptions, subscribeHash);
         if (authenticated !== undefined) {
             // a previous flight already completed the handshake on the client
             return authorized;
@@ -1115,7 +1110,7 @@ class whitebit extends whitebit$1["default"] {
         }
         const id = this.safeInteger(message, 'id');
         if (id !== undefined) {
-            this.handleSubscriptionStatus(client, message, id);
+            this.handleSubscriptionStatus(client, message);
             return;
         }
         const methods = {
@@ -1130,27 +1125,23 @@ class whitebit extends whitebit$1["default"] {
             'deals_update': this.handleMyTrades,
         };
         const topic = this.safeString(message, 'method');
-        const method = this.safeValue(methods, topic);
-        if (method !== undefined) {
+        if ((topic !== undefined) && (topic in methods)) {
+            const method = methods[topic];
             method.call(this, client, message);
         }
     }
-    handleSubscriptionStatus(client, message, id) {
+    handleSubscriptionStatus(client, message) {
+        const id = this.safeInteger(message, 'id');
         // not every method stores its subscription
         // as an object so we can't do indeById here
         const subs = client.subscriptions;
         const values = Object.values(subs);
         for (let i = 0; i < values.length; i++) {
-            const subscription = values[i];
-            if (subscription !== true) {
-                const subId = this.safeInteger(subscription, 'id');
-                if ((subId !== undefined) && (subId === id)) {
-                    const method = this.safeValue(subscription, 'method');
-                    if (method !== undefined) {
-                        method.call(this, client, message);
-                        return;
-                    }
-                }
+            const subscription = this.safeDict(values, i, {});
+            const subId = this.safeInteger(subscription, 'id');
+            if ((subId !== undefined) && (subId === id) && ('method' in subscription)) {
+                this.handleAuthenticate(client, message);
+                return;
             }
         }
     }

@@ -6,20 +6,20 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitstamp import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, DepositWithdrawFees, FundingRate, FundingRateHistory, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidAddress
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
-from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
-from ccxt.base.errors import InvalidNonce
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -170,287 +170,923 @@ class bitstamp(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'ohlc/{pair}/': {'cost': 1},
-                        'order_book/{pair}/': {'cost': 1},
-                        'ticker/': {'cost': 1},
-                        'ticker_hour/{pair}/': {'cost': 1},
-                        'ticker/{pair}/': {'cost': 1},
-                        'transactions/{pair}/': {'cost': 1},
-                        'trading-pairs-info/': {'cost': 1},
-                        'markets/': {'cost': 1},
-                        'currencies/': {'cost': 1},
-                        'eur_usd/': {'cost': 1},
-                        'travel_rule/vasps/': {'cost': 1},
-                        'funding_rate/{market_symbol}/': {'cost': 1},
-                        'funding_rate_history/{pair}/': {'cost': 1},
-                        'derivatives/market_hours/': {'cost': 1},
-                        'derivatives/market_hours/{market_symbol}/': {'cost': 1},
+                        'ohlc/{pair}/': {
+                            'cost': 1,
+                        },
+                        'order_book/{pair}/': {
+                            'cost': 1,
+                        },
+                        'ticker/': {
+                            'cost': 1,
+                        },
+                        'ticker_hour/{pair}/': {
+                            'cost': 1,
+                        },
+                        'ticker/{pair}/': {
+                            'cost': 1,
+                        },
+                        'transactions/{pair}/': {
+                            'cost': 1,
+                        },
+                        'trading-pairs-info/': {
+                            'cost': 1,
+                        },
+                        'markets/': {
+                            'cost': 1,
+                        },
+                        'currencies/': {
+                            'cost': 1,
+                        },
+                        'eur_usd/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/vasps/': {
+                            'cost': 1,
+                        },
+                        'funding_rate/{market_symbol}/': {
+                            'cost': 1,
+                        },
+                        'funding_rate_history/{pair}/': {
+                            'cost': 1,
+                        },
+                        'derivatives/market_hours/': {
+                            'cost': 1,
+                        },
+                        'derivatives/market_hours/{market_symbol}/': {
+                            'cost': 1,
+                        },
+                        'margin_tiers/': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'travel_rule/contacts/': {'cost': 1},
-                        'contacts/{contact_uuid}/': {'cost': 1},
-                        'travel_rule/utxo/xpub_registrations/': {'cost': 1},
-                        'travel_rule/utxo/xpub_registrations/{registration_id}/': {'cost': 1},
-                        'travel_rule/address_verification/': {'cost': 1},
-                        'crypto-transactions/deposits/': {'cost': 1},
-                        'earn/subscriptions/': {'cost': 1},
-                        'earn/transactions/': {'cost': 1},
-                        'trade_history/': {'cost': 1},
-                        'trade_history/{pair}': {'cost': 1},
+                        'travel_rule/contacts/': {
+                            'cost': 1,
+                        },
+                        'contacts/{contact_uuid}/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/utxo/xpub_registrations/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/utxo/xpub_registrations/{registration_id}/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/address_verification/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/contacts/{contact_uuid}/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/satoshi_test/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/': {
+                            'cost': 1,
+                        },
+                        'crypto-transactions/deposits/': {
+                            'cost': 1,
+                        },
+                        'earn/subscriptions/': {
+                            'cost': 1,
+                        },
+                        'earn/transactions/': {
+                            'cost': 1,
+                        },
+                        'trade_history/': {
+                            'cost': 1,
+                        },
+                        'trade_history/{pair}/': {
+                            'cost': 1,
+                        },
+                        'my_markets/': {
+                            'cost': 1,
+                        },
+                        'open_positions/': {
+                            'cost': 1,
+                        },
+                        'open_positions/{market_symbol}/': {
+                            'cost': 1,
+                        },
+                        'position_status/{position_id}/': {
+                            'cost': 1,
+                        },
+                        'position_history/': {
+                            'cost': 1,
+                        },
+                        'position_history/{market_symbol}/': {
+                            'cost': 1,
+                        },
+                        'position_settlement_transactions/': {
+                            'cost': 1,
+                        },
+                        'position_settlement_transactions/{transaction_id}/': {
+                            'cost': 1,
+                        },
+                        'margin_info/': {
+                            'cost': 1,
+                        },
+                        'leverage_settings/': {
+                            'cost': 1,
+                        },
+                        'collateral_currencies/': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'account_balances/': {'cost': 1},
-                        'account_balances/{currency}/': {'cost': 1},
-                        'balance/': {'cost': 1},
-                        'balance/{pair}/': {'cost': 1},
-                        'bch_withdrawal/': {'cost': 1},
-                        'bch_address/': {'cost': 1},
-                        'user_transactions/': {'cost': 1},
-                        'user_transactions/{pair}/': {'cost': 1},
-                        'crypto-transactions/': {'cost': 1},
-                        'crypto-transactions/deposits/{deposit_id}/reject/': {'cost': 1},
-                        'open_order': {'cost': 1},
-                        'open_orders/all/': {'cost': 1},
-                        'open_orders/{pair}/': {'cost': 1},
-                        'replace_order/': {'cost': 1},
-                        'order_status/': {'cost': 1},
-                        'cancel_order/': {'cost': 1},
-                        'cancel_all_orders/': {'cost': 1},
-                        'cancel_all_orders/{pair}/': {'cost': 1},
-                        'buy/{pair}/': {'cost': 1},
-                        'buy/market/{pair}/': {'cost': 1},
-                        'buy/instant/{pair}/': {'cost': 1},
-                        'sell/{pair}/': {'cost': 1},
-                        'sell/market/{pair}/': {'cost': 1},
-                        'sell/instant/{pair}/': {'cost': 1},
-                        'transfer-to-main/': {'cost': 1},
-                        'transfer-from-main/': {'cost': 1},
-                        'my_trading_pairs/': {'cost': 1},
-                        'fees/trading/': {'cost': 1},
-                        'fees/trading/{market_symbol}': {'cost': 1},
-                        'fees/withdrawal/': {'cost': 1},
-                        'fees/withdrawal/{currency}/': {'cost': 1},
-                        'withdrawal-requests/': {'cost': 1},
-                        'withdrawal/open/': {'cost': 1},
-                        'withdrawal/status/': {'cost': 1},
-                        'withdrawal/cancel/': {'cost': 1},
-                        'liquidation_address/new/': {'cost': 1},
-                        'liquidation_address/info/': {'cost': 1},
-                        'btc_unconfirmed/': {'cost': 1},
-                        'websockets_token/': {'cost': 1},
-                        'revoke_all_api_keys/': {'cost': 1},
-                        'get_max_order_amount/': {'cost': 1},
-                        'order_data/': {'cost': 1},
-                        'account_order_data/': {'cost': 1},
+                        'account_balances/': {
+                            'cost': 1,
+                        },
+                        'account_balances/{currency}/': {
+                            'cost': 1,
+                        },
+                        'balance/': {
+                            'cost': 1,
+                        },
+                        'balance/{pair}/': {
+                            'cost': 1,
+                        },
+                        'bch_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'bch_address/': {
+                            'cost': 1,
+                        },
+                        'user_transactions/': {
+                            'cost': 1,
+                        },
+                        'user_transactions/{pair}/': {
+                            'cost': 1,
+                        },
+                        'crypto-transactions/': {
+                            'cost': 1,
+                        },
+                        'crypto-transactions/deposits/{deposit_id}/': {
+                            'cost': 1,
+                        },
+                        'crypto-transactions/deposits/{deposit_id}/reject/': {
+                            'cost': 1,
+                        },
+                        'open_order': {
+                            'cost': 1,
+                        },
+                        'open_orders/': {
+                            'cost': 1,
+                        },
+                        'open_orders/all/': {
+                            'cost': 1,
+                        },
+                        'open_orders/{pair}/': {
+                            'cost': 1,
+                        },
+                        'replace_order/': {
+                            'cost': 1,
+                        },
+                        'order_status/': {
+                            'cost': 1,
+                        },
+                        'cancel_order/': {
+                            'cost': 1,
+                        },
+                        'cancel_all_orders/': {
+                            'cost': 1,
+                        },
+                        'cancel_all_orders/{pair}/': {
+                            'cost': 1,
+                        },
+                        'buy/{pair}/': {
+                            'cost': 1,
+                        },
+                        'buy/market/{pair}/': {
+                            'cost': 1,
+                        },
+                        'buy/instant/{pair}/': {
+                            'cost': 1,
+                        },
+                        'sell/{pair}/': {
+                            'cost': 1,
+                        },
+                        'sell/market/{pair}/': {
+                            'cost': 1,
+                        },
+                        'sell/instant/{pair}/': {
+                            'cost': 1,
+                        },
+                        'transfer-to-main/': {
+                            'cost': 1,
+                        },
+                        'transfer-from-main/': {
+                            'cost': 1,
+                        },
+                        'my_trading_pairs/': {
+                            'cost': 1,
+                        },
+                        'fees/trading/': {
+                            'cost': 1,
+                        },
+                        'fees/trading/{market_symbol}/': {
+                            'cost': 1,
+                        },
+                        'fees/withdrawal/': {
+                            'cost': 1,
+                        },
+                        'fees/withdrawal/{currency}/': {
+                            'cost': 1,
+                        },
+                        'withdrawal-requests/': {
+                            'cost': 1,
+                        },
+                        'withdrawal/open/': {
+                            'cost': 1,
+                        },
+                        'withdrawal/status/': {
+                            'cost': 1,
+                        },
+                        'withdrawal/cancel/': {
+                            'cost': 1,
+                        },
+                        'liquidation_address/new/': {
+                            'cost': 1,
+                        },
+                        'liquidation_address/info/': {
+                            'cost': 1,
+                        },
+                        'instant_convert_address/new/': {
+                            'cost': 1,
+                        },
+                        'instant_convert_address/info/': {
+                            'cost': 1,
+                        },
+                        'close_position/': {
+                            'cost': 1,
+                        },
+                        'close_positions/': {
+                            'cost': 1,
+                        },
+                        'adjust_position_collateral/': {
+                            'cost': 1,
+                        },
+                        'collateral_change_impact/': {
+                            'cost': 1,
+                        },
+                        'estimated_order_impact/': {
+                            'cost': 1,
+                        },
+                        'leverage_settings/': {
+                            'cost': 1,
+                        },
+                        'btc_unconfirmed/': {
+                            'cost': 1,
+                        },
+                        'websockets_token/': {
+                            'cost': 1,
+                        },
+                        'revoke_all_api_keys/': {
+                            'cost': 1,
+                        },
+                        'get_max_order_amount/': {
+                            'cost': 1,
+                        },
+                        'order_data/': {
+                            'cost': 1,
+                        },
+                        'account_order_data/': {
+                            'cost': 1,
+                        },
+                        # the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/': {
+                            'cost': 1,
+                        },
+                        '{currency}_address/': {
+                            'cost': 1,
+                        },
                         # individual coins
-                        'btc_withdrawal/': {'cost': 1},
-                        'btc_address/': {'cost': 1},
-                        'ripple_withdrawal/': {'cost': 1},
-                        'ripple_address/': {'cost': 1},
-                        'ltc_withdrawal/': {'cost': 1},
-                        'ltc_address/': {'cost': 1},
-                        'eth_withdrawal/': {'cost': 1},
-                        'eth_address/': {'cost': 1},
-                        'xrp_withdrawal/': {'cost': 1},
-                        'xrp_address/': {'cost': 1},
-                        'xlm_withdrawal/': {'cost': 1},
-                        'xlm_address/': {'cost': 1},
-                        'pax_withdrawal/': {'cost': 1},
-                        'pax_address/': {'cost': 1},
-                        'link_withdrawal/': {'cost': 1},
-                        'link_address/': {'cost': 1},
-                        'usdc_withdrawal/': {'cost': 1},
-                        'usdc_address/': {'cost': 1},
-                        'omg_withdrawal/': {'cost': 1},
-                        'omg_address/': {'cost': 1},
-                        'dai_withdrawal/': {'cost': 1},
-                        'dai_address/': {'cost': 1},
-                        'knc_withdrawal/': {'cost': 1},
-                        'knc_address/': {'cost': 1},
-                        'mkr_withdrawal/': {'cost': 1},
-                        'mkr_address/': {'cost': 1},
-                        'zrx_withdrawal/': {'cost': 1},
-                        'zrx_address/': {'cost': 1},
-                        'gusd_withdrawal/': {'cost': 1},
-                        'gusd_address/': {'cost': 1},
-                        'aave_withdrawal/': {'cost': 1},
-                        'aave_address/': {'cost': 1},
-                        'bat_withdrawal/': {'cost': 1},
-                        'bat_address/': {'cost': 1},
-                        'uma_withdrawal/': {'cost': 1},
-                        'uma_address/': {'cost': 1},
-                        'snx_withdrawal/': {'cost': 1},
-                        'snx_address/': {'cost': 1},
-                        'uni_withdrawal/': {'cost': 1},
-                        'uni_address/': {'cost': 1},
-                        'yfi_withdrawal/': {'cost': 1},
-                        'yfi_address/': {'cost': 1},
-                        'audio_withdrawal/': {'cost': 1},
-                        'audio_address/': {'cost': 1},
-                        'crv_withdrawal/': {'cost': 1},
-                        'crv_address/': {'cost': 1},
-                        'algo_withdrawal/': {'cost': 1},
-                        'algo_address/': {'cost': 1},
-                        'comp_withdrawal/': {'cost': 1},
-                        'comp_address/': {'cost': 1},
-                        'grt_withdrawal/': {'cost': 1},
-                        'grt_address/': {'cost': 1},
-                        'usdt_withdrawal/': {'cost': 1},
-                        'usdt_address/': {'cost': 1},
-                        'eurt_withdrawal/': {'cost': 1},
-                        'eurt_address/': {'cost': 1},
-                        'matic_withdrawal/': {'cost': 1},
-                        'matic_address/': {'cost': 1},
-                        'sushi_withdrawal/': {'cost': 1},
-                        'sushi_address/': {'cost': 1},
-                        'chz_withdrawal/': {'cost': 1},
-                        'chz_address/': {'cost': 1},
-                        'enj_withdrawal/': {'cost': 1},
-                        'enj_address/': {'cost': 1},
-                        'alpha_withdrawal/': {'cost': 1},
-                        'alpha_address/': {'cost': 1},
-                        'ftt_withdrawal/': {'cost': 1},
-                        'ftt_address/': {'cost': 1},
-                        'storj_withdrawal/': {'cost': 1},
-                        'storj_address/': {'cost': 1},
-                        'axs_withdrawal/': {'cost': 1},
-                        'axs_address/': {'cost': 1},
-                        'sand_withdrawal/': {'cost': 1},
-                        'sand_address/': {'cost': 1},
-                        'hbar_withdrawal/': {'cost': 1},
-                        'hbar_address/': {'cost': 1},
-                        'rgt_withdrawal/': {'cost': 1},
-                        'rgt_address/': {'cost': 1},
-                        'fet_withdrawal/': {'cost': 1},
-                        'fet_address/': {'cost': 1},
-                        'skl_withdrawal/': {'cost': 1},
-                        'skl_address/': {'cost': 1},
-                        'cel_withdrawal/': {'cost': 1},
-                        'cel_address/': {'cost': 1},
-                        'sxp_withdrawal/': {'cost': 1},
-                        'sxp_address/': {'cost': 1},
-                        'ada_withdrawal/': {'cost': 1},
-                        'ada_address/': {'cost': 1},
-                        'slp_withdrawal/': {'cost': 1},
-                        'slp_address/': {'cost': 1},
-                        'ftm_withdrawal/': {'cost': 1},
-                        'ftm_address/': {'cost': 1},
-                        'perp_withdrawal/': {'cost': 1},
-                        'perp_address/': {'cost': 1},
-                        'dydx_withdrawal/': {'cost': 1},
-                        'dydx_address/': {'cost': 1},
-                        'gala_withdrawal/': {'cost': 1},
-                        'gala_address/': {'cost': 1},
-                        'shib_withdrawal/': {'cost': 1},
-                        'shib_address/': {'cost': 1},
-                        'amp_withdrawal/': {'cost': 1},
-                        'amp_address/': {'cost': 1},
-                        'sgb_withdrawal/': {'cost': 1},
-                        'sgb_address/': {'cost': 1},
-                        'avax_withdrawal/': {'cost': 1},
-                        'avax_address/': {'cost': 1},
-                        'wbtc_withdrawal/': {'cost': 1},
-                        'wbtc_address/': {'cost': 1},
-                        'ctsi_withdrawal/': {'cost': 1},
-                        'ctsi_address/': {'cost': 1},
-                        'cvx_withdrawal/': {'cost': 1},
-                        'cvx_address/': {'cost': 1},
-                        'imx_withdrawal/': {'cost': 1},
-                        'imx_address/': {'cost': 1},
-                        'nexo_withdrawal/': {'cost': 1},
-                        'nexo_address/': {'cost': 1},
-                        'ust_withdrawal/': {'cost': 1},
-                        'ust_address/': {'cost': 1},
-                        'ant_withdrawal/': {'cost': 1},
-                        'ant_address/': {'cost': 1},
-                        'gods_withdrawal/': {'cost': 1},
-                        'gods_address/': {'cost': 1},
-                        'rad_withdrawal/': {'cost': 1},
-                        'rad_address/': {'cost': 1},
-                        'band_withdrawal/': {'cost': 1},
-                        'band_address/': {'cost': 1},
-                        'inj_withdrawal/': {'cost': 1},
-                        'inj_address/': {'cost': 1},
-                        'rly_withdrawal/': {'cost': 1},
-                        'rly_address/': {'cost': 1},
-                        'rndr_withdrawal/': {'cost': 1},
-                        'rndr_address/': {'cost': 1},
-                        'vega_withdrawal/': {'cost': 1},
-                        'vega_address/': {'cost': 1},
-                        '1inch_withdrawal/': {'cost': 1},
-                        '1inch_address/': {'cost': 1},
-                        'ens_withdrawal/': {'cost': 1},
-                        'ens_address/': {'cost': 1},
-                        'mana_withdrawal/': {'cost': 1},
-                        'mana_address/': {'cost': 1},
-                        'lrc_withdrawal/': {'cost': 1},
-                        'lrc_address/': {'cost': 1},
-                        'ape_withdrawal/': {'cost': 1},
-                        'ape_address/': {'cost': 1},
-                        'mpl_withdrawal/': {'cost': 1},
-                        'mpl_address/': {'cost': 1},
-                        'euroc_withdrawal/': {'cost': 1},
-                        'euroc_address/': {'cost': 1},
-                        'sol_withdrawal/': {'cost': 1},
-                        'sol_address/': {'cost': 1},
-                        'dot_withdrawal/': {'cost': 1},
-                        'dot_address/': {'cost': 1},
-                        'near_withdrawal/': {'cost': 1},
-                        'near_address/': {'cost': 1},
-                        'doge_withdrawal/': {'cost': 1},
-                        'doge_address/': {'cost': 1},
-                        'flr_withdrawal/': {'cost': 1},
-                        'flr_address/': {'cost': 1},
-                        'dgld_withdrawal/': {'cost': 1},
-                        'dgld_address/': {'cost': 1},
-                        'ldo_withdrawal/': {'cost': 1},
-                        'ldo_address/': {'cost': 1},
-                        'travel_rule/contacts/': {'cost': 1},
-                        'travel_rule/utxo/xpub_registrations/': {'cost': 1},
-                        'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/': {'cost': 1},
-                        'earn/subscribe/': {'cost': 1},
-                        'earn/subscriptions/setting/': {'cost': 1},
-                        'earn/unsubscribe': {'cost': 1},
-                        'wecan_withdrawal/': {'cost': 1},
-                        'wecan_address/': {'cost': 1},
-                        'trac_withdrawal/': {'cost': 1},
-                        'trac_address/': {'cost': 1},
-                        'eurcv_withdrawal/': {'cost': 1},
-                        'eurcv_address/': {'cost': 1},
-                        'pyusd_withdrawal/': {'cost': 1},
-                        'pyusd_address/': {'cost': 1},
-                        'lmwr_withdrawal/': {'cost': 1},
-                        'lmwr_address/': {'cost': 1},
-                        'pepe_withdrawal/': {'cost': 1},
-                        'pepe_address/': {'cost': 1},
-                        'blur_withdrawal/': {'cost': 1},
-                        'blur_address/': {'cost': 1},
-                        'vext_withdrawal/': {'cost': 1},
-                        'vext_address/': {'cost': 1},
-                        'cspr_withdrawal/': {'cost': 1},
-                        'cspr_address/': {'cost': 1},
-                        'vchf_withdrawal/': {'cost': 1},
-                        'vchf_address/': {'cost': 1},
-                        'veur_withdrawal/': {'cost': 1},
-                        'veur_address/': {'cost': 1},
-                        'truf_withdrawal/': {'cost': 1},
-                        'truf_address/': {'cost': 1},
-                        'wif_withdrawal/': {'cost': 1},
-                        'wif_address/': {'cost': 1},
-                        'smt_withdrawal/': {'cost': 1},
-                        'smt_address/': {'cost': 1},
-                        'sui_withdrawal/': {'cost': 1},
-                        'sui_address/': {'cost': 1},
-                        'jup_withdrawal/': {'cost': 1},
-                        'jup_address/': {'cost': 1},
-                        'ondo_withdrawal/': {'cost': 1},
-                        'ondo_address/': {'cost': 1},
-                        'boba_withdrawal/': {'cost': 1},
-                        'boba_address/': {'cost': 1},
-                        'pyth_withdrawal/': {'cost': 1},
-                        'pyth_address/': {'cost': 1},
+                        'btc_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'btc_address/': {
+                            'cost': 1,
+                        },
+                        'ripple_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ripple_address/': {
+                            'cost': 1,
+                        },
+                        'ltc_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ltc_address/': {
+                            'cost': 1,
+                        },
+                        'eth_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'eth_address/': {
+                            'cost': 1,
+                        },
+                        'xrp_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'xrp_address/': {
+                            'cost': 1,
+                        },
+                        'xlm_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'xlm_address/': {
+                            'cost': 1,
+                        },
+                        'pax_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'pax_address/': {
+                            'cost': 1,
+                        },
+                        'link_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'link_address/': {
+                            'cost': 1,
+                        },
+                        'usdc_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'usdc_address/': {
+                            'cost': 1,
+                        },
+                        'omg_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'omg_address/': {
+                            'cost': 1,
+                        },
+                        'dai_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'dai_address/': {
+                            'cost': 1,
+                        },
+                        'knc_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'knc_address/': {
+                            'cost': 1,
+                        },
+                        'mkr_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'mkr_address/': {
+                            'cost': 1,
+                        },
+                        'zrx_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'zrx_address/': {
+                            'cost': 1,
+                        },
+                        'gusd_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'gusd_address/': {
+                            'cost': 1,
+                        },
+                        'aave_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'aave_address/': {
+                            'cost': 1,
+                        },
+                        'bat_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'bat_address/': {
+                            'cost': 1,
+                        },
+                        'uma_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'uma_address/': {
+                            'cost': 1,
+                        },
+                        'snx_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'snx_address/': {
+                            'cost': 1,
+                        },
+                        'uni_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'uni_address/': {
+                            'cost': 1,
+                        },
+                        'yfi_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'yfi_address/': {
+                            'cost': 1,
+                        },
+                        'audio_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'audio_address/': {
+                            'cost': 1,
+                        },
+                        'crv_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'crv_address/': {
+                            'cost': 1,
+                        },
+                        'algo_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'algo_address/': {
+                            'cost': 1,
+                        },
+                        'comp_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'comp_address/': {
+                            'cost': 1,
+                        },
+                        'grt_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'grt_address/': {
+                            'cost': 1,
+                        },
+                        'usdt_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'usdt_address/': {
+                            'cost': 1,
+                        },
+                        'eurt_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'eurt_address/': {
+                            'cost': 1,
+                        },
+                        'matic_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'matic_address/': {
+                            'cost': 1,
+                        },
+                        'sushi_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'sushi_address/': {
+                            'cost': 1,
+                        },
+                        'chz_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'chz_address/': {
+                            'cost': 1,
+                        },
+                        'enj_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'enj_address/': {
+                            'cost': 1,
+                        },
+                        'alpha_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'alpha_address/': {
+                            'cost': 1,
+                        },
+                        'ftt_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ftt_address/': {
+                            'cost': 1,
+                        },
+                        'storj_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'storj_address/': {
+                            'cost': 1,
+                        },
+                        'axs_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'axs_address/': {
+                            'cost': 1,
+                        },
+                        'sand_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'sand_address/': {
+                            'cost': 1,
+                        },
+                        'hbar_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'hbar_address/': {
+                            'cost': 1,
+                        },
+                        'rgt_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'rgt_address/': {
+                            'cost': 1,
+                        },
+                        'fet_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'fet_address/': {
+                            'cost': 1,
+                        },
+                        'skl_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'skl_address/': {
+                            'cost': 1,
+                        },
+                        'cel_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'cel_address/': {
+                            'cost': 1,
+                        },
+                        'sxp_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'sxp_address/': {
+                            'cost': 1,
+                        },
+                        'ada_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ada_address/': {
+                            'cost': 1,
+                        },
+                        'slp_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'slp_address/': {
+                            'cost': 1,
+                        },
+                        'ftm_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ftm_address/': {
+                            'cost': 1,
+                        },
+                        'perp_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'perp_address/': {
+                            'cost': 1,
+                        },
+                        'dydx_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'dydx_address/': {
+                            'cost': 1,
+                        },
+                        'gala_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'gala_address/': {
+                            'cost': 1,
+                        },
+                        'shib_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'shib_address/': {
+                            'cost': 1,
+                        },
+                        'amp_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'amp_address/': {
+                            'cost': 1,
+                        },
+                        'sgb_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'sgb_address/': {
+                            'cost': 1,
+                        },
+                        'avax_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'avax_address/': {
+                            'cost': 1,
+                        },
+                        'wbtc_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'wbtc_address/': {
+                            'cost': 1,
+                        },
+                        'ctsi_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ctsi_address/': {
+                            'cost': 1,
+                        },
+                        'cvx_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'cvx_address/': {
+                            'cost': 1,
+                        },
+                        'imx_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'imx_address/': {
+                            'cost': 1,
+                        },
+                        'nexo_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'nexo_address/': {
+                            'cost': 1,
+                        },
+                        'ust_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ust_address/': {
+                            'cost': 1,
+                        },
+                        'ant_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ant_address/': {
+                            'cost': 1,
+                        },
+                        'gods_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'gods_address/': {
+                            'cost': 1,
+                        },
+                        'rad_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'rad_address/': {
+                            'cost': 1,
+                        },
+                        'band_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'band_address/': {
+                            'cost': 1,
+                        },
+                        'inj_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'inj_address/': {
+                            'cost': 1,
+                        },
+                        'rly_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'rly_address/': {
+                            'cost': 1,
+                        },
+                        'rndr_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'rndr_address/': {
+                            'cost': 1,
+                        },
+                        'vega_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'vega_address/': {
+                            'cost': 1,
+                        },
+                        '1inch_withdrawal/': {
+                            'cost': 1,
+                        },
+                        '1inch_address/': {
+                            'cost': 1,
+                        },
+                        'ens_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ens_address/': {
+                            'cost': 1,
+                        },
+                        'mana_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'mana_address/': {
+                            'cost': 1,
+                        },
+                        'lrc_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'lrc_address/': {
+                            'cost': 1,
+                        },
+                        'ape_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ape_address/': {
+                            'cost': 1,
+                        },
+                        'mpl_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'mpl_address/': {
+                            'cost': 1,
+                        },
+                        'euroc_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'euroc_address/': {
+                            'cost': 1,
+                        },
+                        'sol_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'sol_address/': {
+                            'cost': 1,
+                        },
+                        'dot_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'dot_address/': {
+                            'cost': 1,
+                        },
+                        'near_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'near_address/': {
+                            'cost': 1,
+                        },
+                        'doge_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'doge_address/': {
+                            'cost': 1,
+                        },
+                        'flr_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'flr_address/': {
+                            'cost': 1,
+                        },
+                        'dgld_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'dgld_address/': {
+                            'cost': 1,
+                        },
+                        'ldo_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ldo_address/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/contacts/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/addresses/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/satoshi_test/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/utxo/xpub_registrations/': {
+                            'cost': 1,
+                        },
+                        'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/': {
+                            'cost': 1,
+                        },
+                        'earn/subscribe/': {
+                            'cost': 1,
+                        },
+                        'earn/subscriptions/setting/': {
+                            'cost': 1,
+                        },
+                        'earn/unsubscribe/': {
+                            'cost': 1,
+                        },
+                        'wecan_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'wecan_address/': {
+                            'cost': 1,
+                        },
+                        'trac_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'trac_address/': {
+                            'cost': 1,
+                        },
+                        'eurcv_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'eurcv_address/': {
+                            'cost': 1,
+                        },
+                        'pyusd_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'pyusd_address/': {
+                            'cost': 1,
+                        },
+                        'lmwr_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'lmwr_address/': {
+                            'cost': 1,
+                        },
+                        'pepe_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'pepe_address/': {
+                            'cost': 1,
+                        },
+                        'blur_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'blur_address/': {
+                            'cost': 1,
+                        },
+                        'vext_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'vext_address/': {
+                            'cost': 1,
+                        },
+                        'cspr_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'cspr_address/': {
+                            'cost': 1,
+                        },
+                        'vchf_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'vchf_address/': {
+                            'cost': 1,
+                        },
+                        'veur_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'veur_address/': {
+                            'cost': 1,
+                        },
+                        'truf_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'truf_address/': {
+                            'cost': 1,
+                        },
+                        'wif_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'wif_address/': {
+                            'cost': 1,
+                        },
+                        'smt_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'smt_address/': {
+                            'cost': 1,
+                        },
+                        'sui_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'sui_address/': {
+                            'cost': 1,
+                        },
+                        'jup_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'jup_address/': {
+                            'cost': 1,
+                        },
+                        'ondo_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'ondo_address/': {
+                            'cost': 1,
+                        },
+                        'boba_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'boba_address/': {
+                            'cost': 1,
+                        },
+                        'pyth_withdrawal/': {
+                            'cost': 1,
+                        },
+                        'pyth_address/': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -548,17 +1184,17 @@ class bitstamp(Exchange, ImplicitAPI):
                     'Your account is frozen': PermissionDenied,
                     'Please update your profile with your FATCA information, before using API.': PermissionDenied,
                     'Order not found.': OrderNotFound,
-                    "Bitstamp.net is under scheduled maintenance. We'll be back soon.": OnMaintenance,  # { "error": "Bitstamp.net is under scheduled maintenance. We'll be back soon." }
-                    'Order could not be placed.': ExchangeNotAvailable,  # Order could not be placed (perhaps due to internal error or trade halt). Please retry placing order.
+                    'Bitstamp.net is under scheduled maintenance. We\'ll be back soon.': OnMaintenance,
+                    'Order could not be placed.': ExchangeNotAvailable,
                     'Invalid offset.': BadRequest,
-                    'Trading is currently unavailable for your account.': AccountSuspended,  # {"status": "error", "reason": {"__all__": ["Trading is currently unavailable for your account."]}, "response_code": "403.004"}
+                    'Trading is currently unavailable for your account.': AccountSuspended,
                 },
                 'broad': {
-                    'Minimum order size is': InvalidOrder,  # Minimum order size is 5.0 EUR.
+                    'Minimum order size is': InvalidOrder,
                     'Price is more than': InvalidOrder,
-                    'Check your account balance for details.': InsufficientFunds,  # You have only 0.00100000 BTC available. Check your account balance for details.
-                    'Ensure self value has at least': InvalidAddress,  # Ensure this value has at least 25 characters (it has 4).
-                    'Ensure that there are no more than': InvalidOrder,  # {"status": "error", "reason": {"amount": ["Ensure that there are no more than 0 decimal places."], "__all__": [""]}}
+                    'Check your account balance for details.': InsufficientFunds,
+                    'Ensure this value has at least': InvalidAddress,
+                    'Ensure that there are no more than': InvalidOrder,
                 },
             },
             'features': {
@@ -706,6 +1342,8 @@ class bitstamp(Exchange, ImplicitAPI):
                     subType = 'inverse'
             isSpot = (type == 'spot')
             settle = self.safe_currency_code(settleId) if (settleId is not None and settleId != '') else None
+            linear = None if isSpot else True
+            inverse = None if isSpot else False
             result.append({
                 'id': self.safe_string(market, 'market_symbol'),
                 'symbol': symbol,
@@ -724,8 +1362,8 @@ class bitstamp(Exchange, ImplicitAPI):
                 'option': False,
                 'active': (self.safe_string(market, 'trading') == 'Enabled'),
                 'contract': not isSpot,
-                'linear': None if isSpot else True,
-                'inverse': None if isSpot else False,
+                'linear': linear,
+                'inverse': inverse,
                 'contractSize': None,
                 'expiry': None,
                 'expiryDatetime': None,
@@ -770,7 +1408,7 @@ class bitstamp(Exchange, ImplicitAPI):
         return {
             'id': id,
             'code': code,
-            'info': originalPayload,  # the original payload
+            'info': originalPayload,
             'type': currencyType,
             'name': name,
             'active': True,
@@ -893,7 +1531,7 @@ class bitstamp(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.bitstamp.net/api/#tag/Order-book/operation/GetOrderBook
 
@@ -1062,14 +1700,7 @@ class bitstamp(Exchange, ImplicitAPI):
         currencyId = self.safe_string_lower(transaction, 'currency')
         if currencyId is not None:
             return currencyId
-        transactionOmitted = self.omit(transaction, [
-            'fee',
-            'price',
-            'datetime',
-            'type',
-            'status',
-            'id',
-        ])
+        transactionOmitted = self.omit(transaction, ['fee', 'price', 'datetime', 'type', 'status', 'id'])
         ids = list(transactionOmitted.keys())
         for i in range(0, len(ids)):
             id = ids[i]
@@ -1080,7 +1711,7 @@ class bitstamp(Exchange, ImplicitAPI):
         return None
 
     def get_market_from_trade(self, trade: dict) -> Market:
-        tradeOmitted = self.omit(trade, [
+        tradeOmitted = self.extend({}, self.omit(trade, [
             'fee',
             'price',
             'datetime',
@@ -1088,7 +1719,7 @@ class bitstamp(Exchange, ImplicitAPI):
             'type',
             'order_id',
             'side',
-        ])
+        ]))
         currencyIds = list(tradeOmitted.keys())
         numCurrencyIds = len(currencyIds)
         if numCurrencyIds > 2:
@@ -1149,13 +1780,13 @@ class bitstamp(Exchange, ImplicitAPI):
         side = None
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'amount')
-        type = None
         costString = self.safe_string(trade, 'cost')
         rawMarketId = None
         # resolved in the key scan below, falling back to the passed market
         marketResolved = market
         if market is None:
-            keys = list(trade.keys())
+            tradeCopy = self.extend({}, trade)
+            keys = list(tradeCopy.keys())
             for i in range(0, len(keys)):
                 currentKey = keys[i]
                 if currentKey != 'order_id' and currentKey.find('_') >= 0:
@@ -1163,7 +1794,7 @@ class bitstamp(Exchange, ImplicitAPI):
                     marketResolved = self.safe_market(rawMarketId, marketResolved, '_')
         # if the market is still not defined
         # try to deduce it from used keys
-        if marketResolved is None:
+        if self.safe_string(marketResolved, 'symbol') is None:
             marketResolved = self.get_market_from_trade(trade)
         feeCostString = self.safe_string(trade, 'fee')
         feeCurrency = self.safe_string(marketResolved, 'quote')
@@ -1197,7 +1828,8 @@ class bitstamp(Exchange, ImplicitAPI):
                 seconds = self.parse_to_int(datetimeString)
                 timestamp = seconds * 1000
         # if it is a private trade
-        if 'id' in trade:
+        tradeId = self.safe_string(trade, 'id')
+        if tradeId is not None:
             if amountString is not None:
                 isAmountNeg = Precise.string_lt(amountString, '0')
                 if isAmountNeg:
@@ -1228,7 +1860,7 @@ class bitstamp(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'symbol': symbol,
             'order': self.safe_string(trade, 'order_id'),
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': None,
             'price': priceString,
@@ -1277,7 +1909,7 @@ class bitstamp(Exchange, ImplicitAPI):
         #
         return self.parse_trades(response, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "high": "9064.77",
@@ -1329,29 +1961,28 @@ class bitstamp(Exchange, ImplicitAPI):
                 if untilIsDefined:
                     # Math.min (start + duration * limit - 1, untilSeconds) on integers
                     untilSeconds = self.parse_to_int(until / 1000)
-                    request['end'] = untilSeconds if ((untilSeconds - start) < duration * limit - 1) else self.sum(start, duration * limit - 1)
+                    request['end'] = untilSeconds if ((untilSeconds - start) < duration * limit - 1) else (start + (duration * limit - 1))
                 else:
-                    request['end'] = self.sum(start, duration * limit - 1)
+                    request['end'] = (start + (duration * limit - 1))
             elif untilIsDefined:
                 untilEnd = self.parse_to_int(until / 1000)
                 request['end'] = untilEnd
                 request['start'] = untilEnd - (duration * limit) - 1
             request['limit'] = min(limit, 1000)  # min 1, max 1000
+        elif since is None:
+            request['limit'] = 1000
+            if untilIsDefined:
+                untilEndDefault = self.parse_to_int(until / 1000)
+                request['start'] = untilEndDefault - (duration * 1000) - 1
+                request['end'] = untilEndDefault
         else:
-            if since is None:
-                request['limit'] = 1000
-                if untilIsDefined:
-                    untilEndDefault = self.parse_to_int(until / 1000)
-                    request['start'] = untilEndDefault - (duration * 1000) - 1
-                    request['end'] = untilEndDefault
+            startDefault = self.parse_to_int(since / 1000)
+            request['start'] = startDefault
+            if untilIsDefined:
+                request['end'] = self.parse_to_int(until / 1000)
             else:
-                startDefault = self.parse_to_int(since / 1000)
-                request['start'] = startDefault
-                if untilIsDefined:
-                    request['end'] = self.parse_to_int(until / 1000)
-                else:
-                    request['end'] = self.sum(startDefault, duration * 1000 - 1)
-                request['limit'] = 1000
+                request['end'] = (startDefault + (duration * 1000 - 1))
+            request['limit'] = 1000
         paramsOmitted = self.omit(params, 'until')
         response = await self.publicGetOhlcPair(self.extend(request, paramsOmitted))
         #
@@ -1465,11 +2096,14 @@ class bitstamp(Exchange, ImplicitAPI):
         }
 
     def parse_trading_fees(self, fees: list[dict]) -> dict:
-        result = {'info': fees}
+        result = {
+            'info': fees,
+        }
         feesList = self.to_array(fees)
         for i in range(0, len(feesList)):
-            fee = self.parse_trading_fee(feesList[i])
-            symbol = fee['symbol']
+            feeRow = self.safe_dict(feesList, i, {})
+            fee = self.parse_trading_fee(feeRow)
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -1502,9 +2136,9 @@ class bitstamp(Exchange, ImplicitAPI):
         #
         return self.parse_trading_fees(response)
 
-    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}):
+    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}) -> dict:
         """
- @deprecated
+        @deprecated
         please use fetchDepositWithdrawFees instead
 
         https://www.bitstamp.net/api/#tag/Fees
@@ -1528,7 +2162,7 @@ class bitstamp(Exchange, ImplicitAPI):
         #
         return self.parse_transaction_fees(response)
 
-    def parse_transaction_fees(self, response: object, codes: Strings = None) -> dict:
+    def parse_transaction_fees(self, response: list, codes: Strings = None) -> dict:
         result = {}
         currencies = self.index_by(response, 'currency')
         ids = list(currencies.keys())
@@ -1536,7 +2170,7 @@ class bitstamp(Exchange, ImplicitAPI):
             id = ids[i]
             fees = self.safe_dict(response, i, {})
             code = self.safe_currency_code(id)
-            if (codes is not None) and not self.in_array(code, codes):
+            if (codes is not None) and (code not in codes):
                 continue
             if code is not None:
                 result[code] = {
@@ -1570,32 +2204,41 @@ class bitstamp(Exchange, ImplicitAPI):
         #     ]
         #
         responseByCurrencyId = self.group_by(response, 'currency')
-        return self.parse_deposit_withdraw_fees(responseByCurrencyId, codes)
-
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
-        result = self.deposit_withdraw_fee(fee)
-        code = self.safe_string(currency, 'code')
-        feeEntries = self.to_array(fee)
-        for j in range(0, len(feeEntries)):
-            networkEntry = self.safe_dict(feeEntries, j)
-            networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'network'), code)
-            withdrawFee = self.safe_number(networkEntry, 'fee')
-            result['withdraw'] = {
-                'fee': withdrawFee,
-                'percentage': None,
-            }
-            if networkCode is not None:
-                result['networks'][networkCode] = {
-                    'withdraw': {
+        keys = list(responseByCurrencyId.keys())
+        depositWithdrawFees = {}
+        for i in range(0, len(keys)):
+            currencyId = keys[i]
+            currency = self.safe_currency(currencyId)
+            code = self.safe_string(currency, 'code')
+            if (codes is None) or ((code in codes)):
+                feeEntries = self.safe_list(responseByCurrencyId, currencyId, [])
+                feeEntriesLength = len(feeEntries)
+                networks = {}
+                withdrawFee = None
+                for j in range(0, feeEntriesLength):
+                    networkEntry = self.safe_dict(feeEntries, j)
+                    networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'network'), code)
+                    withdrawFee = self.safe_number(networkEntry, 'fee')
+                    if networkCode is not None:
+                        networks[networkCode] = {
+                            'withdraw': {
+                                'fee': withdrawFee,
+                                'percentage': None,
+                            },
+                            'deposit': {
+                                'fee': None,
+                                'percentage': None,
+                            },
+                        }
+                result = self.deposit_withdraw_fee(feeEntries)
+                if feeEntriesLength > 0:
+                    result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': None,
-                    },
-                    'deposit': {
-                        'fee': None,
-                        'percentage': None,
-                    },
-                }
-        return result
+                    }
+                result['networks'] = networks
+                depositWithdrawFees[code] = result
+        return depositWithdrawFees
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1627,28 +2270,26 @@ class bitstamp(Exchange, ImplicitAPI):
         if clientOrderId is not None:
             request['client_order_id'] = clientOrderId
         paramsOmitted = self.omit(params, ['clientOrderId']) if (clientOrderId is not None) else params
-        response = None
-        capitalizedSide = self.capitalize(side)
-        if type == 'market':
-            if capitalizedSide == 'Buy':
-                response = await self.privatePostBuyMarketPair(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privatePostSellMarketPair(self.extend(request, paramsOmitted))
-        elif type == 'instant':
-            if capitalizedSide == 'Buy':
-                response = await self.privatePostBuyInstantPair(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privatePostSellInstantPair(self.extend(request, paramsOmitted))
-        else:
+        if (type != 'market') and (type != 'instant'):
             request['price'] = self.price_to_precision(symbol, price)
-            if capitalizedSide == 'Buy':
-                response = await self.privatePostBuyPair(self.extend(request, paramsOmitted))
-            else:
-                response = await self.privatePostSellPair(self.extend(request, paramsOmitted))
+        response = await self.submit_order(type, self.capitalize(side), self.extend(request, paramsOmitted))
         orderResponse = {} if (response is None) else response
         order = self.parse_order(orderResponse, market)
         order['type'] = type
         return order
+
+    async def submit_order(self, type: str, capitalizedSide: str, request: dict) -> dict:
+        if type == 'market':
+            if capitalizedSide == 'Buy':
+                return await self.privatePostBuyMarketPair(request)
+            return await self.privatePostSellMarketPair(request)
+        elif type == 'instant':
+            if capitalizedSide == 'Buy':
+                return await self.privatePostBuyInstantPair(request)
+            return await self.privatePostSellInstantPair(request)
+        if capitalizedSide == 'Buy':
+            return await self.privatePostBuyPair(request)
+        return await self.privatePostSellPair(request)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1721,7 +2362,7 @@ class bitstamp(Exchange, ImplicitAPI):
         https://www.bitstamp.net/api/#tag/Orders/operation/CancelAllOrders
         https://www.bitstamp.net/api/#tag/Orders/operation/CancelOrdersForMarket
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1729,13 +2370,11 @@ class bitstamp(Exchange, ImplicitAPI):
             await self.load_markets()
         market = None
         request = {}
-        response = None
         if symbol is not None:
             market = self.market(symbol)
             request['pair'] = market['id']
-            response = await self.privatePostCancelAllOrdersPair(self.extend(request, params))
-        else:
-            response = await self.privatePostCancelAllOrders(self.extend(request, params))
+        requestParams = self.extend(request, params)
+        response = await self.privatePostCancelAllOrdersPair(requestParams) if (symbol is not None) else await self.privatePostCancelAllOrders(requestParams)
         #
         #    {
         #        "canceled": [
@@ -1764,7 +2403,7 @@ class bitstamp(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    async def fetch_order_status(self, id: str, symbol: Str = None, params: dict = {}):
+    async def fetch_order_status(self, id: str, symbol: Str = None, params: dict = {}) -> Str:
         if self.markets is None:
             await self.load_markets()
         clientOrderId = self.safe_string_2(params, 'client_order_id', 'clientOrderId')
@@ -1843,11 +2482,8 @@ class bitstamp(Exchange, ImplicitAPI):
             request['pair'] = market['id']
         if limit is not None:
             request['limit'] = limit
-        response = None
-        if symbol is not None:
-            response = await self.privatePostUserTransactionsPair(self.extend(request, params))
-        else:
-            response = await self.privatePostUserTransactions(self.extend(request, params))
+        requestParams = self.extend(request, params)
+        response = await self.privatePostUserTransactionsPair(requestParams) if (symbol is not None) else await self.privatePostUserTransactions(requestParams)
         result = self.filter_by(response, 'type', '2')
         return self.parse_trades(result, market, since, limit)
 
@@ -1862,7 +2498,7 @@ class bitstamp(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.subType]: "linear" or "inverse"
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
@@ -1896,7 +2532,7 @@ class bitstamp(Exchange, ImplicitAPI):
         values = self.safe_list(response, 'funding_rate_history', [])
         return self.parse_funding_rate_histories(values, market, since, limit)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "funding_rate": "0.0024",
@@ -2054,11 +2690,12 @@ class bitstamp(Exchange, ImplicitAPI):
         feeCost = self.safe_string(transaction, 'fee')
         feeCurrency = None
         amount = None
-        if 'amount' in transaction:
-            amount = self.safe_string(transaction, 'amount')
+        transactionAmount = self.safe_string(transaction, 'amount')
+        if transactionAmount is not None:
+            amount = transactionAmount
         elif currency is not None:
             amount = self.safe_string(transaction, currency['id'])
-            feeCurrency = currency['code']
+            feeCurrency = self.safe_string(currency, 'code')
         elif (code is not None) and (currencyId is not None):
             amount = self.safe_string(transaction, currencyId)
             feeCurrency = code
@@ -2066,12 +2703,13 @@ class bitstamp(Exchange, ImplicitAPI):
             # withdrawals have a negative amount
             amount = Precise.string_abs(amount)
         status = 'ok'
-        if 'status' in transaction:
-            status = self.parse_transaction_status(self.safe_string(transaction, 'status'))
+        rawStatus = self.safe_string(transaction, 'status')
+        if rawStatus is not None:
+            status = self.parse_transaction_status(rawStatus)
         type = None
-        if 'type' in transaction:
+        rawType = self.safe_string(transaction, 'type')
+        if rawType is not None:
             # from fetchDepositsWithdrawals
-            rawType = self.safe_string(transaction, 'type')
             if rawType == '0':
                 type = 'deposit'
             elif rawType == '1':
@@ -2086,7 +2724,8 @@ class bitstamp(Exchange, ImplicitAPI):
             # dt (destination tag) is embedded into the address field
             addressParts = addressRaw.split('?dt=')
             address = self.safe_string(addressParts, 0)
-            if len(addressParts) > 1:
+            addressPartsLength = len(addressParts)
+            if addressPartsLength > 1:
                 tag = self.safe_string(addressParts, 1)
         fee = {
             'currency': None,
@@ -2128,11 +2767,11 @@ class bitstamp(Exchange, ImplicitAPI):
         #   0 (open), 1 (in process), 2 (finished), 3 (canceled) or 4 (failed).
         #
         statuses = {
-            '0': 'pending',  # Open
-            '1': 'pending',  # In process
-            '2': 'ok',  # Finished
-            '3': 'canceled',  # Canceled
-            '4': 'failed',  # Failed
+            '0': 'pending',
+            '1': 'pending',
+            '2': 'ok',
+            '3': 'canceled',
+            '4': 'failed',
         }
         return self.safe_string(statuses, status, status)
 
@@ -2244,7 +2883,7 @@ class bitstamp(Exchange, ImplicitAPI):
             '2': 'trade',
             '14': 'transfer',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -2277,7 +2916,8 @@ class bitstamp(Exchange, ImplicitAPI):
         if type == 'trade':
             parsedTrade = self.parse_trade(item)
             market = None
-            keys = list(item.keys())
+            itemDict = self.extend({}, item)
+            keys = list(itemDict.keys())
             for i in range(0, len(keys)):
                 currentKey = keys[i]
                 if currentKey.find('_') >= 0:
@@ -2285,7 +2925,7 @@ class bitstamp(Exchange, ImplicitAPI):
                     market = self.safe_market(marketId, market)
             # if the market is still not defined
             # try to deduce it from used keys
-            if market is None:
+            if self.safe_string(market, 'symbol') is None:
                 market = self.get_market_from_trade(item)
             direction = 'in' if (self.safe_string(parsedTrade, 'side') == 'buy') else 'out'
             return self.safe_ledger_entry({
@@ -2309,13 +2949,13 @@ class bitstamp(Exchange, ImplicitAPI):
             parsedTransaction = self.parse_transaction(item, currency)
             direction = None
             transactionCurrency = self.safe_string(parsedTransaction, 'currency')
-            hasTransactionCurrency = not ('amount' in item) and (transactionCurrency is not None)
+            itemAmount = self.safe_string(item, 'amount')
+            hasTransactionCurrency = (itemAmount is None) and (transactionCurrency is not None)
             currencyResolved = currency
             if hasTransactionCurrency:
                 currencyResolved = self.currency(self.safe_string(parsedTransaction, 'currency'))
-            if 'amount' in item:
-                amount = self.safe_string(item, 'amount')
-                direction = 'in' if Precise.string_gt(amount, '0') else 'out'
+            if itemAmount is not None:
+                direction = 'in' if Precise.string_gt(itemAmount, '0') else 'out'
             elif transactionCurrency is not None:
                 amount = self.safe_string(item, self.safe_string(currencyResolved, 'id'))
                 direction = 'in' if Precise.string_gt(amount, '0') else 'out'
@@ -2461,7 +3101,7 @@ class bitstamp(Exchange, ImplicitAPI):
 
     def get_currency_name(self, code: str) -> str:
         """
- @ignore
+        @ignore
         :param str code: Unified currency code
         :returns str: lowercase version of code
         """
@@ -2472,7 +3112,7 @@ class bitstamp(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.bitstamp.net/api/#tag/Deposits/operation/GetCryptoDepositAddress
 
@@ -2519,8 +3159,6 @@ class bitstamp(Exchange, ImplicitAPI):
         request = {
             'amount': amount,
         }
-        currency = None
-        response = None
         if not self.is_fiat(code):
             if code == 'XRP':
                 if tagWithdrawTag is not None:
@@ -2532,12 +3170,13 @@ class bitstamp(Exchange, ImplicitAPI):
             # the per-currency implicit methods (privatePostBtcWithdrawal etc.) all
             # route through request(), called here directly to avoid dynamic dispatch
             response = await self.request(self.get_currency_name(code) + '_withdrawal/', ['private'], 'POST', self.extend(request, paramsWithdrawTag))
+            return self.parse_transaction(self.extend({}, response))
         else:
             currency = self.currency(code)
             request['iban'] = address
             request['account_currency'] = currency['id']
             response = await self.privatePostWithdrawalOpen(self.extend(request, paramsWithdrawTag))
-        return self.parse_transaction(response, currency)
+            return self.parse_transaction(self.extend({}, response), currency)
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -2560,15 +3199,14 @@ class bitstamp(Exchange, ImplicitAPI):
             'amount': self.parse_to_numeric(self.currency_to_precision(code, amount)),
             'currency': self.safe_string_upper(currency, 'id'),
         }
-        response = None
         if fromAccount == 'main':
             request['subAccount'] = toAccount
-            response = await self.privatePostTransferFromMain(self.extend(request, params))
         elif toAccount == 'main':
             request['subAccount'] = fromAccount
-            response = await self.privatePostTransferToMain(self.extend(request, params))
         else:
             raise BadRequest(self.id + ' transfer() only supports from or to main')
+        requestParams = self.extend(request, params)
+        response = await self.privatePostTransferFromMain(requestParams) if (fromAccount == 'main') else await self.privatePostTransferToMain(requestParams)
         #
         #    { status: 'ok' }
         #
@@ -2612,7 +3250,7 @@ class bitstamp(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/'
         url += self.version + '/'
         url += self.implode_params(path, params)
@@ -2621,7 +3259,9 @@ class bitstamp(Exchange, ImplicitAPI):
         # an empty POST triggers an API0020 error, so empty requests send a dummy object
         # https://github.com/ccxt/ccxt/issues/6846
         queryString = self.urlencode(query)
-        postBody = self.urlencode({'foo': 'bar'})
+        postBody = self.urlencode({
+            'foo': 'bar',
+        })
         if queryString != '':
             postBody = queryString
         requestBody = None
@@ -2654,9 +3294,14 @@ class bitstamp(Exchange, ImplicitAPI):
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
             privateHeaders['X-Auth-Signature'] = signature
         requestHeaders = None if (apiName == 'public') else privateHeaders
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #
@@ -2665,27 +3310,24 @@ class bitstamp(Exchange, ImplicitAPI):
         #     reuse of a nonce gives: { status: 'error', reason: 'Invalid nonce', code: 'API0004' }
         #
         status = self.safe_string(response, 'status')
-        error = self.safe_value(response, 'error')
-        if (status == 'error') or (error is not None):
+        errorDict = self.safe_dict(response, 'error')
+        errorMessage = self.safe_string(response, 'error')
+        if (status == 'error') or (errorDict is not None) or (errorMessage is not None):
+            reasonDict = self.safe_dict(response, 'reason')
+            reasonMessage = self.safe_string(response, 'reason')
             errors = []
-            if isinstance(error, str):
-                errors.append(error)
-            elif error is not None:
-                keys = list(error.keys())
-                for i in range(0, len(keys)):
-                    key = keys[i]
-                    value = self.safe_value(error, key)
-                    if isinstance(value, list):
-                        errors = self.array_concat(errors, value)
-                    else:
-                        errors.append(value)
-            reasonInner = self.safe_value(response, 'reason', {})
-            if isinstance(reasonInner, str):
-                errors.append(reasonInner)
-            else:
-                all = self.safe_list(reasonInner, '__all__', [])
-                for i in range(0, len(all)):
-                    errors.append(all[i])
+            if errorDict is not None:
+                messages = self.parse_error_messages(errorDict, {})
+                for i in range(0, len(messages)):
+                    errors.append(messages[i])
+            elif errorMessage is not None:
+                errors.append(errorMessage)
+            if reasonDict is not None:
+                reasons = self.safe_list(reasonDict, '__all__', [])
+                for i in range(0, len(reasons)):
+                    errors.append(reasons[i])
+            elif reasonMessage is not None:
+                errors.append(reasonMessage)
             codeError = self.safe_string(response, 'code')
             if codeError == 'API0005':
                 raise AuthenticationError(self.id + ' invalid signature, use the uid for the main account if you have subaccounts')
@@ -2696,3 +3338,25 @@ class bitstamp(Exchange, ImplicitAPI):
                 self.throw_broadly_matched_exception(self.exceptions['broad'], value, feedback)
             raise ExchangeError(feedback)
         return None
+
+    def parse_error_messages(self, error: dict | Str, reasonInner: dict | str) -> list[str]:
+        errors = []
+        if isinstance(error, str):
+            errors.append(error)
+        elif error is not None:
+            errorDict = self.extend({}, error)
+            keys = list(errorDict.keys())
+            for i in range(0, len(keys)):
+                key = keys[i]
+                values = self.safe_list(errorDict, key)
+                if values is not None:
+                    errors = (errors + values)
+                else:
+                    errors.append(errorDict[key])
+        if isinstance(reasonInner, str):
+            errors.append(reasonInner)
+        else:
+            all = self.safe_list(reasonInner, '__all__', [])
+            for i in range(0, len(all)):
+                errors.append(all[i])
+        return errors

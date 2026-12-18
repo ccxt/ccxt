@@ -6,23 +6,22 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bittrade import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import NetworkError
-from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
-from ccxt.base.errors import RequestTimeout
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -115,146 +114,372 @@ class bittrade(Exchange, ImplicitAPI):
             'api': {
                 'v2Public': {
                     'get': {
-                        'reference/currencies': {'cost': 1},  # 币链参考信息
-                        'market-status': {'cost': 1},  # 获取当前市场状态
+                        'reference/currencies': {
+                            'cost': 1,
+                        },
+                        'market-status': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'v2Private': {
                     'get': {
-                        'account/ledger': {'cost': 1},
-                        'account/withdraw/quota': {'cost': 1},
-                        'account/withdraw/address': {'cost': 1},  # 提币地址查询(限母用户可用)
-                        'account/deposit/address': {'cost': 1},
-                        'account/repayment': {'cost': 5},  # 还币交易记录查询
-                        'reference/transact-fee-rate': {'cost': 1},
-                        'account/asset-valuation': {'cost': 0.2},  # 获取账户资产估值
-                        'point/account': {'cost': 5},  # 点卡余额查询
-                        'sub-user/user-list': {'cost': 1},  # 获取子用户列表
-                        'sub-user/user-state': {'cost': 1},  # 获取特定子用户的用户状态
-                        'sub-user/account-list': {'cost': 1},  # 获取特定子用户的账户列表
-                        'sub-user/deposit-address': {'cost': 1},  # 子用户充币地址查询
-                        'sub-user/query-deposit': {'cost': 1},  # 子用户充币记录查询
-                        'user/api-key': {'cost': 1},  # 母子用户API key信息查询
-                        'user/uid': {'cost': 1},  # 母子用户获取用户UID
-                        'algo-orders/opening': {'cost': 1},  # 查询未触发OPEN策略委托
-                        'algo-orders/history': {'cost': 1},  # 查询策略委托历史
-                        'algo-orders/specific': {'cost': 1},  # 查询特定策略委托
-                        'c2c/offers': {'cost': 1},  # 查询借入借出订单
-                        'c2c/offer': {'cost': 1},  # 查询特定借入借出订单及其交易记录
-                        'c2c/transactions': {'cost': 1},  # 查询借入借出交易记录
-                        'c2c/repayment': {'cost': 1},  # 查询还币交易记录
-                        'c2c/account': {'cost': 1},  # 查询账户余额
-                        'etp/reference': {'cost': 1},  # 基础参考信息
-                        'etp/transactions': {'cost': 5},  # 获取杠杆ETP申赎记录
-                        'etp/transaction': {'cost': 5},  # 获取特定杠杆ETP申赎记录
-                        'etp/rebalance': {'cost': 1},  # 获取杠杆ETP调仓记录
-                        'etp/limit': {'cost': 1},  # 获取ETP持仓限额
+                        'account/ledger': {
+                            'cost': 1,
+                        },
+                        'account/withdraw/quota': {
+                            'cost': 1,
+                        },
+                        'account/withdraw/address': {
+                            'cost': 1,
+                        },
+                        'account/deposit/address': {
+                            'cost': 1,
+                        },
+                        'account/repayment': {
+                            'cost': 5,
+                        },
+                        'reference/transact-fee-rate': {
+                            'cost': 1,
+                        },
+                        'account/asset-valuation': {
+                            'cost': 0.2,
+                        },
+                        'point/account': {
+                            'cost': 5,
+                        },
+                        'sub-user/user-list': {
+                            'cost': 1,
+                        },
+                        'sub-user/user-state': {
+                            'cost': 1,
+                        },
+                        'sub-user/account-list': {
+                            'cost': 1,
+                        },
+                        'sub-user/deposit-address': {
+                            'cost': 1,
+                        },
+                        'sub-user/query-deposit': {
+                            'cost': 1,
+                        },
+                        'user/api-key': {
+                            'cost': 1,
+                        },
+                        'user/uid': {
+                            'cost': 1,
+                        },
+                        'algo-orders/opening': {
+                            'cost': 1,
+                        },
+                        'algo-orders/history': {
+                            'cost': 1,
+                        },
+                        'algo-orders/specific': {
+                            'cost': 1,
+                        },
+                        'c2c/offers': {
+                            'cost': 1,
+                        },
+                        'c2c/offer': {
+                            'cost': 1,
+                        },
+                        'c2c/transactions': {
+                            'cost': 1,
+                        },
+                        'c2c/repayment': {
+                            'cost': 1,
+                        },
+                        'c2c/account': {
+                            'cost': 1,
+                        },
+                        'etp/reference': {
+                            'cost': 1,
+                        },
+                        'etp/transactions': {
+                            'cost': 5,
+                        },
+                        'etp/transaction': {
+                            'cost': 5,
+                        },
+                        'etp/rebalance': {
+                            'cost': 1,
+                        },
+                        'etp/limit': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'account/transfer': {'cost': 1},
-                        'account/repayment': {'cost': 5},  # 归还借币（全仓逐仓通用）
-                        'point/transfer': {'cost': 5},  # 点卡划转
-                        'sub-user/management': {'cost': 1},  # 冻结/解冻子用户
-                        'sub-user/creation': {'cost': 1},  # 子用户创建
-                        'sub-user/tradable-market': {'cost': 1},  # 设置子用户交易权限
-                        'sub-user/transferability': {'cost': 1},  # 设置子用户资产转出权限
-                        'sub-user/api-key-generation': {'cost': 1},  # 子用户API key创建
-                        'sub-user/api-key-modification': {'cost': 1},  # 修改子用户API key
-                        'sub-user/api-key-deletion': {'cost': 1},  # 删除子用户API key
-                        'sub-user/deduct-mode': {'cost': 1},  # 设置子用户手续费抵扣模式
-                        'algo-orders': {'cost': 1},  # 策略委托下单
-                        'algo-orders/cancel-all-after': {'cost': 1},  # 自动撤销订单
-                        'algo-orders/cancellation': {'cost': 1},  # 策略委托（触发前）撤单
-                        'c2c/offer': {'cost': 1},  # 借入借出下单
-                        'c2c/cancellation': {'cost': 1},  # 借入借出撤单
-                        'c2c/cancel-all': {'cost': 1},  # 撤销所有借入借出订单
-                        'c2c/repayment': {'cost': 1},  # 还币
-                        'c2c/transfer': {'cost': 1},  # 资产划转
-                        'etp/creation': {'cost': 5},  # 杠杆ETP换入
-                        'etp/redemption': {'cost': 5},  # 杠杆ETP换出
-                        'etp/{transactId}/cancel': {'cost': 10},  # 杠杆ETP单个撤单
-                        'etp/batch-cancel': {'cost': 50},  # 杠杆ETP批量撤单
+                        'account/transfer': {
+                            'cost': 1,
+                        },
+                        'account/repayment': {
+                            'cost': 5,
+                        },
+                        'point/transfer': {
+                            'cost': 5,
+                        },
+                        'sub-user/management': {
+                            'cost': 1,
+                        },
+                        'sub-user/creation': {
+                            'cost': 1,
+                        },
+                        'sub-user/tradable-market': {
+                            'cost': 1,
+                        },
+                        'sub-user/transferability': {
+                            'cost': 1,
+                        },
+                        'sub-user/api-key-generation': {
+                            'cost': 1,
+                        },
+                        'sub-user/api-key-modification': {
+                            'cost': 1,
+                        },
+                        'sub-user/api-key-deletion': {
+                            'cost': 1,
+                        },
+                        'sub-user/deduct-mode': {
+                            'cost': 1,
+                        },
+                        'algo-orders': {
+                            'cost': 1,
+                        },
+                        'algo-orders/cancel-all-after': {
+                            'cost': 1,
+                        },
+                        'algo-orders/cancellation': {
+                            'cost': 1,
+                        },
+                        'c2c/offer': {
+                            'cost': 1,
+                        },
+                        'c2c/cancellation': {
+                            'cost': 1,
+                        },
+                        'c2c/cancel-all': {
+                            'cost': 1,
+                        },
+                        'c2c/repayment': {
+                            'cost': 1,
+                        },
+                        'c2c/transfer': {
+                            'cost': 1,
+                        },
+                        'etp/creation': {
+                            'cost': 5,
+                        },
+                        'etp/redemption': {
+                            'cost': 5,
+                        },
+                        'etp/{transactId}/cancel': {
+                            'cost': 10,
+                        },
+                        'etp/batch-cancel': {
+                            'cost': 50,
+                        },
                     },
                 },
                 'market': {
                     'get': {
-                        'history/kline': {'cost': 1},  # 获取K线数据
-                        'detail/merged': {'cost': 1},  # 获取聚合行情(Ticker)
-                        'depth': {'cost': 1},  # 获取 Market Depth 数据
-                        'trade': {'cost': 1},  # 获取 Trade Detail 数据
-                        'history/trade': {'cost': 1},  # 批量获取最近的交易记录
-                        'detail': {'cost': 1},  # 获取 Market Detail 24小时成交量数据
-                        'tickers': {'cost': 1},
-                        'etp': {'cost': 1},  # 获取杠杆ETP实时净值
+                        'history/kline': {
+                            'cost': 1,
+                        },
+                        'detail/merged': {
+                            'cost': 1,
+                        },
+                        'depth': {
+                            'cost': 1,
+                        },
+                        'trade': {
+                            'cost': 1,
+                        },
+                        'history/trade': {
+                            'cost': 1,
+                        },
+                        'detail': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'etp': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'public': {
                     'get': {
-                        'common/symbols': {'cost': 1},  # 查询系统支持的所有交易对
-                        'common/currencys': {'cost': 1},  # 查询系统支持的所有币种
-                        'common/timestamp': {'cost': 1},  # 查询系统当前时间
-                        'common/exchange': {'cost': 1},  # order limits
-                        'settings/currencys': {'cost': 1},  # ?language=en-US
-                        'retail/maintain/time': {'cost': 1},  # 零售维护时间
+                        'common/symbols': {
+                            'cost': 1,
+                        },
+                        'common/currencys': {
+                            'cost': 1,
+                        },
+                        'common/timestamp': {
+                            'cost': 1,
+                        },
+                        'common/exchange': {
+                            'cost': 1,
+                        },
+                        'settings/currencys': {
+                            'cost': 1,
+                        },
+                        'retail/maintain/time': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'account/accounts': {'cost': 0.2},  # 查询当前用户的所有账户(即account-id)
-                        'account/accounts/{id}/balance': {'cost': 0.2},  # 查询指定账户的余额
-                        'account/accounts/{sub-uid}': {'cost': 1},
-                        'account/history': {'cost': 4},
-                        'cross-margin/loan-info': {'cost': 1},
-                        'margin/loan-info': {'cost': 1},  # 查询借币币息率及额度
-                        'fee/fee-rate/get': {'cost': 1},
-                        'order/openOrders': {'cost': 0.4},
-                        'order/orders': {'cost': 0.4},
-                        'order/orders/{id}': {'cost': 0.4},  # 查询某个订单详情
-                        'order/orders/{id}/matchresults': {'cost': 0.4},  # 查询某个订单的成交明细
-                        'order/orders/getClientOrder': {'cost': 0.4},
-                        'order/history': {'cost': 1},  # 查询当前委托、历史委托
-                        'order/matchresults': {'cost': 1},  # 查询当前成交、历史成交
+                        'account/accounts': {
+                            'cost': 0.2,
+                        },
+                        'account/accounts/{id}/balance': {
+                            'cost': 0.2,
+                        },
+                        'account/accounts/{sub-uid}': {
+                            'cost': 1,
+                        },
+                        'account/history': {
+                            'cost': 4,
+                        },
+                        'cross-margin/loan-info': {
+                            'cost': 1,
+                        },
+                        'margin/loan-info': {
+                            'cost': 1,
+                        },
+                        'fee/fee-rate/get': {
+                            'cost': 1,
+                        },
+                        'order/openOrders': {
+                            'cost': 0.4,
+                        },
+                        'order/orders': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/{id}': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/{id}/matchresults': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/getClientOrder': {
+                            'cost': 0.4,
+                        },
+                        'order/history': {
+                            'cost': 1,
+                        },
+                        'order/matchresults': {
+                            'cost': 1,
+                        },
                         # 'dw/withdraw-virtual/addresses', // 查询虚拟币提现地址（Deprecated）
-                        'query/deposit-withdraw': {'cost': 1},
+                        'query/deposit-withdraw': {
+                            'cost': 1,
+                        },
                         # 'margin/loan-info', // duplicate
-                        'margin/loan-orders': {'cost': 0.2},  # 借贷订单
-                        'margin/accounts/balance': {'cost': 0.2},  # 借贷账户详情
-                        'cross-margin/loan-orders': {'cost': 1},  # 查询借币订单
-                        'cross-margin/accounts/balance': {'cost': 1},  # 借币账户详情
-                        'points/actions': {'cost': 1},
-                        'points/orders': {'cost': 1},
-                        'subuser/aggregate-balance': {'cost': 10},
-                        'stable-coin/exchange_rate': {'cost': 1},
-                        'stable-coin/quote': {'cost': 1},
-                        'retail/order/list': {'cost': 1},  # 零售订单历史
+                        'margin/loan-orders': {
+                            'cost': 0.2,
+                        },
+                        'margin/accounts/balance': {
+                            'cost': 0.2,
+                        },
+                        'cross-margin/loan-orders': {
+                            'cost': 1,
+                        },
+                        'cross-margin/accounts/balance': {
+                            'cost': 1,
+                        },
+                        'points/actions': {
+                            'cost': 1,
+                        },
+                        'points/orders': {
+                            'cost': 1,
+                        },
+                        'subuser/aggregate-balance': {
+                            'cost': 10,
+                        },
+                        'stable-coin/exchange_rate': {
+                            'cost': 1,
+                        },
+                        'stable-coin/quote': {
+                            'cost': 1,
+                        },
+                        'retail/order/list': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'account/transfer': {'cost': 1},  # 资产划转(该节点为母用户和子用户进行资产划转的通用接口。)
-                        'futures/transfer': {'cost': 1},
-                        'order/batch-orders': {'cost': 0.4},
-                        'order/orders/place': {'cost': 0.2},  # 创建并执行一个新订单 (一步下单， 推荐使用)
-                        'order/orders/submitCancelClientOrder': {'cost': 0.2},
-                        'order/orders/batchCancelOpenOrders': {'cost': 0.4},
+                        'account/transfer': {
+                            'cost': 1,
+                        },
+                        'futures/transfer': {
+                            'cost': 1,
+                        },
+                        'order/batch-orders': {
+                            'cost': 0.4,
+                        },
+                        'order/orders/place': {
+                            'cost': 0.2,
+                        },
+                        'order/orders/submitCancelClientOrder': {
+                            'cost': 0.2,
+                        },
+                        'order/orders/batchCancelOpenOrders': {
+                            'cost': 0.4,
+                        },
                         # 'order/orders', // 创建一个新的订单请求 （仅创建订单，不执行下单）
                         # 'order/orders/{id}/place', // 执行一个订单 （仅执行已创建的订单）
-                        'order/orders/{id}/submitcancel': {'cost': 0.2},  # 申请撤销一个订单请求
-                        'order/orders/batchcancel': {'cost': 0.4},  # 批量撤销订单
+                        'order/orders/{id}/submitcancel': {
+                            'cost': 0.2,
+                        },
+                        'order/orders/batchcancel': {
+                            'cost': 0.4,
+                        },
                         # 'dw/balance/transfer', // 资产划转
-                        'dw/withdraw/api/create': {'cost': 1},  # 申请提现虚拟币
+                        'dw/withdraw/api/create': {
+                            'cost': 1,
+                        },
                         # 'dw/withdraw-virtual/create', // 申请提现虚拟币
                         # 'dw/withdraw-virtual/{id}/place', // 确认申请虚拟币提现（Deprecated）
-                        'dw/withdraw-virtual/{id}/cancel': {'cost': 1},  # 申请取消提现虚拟币
-                        'dw/transfer-in/margin': {'cost': 10},  # 现货账户划入至借贷账户
-                        'dw/transfer-out/margin': {'cost': 10},  # 借贷账户划出至现货账户
-                        'margin/orders': {'cost': 10},  # 申请借贷
-                        'margin/orders/{id}/repay': {'cost': 10},  # 归还借贷
-                        'cross-margin/transfer-in': {'cost': 1},  # 资产划转
-                        'cross-margin/transfer-out': {'cost': 1},  # 资产划转
-                        'cross-margin/orders': {'cost': 1},  # 申请借币
-                        'cross-margin/orders/{id}/repay': {'cost': 1},  # 归还借币
-                        'stable-coin/exchange': {'cost': 1},
-                        'subuser/transfer': {'cost': 10},
-                        'retail/order/place': {'cost': 1},  # 零售下单
+                        'dw/withdraw-virtual/{id}/cancel': {
+                            'cost': 1,
+                        },
+                        'dw/transfer-in/margin': {
+                            'cost': 10,
+                        },
+                        'dw/transfer-out/margin': {
+                            'cost': 10,
+                        },
+                        'margin/orders': {
+                            'cost': 10,
+                        },
+                        'margin/orders/{id}/repay': {
+                            'cost': 10,
+                        },
+                        'cross-margin/transfer-in': {
+                            'cost': 1,
+                        },
+                        'cross-margin/transfer-out': {
+                            'cost': 1,
+                        },
+                        'cross-margin/orders': {
+                            'cost': 1,
+                        },
+                        'cross-margin/orders/{id}/repay': {
+                            'cost': 1,
+                        },
+                        'stable-coin/exchange': {
+                            'cost': 1,
+                        },
+                        'subuser/transfer': {
+                            'cost': 10,
+                        },
+                        'retail/order/place': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -272,11 +497,11 @@ class bittrade(Exchange, ImplicitAPI):
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,  # todo: implement
+                        'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': False,
@@ -308,7 +533,7 @@ class bittrade(Exchange, ImplicitAPI):
                     },
                     'fetchOpenOrders': {
                         'marginMode': False,
-                        'limit': None,  # todo
+                        'limit': None,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -316,8 +541,8 @@ class bittrade(Exchange, ImplicitAPI):
                     'fetchOrders': {
                         'marginMode': False,
                         'limit': None,
-                        'daysBack': None,  # todo
-                        'untilDays': None,  # todo
+                        'daysBack': None,
+                        'untilDays': None,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -325,9 +550,9 @@ class bittrade(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': None,
-                        'daysBack': None,  # todo
-                        'daysBackCanceled': None,  # todo
-                        'untilDays': None,  # todo
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'untilDays': None,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -350,40 +575,40 @@ class bittrade(Exchange, ImplicitAPI):
                 'broad': {
                     'contract is restricted of closing positions on API.  Please contact customer service': OnMaintenance,
                     'maintain': OnMaintenance,
-                    'trade not open now': BadSymbol,  # {"status":"error","err-code":"bad-request","err-msg":"symbol:maticjpy trade not open now "}
+                    'trade not open now': BadSymbol,
                 },
                 'exact': {
                     # err-code
                     'bad-request': BadRequest,
-                    'base-date-limit-error': BadRequest,  # {"status":"error","err-code":"base-date-limit-error","err-msg":"date less than system limit","data":null}
-                    'api-not-support-temp-addr': PermissionDenied,  # {"status":"error","err-code":"api-not-support-temp-addr","err-msg":"API withdrawal does not support temporary addresses","data":null}
-                    'timeout': RequestTimeout,  # {"ts":1571653730865,"status":"error","err-code":"timeout","err-msg":"Request Timeout"}
-                    'gateway-internal-error': ExchangeNotAvailable,  # {"status":"error","err-code":"gateway-internal-error","err-msg":"Failed to load data. Try again later.","data":null}
-                    'account-frozen-balance-insufficient-error': InsufficientFunds,  # {"status":"error","err-code":"account-frozen-balance-insufficient-error","err-msg":"trade account balance is not enough, left: `0.0027`","data":null}
-                    'invalid-amount': InvalidOrder,  # eg "Paramemter `amount` is invalid."
-                    'order-limitorder-amount-min-error': InvalidOrder,  # limit order amount error, min: `0.001`
-                    'order-limitorder-amount-max-error': InvalidOrder,  # market order amount error, max: `1000000`
-                    'order-marketorder-amount-min-error': InvalidOrder,  # market order amount error, min: `0.01`
-                    'order-limitorder-price-min-error': InvalidOrder,  # limit order price error
-                    'order-limitorder-price-max-error': InvalidOrder,  # limit order price error
-                    'order-holding-limit-failed': InvalidOrder,  # {"status":"error","err-code":"order-holding-limit-failed","err-msg":"Order failed, exceeded the holding limit of this currency","data":null}
-                    'order-orderprice-precision-error': InvalidOrder,  # {"status":"error","err-code":"order-orderprice-precision-error","err-msg":"order price precision error, scale: `4`","data":null}
-                    'order-etp-nav-price-max-error': InvalidOrder,  # {"status":"error","err-code":"order-etp-nav-price-max-error","err-msg":"Order price cannot be higher than 5% of NAV","data":null}
-                    'order-orderstate-error': OrderNotFound,  # canceling an already canceled order
-                    'order-queryorder-invalid': OrderNotFound,  # querying a non-existent order
-                    'order-update-error': ExchangeNotAvailable,  # undocumented error
+                    'base-date-limit-error': BadRequest,
+                    'api-not-support-temp-addr': PermissionDenied,
+                    'timeout': RequestTimeout,
+                    'gateway-internal-error': ExchangeNotAvailable,
+                    'account-frozen-balance-insufficient-error': InsufficientFunds,
+                    'invalid-amount': InvalidOrder,
+                    'order-limitorder-amount-min-error': InvalidOrder,
+                    'order-limitorder-amount-max-error': InvalidOrder,
+                    'order-marketorder-amount-min-error': InvalidOrder,
+                    'order-limitorder-price-min-error': InvalidOrder,
+                    'order-limitorder-price-max-error': InvalidOrder,
+                    'order-holding-limit-failed': InvalidOrder,
+                    'order-orderprice-precision-error': InvalidOrder,
+                    'order-etp-nav-price-max-error': InvalidOrder,
+                    'order-orderstate-error': OrderNotFound,
+                    'order-queryorder-invalid': OrderNotFound,
+                    'order-update-error': ExchangeNotAvailable,
                     'api-signature-check-failed': AuthenticationError,
-                    'api-signature-not-valid': AuthenticationError,  # {"status":"error","err-code":"api-signature-not-valid","err-msg":"Signature not valid: Incorrect Access key [Access key错误]","data":null}
-                    'base-record-invalid': OrderNotFound,  # https://github.com/ccxt/ccxt/issues/5750
-                    'base-symbol-trade-disabled': BadSymbol,  # {"status":"error","err-code":"base-symbol-trade-disabled","err-msg":"Trading is disabled for this symbol","data":null}
-                    'base-symbol-error': BadSymbol,  # {"status":"error","err-code":"base-symbol-error","err-msg":"The symbol is invalid","data":null}
-                    'system-maintenance': OnMaintenance,  # {"status": "error", "err-code": "system-maintenance", "err-msg": "System is in maintenance!", "data": null}
+                    'api-signature-not-valid': AuthenticationError,
+                    'base-record-invalid': OrderNotFound,
+                    'base-symbol-trade-disabled': BadSymbol,
+                    'base-symbol-error': BadSymbol,
+                    'system-maintenance': OnMaintenance,
                     # err-msg
-                    'invalid symbol': BadSymbol,  # {"ts":1568813334794,"status":"error","err-code":"invalid-parameter","err-msg":"invalid symbol"}
-                    'symbol trade not open now': BadSymbol,  # {"ts":1576210479343,"status":"error","err-code":"invalid-parameter","err-msg":"symbol trade not open now"},
-                    'invalid-address': BadRequest,  # {"status":"error","err-code":"invalid-address","err-msg":"Invalid address.","data":null},
-                    'base-currency-chain-error': BadRequest,  # {"status":"error","err-code":"base-currency-chain-error","err-msg":"The current currency chain does not exist","data":null},
-                    'dw-insufficient-balance': InsufficientFunds,  # {"status":"error","err-code":"dw-insufficient-balance","err-msg":"Insufficient balance. You can only transfer `12.3456` at most.","data":null}
+                    'invalid symbol': BadSymbol,
+                    'symbol trade not open now': BadSymbol,
+                    'invalid-address': BadRequest,
+                    'base-currency-chain-error': BadRequest,
+                    'dw-insufficient-balance': InsufficientFunds,
                 },
             },
             'options': {
@@ -398,10 +623,10 @@ class bittrade(Exchange, ImplicitAPI):
                 },
                 # https://github.com/ccxt/ccxt/issues/5376
                 'fetchOrdersByStates': {
-                    'method': 'privateGetOrderOrders',  # 'privateGetOrderHistory' // https://github.com/ccxt/ccxt/pull/5392
+                    'method': 'privateGetOrderOrders',
                 },
                 'fetchOpenOrders': {
-                    'method': 'fetch_open_orders_v1',  # 'fetch_open_orders_v2' // https://github.com/ccxt/ccxt/issues/5388
+                    'method': 'fetch_open_orders_v1',
                 },
                 'createOrder': {
                     'createMarketBuyOrderRequiresPrice': True,
@@ -425,8 +650,8 @@ class bittrade(Exchange, ImplicitAPI):
                 # https://github.com/ccxt/ccxt/issues/6081
                 # https://github.com/ccxt/ccxt/issues/3365
                 # https://github.com/ccxt/ccxt/issues/2873
-                'GET': 'Themis',  # conflict with GET (Guaranteed Entrance Token, GET Protocol)
-                'GTC': 'Game.com',  # conflict with Gitcoin and Gastrocoin
+                'GET': 'Themis',
+                'GTC': 'Game.com',
                 'HIT': 'HitChain',
                 # https://github.com/ccxt/ccxt/issues/7399
                 # https://coinmarketcap.com/currencies/pnetwork/
@@ -434,7 +659,7 @@ class bittrade(Exchange, ImplicitAPI):
                 # https://en.cryptonomist.ch/blog/eidoo/the-edo-to-pnt-upgrade-what-you-need-to-know-updated/
                 'PNT': 'Penta',
                 'SBTC': 'Super Bitcoin',
-                'BIFI': 'Bitcoin File',  # conflict with Beefy.Finance https://github.com/ccxt/ccxt/issues/8706
+                'BIFI': 'Bitcoin File',
             },
         })
 
@@ -453,13 +678,17 @@ class bittrade(Exchange, ImplicitAPI):
         #  however if you define symbols = [ 'ETH/BTC', 'LTC/BTC' ] in args it will only load those
         if self.markets is None:
             self.load_markets()
-        symbolsResolved = self.symbols if (symbols is None) else symbols
+        symbolsResolved = self.market_symbols(symbols)
+        if symbolsResolved is None:
+            symbolsResolved = self.market_symbols(self.symbols)
         if symbolsResolved is None:
             raise ExchangeError(self.id + ' markets not loaded')
         result = {}
         for i in range(0, len(symbolsResolved)):
-            symbol = symbolsResolved[i]
-            result[symbol] = self.fetch_trading_limits_by_id(self.market_id(symbol), params)
+            symbol = self.safe_string(symbolsResolved, i)
+            limits = self.fetch_trading_limits_by_id(self.market_id(symbol), params)
+            if symbol is not None:
+                result[symbol] = limits
         return result
 
     def fetch_trading_limits_by_id(self, id: Str, params: dict = {}) -> dict:
@@ -511,7 +740,7 @@ class bittrade(Exchange, ImplicitAPI):
             },
         }
 
-    def cost_to_precision(self, symbol: Str, cost: object) -> Str:
+    def cost_to_precision(self, symbol: Str, cost: str | Num) -> Str:
         precision = self.safe_dict(self.market(symbol), 'precision', {})
         return self.decimal_to_precision(cost, TRUNCATE, precision['cost'], self.precisionMode)
 
@@ -522,11 +751,9 @@ class bittrade(Exchange, ImplicitAPI):
         :returns dict[]: an array of objects representing market data
         """
         method = self.safe_string(self.options['fetchMarkets'], 'method', 'publicGetCommonSymbols')
-        response = None
-        if method == 'publicGetCommonSymbols':
-            response = self.publicGetCommonSymbols(params)
-        else:
+        if method != 'publicGetCommonSymbols':
             raise NotSupported(self.id + ' fetchMarkets() does not support the ' + method + ' method')
+        response = self.publicGetCommonSymbols(params)
         #
         #    {
         #        "status": "ok",
@@ -721,7 +948,7 @@ class bittrade(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -824,8 +1051,8 @@ class bittrade(Exchange, ImplicitAPI):
         for i in range(0, len(tickers)):
             marketId = self.safe_string(tickers[i], 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            ticker = self.parse_ticker(tickers[i], market)
+            symbol = self.safe_string(market, 'symbol', '')
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), market)
             ticker['timestamp'] = timestamp
             ticker['datetime'] = self.iso8601(timestamp)
             result[symbol] = ticker
@@ -949,7 +1176,6 @@ class bittrade(Exchange, ImplicitAPI):
             request['size'] = limit  # 1-100 orders, default is 100
         if since is not None:
             request['start-time'] = since  # a date within 120 days from today
-            # request['end-time'] = this.sum (since, 172800000); // 48 hours window
         response = self.privateGetOrderMatchresults(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
         return self.parse_trades(data, market, since, limit)
@@ -1001,12 +1227,12 @@ class bittrade(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             trades = self.safe_list(data[i], 'data', [])
             for j in range(0, len(trades)):
-                trade = self.parse_trade(trades[j], market)
+                trade = self.parse_trade(self.safe_dict(trades, j, {}), market)
                 result.append(trade)
         result = self.sort_by(result, 'timestamp')
-        return self.filter_by_symbol_since_limit(result, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(result, market['symbol'], since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "amount":1.2082,
@@ -1149,7 +1375,7 @@ class bittrade(Exchange, ImplicitAPI):
             'active': active,
             'deposit': depositEnabled,
             'withdraw': withdrawEnabled,
-            'fee': None,  # todo need to fetch from fee endpoint
+            'fee': None,
             'precision': precision,
             'networks': None,
             'limits': {
@@ -1172,7 +1398,9 @@ class bittrade(Exchange, ImplicitAPI):
     def parse_balance(self, response: dict) -> Balances:
         data = self.safe_dict(response, 'data', {})
         balances = self.safe_list(data, 'list', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(balances)):
             balance = balances[i]
             currencyId = self.safe_string(balance, 'currency')
@@ -1200,12 +1428,10 @@ class bittrade(Exchange, ImplicitAPI):
         request = {
             'id': account['id'],
         }
-        response = None
         if method == 'privateGetAccountAccountsIdBalance':
-            response = self.privateGetAccountAccountsIdBalance(self.extend(request, params))
-        else:
-            raise NotSupported(self.id + ' fetchBalance() does not support the ' + method + ' method')
-        return self.parse_balance(response)
+            balance = self.privateGetAccountAccountsIdBalance(self.extend(request, params))
+            return self.parse_balance(balance)
+        raise NotSupported(self.id + ' fetchBalance() does not support the ' + method + ' method')
 
     def fetch_orders_by_states(self, states: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         if self.markets is None:
@@ -1218,11 +1444,12 @@ class bittrade(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['symbol'] = market['id']
         method = self.safe_string(self.options['fetchOrdersByStates'], 'method', 'privateGetOrderOrders')
-        response = None
         if (method == 'private_get_order_history') or (method == 'privateGetOrderHistory'):
-            response = self.privateGetOrderHistory(self.extend(request, params))
-        else:
-            response = self.privateGetOrderOrders(self.extend(request, params))
+            historyResponse = self.privateGetOrderHistory(self.extend(request, params))
+            history = self.safe_list(historyResponse, 'data', [])
+            return self.parse_orders(history, market, since, limit)
+        response = self.privateGetOrderOrders(self.extend(request, params))
+        orders = self.safe_list(response, 'data', [])
         #
         #     { "status":   "ok",
         #         "data": [ {                  id:  13997833016,
@@ -1240,7 +1467,7 @@ class bittrade(Exchange, ImplicitAPI):
         #                                 "state": "filled",
         #                         "canceled-at":  0                      }  ] }
         #
-        return self.parse_orders(self.safe_list(response, 'data', []), market, since, limit)
+        return self.parse_orders(orders, market, since, limit)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1300,7 +1527,7 @@ class bittrade(Exchange, ImplicitAPI):
         """
         return self.fetch_orders_by_states('filled,partial-canceled,canceled', symbol, since, limit, params)
 
-    def fetch_open_orders_v2(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> list[Order]:
+    def fetch_open_orders_v2(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         if self.markets is None:
             self.load_markets()
         request = {}
@@ -1313,7 +1540,7 @@ class bittrade(Exchange, ImplicitAPI):
             # pick the first account
             self.load_accounts()
             for i in range(0, len(self.accounts)):
-                account = self.accounts[i]
+                account = self.safe_dict(self.accounts, i)
                 if self.safe_string(account, 'type') == 'spot':
                     accountId = self.safe_string(account, 'id')
                     if accountId is not None:
@@ -1412,9 +1639,9 @@ class bittrade(Exchange, ImplicitAPI):
         if feeCost is not None:
             feeCurrency = None
             if side == 'sell':
-                feeCurrency = marketResolved['quote']
+                feeCurrency = self.safe_string(marketResolved, 'quote')
             else:
-                feeCurrency = marketResolved['base']
+                feeCurrency = self.safe_string(marketResolved, 'base')
             fee = {
                 'cost': feeCost,
                 'currency': feeCurrency,
@@ -1454,7 +1681,7 @@ class bittrade(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -1497,7 +1724,7 @@ class bittrade(Exchange, ImplicitAPI):
                 quoteAmount = self.amount_to_precision(symbol, cost)
             elif createMarketBuyOrderRequiresPrice:
                 if price is None:
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
                 else:
                     # despite that cost = amount * price is in quote currency and should have quote precision
                     # the exchange API requires the cost supplied in 'amount' to be of base precision
@@ -1516,11 +1743,9 @@ class bittrade(Exchange, ImplicitAPI):
         if type == 'limit' or type == 'ioc' or type == 'limit-maker' or type == 'stop-limit' or type == 'stop-limit-fok':
             request['price'] = self.price_to_precision(symbol, price)
         method = self.safe_string(self.options['createOrder'], 'method', 'privatePostOrderOrdersPlace')
-        response = None
-        if method == 'privatePostOrderOrdersPlace':
-            response = self.privatePostOrderOrdersPlace(self.extend(request, paramsOrder))
-        else:
+        if method != 'privatePostOrderOrdersPlace':
             raise NotSupported(self.id + ' createOrder() does not support the ' + method + ' method')
+        response = self.privatePostOrderOrdersPlace(self.extend(request, paramsOrder))
         id = self.safe_string(response, 'data')
         return self.safe_order({
             'info': response,
@@ -1547,11 +1772,13 @@ class bittrade(Exchange, ImplicitAPI):
         """
         cancels an open order
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        response = self.privatePostOrderOrdersIdSubmitcancel({'id': id})
+        response = self.privatePostOrderOrdersIdSubmitcancel({
+            'id': id,
+        })
         #
         #     {
         #         "status": "ok",
@@ -1567,13 +1794,13 @@ class bittrade(Exchange, ImplicitAPI):
         """
         cancel multiple orders
         :param str[] ids: order ids
-        :param str symbol: not used by cancelOrders()
+        :param str symbol: not used by cancelOrders ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             self.load_markets()
-        clientOrderIds = self.safe_value_2(params, 'clientOrderIds', 'client-order-ids')
+        clientOrderIds = self.safe_list_2(params, 'clientOrderIds', 'client-order-ids')
         paramsOmitted = self.omit(params, ['clientOrderIds', 'client-order-ids'])
         request = {}
         if clientOrderIds is None:
@@ -1645,11 +1872,13 @@ class bittrade(Exchange, ImplicitAPI):
         #    }
         #
         successes = self.safe_string(orders, 'successes')
-        success = None
+        success = []
         if successes is not None:
             success = successes.split(',')
         else:
-            success = self.safe_list(orders, 'success', [])
+            successList = self.safe_string_list(orders, ['success'])
+            if successList is not None:
+                success = successList
         failed = self.safe_list_2(orders, 'errors', 'failed', [])
         result = []
         for i in range(0, len(success)):
@@ -1672,19 +1901,13 @@ class bittrade(Exchange, ImplicitAPI):
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel all open orders
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'account-id' string false NA The account id used for this cancel Refer to GET /v1/account/accounts
-            # 'symbol': market['id'], // a list of comma-separated symbols, all symbols by default
-            # 'types' 'string', buy-market, sell-market, buy-limit, sell-limit, buy-ioc, sell-ioc, buy-stop-limit, sell-stop-limit, buy-limit-fok, sell-limit-fok, buy-stop-limit-fok, sell-stop-limit-fok
-            # 'side': 'buy', // or 'sell'
-            # 'size': 100, // the number of orders to cancel 1-100
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -1752,7 +1975,7 @@ class bittrade(Exchange, ImplicitAPI):
             currency = self.currency(code)
         request = {
             'type': 'deposit',
-            'from': 0,  # From 'id' ... if you want to get results after a particular transaction id, pass the id in params.from
+            'from': 0,
         }
         if currency is not None:
             request['currency'] = currency['id']
@@ -1779,7 +2002,7 @@ class bittrade(Exchange, ImplicitAPI):
             currency = self.currency(code)
         request = {
             'type': 'withdraw',
-            'from': 0,  # From 'id' ... if you want to get results after a particular transaction id, pass the id in params.from
+            'from': 0,
         }
         if currency is not None:
             request['currency'] = currency['id']
@@ -1906,7 +2129,7 @@ class bittrade(Exchange, ImplicitAPI):
         self.check_address(address, code, tagWithdrawTag)
         currency = self.currency(code)
         request = {
-            'address': address,  # only supports existing addresses in your withdraw address list
+            'address': address,
             'amount': amount,
             'currency': self.safe_string_lower(currency, 'id'),
         }
@@ -1919,7 +2142,8 @@ class bittrade(Exchange, ImplicitAPI):
         if network is not None:
             # possible chains - usdterc20, trc20usdt, hrc20usdt, usdt, algousdt
             if network == 'erc20':
-                request['chain'] = currency['id'] + network
+                currencyId = self.safe_string(currency, 'id', '')
+                request['chain'] = currencyId + network
             else:
                 request['chain'] = network + currency['id']
         paramsNetwork = self.omit(paramsWithdrawTag, 'network') if (network is not None) else paramsWithdrawTag
@@ -1947,7 +2171,8 @@ class bittrade(Exchange, ImplicitAPI):
         query = self.omit(params, self.extract_params(path))
         if apiName == 'private' or apiName == 'v2Private':
             self.check_required_credentials()
-            timestamp = self.ymdhms(self.milliseconds(), 'T')
+            signMs = self.milliseconds()
+            timestamp = self.ymdhms(signMs, 'T')
             request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',
@@ -1959,9 +2184,11 @@ class bittrade(Exchange, ImplicitAPI):
             auth = self.urlencode(self.keysort(request))
             # unfortunately, PHP demands double quotes for the escaped newline symbol
             # eslint-disable-next-line quotes
-            payload = method + "\n" + self.hostname + "\n" + url + "\n" + auth
+            payload = method + '\n' + self.hostname + '\n' + url + '\n' + auth
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
-            auth += '&' + self.urlencode({'Signature': signature})
+            auth += '&' + self.urlencode({
+                'Signature': signature,
+            })
             url += '?' + auth
             if method == 'POST':
                 requestBody = self.json(query)
@@ -1972,20 +2199,24 @@ class bittrade(Exchange, ImplicitAPI):
                 requestHeaders = {
                     'Content-Type': 'application/x-www-form-urlencoded',
                 }
-        else:
-            if len(params) > 0:
-                url += '?' + self.urlencode(params)
+        elif len(params) > 0:
+            url += '?' + self.urlencode(params)
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_params(baseApiUrl, {
             'hostname': self.hostname,
         }) + url
         headersResult = requestHeaders
         bodyResult = requestBody
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         if self.safe_string(response, 'status') is not None:

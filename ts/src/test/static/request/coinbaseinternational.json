@@ -293,7 +293,7 @@
                     "BTC/USDC:USDC",
                     "limit",
                     "buy",
-                    0.001,
+                    10,
                     72000,
                     {
                         "route": "coinbase",
@@ -310,11 +310,65 @@
                     "BTC/USDC:USDC",
                     "market",
                     "buy",
-                    0.001,
+                    10,
                     null,
                     {
                         "route": "coinbase",
                         "clientOrderId": "nfqkvdjp-9d01ca32fce84491872ed1"
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "linear swap market sell reduceOnly createOrder coinbase route",
+                "method": "createOrder",
+                "url": "https://drb.coinbase.com/api/v2/private/sell?instrument_name=BTC_USDC-PERPETUAL&amount=0.002&type=market&reduce_only=true&label=nfqkvdjp-3f6a1c2be8d94e0f8a7b51",
+                "input": [
+                    "BTC/USDC:USDC",
+                    "market",
+                    "sell",
+                    20,
+                    null,
+                    {
+                        "route": "coinbase",
+                        "clientOrderId": "nfqkvdjp-3f6a1c2be8d94e0f8a7b51",
+                        "reduceOnly": true
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "linear swap stop limit createOrder coinbase route",
+                "method": "createOrder",
+                "url": "https://drb.coinbase.com/api/v2/private/buy?instrument_name=BTC_USDC-PERPETUAL&amount=0.003&type=stop_limit&trigger_price=73000&trigger=mark_price&price=73500&label=nfqkvdjp-7c2e9d4a1b6f4c3d9e8a02",
+                "input": [
+                    "BTC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    30,
+                    73500,
+                    {
+                        "route": "coinbase",
+                        "clientOrderId": "nfqkvdjp-7c2e9d4a1b6f4c3d9e8a02",
+                        "triggerPrice": 73000,
+                        "trigger": "mark_price"
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "inverse swap limit buy createOrder coinbase route",
+                "method": "createOrder",
+                "url": "https://drb.coinbase.com/api/v2/private/buy?instrument_name=BTC-PERPETUAL&amount=40&type=limit&price=71000&label=nfqkvdjp-5b8d2f6e3a9c4b1e8d7f13",
+                "input": [
+                    "BTC/USD:BTC",
+                    "limit",
+                    "buy",
+                    4,
+                    71000,
+                    {
+                        "route": "coinbase",
+                        "clientOrderId": "nfqkvdjp-5b8d2f6e3a9c4b1e8d7f13"
                     }
                 ],
                 "output": null
@@ -348,7 +402,7 @@
                     "BTC/USDC:USDC",
                     "limit",
                     "buy",
-                    0.0015,
+                    15,
                     71000,
                     {
                         "route": "coinbase"
@@ -409,7 +463,7 @@
                 "input": [
                     "BTC/USDC:USDC",
                     null,
-                    null,
+                    5,
                     {
                         "route": "coinbase"
                     }
@@ -499,6 +553,21 @@
                     3,
                     {
                         "route": "coinbase"
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "linear swap fetchMyTrades by time coinbase route",
+                "method": "fetchMyTrades",
+                "url": "https://drb.coinbase.com/api/v2/private/get_user_trades_by_instrument_and_time?instrument_name=BTC_USDC-PERPETUAL&count=3&start_timestamp=1792400000000&end_timestamp=1792486261427",
+                "input": [
+                    "BTC/USDC:USDC",
+                    1792400000000,
+                    3,
+                    {
+                        "route": "coinbase",
+                        "until": 1792486261427
                     }
                 ],
                 "output": null
