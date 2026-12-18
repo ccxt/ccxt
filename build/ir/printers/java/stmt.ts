@@ -270,6 +270,9 @@ export function definitelyExits(stmts: IRStmt[]): boolean {
         case 'blockStmt':
             if (definitelyExits(s.body)) return true;
             break;
+        case 'whileStmt':
+            if (s.cond.kind === 'boolLit' && s.cond.value && !someIRNode(s.body, node => node.kind === 'breakStmt')) return true;
+            break;
         case 'tryStmt':
             if (s.finallyBody && definitelyExits(s.finallyBody)) return true;
             if (s.catchBody && definitelyExits(s.tryBody) && definitelyExits(s.catchBody)) return true;

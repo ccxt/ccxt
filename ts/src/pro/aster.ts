@@ -3,8 +3,8 @@
 
 import asterRest from '../aster.js';
 import { Precise } from '../base/Precise.js';
-import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
-import type{ BalanceAccount, Balances, Bool, Dictionary, Str, Strings, Tickers, Dict, NullableDict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface, FeeString, Num } from '../base/types.js';
+import { ArgumentsRequired, AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
+import type{ ADLEvent, BalanceAccount, Balances, Bool, Dictionary, Str, Strings, Tickers, Dict, NullableDict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface, FeeString, Num } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -21,6 +21,8 @@ export default class aster extends asterRest {
                 'watchMarkPrice': true,
                 'watchMarkPrices': true,
                 'watchTrades': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchTradesForSymbols': true,
                 'watchOrders': true,
                 'watchOrderBook': true,
@@ -1844,6 +1846,35 @@ export default class aster extends asterRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
+    /**
+     * @method
+     * @name aster#watchMyADLEvents
+     * @description watches account auto-deleveraging executions on the perpetual user-data stream
+     * @see https://asterdex.github.io/aster-api-website/futures-v3/user-data-streams/#event-order-update
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @param {string} [params.type] swap for symbol-less subscriptions
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = (symbol === undefined) ? undefined : this.market (symbol);
+        const symbolResolved = (market === undefined) ? undefined : this.safeString (market, 'symbol');
+        const [ marketType, query ] = this.handleMarketTypeAndParams ('watchMyADLEvents', market, params);
+        if (marketType !== 'swap') {
+            throw new NotSupported (this.id + ' watchMyADLEvents() supports swap markets only');
+        }
+        await this.authenticate (marketType, query);
+        const url = this.getPrivateUrl (marketType);
+        const client = this.client (url);
+        this.setBalanceCache (client, marketType);
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const events = await this.watchMultiple (url, [ messageHash ], undefined, [ marketType ]) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
     handleOrderUpdate (client: Client, message: Dict): void {
         const rawOrder: Dict = this.safeDict (message, 'o', message);
         const e = this.safeString (message, 'e');
@@ -1868,6 +1899,19 @@ export default class aster extends asterRest {
             }
             const fakeMarket = this.safeMarketStructure ({ 'type': type });
             const trade = this.parseWsTrade (message, fakeMarket);
+            if (isSwap && (this.safeString (message, 'c') === 'adl_autoclose') && Precise.stringGt (this.safeString (message, 'l', '0'), '0')) {
+                this.handleADLEvents (client, [ {
+                    'info': message,
+                    'id': trade['id'],
+                    'type': 'execution',
+                    'symbol': trade['symbol'],
+                    'timestamp': trade['timestamp'],
+                    'datetime': trade['datetime'],
+                    'side': trade['side'],
+                    'price': trade['price'],
+                    'amount': trade['amount'],
+                } ], true);
+            }
             const orderId = this.safeString (trade, 'order');
             const tradeFee: Dict = this.extend ({}, this.safeDict (trade, 'fee', {}));
             const symbol = trade['symbol'];

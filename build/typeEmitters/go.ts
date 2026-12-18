@@ -826,6 +826,19 @@ function emit (ir: TypesIR, repoRoot: string): EmitterOutput[] {
                 break;
             }
         }
+        if (owner === undefined && goName === 'ADLEvent') {
+            owner = files[0];
+            owner.structs[goName] = { name: goName, fields: [], parsable: true };
+            owner.ctors[goName] = {
+                name: goName,
+                signature: 'func New' + goName + '(data map[string]any) ' + goName + ' {',
+                param: 'data',
+                preamble: [],
+                entries: [],
+                postamble: [],
+                parsable: true,
+            };
+        }
         if (owner === undefined) {
             continue; // no Go struct mirrors this TS type; adding one is a manual decision
         }
@@ -842,7 +855,7 @@ function emit (ir: TypesIR, repoRoot: string): EmitterOutput[] {
     for (let f = 0; f < files.length; f++) {
         const file = files[f];
         const plan = plans[file.path];
-        const result: SpliceResult = spliceBlocks (file.text, plan.blocks, findBraceBlockEnd);
+        const result: SpliceResult = spliceBlocks (file.text, plan.blocks, findBraceBlockEnd, (block) => '\n' + block.source + '\n');
         let text = result.text;
         for (let t = 0; t < ir.types.length; t++) {
             const type = ir.types[t];

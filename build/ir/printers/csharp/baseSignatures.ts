@@ -137,6 +137,7 @@ function paramType(m: IRMethod, p: IRParam, i: number): string {
         return ['parseDepositAddress', 'parseBorrowRate', 'parseDepositWithdrawFee', 'assignDefaultDepositWithdrawFees', 'parseOption'].includes(name) ? DICT : IDICT;
     }
     if (p.rawTypeName === 'WsOrderBook') return 'ccxt.pro.IOrderBook';
+    if (p.rawTypeName === 'Client') return 'WebSocketClient';
     switch (t.kind) {
         case 'string': return stringParam(m, p, i);
         case 'dict': return dictParam(name, p);

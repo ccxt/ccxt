@@ -2,7 +2,7 @@
 
 import extendedRest from '../extended.js';
 import { ExchangeError, InvalidNonce } from '../base/errors.js';
-import type { BalanceAccount, Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
+import type { ADLEvent, BalanceAccount, Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -21,6 +21,10 @@ export default class extended extends extendedRest {
                 'watchIndexPrice': true,
                 'watchMarkPrice': true,
                 'watchTrades': true,
+                'watchADLEvent': true,
+                'watchADLEvents': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchBalance': true,
                 'watchMyTrades': true,
                 'watchOrders': true,
@@ -321,6 +325,25 @@ export default class extended extends extendedRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
+    /**
+     * @method
+     * @name extended#watchMyADLEvents
+     * @description watches account auto-deleveraging executions
+     * @see https://api.docs.extended.exchange/#account-updates-stream
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const symbolResolved = (symbol === undefined) ? undefined : this.symbol (symbol);
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const events = await this.watchPrivate (messageHash, this.extend (params, { 'symbol': symbolResolved })) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
     handleMyTrades (client: Client, message: Dict): void {
         //
         //     {
@@ -360,12 +383,18 @@ export default class extended extends extendedRest {
         if (first === undefined) {
             return;
         }
+        const events: ADLEvent[] = [];
         for (let i = 0; i < rawTrades.length; i++) {
-            const trade = this.parseTrade (this.safeDict (rawTrades, i, {}));
+            const raw = this.safeDict (rawTrades, i, {});
+            const trade = this.parseTrade (raw);
+            if (this.safeString (raw, 'tradeType') === 'DELEVERAGE') {
+                events.push (this.parseADLTrade (trade));
+            }
             const symbol = trade['symbol'];
             symbols[symbol as string] = true;
             stored.append (trade);
         }
+        this.handleADLEvents (client, events, true);
         const keys = Object.keys (symbols);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -706,6 +735,54 @@ export default class extended extends extendedRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
+    /**
+     * @method
+     * @name extended#watchADLEvents
+     * @description watches public auto-deleveraging executions
+     * @see https://api.docs.extended.exchange/#trades-stream
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const query = this.urlencode (params);
+        let url = (this.urls['api']['ws'] as string) + '/publicTrades/' + market['id'];
+        if (query.length > 0) {
+            url += '?' + query;
+        }
+        const events = await this.watch (url, 'adlEvents:' + market['symbol'], undefined, 'trades:' + market['symbol'], {
+            'symbol': market['symbol'],
+            'limit': limit,
+        }) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name extended#parseADLTrade
+     * @description converts a verified deleveraging trade to an ADL execution
+     * @param {object} trade parsed trade
+     * @returns {object} ADL event structure
+     */
+    parseADLTrade (trade: Trade): ADLEvent {
+        return {
+            'info': trade['info'],
+            'id': trade['id'],
+            'type': 'execution',
+            'symbol': trade['symbol'],
+            'timestamp': trade['timestamp'],
+            'datetime': trade['datetime'],
+            'side': trade['side'],
+            'price': trade['price'],
+            'amount': trade['amount'],
+        };
+    }
+
     handleTrades (client: Client, message: Dict): void {
         //
         //     {
@@ -750,10 +827,16 @@ export default class extended extends extendedRest {
             nonceUpdate['nonce'] = nonce;
             client.subscriptions[messageHash] = this.extend (subscription, nonceUpdate);
         }
+        const events: ADLEvent[] = [];
         for (let i = 0; i < data.length; i++) {
-            const trade = this.parseTrade (this.safeDict (data, i, {}), market);
+            const raw = this.safeDict (data, i, {});
+            const trade = this.parseTrade (raw, market);
+            if (this.safeString (raw, 'tT') === 'DELEVERAGE') {
+                events.push (this.parseADLTrade (trade));
+            }
             stored.append (trade);
         }
+        this.handleADLEvents (client, events, false);
         client.resolve (stored, messageHash);
     }
 

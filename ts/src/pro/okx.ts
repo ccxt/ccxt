@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import okxRest from '../okx.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, AuthenticationError, InvalidNonce } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Dictionary, List, Liquidation, Market, int } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Dictionary, List, Liquidation, Market, int, ADL, ADLEvent, NullableDict } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -36,6 +36,11 @@ export default class okx extends okxRest {
                 'watchOrders': true,
                 'watchMyTrades': true,
                 'watchPositions': true,
+                'watchPositionADLRank': true,
+                'watchPositionsADLRank': true,
+                'watchADLRank': true,
+                'watchADLEvent': true,
+                'watchADLEvents': true,
                 'watchFundingRate': true,
                 'watchFundingRates': true,
                 'unWatchTicker': true,
@@ -66,6 +71,7 @@ export default class okx extends okxRest {
                 },
             },
             'options': {
+                'watchPositionADLRank': { 'requirePositionId': true },
                 'watchOrderBook': {
                     //
                     // channel tiers: bbo-tbt (L1 tick-by-tick), books, books5 (100ms) and books-rpi (400 levels, 100ms) are public;
@@ -830,6 +836,126 @@ export default class okx extends okxRest {
             'bidVolume': bidVolume,
             'info': ticker,
         }, marketResolved);
+    }
+
+    async watchADLWarning (symbol: string, messageHash: string, params: Dict = {}): Promise<unknown> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const instrumentType = this.convertToInstrumentType (market['type']);
+        const family = this.safeString (market['info'], 'instFamily');
+        if ((family === undefined) || (family === '') || ((instrumentType !== 'SWAP') && (instrumentType !== 'FUTURES') && (instrumentType !== 'OPTION'))) {
+            throw new BadRequest (this.id + ' requires a derivatives market with an instrument family for ADL warnings');
+        }
+        const channel = 'adl-warning';
+        const url = this.getUrl (channel, 'public');
+        const subscriptionHash = channel + ':' + instrumentType + ':' + family;
+        const client = this.client (url);
+        const subscriptions: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptions);
+        let subscription: NullableDict = undefined;
+        for (let i = 0; i < keys.length; i++) {
+            const existing = this.safeDict (subscriptions, keys[i], {});
+            if (this.safeString (existing, 'adlWarning') === subscriptionHash) {
+                subscription = existing;
+                break;
+            }
+        }
+        let request: NullableDict = undefined;
+        if (subscription === undefined) {
+            const requestId = this.requestId ().toString ();
+            request = this.extend (params, {
+                'id': requestId,
+                'op': 'subscribe',
+                'args': [ { 'channel': channel, 'instType': instrumentType, 'instFamily': family } ],
+            });
+            subscription = { 'id': requestId, 'adlWarning': subscriptionHash };
+        }
+        return await this.watchMultiple (url, [ messageHash ], request, [ messageHash ], subscription);
+    }
+
+    /**
+     * @method
+     * @name okx#watchADLRank
+     * @description watch a market family's ADL warning state, not an individual position rank
+     * @see https://www.okx.com/docs-v5/en/#public-data-websocket-adl-warning-channel
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an ADL structure with the native warning or adl rating
+     */
+    override async watchADLRank (symbol: string, params: Dict = {}): Promise<ADL> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        return await this.watchADLWarning (symbol, 'adlRank:' + market['symbol'], params) as ADL;
+    }
+
+    /**
+     * @method
+     * @name okx#watchADLEvents
+     * @description watch ADL warning events for a market family, not individual executions
+     * @see https://www.okx.com/docs-v5/en/#public-data-websocket-adl-warning-channel
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} ADL warning events
+     */
+    override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const events = await this.watchADLWarning (symbol, 'adlEvents:' + market['symbol'], params) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
+    }
+
+    handleADLWarning (client: Client, message: Dict): void {
+        const rows: Dict[] = this.safeList (message, 'data', []);
+        const arg = this.safeDict (message, 'arg', {});
+        const events: ADLEvent[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const family = this.safeString (row, 'instFamily', this.safeString (arg, 'instFamily'));
+            const instrumentType = this.safeString (row, 'instType', this.safeString (arg, 'instType'));
+            const rating = this.safeString (row, 'state');
+            if ((family === undefined) || (instrumentType === undefined) || ((rating !== 'warning') && (rating !== 'adl'))) {
+                continue;
+            }
+            const timestamp = this.safeInteger (row, 'ts');
+            const symbols = this.symbols;
+            for (let j = 0; j < symbols.length; j++) {
+                const symbol = symbols[j];
+                const market = this.market (symbol);
+                const marketFamily = this.safeString (market['info'], 'instFamily');
+                const marketType = this.convertToInstrumentType (market['type']);
+                if ((marketFamily !== family) || (marketType !== instrumentType)) {
+                    continue;
+                }
+                const rank: ADL = {
+                    'info': row,
+                    'symbol': symbol,
+                    'rank': undefined,
+                    'rating': rating,
+                    'percentage': undefined,
+                    'timestamp': timestamp,
+                    'datetime': this.iso8601 (timestamp),
+                };
+                client.resolve (rank, 'adlRank:' + symbol);
+                events.push ({
+                    'info': row,
+                    'id': undefined,
+                    'type': 'warning',
+                    'symbol': symbol,
+                    'timestamp': timestamp,
+                    'datetime': this.iso8601 (timestamp),
+                    'rating': rating,
+                });
+            }
+        }
+        this.handleADLEvents (client, events, false);
     }
 
     /**
@@ -1984,6 +2110,53 @@ export default class okx extends okxRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
+    /**
+     * @method
+     * @name okx#watchPositionsADLRank
+     * @see https://www.okx.com/docs-v5/en/#trading-account-websocket-positions-channel
+     * @description watch private position auto deleveraging ranks
+     * @param {string[]} [symbols] unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a list of auto deleveraging rank structures
+     */
+    override async watchPositionsADLRank (symbols: Strings = undefined, params: Dict = {}): Promise<ADL[]> {
+        await this.loadMarkets ();
+        await this.authenticate (params);
+        const symbolsNormalized = this.marketSymbols (symbols);
+        const request: Dict = { 'instType': 'ANY' };
+        while (true) {
+            const positions: List = await this.subscribeMultiple ('private', 'positions', symbolsNormalized, this.extend (request, params)) as List;
+            const actualPositions: List = [];
+            for (let i = 0; i < positions.length; i++) {
+                const position = this.safeDict (positions, i, {});
+                const info = this.safeDict (position, 'info', {});
+                const isClosedNet = (this.safeString (info, 'posSide') === 'net') && (this.safeString (info, 'pos') === '0');
+                if (!isClosedNet || (this.safeString (position, 'side') !== 'short')) {
+                    actualPositions.push (this.parsePosition (info));
+                }
+            }
+            const ranks: ADL[] = this.parsePositionADLRanks (actualPositions);
+            const ranksLength = ranks.length;
+            if (ranksLength > 0) {
+                return ranks;
+            }
+        }
+    }
+
+    override parseADLRank (info: Dict, market: Market = undefined): ADL {
+        const marketId = this.safeString (info, 'instId');
+        const timestamp = this.safeInteger (info, 'uTime');
+        return {
+            'info': info,
+            'symbol': this.safeSymbol (marketId, market, '-', 'contract'),
+            'rank': this.safeInteger (info, 'adl'),
+            'rating': undefined,
+            'percentage': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+        };
+    }
+
     handlePositions (client: Client, message: Dict): void {
         //
         //    {
@@ -2070,9 +2243,9 @@ export default class okx extends okxRest {
                 position['side'] = 'long';
                 const shortPosition = this.extend (this.clone (position), { 'side': 'short' });
                 cache.append (shortPosition);
-                newPositions.push (shortPosition);
+                newPositions.push (this.clone (shortPosition));
             }
-            newPositions.push (position);
+            newPositions.push (this.clone (position));
             cache.append (position);
         }
         let messageHash = channel;
@@ -2693,6 +2866,23 @@ export default class okx extends okxRest {
                 }
             }
             if (id !== undefined) {
+                const subscriptions: Dict = client.subscriptions;
+                const keys = Object.keys (subscriptions);
+                let found = false;
+                for (let i = 0; i < keys.length; i++) {
+                    const messageHash = keys[i];
+                    const subscription = this.safeDict (subscriptions, messageHash, {});
+                    if ((this.safeString (subscription, 'adlWarning') !== undefined) && (this.safeString (subscription, 'id') === id)) {
+                        found = true;
+                        delete client.subscriptions[messageHash];
+                        if (messageHash in client.futures) {
+                            client.reject (e, messageHash);
+                        }
+                    }
+                }
+                if (found) {
+                    return false;
+                }
                 client.reject (e, id);
                 return false;
             }
@@ -2800,6 +2990,7 @@ export default class okx extends okxRest {
                 'orders': this.handleOrders,
                 'orders-algo': this.handleOrders,
                 'liquidation-orders': this.handleLiquidation,
+                'adl-warning': this.handleADLWarning,
                 'balance_and_position': this.handleBalanceAndPosition,
             };
             if (channel in methods) {

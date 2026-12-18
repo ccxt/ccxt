@@ -3,7 +3,7 @@
 
 import dydxRest from '../dydx.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Trade, Dict, Dictionary, List, OrderBook, OHLCV, Market } from '../base/types.js';
+import type { ADLEvent, Int, Str, Trade, Dict, Dictionary, List, OrderBook, OHLCV, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ExchangeError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -20,6 +20,10 @@ export default class dydx extends dydxRest {
                 'watchTicker': false,
                 'watchTickers': false,
                 'watchTrades': true,
+                'watchADLEvent': true,
+                'watchADLEvents': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchOrderBook': true,
                 'watchOHLCV': true,
             },
@@ -92,6 +96,97 @@ export default class dydx extends dydxRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
     }
 
+    /**
+     * @method
+     * @name dydx#watchADLEvents
+     * @description watches public auto-deleveraging executions
+     * @see https://docs.dydx.xyz/indexer-client/websockets#trades
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const messageHash = 'adlEvents:' + market['symbol'];
+        const request: Dict = {
+            'type': 'subscribe',
+            'channel': 'v4_trades',
+            'id': market['id'],
+        };
+        const events = await this.watch (this.urls['api']['ws'], messageHash, this.extend (request, params), 'trade:' + market['symbol']) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
+    }
+
+    /**
+     * @method
+     * @name dydx#watchMyADLEvents
+     * @description watches subaccount auto-deleveraging executions on the public indexer
+     * @see https://docs.dydx.xyz/indexer-client/websockets#subaccounts
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @param {string} [params.user] wallet address
+     * @param {string} [params.address] wallet address, defaults to walletAddress
+     * @param {string} [params.subAccountNumber] subaccount number, defaults to 0
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const [ address, paramsAddress ] = this.handlePublicAddress ('watchMyADLEvents', params);
+        const [ subAccountNumber, query ] = this.handleOptionStringAndParams (paramsAddress, 'watchMyADLEvents', 'subAccountNumber', '0');
+        const symbolResolved = (symbol === undefined) ? undefined : this.symbol (symbol);
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const subscriptionHash = 'subaccount:' + address + '/' + subAccountNumber;
+        const request: Dict = {
+            'type': 'subscribe',
+            'channel': 'v4_subaccounts',
+            'id': address + '/' + subAccountNumber,
+        };
+        const events = await this.watch (this.urls['api']['ws'], messageHash, this.extend (request, query), subscriptionHash) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name dydx#handleADLFills
+     * @description handles fresh deleveraged and offsetting subaccount fills
+     * @param {object} client websocket client
+     * @param {object} message raw indexer message
+     * @returns {void}
+     */
+    handleADLFills (client: Client, message: Dict): void {
+        if (this.safeString (message, 'type') === 'subscribed') {
+            return;
+        }
+        const contents = this.safeDict (message, 'contents', {});
+        const fills = this.safeList (contents, 'fills', []);
+        const events: ADLEvent[] = [];
+        for (let i = 0; i < fills.length; i++) {
+            const raw = this.safeDict (fills, i, {});
+            const fillType = this.safeString (raw, 'type');
+            if ((fillType === 'DELEVERAGED') || (fillType === 'OFFSETTING')) {
+                const timestamp = this.parse8601 (this.safeString (raw, 'createdAt'));
+                events.push ({
+                    'info': raw,
+                    'id': this.safeString (raw, 'id'),
+                    'type': 'execution',
+                    'symbol': this.safeSymbol (this.safeString (raw, 'ticker')),
+                    'timestamp': timestamp,
+                    'datetime': this.iso8601 (timestamp),
+                    'side': this.safeStringLower (raw, 'side'),
+                    'price': this.safeNumber (raw, 'price'),
+                    'amount': this.safeNumber (raw, 'size'),
+                });
+            }
+        }
+        this.handleADLEvents (client, events, true);
+    }
+
     handleTrades (client: Client, message: Dict): void {
         //
         // {
@@ -132,6 +227,27 @@ export default class dydx extends dydxRest {
             this.trades = tradesBySymbol;
         }
         const parsedTrades = this.parseTrades (rawTrades, market);
+        const events: ADLEvent[] = [];
+        if (this.safeString (message, 'type') !== 'subscribed') {
+            for (let i = 0; i < rawTrades.length; i++) {
+                const raw = this.safeDict (rawTrades, i, {});
+                if (this.safeString (raw, 'type') === 'DELEVERAGED') {
+                    const timestamp = this.parse8601 (this.safeString (raw, 'createdAt'));
+                    events.push ({
+                        'info': raw,
+                        'id': this.safeString (raw, 'id'),
+                        'type': 'execution',
+                        'symbol': symbol,
+                        'timestamp': timestamp,
+                        'datetime': this.iso8601 (timestamp),
+                        'side': this.safeStringLower (raw, 'side'),
+                        'price': this.safeNumber (raw, 'price'),
+                        'amount': this.safeNumber (raw, 'size'),
+                    });
+                }
+            }
+        }
+        this.handleADLEvents (client, events, false);
         for (let i = 0; i < parsedTrades.length; i++) {
             stored.append (parsedTrades[i]);
         }
@@ -452,6 +568,8 @@ export default class dydx extends dydxRest {
             const topic = this.safeString (message, 'channel');
             if (topic === 'v4_trades') {
                 this.handleTrades (client, message);
+            } else if (topic === 'v4_subaccounts') {
+                this.handleADLFills (client, message);
             } else if (topic === 'v4_orderbook') {
                 this.handleOrderBook (client, message);
             } else if (topic === 'v4_candles') {

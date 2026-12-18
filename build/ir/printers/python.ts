@@ -166,6 +166,9 @@ class PythonPrintContext {
                 ...mod.metadata.referencedErrors,
                 ...mod.metadata.referencedWsInfra,
             ]);
+        if (allowedTypesOverride !== undefined && !allowedTypesOverride.has('Client')) {
+            this.allowedTypes.delete('Client');
+        }
     }
 
     private ind(level: number): string {

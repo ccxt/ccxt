@@ -1346,6 +1346,27 @@ class BaseExchange {
         if ($camelcase == 'fetchPositionsADLRank') {
             return 'fetch_positions_adl_rank';
         }
+        if ($camelcase == 'watchADLRank') {
+            return 'watch_adl_rank';
+        }
+        if ($camelcase == 'watchPositionADLRank') {
+            return 'watch_position_adl_rank';
+        }
+        if ($camelcase == 'watchPositionsADLRank') {
+            return 'watch_positions_adl_rank';
+        }
+        if ($camelcase == 'watchADLEvent') {
+            return 'watch_adl_event';
+        }
+        if ($camelcase == 'watchADLEvents') {
+            return 'watch_adl_events';
+        }
+        if ($camelcase == 'watchMyADLEvent') {
+            return 'watch_my_adl_event';
+        }
+        if ($camelcase == 'watchMyADLEvents') {
+            return 'watch_my_adl_events';
+        }
         // handle edgecase: isUTAEnabled -> is_uta_enabled
         if ($camelcase == 'isUTAEnabled') {
             return 'is_uta_enabled';

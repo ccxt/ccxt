@@ -87,6 +87,7 @@ const CCXT_PHP_TYPES: Record<string, string> = {
     'FeeString': '?array',
     'OrderBookSide': 'mixed',
     'Client': 'Client',
+    'ADLEvent': 'array',
     'Precise': 'Precise',
 };
 
@@ -579,7 +580,10 @@ class PhpPrintContext {
         }
         if (Object.prototype.hasOwnProperty.call(CCXT_PHP_TYPES, trimmed)) {
             const mapped = CCXT_PHP_TYPES[trimmed];
-            if (mapped === 'Client') this.usedWsInfra.add('Client');
+            if (mapped === 'Client') {
+                this.usedWsInfra.add('Client');
+                if (!this.mod.isWs) return '\\ccxt\\pro\\Client';
+            }
             if (mapped === 'Precise') this.usedPrecise = true;
             return mapped;
         }
@@ -661,6 +665,7 @@ class PhpPrintContext {
         case 'class':
             if (t.name === 'Client' || this.wsInfraSet.has(t.name)) {
                 this.usedWsInfra.add(t.name);
+                if (t.name === 'Client' && !this.mod.isWs) return '\\ccxt\\pro\\Client';
                 return t.name;
             }
             if (t.name === 'Precise') {

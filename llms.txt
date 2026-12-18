@@ -160,6 +160,9 @@ System.out.println(ticker.symbol + " " + ticker.last);
 - `watchTrades` – live trade stream
 - `watchOHLCV` – live candlestick updates
 - `watchBalance` / `watchOrders` / `watchMyTrades` / `watchPositions` – live account updates (auth required)
+- `watchPositionsADLRank` / `watchPositionADLRank` – private position ADL updates on Bybit, BloFin and OKX; the single-position method requires a selector (`positionId` on BloFin/OKX). Updates depend on the exchange's position push timing.
+- `watchADLRank` - Public risk states on Gate and OKX (OKX is instrument-family scoped); no numeric rank or normal-risk inference from silence
+- `watchADLEvents` / `watchADLEvent` - Public ADL warning or execution updates; `watchMyADLEvents` / `watchMyADLEvent` - Account ADL events. Check `has`; plural methods return fresh batches, singular methods return only the first event. Warnings are not executions.
 - `unWatch*` (e.g. `unWatchTicker`) – stop one stream; `close()` – stop all
 
 ## Error Handling

@@ -6,7 +6,7 @@ import bybitRest from '../bybit.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, BadRequest, NotSupported } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, Ticker, OrderBook, Order, Trade, Tickers, Position, Balances, OrderType, OrderSide, Num, Dict, Liquidation, Bool, Market, NullableList, NullableDict, List, int, Dictionary } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, Ticker, OrderBook, Order, Trade, Tickers, Position, Balances, OrderType, OrderSide, Num, Dict, Liquidation, Bool, Market, NullableList, NullableDict, List, int, Dictionary, ADL, ADLEvent } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -47,6 +47,12 @@ export default class bybit extends bybitRest {
                 'watchTickers': true,
                 'watchTrades': true,
                 'watchPositions': true,
+                'watchPositionADLRank': true,
+                'watchPositionsADLRank': true,
+                'watchADLEvent': true,
+                'watchADLEvents': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchTradesForSymbols': true,
                 'unWatchTicker': true,
                 'unWatchTickers': true,
@@ -1410,6 +1416,36 @@ export default class bybit extends bybitRest {
 
     /**
      * @method
+     * @name bybit#watchMyADLEvents
+     * @description watch account ADL executions from the private execution stream
+     * @see https://bybit-exchange.github.io/docs/v5/websocket/private/execution
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} account ADL execution events, with execution-order side
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        let symbolResolved: Str = undefined;
+        let messageHash = 'myADLEvents';
+        if (symbol !== undefined) {
+            symbolResolved = this.symbol (symbol);
+            messageHash += ':' + symbolResolved;
+        }
+        const url = await this.getUrlByMarketType (symbolResolved, true, 'watchMyADLEvents', params);
+        if (this.getPrivateType (url) !== 'unified') {
+            throw new NotSupported (this.id + ' watchMyADLEvents() requires the v5 private execution stream');
+        }
+        await this.authenticate (url);
+        const events = await this.watchTopics (url, [ messageHash ], [ 'execution' ], params) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
+    }
+
+    /**
+     * @method
      * @name bybit#unWatchMyTrades
      * @description unWatches information on multiple trades made by the user
      * @see https://bybit-exchange.github.io/docs/v5/websocket/private/execution
@@ -1442,6 +1478,17 @@ export default class bybit extends bybitRest {
         const [ executionFast, paramsExecutionFast ] = this.handleOptionBoolAndParams (params, 'watchMyTrades', 'executionFast', false);
         if (executionFast) {
             topic = 'execution.fast';
+        }
+        if (topic === 'execution') {
+            const client = this.client (url);
+            const subscriptions: Dict = client.subscriptions;
+            const keys = Object.keys (subscriptions);
+            for (let i = 0; i < keys.length; i++) {
+                if (keys[i].indexOf ('myADLEvents') === 0) {
+                    this.cleanUnsubscription (client, 'myTrades', undefined, true);
+                    return true;
+                }
+            }
         }
         return await this.unWatchTopics (url, 'myTrades', [ ], [ messageHash ], [ subHash ], [ topic ], paramsExecutionFast);
     }
@@ -1535,6 +1582,28 @@ export default class bybit extends bybitRest {
         const spot = topic === 'ticketInfo';
         const executionFast = topic === 'execution.fast';
         const data = this.safeList (message, 'data', []);
+        if (topic === 'execution') {
+            const events: ADLEvent[] = [];
+            for (let i = 0; i < data.length; i++) {
+                const rawTrade = this.safeDict (data, i, {});
+                if (this.safeString (rawTrade, 'execType') !== 'AdlTrade') {
+                    continue;
+                }
+                const trade = this.parseTrade (rawTrade);
+                events.push ({
+                    'info': rawTrade,
+                    'id': trade['id'],
+                    'type': 'execution',
+                    'symbol': trade['symbol'],
+                    'timestamp': trade['timestamp'],
+                    'datetime': trade['datetime'],
+                    'side': trade['side'],
+                    'price': trade['price'],
+                    'amount': trade['amount'],
+                });
+            }
+            this.handleADLEvents (client, events, true);
+        }
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById (limit);
@@ -1631,6 +1700,36 @@ export default class bybit extends bybitRest {
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
+    }
+
+    /**
+     * @method
+     * @name bybit#watchPositionsADLRank
+     * @see https://bybit-exchange.github.io/docs/v5/websocket/private/position
+     * @description watch private position auto deleveraging ranks
+     * @param {string[]} [symbols] unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a list of auto deleveraging rank structures
+     */
+    override async watchPositionsADLRank (symbols: Strings = undefined, params: Dict = {}): Promise<ADL[]> {
+        await this.loadMarkets ();
+        let symbolsNormalized = symbols;
+        let messageHash = 'positions';
+        if ((symbols !== undefined) && !this.isEmpty (symbols)) {
+            symbolsNormalized = this.marketSymbols (symbols);
+            messageHash += '::' + symbolsNormalized.join (',');
+        }
+        const firstSymbol = this.safeString (symbolsNormalized, 0);
+        const url = await this.getUrlByMarketType (firstSymbol, true, 'watchPositions', params);
+        await this.authenticate (url);
+        while (true) {
+            const positions = await this.watchTopics (url, [ messageHash ], [ 'position' ], params) as List;
+            const ranks: ADL[] = this.parsePositionADLRanks (positions);
+            const ranksLength = ranks.length;
+            if (ranksLength > 0) {
+                return ranks;
+            }
+        }
     }
 
     setPositionsCache (client: Client, symbols: Strings = undefined): void {
@@ -1772,6 +1871,63 @@ export default class bybit extends bybitRest {
         await this.authenticate (url);
         const topics: string[] = [ 'position' ];
         return await this.unWatchTopics (url, 'positions', symbols, [ messageHash ], [ subHash ], topics, params);
+    }
+
+    /**
+     * @method
+     * @name bybit#watchADLEvents
+     * @description watch public ADL alert telemetry snapshots; they do not assert that a warning has triggered or that an ADL execution occurred
+     * @see https://bybit-exchange.github.io/docs/v5/websocket/public/adl-alert
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} ADL warning indicator events
+     */
+    override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        if (!market['swap'] && !market['future']) {
+            throw new BadRequest (this.id + ' watchADLEvents() requires a swap or futures market');
+        }
+        const settle = this.safeString (market, 'settle');
+        let coin: Str = 'inverse';
+        if (market['linear']) {
+            coin = settle;
+            if ((coin !== 'USDT') && (coin !== 'USDC')) {
+                throw new BadRequest (this.id + ' watchADLEvents() only supports USDT and USDC linear markets');
+            }
+        }
+        const symbolValue = market['symbol'];
+        const url = await this.getUrlByMarketType (symbolValue, false, 'watchADLEvents', params);
+        const events = await this.watchTopics (url, [ 'adlEvents:' + symbolValue ], [ 'adlAlert.' + coin ], this.cleanParams (params)) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
+    }
+
+    handleADLAlert (client: Client, message: Dict): void {
+        const rows: Dict[] = this.safeList (message, 'data', []);
+        const timestamp = this.safeInteger (message, 'ts');
+        const events: ADLEvent[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const marketId = this.safeString (row, 's');
+            const market = this.safeMarket (marketId, undefined, '', 'contract');
+            const symbol = this.safeString (market, 'symbol');
+            if (symbol === undefined) {
+                continue;
+            }
+            events.push ({
+                'info': row,
+                'id': undefined,
+                'type': 'warning',
+                'symbol': symbol,
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+            });
+        }
+        this.handleADLEvents (client, events, false);
     }
 
     /**
@@ -2442,12 +2598,26 @@ export default class bybit extends bybitRest {
     async watchTopics (url: string, messageHashes: string[], topics: string[], params: Dict = {}): Promise<unknown> {
         const client = this.client (url);
         const newTopics: string[] = [];
+        let existingSharedSubscription: NullableDict = undefined;
         const topicsLength = topics.length;
+        const firstTopic = this.safeString (topics, 0, '');
+        if ((topicsLength === 1) && ((firstTopic === 'position') || (firstTopic === 'execution') || (firstTopic.indexOf ('adlAlert.') === 0))) {
+            const subscriptions: Dict = client.subscriptions;
+            const subscriptionHashes = Object.keys (subscriptions);
+            for (let i = 0; i < subscriptionHashes.length; i++) {
+                const existing = this.safeDict (client.subscriptions, subscriptionHashes[i], {});
+                const recordedTopics = this.safeList (existing, 'topics', []);
+                if (this.inArray (firstTopic, recordedTopics)) {
+                    existingSharedSubscription = existing;
+                    break;
+                }
+            }
+        }
         const messageHashesLength = messageHashes.length;
         if (topicsLength === messageHashesLength) {
             for (let i = 0; i < messageHashesLength; i++) {
                 const messageHash = messageHashes[i];
-                if (!(messageHash in client.subscriptions)) {
+                if (!(messageHash in client.subscriptions) && (existingSharedSubscription === undefined)) {
                     newTopics.push (this.safeString (topics, i, ''));
                 }
             }
@@ -2475,7 +2645,7 @@ export default class bybit extends bybitRest {
             }
         }
         let message: NullableDict = undefined;
-        let subscription: NullableDict = undefined;
+        let subscription: NullableDict = existingSharedSubscription;
         const newTopicsLength = newTopics.length;
         if (newTopicsLength > 0) {
             const reqId = this.requestId ();
@@ -2616,7 +2786,10 @@ export default class bybit extends bybitRest {
                     if (reqId === subId) {
                         foundSubscription = true;
                         delete client.subscriptions[messageHash];
-                        client.reject (error, messageHash);
+                        const isADL = (messageHash.indexOf ('adlEvents:') === 0) || (messageHash.indexOf ('myADLEvents') === 0);
+                        if (!isADL || (messageHash in client.futures)) {
+                            client.reject (error, messageHash);
+                        }
                     }
                 }
             }
@@ -2689,6 +2862,7 @@ export default class bybit extends bybitRest {
             'position': this.handlePositions,
             'liquidation': this.handleLiquidation,
             'allLiquidation': this.handleLiquidation,
+            'adlAlert': this.handleADLAlert,
             'pong': this.handlePong,
             'order.create': this.handleOrderWs,
             'order.amend': this.handleOrderWs,
