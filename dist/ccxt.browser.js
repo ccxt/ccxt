@@ -181024,6 +181024,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                 'spot': undefined,
                 'margin': undefined,
                 'swap': undefined,
+                'cfd': undefined,
                 'future': undefined,
                 'option': undefined,
                 'index': undefined,
@@ -182285,6 +182286,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         const unifiedMarketTypes = [
             'spot',
             'swap',
+            'cfd',
             'future',
             'option'
         ];

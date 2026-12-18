@@ -2443,6 +2443,7 @@ export class BaseExchange {
                 'spot': undefined,
                 'margin': undefined,
                 'swap': undefined,
+                'cfd': undefined,
                 'future': undefined,
                 'option': undefined,
                 'index': undefined,
@@ -3686,7 +3687,7 @@ export class BaseExchange {
         // reconstruct
         const initialFeatures = this.features;
         this.features = {};
-        const unifiedMarketTypes = ['spot', 'swap', 'future', 'option'];
+        const unifiedMarketTypes = ['spot', 'swap', 'cfd', 'future', 'option'];
         const subTypes = ['linear', 'inverse'];
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for (let i = 0; i < unifiedMarketTypes.length; i++) {
