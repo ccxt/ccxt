@@ -3516,6 +3516,64 @@ mod typed_by_id_tests {
 }
 
 #[cfg(test)]
+mod order_book_replay_tests {
+    use super::{DerivedExchange, Exchange, ExchangeRuntime};
+    use crate::exchange_generated::ExchangeBase;
+    use crate::pro::order_book::{Book, OrderBook};
+    use crate::Value;
+
+    struct ReplayCore {
+        exchange: Exchange,
+        batch: bool,
+        calls: Vec<Value>,
+    }
+    impl std::ops::Deref for ReplayCore {
+        type Target = Exchange;
+        fn deref(&self) -> &Exchange { &self.exchange }
+    }
+    impl std::ops::DerefMut for ReplayCore {
+        fn deref_mut(&mut self) -> &mut Exchange { &mut self.exchange }
+    }
+    impl DerivedExchange for ReplayCore {}
+    impl ExchangeBase for ReplayCore {
+        fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+            -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>>
+        {
+            Box::pin(async move {
+                match method {
+                    "fetch_rest_order_book_safe" => Value::from(serde_json::json!({"nonce": 10, "bids": [], "asks": []})),
+                    "get_cache_index" => Value::Int(1),
+                    "handle_book_deltas" if self.batch => {
+                        self.calls.push(args[1].clone());
+                        Value::Null
+                    }
+                    "handle_book_delta" => {
+                        self.calls.push(args[1].clone());
+                        Value::Null
+                    }
+                    _ => self.call_dynamic_base(method, args).await,
+                }
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn replays_only_the_pending_updates_once_in_order() {
+        for batch in [true, false] {
+            let mut core = ReplayCore { exchange: Exchange::new(None), batch, calls: Vec::new() };
+            let mut book = Book::from_value(OrderBook::new(Value::Null, Value::Null));
+            for nonce in 10..=12 { book.cache_push(Value::Int(nonce)); }
+            core.orderbooks.insert("A/B".into(), book);
+            core.ws_load_order_book(vec![Value::Null, Value::from("orderbook:A/B"), Value::from("A/B")]).await;
+            let pending = vec![Value::Int(11), Value::Int(12)];
+            let expected = if batch { vec![Value::from(pending)] } else { pending };
+            assert_eq!(core.calls, expected, "batch={batch}");
+            assert!(core.orderbooks["A/B"].cache_items().is_empty());
+        }
+    }
+}
+
+#[cfg(test)]
 mod digest_dispatch_tests {
     use super::*;
 
@@ -3611,63 +3669,5 @@ mod option_tuple_dispatch_tests {
         let got = core.call_dynamic("handle_option_string_and_params2", &[params("b", Value::Str("v".into())), Value::Str("fetchX".into()),
             Value::Str("a".into()), Value::Str("b".into()), Value::Null]).await;
         assert_eq!(got, Value::from(vec![Value::Str("v".into()), Value::Map(Default::default())]));
-    }
-}
-
-#[cfg(test)]
-mod order_book_replay_tests {
-    use super::{DerivedExchange, Exchange, ExchangeRuntime};
-    use crate::exchange_generated::ExchangeBase;
-    use crate::pro::order_book::{Book, OrderBook};
-    use crate::Value;
-
-    struct ReplayCore {
-        exchange: Exchange,
-        batch: bool,
-        calls: Vec<Value>,
-    }
-    impl std::ops::Deref for ReplayCore {
-        type Target = Exchange;
-        fn deref(&self) -> &Exchange { &self.exchange }
-    }
-    impl std::ops::DerefMut for ReplayCore {
-        fn deref_mut(&mut self) -> &mut Exchange { &mut self.exchange }
-    }
-    impl DerivedExchange for ReplayCore {}
-    impl ExchangeBase for ReplayCore {
-        fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
-            -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>>
-        {
-            Box::pin(async move {
-                match method {
-                    "fetch_rest_order_book_safe" => Value::from(serde_json::json!({"nonce": 10, "bids": [], "asks": []})),
-                    "get_cache_index" => Value::Int(1),
-                    "handle_book_deltas" if self.batch => {
-                        self.calls.push(args[1].clone());
-                        Value::Null
-                    }
-                    "handle_book_delta" => {
-                        self.calls.push(args[1].clone());
-                        Value::Null
-                    }
-                    _ => self.call_dynamic_base(method, args).await,
-                }
-            })
-        }
-    }
-
-    #[tokio::test]
-    async fn replays_only_the_pending_updates_once_in_order() {
-        for batch in [true, false] {
-            let mut core = ReplayCore { exchange: Exchange::new(None), batch, calls: Vec::new() };
-            let mut book = Book::from_value(OrderBook::new(Value::Null, Value::Null));
-            for nonce in 10..=12 { book.cache_push(Value::Int(nonce)); }
-            core.orderbooks.insert("A/B".into(), book);
-            core.ws_load_order_book(vec![Value::Null, Value::from("orderbook:A/B"), Value::from("A/B")]).await;
-            let pending = vec![Value::Int(11), Value::Int(12)];
-            let expected = if batch { vec![Value::from(pending)] } else { pending };
-            assert_eq!(core.calls, expected, "batch={batch}");
-            assert!(core.orderbooks["A/B"].cache_items().is_empty());
-        }
     }
 }
