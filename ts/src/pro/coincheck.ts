@@ -7,6 +7,7 @@ import type { Int, Market, OrderBook, Trade, Dict, List } from '../base/types.js
 import Client from '../base/ws/Client.js';
 import { ArrayCache } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -63,6 +64,9 @@ export default class coincheck extends coincheckRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
+        if (!(market['symbol'] in this.orderbooks)) {
+            this.orderbooks[market['symbol']] = this.orderBook ();
+        }
         const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'subscribe',
@@ -74,6 +78,8 @@ export default class coincheck extends coincheckRest {
     }
 
     handleOrderBook (client: Client, message: List): void {
+        //
+        // initial snapshot is fetched with fetchOrderBook, the feed sends only the deltas
         //
         //     [
         //         "btc_jpy",
@@ -95,13 +101,64 @@ export default class coincheck extends coincheckRest {
         //     ]
         //
         const symbol = this.safeString (this.market (this.safeString (message, 0)), 'symbol', '');
-        const data = this.safeDict (message, 1, {});
-        const timestamp = this.safeTimestamp (data, 'last_update_at');
-        const snapshot = this.parseOrderBook (data, symbol, timestamp);
-        const orderbook = this.orderBook (snapshot);
-        this.orderbooks[symbol] = orderbook;
+        if (!(symbol in this.orderbooks)) {
+            return;
+        }
+        const storedOrderBook = this.orderbooks[symbol];
+        const nonce = this.safeInteger (storedOrderBook, 'nonce');
+        const delta = this.safeDict (message, 1, {});
         const messageHash = 'orderbook:' + symbol;
-        client.resolve (orderbook, messageHash);
+        if (nonce === undefined) {
+            const cache: List = storedOrderBook.cache;
+            const cacheLength = this.parseToInt (cache.length);
+            const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 6));
+            if (cacheLength === snapshotDelay) {
+                this.spawn (this.fetchOrderBookSnapshot, client, messageHash, symbol);
+            }
+            storedOrderBook.cache.push (delta);
+            return;
+        }
+        this.handleBookDelta (storedOrderBook, delta);
+        client.resolve (storedOrderBook, messageHash);
+    }
+
+    async fetchOrderBookSnapshot (client: Client, messageHash: string, symbol: string): Promise<void> {
+        try {
+            const snapshot = await this.fetchRestOrderBookSafe (symbol);
+            if (!(symbol in this.orderbooks)) {
+                // if the orderbook is dropped before the snapshot is received
+                return;
+            }
+            const orderbook: WsOrderBook = this.orderbooks[symbol];
+            orderbook.reset (snapshot);
+            // the deltas and the rest snapshot have no sequence numbers, replay the whole cache
+            const messages: List = orderbook.cache;
+            orderbook.cache = [];
+            for (let i = 0; i < messages.length; i++) {
+                const messageItem = this.safeDict (messages, i, {});
+                this.handleBookDelta (orderbook, messageItem);
+            }
+            this.orderbooks[symbol] = orderbook;
+            client.resolve (orderbook, messageHash);
+        } catch (e) {
+            delete client.subscriptions[messageHash];
+            client.reject (e, messageHash);
+        }
+    }
+
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List | undefined): void {
+        const timestamp = this.safeTimestamp (delta, 'last_update_at');
+        const book: Dict = orderbook;
+        book['timestamp'] = timestamp;
+        book['datetime'] = this.iso8601 (timestamp);
+        book['nonce'] = this.safeInteger (delta, 'last_update_at');
+        this.handleDeltas (orderbook['asks'], this.safeList (delta, 'asks', []));
+        this.handleDeltas (orderbook['bids'], this.safeList (delta, 'bids', []));
+    }
+
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
+        const bidAsk = this.parseOrderBookBidAsk (delta, 0, 1);
+        bookside.storeArray (bidAsk);
     }
 
     /**
