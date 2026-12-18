@@ -1088,9 +1088,7 @@ export default class blofin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let paginate = false;
-        let query: Dict = {};
-        [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, query, 100) as OHLCV[];
         }
@@ -1108,19 +1106,20 @@ export default class blofin extends Exchange {
         const until = this.safeInteger (query, 'until');
         if (until !== undefined) {
             request['after'] = until;
-            query = this.omit (query, 'until');
         }
         const price = this.safeString (query, 'price');
-        query = this.omit (query, 'price');
-        let response = undefined;
+        const requestParams = this.extend (request, this.omit (query, [ 'until', 'price' ]));
+        let data: List = [];
         if (price === 'mark') {
-            response = await this.publicGetMarketMarkPriceCandles (this.extend (request, query));
+            const markResponse = await this.publicGetMarketMarkPriceCandles (requestParams);
+            data = this.safeList (markResponse, 'data', []);
         } else if (price === 'index') {
-            response = await this.publicGetMarketIndexCandles (this.extend (request, query));
+            const indexResponse = await this.publicGetMarketIndexCandles (requestParams);
+            data = this.safeList (indexResponse, 'data', []);
         } else {
-            response = await this.publicGetMarketCandles (this.extend (request, query));
+            const response = await this.publicGetMarketCandles (requestParams);
+            data = this.safeList (response, 'data', []);
         }
-        const data = this.safeList (response, 'data', []) as List;
         return this.parseOHLCVs (data, market, timeframe, since, limitResolved);
     }
 
