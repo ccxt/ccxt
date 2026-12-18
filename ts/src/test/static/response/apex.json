@@ -10,6 +10,197 @@
         "seeds": "0xa216cd69766d182deb6f5aceb885035059ef717cf93b9c51b0e91d515a87e72535d56362b1f9455efe517431feb57b31f1de774eb91dd5b31e74c7a7303d087e1c"
     },
     "methods": {
+        "fetchMarkets": [
+            {
+                "description": "crypto and stock perpetuals",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "contractConfig": {
+                            "perpetualContract": [
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "crossSymbolName": "BTCUSDT",
+                                    "l2PairId": "50001",
+                                    "baseTokenId": "BTC",
+                                    "settleAssetId": "USDT",
+                                    "enableTrade": true,
+                                    "stepSize": "0.001",
+                                    "tickSize": "0.1",
+                                    "minOrderSize": "0.0010",
+                                    "maxOrderSize": "50",
+                                    "displayMinLeverage": "1",
+                                    "displayMaxLeverage": "100"
+                                }
+                            ],
+                            "stockContract": [
+                                {
+                                    "symbol": "IWM-USDT",
+                                    "crossSymbolName": "IWMUSDT",
+                                    "l2PairId": "50328",
+                                    "baseTokenId": "IWM",
+                                    "settleAssetId": "USDT",
+                                    "enableTrade": false,
+                                    "stepSize": "0.01",
+                                    "tickSize": "0.01",
+                                    "minOrderSize": "0.01",
+                                    "maxOrderSize": "500",
+                                    "displayMinLeverage": "1",
+                                    "displayMaxLeverage": "50"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "BTC-USDT",
+                        "lowercaseId": null,
+                        "symbol": "BTC/USDT:USDT",
+                        "base": "BTC",
+                        "quote": "USDT",
+                        "settle": "USDT",
+                        "baseId": "BTC",
+                        "quoteId": "50001",
+                        "settleId": "USDT",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": null,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": null,
+                        "taker": 0.0002,
+                        "maker": 0.0005,
+                        "contractSize": 0.001,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.001,
+                            "price": 0.1
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": 1,
+                                "max": 100
+                            },
+                            "amount": {
+                                "min": 0.001,
+                                "max": 50
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "crossSymbolName": "BTCUSDT",
+                            "l2PairId": "50001",
+                            "baseTokenId": "BTC",
+                            "settleAssetId": "USDT",
+                            "enableTrade": true,
+                            "stepSize": "0.001",
+                            "tickSize": "0.1",
+                            "minOrderSize": "0.0010",
+                            "maxOrderSize": "50",
+                            "displayMinLeverage": "1",
+                            "displayMaxLeverage": "100"
+                        },
+                        "id2": "BTCUSDT"
+                    },
+                    {
+                        "id": "IWM-USDT",
+                        "lowercaseId": null,
+                        "symbol": "IWM/USDT:USDT",
+                        "base": "IWM",
+                        "quote": "USDT",
+                        "settle": "USDT",
+                        "baseId": "IWM",
+                        "quoteId": "50328",
+                        "settleId": "USDT",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": null,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": null,
+                        "active": false,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "subType": null,
+                        "taker": 0.0002,
+                        "maker": 0.0005,
+                        "contractSize": 0.01,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.01,
+                            "price": 0.01
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": 1,
+                                "max": 50
+                            },
+                            "amount": {
+                                "min": 0.01,
+                                "max": 500
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "marginModes": {
+                            "cross": null,
+                            "isolated": null
+                        },
+                        "created": null,
+                        "info": {
+                            "symbol": "IWM-USDT",
+                            "crossSymbolName": "IWMUSDT",
+                            "l2PairId": "50328",
+                            "baseTokenId": "IWM",
+                            "settleAssetId": "USDT",
+                            "enableTrade": false,
+                            "stepSize": "0.01",
+                            "tickSize": "0.01",
+                            "minOrderSize": "0.01",
+                            "maxOrderSize": "500",
+                            "displayMinLeverage": "1",
+                            "displayMaxLeverage": "50"
+                        },
+                        "id2": "IWMUSDT"
+                    }
+                ]
+            }
+        ],
         "fetchCurrencies": [
             {
                 "description": "default",
