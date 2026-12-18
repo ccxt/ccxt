@@ -1,6 +1,9 @@
 package ccxt
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // Pins the Cache.ts counter split (#29869 / kroitor on #29895):
 // newUpdatesBySymbol is an int count; seenUpdatesBySymbol holds distinct ids/sides.
@@ -116,7 +119,12 @@ func TestArrayCacheUpdateScanMatchesNormalizedKeys(t *testing.T) {
 			cache.Append(first)
 			cache.Append(map[string]any{field: "B", "id": raw})
 			cache.Append(map[string]any{field: "A", "id": "other"})
-			cache.Append(map[string]any{field: "A", "id": raw, "updated": 1})
+			// Change the wire type in both directions. Comparing raw values would
+			// miss the first update, then accidentally find the original on retry.
+			cache.Append(map[string]any{field: "A", "id": fmt.Sprint(raw), "updated": 1})
+			if rows := cache.ToArray(); len(rows) != 3 || rows[2].(map[string]any)["updated"] != 1 {
+				t.Fatalf("%s/%T: string id must move the matching row to the end: %v", field, raw, rows)
+			}
 			cache.Append(map[string]any{field: "A", "id": raw, "updated": 2})
 			rows := cache.ToArray()
 			if len(rows) != 3 {
