@@ -76,16 +76,14 @@ public partial class bit2me : Exchange
     public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "includeTestnet", false);
-        bool? includeTestnet = _tuple1.Item1;
-        IDictionary<string, object> query = _tuple1.Item2;
+        (bool? includeTestnet, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "includeTestnet", false);
         string includeTestnetValue = ((((includeTestnet == true))) ? "true" : "false");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "includeTestnet", includeTestnetValue } };
-        Task<Dictionary<string, object>> _pt2 = this.publicGetV2CurrencyAssets(this.extend(request, query));
-        Task<List<object>> _pt3 = this.publicGetV1WalletSettingsAssets(query);
-        List<Task> promises = new List<Task>() { _pt2, _pt3 };
+        Task<Dictionary<string, object>> _pt1 = this.publicGetV2CurrencyAssets(this.extend(request, query));
+        Task<List<object>> _pt2 = this.publicGetV1WalletSettingsAssets(query);
+        List<Task> promises = new List<Task>() { _pt1, _pt2 };
         await Task.WhenAll(promises);
-        List<object> responses = new List<object>() { _pt2.Result, _pt3.Result };
+        List<object> responses = new List<object>() { _pt1.Result, _pt2.Result };
         //
         // assets
         //
@@ -418,18 +416,14 @@ public partial class bit2me : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         Int64 maxLimit = 1000L;
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         Int64 requestLimit = ((((limit == null))) ? maxLimit : Math.Min((limit ?? 0L), maxLimit));
-        IList<object> _tuple5 = this.handleParamInteger(paramsPaginate, "until");
-        Int64? until = ((Int64?)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleParamInteger(paramsPaginate, "until");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "interval", this.safeString(this.timeframes, timeframe, timeframe) }, { "limit", requestLimit } };
         if ((since != null))
         {
@@ -630,9 +624,7 @@ public partial class bit2me : Exchange
         }
         IDictionary<string, object> query = this.omit(parameters, new List<object>() { "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLimitPrice", "cost", "clientOrderId" });
         bool? postOnly = false;
-        IList<object> _tuple6 = this.handlePostOnly(isMarketOrder, false, query);
-        postOnly = ((bool?)_tuple6[0]);
-        query = ((IDictionary<string, object>)_tuple6[1]);
+        (postOnly, query) = this.handlePostOnly(isMarketOrder, false, query);
         string timeInForce = this.safeStringUpper(query, "timeInForce");
         query = this.omit(query, "timeInForce");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", side }, { "orderType", type } };
@@ -894,9 +886,7 @@ public partial class bit2me : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 100L);
         }
-        IList<object> _tuple7 = this.handleParamInteger(parameters, "until");
-        Int64? until = ((Int64?)_tuple7[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple7[1]);
+        (Int64? until, IDictionary<string, object> query) = this.handleParamInteger(parameters, "until");
         // startTime and endTime must always be sent together
         if ((((since != null)) || ((until != null))))
         {
@@ -1098,9 +1088,7 @@ public partial class bit2me : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 50L);
         }
-        IList<object> _tuple8 = this.handleParamInteger(parameters, "until");
-        Int64? until = ((Int64?)_tuple8[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple8[1]);
+        (Int64? until, IDictionary<string, object> query) = this.handleParamInteger(parameters, "until");
         // startTime and endTime must always be sent together
         if ((((since != null)) || ((until != null))))
         {
@@ -1278,9 +1266,7 @@ public partial class bit2me : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 100L);
         }
-        IList<object> _tuple9 = this.handleParamInteger(parameters, "until");
-        Int64? until = ((Int64?)_tuple9[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple9[1]);
+        (Int64? until, IDictionary<string, object> query) = this.handleParamInteger(parameters, "until");
         if ((until != null))
         {
             request["to"] = this.iso8601(until);

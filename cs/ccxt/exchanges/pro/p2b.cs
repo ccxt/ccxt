@@ -88,9 +88,7 @@ public partial class p2b : ccxt.p2b
         }
         IDictionary<string, object> watchTickerOptions = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("watchTicker") ? this.options["watchTicker"] : null));
         string name = this.safeString(watchTickerOptions, "name", "state");
-        (string?, IDictionary<string, object>) _tuple2 = this.handleOptionStringAndParams(parameters, "watchTicker", "name", name);
-        string nameOption = _tuple2.Item1;
-        IDictionary<string, object> paramsName = _tuple2.Item2;
+        (string nameOption, IDictionary<string, object> paramsName) = this.handleOptionStringAndParams(parameters, "watchTicker", "name", name);
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> tickerSubs = this.safeDict(this.options, "tickerSubs", new Dictionary<string, object>() {});
         string tickerSubId = this.safeString(market, "id", "");
@@ -121,9 +119,7 @@ public partial class p2b : ccxt.p2b
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         IDictionary<string, object> watchTickerOptions = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("watchTicker") ? this.options["watchTicker"] : null));
         string name = this.safeString(watchTickerOptions, "name", "state");
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(parameters, "watchTickers", "name", name);
-        string nameOption = _tuple3.Item1;
-        IDictionary<string, object> paramsName = _tuple3.Item2;
+        (string nameOption, IDictionary<string, object> paramsName) = this.handleOptionStringAndParams(parameters, "watchTickers", "name", name);
         List<object> messageHashes = new List<object>();
         List<object> args = new List<object>();
         for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
@@ -132,7 +128,7 @@ public partial class p2b : ccxt.p2b
             messageHashes.Add(((nameOption + "::") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
             args.Add((market != null && market.ContainsKey("id") ? market["id"] : null));
         }
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item4) == true ? _item4 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item2) == true ? _item2 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", (nameOption + ".subscribe") }, { "params", args }, { "id", this.milliseconds() } };
         await this.watchMultiple<object>(url, messageHashes, this.extend(request, paramsName), messageHashes);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
@@ -183,7 +179,7 @@ public partial class p2b : ccxt.p2b
             }
         }
         IList<object> marketIds = this.marketIds(symbolsNormalized);
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item3) == true ? _item3 : null));
         Dictionary<string, object> subscribe = new Dictionary<string, object>() { { "method", "deals.subscribe" }, { "params", marketIds }, { "id", this.milliseconds() } };
         Dictionary<string, object> query = this.extend(subscribe, parameters);
         ccxt.pro.ArrayCache trades = await this.watchMultiple<ccxt.pro.ArrayCache>(url, messageHashes, query, messageHashes);
@@ -260,14 +256,14 @@ public partial class p2b : ccxt.p2b
         {
             // kline.update does not include the subscribed interval
             string timeframe = ((((timeframeId == null))) ? channel : timeframeId);
-            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key7 && this.ohlcvs?.TryGetValue(_key7, out var _item6) == true ? _item6 : new Dictionary<string, object>() {});
+            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key5 && this.ohlcvs?.TryGetValue(_key5, out var _item4) == true ? _item4 : new Dictionary<string, object>() {});
             if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-                this.ohlcvs[symbol] = ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : new Dictionary<string, object>() {});
-                ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                this.ohlcvs[symbol] = ((symbol) is string _key7 && this.ohlcvs?.TryGetValue(_key7, out var _item6) == true ? _item6 : new Dictionary<string, object>() {});
+                ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
             }
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key15 && ((symbol) is string _key13 && this.ohlcvs?.TryGetValue(_key13, out var _item12) == true ? _item12 : null)?.TryGetValue(_key15, out var _item14) == true && _item14 is ccxt.pro.ArrayCacheByTimestamp _found16 ? _found16 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key13 && ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : null)?.TryGetValue(_key13, out var _item12) == true && _item12 is ccxt.pro.ArrayCacheByTimestamp _found14 ? _found14 : null);
             stored.append(parsed);
             string messageHash = ((channel + "::") + symbol);
             client.resolve(stored, messageHash);

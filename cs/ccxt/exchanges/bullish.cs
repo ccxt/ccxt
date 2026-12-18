@@ -483,9 +483,7 @@ public partial class bullish : Exchange
             await this.loadMarkets();
         }
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchTrades", since, paramsPaginate);
@@ -553,9 +551,7 @@ public partial class bullish : Exchange
         }
         else
         {
-            (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-            bool? paginate = _tuple2.Item1;
-            IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+            (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
             if ((paginate == true))
             {
                 Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchMyTrades", since, paramsPaginate);
@@ -809,9 +805,7 @@ public partial class bullish : Exchange
     public async override Task<List<T>> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", 3);
-        Int64? maxRetries = _tuple3.Item1;
-        IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)_tuple3.Item2);
+        (Int64? maxRetries, IDictionary<string, object> paramsMaxRetries) = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", 3);
         if (((((method is not "fetchOHLCV")) && ((method is not "fetchFundingRateHistory"))) && ((method is not "fetchTrades"))))
         {
             throw new NotSupported((((this.id + " safeDeterministicCall() does not support the ") + ((string)method)) + " method"));
@@ -885,17 +879,13 @@ public partial class bullish : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "timeBucket", this.safeString(this.timeframes, timeframe, timeframe) }, { "_pageSize", maxLimit } };
-        IList<object> _tuple5 = this.handleUntilOption("createdAtDatetime[lte]", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("createdAtDatetime[lte]", request, paramsPaginate);
         Int64? untilParam = this.safeInteger(requestUntil, "createdAtDatetime[lte]");
         Int64? until = null;
         if ((untilParam != null))
@@ -968,9 +958,7 @@ public partial class bullish : Exchange
             await this.loadMarkets();
         }
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchFundingRateHistory", since, paramsPaginate);
@@ -1053,9 +1041,7 @@ public partial class bullish : Exchange
         {
             request["_pageSize"] = this.getClosestLimit(limit);
         }
-        (string?, IDictionary<string, object>) _tuple7 = this.handleOptionStringAndParams(paramsSinceAndUntil, "fetchOrders", "method", "privateGetV2HistoryOrders");
-        string methodResolved = _tuple7.Item1;
-        IDictionary<string, object> paramsMethod = _tuple7.Item2;
+        (string methodResolved, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsSinceAndUntil, "fetchOrders", "method", "privateGetV2HistoryOrders");
         if ((methodResolved == "privateGetV2Orders"))
         {
             //
@@ -1343,17 +1329,13 @@ public partial class bullish : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "commandType", "V3CreateOrder" }, { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", ((side)).ToUpper() }, { "quantity", this.amountToPrecision(symbol, amount) }, { "tradingAccountId", tradingAccountId } };
         bool isMarketOrder = ((((type == "market")) || (type == "MARKET")));
-        IList<object> _tuple8 = this.handlePostOnly(isMarketOrder, (type == "POST_ONLY"), parameters);
-        bool? postOnly = ((bool?)_tuple8[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple8[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly(isMarketOrder, (type == "POST_ONLY"), parameters);
         string orderType = type;
         if ((postOnly == true))
         {
             orderType = "POST_ONLY";
         }
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(paramsPostOnly, "createOrder", "timeInForce", "GTC");
-        string timeInForce = _tuple9.Item1;
-        IDictionary<string, object> paramsTimeInForceRaw = _tuple9.Item2;
+        (string timeInForce, IDictionary<string, object> paramsTimeInForceRaw) = this.handleOptionStringAndParams(paramsPostOnly, "createOrder", "timeInForce", "GTC");
         Dictionary<string, object> paramsTimeInForce = this.extend(paramsTimeInForceRaw, new Dictionary<string, object>() { { "timeInForce", (timeInForce).ToUpper() } });
         if (!(isMarketOrder))
         {
@@ -1624,9 +1606,7 @@ public partial class bullish : Exchange
         await this.loadMarkets();
         await this.handleToken();
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple10 = this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple10[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple10[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
         Int64? until = this.safeInteger(requestUntil, "createdAtDatetime[lte]");
         if ((until != null))
         {
@@ -1703,9 +1683,7 @@ public partial class bullish : Exchange
         // todo check this method properly
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "command", new Dictionary<string, object>() { { "commandType", "V1Withdraw" }, { "destinationId", address }, { "symbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "quantity", this.currencyToPrecision(code, amount) } } } };
-        (string?, IDictionary<string, object>) _tuple11 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple11.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple11.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode != null))
         {
             request["network"] = this.networkCodeToId(networkCode, code);
@@ -1795,9 +1773,7 @@ public partial class bullish : Exchange
     public async virtual Task<string> loadAccount(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple12 = this.handleOptionStringAndParams(parameters, "loadAccount", "tradingAccountId");
-        string tradingAccountIdOption = _tuple12.Item1;
-        IDictionary<string, object> paramsTradingAccountId = _tuple12.Item2;
+        (string tradingAccountIdOption, IDictionary<string, object> paramsTradingAccountId) = this.handleOptionStringAndParams(parameters, "loadAccount", "tradingAccountId");
         string tradingAccountId = tradingAccountIdOption;
         if ((tradingAccountId == null))
         {
@@ -2173,9 +2149,7 @@ public partial class bullish : Exchange
         await this.handleToken();
         string tradingAccountId = await this.loadAccount(parameters);
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = _tuple13.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple13.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         if ((paginate == true))
         {
             Dictionary<string, object> paramsPagination = this.handlePaginationParams("fetchTransfers", since, paramsPaginate);
@@ -2323,9 +2297,7 @@ public partial class bullish : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "assetSymbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "tradingAccountId", tradingAccountId } };
         Int64 now = this.milliseconds();
         Int64? startTimestamp = since;
-        IList<object> _tuple14 = this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("createdAtDatetime[lte]", request, parameters);
         Int64? until = this.safeInteger(requestUntil, "createdAtDatetime[lte]");
         // current endpoint requires both since and until parameters
         if ((since == null))

@@ -448,9 +448,7 @@ public partial class apex : Exchange
         // default is 200 when requested with `since`, max 200
         Int64? limitResolved = (((((limit == null) || (limit > 200L)))) ? 200L : limit);
         request["limit"] = limitResolved;
-        IList<object> _tuple1 = this.handleUntilOption("end", request, parameters, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple1[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple1[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, parameters, 0.001);
         if ((since != null))
         {
             requestUntil["start"] = Math.Floor((((double)(since ?? 0L)) / 1000.0));
@@ -1014,7 +1012,7 @@ public partial class apex : Exchange
         if ((accountId == "0"))
         {
             ccxt.Account accountData = await this.FetchAccount();
-            this.options["accountId"] = (accountData.id is { Length: > 0 } _text2 ? _text2 : "0");
+            this.options["accountId"] = (accountData.id is { Length: > 0 } _text1 ? _text1 : "0");
         }
         return this.safeString(this.options, "accountId");
     }

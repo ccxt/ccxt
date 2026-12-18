@@ -92,9 +92,7 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        IList<object> _tuple3 = this.handleParamString(parameters, "callerMethodName", "watchTickers");
-        string methodName = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple3[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchTickers");
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
@@ -106,7 +104,7 @@ public partial class aster : ccxt.aster
         }
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item4) == true ? _item4 : null)?.TryGetValue("public", out var _item5) == true ? _item5 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -154,9 +152,7 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        IList<object> _tuple6 = this.handleParamString(parameters, "callerMethodName", "unWatchTickers");
-        string methodName = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple6[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchTickers");
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
@@ -168,7 +164,7 @@ public partial class aster : ccxt.aster
         }
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("public", out var _item8) == true ? _item8 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("public", out var _item6) == true ? _item6 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -206,7 +202,7 @@ public partial class aster : ccxt.aster
         }
         string symbolValue = this.safeSymbol(symbol);
         ccxt.Tickers tickers = await this.WatchMarkPrices(new List<object>() { symbolValue }, parameters);
-        return ((symbolValue) is string _key10 && (tickers).tickers?.TryGetValue(_key10, out var _item9) == true ? _item9 : default(ccxt.Ticker));
+        return ((symbolValue) is string _key8 && (tickers).tickers?.TryGetValue(_key8, out var _item7) == true ? _item7 : default(ccxt.Ticker));
     }
 
     /**
@@ -246,9 +242,7 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        IList<object> _tuple11 = this.handleParamString(parameters, "callerMethodName", "watchMarkPrices");
-        string methodName = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple11[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchMarkPrices");
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
@@ -261,7 +255,7 @@ public partial class aster : ccxt.aster
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
         Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, "callerMethodName");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item12) == true ? _item12 : null)?.TryGetValue("public", out var _item13) == true ? _item13 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("public", out var _item10) == true ? _item10 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -314,9 +308,7 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        IList<object> _tuple14 = this.handleParamString(parameters, "callerMethodName", "unWatchMarkPrices");
-        string methodName = ((string)_tuple14[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple14[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchMarkPrices");
         Int64? symbolsLength = 0L;
         if ((symbolsNormalized != null))
         {
@@ -329,7 +321,7 @@ public partial class aster : ccxt.aster
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
         Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, "callerMethodName");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item15) == true ? _item15 : null)?.TryGetValue("public", out var _item16) == true ? _item16 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("public", out var _item12) == true ? _item12 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -442,7 +434,7 @@ public partial class aster : ccxt.aster
         }
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item17) == true ? _item17 : null)?.TryGetValue("public", out var _item18) == true ? _item18 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item13) == true ? _item13 : null)?.TryGetValue("public", out var _item14) == true ? _item14 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -501,7 +493,7 @@ public partial class aster : ccxt.aster
         }
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item19) == true ? _item19 : null)?.TryGetValue("public", out var _item20) == true ? _item20 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item15) == true ? _item15 : null)?.TryGetValue("public", out var _item16) == true ? _item16 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -542,7 +534,7 @@ public partial class aster : ccxt.aster
         {
             this.bidsasks[symbol] = ccxt.BaseExchange.FromTicker(ticker);
         }
-        string messageHash = ("bidask:" + (ticker.symbol is { Length: > 0 } _text21 ? _text21 : ""));
+        string messageHash = ("bidask:" + (ticker.symbol is { Length: > 0 } _text17 ? _text17 : ""));
         client.resolve(ccxt.BaseExchange.FromTicker(ticker), messageHash);
     }
 
@@ -619,14 +611,12 @@ public partial class aster : ccxt.aster
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
         Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        IList<object> _tuple22 = this.handleParamString(parameters, "callerMethodName", "watchTradesForSymbols");
-        string methodName = ((string)_tuple22[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple22[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchTradesForSymbols");
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("public", out var _item24) == true ? _item24 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item18) == true ? _item18 : null)?.TryGetValue("public", out var _item19) == true ? _item19 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -677,14 +667,12 @@ public partial class aster : ccxt.aster
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
         Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        IList<object> _tuple25 = this.handleParamString(parameters, "callerMethodName", "unWatchTradesForSymbols");
-        string methodName = ((string)_tuple25[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple25[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchTradesForSymbols");
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item26) == true ? _item26 : null)?.TryGetValue("public", out var _item27) == true ? _item27 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("public", out var _item21) == true ? _item21 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -950,14 +938,12 @@ public partial class aster : ccxt.aster
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
         Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        IList<object> _tuple28 = this.handleParamString(parameters, "callerMethodName", "watchOrderBookForSymbols");
-        string methodName = ((string)_tuple28[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple28[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchOrderBookForSymbols");
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item29) == true ? _item29 : null)?.TryGetValue("public", out var _item30) == true ? _item30 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item22) == true ? _item22 : null)?.TryGetValue("public", out var _item23) == true ? _item23 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -1008,15 +994,13 @@ public partial class aster : ccxt.aster
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string type = this.safeString(firstMarket, "type", "swap");
         Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        IList<object> _tuple31 = this.handleParamString(parameters, "callerMethodName", "unWatchOrderBookForSymbols");
-        string methodName = ((string)_tuple31[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple31[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchOrderBookForSymbols");
         Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, "callerMethodName");
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item32) == true ? _item32 : null)?.TryGetValue("public", out var _item33) == true ? _item33 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item24) == true ? _item24 : null)?.TryGetValue("public", out var _item25) == true ? _item25 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -1110,7 +1094,7 @@ public partial class aster : ccxt.aster
         string symbolValue = this.safeSymbol(symbol);
         Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = await this.WatchOHLCVForSymbols(new List<object>() { new List<object>() { symbolValue, timeframe } }, since, limit, parameters);
         Dictionary<string, List<ccxt.OHLCV>> bySymbol = (result != null && symbolValue != null && result.ContainsKey(symbolValue) ? result[symbolValue] : null);
-        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item34) == true ? _item34 : default(List<ccxt.OHLCV>));
+        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item26) == true ? _item26 : default(List<ccxt.OHLCV>));
     }
 
     /**
@@ -1152,9 +1136,7 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
-        IList<object> _tuple35 = this.handleParamString(parameters, "callerMethodName", "watchOHLCVForSymbols");
-        string methodName = ((string)_tuple35[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple35[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchOHLCVForSymbols");
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
@@ -1163,7 +1145,7 @@ public partial class aster : ccxt.aster
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         Dictionary<string, object> firstMarket = this.market(((string)marketSymbols[0]));
         string type = this.safeString(firstMarket, "type", "swap");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item36) == true ? _item36 : null)?.TryGetValue("public", out var _item37) == true ? _item37 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item27) == true ? _item27 : null)?.TryGetValue("public", out var _item28) == true ? _item28 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -1186,10 +1168,10 @@ public partial class aster : ccxt.aster
             messageHashes.Add(((("ohlcv:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + unfiedTimeframe));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs } };
-        IList<object> _tuple38 = await this.watchMultiple<IList<object>>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
-        string symbol = ((string)_tuple38[0]);
-        string timeframe = ((string)_tuple38[1]);
-        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple38[2]);
+        IList<object> _tuple29 = await this.watchMultiple<IList<object>>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        string symbol = ((string)_tuple29[0]);
+        string timeframe = ((string)_tuple29[1]);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple29[2]);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -1217,9 +1199,7 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
-        IList<object> _tuple39 = this.handleParamString(parameters, "callerMethodName", "unWatchOHLCVForSymbols");
-        string methodName = ((string)_tuple39[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple39[1]);
+        (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchOHLCVForSymbols");
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
@@ -1228,7 +1208,7 @@ public partial class aster : ccxt.aster
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false, true, true);
         Dictionary<string, object> firstMarket = this.market(((string)marketSymbols[0]));
         string type = this.safeString(firstMarket, "type", "swap");
-        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item40) == true ? _item40 : null)?.TryGetValue("public", out var _item41) == true ? _item41 : null), type);
+        string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item30) == true ? _item30 : null)?.TryGetValue("public", out var _item31) == true ? _item31 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
@@ -1297,12 +1277,12 @@ public partial class aster : ccxt.aster
         {
             this.ohlcvs[symbol] = new Dictionary<string, object>() {};
         }
-        if (!(((((symbol) is string _key43 && this.ohlcvs?.TryGetValue(_key43, out var _item42) == true ? _item42 : null) is { } _map44 && (timeframe) is string _key45 && _map44.ContainsKey(_key45)))))
+        if (!(((((symbol) is string _key33 && this.ohlcvs?.TryGetValue(_key33, out var _item32) == true ? _item32 : null) is { } _map34 && (timeframe) is string _key35 && _map34.ContainsKey(_key35)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            ((symbol) is string _key47 && this.ohlcvs?.TryGetValue(_key47, out var _item46) == true ? _item46 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            ((symbol) is string _key37 && this.ohlcvs?.TryGetValue(_key37, out var _item36) == true ? _item36 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key51 && ((symbol) is string _key49 && this.ohlcvs?.TryGetValue(_key49, out var _item48) == true ? _item48 : null)?.TryGetValue(_key51, out var _item50) == true && _item50 is ccxt.pro.ArrayCacheByTimestamp _found52 ? _found52 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key41 && ((symbol) is string _key39 && this.ohlcvs?.TryGetValue(_key39, out var _item38) == true ? _item38 : null)?.TryGetValue(_key41, out var _item40) == true && _item40 is ccxt.pro.ArrayCacheByTimestamp _found42 ? _found42 : null);
         List<object> parsed = this.parseWsOHLCV(kline);
         stored.append(parsed);
         string messageHash = ((("ohlcv:" + symbol) + ":") + timeframe);
@@ -1414,7 +1394,7 @@ public partial class aster : ccxt.aster
         }
         catch (Exception error)
         {
-            string url = ((this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item53) == true ? _item53 : null)?.TryGetValue("private", out var _item54) == true ? _item54 : null), type, "") + "/") + listenKey);
+            string url = ((this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item43) == true ? _item43 : null)?.TryGetValue("private", out var _item44) == true ? _item44 : null), type, "") + "/") + listenKey);
             WebSocketClient client = this.client(url);
             List<object> messageHashes = this.findMessageHashes(client, "");
             for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
@@ -1440,7 +1420,7 @@ public partial class aster : ccxt.aster
         type ??= "spot";
         IDictionary<string, object> listenKeyOptions = this.safeDict(this.options, "listenKey", new Dictionary<string, object>() {});
         string listenKey = this.safeString(listenKeyOptions, type, "");
-        string url = ((this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item55) == true ? _item55 : null)?.TryGetValue("private", out var _item56) == true ? _item56 : null), type, "") + "/") + listenKey);
+        string url = ((this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item45) == true ? _item45 : null)?.TryGetValue("private", out var _item46) == true ? _item46 : null), type, "") + "/") + listenKey);
         return url;
     }
 
@@ -1461,9 +1441,7 @@ public partial class aster : ccxt.aster
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple57 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string typeMarketType = ((string)_tuple57[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple57[1]);
+        (string typeMarketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         if ((typeMarketType == null))
         {
             throw new ArgumentsRequired((this.id + " watchBalance() requires a market type"));
@@ -1837,9 +1815,7 @@ public partial class aster : ccxt.aster
             symbolResolved = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         }
         string messageHash = "orders";
-        IList<object> _tuple58 = this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        string typeMarketType = ((string)_tuple58[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple58[1]);
+        (string typeMarketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchOrders", market, parameters);
         if ((typeMarketType == null))
         {
             throw new ArgumentsRequired((this.id + " watchOrders() requires a market type"));
@@ -1889,9 +1865,7 @@ public partial class aster : ccxt.aster
             symbolResolved = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         }
         string messageHash = "myTrades";
-        IList<object> _tuple59 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
-        string typeMarketType = ((string)_tuple59[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple59[1]);
+        (string typeMarketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
         if ((typeMarketType == null))
         {
             throw new ArgumentsRequired((this.id + " watchMyTrades() requires a market type"));
@@ -1944,7 +1918,7 @@ public partial class aster : ccxt.aster
             }
             Dictionary<string, object> fakeMarket = this.safeMarketStructure(new Dictionary<string, object>() { { "type", type } });
             ccxt.Trade trade = this.parseWsTrade(message, fakeMarket);
-            string orderId = (trade.order is { Length: > 0 } _text60 ? _text60 : null);
+            string orderId = (trade.order is { Length: > 0 } _text47 ? _text47 : null);
             Dictionary<string, object> tradeFee = this.extend(new Dictionary<string, object>() {}, this.safeDict(ccxt.BaseExchange.FromTrade(trade), "fee", new Dictionary<string, object>() {}));
             string symbol = trade.symbol;
             if ((((orderId != null) && (tradeFee != null)) && (symbol != null)))
@@ -2037,7 +2011,7 @@ public partial class aster : ccxt.aster
             ccxt.pro.ArrayCache myTrades = this.myTrades;
             myTrades.append(ccxt.BaseExchange.FromTrade(trade));
             client.resolve(this.myTrades, messageHash);
-            string messageHashSymbol = ((messageHash + "::") + (trade.symbol is { Length: > 0 } _text61 ? _text61 : ""));
+            string messageHashSymbol = ((messageHash + "::") + (trade.symbol is { Length: > 0 } _text48 ? _text48 : ""));
             client.resolve(this.myTrades, messageHashSymbol);
         }
     }

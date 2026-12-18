@@ -322,9 +322,7 @@ public partial class bitvavo : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate);
@@ -338,9 +336,7 @@ public partial class bitvavo : Exchange
         {
             request["start"] = since;
         }
-        IList<object> _tuple2 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple2[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         List<object> response = await this.publicGetMarketTrades(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -607,9 +603,7 @@ public partial class bitvavo : Exchange
         {
             request["limit"] = 1440;
         }
-        IList<object> _tuple3 = this.handleUntilOption("end", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple3[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple3[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, parameters);
         return this.extend(requestUntil, paramsUntil);
     }
 
@@ -636,9 +630,7 @@ public partial class bitvavo : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1440);
@@ -845,9 +837,7 @@ public partial class bitvavo : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple5 = this.handleUntilOption("end", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, parameters);
         Dictionary<string, object> response = await this.privateGetSubaccountsTransfers(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -1061,9 +1051,7 @@ public partial class bitvavo : Exchange
         {
             request["postOnly"] = true;
         }
-        IList<object> _tuple6 = this.handleOptionAndParams(paramsCost, "createOrder", "operatorId");
-        object operatorId = _tuple6[0];
-        IDictionary<string, object> paramsOperatorId = ((IDictionary<string, object>)_tuple6[1]);
+        (object operatorId, IDictionary<string, object> paramsOperatorId) = this.handleOptionAndParams(paramsCost, "createOrder", "operatorId");
         if ((operatorId != null))
         {
             request["operatorId"] = this.parseToInt(operatorId);
@@ -1072,9 +1060,7 @@ public partial class bitvavo : Exchange
         {
             throw new ArgumentsRequired((this.id + " createOrder() requires an operatorId in params or options, eg: exchange.options['operatorId'] = 1234567890"));
         }
-        (string?, IDictionary<string, object>) _tuple7 = this.handleOptionStringAndParams(paramsOperatorId, "createOrder", "selfTradePrevention");
-        string selfTradePrevention = _tuple7.Item1;
-        IDictionary<string, object> paramsSelfTradePrevention = _tuple7.Item2;
+        (string selfTradePrevention, IDictionary<string, object> paramsSelfTradePrevention) = this.handleOptionStringAndParams(paramsOperatorId, "createOrder", "selfTradePrevention");
         if ((selfTradePrevention != null))
         {
             if ((selfTradePrevention == "EXPIRE_BOTH"))
@@ -1200,8 +1186,7 @@ public partial class bitvavo : Exchange
         {
             request["orderId"] = id;
         }
-        IList<object> _tuple8 = this.handleOptionAndParams(paramsOmitted, "editOrder", "operatorId");
-        object operatorId = _tuple8[0];
+        (object operatorId, _) = this.handleOptionAndParams(paramsOmitted, "editOrder", "operatorId");
         if ((operatorId != null))
         {
             request["operatorId"] = this.parseToInt(operatorId);
@@ -1255,9 +1240,7 @@ public partial class bitvavo : Exchange
         {
             request["orderId"] = id;
         }
-        IList<object> _tuple9 = this.handleOptionAndParams(parameters, "cancelOrder", "operatorId");
-        object operatorId = _tuple9[0];
-        IDictionary<string, object> paramsOperatorId = ((IDictionary<string, object>)_tuple9[1]);
+        (object operatorId, IDictionary<string, object> paramsOperatorId) = this.handleOptionAndParams(parameters, "cancelOrder", "operatorId");
         if ((operatorId != null))
         {
             request["operatorId"] = this.parseToInt(operatorId);
@@ -1320,9 +1303,7 @@ public partial class bitvavo : Exchange
             market = this.market(symbol);
             request["market"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple10 = this.handleOptionAndParams(parameters, "cancelAllOrders", "operatorId");
-        object operatorId = _tuple10[0];
-        IDictionary<string, object> paramsOperatorId = ((IDictionary<string, object>)_tuple10[1]);
+        (object operatorId, IDictionary<string, object> paramsOperatorId) = this.handleOptionAndParams(parameters, "cancelAllOrders", "operatorId");
         if ((operatorId != null))
         {
             request["operatorId"] = this.parseToInt(operatorId);
@@ -1367,9 +1348,7 @@ public partial class bitvavo : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple11 = this.handleOptionIntegerAndParams(parameters, "cancelAllOrdersAfter", "codGroupId", 1);
-        Int64? codGroupId = _tuple11.Item1;
-        IDictionary<string, object> paramsCodGroupId = ((IDictionary<string, object>)_tuple11.Item2);
+        (Int64? codGroupId, IDictionary<string, object> paramsCodGroupId) = this.handleOptionIntegerAndParams(parameters, "cancelAllOrdersAfter", "codGroupId", 1);
         Int64 expiryAfterSeconds = (((((((double?)timeout)) > 0.0))) ? this.parseToInt((((((double?)timeout) ?? 0.0)) / 1000.0)) : 0L);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "codGroupId", codGroupId }, { "expiryAfterSeconds", expiryAfterSeconds } };
         Dictionary<string, object> response = await this.privatePostCancelOrdersAfter(this.extend(request, paramsCodGroupId));
@@ -1461,9 +1440,7 @@ public partial class bitvavo : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple12 = this.handleUntilOption("end", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple12[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple12[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, parameters);
         return this.extend(requestUntil, paramsUntil);
     }
 
@@ -1491,9 +1468,7 @@ public partial class bitvavo : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple13.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple13.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate);
@@ -1705,9 +1680,7 @@ public partial class bitvavo : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple14 = this.handleUntilOption("end", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, parameters);
         return this.extend(requestUntil, paramsUntil);
     }
 
@@ -1735,9 +1708,7 @@ public partial class bitvavo : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple15.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple15.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
@@ -1799,9 +1770,7 @@ public partial class bitvavo : Exchange
         {
             request["maxItems"] = Math.Min((limit ?? 0L), 100L);
         }
-        IList<object> _tuple16 = this.handleUntilOption("toDate", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple16[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple16[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("toDate", request, parameters);
         Dictionary<string, object> response = await this.privateGetAccountHistory(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -1890,9 +1859,7 @@ public partial class bitvavo : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple17 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple17[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple17[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {

@@ -779,9 +779,7 @@ public partial class hyperliquid : PredictionExchange
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple2 = this.handlePublicAddress("fetchBalance", parameters);
-        string userAddress = _tuple2.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple2.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchBalance", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "spotClearinghouseState" }, { "user", userAddress } };
         IDictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
@@ -844,9 +842,7 @@ public partial class hyperliquid : PredictionExchange
             // no filter — warm the whole outcome set so identities resolve from the cache
             await this.loadOutcomes();
         }
-        (string?, IDictionary<string, object>) _tuple3 = this.handlePublicAddress("fetchPositions", parameters);
-        string userAddress = _tuple3.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple3.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchPositions", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "spotClearinghouseState" }, { "user", userAddress } };
         // outcome positions are spot token balances under the "+<encoding>" coin form; they carry
         // the size (total) and entry notional (entryNtl). hyperliquid does not return the position
@@ -966,7 +962,7 @@ public partial class hyperliquid : PredictionExchange
         Int64 colonIndex = (outcomeInput).IndexOf(":");
         if (((colonIndex > (-1L)) && (colonIndex < ((outcomeInput).Length - 1L))))
         {
-            string side = (((outcomeInput != null && (((int)(colonIndex + 1L))) is var _si4) ? outcomeInput.Substring(Math.Max(Math.Min((_si4 < 0 ? outcomeInput.Length + _si4 : _si4), outcomeInput.Length), 0)) : null)).ToUpper();
+            string side = (((outcomeInput != null && (((int)(colonIndex + 1L))) is var _si2) ? outcomeInput.Substring(Math.Max(Math.Min((_si2 < 0 ? outcomeInput.Length + _si2 : _si2), outcomeInput.Length), 0)) : null)).ToUpper();
             if (((side == "YES") || (side == "NO")))
             {
                 return side;
@@ -1295,12 +1291,8 @@ public partial class hyperliquid : PredictionExchange
     public async override Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple5 = this.handlePublicAddress("fetchOpenOrders", parameters);
-        string userAddress = _tuple5.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple5.Item2;
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders");
-        string method = _tuple6.Item1;
-        IDictionary<string, object> paramsMethod = _tuple6.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchOpenOrders", parameters);
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", method }, { "user", userAddress } };
         List<object> rawOrders = this.infoList(await this.publicPostInfo(this.extend(request, paramsMethod)));
         List<object> ordersWithStatus = new List<object>();
@@ -1335,9 +1327,7 @@ public partial class hyperliquid : PredictionExchange
     public async override Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple7 = this.handlePublicAddress("fetchOrders", parameters);
-        string userAddress = _tuple7.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple7.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchOrders", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "historicalOrders" }, { "user", userAddress } };
         List<object> historicalOrders = this.infoList(await this.publicPostInfo(this.extend(request, paramsPublicAddress)));
         // Deduplicate by oid keeping most recent statusTimestamp
@@ -1395,9 +1385,7 @@ public partial class hyperliquid : PredictionExchange
     public async virtual Task<ccxt.PredictionOrder> FetchOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple8 = this.handlePublicAddress("fetchOrder", parameters);
-        string userAddress = _tuple8.Item1;
-        IDictionary<string, object> paramsAddress = _tuple8.Item2;
+        (string userAddress, IDictionary<string, object> paramsAddress) = this.handlePublicAddress("fetchOrder", parameters);
         string clientOrderId = this.safeString(paramsAddress, "clientOrderId");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "orderStatus" }, { "user", userAddress } };
         IDictionary<string, object> paramsValue = paramsAddress;
@@ -1573,9 +1561,7 @@ public partial class hyperliquid : PredictionExchange
             // cache (one market load) so parsePredictionTrade can resolve the unified outcome identity
             await this.loadOutcomes();
         }
-        (string?, IDictionary<string, object>) _tuple9 = this.handlePublicAddress("fetchMyTrades", parameters);
-        string userAddress = _tuple9.Item1;
-        IDictionary<string, object> paramsPublicAddress = _tuple9.Item2;
+        (string userAddress, IDictionary<string, object> paramsPublicAddress) = this.handlePublicAddress("fetchMyTrades", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "user", userAddress } };
         if ((since != null))
         {
@@ -2007,12 +1993,8 @@ public partial class hyperliquid : PredictionExchange
 
     public virtual (string?, IDictionary<string, object>) handlePublicAddress(string methodName, IDictionary<string, object> parameters)
     {
-        (string?, IDictionary<string, object>) _tuple10 = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress");
-        string userAux = _tuple10.Item1;
-        IDictionary<string, object> paramsUser = _tuple10.Item2;
-        (string?, IDictionary<string, object>) _tuple11 = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
-        string user = _tuple11.Item1;
-        IDictionary<string, object> paramsAddress = _tuple11.Item2;
+        (string userAux, IDictionary<string, object> paramsUser) = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress");
+        (string user, IDictionary<string, object> paramsAddress) = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
         if (((user != null) && (user != "")))
         {
             return (user, paramsAddress);
@@ -2052,7 +2034,7 @@ public partial class hyperliquid : PredictionExchange
         }
         else
         {
-            baseUrl = this.safeString(this.urlsApi, apiGroup, (this.urlsApi?.TryGetValue("public", out var _item12) == true ? _item12 : null));
+            baseUrl = this.safeString(this.urlsApi, apiGroup, (this.urlsApi?.TryGetValue("public", out var _item3) == true ? _item3 : null));
         }
         string url = ((baseUrl + "/") + path);
         Dictionary<string, object> headersValue = null;
@@ -2126,9 +2108,9 @@ public partial class hyperliquid : PredictionExchange
     public virtual List<object> infoList(object response)
     {
         IList<object> result = new List<object>() {};
-        if (response is IList<object> _rows13)
+        if (response is IList<object> _rows4)
         {
-            result = _rows13;
+            result = _rows4;
         }
         return (result)?.ToList();
     }

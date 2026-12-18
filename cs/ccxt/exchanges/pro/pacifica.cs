@@ -59,9 +59,7 @@ public partial class pacifica : ccxt.pacifica
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple1 = this.createOrderRequest(symbol, type, side, amount, price, parameters);
-        IDictionary<string, object> request = ((IDictionary<string, object>)_tuple1[0]);
-        string operationType = ((string)_tuple1[1]);
+        (IDictionary<string, object> request, string operationType) = this.createOrderRequest(symbol, type, side, amount, price, parameters);
         bool isTestnet = this.isSandboxModeEnabled;
         string urlKey = "api";
         if (isTestnet)
@@ -452,9 +450,7 @@ public partial class pacifica : ccxt.pacifica
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1);
-        Int64? aggLevel = _tuple2.Item1;
-        IDictionary<string, object> paramsAggLevel = ((IDictionary<string, object>)_tuple2.Item2);
+        (Int64? aggLevel, IDictionary<string, object> paramsAggLevel) = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1);
         string messageHash = ("orderbook:" + symbol);
         bool isTestnet = this.isSandboxModeEnabled;
         string urlKey = "api";
@@ -493,9 +489,7 @@ public partial class pacifica : ccxt.pacifica
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1);
-        Int64? aggLevel = _tuple3.Item1;
-        IDictionary<string, object> paramsAggLevel = ((IDictionary<string, object>)_tuple3.Item2);
+        (Int64? aggLevel, IDictionary<string, object> paramsAggLevel) = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1);
         string subMessageHash = ("orderbook:" + symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
         bool isTestnet = this.isSandboxModeEnabled;
@@ -588,7 +582,7 @@ public partial class pacifica : ccxt.pacifica
     {
         parameters ??= new Dictionary<string, object>();
         ccxt.Tickers tickers = await this.WatchTickers(new List<object>() { symbol }, parameters);
-        return ((symbol) is string _key5 && (tickers).tickers?.TryGetValue(_key5, out var _item4) == true ? _item4 : default(ccxt.Ticker));
+        return ((symbol) is string _key2 && (tickers).tickers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.Ticker));
     }
 
     /**
@@ -683,9 +677,7 @@ public partial class pacifica : ccxt.pacifica
     public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOriginAndSingleAddress("watchMyTrades", parameters);
-        string userAddress = _tuple6.Item1;
-        IDictionary<string, object> paramsOriginAndSingleAddress = _tuple6.Item2;
+        (string userAddress, IDictionary<string, object> paramsOriginAndSingleAddress) = this.handleOriginAndSingleAddress("watchMyTrades", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -742,9 +734,7 @@ public partial class pacifica : ccxt.pacifica
         {
             throw new NotSupported((this.id + " unWatchMyTrades does not support a symbol argument, unWatch from all markets only"));
         }
-        (string?, IDictionary<string, object>) _tuple7 = this.handleOriginAndSingleAddress("unWatchMyTrades", parameters);
-        string userAddress = _tuple7.Item1;
-        IDictionary<string, object> paramsOriginAndSingleAddress = _tuple7.Item2;
+        (string userAddress, IDictionary<string, object> paramsOriginAndSingleAddress) = this.handleOriginAndSingleAddress("unWatchMyTrades", parameters);
         string messageHash = "unsubscribe:myTrades";
         bool isTestnet = this.isSandboxModeEnabled;
         string urlKey = "api";
@@ -1180,14 +1170,14 @@ public partial class pacifica : ccxt.pacifica
             return;
         }
         string messageHash = ((("candles:" + timeframe) + ":") + symbol);
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key4 && this.ohlcvs?.TryGetValue(_key4, out var _item3) == true ? _item3 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : new Dictionary<string, object>() {});
-            ((symbol) is string _key13 && this.ohlcvs?.TryGetValue(_key13, out var _item12) == true ? _item12 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key6 && this.ohlcvs?.TryGetValue(_key6, out var _item5) == true ? _item5 : new Dictionary<string, object>() {});
+            ((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp ohlcv = ((timeframe) is string _key17 && ((symbol) is string _key15 && this.ohlcvs?.TryGetValue(_key15, out var _item14) == true ? _item14 : null)?.TryGetValue(_key17, out var _item16) == true && _item16 is ccxt.pro.ArrayCacheByTimestamp _found18 ? _found18 : null);
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = ((timeframe) is string _key12 && ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : null)?.TryGetValue(_key12, out var _item11) == true && _item11 is ccxt.pro.ArrayCacheByTimestamp _found13 ? _found13 : null);
         IList<object> parsed = this.parseOHLCV(data);
         ohlcv.append(parsed);
         client.resolve(ohlcv, messageHash);
@@ -1212,9 +1202,7 @@ public partial class pacifica : ccxt.pacifica
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple19 = this.handleOriginAndSingleAddress("watchOrders", parameters);
-        string userAddress = _tuple19.Item1;
-        IDictionary<string, object> paramsOriginAndSingleAddress = _tuple19.Item2;
+        (string userAddress, IDictionary<string, object> paramsOriginAndSingleAddress) = this.handleOriginAndSingleAddress("watchOrders", parameters);
         IDictionary<string, object> market = null;
         string messageHash = "order";
         string symbolResolved = null;
@@ -1283,9 +1271,7 @@ public partial class pacifica : ccxt.pacifica
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
-        (string?, IDictionary<string, object>) _tuple20 = this.handleOriginAndSingleAddress("unWatchOrders", parameters);
-        string userAddress = _tuple20.Item1;
-        IDictionary<string, object> paramsOriginAndSingleAddress = _tuple20.Item2;
+        (string userAddress, IDictionary<string, object> paramsOriginAndSingleAddress) = this.handleOriginAndSingleAddress("unWatchOrders", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsubscribe" }, { "params", new Dictionary<string, object>() { { "source", "account_order_updates" }, { "account", userAddress } } } };
         Dictionary<string, object> message = this.extend(request, paramsOriginAndSingleAddress);
         return await this.watch<object>(url, messageHash, message, messageHash);

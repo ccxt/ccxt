@@ -198,9 +198,7 @@ public partial class cryptomus : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currencyPair", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Int64 level = 0L;
-        (Int64?, object) _tuple1 = this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "level", level);
-        Int64? levelOption = _tuple1.Item1;
-        IDictionary<string, object> paramsLevel = ((IDictionary<string, object>)_tuple1.Item2);
+        (Int64? levelOption, IDictionary<string, object> paramsLevel) = this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "level", level);
         request["level"] = levelOption;
         Dictionary<string, object> response = await this.publicGetV1ExchangeMarketOrderBookCurrencyPair(this.extend(request, paramsLevel));
         //

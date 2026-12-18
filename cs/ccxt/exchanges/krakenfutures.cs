@@ -499,9 +499,7 @@ public partial class krakenfutures : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 2000);
@@ -597,18 +595,14 @@ public partial class krakenfutures : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple2.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(paramsPaginate, "fetchTrades", "method", "historyGetMarketSymbolExecutions");
-        string method = _tuple3.Item1;
-        IDictionary<string, object> paramsMethod = _tuple3.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsPaginate, "fetchTrades", "method", "historyGetMarketSymbolExecutions");
         List<object> rawTrades = new List<object>();
         bool isFullHistoryEndpoint = ((method == "historyGetMarketSymbolExecutions"));
         if (isFullHistoryEndpoint)
@@ -624,9 +618,7 @@ public partial class krakenfutures : Exchange
             {
                 request["count"] = limit;
             }
-            IList<object> _tuple4 = this.handleUntilOption("before", request, paramsMethod);
-            IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple4[0]);
-            IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple4[1]);
+            (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("before", request, paramsMethod);
             Dictionary<string, object> response = await this.historyGetMarketSymbolExecutions(this.extend(requestUntil, paramsUntil));
             //
             //    {
@@ -693,9 +685,7 @@ public partial class krakenfutures : Exchange
         }
         else
         {
-            IList<object> _tuple5 = this.handleUntilOption("lastTime", request, paramsMethod);
-            IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
-            IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+            (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("lastTime", request, paramsMethod);
             Dictionary<string, object> response = await this.publicGetHistory(this.extend(requestUntil, paramsUntil));
             //
             //    {
@@ -888,9 +878,7 @@ public partial class krakenfutures : Exchange
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string typeValue = this.safeString(parameters, "orderType", type);
         string timeInForce = this.safeString(parameters, "timeInForce");
-        IList<object> _tuple6 = this.handlePostOnly((typeValue == "market"), (typeValue == "post"), parameters);
-        bool? postOnly = ((bool?)_tuple6[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple6[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly((typeValue == "market"), (typeValue == "post"), parameters);
         if ((postOnly == true))
         {
             typeValue = "post";

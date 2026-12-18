@@ -1723,9 +1723,7 @@ public partial class upbit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple6 = this.handleUntilOption("end_time", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple6[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple6[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_time", request, parameters);
         List<object> response = await this.privateGetOrdersClosed(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -1788,9 +1786,7 @@ public partial class upbit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple7 = this.handleUntilOption("end_time", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple7[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple7[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_time", request, parameters);
         List<object> response = await this.privateGetOrdersClosed(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -1962,9 +1958,7 @@ public partial class upbit : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        (string?, IDictionary<string, object>) _tuple8 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple8.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple8.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired((this.id + " fetchDepositAddress requires params[\"network\"]"));
@@ -2041,9 +2035,7 @@ public partial class upbit : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple9 = this.handleParamString(parameters, "tag");
-        string tagResolved = ((string)_tuple9[0]);
-        IDictionary<string, object> paramsTag = ((IDictionary<string, object>)_tuple9[1]);
+        (string tagResolved, IDictionary<string, object> paramsTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();

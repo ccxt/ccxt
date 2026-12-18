@@ -197,7 +197,7 @@ public partial class bit2c : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string optionValue = this.safeString(this.options, "fetchTradesMethod");
-        string method = this.safeString(this.handleOptionAndParams(new Dictionary<string, object>() {}, "fetchTrades", "method", optionValue), 0);
+        string method = ccxt.BaseExchange.SafeStringValue((this.handleOptionAndParams(new Dictionary<string, object>() {}, "fetchTrades", "method", optionValue)).Item1);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "pair", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((since != null))
         {
