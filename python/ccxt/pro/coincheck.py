@@ -146,8 +146,7 @@ class coincheck(ccxt.async_support.coincheck):
         #
         first = self.safe_list(message, 0, [])
         symbol = self.safe_string(self.market(self.safe_string(first, 2)), 'symbol', '')
-        tradesBySymbol = self.extend({}, self.trades)
-        if not (symbol in tradesBySymbol):
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.trades[symbol] = ArrayCache(limit)
         stored = self.trades[symbol]

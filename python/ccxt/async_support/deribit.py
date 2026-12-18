@@ -1769,7 +1769,7 @@ class deribit(Exchange, ImplicitAPI):
             if limit is None:
                 request['end_timestamp'] = now
             else:
-                request['end_timestamp'] = sum(x for x in (sinceResolved, limit * duration * 1000) if isinstance(x, (int, float)))
+                request['end_timestamp'] = ((sinceResolved if isinstance(sinceResolved, (int, float)) else 0) + (limit * duration * 1000))
         until = self.safe_integer(paramsPaginate, 'until')
         paramsOmitted = self.omit(paramsPaginate, 'until') if (until is not None) else paramsPaginate
         if until is not None:

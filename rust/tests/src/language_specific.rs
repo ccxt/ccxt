@@ -172,7 +172,7 @@ fn test_ws_matched_error() -> Result<(), String> {
     ws_client::mock_setup(url);
     let client = ws_client::ClientHandle::from_value(&ws_client::client_value(url));
     let message = [("req_id".into(), Value::Int(7)), ("error".into(), Value::from("Already subscribed"))];
-    let success = ex.handle_error_message(client.clone(), std::sync::Arc::new(message.into_iter().collect()));
+    let success = ex.handle_error_message(&client, &std::sync::Arc::new(message.into_iter().collect()));
     let rejected = client.has_rejection("7");
     ws_client::drop_client(url);
     crate::assert_true!(!success && rejected, "kraken: matched errors must reject the request without unwinding the handler");

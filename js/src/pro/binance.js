@@ -3352,12 +3352,10 @@ export default class binance extends binanceRest {
             'lastAuthenticatedTime': time,
         });
         // whether or not to schedule another listenKey keepAlive request
-        const registry = this.clients;
-        if (!this.isDictionary(registry)) {
+        if (this.clients === undefined) {
             return;
         }
-        const clientsByUrl = this.extend({}, registry);
-        const clients = Object.values(clientsByUrl);
+        const clients = Object.values(this.clients);
         let refreshRateKey = 'listenKeyRefreshRate';
         if (isStock) {
             refreshRateKey = 'stockListenKeyRefreshRate';
@@ -5275,8 +5273,11 @@ export default class binance extends binanceRest {
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        const clients = Object.values(this.clients);
-        if (!this.inArray(client, clients)) {
+        if (!(client.url in this.clients)) {
+            return;
+        }
+        const currentClient = this.clients[client.url];
+        if (currentClient !== client) {
             return;
         }
         const cache = new ArrayCacheBySymbolBySide();

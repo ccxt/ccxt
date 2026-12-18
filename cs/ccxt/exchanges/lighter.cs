@@ -695,7 +695,7 @@ public partial class lighter : Exchange
         Int64? groupingType = _tuple16.Item1;
         IDictionary<string, object> paramsGroupingType = ((IDictionary<string, object>)_tuple16.Item2);
         List<object> orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
-        Int64 totalOrderRequests = (orderRequests).Count;
+        Int64 totalOrderRequests = ((orderRequests)?.Count ?? 0);
         if ((totalOrderRequests < 1L))
         {
             throw new InvalidOrder((this.id + " createOrder() built no order request"));
@@ -992,7 +992,7 @@ public partial class lighter : Exchange
         List<object> swapMarkets = this.safeList(response, "order_book_details", new List<object>() {});
         List<object> markets = this.arrayConcat(spotMarkets, swapMarkets);
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string id = this.safeString(market, "market_id");

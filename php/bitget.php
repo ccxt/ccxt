@@ -3927,7 +3927,7 @@ class bitget extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         /**
          * parses a classic or uta instrument into a unified market
          * @param {array} $market the exchange instrument

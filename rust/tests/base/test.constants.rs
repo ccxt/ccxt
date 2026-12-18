@@ -9,13 +9,13 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testConstants() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND))) == Value::Int(1i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::TRUNCATE))) == Value::Int(0i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND_UP))) == Value::Int(2i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND_DOWN))) == Value::Int(3i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::DECIMAL_PLACES))) == Value::Int(2i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS))) == Value::Int(3i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::TICK_SIZE))) == Value::Int(4i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::NO_PADDING))) == Value::Int(5i64)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::PAD_WITH_ZERO))) == Value::Int(6i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::ROUND) == Some(1i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::TRUNCATE) == Some(0i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::ROUND_UP) == Some(2i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::ROUND_DOWN) == Some(3i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::DECIMAL_PLACES) == Some(2i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::SIGNIFICANT_DIGITS) == Some(3i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::TICK_SIZE) == Some(4i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::NO_PADDING) == Some(5i64)));
+    assert!((exchange.parse_to_int(ccxt::runtime::PAD_WITH_ZERO) == Some(6i64)));
 }

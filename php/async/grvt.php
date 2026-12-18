@@ -1004,7 +1004,7 @@ class grvt extends Exchange {
         return $this->parse_markets($result);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //    {
         //        "instrument": "BTC_USDT_Perp",

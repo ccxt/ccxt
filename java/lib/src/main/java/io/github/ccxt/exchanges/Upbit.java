@@ -42,10 +42,10 @@ public class Upbit extends UpbitApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchCurrency(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrencyCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrencyCore(code, parameters));
     }
 
-    private Object fetchCurrencyCore(String code, Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrencyCore(String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // this method is for retrieving funding fees and limits per currency
         // it requires private access and API keys properly set up
@@ -57,10 +57,10 @@ public class Upbit extends UpbitApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchCurrencyById(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrencyByIdCore(id, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrencyByIdCore(id, parameters));
     }
 
-    private Object fetchCurrencyByIdCore(String id, Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrencyByIdCore(String id, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // this method is for retrieving funding fees and limits per currency
         // it requires private access and API keys properly set up
@@ -151,7 +151,7 @@ public class Upbit extends UpbitApi {
     }
 
     public CompletableFuture<MarketInterface> fetchMarket(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketCore(symbol, parameters)).thenApply(res -> res == null ? null : new MarketInterface(res));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketCore(symbol, parameters)).thenApply(MarketInterface::new);
     }
 
     private Object fetchMarketCore(String symbol, Map<String, Object> parameters) {
@@ -285,10 +285,10 @@ public class Upbit extends UpbitApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> response = (this.publicGetMarketAll(parameters)).join();
         //
@@ -524,7 +524,7 @@ public class Upbit extends UpbitApi {
 
     private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> orderbooks = (Map<String, Object>) (Object) ((this.fetchOrderBooks(new ArrayList<String>(Arrays.asList(symbol)), limit, parameters)).join());
+        Map<String, Object> orderbooks = (this.fetchOrderBooks(new ArrayList<String>(Arrays.asList(symbol)), limit, parameters)).join();
         Map<String, Object> orderbook = this.safeDict(orderbooks, symbol, (Map<String, Object>) null);
         return orderbook;
     }
@@ -633,15 +633,14 @@ public class Upbit extends UpbitApi {
             return this.parseTickers((this.publicGetTickerAll(this.extend(request, parameters))).join(), symbolsNormalized, new HashMap<String, Object>());
         }
         List<String> ids = this.marketIds(symbolsNormalized);
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         List<String> queries = this.idsQueryStrings(ids);
         for (int i3 = 0; i3 < (int) ((long) (queries).size()); i3++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("markets", this.safeString(queries, i3, ""));
             (promises).add(this.publicGetTicker(this.extend(_m0, parameters)));
         }
-        List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> tickers = this.arraysConcat(this.toArray(responses));
         //
         //     [ {                market: "BTC-ETH",
@@ -709,7 +708,7 @@ public class Upbit extends UpbitApi {
 
     private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
         Map<String, Object> ticker = this.safeDict(tickers, symbol, (Map<String, Object>) null);
         return ticker;
     }
@@ -799,7 +798,7 @@ public class Upbit extends UpbitApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -979,7 +978,7 @@ public class Upbit extends UpbitApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1036,10 +1035,10 @@ public class Upbit extends UpbitApi {
     }
 
     public CompletableFuture<List<Object>> requestCandlesByTimeframe(String timeframeValue, Long timeframePeriod, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestCandlesByTimeframeCore(timeframeValue, timeframePeriod, request, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestCandlesByTimeframeCore(timeframeValue, timeframePeriod, request, parameters));
     }
 
-    private Object requestCandlesByTimeframeCore(String timeframeValue, Long timeframePeriod, Map<String, Object> request, Map<String, Object> parameters) {
+    private List<Object> requestCandlesByTimeframeCore(String timeframeValue, Long timeframePeriod, Map<String, Object> request, Map<String, Object> parameters) {
         if (java.util.Objects.equals(timeframeValue, "minutes")) {
             Long numMinutes = Long.valueOf(Math.round((java.util.Objects.requireNonNullElse(timeframePeriod, 0L).doubleValue() / 60.0)));
             (request).put("unit", numMinutes);
@@ -1400,7 +1399,7 @@ public class Upbit extends UpbitApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1449,8 +1448,8 @@ public class Upbit extends UpbitApi {
      * @param {string} [params.txid] withdrawal transaction id, the id argument is reserved for uuid
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(Transaction::new);
     }
 
     private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
@@ -1497,7 +1496,7 @@ public class Upbit extends UpbitApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -1547,8 +1546,8 @@ public class Upbit extends UpbitApi {
      * @param {string} [params.txid] withdrawal transaction id, the id argument is reserved for uuid
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(Transaction::new);
     }
 
     private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
@@ -1845,7 +1844,7 @@ public class Upbit extends UpbitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1902,7 +1901,7 @@ public class Upbit extends UpbitApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1967,7 +1966,7 @@ public class Upbit extends UpbitApi {
      * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2098,7 +2097,7 @@ public class Upbit extends UpbitApi {
      * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
      */
     public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(DepositAddress::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof DepositAddress ? (DepositAddress) _el : new DepositAddress(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters) {

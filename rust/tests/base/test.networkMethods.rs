@@ -7,8 +7,8 @@ use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
-fn helperTestNetworkCodeToId(mut networksMap: Value) {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(indexmap::IndexMap::from([("networks".to_string(), networksMap.clone())])))])));
+fn helperTestNetworkCodeToId(networksMap: Option<&ccxt::value::Dict>) {
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(indexmap::IndexMap::from([("networks".to_string(), Value::from(networksMap))])))])));
     exchange.currencies = if let Value::Dict(d) = exchange.map_to_safe_map(Value::Map(indexmap::IndexMap::new())) { d } else { Default::default() };
     assert!((Value::from(exchange.network_code_to_id(Some("ERC20"), None)) == Value::Str("Ether".into())));
     assert!((Value::from(exchange.network_code_to_id(Some("ETH"), None)) == Value::Str("Ether".into())));
@@ -27,8 +27,8 @@ fn helperTestNetworkCodeToId(mut networksMap: Value) {
     assert!((Value::from(exchange.network_code_to_id(Some("Xyz"), None)) == Value::Str("Xyz".into())));
     assert!((Value::from(exchange.network_code_to_id(Some("Xyz"), Some("SAMPLECOIN"))) == Value::Str("Xyz".into())));
 }
-fn helperTestNetworkIdToCode(mut networksMap: Value) {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(indexmap::IndexMap::from([("networks".to_string(), networksMap.clone())])))])));
+fn helperTestNetworkIdToCode(networksMap: Option<&ccxt::value::Dict>) {
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(indexmap::IndexMap::from([("networks".to_string(), Value::from(networksMap))])))])));
     exchange.currencies = if let Value::Dict(d) = exchange.map_to_safe_map(Value::Map(indexmap::IndexMap::new())) { d } else { Default::default() };
     assert!((Value::from(exchange.network_id_to_code(Some("Ether"), None)) == Value::Str("ERC20".into())));
     assert!((Value::from(exchange.network_id_to_code(Some("Ether"), Some("USDC"))) == Value::Str("ERC20".into())));
@@ -49,21 +49,21 @@ fn helperTestNetworkIdToCode(mut networksMap: Value) {
 fn helperTestNetworkAliases() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(indexmap::IndexMap::from([("networks".to_string(), Value::Map(indexmap::IndexMap::new()))])))])));
     exchange.currencies = if let Value::Dict(d) = exchange.map_to_safe_map(Value::Map(indexmap::IndexMap::new())) { d } else { Default::default() };
-    let mut aliases = Value::Map(indexmap::IndexMap::from([("ETH".to_string(), Value::Str("ERC20".into())), ("TRX".to_string(), Value::Str("TRC20".into())), ("BSC".to_string(), Value::Str("BEP20".into())), ("BSC20".to_string(), Value::Str("BEP20".into())), ("CRONOS".to_string(), Value::Str("CRC20".into())), ("ARB".to_string(), Value::Str("ARBITRUM".into())), ("ARBONE".to_string(), Value::Str("ARBITRUM".into())), ("ARBNOVA".to_string(), Value::Str("ARBITRUM_NOVA".into()))]));
-    let mut keys = aliases.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+    let aliases = std::sync::Arc::new(indexmap::IndexMap::from([("ETH".to_string(), Value::Str("ERC20".into())), ("TRX".to_string(), Value::Str("TRC20".into())), ("BSC".to_string(), Value::Str("BEP20".into())), ("BSC20".to_string(), Value::Str("BEP20".into())), ("CRONOS".to_string(), Value::Str("CRC20".into())), ("ARB".to_string(), Value::Str("ARBITRUM".into())), ("ARBONE".to_string(), Value::Str("ARBITRUM".into())), ("ARBNOVA".to_string(), Value::Str("ARBITRUM_NOVA".into()))]));
+    let keys = std::sync::Arc::new(Some(aliases.as_ref()).into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
     for i in 0i64..(keys.len() as i64) {
-        assert!((exchange.safe_string(&exchange.prop(&Value::from("networkAliases")), keys.get(i as usize).cloned().unwrap_or(Value::Null), &[]) == aliases.read(&keys.get(i as usize).cloned().unwrap_or(Value::Null))));
-        assert!(!(exchange.prop(&Value::from("networkAliases")).as_map().is_some_and(|d| d.contains_key(&aliases.read(&keys.get(i as usize).cloned().unwrap_or(Value::Null)).to_string()))));
+        assert!((Value::from(exchange.safe_string_opt(&exchange.prop(&Value::from("networkAliases")), keys.get(i as usize).unwrap_or(&ccxt::value::NULL), &[])) == (&aliases).read(keys.get(i as usize).unwrap_or(&ccxt::value::NULL))));
+        assert!(!(exchange.prop(&Value::from("networkAliases")).as_map().is_some_and(|d| d.contains_key(&(&aliases).read(keys.get(i as usize).unwrap_or(&ccxt::value::NULL)).to_string()))));
     }
     assert!(!(exchange.prop(&Value::from("networkAliases")).as_map().is_some_and(|d| d.contains_key("BTC"))));
     assert!((Value::from(exchange.network_id_to_code(Some("ETH"), None)) == Value::Str("ERC20".into())));
 }
 pub fn testNetworkMethods() {
-    let mut dict1 = Value::Map(indexmap::IndexMap::from([("BTC".to_string(), Value::Str("Bitcoin".into())), ("BRC20".to_string(), Value::Str("Brc_20".into())), ("ETH".to_string(), Value::Str("Ether".into())), ("TRX".to_string(), Value::Str("Tron".into())), ("BSC".to_string(), Value::Str("Bsc".into())), ("ARB".to_string(), Value::Str("Arb".into()))]));
-    let mut dict2 = Value::Map(indexmap::IndexMap::from([("BTC".to_string(), Value::Str("Bitcoin".into())), ("BRC20".to_string(), Value::Str("Brc_20".into())), ("ERC20".to_string(), Value::Str("Ether".into())), ("TRC20".to_string(), Value::Str("Tron".into())), ("BEP20".to_string(), Value::Str("Bsc".into())), ("ARBITRUM".to_string(), Value::Str("Arb".into()))]));
-    helperTestNetworkCodeToId(dict1.clone());
-    helperTestNetworkCodeToId(dict2.clone());
-    helperTestNetworkIdToCode(dict1.clone());
-    helperTestNetworkIdToCode(dict2.clone());
+    let dict1 = std::sync::Arc::new(indexmap::IndexMap::from([("BTC".to_string(), Value::Str("Bitcoin".into())), ("BRC20".to_string(), Value::Str("Brc_20".into())), ("ETH".to_string(), Value::Str("Ether".into())), ("TRX".to_string(), Value::Str("Tron".into())), ("BSC".to_string(), Value::Str("Bsc".into())), ("ARB".to_string(), Value::Str("Arb".into()))]));
+    let dict2 = std::sync::Arc::new(indexmap::IndexMap::from([("BTC".to_string(), Value::Str("Bitcoin".into())), ("BRC20".to_string(), Value::Str("Brc_20".into())), ("ERC20".to_string(), Value::Str("Ether".into())), ("TRC20".to_string(), Value::Str("Tron".into())), ("BEP20".to_string(), Value::Str("Bsc".into())), ("ARBITRUM".to_string(), Value::Str("Arb".into()))]));
+    helperTestNetworkCodeToId(Some(&dict1));
+    helperTestNetworkCodeToId(Some(&dict2));
+    helperTestNetworkIdToCode(Some(&dict1));
+    helperTestNetworkIdToCode(Some(&dict2));
     helperTestNetworkAliases();
 }

@@ -2874,13 +2874,11 @@ class blofin(Exchange, ImplicitAPI):
         }, currencyResolved)
 
     def parse_ids(self, ids: str | Strings) -> Strings:
-        # *
-        # @ignore
-        # @method
-        # @name blofin#parseIds
-        # @param {string[]|string} ids order ids
-        # @returns {string[]} list of order ids
-        #
+        """
+        @ignore
+        :param str[]|str ids: order ids
+        :returns str[]: list of order ids
+        """
         if isinstance(ids, str):
             return ids.split(',')
         else:

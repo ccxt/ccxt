@@ -101,7 +101,7 @@ public partial class bithumb : ccxt.bithumb
         IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple6.Item2);
         bool isGenerationTwo = ((generation == 2L));
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : (symbolsNormalized).Count);
+        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : ((symbolsNormalized)?.Count ?? 0));
         if ((isGenerationTwo && ((symbolsLength == 0L))))
         {
             throw new ArgumentsRequired((this.id + " watchTickers() requires symbols for the generation 2 API"));
@@ -111,7 +111,7 @@ public partial class bithumb : ccxt.bithumb
         {
             symbolsResolved = symbolsNormalized;
         }
-        Int64 symbolsLengthDefined = (symbolsResolved).Count;
+        Int64 symbolsLengthDefined = ((symbolsResolved)?.Count ?? 0);
         string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("publicGen2", out var _item8) == true ? _item8 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("public", out var _item10) == true ? _item10 : null)));
         List<object> streamMarketIds = new List<object>();
         List<object> messageHashes = new List<object>();

@@ -1236,7 +1236,7 @@ public partial class grvt : Exchange
         onlyMainAccount ??= true;
         List<ccxt.TransferEntry> matchedResults = new List<ccxt.TransferEntry>();
         List<ccxt.TransferEntry> nonMatchedResults = new List<ccxt.TransferEntry>();
-        for (int i = 0; i < (transfers).Count; i++)
+        for (int i = 0; i < ((transfers)?.Count ?? 0); i++)
         {
             ccxt.TransferEntry transfer = transfers[i];
             string fromAccount = (transfer.fromAccount is { Length: > 0 } _text12 ? _text12 : "");
@@ -1878,7 +1878,7 @@ public partial class grvt : Exchange
         {
             List<object> baseIds = new List<object>();
             List<object> quoteIds = new List<object>();
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);

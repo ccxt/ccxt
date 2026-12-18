@@ -392,7 +392,7 @@ public partial class btse : Exchange
         }
         List<ccxt.FundingRateHistory> rates = this.parseFundingRateHistories(data, market, since, limit);
         List<ccxt.FundingRateHistory> result = new List<ccxt.FundingRateHistory>();
-        for (int i = 0; i < (rates).Count; i++)
+        for (int i = 0; i < ((rates)?.Count ?? 0); i++)
         {
             ccxt.FundingRateHistory rate = rates[i];
             Int64? timestamp = rate.timestamp;
@@ -492,7 +492,7 @@ public partial class btse : Exchange
         Dictionary<string, object> totals = new Dictionary<string, object>() {};
         Dictionary<string, object> frees = new Dictionary<string, object>() {};
         Dictionary<string, object> useds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> row = this.safeDict(response, i);
             List<object> assets = this.safeList(row, "assets");
@@ -511,7 +511,7 @@ public partial class btse : Exchange
                     }
                     useds[usedCode] = Precise.stringAdd(this.safeString(useds, usedCode, "0"), this.safeString(usedRow, "balance"));
                 }
-                for (int j = 0; j < (assets).Count; j++)
+                for (int j = 0; j < ((assets)?.Count ?? 0); j++)
                 {
                     IDictionary<string, object> assetRow = this.safeDict(assets, j);
                     string code = this.safeCurrencyCode(this.safeString(assetRow, "currency"));
@@ -566,7 +566,7 @@ public partial class btse : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 string requestedSymbol = this.safeString(symbolsNormalized, 0);
@@ -964,7 +964,7 @@ public partial class btse : Exchange
         }
         List<ccxt.Trade> trades = this.parseTrades(data, market, since, limit);
         List<ccxt.Trade> result = new List<ccxt.Trade>();
-        for (int i = 0; i < (trades).Count; i++)
+        for (int i = 0; i < ((trades)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = trades[i];
             Int64? timestamp = trade.timestamp;
@@ -2205,7 +2205,7 @@ public partial class btse : Exchange
         //     ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (responseList).Count; i++)
+        for (int i = 0; i < ((responseList)?.Count ?? 0); i++)
         {
             IDictionary<string, object> feeInfo = this.safeDict(responseList, i, new Dictionary<string, object>() {});
             string marketId = this.safeString(feeInfo, "symbol");
@@ -2308,7 +2308,7 @@ public partial class btse : Exchange
             allowed[capitalizedType] = true;
         }
         List<object> rows = new List<object>();
-        for (int i = 0; i < (rawRows).Count; i++)
+        for (int i = 0; i < ((rawRows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(rawRows, i, new Dictionary<string, object>() {});
             string type = this.safeString(entry, "type", "");
@@ -2907,7 +2907,7 @@ public partial class btse : Exchange
         Int64? longLeverage = null;
         Int64? shortLeverage = null;
         string marginMode = null;
-        for (int i = 0; i < (safeResponse).Count; i++)
+        for (int i = 0; i < ((safeResponse)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(safeResponse, i);
             Int64? leverageValue = this.safeInteger(entry, "leverage");
@@ -3037,7 +3037,7 @@ public partial class btse : Exchange
         {
             rows = new List<object>() { response };
         }
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> row = this.safeDict(rows, i);
             string status = this.safeString(row, "status");

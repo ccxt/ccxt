@@ -385,7 +385,7 @@ export default class PredictionExchange extends BaseExchange {
         }
         const result: Dict[] = [];
         const seen: Dict = {};
-        const cachedEvents: Dict = this.extend ({}, this.events);
+        const cachedEvents: Dict = this.events;
         const keys = Object.keys (cachedEvents);
         for (let i = 0; i < keys.length; i++) {
             const event: Dict = cachedEvents[keys[i]];

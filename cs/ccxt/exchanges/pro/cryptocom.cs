@@ -117,7 +117,7 @@ public partial class cryptocom : ccxt.cryptocom
             frequencyParams["bookSubscriptionType"] = bookUpdateFrequency2;
         }
         Dictionary<string, object> paramsWithFrequency = this.extend(paramsBookUpdateFrequency2, new Dictionary<string, object>() { { "params", frequencyParams } });
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -179,7 +179,7 @@ public partial class cryptocom : ccxt.cryptocom
             frequencyParams["bookSubscriptionType"] = bookUpdateFrequency2;
         }
         Dictionary<string, object> paramsWithFrequency = this.extend(paramsBookUpdateFrequency2, new Dictionary<string, object>() { { "params", frequencyParams } });
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -200,7 +200,7 @@ public partial class cryptocom : ccxt.cryptocom
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, this.safeList(deltas, i));
         }
@@ -359,7 +359,7 @@ public partial class cryptocom : ccxt.cryptocom
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -395,7 +395,7 @@ public partial class cryptocom : ccxt.cryptocom
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -452,7 +452,7 @@ public partial class cryptocom : ccxt.cryptocom
             return;
         }
         List<ccxt.Trade> parsedTrades = this.parseTrades(data, market);
-        for (int j = 0; j < (parsedTrades).Count; j++)
+        for (int j = 0; j < ((parsedTrades)?.Count ?? 0); j++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(parsedTrades[j]));
         }
@@ -562,7 +562,7 @@ public partial class cryptocom : ccxt.cryptocom
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("ticker." + this.safeString(this.market(symbol), "id", "")));
@@ -603,7 +603,7 @@ public partial class cryptocom : ccxt.cryptocom
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
         List<object> subMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             subMessageHashes.Add(("ticker." + this.safeString(this.market(symbol), "id", "")));
@@ -713,7 +713,7 @@ public partial class cryptocom : ccxt.cryptocom
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("bidask." + symbol));
@@ -941,7 +941,7 @@ public partial class cryptocom : ccxt.cryptocom
             }
             ccxt.pro.ArrayCache stored = this.orders;
             List<ccxt.Order> parsed = this.parseOrders(orders);
-            for (int i = 0; i < (parsed).Count; i++)
+            for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
             {
                 stored.append(ccxt.BaseExchange.FromOrder(parsed[i]));
             }
@@ -1024,7 +1024,7 @@ public partial class cryptocom : ccxt.cryptocom
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -1087,7 +1087,7 @@ public partial class cryptocom : ccxt.cryptocom
             cache.append(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, "positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1559,7 +1559,7 @@ public partial class cryptocom : ccxt.cryptocom
                 List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
                 if ((messageHashes != null))
                 {
-                    for (int j = 0; j < (messageHashes).Count; j++)
+                    for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                     {
                         string unsubHash = ((string)messageHashes[j]);
                         string subHash = this.safeString(subMessageHashes, j, "");

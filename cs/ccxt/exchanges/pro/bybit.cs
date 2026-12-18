@@ -267,7 +267,7 @@ public partial class bybit : ccxt.bybit
         string topic = this.safeString(options, "name", "tickers");
         IList<object> marketIds = this.marketIds(symbolsValue);
         List<object> topics = new List<object>();
-        for (int i = 0; i < (marketIds).Count; i++)
+        for (int i = 0; i < ((marketIds)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(marketIds, i, "");
             topics.Add(((topic + ".") + marketId));
@@ -311,7 +311,7 @@ public partial class bybit : ccxt.bybit
         List<object> subMessageHashes = new List<object>();
         IList<object> marketIds = this.marketIds(symbolsValue);
         List<object> topics = new List<object>();
-        for (int i = 0; i < (marketIds).Count; i++)
+        for (int i = 0; i < ((marketIds)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(marketIds, i, "");
             string symbol = this.safeString(symbolsValue, i, "");
@@ -521,7 +521,7 @@ public partial class bybit : ccxt.bybit
         Dictionary<string, object> paramsValue = this.cleanParams(parameters);
         IList<object> marketIds = this.marketIds(symbolsValue);
         List<object> topics = new List<object>();
-        for (int i = 0; i < (marketIds).Count; i++)
+        for (int i = 0; i < ((marketIds)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(marketIds, i, "");
             string topic = ("orderbook.1." + marketId);
@@ -557,7 +557,7 @@ public partial class bybit : ccxt.bybit
         List<object> subMessageHashes = new List<object>();
         IList<object> marketIds = this.marketIds(symbolsValue);
         List<object> topics = new List<object>();
-        for (int i = 0; i < (marketIds).Count; i++)
+        for (int i = 0; i < ((marketIds)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(marketIds, i, "");
             string symbol = this.safeString(symbolsValue, i, "");
@@ -627,7 +627,7 @@ public partial class bybit : ccxt.bybit
         string url = await this.getUrlByMarketType(firstSymbol, false, "watchOHLCVForSymbols", parameters);
         List<object> rawHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             Dictionary<string, object> market = this.market(this.safeString(data, 0, ""));
@@ -675,7 +675,7 @@ public partial class bybit : ccxt.bybit
         List<object> rawHashes = new List<object>();
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             Dictionary<string, object> market = this.market(this.safeString(data, 0, ""));
@@ -830,7 +830,7 @@ public partial class bybit : ccxt.bybit
         {
             await this.loadMarkets();
         }
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -854,7 +854,7 @@ public partial class bybit : ccxt.bybit
         string topicPrefix = (("orderbook." + limitValue.ToString()) + ".");
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             string marketId = this.safeString(this.market(symbol), "id", "");
@@ -899,7 +899,7 @@ public partial class bybit : ccxt.bybit
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1021,7 +1021,7 @@ public partial class bybit : ccxt.bybit
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -1063,7 +1063,7 @@ public partial class bybit : ccxt.bybit
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -1072,7 +1072,7 @@ public partial class bybit : ccxt.bybit
         string url = await this.getUrlByMarketType(((string)symbolsNormalized[0]), false, "watchTrades", paramsValue);
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1114,7 +1114,7 @@ public partial class bybit : ccxt.bybit
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
         List<object> subMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1621,11 +1621,11 @@ public partial class bybit : ccxt.bybit
         List<object> inversePositions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "type", "swap" }, { "subType", "inverse" } }));
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (linearPositions).Count; i++)
+        for (int i = 0; i < ((linearPositions)?.Count ?? 0); i++)
         {
             cache.append(linearPositions[i]);
         }
-        for (int i = 0; i < (inversePositions).Count; i++)
+        for (int i = 0; i < ((inversePositions)?.Count ?? 0); i++)
         {
             cache.append(inversePositions[i]);
         }
@@ -1711,7 +1711,7 @@ public partial class bybit : ccxt.bybit
             }
         }
         List<object> messageHashes = this.findMessageHashes(client, "positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -2374,7 +2374,7 @@ public partial class bybit : ccxt.bybit
         {
             account = "spot";
             List<object> data = this.safeList(message, "data", new List<object>() {});
-            for (int i = 0; i < (data).Count; i++)
+            for (int i = 0; i < ((data)?.Count ?? 0); i++)
             {
                 List<object> B = this.safeList(data[i], "B", new List<object>() {});
                 rawBalances = this.arrayConcat(rawBalances, B);
@@ -2384,7 +2384,7 @@ public partial class bybit : ccxt.bybit
         if ((topic == "wallet"))
         {
             List<object> data = this.safeList(message, "data", new List<object>() {});
-            for (int i = 0; i < (data).Count; i++)
+            for (int i = 0; i < ((data)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> result = this.safeDict(data, 0, new Dictionary<string, object>() {});
                 account = this.safeStringLower(result, "accountType");
@@ -2392,7 +2392,7 @@ public partial class bybit : ccxt.bybit
             }
             info = this.safeList(message, "data", new List<object>() {});
         }
-        for (int i = 0; i < (rawBalances).Count; i++)
+        for (int i = 0; i < ((rawBalances)?.Count ?? 0); i++)
         {
             this.parseWsBalance(this.safeDict(rawBalances, i, new Dictionary<string, object>() {}), account);
         }
@@ -2492,8 +2492,8 @@ public partial class bybit : ccxt.bybit
         parameters ??= new Dictionary<string, object>();
         WebSocketClient client = this.client(url);
         List<object> newTopics = new List<object>();
-        Int64 topicsLength = (topics).Count;
-        Int64 messageHashesLength = (messageHashes).Count;
+        Int64 topicsLength = ((topics)?.Count ?? 0);
+        Int64 messageHashesLength = ((messageHashes)?.Count ?? 0);
         if ((topicsLength == messageHashesLength))
         {
             for (int i = 0; i < ((int)messageHashesLength); i++)
@@ -2907,7 +2907,7 @@ public partial class bybit : ccxt.bybit
                 List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
                 if ((messageHashes != null))
                 {
-                    for (int j = 0; j < (messageHashes).Count; j++)
+                    for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                     {
                         string unsubHash = ((string)messageHashes[j]);
                         string subHash = this.safeString(subMessageHashes, j);

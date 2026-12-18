@@ -252,7 +252,7 @@ public partial class zaif : Exchange
         //      ]
         //
         List<object> trades = response;
-        Int64 numTrades = (trades).Count;
+        Int64 numTrades = ((trades)?.Count ?? 0);
         if ((numTrades == 1L))
         {
             IDictionary<string, object> firstTrade = this.safeDict(trades, 0, new Dictionary<string, object>() {});

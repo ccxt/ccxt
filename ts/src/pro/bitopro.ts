@@ -188,8 +188,7 @@ export default class bitopro extends bitoproRest {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
         }
-        const tradesBySymbol: Dict = this.extend ({}, this.trades);
-        const tradesCache: ArrayCache = tradesBySymbol[symbol];
+        const tradesCache = this.trades[symbol];
         for (let i = 0; i < trades.length; i++) {
             tradesCache.append (trades[i]);
         }

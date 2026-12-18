@@ -278,6 +278,7 @@ class ndax extends ndax$1["default"] {
         //     ]
         //
         const updates = this.lastUpdateByMarket(payload, 8);
+        const keys = Object.keys(this.timeframes);
         for (let i = 0; i < payload.length; i++) {
             const ohlcv = this.safeList(payload, i);
             const marketId = this.safeString(ohlcv, 8);
@@ -285,8 +286,6 @@ class ndax extends ndax$1["default"] {
             const symbol = this.safeString(market, 'symbol', '');
             const lastIndex = this.safeInteger(updates, marketId);
             const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
-            const timeframes = this.extend({}, this.timeframes);
-            const keys = Object.keys(timeframes);
             for (let j = 0; j < keys.length; j++) {
                 const timeframe = keys[j];
                 const interval = this.safeString(this.timeframes, timeframe, timeframe);
@@ -311,7 +310,7 @@ class ndax extends ndax$1["default"] {
                 }
                 const current = this.safeDict(this.ohlcvs, symbol, {});
                 const stored = current[timeframe];
-                const candles = this.toArray(stored);
+                const candles = stored;
                 const length = candles.length;
                 const previous = this.safeList(candles, length - 1, parsed);
                 const previousTimestamp = this.safeInteger(previous, 0);

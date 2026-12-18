@@ -130,7 +130,7 @@ public partial class bitstamp : ccxt.bitstamp
         if ((nonce == null))
         {
             IList<object> cache = storedOrderBook.cache;
-            Int64 cacheLength = ((Int64)(cache).Count);
+            Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
             // the rest API is very delayed
             // usually it takes at least 4-5 deltas to resolve
             Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 6);
@@ -164,7 +164,7 @@ public partial class bitstamp : ccxt.bitstamp
 
     public virtual void handleBidAsks(ccxt.pro.IOrderBookSide bookSide, IList<object> bidAsks)
     {
-        for (int i = 0; i < (bidAsks).Count; i++)
+        for (int i = 0; i < ((bidAsks)?.Count ?? 0); i++)
         {
             List<object> bidAsk = this.parseOrderBookBidAsk(bidAsks[i]);
             bookSide.storeArray(bidAsk);
@@ -185,7 +185,7 @@ public partial class bitstamp : ccxt.bitstamp
         {
             return (-1L);
         }
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(deltas, i);
             Int64? deltaNonce = this.safeInteger(delta, "microtimestamp");
@@ -194,7 +194,7 @@ public partial class bitstamp : ccxt.bitstamp
                 return (i + 1L);
             }
         }
-        return (deltas).Count;
+        return ((deltas)?.Count ?? 0);
     }
 
     /**
@@ -834,7 +834,7 @@ public partial class bitstamp : ccxt.bitstamp
     public virtual ccxt.pro.ArrayCache pruneCachedBySymbols(ccxt.pro.ArrayCacheBySymbolById newCache, ccxt.pro.ArrayCache cache, IList<object> symbols)
     {
         IList<object> entries = cache;
-        for (int i = 0; i < (entries).Count; i++)
+        for (int i = 0; i < ((entries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)entries[i]);
             string entrySymbol = this.safeString(entry, "symbol");

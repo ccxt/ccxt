@@ -62,10 +62,10 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicSpotGetCurrencies(parameters)).join();
         //
@@ -171,21 +171,21 @@ public class Digifinex extends DigifinexApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> options = this.safeDict(this.options, "fetchMarkets", new HashMap<String, Object>());
         String method = this.safeString(options, "method", "fetch_markets_v2");
         if (java.util.Objects.equals(method, "fetch_markets_v2")) {
-            return (this.fetchMarketsV2(parameters)).join();
+            return (List<Object>) (Object) ((this.fetchMarketsV2(parameters)).join());
         }
-        return (this.fetchMarketsV1(parameters)).join();
+        return (List<Object>) (Object) ((this.fetchMarketsV1(parameters)).join());
     }
 
     public CompletableFuture<List<MarketInterface>> fetchMarketsV2(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsV2Core(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsV2Core(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarketsV2Core(Map<String, Object> parameters) {
@@ -194,15 +194,14 @@ public class Digifinex extends DigifinexApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchMarketsV2", parameters, null);
         String marginMode = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        List<Object> promisesRaw = new ArrayList<Object>();
+        List<CompletableFuture<?>> promisesRaw = new ArrayList<CompletableFuture<?>>();
         if (((marginMode) != null)) {
             (promisesRaw).add(this.publicSpotGetMarginSymbols(query));
         } else {
             (promisesRaw).add(this.publicSpotGetTradesSymbols(query));
         }
         (promisesRaw).add(this.publicSwapGetPublicInstruments(parameters));
-        List<CompletableFuture<?>> _pf1 = (promisesRaw).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> promises = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> promises = (CompletableFuture.allOf(promisesRaw.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promisesRaw.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> spotMarkets = this.safeDict(promises, 0L, (Map<String, Object>) null);
         Map<String, Object> swapMarkets = this.safeDict(promises, 1L, (Map<String, Object>) null);
         //
@@ -303,61 +302,61 @@ public class Digifinex extends DigifinexApi {
                 }
             }
             Boolean isActive = ((Boolean.TRUE.equals(isTradingSwap)) || ((!java.util.Objects.equals(isAllowedRaw, 0L))));
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("id", id);
+            _m2.put("symbol", symbol);
+            _m2.put("base", base);
+            _m2.put("quote", quote);
+            _m2.put("settle", settle);
+            _m2.put("baseId", baseId);
+            _m2.put("quoteId", quoteId);
+            _m2.put("settleId", settleId);
+            _m2.put("type", type);
+            _m2.put("spot", spot);
+            _m2.put("margin", margin);
+            _m2.put("swap", swap);
+            _m2.put("future", false);
+            _m2.put("option", false);
+            _m2.put("active", isActive);
+            _m2.put("contract", swap);
+            _m2.put("linear", isLinear);
+            _m2.put("inverse", isInverse);
+            _m2.put("contractSize", this.safeNumber(market, "contract_value", null));
+            _m2.put("expiry", null);
+            _m2.put("expiryDatetime", null);
+            _m2.put("strike", null);
+            _m2.put("optionType", null);
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            _m3.put("amount", this.parseNumber(this.parsePrecision(this.safeString(market, "amount_precision"))));
+            _m3.put("price", this.parseNumber(this.parsePrecision(this.safeString(market, "price_precision"))));
+            _m2.put("precision", _m3);
             Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("id", id);
-            _m4.put("symbol", symbol);
-            _m4.put("base", base);
-            _m4.put("quote", quote);
-            _m4.put("settle", settle);
-            _m4.put("baseId", baseId);
-            _m4.put("quoteId", quoteId);
-            _m4.put("settleId", settleId);
-            _m4.put("type", type);
-            _m4.put("spot", spot);
-            _m4.put("margin", margin);
-            _m4.put("swap", swap);
-            _m4.put("future", false);
-            _m4.put("option", false);
-            _m4.put("active", isActive);
-            _m4.put("contract", swap);
-            _m4.put("linear", isLinear);
-            _m4.put("inverse", isInverse);
-            _m4.put("contractSize", this.safeNumber(market, "contract_value", null));
-            _m4.put("expiry", null);
-            _m4.put("expiryDatetime", null);
-            _m4.put("strike", null);
-            _m4.put("optionType", null);
             Map<String, Object> _m5 = new HashMap<String, Object>();
-            _m5.put("amount", this.parseNumber(this.parsePrecision(this.safeString(market, "amount_precision"))));
-            _m5.put("price", this.parseNumber(this.parsePrecision(this.safeString(market, "price_precision"))));
-            _m4.put("precision", _m5);
+            _m5.put("min", null);
+            _m5.put("max", null);
+            _m4.put("leverage", _m5);
             Map<String, Object> _m6 = new HashMap<String, Object>();
+            _m6.put("min", this.safeNumber2(market, "minimum_amount", "min_order_amount", null));
+            _m6.put("max", null);
+            _m4.put("amount", _m6);
             Map<String, Object> _m7 = new HashMap<String, Object>();
-            _m7.put("min", null);
+            _m7.put("min", this.safeNumber(market, "tick_size", null));
             _m7.put("max", null);
-            _m6.put("leverage", _m7);
+            _m4.put("price", _m7);
             Map<String, Object> _m8 = new HashMap<String, Object>();
-            _m8.put("min", this.safeNumber2(market, "minimum_amount", "min_order_amount", null));
+            _m8.put("min", this.safeNumber(market, "minimum_value", null));
             _m8.put("max", null);
-            _m6.put("amount", _m8);
-            Map<String, Object> _m9 = new HashMap<String, Object>();
-            _m9.put("min", this.safeNumber(market, "tick_size", null));
-            _m9.put("max", null);
-            _m6.put("price", _m9);
-            Map<String, Object> _m10 = new HashMap<String, Object>();
-            _m10.put("min", this.safeNumber(market, "minimum_value", null));
-            _m10.put("max", null);
-            _m6.put("cost", _m10);
-            _m4.put("limits", _m6);
-            _m4.put("created", null);
-            _m4.put("info", market);
-            (result).add(_m4);
+            _m4.put("cost", _m8);
+            _m2.put("limits", _m4);
+            _m2.put("created", null);
+            _m2.put("info", market);
+            (result).add(_m2);
         }
         return result;
     }
 
     public CompletableFuture<List<MarketInterface>> fetchMarketsV1(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsV1Core(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsV1Core(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarketsV1Core(Map<String, Object> parameters) {
@@ -562,10 +561,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchBalanceResponse(Boolean isMargin, String marketType, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceResponseCore(isMargin, marketType, query)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceResponseCore(isMargin, marketType, query));
     }
 
-    private Object fetchBalanceResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
+    private Map<String, Object> fetchBalanceResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
         if (Boolean.TRUE.equals(isMargin)) {
             return (this.privateSpotGetMarginAssets(query)).join();
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -1079,10 +1078,10 @@ public class Digifinex extends DigifinexApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicSpotGetTime(parameters)).join();
         //
@@ -1142,7 +1141,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1245,7 +1244,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -1356,8 +1355,8 @@ public class Digifinex extends DigifinexApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> marginResult = this.handleMarginModeAndParams("createOrder", parameters, null);
-        String marginMode = (String) (((marginResult) == null || (0) < 0 || (0) >= (marginResult).size() ? null : (marginResult).get(0)));
+        Pair<String, Map<String, Object>> marginResult = this.handleMarginModeAndParams("createOrder", parameters, null);
+        String marginMode = ((marginResult) == null ? null : (marginResult).first());
         Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
         Map<String, Object> response = (this.submitOrder(request, (Boolean) (((market) == null ? null : (market).get("swap"))), ((marginMode) != null))).join();
         //
@@ -1388,10 +1387,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> request, Boolean isSwap, Boolean isMargin) {
-        return BaseExchange.supplyAsync(() -> this.submitOrderCore(request, isSwap, isMargin)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.submitOrderCore(request, isSwap, isMargin));
     }
 
-    private Object submitOrderCore(Map<String, Object> request, Boolean isSwap, Boolean isMargin) {
+    private Map<String, Object> submitOrderCore(Map<String, Object> request, Boolean isSwap, Boolean isMargin) {
         if (Boolean.TRUE.equals(isSwap)) {
             return (this.privateSwapPostTradeOrderPlace(request)).join();
         }
@@ -1412,7 +1411,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -1436,8 +1435,8 @@ public class Digifinex extends DigifinexApi {
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
-            List<Object> marginResult = this.handleMarginModeAndParams("createOrders", orderParams, null);
-            String currentMarginMode = (String) (((marginResult) == null || (0) < 0 || (0) >= (marginResult).size() ? null : (marginResult).get(0)));
+            Pair<String, Map<String, Object>> marginResult = this.handleMarginModeAndParams("createOrders", orderParams, null);
+            String currentMarginMode = ((marginResult) == null ? null : (marginResult).first());
             if (((currentMarginMode) != null)) {
                 if (((marginMode) == null)) {
                     marginMode = currentMarginMode;
@@ -1725,10 +1724,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> cancelOrderResponse(Boolean isMargin, String marketType, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderResponseCore(isMargin, marketType, query)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.cancelOrderResponseCore(isMargin, marketType, query));
     }
 
-    private Object cancelOrderResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
+    private Map<String, Object> cancelOrderResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
         if (Boolean.TRUE.equals(isMargin)) {
             return (this.privateSpotPostMarginOrderCancel(query)).join();
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -1779,7 +1778,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -1839,7 +1838,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> parameters) {
@@ -2106,7 +2105,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2201,10 +2200,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchOpenOrdersResponse(Boolean isMargin, String marketType, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersResponseCore(isMargin, marketType, query)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersResponseCore(isMargin, marketType, query));
     }
 
-    private Object fetchOpenOrdersResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
+    private Map<String, Object> fetchOpenOrdersResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
         if (Boolean.TRUE.equals(isMargin)) {
             return (this.privateSpotGetMarginOrderCurrent(query)).join();
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -2229,7 +2228,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2326,10 +2325,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchOrdersResponse(Boolean isMargin, String marketType, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersResponseCore(isMargin, marketType, query)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersResponseCore(isMargin, marketType, query));
     }
 
-    private Object fetchOrdersResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
+    private Map<String, Object> fetchOrdersResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
         if (Boolean.TRUE.equals(isMargin)) {
             return (this.privateSpotGetMarginOrderHistory(query)).join();
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -2439,10 +2438,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchOrderResponse(Boolean isMargin, String marketType, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderResponseCore(isMargin, marketType, query)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOrderResponseCore(isMargin, marketType, query));
     }
 
-    private Object fetchOrderResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
+    private Map<String, Object> fetchOrderResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
         if (Boolean.TRUE.equals(isMargin)) {
             return (this.privateSpotGetMarginOrder(query)).join();
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -2467,7 +2466,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2562,10 +2561,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchMyTradesResponse(Boolean isMargin, String marketType, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesResponseCore(isMargin, marketType, query)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesResponseCore(isMargin, marketType, query));
     }
 
-    private Object fetchMyTradesResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
+    private Map<String, Object> fetchMyTradesResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
         if (Boolean.TRUE.equals(isMargin)) {
             return (this.privateSpotGetMarginMytrades(query)).join();
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -2645,7 +2644,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2728,10 +2727,10 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchLedgerResponse(Boolean isMargin, String marketType, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerResponseCore(isMargin, marketType, query)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerResponseCore(isMargin, marketType, query));
     }
 
-    private Object fetchLedgerResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
+    private Map<String, Object> fetchLedgerResponseCore(Boolean isMargin, String marketType, Map<String, Object> query) {
         if (Boolean.TRUE.equals(isMargin)) {
             return (this.privateSpotGetMarginFinancelog(query)).join();
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -2809,8 +2808,8 @@ public class Digifinex extends DigifinexApi {
         return address;
     }
 
-    public CompletableFuture<List<Object>> fetchTransactionsByType(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsByTypeCore(type, code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Transaction>> fetchTransactionsByType(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsByTypeCore(type, code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransactionsByTypeCore(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -2867,10 +2866,10 @@ public class Digifinex extends DigifinexApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchTransactionsByType("deposit", code, since, limit, parameters)).join();
     }
@@ -2887,10 +2886,10 @@ public class Digifinex extends DigifinexApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.fetchTransactionsByType("withdrawal", code, since, limit, parameters)).join();
     }
@@ -3129,7 +3128,7 @@ public class Digifinex extends DigifinexApi {
     }
 
     public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(BorrowInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3453,7 +3452,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -3582,7 +3581,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -3904,10 +3903,10 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
@@ -3964,7 +3963,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -4070,7 +4069,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LeverageTier::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
@@ -4361,8 +4360,8 @@ public class Digifinex extends DigifinexApi {
         return (this.modifyMarginHelper(symbol, amount, 2L, parameters)).join();
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, Long type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Long type, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(MarginModification::new);
     }
 
     private Object modifyMarginHelperCore(String symbol, Double amount, Long type, Map<String, Object> parameters) {
@@ -4439,7 +4438,7 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4514,10 +4513,10 @@ public class Digifinex extends DigifinexApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));

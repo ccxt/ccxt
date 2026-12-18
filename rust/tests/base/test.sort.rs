@@ -9,12 +9,12 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testSort() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(Vec::<Value>::new()), &[])), Value::Array(Vec::<Value>::new())]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into())]), &[])), Value::Array(vec![Value::Str("a".into())])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("b".into()), Value::Str("c".into())])]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into()), Value::Str("d".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("d".into())])]);
-    let mut original = vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())];
-    Value::Arr(exchange.sort(Value::Array(original.clone()), &[]));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("sort".into()), Value::Array(original.clone()), Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())])]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(Vec::<Value>::new()), &[])), Value::Array(Vec::<Value>::new())]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into())]), &[])), Value::Array(vec![Value::Str("a".into())])]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())])]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("b".into()), Value::Str("c".into())])]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(exchange.sort(Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into()), Value::Str("d".into())]), &[])), Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("c".into()), Value::Str("d".into())])]);
+    let original = std::sync::Arc::new(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())]);
+    exchange.sort(Value::from(&original), &[]);
+    crate::tests_support::shared::assert_deep_equal(&*exchange, &[Value::Null, Value::Str("sort".into()), Value::Arr(original), Value::Array(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())])]);
 }

@@ -53,10 +53,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
         Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries")));
@@ -102,10 +102,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} an array of raw myriad market objects
      */
     public CompletableFuture<List<Object>> fetchRawMarketsBySearch(List<String> queries, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsBySearchCore(queries, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsBySearchCore(queries, parameters));
     }
 
-    private Object fetchRawMarketsBySearchCore(List<String> queries, Map<String, Object> parameters) {
+    private List<Object> fetchRawMarketsBySearchCore(List<String> queries, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "defaultFetchEventsLimit", 50L));
         String state = this.safeString(parameters, "state", this.safeString(this.options, "defaultMarketStatus", "open"));
@@ -145,10 +145,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} an array of raw myriad market objects
      */
     public CompletableFuture<List<Object>> fetchRawMarketsList(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsListCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsListCore(parameters));
     }
 
-    private Object fetchRawMarketsListCore(Map<String, Object> parameters) {
+    private List<Object> fetchRawMarketsListCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long limit = this.safeInteger(this.options, "defaultFetchMarketsLimit", 50L);
         // scope the listing: without a search query loadMarkets would otherwise page through
@@ -227,10 +227,10 @@ public class Myriad extends MyriadApi {
      * @returns {object} the raw myriad market object
      */
     public CompletableFuture<Map<String, Object>> fetchRawMarketById(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawMarketByIdCore(id, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketByIdCore(id, parameters));
     }
 
-    private Object fetchRawMarketByIdCore(String id, Map<String, Object> parameters) {
+    private Map<String, Object> fetchRawMarketByIdCore(String id, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // the unified event id is a composite networkId:marketId
         List<String> parts = new ArrayList<String>(Arrays.asList((id).split(java.util.regex.Pattern.quote(":"), -1)));
@@ -255,10 +255,10 @@ public class Myriad extends MyriadApi {
      * @returns {object} the raw question object
      */
     public CompletableFuture<Map<String, Object>> fetchRawQuestionById(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionByIdCore(id, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionByIdCore(id, parameters));
     }
 
-    private Object fetchRawQuestionByIdCore(String id, Map<String, Object> parameters) {
+    private Map<String, Object> fetchRawQuestionByIdCore(String id, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
@@ -300,10 +300,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} an array of raw myriad question objects
      */
     public CompletableFuture<List<Object>> fetchRawQuestionsBySearch(List<String> queries, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionsBySearchCore(queries, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionsBySearchCore(queries, parameters));
     }
 
-    private Object fetchRawQuestionsBySearchCore(List<String> queries, Map<String, Object> parameters) {
+    private List<Object> fetchRawQuestionsBySearchCore(List<String> queries, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "defaultFetchEventsLimit", 50L));
         Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("limit")));
@@ -338,10 +338,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} an array of raw myriad question objects
      */
     public CompletableFuture<List<Object>> fetchRawQuestionsList(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionsListCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionsListCore(parameters));
     }
 
-    private Object fetchRawQuestionsListCore(Map<String, Object> parameters) {
+    private List<Object> fetchRawQuestionsListCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Long limit = this.safeInteger(this.options, "defaultFetchEventsLimit", 50L);
         Long maxQuestions = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchEventsLimit", 1000L));
@@ -397,7 +397,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
@@ -521,10 +521,10 @@ public class Myriad extends MyriadApi {
      * @returns {object} a quote object with price, shares, fees and the on-chain calldata
      */
     public CompletableFuture<Map<String, Object>> fetchTradeQuote(String outcome, String side, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradeQuoteCore(outcome, side, amount, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchTradeQuoteCore(outcome, side, amount, parameters));
     }
 
-    private Object fetchTradeQuoteCore(String outcome, String side, Double amount, Map<String, Object> parameters) {
+    private Map<String, Object> fetchTradeQuoteCore(String outcome, String side, Double amount, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         (this.loadOutcome(outcome, false)).join();
         Map<String, Object> outcomeObj = this.outcome(outcome);
@@ -741,8 +741,8 @@ public class Myriad extends MyriadApi {
      * @description signs an EIP-712 order and posts it to the gasless order book; the operator settles the match on-chain
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<Map<String, Object>> createOrderbookOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderbookOrderCore(outcome, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<PredictionOrder> createOrderbookOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.createOrderbookOrderCore(outcome, type, side, amount, price, parameters)).thenApply(PredictionOrder::new);
     }
 
     private Object createOrderbookOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
@@ -884,7 +884,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -959,8 +959,8 @@ public class Myriad extends MyriadApi {
      * @param {boolean} [params.skipWaitForReceipt] optional override to skip the post-send receipt wait; implied true when params.transactionHash is provided
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<Map<String, Object>> createAmmOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createAmmOrderCore(outcome, type, side, amount, price, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<PredictionOrder> createAmmOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.createAmmOrderCore(outcome, type, side, amount, price, parameters)).thenApply(PredictionOrder::new);
     }
 
     private Object createAmmOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
@@ -1405,8 +1405,8 @@ public class Myriad extends MyriadApi {
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of closed [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<Object>> fetchAmmOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAmmOrdersCore(outcome, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<PredictionOrder>> fetchAmmOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.fetchAmmOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchAmmOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1574,7 +1574,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list with one [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure) whose `info` carries the cancelled count
      */
     public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String outcome, Map<String, Object> parameters) {
@@ -1632,7 +1632,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters) {
@@ -1765,7 +1765,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -1849,10 +1849,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "open");
@@ -1871,10 +1871,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "filled");
@@ -1893,10 +1893,10 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> fetchCanceledOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(outcome, since, limit, parameters));
     }
 
-    private Object fetchCanceledOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
+    private List<PredictionOrder> fetchCanceledOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "cancelled");
@@ -1917,7 +1917,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -2776,7 +2776,7 @@ public class Myriad extends MyriadApi {
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -2952,7 +2952,7 @@ public class Myriad extends MyriadApi {
             ((List<Object>) (grouped)).add(outcomeObj);
             (outcomesByMarket).put(key, grouped);
         }
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i2 = 0; i2 < (int) ((long) (marketKeys).size()); i2++) {
             String key2 = ((marketKeys) == null || (i2) < 0 || (i2) >= (marketKeys).size() ? null : (marketKeys).get(i2));
             List<Object> grouped2 = (List<Object>) (((outcomesByMarket) == null ? null : (outcomesByMarket).get(key2)));
@@ -2963,8 +2963,7 @@ public class Myriad extends MyriadApi {
             _m0.put("network_id", this.safeString(info2, "networkId"));
             (promises).add(this.myriadPublicGetMarketsId(this.extend(_m0, parameters)));
         }
-        List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i3 = 0; i3 < (int) ((long) (marketKeys).size()); i3++) {
             String key3 = ((marketKeys) == null || (i3) < 0 || (i3) >= (marketKeys).size() ? null : (marketKeys).get(i3));
             Map<String, Object> response = this.safeDict(responses, i3, new HashMap<String, Object>());
@@ -2993,7 +2992,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -3101,7 +3100,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} an array of event structures
      */
     public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchEventsCore(Map<String, Object> parameters) {
@@ -3305,10 +3304,10 @@ public class Myriad extends MyriadApi {
     }
 
     public CompletableFuture<Boolean> connectCentrifugo(String url) {
-        return BaseExchange.supplyAsync(() -> this.connectCentrifugoCore(url)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.connectCentrifugoCore(url));
     }
 
-    private Object connectCentrifugoCore(String url) {
+    private Boolean connectCentrifugoCore(String url) {
         // Centrifugo requires an anonymous connect command before any subscribe. This sends it once per
         // connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
@@ -3331,7 +3330,7 @@ public class Myriad extends MyriadApi {
             return null;
         }
         // connect is in flight (sent by a concurrent subscribe) — wait on the shared reply future
-        return ((client).future("centrifugoConnected")).getFuture().join();
+        return (Boolean) (((client).future("centrifugoConnected")).getFuture().join());
     }
 
     public CompletableFuture<Object> pong(Client client, Map<String, Object> message) {
@@ -3478,7 +3477,7 @@ public class Myriad extends MyriadApi {
 
     private Object seedOrderBookCore(String outcome, String sym, Long limit) {
         // the order book channel streams deltas only, so seed the live book from the REST snapshot
-        Map<String, Object> snapshot = (Map<String, Object>) (Object) ((this.fetchOrderBook(outcome, limit, new HashMap<String, Object>())).join());
+        Map<String, Object> snapshot = (this.fetchOrderBook(outcome, limit, new HashMap<String, Object>())).join();
         io.github.ccxt.ws.WsOrderBook orderbook = this.orderBook(new HashMap<String, Object>());
         (orderbook).reset(snapshot);
         (this.orderbooks).put(sym, orderbook);
@@ -3532,7 +3531,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -3562,7 +3561,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -3782,7 +3781,7 @@ public class Myriad extends MyriadApi {
      * @returns {int[][]} a list of [timestamp, open, high, low, close, volume] candles
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -3861,7 +3860,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
@@ -3942,7 +3941,7 @@ public class Myriad extends MyriadApi {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public CompletableFuture<List<PredictionPosition>> watchPositions(List<String> outcomes, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(outcomes, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(outcomes, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> outcomes, Long since, Long limit, Map<String, Object> parameters) {

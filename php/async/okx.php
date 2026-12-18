@@ -2771,7 +2771,7 @@ class okx extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "alias": "", // this_week, next_week, quarter, next_quarter

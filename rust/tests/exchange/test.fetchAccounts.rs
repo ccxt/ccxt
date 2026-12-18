@@ -8,12 +8,13 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchAccounts(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method = Value::Str("fetchAccounts".into());
-    let mut accounts = crate::live_dispatch::dispatch(&mut exchange, "fetch_accounts", vec![]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), accounts.clone()]);
+pub async fn testFetchAccounts(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let method = "fetchAccounts";
+    let accounts = crate::live_dispatch::dispatch(&mut exchange, "fetch_accounts", vec![]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), accounts.clone()]);
     for i in 0i64..(accounts.len() as i64) {
-        testAccount(exchange.clone(), skippedProperties.clone(), method.clone(), accounts.read(&Value::Int(i)));
+        { let __v0 = accounts.read(&Value::Int(i)); testAccount(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }) };
     }
     return Value::Bool(true);
 }

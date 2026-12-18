@@ -410,7 +410,7 @@ public partial class pacifica : Exchange
 
     public virtual Dictionary<string, object> parseAccountSettings(IList<object> settings)
     {
-        Int64 settingsLen = (settings).Count;
+        Int64 settingsLen = ((settings)?.Count ?? 0);
         if ((settingsLen == 0L))
         {
             return new Dictionary<string, object>() {};
@@ -1154,7 +1154,7 @@ public partial class pacifica : Exchange
         //  Create (Only Limit or Market, never stop order or tpsl order)
         //  Cancel (Only common (limit) orders)
         //
-        Int64 lenActions = (actions).Count;
+        Int64 lenActions = ((actions)?.Count ?? 0);
         Int64? maxLenOption = this.handleOptionInteger("batchOrdersRequest", "batchOrdersMax");
         if ((maxLenOption != null))
         {
@@ -1172,7 +1172,7 @@ public partial class pacifica : Exchange
         parameters ??= new Dictionary<string, object>();
         List<object> actions = new List<object>();
         Int64 timestamp = this.milliseconds();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string symbol = this.safeString(order, "symbol");
@@ -1326,7 +1326,7 @@ public partial class pacifica : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> actions = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             string id = this.safeString(ids, i);
             Dictionary<string, object> request = this.cancelOrderRequest(id, symbol, parameters);
@@ -1608,7 +1608,7 @@ public partial class pacifica : Exchange
         //
         List<object> data = this.addPaginationCursorToResult(response);
         List<ccxt.FundingRateHistory> result = new List<ccxt.FundingRateHistory>();
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
             Int64? timestamp = this.safeInteger(entry, "created_at");
@@ -1989,7 +1989,7 @@ public partial class pacifica : Exchange
         List<object> data = this.safeList(response, "data", new List<object>() {});
         // return last state, history_id is the per-event sequence, created_at can tie within a millisecond
         List<object> sorted = this.sortBy(data, "history_id", true);
-        Int64 lastIdx = (sorted).Count;
+        Int64 lastIdx = ((sorted)?.Count ?? 0);
         if ((lastIdx > 0L))
         {
             return this.parseOrder(this.safeDict(sorted, 0, new Dictionary<string, object>() {}), market);
@@ -2410,7 +2410,7 @@ public partial class pacifica : Exchange
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = this.parseTradingFee(data, this.market(symbol));
@@ -3166,7 +3166,7 @@ public partial class pacifica : Exchange
             Dictionary<string, object> valueCopy = this.extend(new Dictionary<string, object>() {}, value);
             List<object> keys = new List<object>(valueCopy.Keys);
             List<string> sortedKeys = this.sort(keys);
-            for (int i = 0; i < (sortedKeys).Count; i++)
+            for (int i = 0; i < ((sortedKeys)?.Count ?? 0); i++)
             {
                 string key = this.safeString(sortedKeys, i, "");
                 result[key] = this.sortJsonKeys((valueCopy != null && key != null && valueCopy.ContainsKey(key) ? valueCopy[key] : null));
@@ -3177,7 +3177,7 @@ public partial class pacifica : Exchange
         {
             IList<object> items = ((IList<object>)value);
             List<object> sortedList = new List<object>();
-            for (int i = 0; i < (items).Count; i++)
+            for (int i = 0; i < ((items)?.Count ?? 0); i++)
             {
                 sortedList.Add(this.sortJsonKeys(items[i]));
             }

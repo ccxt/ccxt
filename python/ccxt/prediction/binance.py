@@ -6,6 +6,7 @@
 from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.binance import ImplicitAPI
 import hashlib
+from typing import Optional
 from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InvalidNonce
@@ -1517,7 +1518,7 @@ class binance(PredictionExchange, ImplicitAPI):
             'fee': fee,
         }, outcomeObjResolved)
 
-    async def fetch_wallet(self, methodName: str, params: dict = {}) -> dict:
+    async def fetch_wallet(self, methodName: str, params: dict = {}) -> Optional[dict]:
         """
         fetch wallet for user and save the one match the walletAddress user provided
 

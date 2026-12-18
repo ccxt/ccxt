@@ -34,7 +34,7 @@ public partial class upbit : ccxt.upbit
         }
         IDictionary<string, object> subscriptions = this.safeDict(client.subscriptions, subscriptionsKey, new Dictionary<string, object>() {});
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(marketIds, i, "");
             string symbol = this.safeString(symbolsNormalized, i, "");

@@ -52,6 +52,7 @@ import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
 import { totp } from './functions/totp.js';
 import { decryptPrivateKey } from './functions/crypto-decrypt.js';
 import { abiEncode, TypedDataEncoder } from './functions/ethabi.js';
+import { dynamicImport } from './functions/dynamicImport.js';
 import init, * as zklink from '../static_dependencies/zklink/zklink-sdk-web.js';
 import * as Starknet from './functions/starknet.js';
 import { Long } from '../static_dependencies/dydx-v4-client/helpers.js';
@@ -169,10 +170,6 @@ const {
 export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, Bool, OrderType, OrderSide, Position, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, CrossBorrowRate, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, Conversion, DepositAddress, LongShortRatio, ADL } from './types.js';
 // ----------------------------------------------------------------------------
 //
-const dynamicImport = async (moduleName: string) => await import (/* webpackIgnore: true */ /* @vite-ignore */ moduleName); // both bundler hints needed so optional proxy-agent modules are not statically resolved, see https://github.com/ccxt/ccxt/issues/21555
-//
-// ----------------------------------------------------------------------------
-//
 type ProxyCallback = (url: Str, method: Str, headers: NullableDict, body: unknown) => Str;
 type LegacyAgent = { options?: { rejectUnauthorized?: boolean }, proxy?: string | URL };
 type ProxyAgentConstructor = new (url: string) => LegacyAgent;
@@ -242,7 +239,7 @@ export class BaseExchange {
     [key: string]: any;
 
     // this is updated by vss.js when building
-    static ccxtVersion = '4.5.97';
+    static ccxtVersion = '4.5.98';
 
     options: Dict;
 
@@ -840,7 +837,7 @@ export class BaseExchange {
     async loadHttpProxyAgent (): Promise<import('node:http').Agent> {
         // for `http://` protocol proxy-urls, we need to load `http` module only on first call
         if (this.httpAgent === undefined) {
-            const httpModule = await import (/* webpackIgnore: true */'node:http');
+            const httpModule: typeof import('node:http') = await dynamicImport ('node:http');
             this.httpAgent = new httpModule.Agent ();
         }
         return this.httpAgent;
@@ -967,7 +964,7 @@ export class BaseExchange {
                     // keep undici >= 7.29.1: 7.28.0-7.29.0 deferred every write on an idle kept-alive socket
                     // behind setTimeout(0) (~1.3ms/request, p50 1.74ms vs 0.43ms), fixed upstream in
                     // https://github.com/nodejs/undici/issues/5493 (PRs 5499 and 5707)
-                    const undiciModule = await import (/* webpackIgnore: true */ 'undici');
+                    const undiciModule = await dynamicImport ('undici');
                     this.undiciModule = undiciModule;
                     this.fetchImplementation = undiciModule.fetch;
                     // redirects are never followed - exchange rest apis do not redirect legitimately,
@@ -976,8 +973,8 @@ export class BaseExchange {
                     this.fetchDispatcher = new undiciModule.Agent (this.getDispatcherOptions (true));
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
-                    this.zlibModule = await import (/* webpackIgnore: true */ 'node:zlib');
-                    const httpModule = await import (/* webpackIgnore: true */ 'node:http');
+                    this.zlibModule = await dynamicImport ('node:zlib');
+                    const httpModule = await dynamicImport ('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
                     return;
@@ -2629,7 +2626,7 @@ export class BaseExchange {
         if (wasmExecPath === undefined || wasmExecPath === '') {
             throw new Error ('loadLighterLibrary() requires "wasmExecPath" that should point to `wasm_exec.js`. You can check the location of the file locally if you have GO installed or download it here https://github.com/ccxt/lighter-wasm.\nExample: exchanges.options["wasmExecPath"] = "/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js"');
         }
-        await import (filePathToFileUrlForWindows (wasmExecPath));
+        await dynamicImport (filePathToFileUrlForWindows (wasmExecPath));
         const go = new globalThis.Go ();
         // read wasm from disks
         const bytes = new Uint8Array (readFile (libraryPath, null) as Buffer); // it should point to lighter.wasm
@@ -4761,10 +4758,11 @@ export class BaseExchange {
 
     safeCurrencyStructure (currency: Dict): CurrencyInterface {
         // derive data from networks: deposit, withdraw, active, fee, limits, precision
-        const networks = this.safeDict (currency, 'networks', {});
-        const keys = Object.keys (networks);
-        const length = keys.length;
-        if (length !== 0) {
+        // Skip dictionary checks and key enumeration when no networks were supplied.
+        if ('networks' in currency) {
+            const networks = this.safeDict (currency, 'networks', {});
+            const keys = Object.keys (networks);
+            const length = keys.length;
             for (let i = 0; i < length; i++) {
                 const key = keys[i];
                 const network = this.safeDict (networks, key, {});
@@ -4831,6 +4829,20 @@ export class BaseExchange {
                 });
             }
         }
+        // Avoid building nested limits when the exchange already supplied them.
+        let defaultLimits: NullableDict = undefined;
+        if (!('limits' in currency)) {
+            defaultLimits = {
+                'deposit': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'withdraw': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+            };
+        }
         return this.extend ({
             'info': undefined,
             'id': undefined,
@@ -4845,16 +4857,7 @@ export class BaseExchange {
             'fee': undefined,
             'fees': {},
             'networks': {},
-            'limits': {
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
+            'limits': defaultLimits,
         }, currency);
     }
 
@@ -5175,21 +5178,17 @@ export class BaseExchange {
         const shouldParseFees = parseFee || parseFees;
         const tradeFeeCopies: List = [];
         let trades: Dict[] = [];
-        const isTriggerOrSLTpOrder = ((this.safeString (orderDict, 'triggerPrice') !== undefined || (this.safeString (orderDict, 'stopLossPrice') !== undefined)) || (this.safeString (orderDict, 'takeProfitPrice') !== undefined));
         if (parseFilled || parseCost || shouldParseFees) {
-            // const oldNumber = this.number;
-            // we parse trades as strings here!
-            // i don't think this is needed anymore
-            // (this as any).number = String;
-            const firstTrade = this.safeDict (this.safeList (orderDict, 'trades'), 0);
-            // parse trades if they haven't already been parsed
-            const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
-            if (!tradesAreParsed) {
-                trades = this.parseTrades (this.safeList (orderDict, 'trades', []), market);
-            } else {
-                trades = this.safeList (orderDict, 'trades', []);
+            trades = this.safeList (orderDict, 'trades', []);
+            // Skip trade parsing for orders with no fills.
+            const rawTradesLength = trades.length;
+            if (rawTradesLength > 0) {
+                const firstTrade = this.safeDict (trades, 0);
+                const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
+                if (!tradesAreParsed) {
+                    trades = this.parseTrades (trades, market);
+                }
             }
-            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             const tradesLength = trades.length;
             if (tradesLength > 0) {
                 if (parseFilled) {
@@ -5252,7 +5251,11 @@ export class BaseExchange {
                 }
             }
         }
-        if (shouldParseFees) {
+        // Skip fee aggregation when neither the order nor its trades report fees.
+        const tradeFeeCount = tradeFeeCopies.length;
+        if (parseFee && parseFees && (tradeFeeCount === 0)) {
+            orderDict['fees'] = [];
+        } else if (shouldParseFees) {
             const fees: Dict[] = this.arrayConcat (this.safeList (orderDict, 'fees', []), tradeFeeCopies);
             let reducedFees: Dict[] = fees;
             if (this.reduceFees) {
@@ -5295,50 +5298,24 @@ export class BaseExchange {
                 remaining = '0';
             }
         }
-        // ensure that the average field is calculated correctly
-        const inverse = this.safeBool (market, 'inverse', false);
-        const contractSize = this.numberToString (this.safeValue (market, 'contractSize', 1));
-        // inverse
-        // price = filled * contract size / cost
-        //
-        // linear
-        // price = cost / (filled * contract size)
-        if (average === undefined) {
-            if ((filled !== undefined) && (cost !== undefined) && Precise.stringGt (filled, '0')) {
-                const filledTimesContractSize = Precise.stringMul (filled, contractSize);
-                if (inverse) {
-                    average = Precise.stringDiv (filledTimesContractSize, cost);
-                } else {
-                    average = Precise.stringDiv (cost, filledTimesContractSize);
-                }
-            }
-        }
-        // similarly
-        // inverse
-        // cost = filled * contract size / price
-        //
-        // linear
-        // cost = filled * contract size * price
-        const costPriceExists = (average !== undefined) || (price !== undefined);
-        if (parseCost && (filled !== undefined) && costPriceExists) {
-            let multiplyPrice: Str = undefined;
-            if (average === undefined) {
-                multiplyPrice = price;
-            } else {
-                multiplyPrice = average;
-            }
-            // contract trading
+        // Defer market lookups and decimal math until we need to derive average or cost.
+        const calculateAverage = (average === undefined) && (filled !== undefined) && (cost !== undefined) && Precise.stringGt (filled, '0');
+        const calculateCost = parseCost && (filled !== undefined) && ((average !== undefined) || (price !== undefined) || calculateAverage);
+        if (calculateAverage || calculateCost) {
+            const inverse = this.safeBool (market, 'inverse', false);
+            const contractSize = this.numberToString (this.safeValue (market, 'contractSize', 1));
             const filledTimesContractSize = Precise.stringMul (filled, contractSize);
-            if (inverse) {
-                cost = Precise.stringDiv (filledTimesContractSize, multiplyPrice);
-            } else {
-                cost = Precise.stringMul (filledTimesContractSize, multiplyPrice);
+            if (calculateAverage) {
+                average = (inverse) ? Precise.stringDiv (filledTimesContractSize, cost) : Precise.stringDiv (cost, filledTimesContractSize);
+            }
+            if (parseCost && ((average !== undefined) || (price !== undefined))) {
+                const multiplyPrice = (average === undefined) ? price : average;
+                cost = (inverse) ? Precise.stringDiv (filledTimesContractSize, multiplyPrice) : Precise.stringMul (filledTimesContractSize, multiplyPrice);
             }
         }
         // support for market orders
         const orderType = this.safeString (orderDict, 'type');
-        const emptyPrice = (price === undefined) || Precise.stringEquals (price, '0');
-        if (emptyPrice && (orderType === 'market')) {
+        if ((orderType === 'market') && ((price === undefined) || Precise.stringEquals (price, '0'))) {
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
@@ -5370,9 +5347,9 @@ export class BaseExchange {
         let timeInForce = this.safeString (orderDict, 'timeInForce');
         const requestedPostOnly = this.safeBool (orderDict, 'postOnly');
         let postOnly = requestedPostOnly;
-        // timeInForceHandling
+        // Only look up trigger prices for market orders missing timeInForce.
         if (timeInForce === undefined) {
-            if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
+            if ((orderType === 'market') && (this.safeString (orderDict, 'triggerPrice') === undefined) && (this.safeString (orderDict, 'stopLossPrice') === undefined) && (this.safeString (orderDict, 'takeProfitPrice') === undefined)) {
                 timeInForce = 'IOC';
             }
             // allow postOnly override
@@ -5397,7 +5374,7 @@ export class BaseExchange {
             'timestamp': timestamp,
             'datetime': datetime,
             'symbol': symbol,
-            'type': this.safeString (orderDict, 'type'),
+            'type': orderType,
             'side': side,
             'lastTradeTimestamp': lastTradeTimeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -5547,22 +5524,30 @@ export class BaseExchange {
         const amount = this.safeString (trade, 'amount');
         const price = this.safeString (trade, 'price');
         let cost = this.safeString (trade, 'cost');
-        if (cost === undefined) {
-            // contract trading
+        // Avoid contract lookups and decimal math unless we can derive cost.
+        if ((cost === undefined) && (price !== undefined) && (amount !== undefined)) {
             const contractSize = this.safeString (market, 'contractSize');
-            let multiplyPrice = price;
-            if (contractSize !== undefined) {
+            if (contractSize === undefined) {
+                cost = Precise.stringMul (price, amount);
+            } else {
                 const inverse = this.safeBool (market, 'inverse', false);
-                if (inverse) {
-                    multiplyPrice = Precise.stringDiv ('1', price);
-                }
-                multiplyPrice = Precise.stringMul (multiplyPrice, contractSize);
+                const multiplyPrice = (inverse) ? Precise.stringDiv ('1', price) : price;
+                cost = Precise.stringMul (Precise.stringMul (multiplyPrice, contractSize), amount);
             }
-            cost = Precise.stringMul (multiplyPrice, amount);
         }
-        const [ resultFee, resultFees ] = this.parsedFeeAndFees (trade);
-        trade['fee'] = resultFee;
-        trade['fees'] = resultFees;
+        // Bypass fee parsing for public trades without fee data.
+        if ((this.safeDict (trade, 'fee') === undefined) && (this.safeList (trade, 'fees') === undefined)) {
+            const emptyFee: Dict = {
+                'cost': undefined,
+                'currency': undefined,
+            };
+            trade['fee'] = emptyFee;
+            trade['fees'] = [];
+        } else {
+            const [ resultFee, resultFees ] = this.parsedFeeAndFees (trade);
+            trade['fee'] = resultFee;
+            trade['fees'] = resultFees;
+        }
         trade['amount'] = this.parseNumber (amount);
         trade['price'] = this.parseNumber (price);
         trade['cost'] = this.parseNumber (cost);
@@ -5795,7 +5780,8 @@ export class BaseExchange {
         let vwap = this.safeString (ticker, 'vwap');
         const baseVolume = this.safeString (ticker, 'baseVolume');
         const quoteVolume = this.safeString (ticker, 'quoteVolume');
-        if (vwap === undefined) {
+        // Skip decimal division when either volume is missing.
+        if ((vwap === undefined) && (baseVolume !== undefined) && (quoteVolume !== undefined)) {
             vwap = Precise.stringDiv (this.omitZero (quoteVolume), baseVolume);
         }
         // calculate open
@@ -7070,10 +7056,36 @@ export class BaseExchange {
                 return objectsValue;
             }
         }
+        // Index large string filters once instead of scanning the values for every row.
+        const rowsLength = objectsValue.length;
+        let useLookup = false;
+        const lookup: Dict = {};
+        if ((rowsLength >= 64) && Array.isArray (values)) {
+            const valuesLength = values.length;
+            if (valuesLength >= 16) {
+                useLookup = true;
+                const filters = this.toArray (values);
+                for (let j = 0; j < filters.length; j++) {
+                    const candidate = filters[j];
+                    if (typeof candidate !== 'string') {
+                        useLookup = false;
+                        break;
+                    }
+                    // Prefix keys to avoid special object properties and numeric key coercion.
+                    lookup[':' + candidate] = true;
+                }
+            }
+        }
         const results: Dict[] = [];
         for (let i = 0; i < objectsValue.length; i++) {
             const item: Dict = objectsValue[i];
-            if (this.inArray (item[key], values)) {
+            const fieldValue = item[key];
+            if (useLookup && (typeof fieldValue === 'string')) {
+                const lookupKey = ':' + fieldValue;
+                if (lookupKey in lookup) {
+                    results.push (item);
+                }
+            } else if (this.inArray (fieldValue, values)) {
                 results.push (item);
             }
         }
@@ -7256,7 +7268,7 @@ export class BaseExchange {
                 prevCandle[i_high] = high;
                 prevCandle[i_low] = low;
                 prevCandle[i_close] = price;
-                prevCandle[i_volume] = this.sum (this.safeFloat (prevCandle, i_volume), trade['amount']);
+                prevCandle[i_volume] = this.sum (prevCandle[5], trade['amount']);
                 prevCandle[i_count] = this.sum (this.safeInteger (prevCandle, i_count), 1);
                 ohlcvs[candle] = prevCandle as OHLCVC;
             }
@@ -7307,9 +7319,11 @@ export class BaseExchange {
         if ((currencyId === undefined) && (currency !== undefined)) {
             return currency;
         }
-        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id)) {
-            if (this.currencies_by_id[currencyId] !== undefined) {
-                return this.currencies_by_id[currencyId];
+        // Read a cached currency once instead of checking membership and indexing twice.
+        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined)) {
+            const cached = this.safeDict (this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return cached as CurrencyInterface;
             }
         }
         let code = currencyId;
@@ -8320,8 +8334,18 @@ export class BaseExchange {
     }
 
     safeCurrencyCode (currencyId: Str, currency: Currency = undefined): Str {
-        const currencyResolved: Currency = this.safeCurrency (currencyId, currency);
-        return this.safeString (currencyResolved, 'code');
+        // Code-only lookups do not need a full currency structure on a cache miss.
+        if (currencyId === undefined) {
+            return this.safeString (currency, 'code');
+        }
+        if (this.currencies_by_id !== undefined) {
+            const cached = this.safeDict (this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return this.safeString (cached, 'code');
+            }
+        }
+        const code = this.commonCurrencyCode (currencyId.toUpperCase ());
+        return (code === '') ? undefined : code;
     }
 
     filterBySymbolSinceLimit (array: object[] | undefined, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, tail: boolean = false): List {
@@ -9957,8 +9981,8 @@ export class BaseExchange {
                     }
                 }
             } else if (topic === 'bidsasks' && (this.bidsasks !== undefined)) {
-                const bidsasksSnapshot: Dict = this.extend ({}, this.bidsasks);
-                const bidsaskSymbols = Object.keys (bidsasksSnapshot);
+                const bidsasks: Dict = this.bidsasks;
+                const bidsaskSymbols = Object.keys (bidsasks);
                 for (let i = 0; i < bidsaskSymbols.length; i++) {
                     const bidsaskSymbol = bidsaskSymbols[i];
                     if (bidsaskSymbol in this.bidsasks) {

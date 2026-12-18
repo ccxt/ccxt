@@ -48,10 +48,10 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
      * @returns {object} response from exchange
      */
     public CompletableFuture<Boolean> authenticate() {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore()).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore());
     }
 
-    private Object authenticateCore() {
+    private Boolean authenticateCore() {
         this.checkRequiredCredentials(true);
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         String messageHash = "authenticated";
@@ -76,7 +76,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
             request.put("params", _m2);
             this.<Object>watch(url, messageHash, request, messageHash, null);
         }
-        return (future).getFuture().join();
+        return (Boolean) ((future).getFuture().join());
     }
 
     /**
@@ -373,7 +373,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("callerMethodName", "watchTicker");
-        Map<String, Object> ticker = (Map<String, Object>) (Object) ((this.watchTickers(new ArrayList<String>(Arrays.asList(symbol)), this.extend(parameters, _m0))).join());
+        Map<String, Object> ticker = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbol)), this.extend(parameters, _m0))).join();
         return this.safeDict(ticker, symbol, (Map<String, Object>) null);
     }
 
@@ -668,7 +668,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -831,7 +831,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -940,7 +940,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
             // parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
             List<Object> rawOhlcvs = (List<Object>) (Object) (this.safeList(data, marketId, new ArrayList<Object>()));
             for (int j = 0; j < (int) ((long) (rawOhlcvs).size()); j++) {
-                List<Object> parsed = this.parseWsOHLCV((Map<String, Object>) (((rawOhlcvs) == null || (j) < 0 || (j) >= (rawOhlcvs).size() ? null : (rawOhlcvs).get(j))), market);
+                List<Object> parsed = this.parseWsOHLCV(((rawOhlcvs) == null || (j) < 0 || (j) >= (rawOhlcvs).size() ? null : (rawOhlcvs).get(j)), market);
                 (stored).append(parsed);
             }
             String messageHash = ((channel + "::") + symbol);
@@ -949,7 +949,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
         return message;
     }
 
-    public List<Object> parseWsOHLCV(Map<String, Object> ohlcv, Map<String, Object> market) {
+    public List<Object> parseWsOHLCV(Object ohlcv, Map<String, Object> market) {
         //
         //    {
         //        "t": 1626860340000,             // Message timestamp
@@ -978,7 +978,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1296,9 +1296,9 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
         Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("createOrder", paramsMarketType, null);
         String marginMode = _arr1.first();
         Map<String, Object> paramsMarginMode = _arr1.second();
-        List<Object> _arr2 = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
-        Map<String, Object> orderRequest = (Map<String, Object>) (Object) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
+        Map<String, Object> orderRequest = _arr2.first();
+        Map<String, Object> paramsValue = _arr2.second();
         Map<String, Object> request = this.extend(orderRequest, paramsValue);
         if (java.util.Objects.equals(marketType, "swap")) {
             return (Map<String, Object>) (Object) ((this.tradeRequest("futures_new_order", request)).join());
@@ -1367,7 +1367,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
@@ -1410,7 +1410,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrdersWs(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersWsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersWsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {

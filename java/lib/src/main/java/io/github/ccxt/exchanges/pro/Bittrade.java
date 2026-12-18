@@ -122,7 +122,7 @@ public class Bittrade extends io.github.ccxt.exchanges.Bittrade {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -213,7 +213,7 @@ public class Bittrade extends io.github.ccxt.exchanges.Bittrade {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -391,10 +391,10 @@ public class Bittrade extends io.github.ccxt.exchanges.Bittrade {
     }
 
     public CompletableFuture<Map<String, Object>> watchOrderBookSnapshot(Client client, Map<String, Object> message, Map<String, Object> subscription) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookSnapshotCore(client, message, subscription)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookSnapshotCore(client, message, subscription));
     }
 
-    private Object watchOrderBookSnapshotCore(Client client, Map<String, Object> message, Map<String, Object> subscription) {
+    private Map<String, Object> watchOrderBookSnapshotCore(Client client, Map<String, Object> message, Map<String, Object> subscription) {
         String messageHash = this.safeString(subscription, "messageHash");
         try {
             String symbol = this.safeString(subscription, "symbol");
@@ -425,7 +425,7 @@ public class Bittrade extends io.github.ccxt.exchanges.Bittrade {
             (client.subscriptions).remove((messageHash));
             (client).reject(e, messageHash);
         }
-        return null;
+        return (Map<String, Object>) null;
     }
 
     public void handleDelta(io.github.ccxt.ws.OrderBookSide bookside, Object delta) {

@@ -373,7 +373,7 @@ public partial class toobit : Exchange
         List<object> contracts = this.safeList(response, "contracts", new List<object>() {});
         List<object> all = this.arrayConcat(symbols, contracts);
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (all).Count; i++)
+        for (int i = 0; i < ((all)?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parseMarket(this.safeDict(all, i, new Dictionary<string, object>() {}));
             if ((parsed != null))
@@ -785,7 +785,7 @@ public partial class toobit : Exchange
             {
                 market = this.market(symbol);
             }
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((((length == 1L)) && ((market != null))))
             {
                 request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
@@ -813,7 +813,7 @@ public partial class toobit : Exchange
         //        ...
         //
         List<object> rows = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ticker = ((IDictionary<string, object>)response[i]);
             string marketId = this.safeString(ticker, "s");
@@ -862,7 +862,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -909,7 +909,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -934,7 +934,7 @@ public partial class toobit : Exchange
     public virtual IDictionary<string, object> parseBidsAsksCustom(IList<object> tickers, IList<object> symbols, IDictionary<string, object> parameters)
     {
         List<object> results = new List<object>();
-        for (int i = 0; i < (tickers).Count; i++)
+        for (int i = 0; i < ((tickers)?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsedTicker = this.parseBidAskCustom(((IDictionary<string, object>)tickers[i]));
             Dictionary<string, object> ticker = this.extend(parsedTicker, parameters);
@@ -974,7 +974,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -1119,7 +1119,7 @@ public partial class toobit : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response }, { "timestamp", null }, { "datetime", null } };
         IList<object> balances = ((((response) is IList<object>)) ? ((IList<object>)response) : this.safeList(response, "balances", new List<object>() {}));
-        for (int i = 0; i < (balances).Count; i++)
+        for (int i = 0; i < ((balances)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(balances, i);
             string code = this.safeCurrencyCode(this.safeString(balance, "asset"));
@@ -1872,7 +1872,7 @@ public partial class toobit : Exchange
         if (((response) is IList<object>))
         {
             IList<object> responseList = ((IList<object>)response);
-            for (int i = 0; i < (responseList).Count; i++)
+            for (int i = 0; i < ((responseList)?.Count ?? 0); i++)
             {
                 ordersList.Add(new Dictionary<string, object>() { { "result", responseList[i] } });
             }
@@ -2234,7 +2234,7 @@ public partial class toobit : Exchange
         List<object> response = await this.fetchTransactionOrders(type, requestUntil, paramsUntil);
         string transactType = ((((type == "deposits"))) ? "deposit" : "withdrawal");
         List<object> results = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             results.Add(this.extend(this.parseTransactionWithType(this.safeDict(response, i, new Dictionary<string, object>() {}), currency, transactType), paramsUntil));
         }
@@ -2566,7 +2566,7 @@ public partial class toobit : Exchange
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
-            Int64 length = (symbols).Count;
+            Int64 length = ((symbols)?.Count ?? 0);
             if ((length > 1L))
             {
                 throw new BadRequest((this.id + " fetchPositions() only accepts an array with a single symbol or without symbols argument"));

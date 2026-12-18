@@ -476,7 +476,7 @@ public partial class poloniex : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
@@ -1134,7 +1134,7 @@ public partial class poloniex : Exchange
 
     public virtual List<ccxt.Order> parseOpenOrders(IList<object> orders, IDictionary<string, object> market, List<ccxt.Order> result)
     {
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> order = this.safeDict(orders, i, new Dictionary<string, object>() {});
             Dictionary<string, object> extended = this.extend(order, new Dictionary<string, object>() { { "status", "open" }, { "type", "limit" }, { "side", (order != null && order.ContainsKey("type") ? order["type"] : null) }, { "price", (order != null && order.ContainsKey("rate") ? order["rate"] : null) } });
@@ -1411,7 +1411,7 @@ public partial class poloniex : Exchange
         List<object> ordersMarkets = new List<object>();
         IDictionary<string, object> market = null;
         bool? isContract = false;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = ((IDictionary<string, object>)orders[i]);
             string symbol = this.safeString(rawOrder, "symbol", "");
@@ -1457,7 +1457,7 @@ public partial class poloniex : Exchange
         List<object> data = await this.submitBatchOrders(ordersRequests, (isContract == true));
         // the responses are positional, aligned with the submitted orders
         List<ccxt.Order> results = new List<ccxt.Order>();
-        Int64 dataLength = (data).Count;
+        Int64 dataLength = ((data)?.Count ?? 0);
         for (int i = 0; i < ((int)dataLength); i++)
         {
             IDictionary<string, object> entry = this.safeDict(data, i, new Dictionary<string, object>() {});
@@ -1763,7 +1763,7 @@ public partial class poloniex : Exchange
         List<object> clientOrderIds = this.safeList2(paramsMarketType, "clientOrderIds", "clOrdIds");
         Dictionary<string, object> query = this.omit(paramsMarketType, new List<object>() { "clientOrderIds", "clOrdIds" });
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        Int64 idsLength = (ids).Count;
+        Int64 idsLength = ((ids)?.Count ?? 0);
         if ((marketType != "spot"))
         {
             if ((market == null))
@@ -2001,7 +2001,7 @@ public partial class poloniex : Exchange
         // for spot
         if (((response) is IList<object>))
         {
-            for (int i = 0; i < (((IList<object>)response)).Count; i++)
+            for (int i = 0; i < ((((IList<object>)response))?.Count ?? 0); i++)
             {
                 IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
                 List<object> balances = this.safeList(account, "balances", new List<object>() {});
@@ -2145,7 +2145,7 @@ public partial class poloniex : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", this.safeNumber(response, "makerRate") }, { "taker", this.safeNumber(response, "takerRate") }, { "percentage", true }, { "tierBased", true } };
@@ -2834,7 +2834,7 @@ public partial class poloniex : Exchange
         {
             return this.parseDepositWithdrawFees(data, codes);
         }
-        for (int i = 0; i < (((IList<object>)response)).Count; i++)
+        for (int i = 0; i < ((((IList<object>)response))?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i, new Dictionary<string, object>() {});
             List<object> currencies = new List<object>(entry.Keys);

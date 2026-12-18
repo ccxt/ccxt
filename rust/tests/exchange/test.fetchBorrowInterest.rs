@@ -8,12 +8,15 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchBorrowInterest(mut exchange: Value, mut skippedProperties: Value, mut code: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchBorrowInterest".into());
-    let mut borrowInterest = crate::live_dispatch::dispatch(&mut exchange, "fetch_borrow_interest", vec![code.clone(), symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), borrowInterest.clone(), code.clone()]);
+pub async fn testFetchBorrowInterest(mut exchange: Value, skippedProperties: Value, code: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let symbol = symbol.as_str();
+    let method = "fetchBorrowInterest";
+    let borrowInterest = crate::live_dispatch::dispatch(&mut exchange, "fetch_borrow_interest", vec![Value::from(code), Value::from(symbol)]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), borrowInterest.clone(), Value::from(code)]);
     for i in 0i64..(borrowInterest.len() as i64) {
-        testBorrowInterest(exchange.clone(), skippedProperties.clone(), method.clone(), borrowInterest.read(&Value::Int(i)), code.clone(), symbol.clone());
+        { let __v0 = borrowInterest.read(&Value::Int(i)); testBorrowInterest(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, code, symbol) };
     }
     return Value::Bool(true);
 }

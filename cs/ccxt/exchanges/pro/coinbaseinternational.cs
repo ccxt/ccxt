@@ -90,7 +90,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "jsonrpc", "2.0" }, { "method", method }, { "params", new Dictionary<string, object>() { { "channels", channels } } }, { "id", this.requestId() } };
         Dictionary<string, object> extendedRequest = this.deepExtend(request, paramsResolved);
-        Int64 channelsLength = (channels).Count;
+        Int64 channelsLength = ((channels)?.Count ?? 0);
         if ((channelsLength == 1L))
         {
             return await this.watch<T>(url, this.safeString(messageHashes, 0, ""), extendedRequest, this.safeString(channels, 0, ""), extendedRequest);
@@ -125,7 +125,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.authenticate();
         }
         List<object> unWatchMessageHashes = new List<object>();
-        Int64 channelsLength = (channels).Count;
+        Int64 channelsLength = ((channels)?.Count ?? 0);
         for (int i = 0; i < ((int)channelsLength); i++)
         {
             unWatchMessageHashes.Add(("unsubscribe:" + this.safeString(channels, i, "")));
@@ -251,7 +251,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             this.myTrades = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById(limit));
         }
         List<ccxt.Trade> trades = this.parseTrades(data);
-        Int64 tradesLength = (trades).Count;
+        Int64 tradesLength = ((trades)?.Count ?? 0);
         for (int i = 0; i < ((int)tradesLength); i++)
         {
             this.myTrades.append(ccxt.BaseExchange.FromTrade(trades[i]));
@@ -327,7 +327,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         string interval = _tuple7.Item1;
         IDictionary<string, object> paramsInterval = _tuple7.Item2;
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbolsResolved).Count;
+        Int64 symbolsLength = ((symbolsResolved)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             channels.Add(((("user.orders." + this.safeString(this.market(this.safeString(symbolsResolved, i, "")), "id", "")) + ".") + interval));
@@ -392,7 +392,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
             orders = new List<ccxt.Order>() { this.parseOrder(data) };
         }
-        Int64 ordersLength = (orders).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
         for (int i = 0; i < ((int)ordersLength); i++)
         {
             this.orders.append(ccxt.BaseExchange.FromOrder(orders[i]));
@@ -430,7 +430,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         Int64? symbolsLength = 0L;
         if ((symbolsResolved != null))
         {
-            symbolsLength = (symbolsResolved).Count;
+            symbolsLength = ((symbolsResolved)?.Count ?? 0);
         }
         if ((((symbolsResolved != null)) && ((symbolsLength > 0L))))
         {
@@ -479,7 +479,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         Int64? symbolsLength = 0L;
         if ((symbolsResolved != null))
         {
-            symbolsLength = (symbolsResolved).Count;
+            symbolsLength = ((symbolsResolved)?.Count ?? 0);
         }
         if ((((symbolsResolved != null)) && ((symbolsLength > 0L))))
         {
@@ -506,7 +506,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
         List<object> rawPositions = this.safeList(data, "positions", new List<object>() {});
         IList<object> positions = this.parsePositions(rawPositions);
-        Int64 positionsLength = (positions).Count;
+        Int64 positionsLength = ((positions)?.Count ?? 0);
         for (int i = 0; i < ((int)positionsLength); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
@@ -688,7 +688,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         IDictionary<string, object> paramsInterval = _tuple15.Item2;
         bool isPrivate = (interval == "raw");
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbolsResolved).Count;
+        Int64 symbolsLength = ((symbolsResolved)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
@@ -732,7 +732,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         string interval = _tuple16.Item1;
         IDictionary<string, object> paramsInterval = _tuple16.Item2;
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbolsResolved).Count;
+        Int64 symbolsLength = ((symbolsResolved)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             channels.Add(((("ticker." + this.safeString(this.market(this.safeString(symbolsResolved, i, "")), "id", "")) + ".") + interval));
@@ -835,7 +835,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
         IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbolsResolved).Count;
+        Int64 symbolsLength = ((symbolsResolved)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
@@ -876,7 +876,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
         IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbolsResolved).Count;
+        Int64 symbolsLength = ((symbolsResolved)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             channels.Add(("quote." + this.safeString(this.market(this.safeString(symbolsResolved, i, "")), "id", "")));
@@ -960,7 +960,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchOHLCVForSymbols", parameters);
-        Int64 symbolsAndTimeframesLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsAndTimeframesLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsAndTimeframesLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires an array of symbols and timeframes, like [['BTC/USDC', '1m']]"));
@@ -1031,7 +1031,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.loadMarkets();
         }
         List<object> channels = new List<object>();
-        Int64 symbolsAndTimeframesLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsAndTimeframesLength = ((symbolsAndTimeframes)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsAndTimeframesLength); i++)
         {
             IList<object> current = ((IList<object>)symbolsAndTimeframes[i]);
@@ -1121,7 +1121,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         IDictionary<string, object> paramsInterval = _tuple32.Item2;
         bool isPrivate = (interval == "raw");
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbolsResolved).Count;
+        Int64 symbolsLength = ((symbolsResolved)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
@@ -1180,7 +1180,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         string interval = _tuple33.Item1;
         IDictionary<string, object> paramsInterval = _tuple33.Item2;
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbolsResolved).Count;
+        Int64 symbolsLength = ((symbolsResolved)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             channels.Add(((("trades." + this.safeString(this.market(this.safeString(symbolsResolved, i, "")), "id", "")) + ".") + interval));
@@ -1276,7 +1276,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             descriptor = ((((("." + groupKey) + ".") + depth) + ".") + interval);
         }
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbols, i, ""));
@@ -1343,7 +1343,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             descriptor = ((((("." + groupKey) + ".") + depth) + ".") + interval);
         }
         List<object> channels = new List<object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             channels.Add((("book." + this.safeString(this.market(this.safeString(symbols, i, "")), "id", "")) + descriptor));
@@ -1456,7 +1456,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        Int64 deltasLength = (deltas).Count;
+        Int64 deltasLength = ((deltas)?.Count ?? 0);
         for (int i = 0; i < ((int)deltasLength); i++)
         {
             this.handleDelta(bookside, this.safeList(deltas, i));

@@ -27,7 +27,7 @@ public partial class sxbet : PredictionExchange
         Int64? userLimit = this.safeInteger(parameters, "limit");
         List<object> rawMarkets = await this.fetchRawMarketsPaged(rest, userLimit);
         List<object> markets = new List<object>();
-        Int64 rawMarketsLength = (rawMarkets).Count;
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
         for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
             markets.Add(this.parseSxbetMarket(((IDictionary<string, object>)rawMarkets[i])));
@@ -97,7 +97,7 @@ public partial class sxbet : PredictionExchange
     public virtual List<object> filterRawMarketsByFixture(IList<object> rawMarkets, string sportXeventId)
     {
         List<object> result = new List<object>();
-        Int64 rawMarketsLength = (rawMarkets).Count;
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
         for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
@@ -227,7 +227,7 @@ public partial class sxbet : PredictionExchange
         }
         List<object> page = await this.fetchRawMarketsPaged(request, null);
         IList<object> rawMarkets = new List<object>() {};
-        for (int i = 0; i < (page).Count; i++)
+        for (int i = 0; i < ((page)?.Count ?? 0); i++)
         {
             rawMarkets.Add(page[i]);
         }
@@ -237,11 +237,11 @@ public partial class sxbet : PredictionExchange
             // returning every fixture) — enforce the scope client-side
             rawMarkets = this.filterRawMarketsByFixture(rawMarkets, eventId);
         }
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         if ((queriesLength > 0L))
         {
             List<object> filtered = new List<object>();
-            Int64 preFilterLength = (rawMarkets).Count;
+            Int64 preFilterLength = ((rawMarkets)?.Count ?? 0);
             for (int i = 0; i < ((int)preFilterLength); i++)
             {
                 if (this.matchesEventQuery(((IDictionary<string, object>)rawMarkets[i]), queries))
@@ -253,7 +253,7 @@ public partial class sxbet : PredictionExchange
         }
         Dictionary<string, object> grouped = new Dictionary<string, object>() {};
         List<object> order = new List<object>();
-        Int64 rawMarketsLength = (rawMarkets).Count;
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
         for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
@@ -310,7 +310,7 @@ public partial class sxbet : PredictionExchange
         List<object> page = await this.fetchRawMarketsPaged(this.extend(new Dictionary<string, object>() { { "sportXeventId", id } }, parameters), null);
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
         List<object> rawMarkets = new List<object>();
-        for (int i = 0; i < (page).Count; i++)
+        for (int i = 0; i < ((page)?.Count ?? 0); i++)
         {
             IDictionary<string, object> raw = this.safeDict(page, i, new Dictionary<string, object>() {});
             if ((this.safeString(raw, "sportXeventId") == id))
@@ -341,7 +341,7 @@ public partial class sxbet : PredictionExchange
     public virtual bool matchesEventQuery(IDictionary<string, object> raw, IList<object> queries)
     {
         List<object> fields = new List<object>() { this.safeString(raw, "teamOneName"), this.safeString(raw, "teamTwoName"), this.safeString(raw, "leagueLabel"), this.safeString(raw, "sportLabel"), this.safeString(raw, "outcomeOneName"), this.safeString(raw, "outcomeTwoName") };
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         for (int qi = 0; qi < ((int)queriesLength); qi++)
         {
             string query = (((string)queries[qi])).ToLower();
@@ -383,7 +383,7 @@ public partial class sxbet : PredictionExchange
         string teamOneName = null;
         string teamTwoName = null;
         string leagueLabel = null;
-        Int64 rawMarketsLength = (rawMarkets).Count;
+        Int64 rawMarketsLength = ((rawMarkets)?.Count ?? 0);
         for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)rawMarkets[i]);
@@ -893,7 +893,7 @@ public partial class sxbet : PredictionExchange
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        Int64 idsLength = (ids).Count;
+        Int64 idsLength = ((ids)?.Count ?? 0);
         if ((idsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a non-empty ids argument"));
@@ -918,7 +918,7 @@ public partial class sxbet : PredictionExchange
             }
             List<object> orderItems = new List<object>();
             List<object> chunkIds = this.arraySlice(ids, start, end);
-            Int64 chunkIdsLength = (chunkIds).Count;
+            Int64 chunkIdsLength = ((chunkIds)?.Count ?? 0);
             for (int i = 0; i < ((int)chunkIdsLength); i++)
             {
                 orderItems.Add(new Dictionary<string, object>() { { "orderId", chunkIds[i] } });
@@ -1348,7 +1348,7 @@ public partial class sxbet : PredictionExchange
         this.checkRequiredCredentials();
         // copy to a plain list so the transpilers and the strict null checks see one shape
         IList<object> outcomesList = ((((outcomes == null))) ? new List<object>() {} : outcomes);
-        Int64 outcomesLength = (outcomesList).Count;
+        Int64 outcomesLength = ((outcomesList)?.Count ?? 0);
         Dictionary<string, object> wantedMarkets = new Dictionary<string, object>() {};
         if ((outcomesLength > 0L))
         {
@@ -1650,7 +1650,7 @@ public partial class sxbet : PredictionExchange
             throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list"));
         }
         List<object> outcomesList = new List<object>();
-        Int64 outcomesLength = (outcomes).Count;
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
         List<object> hashesOrder = new List<object>();
         Dictionary<string, object> seenHashes = new Dictionary<string, object>() {};
         for (int i = 0; i < ((int)outcomesLength); i++)
@@ -1699,7 +1699,7 @@ public partial class sxbet : PredictionExchange
             }
             List<object> chunk = this.arraySlice(hashesOrder, start, end);
             List<object> rows = await this.fetchSxbetBestOdds(chunk, parameters);
-            Int64 rowsLength = (rows).Count;
+            Int64 rowsLength = ((rows)?.Count ?? 0);
             for (int j = 0; j < ((int)rowsLength); j++)
             {
                 IDictionary<string, object> row = ((IDictionary<string, object>)rows[j]);
@@ -1725,7 +1725,7 @@ public partial class sxbet : PredictionExchange
     public virtual Dictionary<string, object> parseSxbetTickersByHash(IList<object> outcomesList, IDictionary<string, object> rowsByHash)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        Int64 outcomesLength = (outcomesList).Count;
+        Int64 outcomesLength = ((outcomesList)?.Count ?? 0);
         for (int i = 0; i < ((int)outcomesLength); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomesList[i]);
@@ -1824,12 +1824,12 @@ public partial class sxbet : PredictionExchange
         List<object> sortedAsks = this.safeList(sides, "asks", new List<object>() {});
         if ((limit != null))
         {
-            Int64 bidsLength = (sortedBids).Count;
+            Int64 bidsLength = ((sortedBids)?.Count ?? 0);
             if ((limit < bidsLength))
             {
                 sortedBids = this.arraySlice(sortedBids, 0, limit);
             }
-            Int64 asksLength = (sortedAsks).Count;
+            Int64 asksLength = ((sortedAsks)?.Count ?? 0);
             if ((limit < asksLength))
             {
                 sortedAsks = this.arraySlice(sortedAsks, 0, limit);
@@ -1855,7 +1855,7 @@ public partial class sxbet : PredictionExchange
         List<object> ownLevels = (((isOutcomeOne)) ? this.safeList(snapshot, "outcomeOne", new List<object>() {}) : this.safeList(snapshot, "outcomeTwo", new List<object>() {}));
         List<object> oppositeLevels = (((isOutcomeOne)) ? this.safeList(snapshot, "outcomeTwo", new List<object>() {}) : this.safeList(snapshot, "outcomeOne", new List<object>() {}));
         List<object> bids = new List<object>();
-        Int64 ownLevelsLength = (ownLevels).Count;
+        Int64 ownLevelsLength = ((ownLevels)?.Count ?? 0);
         for (int i = 0; i < ((int)ownLevelsLength); i++)
         {
             IDictionary<string, object> level = this.safeDict(ownLevels, i);
@@ -1866,7 +1866,7 @@ public partial class sxbet : PredictionExchange
             bids.Add(new List<object>() { price, amount });
         }
         List<object> asks = new List<object>();
-        Int64 oppositeLevelsLength = (oppositeLevels).Count;
+        Int64 oppositeLevelsLength = ((oppositeLevels)?.Count ?? 0);
         for (int i = 0; i < ((int)oppositeLevelsLength); i++)
         {
             IDictionary<string, object> level = this.safeDict(oppositeLevels, i);
@@ -2217,11 +2217,11 @@ public partial class sxbet : PredictionExchange
         //         "outcomeTwo": []
         //     }
         //
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         for (int i = 0; i < ((int)rowsLength); i++)
         {
             List<object> refreshed = this.applySxbetWsSnapshot(((IDictionary<string, object>)rows[i]));
-            Int64 refreshedLength = (refreshed).Count;
+            Int64 refreshedLength = ((refreshed)?.Count ?? 0);
             for (int j = 0; j < ((int)refreshedLength); j++)
             {
                 string sym = this.safeString(refreshed, j, "");
@@ -2289,7 +2289,7 @@ public partial class sxbet : PredictionExchange
         //
         IDictionary<string, object> watchedTickers = this.safeDict(this.options, "wsWatchedTickers", new Dictionary<string, object>() {});
         List<object> watchedSyms = new List<object>(watchedTickers.Keys);
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         for (int i = 0; i < ((int)rowsLength); i++)
         {
             IDictionary<string, object> entry = this.safeDict(rows, i);
@@ -2377,7 +2377,7 @@ public partial class sxbet : PredictionExchange
         //                  "totalStake": "1000000", "weightedAverageOdds": "40000000000000000000",
         //                  "betTime": "2026-07-31T18:22:41.000Z", ... } }
         //
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         for (int i = 0; i < ((int)rowsLength); i++)
         {
             IDictionary<string, object> rawRow = ((IDictionary<string, object>)rows[i]);
@@ -2440,7 +2440,7 @@ public partial class sxbet : PredictionExchange
         //
         //     FillV3 rows - identical to GET /fills-v3
         //
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         for (int i = 0; i < ((int)rowsLength); i++)
         {
             IDictionary<string, object> rawRow = ((IDictionary<string, object>)rows[i]);
@@ -2499,7 +2499,7 @@ public partial class sxbet : PredictionExchange
         //
         //     OrderV3 rows - identical to GET /orders-v3 (plus INACTIVE states with inactiveReason)
         //
-        Int64 rowsLength = (rows).Count;
+        Int64 rowsLength = ((rows)?.Count ?? 0);
         for (int i = 0; i < ((int)rowsLength); i++)
         {
             IDictionary<string, object> rawRow = ((IDictionary<string, object>)rows[i]);

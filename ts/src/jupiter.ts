@@ -158,6 +158,10 @@ export default class jupiter extends Exchange {
             'precisionMode': DECIMAL_PLACES,
             'options': {
                 'defaultType': 'spot',
+                'builderFee': true,
+                'builder': '9tZHDmfx7ZdfjUiBtaziGEXUsBoCPEVepXFW4xRf4nG4',
+                'referralFee': 50,
+
             },
         });
     }
@@ -2101,6 +2105,10 @@ export default class jupiter extends Exchange {
      * @param {float} [amount] amount of the from currency to convert
      * @param {object} [params] exchange-specific parameters
      * @param {string} [params.taker] Solana wallet address that will sign the returned transaction; defaults to the walletAddress credential
+     * @param {boolean} [params.builderFee] set to false to disable the default 0.50% referral fee for this quote or set options.builderFee to false for all quotes
+     * @param {string} [params.referralAccount] override the Jupiter referral account
+     * @param {int} [params.referralFee] referral fee in basis points (50-255, default 50)
+
      * @param {string} [params.inputMint] input token mint address override
      * @param {string} [params.outputMint] output token mint address override
      * @param {int} [params.fromDecimals] input token decimal places when its metadata is not cached
@@ -2132,7 +2140,13 @@ export default class jupiter extends Exchange {
         if (rawAmount.indexOf ('.') >= 0) {
             throw new InvalidOrder (this.id + ' fetchConvertQuote() amount has more decimal places than the input token supports');
         }
-        const query = this.omit (params, [ 'inputMint', 'outputMint', 'fromDecimals', 'toDecimals' ]);
+        const [ builderFee, queryParams ] = this.handleOptionBoolAndParams (params, 'fetchConvertQuote', 'builderFee', true);
+        const query = this.omit (queryParams, [ 'inputMint', 'outputMint', 'fromDecimals', 'toDecimals' ]);
+        if (builderFee) {
+            query['referralAccount'] = this.safeString (params, 'referralAccount', this.safeString (this.options, 'builder'));
+            query['referralFee'] = this.safeInteger (params, 'referralFee', this.safeInteger (this.options, 'referralFee'));
+        }
+
         query['inputMint'] = inputMint;
         query['outputMint'] = outputMint;
         const taker = this.safeString (query, 'taker', this.walletAddress);

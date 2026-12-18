@@ -77,7 +77,7 @@ public partial class mudrex : ccxt.mudrex
         List<object> assets = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 messageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));

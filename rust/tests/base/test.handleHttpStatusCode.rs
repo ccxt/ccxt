@@ -9,60 +9,60 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testHandleHttpStatusCode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut caught = Value::Bool(false);
+    let mut caught = false;
     let __result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         exchange.handle_http_status_code(Value::Int(429i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     }));
     if let Err(__panic) = __result {
         let error = ccxt::error::CaughtError::from_panic(__panic);
-        caught = Value::Bool(true);
+        caught = true;
     }
-    assert!(crate::test_helpers::Truthy::truthy(&caught.clone()));
-    caught = Value::Bool(false);
+    assert!(caught);
+    caught = false;
     let __result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         exchange.handle_http_status_code(Value::Int(418i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     }));
     if let Err(__panic) = __result {
         let error = ccxt::error::CaughtError::from_panic(__panic);
-        caught = Value::Bool(true);
+        caught = true;
     }
-    assert!(crate::test_helpers::Truthy::truthy(&caught.clone()));
-    caught = Value::Bool(false);
+    assert!(caught);
+    caught = false;
     let __result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         exchange.handle_http_status_code(Value::Int(401i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     }));
     if let Err(__panic) = __result {
         let error = ccxt::error::CaughtError::from_panic(__panic);
-        caught = Value::Bool(true);
+        caught = true;
     }
-    assert!(crate::test_helpers::Truthy::truthy(&caught.clone()));
-    caught = Value::Bool(false);
+    assert!(caught);
+    caught = false;
     let __result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         exchange.handle_http_status_code(Value::Int(408i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     }));
     if let Err(__panic) = __result {
         let error = ccxt::error::CaughtError::from_panic(__panic);
-        caught = Value::Bool(true);
+        caught = true;
     }
-    assert!(crate::test_helpers::Truthy::truthy(&caught.clone()));
-    caught = Value::Bool(false);
+    assert!(caught);
+    caught = false;
     let __result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         exchange.handle_http_status_code(Value::Int(500i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     }));
     if let Err(__panic) = __result {
         let error = ccxt::error::CaughtError::from_panic(__panic);
-        caught = Value::Bool(true);
+        caught = true;
     }
-    assert!(crate::test_helpers::Truthy::truthy(&caught.clone()));
-    caught = Value::Bool(false);
+    assert!(caught);
+    caught = false;
     let __result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         exchange.handle_http_status_code(Value::Int(422i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     }));
     if let Err(__panic) = __result {
         let error = ccxt::error::CaughtError::from_panic(__panic);
-        caught = Value::Bool(true);
+        caught = true;
     }
-    assert!(crate::test_helpers::Truthy::truthy(&caught.clone()));
+    assert!(caught);
     exchange.handle_http_status_code(Value::Int(402i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     exchange.handle_http_status_code(Value::Int(406i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     exchange.handle_http_status_code(Value::Int(412i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
@@ -71,7 +71,7 @@ pub fn testHandleHttpStatusCode() {
     exchange.handle_http_status_code(Value::Int(524i64), Value::Str("reason".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     exchange.handle_http_status_code(Value::Int(200i64), Value::Str("OK".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
     exchange.handle_http_status_code(Value::Int(201i64), Value::Str("Created".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("body".into()));
-    let mut skip = exchange.handle_errors(406i64, "Not Acceptable", "url", "GET", Value::Map(indexmap::IndexMap::new()).as_map().unwrap(), "{\"success\":false}", Value::Map(indexmap::IndexMap::from([("success".to_string(), Value::Bool(false))])), Value::Map(indexmap::IndexMap::new()).as_map(), None).map_or(Value::Null, Value::Bool);
-    assert!((skip == Value::Null));
+    let skip = exchange.handle_errors(406i64, "Not Acceptable", "url", "GET", Value::Map(indexmap::IndexMap::new()).as_map().unwrap(), "{\"success\":false}", Value::Map(indexmap::IndexMap::from([("success".to_string(), Value::Bool(false))])), Value::Map(indexmap::IndexMap::new()).as_map(), None).map_or(Value::Null, Value::Bool);
+    assert!(matches!(&skip, Value::Null));
     exchange.handle_http_status_code(Value::Int(406i64), Value::Str("Not Acceptable".into()), Value::Str("url".into()), Value::Str("GET".into()), Value::Str("{\"success\":false}".into()));
 }

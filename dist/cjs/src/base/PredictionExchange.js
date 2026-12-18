@@ -376,7 +376,7 @@ class PredictionExchange extends Exchange.BaseExchange {
         }
         const result = [];
         const seen = {};
-        const cachedEvents = this.extend({}, this.events);
+        const cachedEvents = this.events;
         const keys = Object.keys(cachedEvents);
         for (let i = 0; i < keys.length; i++) {
             const event = cachedEvents[keys[i]];

@@ -11,6 +11,7 @@ import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.Liquidation;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.types.Pair;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Tickers;
 import io.github.ccxt.types.Trade;
@@ -64,7 +65,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
     }
 
     public CompletableFuture<Ticker> subscribePublicMultiple(List<String> messageHashes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribePublicMultipleCore(messageHashes, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+        return BaseExchange.supplyAsync(() -> this.subscribePublicMultipleCore(messageHashes, parameters)).thenApply(Ticker::new);
     }
 
     private Object subscribePublicMultipleCore(List<String> messageHashes, Map<String, Object> parameters) {
@@ -651,7 +652,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -872,7 +873,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -880,9 +881,9 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) ((this.handleAccountIndex(parameters, "watchMyTrades", "accountIndex", "account_index", null)).join());
-        Double accountIndex = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Double.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).doubleValue()));
-        Map<String, Object> paramsAccountIndex = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "watchMyTrades", "accountIndex", "account_index", null)).join();
+        Double accountIndex = _arr0.first();
+        Map<String, Object> paramsAccountIndex = _arr0.second();
         String messageHash = this.getMessageHash("myTrades", null, null);
         String symbolResolved = null;
         if (((symbol) != null)) {
@@ -919,9 +920,9 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
         if (((symbol) != null)) {
             throw new NotSupported((this.id + " unWatchMyTrades() does not support a symbol argument, the account trades channel covers every market, unWatch from all markets only"));
         }
-        List<?> _arr0 = (List<?>) ((this.handleAccountIndex(parameters, "unWatchMyTrades", "accountIndex", "account_index", null)).join());
-        Double accountIndex = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Double.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).doubleValue()));
-        Map<String, Object> paramsAccountIndex = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "unWatchMyTrades", "accountIndex", "account_index", null)).join();
+        Double accountIndex = _arr0.first();
+        Map<String, Object> paramsAccountIndex = _arr0.second();
         String subMessageHash = this.getMessageHash("myTrades", null, null);
         String messageHash = ("unsubscribe:" + subMessageHash);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1056,7 +1057,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Liquidation>> watchLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object watchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1093,9 +1094,9 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
         List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "type", defaultType));
         String type = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<?> _arr1 = (List<?>) ((this.handleAccountIndex(paramsType, "watchBalance", "accountIndex", "account_index", null)).join());
-        Double accountIndex = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Double.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).doubleValue()));
-        Map<String, Object> paramsAccountIndex = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Double, Map<String, Object>> _arr1 = (this.handleAccountIndex(paramsType, "watchBalance", "accountIndex", "account_index", null)).join();
+        Double accountIndex = _arr1.first();
+        Map<String, Object> paramsAccountIndex = _arr1.second();
         String messageHash = this.getMessageHash("balances", null, type);
         Map<String, Object> request = new HashMap<String, Object>();
         if (java.util.Objects.equals(type, "spot")) {
@@ -1211,7 +1212,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1219,9 +1220,9 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) ((this.handleAccountIndex(parameters, "watchOrders", "accountIndex", "account_index", null)).join());
-        Double accountIndex = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Double.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).doubleValue()));
-        Map<String, Object> paramsAccountIndex = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "watchOrders", "accountIndex", "account_index", null)).join();
+        Double accountIndex = _arr0.first();
+        Map<String, Object> paramsAccountIndex = _arr0.second();
         String messageHash = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
@@ -1258,9 +1259,9 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<?> _arr0 = (List<?>) ((this.handleAccountIndex(parameters, "unWatchOrders", "accountIndex", "account_index", null)).join());
-        Double accountIndex = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Double.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).doubleValue()));
-        Map<String, Object> paramsAccountIndex = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Double, Map<String, Object>> _arr0 = (this.handleAccountIndex(parameters, "unWatchOrders", "accountIndex", "account_index", null)).join();
+        Double accountIndex = _arr0.first();
+        Map<String, Object> paramsAccountIndex = _arr0.second();
         String subMessageHash = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
@@ -1388,7 +1389,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {

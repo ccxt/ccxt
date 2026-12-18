@@ -3826,19 +3826,29 @@ export default class binance extends Exchange {
         let linear: Bool = undefined;
         let inverse: Bool = undefined;
         let subType: SubType = undefined;
-        let symbol: string = base + '/' + quote;
+        let symbol: Str = base + '/' + quote;
         let strike: Str = undefined;
         if (contract) {
-            if (swap && (settle !== undefined)) {
-                symbol = base + '/' + quote + ':' + settle;
-            } else if (future && (settle !== undefined)) {
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
+            if (swap) {
+                if (settle !== undefined) {
+                    symbol = base + '/' + quote + ':' + settle;
+                } else {
+                    symbol = undefined;
+                }
+            } else if (future) {
+                if (settle !== undefined) {
+                    symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
+                } else {
+                    symbol = undefined;
+                }
             } else if (option) {
                 const strikeString: string = this.numberToString (this.parseToNumeric (this.safeString (market, 'strikePrice')));
                 const optionType: string = this.safeString (optionParts, 3, '');
                 strike = strikeString;
                 if (settle !== undefined) {
                     symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + '-' + strikeString + '-' + optionType;
+                } else {
+                    symbol = undefined;
                 }
             }
             contractSize = this.safeNumber2 (market, 'contractSize', 'unit', this.parseNumber ('1'));
@@ -11054,8 +11064,8 @@ export default class binance extends Exchange {
      * @param {float} params.recvWindow
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=futures-transfer-structure}
      */
-    async futuresTransfer (code: string, amount: number, type: number, params: Dict = {}): Promise<TransferEntry> {
-        if ((type < 1) || (type > 4)) {
+    async futuresTransfer (code: string, amount: number, type: Int, params: Dict = {}): Promise<TransferEntry> {
+        if ((type === undefined) || (type < 1) || (type > 4)) {
             throw new ArgumentsRequired (this.id + ' type must be between 1 and 4');
         }
         if (this.markets === undefined) {

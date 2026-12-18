@@ -78,6 +78,7 @@ class kraken extends Exchange {
                 'fetchIndexOHLCV' => false,
                 'fetchIsolatedBorrowRate' => false,
                 'fetchIsolatedBorrowRates' => false,
+                'fetchL3OrderBook' => true,
                 'fetchLedger' => true,
                 'fetchLedgerEntry' => true,
                 'fetchLeverageTiers' => false,
@@ -121,6 +122,7 @@ class kraken extends Exchange {
                 'api' => array(
                     'public' => 'https://api.kraken.com',
                     'private' => 'https://api.kraken.com',
+                    'funding' => 'https://api.kraken.com',
                     'zendesk' => 'https://kraken.zendesk.com/api/v2/help_center/en-us/articles',
                 ),
                 'www' => 'https://www.kraken.com',
@@ -364,6 +366,73 @@ class kraken extends Exchange {
                             'cost' => 3,
                         ),
                         'Earn/Allocations' => array(
+                            'cost' => 3,
+                        ),
+                        'GetClosedStrategies' => array(
+                            'cost' => 3,
+                        ),
+                        'GetOpenStrategies' => array(
+                            'cost' => 3,
+                        ),
+                        'ListAccountTransfers' => array(
+                            'cost' => 3,
+                        ),
+                        'QueryStrategies' => array(
+                            'cost' => 3,
+                        ),
+                    ),
+                ),
+                'funding' => array(
+                    'get' => array(
+                        'v1/fees/{method_id}' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/addresses' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/assets/{direction}' => array(
+                            'cost' => 3,
+                        ),
+                        'v2/deposit/addresses' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/limits/deposit/{asset_class}/{asset}' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/deposits' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/methods/{direction}' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/networks' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/limits/withdrawal/{asset_class}/{asset}' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/withdrawals' => array(
+                            'cost' => 3,
+                        ),
+                    ),
+                    'post' => array(
+                        'v1/addresses' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/withdrawals' => array(
+                            'cost' => 3,
+                        ),
+                    ),
+                    'put' => array(
+                        'v1/deposit/address' => array(
+                            'cost' => 3,
+                        ),
+                        'v1/addresses/{id}' => array(
+                            'cost' => 3,
+                        ),
+                    ),
+                    'delete' => array(
+                        'v1/addresses/{id}' => array(
                             'cost' => 3,
                         ),
                     ),
@@ -1224,6 +1293,60 @@ class kraken extends Exchange {
         return $this->parse_order_book($orderbook, $symbol);
     }
 
+    public function fetch_l3_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_l3_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_fetch_l3_order_book(string $symbol, ?int $limit = null, $params = array()) {
+        /**
+         * fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         *
+         * @see https://docs.kraken.com/api-reference/market-data/query-l3-order-book
+         *
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$limit] max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} an {@link https://docs.ccxt.com/#/?id=order-book-structure order book structure}
+         */
+        Async\await($this->load_markets());
+        $market = $this->market($symbol);
+        $request = array(
+            'pair' => $market['id'],
+        );
+        if ($limit !== null) {
+            $request['depth'] = $limit;
+        }
+        $response = Async\await($this->privatePostLevel3($this->extend($request, $params)));
+        //
+        // {
+        //     error: [],
+        //     result: {
+        //         pair: 'XBTUSDT',
+        //         bids: [
+        //             {
+        //                 price: '48304.80000',
+        //                 qty: '0.03828557',
+        //                 order_id: 'O757NP-E3KIB-4L2SMS',
+        //                 timestamp: '1796801095369962784'
+        //             },
+        //             ...
+        //         ],
+        //         asks: [
+        //             {
+        //                 price: '48313.60000',
+        //                 qty: '0.08013473',
+        //                 order_id: 'OZGVSH-T6IQP-O73FL4',
+        //                 timestamp: '1796801095893426346'
+        //             },
+        //             ...
+        //         ]
+        //     }
+        // }
+        //
+        $result = $this->safe_dict($response, 'result');
+        return $this->parse_order_book_l3($result, $market['symbol'], null, 'bids', 'asks', 'price', 'qty', 'order_id');
+    }
+
     public function parse_ticker(array $ticker, ?array $market = null): array {
         //
         //     {
@@ -2055,7 +2178,7 @@ class kraken extends Exchange {
         return $this->safe_market($id);
     }
 
-    public function resolve_market_by_altname_or_id(?string $marketId, ?array $market = null): array {
+    public function resolve_market_by_altname_or_id(?string $marketId, ?array $market = null): ?array {
         $foundMarket = $this->find_market_by_altname_or_id($marketId);
         if ($foundMarket !== null) {
             return $foundMarket;
@@ -2067,7 +2190,7 @@ class kraken extends Exchange {
         return $market;
     }
 
-    public function get_delisted_market_by_id(?string $id): array {
+    public function get_delisted_market_by_id(?string $id): ?array {
         if ($id === null) {
             return null;
         }
@@ -2309,7 +2432,7 @@ class kraken extends Exchange {
         }
         $flags = $this->safe_string($orderOmitted, 'oflags', '');
         $isPostOnly = mb_strpos($flags, 'post') !== false;
-        $average = $this->safe_number($orderOmitted, 'price');
+        $average = $this->safe_string($orderOmitted, 'price');
         if ($marketResolved !== null) {
             $symbol = $this->safe_string($marketResolved, 'symbol');
             $feeCost = $this->safe_string($orderOmitted, 'fee');
@@ -4062,6 +4185,55 @@ class kraken extends Exchange {
                 // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 $url .= '?' . $this->urlencode_nested($params);
             }
+        } elseif ($apiName === 'funding') {
+            $url = '/funding/' . $this->implode_params($path, $params);
+            $paramsOmitted = $this->omit($params, $this->extract_params($path));
+            $this->check_required_credentials();
+            $nonce = ((string) $this->incrementing_nonce());
+            $queryParams = array();
+            $bodyParams = array();
+            if (($method === 'GET') || ($method === 'DELETE')) {
+                $queryParams = $paramsOmitted;
+            } else {
+                $accountId = $this->safe_string($paramsOmitted, 'account_id');
+                if ($accountId !== null) {
+                    $queryParams['account_id'] = $accountId;
+                }
+                $bodyParams = $this->omit($paramsOmitted, 'account_id');
+            }
+            $query = $this->urlencode_nested($queryParams);
+            if ($query !== '') {
+                $url .= '?' . $query;
+            }
+            // a request without body parameters is sent without a body, the signature then covers the nonce only
+            $body = null;
+            $bodySigned = '';
+            if (!$this->is_empty($bodyParams)) {
+                $bodySigned = $this->json($bodyParams);
+                $body = $bodySigned;
+            }
+            $nonceAndBody = $nonce . $bodySigned;
+            $hash = $this->hash($this->encode($nonceAndBody), 'sha256', 'binary');
+            $signaturePayload = ($this->encode($url) . $hash);
+            $signature = $this->hmac($signaturePayload, base64_decode($this->secret), 'sha512', 'base64');
+            $headersSigned = array(
+                'API-Key' => $this->apiKey,
+                'API-Sign' => $signature,
+                'API-Nonce' => $nonce,
+            );
+            if ($body !== null) {
+                $headersSigned['Content-Type'] = 'application/json';
+            }
+            $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
+            if ($baseApiUrl === null) {
+                throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+            }
+            return array(
+                'url' => $baseApiUrl . $url,
+                'method' => $method,
+                'body' => $body,
+                'headers' => $headersSigned,
+            );
         } elseif ($apiName === 'private') {
             $price = $this->safe_string($params, 'price');
             $isTriggerPercent = false;

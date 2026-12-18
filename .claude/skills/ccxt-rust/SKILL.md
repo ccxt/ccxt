@@ -35,9 +35,9 @@ cargo add ccxt-prediction
 
 ```toml
 [dependencies]
-ccxt = "4.5.97"                 # REST exchanges (typed) — required
-ccxt-pro = "4.5.97"             # WebSocket (watch*) exchanges — only if you stream
-ccxt-prediction = "4.5.97"      # prediction markets — only if you trade them
+ccxt = "4.5.98"                 # REST exchanges (typed) — required
+ccxt-pro = "4.5.98"             # WebSocket (watch*) exchanges — only if you stream
+ccxt-prediction = "4.5.98"      # prediction markets — only if you trade them
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -1139,6 +1139,12 @@ completes AND after its reconciliation, never mid-order, with an event carrying 
 be a live position, and re-placing it is the double-fill this class exists to prevent. The winning
 attempt is reported as `attempt`. The router sets no client order id of its own — venues disagree on
 length and charset, so whatever you pass in `orderParams` travels untouched.
+
+## Jupiter and Raydium conversion quotes
+
+Jupiter conversion quotes include a 50 basis point (0.50%) referral fee by default. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Explicit `referralAccount` and `referralFee` parameters still pass through.
+
+Raydium requests a 10 basis point (0.10%) referral fee on exact-input swaps. Set `params.builderFee` to false for one quote or `options.builderFee` to false for all quotes. Raydium requires referral authority. Check `referrerAmount` in the quote before assuming a fee applies. For positive amounts, the transaction builder uses `options.builder` unless you pass `params.referrerWallet`.
 
 ## Common Pitfalls
 

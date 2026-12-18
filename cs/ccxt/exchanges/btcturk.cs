@@ -516,7 +516,7 @@ public partial class btcturk : Exchange
         tail ??= false;
         IList<object> rows = ohlcvs;
         List<object> results = new List<object>();
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             results.Add(this.parseOHLCV(this.safeDict(rows, i, new Dictionary<string, object>() {}), market));
         }

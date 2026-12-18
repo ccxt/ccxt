@@ -868,6 +868,11 @@ class SourceLowerer {
         } finally {
             seen.delete(tsType);
         }
+        // Function / method types (e.g. `typeof this.handleOrderBookSubscription` or
+        // `(...args) => Promise<unknown>`) are callable references, not structs or dicts.
+        if ((flags & TypeFlags.Object) !== 0 && tsType.getCallSignatures().length > 0 && tsType.getConstructSignatures().length === 0) {
+            return irAny('function');
+        }
         const sym = tsType.symbol ?? (tsType as any).getSymbol?.();
         const symName: string | undefined = sym?.name;
 

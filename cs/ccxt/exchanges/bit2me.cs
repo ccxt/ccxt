@@ -326,7 +326,7 @@ public partial class bit2me : Exchange
         //
         // the exchange returns the newest trades first, reverse them so that trades sharing a timestamp keep their execution order
         List<object> reversed = new List<object>();
-        Int64 length = (response).Count;
+        Int64 length = ((response)?.Count ?? 0);
         for (int i = 0; i < ((int)length); i++)
         {
             reversed.Add(this.safeList(response, ((length - 1L) - i), new List<object>() {}));
@@ -504,7 +504,7 @@ public partial class bit2me : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> wallet = ((IDictionary<string, object>)response[i]);
             string currencyId = this.safeString(wallet, "currency");
@@ -826,7 +826,7 @@ public partial class bit2me : Exchange
             Dictionary<string, object> query = this.omit(parameters, "clientOrderId");
             Dictionary<string, object> requestByClientId = new Dictionary<string, object>() { { "clientOrderId", clientOrderId } };
             List<object> orders = await this.privateGetV1TradingOrder(this.extend(requestByClientId, query));
-            Int64 numOrders = (orders).Count;
+            Int64 numOrders = ((orders)?.Count ?? 0);
             if ((numOrders == 0L))
             {
                 throw new OrderNotFound(((this.id + " fetchOrder() could not find an order with clientOrderId ") + clientOrderId));

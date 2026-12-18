@@ -37,25 +37,25 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("createOrderWs", false); put("editOrderWs", false); put("fetchOpenOrdersWs", false); put("fetchOrderWs", false); put("cancelOrderWs", false); put("cancelOrdersWs", false); put("cancelAllOrdersWs", false); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("unWatchOHLCV", true); put("watchOHLCVForSymbols", false); put("watchOrderBook", true); put("watchOrderBookForSymbols", true); put("watchOrders", true); put("watchTicker", true); put("watchTickers", true); put("watchBidsAsks", true); put("watchTrades", true); put("unWatchTrades", true); put("watchTradesForSymbols", true); put("watchPositions", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://ws.bitget.com/v2/ws/public"); put("private", "wss://ws.bitget.com/v2/ws/private"); put("utaPublic", "wss://ws.bitget.com/v3/ws/public"); put("utaPrivate", "wss://ws.bitget.com/v3/ws/private"); }}); put("demo", new HashMap<String, Object>() {{ put("public", "wss://wspap.bitget.com/v2/ws/public"); put("private", "wss://wspap.bitget.com/v2/ws/private"); put("utaPublic", "wss://wspap.bitget.com/v3/ws/public"); put("utaPrivate", "wss://wspap.bitget.com/v3/ws/private"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("tradesLimit", 1000L); put("OHLCVLimit", 1000L); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1H"); put("4h", "4H"); put("6h", "6H"); put("12h", "12H"); put("1d", "1D"); put("1w", "1W"); }}); put("watchTrades", new HashMap<String, Object>() {{ put("ignoreDuplicates", true); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("30001", BadRequest.class); put("30002", AuthenticationError.class); put("30003", BadRequest.class); put("30004", AuthenticationError.class); put("30005", AuthenticationError.class); put("30006", RateLimitExceeded.class); put("30007", RateLimitExceeded.class); put("30011", AuthenticationError.class); put("30012", AuthenticationError.class); put("30013", AuthenticationError.class); put("30014", BadRequest.class); put("30015", AuthenticationError.class); put("30016", BadRequest.class); }}); put("broad", new HashMap<String, Object>()); }}); }}); }});
     }
 
-    public List<Object> getInstType(String methodName, Map<String, Object> market, Boolean uta, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> getInstType(String methodName, Map<String, Object> market, Boolean uta, Map<String, Object> parameters) {
         if (uta == null) { uta = false; }
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Boolean useProductType = (((((((market) == null))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("future"))))));
         String instTypeDefault = "SPOT";
         Map<String, Object> paramsProductType = parameters;
         if (Boolean.TRUE.equals(useProductType)) {
-            List<Object> _arr0 = this.handleProductTypeAndParams(market, parameters);
-            instTypeDefault = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-            paramsProductType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+            Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+            instTypeDefault = _arr0.first();
+            paramsProductType = _arr0.second();
         }
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsProductType, methodName, "instType", instTypeDefault);
         String instTypeOption = _arr1.first();
         Map<String, Object> paramsInstType = _arr1.second();
         if (((Boolean.TRUE.equals(uta)) && ((((instTypeOption) != null))))) {
             String instTypeLower = (instTypeOption).toLowerCase();
-            return new ArrayList<Object>(Arrays.asList(instTypeLower, paramsInstType));
+            return new Pair<>(instTypeLower, paramsInstType);
         }
-        return new ArrayList<Object>(Arrays.asList(instTypeOption, paramsInstType));
+        return new Pair<>(instTypeOption, paramsInstType);
     }
 
     /**
@@ -85,9 +85,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTicker", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
-        List<Object> _arr1 = this.getInstType("watchTicker", market, uta, paramsUta);
-        String instType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchTicker", market, uta, paramsUta);
+        String instType = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         Map<String, Object> args = new HashMap<String, Object>();
         args.put("instType", instType);
         String topicOrChannel = "channel";
@@ -149,9 +149,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTickers", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
-        List<Object> _arr1 = this.getInstType("watchTickers", market, uta, paramsUta);
-        String instType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchTickers", market, uta, paramsUta);
+        String instType = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         List<Object> topics = new ArrayList<Object>();
         List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (symbolsList).size()); i++) {
@@ -411,9 +411,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchBidsAsks", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
-        List<Object> _arr1 = this.getInstType("watchBidsAsks", market, uta, paramsUta);
-        String instType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchBidsAsks", market, uta, paramsUta);
+        String instType = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         List<Object> topics = new ArrayList<Object>();
         List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (symbolsList).size()); i++) {
@@ -498,7 +498,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -519,9 +519,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Map<String, Object> paramsStock = this.omit(paramsUta, "stock");
         Boolean isStockSpot = ((Boolean.TRUE.equals(isStock)) && ((java.util.Objects.equals(((market) == null ? null : (market).get("spot")), true))));
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStockSpot)) || (Boolean.TRUE.equals(uta))));
-        List<Object> _arr1 = this.getInstType("watchOHLCV", market, isStockOrUta, paramsStock);
-        String instType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsInstType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchOHLCV", market, isStockOrUta, paramsStock);
+        String instType = _arr1.first();
+        Map<String, Object> paramsInstType = _arr1.second();
         Map<String, Object> paramsRequest = paramsInstType;
         if (Boolean.TRUE.equals(isStockOrUta)) {
             Map<String, Object> _m2 = new HashMap<String, Object>();
@@ -577,15 +577,15 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         String channel = "";
         Map<String, Object> market = this.market(symbol);
         String messageHash = "";
-        List<Object> values = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
-        Boolean uta = (Boolean) (((values) == null || (0) < 0 || (0) >= (values).size() ? null : (values).get(0)));
+        Pair<Boolean, Map<String, Object>> values = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
+        Boolean uta = ((values) == null ? null : (values).first());
         Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
         Map<String, Object> paramsStock = this.omit(parameters, "stock");
         Boolean isStockSpot = ((Boolean.TRUE.equals(isStock)) && (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))));
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStockSpot)) || ((java.util.Objects.equals(uta, true)))));
-        List<Object> _arr0 = this.getInstType("watchOHLCV", market, isStockOrUta, paramsStock);
-        String instType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsInstType = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getInstType("watchOHLCV", market, isStockOrUta, paramsStock);
+        String instType = _arr0.first();
+        Map<String, Object> paramsInstType = _arr0.second();
         Map<String, Object> paramsRequest = paramsInstType;
         if (Boolean.TRUE.equals(isStockOrUta)) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -842,9 +842,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsUta, methodName, "privateChannel", false);
         Boolean privateChannel = _arr1.first();
         Map<String, Object> paramsPrivateChannel = _arr1.second();
-        List<Object> _arr2 = this.getInstType(methodName, market, uta, paramsPrivateChannel);
-        String instType = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        Map<String, Object> paramsInstType = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<String, Map<String, Object>> _arr2 = this.getInstType(methodName, market, uta, paramsPrivateChannel);
+        String instType = _arr2.first();
+        Map<String, Object> paramsInstType = _arr2.second();
         Map<String, Object> paramsRequest = paramsInstType;
         if (Boolean.TRUE.equals(uta)) {
             Map<String, Object> _m3 = new HashMap<String, Object>();
@@ -917,9 +917,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         for (int i = 0; i < java.util.Objects.requireNonNullElse(symbolsLength, 0L).intValue(); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
             Map<String, Object> market2 = this.market(symbol);
-            List<Object> _arr1 = this.getInstType("watchOrderBookForSymbols", market2, isStockOrUta, paramsCursor);
-            String instType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            Map<String, Object> paramsInstType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchOrderBookForSymbols", market2, isStockOrUta, paramsCursor);
+            String instType = _arr1.first();
+            Map<String, Object> paramsInstType = _arr1.second();
             paramsCursor = paramsInstType;
             Map<String, Object> args = new HashMap<String, Object>();
             args.put("instType", instType);
@@ -1135,10 +1135,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
     }
@@ -1158,7 +1158,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -1180,9 +1180,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
             Map<String, Object> market = this.market(symbol);
-            List<Object> _arr1 = this.getInstType("watchTradesForSymbols", market, uta, paramsCursor);
-            String instType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            Map<String, Object> paramsInstType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchTradesForSymbols", market, uta, paramsCursor);
+            String instType = _arr1.first();
+            Map<String, Object> paramsInstType = _arr1.second();
             paramsCursor = paramsInstType;
             Map<String, Object> args = new HashMap<String, Object>();
             args.put("instType", instType);
@@ -1245,8 +1245,8 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
 
     private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> values = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", false);
-        Boolean uta = (Boolean) (((values) == null || (0) < 0 || (0) >= (values).size() ? null : (values).get(0)));
+        Pair<Boolean, Map<String, Object>> values = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", false);
+        Boolean uta = ((values) == null ? null : (values).first());
         String channelTopic = "trade";
         if (Boolean.TRUE.equals(uta)) {
             channelTopic = "publicTrade";
@@ -1470,7 +1470,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -1492,9 +1492,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         Map<String, Object> paramsInstType = paramsUta;
         if (Boolean.TRUE.equals(hasSymbols)) {
-            List<Object> _arr1 = this.getInstType("watchPositions", market, uta, paramsUta);
-            instType = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            paramsInstType = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchPositions", market, uta, paramsUta);
+            instType = _arr1.first();
+            paramsInstType = _arr1.second();
         }
         if (Boolean.TRUE.equals(uta)) {
             instType = "UTA";
@@ -1758,7 +1758,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1812,9 +1812,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         String instType = "SPOT";
         Map<String, Object> paramsInstType = paramsSubType;
         if (!(Boolean.TRUE.equals(useSpotInstType))) {
-            List<Object> _arr4 = this.getInstType("watchOrders", market, uta, paramsSubType);
-            instType = (String) ((_arr4 == null || 0 >= _arr4.size() ? null : _arr4.get(0)));
-            paramsInstType = (Map<String, Object>) (Object) ((_arr4 == null || 1 >= _arr4.size() ? null : _arr4.get(1)));
+            Pair<String, Map<String, Object>> _arr4 = this.getInstType("watchOrders", market, uta, paramsSubType);
+            instType = _arr4.first();
+            paramsInstType = _arr4.second();
         }
         if (((java.util.Objects.equals(type, "spot")) && ((((symbolResolved) != null))))) {
             String resolvedSymbol = this.safeString(market, "symbol", "");
@@ -2324,7 +2324,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2351,9 +2351,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         String instType = "SPOT";
         Map<String, Object> paramsInstType = paramsUta;
         if (!(Boolean.TRUE.equals(useSpotInstType))) {
-            List<Object> _arr2 = this.getInstType("watchMyTrades", market, uta, paramsUta);
-            instType = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-            paramsInstType = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+            Pair<String, Map<String, Object>> _arr2 = this.getInstType("watchMyTrades", market, uta, paramsUta);
+            instType = _arr2.first();
+            paramsInstType = _arr2.second();
         }
         if (Boolean.TRUE.equals(uta)) {
             instType = "UTA";
@@ -2855,10 +2855,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
+    private Boolean authenticateCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String url = this.safeString(parameters, "url", "");
@@ -2881,7 +2881,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             Map<String, Object> message = this.extend(request, parameters);
             this.<Object>watch(url, messageHash, message, messageHash, null);
         }
-        return (future).getFuture().join();
+        return (Boolean) ((future).getFuture().join());
     }
 
     public CompletableFuture<Object> watchPrivate(Boolean uta, String messageHash, String subscriptionHash, Map<String, Object> args, Map<String, Object> parameters) {

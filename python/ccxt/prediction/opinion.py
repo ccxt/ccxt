@@ -6,6 +6,7 @@
 from ccxt.async_support.base.prediction_exchange import PredictionExchange
 from ccxt.abstract.prediction.opinion import ImplicitAPI
 import asyncio
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByOutcomeById
 from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams
 from ccxt.async_support.base.ws.client import Client
@@ -857,8 +858,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         """
         interval = self.safe_string(self.timeframes, timeframe)
         if interval is None:
-            timeframes = self.extend({}, self.timeframes)
-            supportedKeys = list(timeframes.keys())
+            supportedKeys = list(self.timeframes.keys())
             raise BadRequest(self.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + ', '.join(supportedKeys))
         outcomeObj = await self.load_outcome(outcome)
         tokenId = self.safe_string(outcomeObj, 'outcomeId')
@@ -1576,7 +1576,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         return {
             'r': '0x' + r,
             's': '0x' + s,
-            'v': sum(x for x in (27, self.safe_integer(signature, 'v')) if isinstance(x, (int, float))),
+            'v': (27 + (self.safe_integer(signature, 'v') or 0)),
         }
 
     def sign_message(self, message: str | bytes, privateKey: str) -> dict:
@@ -1759,7 +1759,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         elif msgType == 'trade.record.new':
             self.handle_my_trade(client, message)
 
-    def opinion_outcome_by_market_id_side(self, marketId: Int, outcomeSide: Int) -> dict:
+    def opinion_outcome_by_market_id_side(self, marketId: Int, outcomeSide: Int) -> Optional[dict]:
         """
         @ignore
         resolves a cached outcome object from the numeric marketId + outcomeSide (1 yes / 2 no) the user channels report instead of a tokenId - cache-only, returns None on a cold cache
@@ -1769,8 +1769,7 @@ class opinion(PredictionExchange, ImplicitAPI):
         """
         if (marketId is None) or (self.markets is None):
             return None
-        markets = self.extend({}, self.markets)
-        marketKeys = list(markets.keys())
+        marketKeys = list(self.markets.keys())
         marketKeysLength = len(marketKeys)
         for i in range(0, marketKeysLength):
             market = self.safe_dict(self.markets, marketKeys[i])

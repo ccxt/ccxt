@@ -11,8 +11,8 @@ pub fn testIsDictionary() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     assert!(matches!(&Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))])), Value::Dict(_)));
     assert!(!(matches!(&Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]), Value::Dict(_))));
-    assert!(!(matches!(&Value::Null, Value::Dict(_))));
-    assert!(!(matches!(&Value::Null, Value::Dict(_))));
+    assert!(!(matches!(&ccxt::value::NULL, Value::Dict(_))));
+    assert!(!(matches!(&ccxt::value::NULL, Value::Dict(_))));
     assert!(!(matches!(&Value::Str("str".into()), Value::Dict(_))));
     assert!(!(matches!(&Value::Int(5i64), Value::Dict(_))));
     assert!(!(matches!(&Value::Bool(true), Value::Dict(_))));

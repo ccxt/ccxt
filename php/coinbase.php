@@ -1807,7 +1807,7 @@ class coinbase extends Exchange {
         return $newMarkets;
     }
 
-    public function parse_spot_market(array $market, array $feeTier): array {
+    public function parse_spot_market(array $market, array $feeTier): ?array {
         //
         //         {
         //             "product_id": "TONE-USD",
@@ -1907,7 +1907,7 @@ class coinbase extends Exchange {
         ));
     }
 
-    public function parse_contract_market(array $market, ?array $feeTier = null): array {
+    public function parse_contract_market(array $market, ?array $feeTier = null): ?array {
         // expiring
         //
         //        {
@@ -5711,9 +5711,14 @@ class coinbase extends Exchange {
             }
         }
         $advancedTrade = $this->safe_bool($this->options, 'advanced', false);
-        $envelope = (($response === null) || (gettype($response) === 'array' && array_is_list($response))) ? array() : $response;
-        if (!(is_array($envelope) && array_key_exists('data', $envelope)) && !$advancedTrade) {
-            throw new ExchangeError($this->id . ' failed due to a malformed response ' . $this->json($response));
+        if (!$advancedTrade) {
+            if (($response === null) || (gettype($response) === 'array' && array_is_list($response)) || !$this->is_dictionary($response)) {
+                throw new ExchangeError($this->id . ' failed due to a malformed response ' . $this->json($response));
+            }
+            $envelope = $response;
+            if (!(is_array($envelope) && array_key_exists('data', $envelope))) {
+                throw new ExchangeError($this->id . ' failed due to a malformed response ' . $this->json($response));
+            }
         }
         return null;
     }

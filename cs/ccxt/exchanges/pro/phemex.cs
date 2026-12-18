@@ -300,7 +300,7 @@ public partial class phemex : ccxt.phemex
         //
         IDictionary<string, object> balanceState = this.balance;
         balanceState["info"] = message;
-        Int64 messageLength = (message).Count;
+        Int64 messageLength = ((message)?.Count ?? 0);
         for (int i = 0; i < ((int)messageLength); i++)
         {
             IDictionary<string, object> balance = this.safeDict(message, i);
@@ -396,7 +396,7 @@ public partial class phemex : ccxt.phemex
         }
         List<object> trades = this.safeList2(message, "trades", "trades_p", new List<object>() {});
         List<ccxt.Trade> parsed = this.parseTrades(trades, market);
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(parsed[i]));
         }
@@ -462,7 +462,7 @@ public partial class phemex : ccxt.phemex
             }
             ohlcvsBySymbol[symbol] = symbolOhlcvs;
             this.ohlcvs = ohlcvsBySymbol;
-            for (int i = 0; i < (ohlcvs).Count; i++)
+            for (int i = 0; i < ((ohlcvs)?.Count ?? 0); i++)
             {
                 stored.append(ohlcvs[i]);
             }
@@ -539,7 +539,7 @@ public partial class phemex : ccxt.phemex
         Int64 requestId = this.requestId();
         string subscriptionHash = (name + ".subscribe");
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             messageHashes.Add(("ticker:" + ((string)symbolsNormalized[i])));
         }
@@ -811,7 +811,7 @@ public partial class phemex : ccxt.phemex
 
     public virtual void customHandleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas, IDictionary<string, object> market = null)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.customHandleDelta(bookside, this.safeList(deltas, i, new List<object>() {}), market);
         }
@@ -1062,7 +1062,7 @@ public partial class phemex : ccxt.phemex
         //    ]
         //
         string channel = "trades";
-        Int64 tradesLength = (message).Count;
+        Int64 tradesLength = ((message)?.Count ?? 0);
         if ((tradesLength == 0L))
         {
             return;
@@ -1339,13 +1339,13 @@ public partial class phemex : ccxt.phemex
             List<object> closed = this.safeList(ordersDict, "closed", new List<object>() {});
             List<object> open = this.safeList(ordersDict, "open", new List<object>() {});
             List<object> orders = this.arrayConcat(open, closed);
-            Int64 ordersLength = (orders).Count;
+            Int64 ordersLength = ((orders)?.Count ?? 0);
             if ((ordersLength == 0L))
             {
                 return;
             }
             trades = this.safeList(ordersDict, "fills", new List<object>() {});
-            for (int i = 0; i < (orders).Count; i++)
+            for (int i = 0; i < ((orders)?.Count ?? 0); i++)
             {
                 ccxt.Order parsedOrder = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}));
                 parsedOrders.Add(ccxt.BaseExchange.FromOrder(parsedOrder));

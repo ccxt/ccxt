@@ -47,7 +47,7 @@ public partial class apex : ccxt.apex
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -55,7 +55,7 @@ public partial class apex : ccxt.apex
         string url = this.getWsPublicUrl();
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -180,7 +180,7 @@ public partial class apex : ccxt.apex
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -189,7 +189,7 @@ public partial class apex : ccxt.apex
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
         Int64? limitValue = ((((limit == null))) ? 25L : limit);
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -212,7 +212,7 @@ public partial class apex : ccxt.apex
         // are already subscribed, skip the subscribe entirely.
         WebSocketClient client = this.client(url);
         List<object> newTopics = new List<object>();
-        for (int i = 0; i < (topics).Count; i++)
+        for (int i = 0; i < ((topics)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
@@ -333,7 +333,7 @@ public partial class apex : ccxt.apex
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -384,7 +384,7 @@ public partial class apex : ccxt.apex
         List<object> messageHashes = new List<object>();
         string url = this.getWsPublicUrl();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -510,7 +510,7 @@ public partial class apex : ccxt.apex
         string url = this.getWsPublicUrl();
         List<object> rawHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             string symbolString = this.safeString(data, 0);
@@ -757,7 +757,7 @@ public partial class apex : ccxt.apex
         }
         ccxt.pro.ArrayCache trades = this.myTrades;
         Dictionary<string, object> symbols = new Dictionary<string, object>() {};
-        for (int i = 0; i < (lists).Count; i++)
+        for (int i = 0; i < ((lists)?.Count ?? 0); i++)
         {
             ccxt.Trade parsed = this.parseWsTrade(this.safeDict(lists, i, new Dictionary<string, object>() {}));
             string symbol = parsed.symbol;
@@ -814,7 +814,7 @@ public partial class apex : ccxt.apex
         }
         ccxt.pro.ArrayCache orders = this.orders;
         Dictionary<string, object> symbols = new Dictionary<string, object>() {};
-        for (int i = 0; i < (lists).Count; i++)
+        for (int i = 0; i < ((lists)?.Count ?? 0); i++)
         {
             ccxt.Order parsed = this.parseOrder(this.safeDict(lists, i, new Dictionary<string, object>() {}));
             string symbol = parsed.symbol;
@@ -852,7 +852,7 @@ public partial class apex : ccxt.apex
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             cache.append(positions[i]);
         }
@@ -895,7 +895,7 @@ public partial class apex : ccxt.apex
         }
         ccxt.pro.ArrayCache cache = this.positions;
         List<object> newPositions = new List<object>();
-        for (int i = 0; i < (lists).Count; i++)
+        for (int i = 0; i < ((lists)?.Count ?? 0); i++)
         {
             Dictionary<string, object> position = this.parsePosition(this.safeDict(lists, i, new Dictionary<string, object>() {}));
             string side = this.safeString(position, "side");
@@ -919,7 +919,7 @@ public partial class apex : ccxt.apex
             }
         }
         List<object> messageHashes = this.findMessageHashes(client, "positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));

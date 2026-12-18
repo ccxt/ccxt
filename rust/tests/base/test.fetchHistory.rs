@@ -9,8 +9,8 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub async fn testFetchHistoryBase() -> Value {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("fetchHistoryCacheSize".to_string(), Value::Int(2i64)), ("enableRateLimit".to_string(), Value::Bool(false))])));
-    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("fetchHistoryCacheSize".into())) == Value::Int(2i64)));
-    let mut trueAssertion = (exchange.parse_number(Value::Null, &[]) == Value::Null);
+    assert!((crate::tests_support::shared::exchange_prop(&*exchange, Value::Str("fetchHistoryCacheSize".into())) == Value::Int(2i64)));
+    let trueAssertion = matches!(&exchange.parse_number(&ccxt::value::NULL, &[]), Value::Null);
     let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample1".into()), &[]).await;
     })).await;
@@ -18,7 +18,7 @@ pub async fn testFetchHistoryBase() -> Value {
         let error = ccxt::error::CaughtError::from_panic(__panic);
         assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(1i64)));
+    assert!(((exchange.get_fetch_cache().len() as i64) == 1i64));
     let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample2".into()), &[]).await;
     })).await;
@@ -26,7 +26,7 @@ pub async fn testFetchHistoryBase() -> Value {
         let error = ccxt::error::CaughtError::from_panic(__panic);
         assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(2i64)));
+    assert!(((exchange.get_fetch_cache().len() as i64) == 2i64));
     let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample3".into()), &[]).await;
     })).await;
@@ -34,7 +34,7 @@ pub async fn testFetchHistoryBase() -> Value {
         let error = ccxt::error::CaughtError::from_panic(__panic);
         assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(2i64)));
+    assert!(((exchange.get_fetch_cache().len() as i64) == 2i64));
     assert!(((1i64 + 1i64) < 3i64));
     Value::Null
 }

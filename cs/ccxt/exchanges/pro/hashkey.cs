@@ -283,7 +283,7 @@ public partial class hashkey : ccxt.hashkey
         if ((data != null))
         {
             data = this.sortBy(data, "t");
-            for (int i = 0; i < (data).Count; i++)
+            for (int i = 0; i < ((data)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> trade = this.safeDict(data, i);
                 ccxt.Trade parsed = this.parseWsTrade(trade, market);
@@ -620,7 +620,7 @@ public partial class hashkey : ccxt.hashkey
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(((messageHash + ":") + symbol));

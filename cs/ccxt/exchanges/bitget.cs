@@ -209,7 +209,7 @@ public partial class bitget : Exchange
         }
         List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>();
         bool? fetchMargins = false;
-        for (int i = 0; i < (types).Count; i++)
+        for (int i = 0; i < ((types)?.Count ?? 0); i++)
         {
             string type = this.safeString(types, i, "");
             if ((((type == "swap")) || ((type == "future"))))
@@ -247,7 +247,7 @@ public partial class bitget : Exchange
         List<object> markets = new List<object>();
         this.options["crossMarginPairsData"] = new List<object>() {};
         this.options["isolatedMarginPairsData"] = new List<object>() {};
-        for (int i = 0; i < (results).Count; i++)
+        for (int i = 0; i < ((results)?.Count ?? 0); i++)
         {
             if ((i == spotInstrumentsIndex))
             {
@@ -347,7 +347,7 @@ public partial class bitget : Exchange
         //     }
         //
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string quoteId = this.safeString(market, "quoteCoin");
@@ -532,7 +532,7 @@ public partial class bitget : Exchange
         }
         List<object> results = new List<object>(await Task.WhenAll(promises));
         List<object> markets = new List<object>();
-        for (int i = 0; i < (results).Count; i++)
+        for (int i = 0; i < ((results)?.Count ?? 0); i++)
         {
             IDictionary<string, object> res = this.safeDict(results, i);
             List<object> data = this.safeList(res, "data", new List<object>() {});
@@ -633,7 +633,7 @@ public partial class bitget : Exchange
         //     }
         //
         List<ccxt.MarketInterface> result = new List<ccxt.MarketInterface>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string quoteId = this.safeString(market, "quoteCoin");
@@ -1056,14 +1056,14 @@ public partial class bitget : Exchange
         //     }
         //
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        Int64? minNotional = 0L;
-        for (int i = 0; i < (info).Count; i++)
+        double? minNotional = 0.0;
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i, new Dictionary<string, object>() {});
             double? minimumNotional = this.safeNumber2(item, "startUnit", "minTierValue");
             if ((minimumNotional != null))
             {
-                minNotional = ((Int64?)minimumNotional);
+                minNotional = minimumNotional;
             }
             double? maxNotional = this.safeNumberN(item, new List<object>() { "endUnit", "maxBorrowableAmount", "baseMaxBorrowableAmount", "maxTierValue" });
             string marginCurrency = this.safeString2(item, "coin", "baseCoin");
@@ -1071,7 +1071,7 @@ public partial class bitget : Exchange
             string currencyId = ((((marginCurrency != null))) ? marginCurrency : baseVar);
             string marketId = this.safeString(item, "symbol");
             tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() { { "tier", this.safeInteger2(item, "level", "tier") }, { "symbol", this.safeSymbol(marketId, market) }, { "currency", this.safeCurrencyCode(currencyId) }, { "minNotional", minNotional }, { "maxNotional", maxNotional }, { "maintenanceMarginRate", this.safeNumberN(item, new List<object>() { "keepMarginRate", "maintainMarginRate", "mmr" }) }, { "maxLeverage", this.safeNumber(item, "leverage") }, { "info", item } }));
-            minNotional = ((Int64?)maxNotional);
+            minNotional = maxNotional;
         }
         return tiers;
     }
@@ -2066,7 +2066,7 @@ public partial class bitget : Exchange
         {
             if ((symbols != null))
             {
-                Int64 symbolsLength = (symbols).Count;
+                Int64 symbolsLength = ((symbols)?.Count ?? 0);
                 if ((symbolsLength == 1L))
                 {
                     request["symbol"] = this.safeString(market, "id");
@@ -2099,7 +2099,7 @@ public partial class bitget : Exchange
         {
             // for returning only tokenized stock symbols
             List<object> allSymbols = this.symbols;
-            for (int i = 0; i < (allSymbols).Count; i++)
+            for (int i = 0; i < ((allSymbols)?.Count ?? 0); i++)
             {
                 string symbol = ((string)allSymbols[i]);
                 Dictionary<string, object> entry = this.market(symbol);
@@ -2870,7 +2870,7 @@ public partial class bitget : Exchange
         //     }
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(data, i, new Dictionary<string, object>() {});
             string marketId = this.safeString(entry, "symbol");
@@ -3385,7 +3385,7 @@ public partial class bitget : Exchange
         //         "balance": "0.01"
         //     }
         //
-        for (int i = 0; i < (balance).Count; i++)
+        for (int i = 0; i < ((balance)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(balance, i);
             Dictionary<string, object> account = this.account();
@@ -3453,7 +3453,7 @@ public partial class bitget : Exchange
         //           // "symbol": "BTCUSDT" // only for isolated margin
         //       }
         //
-        for (int i = 0; i < (balance).Count; i++)
+        for (int i = 0; i < ((balance)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(balance, i);
             Dictionary<string, object> account = this.account();
@@ -4522,7 +4522,7 @@ public partial class bitget : Exchange
         List<object> ordersRequests = new List<object>();
         string symbol = null;
         string marginMode = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -4607,7 +4607,7 @@ public partial class bitget : Exchange
         List<object> ordersRequests = new List<object>();
         string symbol = null;
         string marginMode = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -5224,7 +5224,7 @@ public partial class bitget : Exchange
         (string?, IDictionary<string, object>) _tuple74 = this.handleProductTypeAndParams(market, parameters);
         string productType = _tuple74.Item1;
         List<object> requestList = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             string individualId = this.safeString(ids, i);
             Dictionary<string, object> order = new Dictionary<string, object>() { { "orderId", individualId }, { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "category", productType } };
@@ -5294,7 +5294,7 @@ public partial class bitget : Exchange
         bool? trigger = this.safeBool2(paramsUTA, "stop", "trigger");
         paramsUTA = this.omit(paramsUTA, new List<object>() { "stop", "trigger" });
         List<object> orderIdList = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             string individualId = this.safeString(ids, i);
             Dictionary<string, object> orderId = new Dictionary<string, object>() { { "orderId", individualId } };
@@ -5658,7 +5658,7 @@ public partial class bitget : Exchange
         }
         else
         {
-            Int64 dataListLength = (dataList).Count;
+            Int64 dataListLength = ((dataList)?.Count ?? 0);
             if ((dataListLength > 0L))
             {
                 IDictionary<string, object> first = this.safeDict(dataList, 0, new Dictionary<string, object>() {});
@@ -6153,7 +6153,7 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        return this.filterOrdersByStatus(orders, "closed");
     }
 
     /**
@@ -6187,7 +6187,7 @@ public partial class bitget : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        return this.filterOrdersByStatus(orders, "canceled");
     }
 
     /**
@@ -7615,7 +7615,7 @@ public partial class bitget : Exchange
         //     }
         //
         List<ccxt.Position> result = new List<ccxt.Position>();
-        for (int i = 0; i < (position).Count; i++)
+        for (int i = 0; i < ((position)?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsedPosition = this.parsePosition(this.safeDict(position, i, new Dictionary<string, object>() {}), market);
             result.Add(new ccxt.Position(parsedPosition));
@@ -7944,7 +7944,7 @@ public partial class bitget : Exchange
             result = this.safeList(response, "data", new List<object>() {});
         }
         List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>();
-        for (int i = 0; i < (result).Count; i++)
+        for (int i = 0; i < ((result)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)result[i]);
             string marketId = this.safeString(entry, "symbol");
@@ -8355,7 +8355,7 @@ public partial class bitget : Exchange
     public virtual List<ccxt.FundingHistory> parseFundingHistories(IList<object> contracts, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
         List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>();
-        for (int i = 0; i < (contracts).Count; i++)
+        for (int i = 0; i < ((contracts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> contract = this.safeDict(contracts, i);
             // for non-uta, we've set bussinessType in request payload. Not sure why this existed.
@@ -10002,7 +10002,7 @@ public partial class bitget : Exchange
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbols[0]));

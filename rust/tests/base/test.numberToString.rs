@@ -9,20 +9,20 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testNumberToString() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("regirock".into()))])));
-    assert!((Value::from(exchange.number_to_string(Value::Float((-7.8e-7f64)))) == Value::Str("-0.00000078".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(7.8e-7f64))) == Value::Str("0.00000078".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float((-0.0000017805f64)))) == Value::Str("-0.0000017805".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(0.0000017805f64))) == Value::Str("0.0000017805".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float((-7.0005e+27f64)))) == Value::Str("-7000500000000000000000000000".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(7.0005e+27f64))) == Value::Str("7000500000000000000000000000".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float((-7.9e+27f64)))) == Value::Str("-7900000000000000000000000000".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(7e+27f64))) == Value::Str("7000000000000000000000000000".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(7.9e+27f64))) == Value::Str("7900000000000000000000000000".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float((-12.345f64)))) == Value::Str("-12.345".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(12.345f64))) == Value::Str("12.345".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Int(0i64))) == Value::Str("0".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(7.35946e+21f64))) == Value::Str("7359460000000000000000".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(1e-8f64))) == Value::Str("0.00000001".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float(1e-7f64))) == Value::Str("0.0000001".into())));
-    assert!((Value::from(exchange.number_to_string(Value::Float((-1e-7f64)))) == Value::Str("-0.0000001".into())));
+    assert!((exchange.number_to_string((-7.8e-7f64)).as_deref() == Some("-0.00000078")));
+    assert!((exchange.number_to_string(7.8e-7f64).as_deref() == Some("0.00000078")));
+    assert!((exchange.number_to_string((-0.0000017805f64)).as_deref() == Some("-0.0000017805")));
+    assert!((exchange.number_to_string(0.0000017805f64).as_deref() == Some("0.0000017805")));
+    assert!((exchange.number_to_string((-7.0005e+27f64)).as_deref() == Some("-7000500000000000000000000000")));
+    assert!((exchange.number_to_string(7.0005e+27f64).as_deref() == Some("7000500000000000000000000000")));
+    assert!((exchange.number_to_string((-7.9e+27f64)).as_deref() == Some("-7900000000000000000000000000")));
+    assert!((exchange.number_to_string(7e+27f64).as_deref() == Some("7000000000000000000000000000")));
+    assert!((exchange.number_to_string(7.9e+27f64).as_deref() == Some("7900000000000000000000000000")));
+    assert!((exchange.number_to_string((-12.345f64)).as_deref() == Some("-12.345")));
+    assert!((exchange.number_to_string(12.345f64).as_deref() == Some("12.345")));
+    assert!((exchange.number_to_string(0i64).as_deref() == Some("0")));
+    assert!((exchange.number_to_string(7.35946e+21f64).as_deref() == Some("7359460000000000000000")));
+    assert!((exchange.number_to_string(1e-8f64).as_deref() == Some("0.00000001")));
+    assert!((exchange.number_to_string(1e-7f64).as_deref() == Some("0.0000001")));
+    assert!((exchange.number_to_string((-1e-7f64)).as_deref() == Some("-0.0000001")));
 }

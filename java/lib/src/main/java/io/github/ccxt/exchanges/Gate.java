@@ -74,10 +74,10 @@ public class Gate extends GateApi {
      * @returns {boolean} true or false if the enabled unified account is enabled or not and sets the unifiedAccount option if it is undefined
      */
     public CompletableFuture<Boolean> loadUnifiedStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadUnifiedStatusCore(parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.loadUnifiedStatusCore(parameters));
     }
 
-    private Object loadUnifiedStatusCore(Map<String, Object> parameters) {
+    private Boolean loadUnifiedStatusCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Boolean unifiedAccount = this.safeBool(this.options, "unifiedAccount", null);
         if (((unifiedAccount) == null)) {
@@ -109,10 +109,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<Map<String, Object>> upgradeUnifiedTradeAccount(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.upgradeUnifiedTradeAccountCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.upgradeUnifiedTradeAccountCore(parameters));
     }
 
-    private Object upgradeUnifiedTradeAccountCore(Map<String, Object> parameters) {
+    private Map<String, Object> upgradeUnifiedTradeAccountCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.privateUnifiedPutUnifiedMode(parameters)).join();
     }
@@ -126,10 +126,10 @@ public class Gate extends GateApi {
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
+    private Long fetchTimeCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicSpotGetTime(parameters)).join();
         //
@@ -228,10 +228,10 @@ public class Gate extends GateApi {
      * @returns {object[]} an array of objects representing market data
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
@@ -239,7 +239,7 @@ public class Gate extends GateApi {
         if (Boolean.TRUE.equals(this.checkRequiredCredentials(false))) {
             (this.loadUnifiedStatus(new HashMap<String, Object>())).join();
         }
-        List<Object> rawPromises = new ArrayList<Object>();
+        List<CompletableFuture<?>> rawPromises = new ArrayList<CompletableFuture<?>>();
         Object fetchMarketsOptions = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         List<Object> types = (List<Object>) (Object) (this.safeList(fetchMarketsOptions, "types", new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option"))));
         for (int i = 0; i < (int) ((long) (types).size()); i++) {
@@ -256,13 +256,12 @@ public class Gate extends GateApi {
                 (rawPromises).add(this.fetchOptionMarkets(parameters));
             }
         }
-        List<CompletableFuture<?>> _pf0 = (rawPromises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> results = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> results = (CompletableFuture.allOf(rawPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(rawPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         return this.arraysConcat(results);
     }
 
     public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchSpotMarketsCore(Map<String, Object> parameters) {
@@ -400,10 +399,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters));
     }
 
-    private Object fetchSwapMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         List<Object> result = new ArrayList<Object>();
         List<String> swapSettlementCurrencies = this.getSettlementCurrencies("swap", "fetchMarkets");
@@ -423,17 +422,17 @@ public class Gate extends GateApi {
                 }
             }
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     public CompletableFuture<List<MarketInterface>> fetchFutureMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFutureMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFutureMarketsCore(parameters));
     }
 
-    private Object fetchFutureMarketsCore(Map<String, Object> parameters) {
+    private List<MarketInterface> fetchFutureMarketsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "sandboxMode", false))) {
-            return new ArrayList<Object>();
+            return new ArrayList<MarketInterface>();
         }
         List<Object> result = new ArrayList<Object>();
         List<String> futureSettlementCurrencies = this.getSettlementCurrencies("future", "fetchMarkets");
@@ -450,7 +449,7 @@ public class Gate extends GateApi {
                 }
             }
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
     public MarketInterface parseContractMarket(Map<String, Object> market, String settleId) {
@@ -654,7 +653,7 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<List<MarketInterface>> fetchOptionMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarketInterface ? (MarketInterface) _el : new MarketInterface(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOptionMarketsCore(Map<String, Object> parameters) {
@@ -794,10 +793,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<List<String>> fetchOptionUnderlyings() {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionUnderlyingsCore()).thenApply(res -> (List<String>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOptionUnderlyingsCore());
     }
 
-    private Object fetchOptionUnderlyingsCore() {
+    private List<String> fetchOptionUnderlyingsCore() {
         List<Object> underlyingsResponse = (this.publicOptionsGetUnderlyings()).join();
         //
         //    [
@@ -818,7 +817,7 @@ public class Gate extends GateApi {
         return underlyings;
     }
 
-    public List<Object> prepareRequest(Map<String, Object> market, String type, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> prepareRequest(Map<String, Object> market, String type, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         /**
          * @ignore
@@ -851,13 +850,13 @@ public class Gate extends GateApi {
                 }
                 String settle = this.safeStringLower(parameters, "settle", defaultSettle);
                 (request).put("settle", settle);
-                return new ArrayList<Object>(Arrays.asList(request, this.omit(parameters, "settle")));
+                return new Pair<>(request, this.omit(parameters, "settle"));
             }
         }
-        return new ArrayList<Object>(Arrays.asList(request, parameters));
+        return new Pair<>(request, parameters);
     }
 
-    public List<Object> spotOrderPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> spotOrderPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> parameters) {
         if (trigger == null) { trigger = false; }
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         /**
@@ -870,9 +869,9 @@ public class Gate extends GateApi {
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        List<Object> _arr0 = this.getMarginMode(trigger, parameters);
-        String marginMode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getMarginMode(trigger, parameters);
+        String marginMode = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         if (!(Boolean.TRUE.equals(trigger))) {
             if (((market) == null)) {
@@ -881,10 +880,10 @@ public class Gate extends GateApi {
             (request).put("account", marginMode);
             (request).put("currency_pair", ((market) == null ? null : (market).get("id")));
         }
-        return new ArrayList<Object>(Arrays.asList(request, query));
+        return new Pair<>(request, query);
     }
 
-    public List<Object> multiOrderSpotPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> multiOrderSpotPrepareRequest(Map<String, Object> market, Boolean trigger, Map<String, Object> parameters) {
         if (trigger == null) { trigger = false; }
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         /**
@@ -897,9 +896,9 @@ public class Gate extends GateApi {
          * @param {object} [params] request parameters
          * @returns the api request object, and the new params object with non-needed parameters removed
          */
-        List<Object> _arr0 = this.getMarginMode(trigger, parameters);
-        String marginMode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.getMarginMode(trigger, parameters);
+        String marginMode = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("account", marginMode);
         if (((market) != null)) {
@@ -910,10 +909,10 @@ public class Gate extends GateApi {
                 (request).put("currency_pair", ((market) == null ? null : (market).get("id")));
             }
         }
-        return new ArrayList<Object>(Arrays.asList(request, query));
+        return new Pair<>(request, query);
     }
 
-    public List<Object> getMarginMode(Boolean trigger, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> getMarginMode(Boolean trigger, Map<String, Object> parameters) {
         /**
          * @ignore
          * @method
@@ -948,7 +947,7 @@ public class Gate extends GateApi {
         if (Boolean.TRUE.equals(isUnifiedAccount)) {
             marginMode = "unified";
         }
-        return new ArrayList<Object>(Arrays.asList(marginMode, paramsUnifiedAccount));
+        return new Pair<>(marginMode, paramsUnifiedAccount);
     }
 
     public List<String> getSettlementCurrencies(String type, String method) {
@@ -967,10 +966,10 @@ public class Gate extends GateApi {
      * @returns {object} an associative dictionary of currencies
      */
     public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // sandbox/testnet only supports future markets
         Map<String, Object> apiBackup = this.safeDict(this.urls, "apiBackup", (Map<String, Object>) null);
@@ -1094,9 +1093,9 @@ public class Gate extends GateApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " fetchFundingRate() supports swap contracts only"));
         }
-        List<Object> _arr0 = this.prepareRequest(market, null, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         Map<String, Object> response = (this.publicFuturesGetSettleContractsContract(this.extend(request, query))).join();
         //
         //    [
@@ -1169,9 +1168,9 @@ public class Gate extends GateApi {
             String firstSymbol = this.safeString(symbolsNormalized, 0L);
             market = this.market(firstSymbol);
         }
-        List<Object> _arr0 = this.prepareRequest(market, "swap", parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, "swap", parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         List<Object> response = (this.publicFuturesGetSettleContracts(this.extend(request, query))).join();
         //
         //    [
@@ -1306,10 +1305,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<Map<String, Object>> fetchNetworkDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchNetworkDepositAddressCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchNetworkDepositAddressCore(code, parameters));
     }
 
-    private Object fetchNetworkDepositAddressCore(String code, Map<String, Object> parameters) {
+    private Map<String, Object> fetchNetworkDepositAddressCore(String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1361,10 +1360,10 @@ public class Gate extends GateApi {
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
     public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters));
     }
 
-    private Object fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1569,10 +1568,10 @@ public class Gate extends GateApi {
      */
     @Deprecated
     public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters));
     }
 
-    private Object fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
+    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -1738,7 +1737,7 @@ public class Gate extends GateApi {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1755,9 +1754,9 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchFundingHistory", market, parameters, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        List<Object> _arr1 = this.prepareRequest(market, type, query);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, type, query);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         (request).put("type", "fund");
         if (((since) != null)) {
             // from should be integer
@@ -1854,9 +1853,9 @@ public class Gate extends GateApi {
         //         'with_id': true, // return order book ID
         //     };
         //
-        List<Object> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         if (((limit) != null)) {
             // gateeu returns an empty book for a spot limit above 100
             Long maxSpotLimit = this.parseToInt(this.handleOption("fetchOrderBook", "maxSpotLimit", 1000L));
@@ -1946,10 +1945,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<Map<String, Object>> requestOrderBook(Map<String, Object> market, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestOrderBookCore(market, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestOrderBookCore(market, request));
     }
 
-    private Object requestOrderBookCore(Map<String, Object> market, Map<String, Object> request) {
+    private Map<String, Object> requestOrderBookCore(Map<String, Object> market, Map<String, Object> request) {
         if ((((Boolean.TRUE.equals(this.safeBool(market, "spot", false)))) || ((Boolean.TRUE.equals(this.safeBool(market, "margin", false)))))) {
             return (this.publicSpotGetOrderBook(request)).join();
         } else if (Boolean.TRUE.equals(this.safeBool(market, "swap", false))) {
@@ -1984,9 +1983,9 @@ public class Gate extends GateApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.prepareRequest(market, null, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         List<Object> response = (this.requestTickers(market, request, query)).join();
         Map<String, Object> ticker = (Map<String, Object>) null;
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("option")))) {
@@ -2009,10 +2008,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<List<Object>> requestTickers(Map<String, Object> market, Map<String, Object> request, Map<String, Object> query) {
-        return BaseExchange.supplyAsync(() -> this.requestTickersCore(market, request, query)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestTickersCore(market, request, query));
     }
 
-    private Object requestTickersCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> query) {
+    private List<Object> requestTickersCore(Map<String, Object> market, Map<String, Object> request, Map<String, Object> query) {
         if ((((Boolean.TRUE.equals(this.safeBool(market, "spot", false)))) || ((Boolean.TRUE.equals(this.safeBool(market, "margin", false)))))) {
             return (this.publicSpotGetTickers(this.extend(request, query))).join();
         } else if (Boolean.TRUE.equals(this.safeBool(market, "swap", false))) {
@@ -2176,9 +2175,9 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        List<Object> _arr1 = this.prepareRequest((Map<String, Object>) null, type, query);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest((Map<String, Object>) null, type, query);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         (request).put("timezone", "utc0");
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin")))) {
             return this.parseTickers((this.publicSpotGetTickers(this.extend(request, requestParams))).join(), symbolsNormalized, new HashMap<String, Object>());
@@ -2246,12 +2245,12 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, paramsUnifiedAccount, null);
         String type = _arr1.first();
         Map<String, Object> query = _arr1.second();
-        List<Object> _arr2 = this.prepareRequest((Map<String, Object>) null, type, query);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
-        List<Object> _arr3 = this.getMarginMode(false, requestParams);
-        String marginMode = (String) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
-        Map<String, Object> requestQuery = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.prepareRequest((Map<String, Object>) null, type, query);
+        Map<String, Object> request = _arr2.first();
+        Map<String, Object> requestParams = _arr2.second();
+        Pair<String, Map<String, Object>> _arr3 = this.getMarginMode(false, requestParams);
+        String marginMode = _arr3.first();
+        Map<String, Object> requestQuery = _arr3.second();
         if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);
             (request).put("currency_pair", ((market) == null ? null : (market).get("id")));
@@ -2538,7 +2537,7 @@ public class Gate extends GateApi {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume (units in quote currency)
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -2558,9 +2557,9 @@ public class Gate extends GateApi {
             return (this.fetchOptionOHLCV(symbol, timeframe, since, limit, paramsPaginate)).join();
         }
         String price = this.safeString(paramsPaginate, "price", "");
-        List<Object> _arr1 = this.prepareRequest(market, null, paramsPaginate);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsRequest = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, null, paramsPaginate);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> paramsRequest = _arr1.second();
         (request).put("interval", this.safeString(this.timeframes, timeframe, timeframe));
         Long maxLimit = Long.valueOf((((Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) ? (1999L) : (1000L)));
         Long limitValue = (((((limit) == null))) ? (maxLimit) : (Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()))));
@@ -2616,10 +2615,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<List<Object>> fetchOptionOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOptionOHLCVCore(symbol, timeframe, since, limit, parameters));
     }
 
-    private Object fetchOptionOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchOptionOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
         if (timeframe == null) { timeframe = "1m"; }
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         // separated option logic because the from, to and limit parameters weren't functioning
@@ -2627,9 +2626,9 @@ public class Gate extends GateApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.prepareRequest(market, null, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         (request).put("interval", this.safeString(this.timeframes, timeframe, timeframe));
         List<Object> response = (this.publicOptionsGetCandlesticks(this.extend(request, paramsValue))).join();
         return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit, false);
@@ -2649,7 +2648,7 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2670,9 +2669,9 @@ public class Gate extends GateApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " fetchFundingRateHistory() supports swap contracts only"));
         }
-        List<Object> _arr1 = this.prepareRequest(market, null, paramsPaginate);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsRequest = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, null, paramsPaginate);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> paramsRequest = _arr1.second();
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
@@ -2756,7 +2755,7 @@ public class Gate extends GateApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2792,9 +2791,9 @@ public class Gate extends GateApi {
         //         'to': this.seconds (), // end time in seconds, default to current time
         //     };
         //
-        List<Object> _arr1 = this.prepareRequest(market, null, paramsPaginate);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, null, paramsPaginate);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> query = _arr1.second();
         Long until = this.safeInteger2(paramsPaginate, "to", "until");
         if (((until) != null)) {
             (request).put("to", this.parseToInt((java.util.Objects.requireNonNullElse(until, 0L).doubleValue() / 1000.0)));
@@ -2873,10 +2872,10 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrderTrades() requires a symbol argument"));
@@ -2934,7 +2933,7 @@ public class Gate extends GateApi {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2964,17 +2963,17 @@ public class Gate extends GateApi {
         Boolean contract = (((((java.util.Objects.equals(type, "swap"))) || ((java.util.Objects.equals(type, "future"))))) || ((java.util.Objects.equals(type, "option"))));
         if (Boolean.TRUE.equals(contract)) {
             Map<String, Object> contractQuery = null;
-            List<Object> _arr2 = this.prepareRequest(market, type, paramsMarketType);
-            request = (Map<String, Object>) (Object) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-            contractQuery = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+            Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.prepareRequest(market, type, paramsMarketType);
+            request = _arr2.first();
+            contractQuery = _arr2.second();
             query = (((java.util.Objects.equals(type, "option"))) ? (this.omit(contractQuery, "order_id")) : (contractQuery));
         } else {
             if (((market) != null)) {
                 (request).put("currency_pair", ((market) == null ? null : (market).get("id")));
             }
-            List<Object> _arr3 = this.getMarginMode(false, paramsMarketType);
-            marginMode = (String) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
-            query = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+            Pair<String, Map<String, Object>> _arr3 = this.getMarginMode(false, paramsMarketType);
+            marginMode = _arr3.first();
+            query = _arr3.second();
             (request).put("account", marginMode);
         }
         if (((limit) != null)) {
@@ -3250,7 +3249,7 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -3299,7 +3298,7 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -3719,7 +3718,7 @@ public class Gate extends GateApi {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
@@ -3856,9 +3855,9 @@ public class Gate extends GateApi {
                 }
             } else {
                 String marginMode = null;
-                List<Object> _arr2 = this.getMarginMode(false, query);
-                marginMode = (String) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-                query = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+                Pair<String, Map<String, Object>> _arr2 = this.getMarginMode(false, query);
+                marginMode = _arr2.first();
+                query = _arr2.second();
                 // spot order
                 Map<String, Object> _m3 = new HashMap<String, Object>();
                 _m3.put("currency_pair", ((market) == null ? null : (market).get("id")));
@@ -3975,9 +3974,9 @@ public class Gate extends GateApi {
                 // spot conditional order
                 Object options = ((this.options) == null ? null : (this.options).get("createOrder"));
                 String marginMode2 = null;
-                List<Object> _arr7 = this.getMarginMode(true, query);
-                marginMode2 = (String) ((_arr7 == null || 0 >= _arr7.size() ? null : _arr7.get(0)));
-                query = (Map<String, Object>) (Object) ((_arr7 == null || 1 >= _arr7.size() ? null : _arr7.get(1)));
+                Pair<String, Map<String, Object>> _arr7 = this.getMarginMode(true, query);
+                marginMode2 = _arr7.first();
+                query = _arr7.second();
                 if (((timeInForce) == null)) {
                     timeInForce = "gtc";
                 }
@@ -4543,7 +4542,7 @@ public class Gate extends GateApi {
         return this.safeOrder(_m4, market);
     }
 
-    public List<Object> fetchOrderRequest(String id, String symbol, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> fetchOrderRequest(String id, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> market = (Map<String, Object>) null;
         if (((symbol) != null)) {
@@ -4566,21 +4565,21 @@ public class Gate extends GateApi {
         Map<String, Object> query = _arr0.second();
         Boolean contract = (((((java.util.Objects.equals(type, "swap"))) || ((java.util.Objects.equals(type, "future"))))) || ((java.util.Objects.equals(type, "option"))));
         if (Boolean.TRUE.equals(contract)) {
-            List<Object> _arr1 = this.prepareRequest(market, type, query);
-            Map<String, Object> contractRequest = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            Map<String, Object> contractParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, type, query);
+            Map<String, Object> contractRequest = _arr1.first();
+            Map<String, Object> contractParams = _arr1.second();
             Map<String, Object> _m2 = new HashMap<String, Object>();
             _m2.put("order_id", orderId);
             Map<String, Object> contractOrder = this.extend(contractRequest, _m2);
-            return new ArrayList<Object>(Arrays.asList(contractOrder, contractParams));
+            return new Pair<>(contractOrder, contractParams);
         }
-        List<Object> _arr3 = this.spotOrderPrepareRequest(market, trigger, query);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr3 = this.spotOrderPrepareRequest(market, trigger, query);
+        Map<String, Object> request = _arr3.first();
+        Map<String, Object> requestParams = _arr3.second();
         Map<String, Object> _m4 = new HashMap<String, Object>();
         _m4.put("order_id", orderId);
         Map<String, Object> spotOrder = this.extend(request, _m4);
-        return new ArrayList<Object>(Arrays.asList(spotOrder, requestParams));
+        return new Pair<>(spotOrder, requestParams);
     }
 
     /**
@@ -4621,9 +4620,9 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _p0 = this.handleMarketTypeAndParams("fetchOrder", market, parameters, null);
         String type = ((_p0) == null ? null : (_p0).first());
         Boolean trigger = this.safeBoolN(parameters, new ArrayList<String>(Arrays.asList("trigger", "is_stop_order", "stop")), false);
-        List<Object> _arr1 = this.fetchOrderRequest(id, symbol, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.fetchOrderRequest(id, symbol, parameters);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         Map<String, Object> orderRequest = this.extend(request, requestParams);
         if (((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin")))) {
             if (Boolean.TRUE.equals(trigger)) {
@@ -4669,7 +4668,7 @@ public class Gate extends GateApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4702,7 +4701,7 @@ public class Gate extends GateApi {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4732,9 +4731,9 @@ public class Gate extends GateApi {
         if (((!(Boolean.TRUE.equals(useHistorical))) && (((((((((since) == null)) && (((until) == null))))) || ((!java.util.Objects.equals(type, "swap")))))))) {
             return (List<Object>) (Object) ((this.fetchOrdersByStatus("finished", symbolResolved, since, limit, paramsHistorical)).join());
         }
-        List<Object> _arr3 = this.prepareRequest(market, type, this.omit(paramsHistorical, "type"));
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0)));
-        Map<String, Object> paramsRequest = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr3 = this.prepareRequest(market, type, this.omit(paramsHistorical, "type"));
+        Map<String, Object> request = _arr3.first();
+        Map<String, Object> paramsRequest = _arr3.second();
         if (((since) != null)) {
             (request).put("from", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
         }
@@ -4748,7 +4747,7 @@ public class Gate extends GateApi {
         return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
     }
 
-    public List<Object> prepareOrdersByStatusRequest(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    public Pair<Map<String, Object>, Map<String, Object>> prepareOrdersByStatusRequest(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> market = (Map<String, Object>) null;
         if (((symbol) != null)) {
@@ -4763,9 +4762,9 @@ public class Gate extends GateApi {
         Boolean spot = (((java.util.Objects.equals(type, "spot"))) || ((java.util.Objects.equals(type, "margin"))));
         Map<String, Object> request = new HashMap<String, Object>();
         Object query = new HashMap<String, Object>();
-        List<Object> _arr2 = ((Boolean.TRUE.equals(spot)) ? (this.multiOrderSpotPrepareRequest(market, trigger, paramsMarketType)) : (this.prepareRequest(market, type, paramsMarketType)));
-        request = (Map<String, Object>) (Object) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        query = (_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1));
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = ((Boolean.TRUE.equals(spot)) ? (this.multiOrderSpotPrepareRequest(market, trigger, paramsMarketType)) : (this.prepareRequest(market, type, paramsMarketType)));
+        request = _arr2.first();
+        query = _arr2.second();
         if (((Boolean.TRUE.equals(spot)) && ((java.util.Objects.equals(trigger, true))))) {
             request = this.omit(request, "account");
         }
@@ -4793,11 +4792,11 @@ public class Gate extends GateApi {
         if (((lastId) != null)) {
             (request).put("last_id", lastId);
         }
-        return new ArrayList<Object>(Arrays.asList(request, finalParams));
+        return new Pair<>(request, finalParams);
     }
 
     public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -4816,19 +4815,19 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _p0 = this.handleMarketTypeAndParams("fetchOrdersByStatus", market, parameters, null);
         String type = ((_p0) == null ? null : (_p0).first());
         // don't omit here, omits done in prepareOrdersByStatusRequest
-        List<Object> _arr1 = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         List<Object> result = (this.requestOrdersByStatus(type, status, trigger, this.extend(request, requestParams))).join();
         List<Object> orders = this.parseOrders(result, market, since, limit, new HashMap<String, Object>());
         return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limit, false);
     }
 
     public CompletableFuture<List<Object>> requestOrdersByStatus(String type, String status, Boolean trigger, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestOrdersByStatusCore(type, status, trigger, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestOrdersByStatusCore(type, status, trigger, request));
     }
 
-    private Object requestOrdersByStatusCore(String type, String status, Boolean trigger, Map<String, Object> request) {
+    private List<Object> requestOrdersByStatusCore(String type, String status, Boolean trigger, Map<String, Object> request) {
         //
         // spot open orders
         //
@@ -5043,9 +5042,9 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        List<Object> _arr1 = (((((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin"))))) ? (this.spotOrderPrepareRequest(market, trigger, query)) : (this.prepareRequest(market, type, query)));
-        Map<String, Object> baseRequest = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = (((((java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin"))))) ? (this.spotOrderPrepareRequest(market, trigger, query)) : (this.prepareRequest(market, type, query)));
+        Map<String, Object> baseRequest = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         Map<String, Object> request = baseRequest;
         (request).put("order_id", id);
         //
@@ -5171,7 +5170,7 @@ public class Gate extends GateApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
@@ -5232,7 +5231,7 @@ public class Gate extends GateApi {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> parameters) {
@@ -5284,7 +5283,7 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
@@ -5302,9 +5301,9 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        List<Object> _arr1 = (((java.util.Objects.equals(type, "spot"))) ? (this.multiOrderSpotPrepareRequest(market, trigger, query)) : (this.prepareRequest(market, type, query)));
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = (((java.util.Objects.equals(type, "spot"))) ? (this.multiOrderSpotPrepareRequest(market, trigger, query)) : (this.prepareRequest(market, type, query)));
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         //
         //    [
         //        {
@@ -5463,10 +5462,10 @@ public class Gate extends GateApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
@@ -5480,9 +5479,9 @@ public class Gate extends GateApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.prepareRequest(market, null, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         String defaultMarginMode = this.safeString2(this.options, "marginMode", "defaultMarginMode");
         String crossLeverageLimit = this.safeString(query, "cross_leverage_limit");
         String marginMode = this.safeString(query, "marginMode", defaultMarginMode);
@@ -5714,9 +5713,9 @@ public class Gate extends GateApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
             throw new BadRequest((this.id + " fetchPosition() supports contract markets only"));
         }
-        List<Object> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, (String) (((market) == null ? null : (market).get("type"))), parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> paramsValue = _arr0.second();
         Map<String, Object> extendedRequest = this.extend(request, paramsValue);
         //
         // swap and future
@@ -5807,7 +5806,7 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
@@ -5831,9 +5830,9 @@ public class Gate extends GateApi {
             type = "swap";
         }
         // prepareRequest leaves request empty and params untouched for options
-        List<Object> _arr1 = this.prepareRequest((Map<String, Object>) null, type, paramsMarketType);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest((Map<String, Object>) null, type, paramsMarketType);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> query = _arr1.second();
         if (java.util.Objects.equals(type, "option")) {
             if (((symbolsNormalized) != null)) {
                 String marketId = this.safeString(market, "id");
@@ -5944,9 +5943,9 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLeverageTiers", (Map<String, Object>) null, parameters, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        List<Object> _arr1 = this.prepareRequest((Map<String, Object>) null, type, query);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest((Map<String, Object>) null, type, query);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         if (((!java.util.Objects.equals(type, "future")) && (!java.util.Objects.equals(type, "swap")))) {
             throw new BadRequest((this.id + " fetchLeverageTiers only supports swap and future"));
         }
@@ -5992,7 +5991,7 @@ public class Gate extends GateApi {
      * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
     public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LeverageTier::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LeverageTier ? (LeverageTier) _el : new LeverageTier(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
@@ -6004,9 +6003,9 @@ public class Gate extends GateApi {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMarketLeverageTiers", market, parameters, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
-        List<Object> _arr1 = this.prepareRequest(market, type, query);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> requestParams = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, type, query);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> requestParams = _arr1.second();
         if (((!java.util.Objects.equals(type, "future")) && (!java.util.Objects.equals(type, "swap")))) {
             throw new BadRequest((this.id + " fetchMarketLeverageTiers only supports swap and future"));
         }
@@ -6019,10 +6018,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<List<Object>> requestRiskLimitTiers(String type, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestRiskLimitTiersCore(type, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestRiskLimitTiersCore(type, request));
     }
 
-    private Object requestRiskLimitTiersCore(String type, Map<String, Object> request) {
+    private List<Object> requestRiskLimitTiersCore(String type, Map<String, Object> request) {
         if (java.util.Objects.equals(type, "swap")) {
             //
             //     [
@@ -6377,7 +6376,7 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
     public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(BorrowInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -6421,10 +6420,10 @@ public class Gate extends GateApi {
     }
 
     public CompletableFuture<List<Object>> requestBorrowInterest(Boolean isUnifiedAccount, Boolean isolated, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestBorrowInterestCore(isUnifiedAccount, isolated, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestBorrowInterestCore(isUnifiedAccount, isolated, request));
     }
 
-    private Object requestBorrowInterestCore(Boolean isUnifiedAccount, Boolean isolated, Map<String, Object> request) {
+    private List<Object> requestBorrowInterestCore(Boolean isUnifiedAccount, Boolean isolated, Map<String, Object> request) {
         if (java.util.Objects.equals(isUnifiedAccount, true)) {
             return (this.privateUnifiedGetInterestRecords(request)).join();
         } else if (Boolean.TRUE.equals(isolated)) {
@@ -6576,8 +6575,8 @@ public class Gate extends GateApi {
         return _m2;
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Map<String, Object> parameters) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, parameters)).thenApply(MarginModification::new);
     }
 
     private Object modifyMarginHelperCore(String symbol, Double amount, Map<String, Object> parameters) {
@@ -6586,9 +6585,9 @@ public class Gate extends GateApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> _arr0 = this.prepareRequest(market, null, parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, null, parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         (request).put("change", this.numberToString(amount));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             Map<String, Object> swapMargin = (this.privateFuturesPostSettlePositionsContractMargin(this.extend(request, query))).join();
@@ -6699,7 +6698,7 @@ public class Gate extends GateApi {
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OpenInterest::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OpenInterest ? (OpenInterest) _el : new OpenInterest(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -6795,10 +6794,10 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
     public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchSettlementHistory() requires a symbol argument"));
@@ -6854,10 +6853,10 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [settlement history objects]
      */
     public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters));
     }
 
-    private Object fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -6875,9 +6874,9 @@ public class Gate extends GateApi {
         if (((!(Boolean.TRUE.equals(isOption))) && (!(Boolean.TRUE.equals(isFuture))))) {
             throw new NotSupported((this.id + " fetchMySettlementHistory() supports option and future markets only"));
         }
-        List<Object> _arr1 = this.prepareRequest(market, type, paramsMarketType);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, type, paramsMarketType);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> query = _arr1.second();
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
@@ -7053,7 +7052,7 @@ public class Gate extends GateApi {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
@@ -7307,18 +7306,18 @@ public class Gate extends GateApi {
      * @returns {object} response from the exchange
      */
     public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
     }
 
-    private Object setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         Map<String, Object> market = (Map<String, Object>) null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> _arr0 = this.prepareRequest(market, "swap", parameters);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.prepareRequest(market, "swap", parameters);
+        Map<String, Object> request = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         (request).put("dual_mode", hedged);
         return (this.privateFuturesPostSettleDualMode(this.extend(request, query))).join();
     }
@@ -7333,10 +7332,10 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [underlying assets]{@link https://docs.ccxt.com/?id=underlying-assets-structure}
      */
     public CompletableFuture<List<String>> fetchUnderlyingAssets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUnderlyingAssetsCore(parameters)).thenApply(res -> (List<String>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchUnderlyingAssetsCore(parameters));
     }
 
-    private Object fetchUnderlyingAssetsCore(Map<String, Object> parameters) {
+    private List<String> fetchUnderlyingAssetsCore(Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -7384,7 +7383,7 @@ public class Gate extends GateApi {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> fetchLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -7438,7 +7437,7 @@ public class Gate extends GateApi {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -8121,7 +8120,7 @@ public class Gate extends GateApi {
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
     public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -8141,9 +8140,9 @@ public class Gate extends GateApi {
         Map<String, Object> paramsMarketType = _arr0.second();
         Long until = this.safeInteger(paramsMarketType, "until");
         Map<String, Object> paramsOmitted = this.omit(paramsMarketType, "until");
-        List<Object> _arr1 = this.prepareRequest(market, marketType, paramsOmitted);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.prepareRequest(market, marketType, paramsOmitted);
+        Map<String, Object> request = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         if (((limit) != null)) {
             (request).put("limit", limit);
         }

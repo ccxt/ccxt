@@ -258,7 +258,7 @@ public partial class kucoin : ccxt.kucoin
         Dictionary<string, object> request = new Dictionary<string, object>() { { "id", requestId }, { "type", "subscribe" }, { "topic", topic }, { "response", true } };
         Dictionary<string, object> message = this.extend(request, parameters);
         WebSocketClient client = this.client(url);
-        for (int i = 0; i < (subscriptionHashes).Count; i++)
+        for (int i = 0; i < ((subscriptionHashes)?.Count ?? 0); i++)
         {
             string subscriptionHash = this.safeString(subscriptionHashes, i, "");
             if (!(((client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash)))))
@@ -280,7 +280,7 @@ public partial class kucoin : ccxt.kucoin
             subscription[requestId] = requestId;
         }
         WebSocketClient client = this.client(url);
-        for (int i = 0; i < (subscriptionHashes).Count; i++)
+        for (int i = 0; i < ((subscriptionHashes)?.Count ?? 0); i++)
         {
             string subscriptionHash = this.safeString(subscriptionHashes, i, "");
             if (!(((client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash)))))
@@ -444,7 +444,7 @@ public partial class kucoin : ccxt.kucoin
         List<object> topics = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(("ticker:" + symbol));
@@ -461,7 +461,7 @@ public partial class kucoin : ccxt.kucoin
         }
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         string symbolsTopic = ((method + ":") + String.Join(",", marketIds));
-        return ccxt.BaseExchange.ToTickers(this.getWatchedTickers(ccxt.BaseExchange.FromTicker(ccxt.BaseExchange.ToTicker(await this.subscribeMultiple<object>(url, messageHashes, symbolsTopic, topics, query))), symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.getWatchedTickers(await this.subscribeMultiple<IDictionary<string, object>>(url, messageHashes, symbolsTopic, topics, query), symbolsNormalized));
     }
 
     public virtual IDictionary<string, object> getWatchedTickers(IDictionary<string, object> update, IList<object> symbolsNormalized)
@@ -523,7 +523,7 @@ public partial class kucoin : ccxt.kucoin
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true);
         string messageHash = "uta:ticker";
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(symbolsNormalized, i);
             Dictionary<string, object> market = this.market(symbol);
@@ -784,7 +784,7 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, false);
-        Int64 length = (symbolsNormalized).Count;
+        Int64 length = ((symbolsNormalized)?.Count ?? 0);
         if ((length > 100L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() accepts a maximum of 100 symbols"));
@@ -1166,7 +1166,7 @@ public partial class kucoin : ccxt.kucoin
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -1188,7 +1188,7 @@ public partial class kucoin : ccxt.kucoin
             channelName = "/contractMarket/execution:";
         }
         string topic = (channelName + String.Join(",", marketIds));
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("trades:" + symbol));
@@ -1236,7 +1236,7 @@ public partial class kucoin : ccxt.kucoin
             channelName = "/contractMarket/execution:";
         }
         string topic = (channelName + String.Join(",", marketIds));
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("unsubscribe:trades:" + symbol));
@@ -1509,7 +1509,7 @@ public partial class kucoin : ccxt.kucoin
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -1558,7 +1558,7 @@ public partial class kucoin : ccxt.kucoin
         string topic = ((method + ":") + String.Join(",", marketIds));
         List<object> messageHashes = new List<object>();
         List<object> subscriptionHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("orderbook:" + symbol));
@@ -1631,7 +1631,7 @@ public partial class kucoin : ccxt.kucoin
         string topic = ((method + ":") + String.Join(",", marketIds));
         List<object> messageHashes = new List<object>();
         List<object> subscriptionHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("unsubscribe:orderbook:" + symbol));
@@ -1719,7 +1719,7 @@ public partial class kucoin : ccxt.kucoin
             if ((nonce == null))
             {
                 IList<object> cache = orderbook.cache;
-                Int64 cacheLength = ((Int64)(cache).Count);
+                Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
                 IDictionary<string, object> subscriptionsByHash = client.subscriptions;
                 List<object> subscriptions = new List<object>(subscriptionsByHash.Keys);
                 IDictionary<string, object> subscription = null;
@@ -1797,7 +1797,7 @@ public partial class kucoin : ccxt.kucoin
             if ((nonce == null))
             {
                 IList<object> cache = orderbook.cache;
-                Int64 cacheLength = ((Int64)(cache).Count);
+                Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
                 IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
                 Int64? limit = this.safeInteger(subscription, "limit");
                 Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 5);
@@ -1832,7 +1832,7 @@ public partial class kucoin : ccxt.kucoin
         {
             return (-1L);
         }
-        for (int i = 0; i < (cache).Count; i++)
+        for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
             Int64? deltaStart = this.safeIntegerN(delta, new List<object>() { "sequenceStart", "sequence", "O" });
@@ -1846,7 +1846,7 @@ public partial class kucoin : ccxt.kucoin
                 return i;
             }
         }
-        return (cache).Count;
+        return ((cache)?.Count ?? 0);
     }
 
     public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object delta)
@@ -1897,7 +1897,7 @@ public partial class kucoin : ccxt.kucoin
 
     public virtual void handleBidAsks(ccxt.pro.IOrderBookSide bookSide, IList<object> bidAsks)
     {
-        for (int i = 0; i < (bidAsks).Count; i++)
+        for (int i = 0; i < ((bidAsks)?.Count ?? 0); i++)
         {
             List<object> bidAsk = this.parseOrderBookBidAsk(bidAsks[i]);
             bookSide.storeArray(bidAsk);
@@ -1913,7 +1913,7 @@ public partial class kucoin : ccxt.kucoin
             return;
         }
         IDictionary<string, object> limits = this.safeDict(this.options, "orderBookLimits", new Dictionary<string, object>() {});
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Int64? storedLimit = this.safeInteger(limits, symbol);
@@ -1968,7 +1968,7 @@ public partial class kucoin : ccxt.kucoin
             List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
             if ((messageHashes != null))
             {
-                for (int i = 0; i < (messageHashes).Count; i++)
+                for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
                 {
                     string messageHash = this.safeString(messageHashes, i);
                     string subHash = this.safeString(subMessageHashes, i);
@@ -3027,7 +3027,7 @@ public partial class kucoin : ccxt.kucoin
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(((messageHash + ":") + symbol));
@@ -3092,7 +3092,7 @@ public partial class kucoin : ccxt.kucoin
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "uta", uta } }));
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);

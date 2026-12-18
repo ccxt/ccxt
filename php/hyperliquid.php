@@ -992,7 +992,7 @@ class hyperliquid extends Exchange {
         return $markets;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "maxLeverage": "50",
@@ -5734,6 +5734,70 @@ class hyperliquid extends Exchange {
         $signature = $this->sign_l1_action($action, $nonce);
         $request['action'] = $action;
         $request['signature'] = $signature;
+        $response = $this->privatePostExchange($this->extend($request, $params));
+        return $response;
+    }
+
+    public function set_funding_premium_formulas(array $formulas, $params = array()): array {
+        /**
+         * sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+         *
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+         *
+         * @param {array} $formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a response object
+         */
+        $this->load_markets();
+        $formulaIds = array(
+            'impactMid' => 'm',
+            'impactSpread' => 's',
+            'm' => 'm',
+            's' => 's',
+        );
+        $keys = (is_array($formulas) ? array_keys($formulas) : array());
+        $formulasByAsset = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $formula = $this->safe_string($formulas, $key, '');
+            $formulaId = $this->safe_string($formulaIds, $formula);
+            if ($formulaId === null) {
+                throw new BadRequest($this->id . ' setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ' . $formula . ' for ' . $key);
+            }
+            $market = $this->safe_dict($this->markets, $key);
+            $asset = $this->safe_string($market, 'baseName', $key);
+            $formulasByAsset[$asset] = $formulaId;
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        $assets = $this->sort((is_array($formulasByAsset) ? array_keys($formulasByAsset) : array()));
+        $assetsLength = count($assets);
+        if ($assetsLength === 0) {
+            throw new ArgumentsRequired($this->id . ' setFundingPremiumFormulas() requires at least one asset in the formulas argument');
+        }
+        $sortedFormulas = array();
+        for ($i = 0; $i < $assetsLength; $i++) {
+            $asset = $assets[$i];
+            $sortedFormulas[] = array($asset, $this->safe_string($formulasByAsset, $asset));
+        }
+        $nonce = $this->incrementing_nonce();
+        $request = array(
+            'nonce' => $nonce,
+        );
+        $action = array(
+            'type' => 'perpDeploy',
+            'setFundingPremiumFormulas' => $sortedFormulas,
+        );
+        $signature = $this->sign_l1_action($action, $nonce);
+        $request['action'] = $action;
+        $request['signature'] = $signature;
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
         $response = $this->privatePostExchange($this->extend($request, $params));
         return $response;
     }

@@ -45,6 +45,8 @@ results('System.Numerics.BigInteger', 'convertToBigInt modPow');
 results('BaseExchange', 'initExchange setFetchResponse setFetchResponseByUrl setMarketsFromExchange');
 results('Exception', 'getRootException');
 results('ccxt.Ticker', 'safeTicker');
+results('ccxt.Trade', 'safeTrade');
+results('ccxt.Order', 'safeOrder');
 results(DICT, 'getEnvVars getTestFilesSync ecdsa clone currency deepExtend describe extend groupBy indexBy keysort market mergeBalanceAccount safeBalance safeCurrency safeMarket safePosition');
 results(MAP, 'createSafeDictionary mapToSafeMap safeDict safeDict2 safeDictN setMarkets');
 results(CONCURRENT, 'convertToSafeDictionary');
@@ -404,6 +406,10 @@ export class CSharpTestPrinter {
         const method = ['createOrder', 'createOrders', 'fetchTicker'].includes(m) ? upper(m) : ident(m);
         const params = ['parsePrecision', 'currency', 'safeMarket', 'stringToBinary'].includes(m) ? ['string'] : [];
         const operands = args.map(a => this.expr(a));
+        if (m.startsWith('safe') && ['ccxt.Trade', 'ccxt.Order', 'ccxt.Ticker'].includes(operands[0]?.type)) {
+            const input = operands[0];
+            operands[0] = value(`BaseExchange.From${input.type.slice(5)}(${input.code})`, DICT);
+        }
         let type = RESULTS.get(m);
         if (m === 'fetchTicker') type = 'Task<ccxt.Ticker>';
         if (m === 'handleMarginModeAndParams' || m === 'handleOptionStringAndParams') type = `(string, ${MAP})`;

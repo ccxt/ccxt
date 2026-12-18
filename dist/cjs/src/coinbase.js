@@ -5457,9 +5457,14 @@ class coinbase extends coinbase$1["default"] {
             }
         }
         const advancedTrade = this.safeBool(this.options, 'advanced', false);
-        const envelope = ((response === null) || Array.isArray(response)) ? {} : response;
-        if (!('data' in envelope) && !advancedTrade) {
-            throw new errors.ExchangeError(this.id + ' failed due to a malformed response ' + this.json(response));
+        if (!advancedTrade) {
+            if ((response === null) || Array.isArray(response) || !this.isDictionary(response)) {
+                throw new errors.ExchangeError(this.id + ' failed due to a malformed response ' + this.json(response));
+            }
+            const envelope = response;
+            if (!('data' in envelope)) {
+                throw new errors.ExchangeError(this.id + ' failed due to a malformed response ' + this.json(response));
+            }
         }
         return undefined;
     }

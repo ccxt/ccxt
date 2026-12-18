@@ -9,140 +9,140 @@ use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIso8601() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    assert!((exchange.iso8601(Value::Int(514862627000i64)) == Value::Str("1986-04-26T01:23:47.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(514862627559i64)) == Value::Str("1986-04-26T01:23:47.559Z".into())));
-    assert!((exchange.iso8601(Value::Int(514862627062i64)) == Value::Str("1986-04-26T01:23:47.062Z".into())));
-    assert!((exchange.iso8601(Value::Int(1i64)) == Value::Str("1970-01-01T00:00:00.001Z".into())));
-    assert!((exchange.iso8601(Value::Int((-1i64))) == Value::Null));
-    assert!((exchange.iso8601(Value::Null) == Value::Null));
-    assert!((exchange.iso8601(Value::Str("".into())) == Value::Null));
-    assert!((exchange.iso8601(Value::Str("a".into())) == Value::Null));
-    assert!((exchange.iso8601(Value::Map(indexmap::IndexMap::new())) == Value::Null));
-    assert!((exchange.iso8601(Value::Int(1000i64)) == Value::Str("1970-01-01T00:00:01.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1001i64)) == Value::Str("1970-01-01T00:00:01.001Z".into())));
-    assert!((exchange.iso8601(Value::Int(86399999i64)) == Value::Str("1970-01-01T23:59:59.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(86400000i64)) == Value::Str("1970-01-02T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1755432123005i64)) == Value::Str("2025-08-17T12:02:03.005Z".into())));
-    assert!((exchange.iso8601(Value::Int(1755432123050i64)) == Value::Str("2025-08-17T12:02:03.050Z".into())));
-    assert!((exchange.iso8601(Value::Int(1755432123099i64)) == Value::Str("2025-08-17T12:02:03.099Z".into())));
-    assert!((exchange.iso8601(Value::Int(1755432123500i64)) == Value::Str("2025-08-17T12:02:03.500Z".into())));
-    assert!((exchange.iso8601(Value::Int(1755432123999i64)) == Value::Str("2025-08-17T12:02:03.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(1704067199999i64)) == Value::Str("2023-12-31T23:59:59.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(1704067200000i64)) == Value::Str("2024-01-01T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1735689599999i64)) == Value::Str("2024-12-31T23:59:59.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(1735689600000i64)) == Value::Str("2025-01-01T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1706702400000i64)) == Value::Str("2024-01-31T12:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1706788800000i64)) == Value::Str("2024-02-01T12:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1677585600000i64)) == Value::Str("2023-02-28T12:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1677672000000i64)) == Value::Str("2023-03-01T12:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1714521599999i64)) == Value::Str("2024-04-30T23:59:59.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(1714521600000i64)) == Value::Str("2024-05-01T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(68169600000i64)) == Value::Str("1972-02-29T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1709164799999i64)) == Value::Str("2024-02-28T23:59:59.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(1709164800000i64)) == Value::Str("2024-02-29T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(1709251199999i64)) == Value::Str("2024-02-29T23:59:59.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(1709251200000i64)) == Value::Str("2024-03-01T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(951782400000i64)) == Value::Str("2000-02-29T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(951868800000i64)) == Value::Str("2000-03-01T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(4107499200000i64)) == Value::Str("2100-02-28T12:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(4107585600000i64)) == Value::Str("2100-03-01T12:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Int(0i64)) == Value::Str("1970-01-01T00:00:00.000Z".into())));
-    assert!((exchange.iso8601(Value::Str("1755432123456".into())) == Value::Str("2025-08-17T12:02:03.456Z".into())));
-    assert!((exchange.iso8601(Value::Str("123abc".into())) == Value::Null));
-    assert!((exchange.iso8601(Value::Float(514862627559.9f64)) == Value::Str("1986-04-26T01:23:47.559Z".into())));
-    assert!((exchange.iso8601(Value::Int(253402300799999i64)) == Value::Str("9999-12-31T23:59:59.999Z".into())));
-    assert!((exchange.iso8601(Value::Int(8640000000000001i64)) == Value::Null));
-    assert!((exchange.iso8601(Value::Float(1e+300f64)) == Value::Null));
+    assert!((exchange.iso8601(514862627000i64) == Value::Str("1986-04-26T01:23:47.000Z".into())));
+    assert!((exchange.iso8601(514862627559i64) == Value::Str("1986-04-26T01:23:47.559Z".into())));
+    assert!((exchange.iso8601(514862627062i64) == Value::Str("1986-04-26T01:23:47.062Z".into())));
+    assert!((exchange.iso8601(1i64) == Value::Str("1970-01-01T00:00:00.001Z".into())));
+    assert!(matches!(&exchange.iso8601((-1i64)), Value::Null));
+    assert!(matches!(&exchange.iso8601(&ccxt::value::NULL), Value::Null));
+    assert!(matches!(&exchange.iso8601(""), Value::Null));
+    assert!(matches!(&exchange.iso8601("a"), Value::Null));
+    assert!(matches!(&exchange.iso8601(Value::Map(indexmap::IndexMap::new())), Value::Null));
+    assert!((exchange.iso8601(1000i64) == Value::Str("1970-01-01T00:00:01.000Z".into())));
+    assert!((exchange.iso8601(1001i64) == Value::Str("1970-01-01T00:00:01.001Z".into())));
+    assert!((exchange.iso8601(86399999i64) == Value::Str("1970-01-01T23:59:59.999Z".into())));
+    assert!((exchange.iso8601(86400000i64) == Value::Str("1970-01-02T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(1755432123005i64) == Value::Str("2025-08-17T12:02:03.005Z".into())));
+    assert!((exchange.iso8601(1755432123050i64) == Value::Str("2025-08-17T12:02:03.050Z".into())));
+    assert!((exchange.iso8601(1755432123099i64) == Value::Str("2025-08-17T12:02:03.099Z".into())));
+    assert!((exchange.iso8601(1755432123500i64) == Value::Str("2025-08-17T12:02:03.500Z".into())));
+    assert!((exchange.iso8601(1755432123999i64) == Value::Str("2025-08-17T12:02:03.999Z".into())));
+    assert!((exchange.iso8601(1704067199999i64) == Value::Str("2023-12-31T23:59:59.999Z".into())));
+    assert!((exchange.iso8601(1704067200000i64) == Value::Str("2024-01-01T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(1735689599999i64) == Value::Str("2024-12-31T23:59:59.999Z".into())));
+    assert!((exchange.iso8601(1735689600000i64) == Value::Str("2025-01-01T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(1706702400000i64) == Value::Str("2024-01-31T12:00:00.000Z".into())));
+    assert!((exchange.iso8601(1706788800000i64) == Value::Str("2024-02-01T12:00:00.000Z".into())));
+    assert!((exchange.iso8601(1677585600000i64) == Value::Str("2023-02-28T12:00:00.000Z".into())));
+    assert!((exchange.iso8601(1677672000000i64) == Value::Str("2023-03-01T12:00:00.000Z".into())));
+    assert!((exchange.iso8601(1714521599999i64) == Value::Str("2024-04-30T23:59:59.999Z".into())));
+    assert!((exchange.iso8601(1714521600000i64) == Value::Str("2024-05-01T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(68169600000i64) == Value::Str("1972-02-29T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(1709164799999i64) == Value::Str("2024-02-28T23:59:59.999Z".into())));
+    assert!((exchange.iso8601(1709164800000i64) == Value::Str("2024-02-29T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(1709251199999i64) == Value::Str("2024-02-29T23:59:59.999Z".into())));
+    assert!((exchange.iso8601(1709251200000i64) == Value::Str("2024-03-01T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(951782400000i64) == Value::Str("2000-02-29T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(951868800000i64) == Value::Str("2000-03-01T00:00:00.000Z".into())));
+    assert!((exchange.iso8601(4107499200000i64) == Value::Str("2100-02-28T12:00:00.000Z".into())));
+    assert!((exchange.iso8601(4107585600000i64) == Value::Str("2100-03-01T12:00:00.000Z".into())));
+    assert!((exchange.iso8601(0i64) == Value::Str("1970-01-01T00:00:00.000Z".into())));
+    assert!((exchange.iso8601("1755432123456") == Value::Str("2025-08-17T12:02:03.456Z".into())));
+    assert!(matches!(&exchange.iso8601("123abc"), Value::Null));
+    assert!((exchange.iso8601(514862627559.9f64) == Value::Str("1986-04-26T01:23:47.559Z".into())));
+    assert!((exchange.iso8601(253402300799999i64) == Value::Str("9999-12-31T23:59:59.999Z".into())));
+    assert!(matches!(&exchange.iso8601(8640000000000001i64), Value::Null));
+    assert!(matches!(&exchange.iso8601(1e+300f64), Value::Null));
 }
 pub fn testParse8601() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.000Z".into()))) == Value::Int(514862627000i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559Z".into()))) == Value::Int(514862627559i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.062Z".into()))) == Value::Int(514862627062i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.06Z".into()))) == Value::Int(514862627060i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.6Z".into()))) == Value::Int(514862627600i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559-04:00".into()))) == Value::Int(514877027559i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T01:23:47.559+00:00".into()))) == Value::Int(514862627559i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("1977-13-13T00:00:00.000Z".into()))) == Value::Null));
-    assert!((Value::from(exchange.parse8601(Value::Str("1986-04-26T25:71:47.000Z".into()))) == Value::Null));
-    assert!((Value::from(exchange.parse8601(Value::Str("3333".into()))) == Value::Null));
-    assert!((Value::from(exchange.parse8601(Value::Str("Sr90".into()))) == Value::Null));
-    assert!((Value::from(exchange.parse8601(Value::Str("".into()))) == Value::Null));
-    assert!((Value::from(exchange.parse8601(Value::Null)) == Value::Null));
-    assert!((Value::from(exchange.parse8601(Value::Map(indexmap::IndexMap::new()))) == Value::Null));
-    assert!((Value::from(exchange.parse8601(Value::Int(33i64))) == Value::Null));
+    assert!((exchange.parse8601("1986-04-26T01:23:47.000Z") == Some(514862627000i64)));
+    assert!((exchange.parse8601("1986-04-26T01:23:47.559Z") == Some(514862627559i64)));
+    assert!((exchange.parse8601("1986-04-26T01:23:47.062Z") == Some(514862627062i64)));
+    assert!((exchange.parse8601("1986-04-26T01:23:47.06Z") == Some(514862627060i64)));
+    assert!((exchange.parse8601("1986-04-26T01:23:47.6Z") == Some(514862627600i64)));
+    assert!((exchange.parse8601("1986-04-26T01:23:47.559-04:00") == Some(514877027559i64)));
+    assert!((exchange.parse8601("1986-04-26T01:23:47.559+00:00") == Some(514862627559i64)));
+    assert!(exchange.parse8601("1977-13-13T00:00:00.000Z").is_none());
+    assert!(exchange.parse8601("1986-04-26T25:71:47.000Z").is_none());
+    assert!(exchange.parse8601("3333").is_none());
+    assert!(exchange.parse8601("Sr90").is_none());
+    assert!(exchange.parse8601("").is_none());
+    assert!(exchange.parse8601(&ccxt::value::NULL).is_none());
+    assert!(exchange.parse8601(Value::Map(indexmap::IndexMap::new())).is_none());
+    assert!(exchange.parse8601(33i64).is_none());
 }
 pub fn testParseDate() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     assert!((exchange.parse_date(Value::Str("1986-04-26 00:00:00".into()), &[]) == Value::Int(514857600000i64)));
     assert!((exchange.parse_date(Value::Str("1986-04-26T01:23:47.000Z".into()), &[]) == Value::Int(514862627000i64)));
-    assert!((exchange.parse_date(Value::Str("1986-13-13 00:00:00".into()), &[]) == Value::Null));
+    assert!(matches!(&exchange.parse_date(Value::Str("1986-13-13 00:00:00".into()), &[]), Value::Null));
 }
 pub fn testMicroseconds() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut value = exchange.microseconds();
-    let mut valueString = Value::Int(value).to_string();
+    let value = exchange.microseconds();
+    let valueString = value.to_string();
     assert!((value > 0i64));
-    assert!((Value::Int((Value::from(valueString.clone()).len() as i64)) == Value::Int(16i64)));
+    assert!(((valueString.chars().count() as i64) == 16i64));
 }
 pub fn testMilliseconds() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut value = exchange.milliseconds();
-    let mut valueString = Value::Int(value).to_string();
+    let value = exchange.milliseconds();
+    let valueString = value.to_string();
     assert!((value > 0i64));
-    assert!((Value::Int((Value::from(valueString.clone()).len() as i64)) == Value::Int(13i64)));
+    assert!(((valueString.chars().count() as i64) == 13i64));
 }
 pub fn testSeconds() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut value = exchange.seconds();
-    let mut valueString = Value::Int(value).to_string();
+    let value = exchange.seconds();
+    let valueString = value.to_string();
     assert!((value > 0i64));
-    assert!((Value::Int((Value::from(valueString.clone()).len() as i64)) == Value::Int(10i64)));
+    assert!(((valueString.chars().count() as i64) == 10i64));
 }
 pub fn testConvertExpireDate() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     assert!((exchange.convert_expire_date(Some("260503")) == Value::Str("2026-05-03T00:00:00.000Z".into())));
     assert!((exchange.convert_expire_date(Some("240426")) == Value::Str("2024-04-26T00:00:00.000Z".into())));
-    assert!((Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503")))) == Value::Int(1777766400000i64)));
-    assert!((Value::from(exchange.parse8601(Value::Str("2026-05-03T00:00:00Z".into()))) == Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503"))))));
-    assert!((exchange.convert_expire_date(Some("260503")) == exchange.iso8601(Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503")))))));
-    assert!((exchange.convert_expire_date(None) == Value::Null));
+    assert!((exchange.parse8601(exchange.convert_expire_date(Some("260503"))) == Some(1777766400000i64)));
+    assert!((Value::from(exchange.parse8601("2026-05-03T00:00:00Z")) == Value::from(exchange.parse8601(exchange.convert_expire_date(Some("260503"))))));
+    assert!((exchange.convert_expire_date(Some("260503")) == exchange.iso8601(exchange.parse8601(exchange.convert_expire_date(Some("260503"))))));
+    assert!(matches!(&exchange.convert_expire_date(None), Value::Null));
 }
 pub fn testYymmdd() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut nowMs = exchange.milliseconds();
-    let mut testMs = ((nowMs - nowMs) + 1750123456789i64);
-    let mut value = exchange.yymmdd(Value::Int(testMs), &[Value::Str("_".into())]);
-    assert!((value == Value::Str("25_06_17".into())));
-    let mut value2 = exchange.yymmdd(Value::Int(nowMs), &[]);
-    assert!((Value::Int((value2.len() as i64)) == Value::Int(6i64)));
-    let mut intNum = Value::from(exchange.parse_to_int(value2.clone()));
-    assert!(((intNum.clone().as_f64().unwrap_or(f64::NAN) > (260000i64 as f64)) && (intNum.clone().as_f64().unwrap_or(f64::NAN) < (360000i64 as f64))));
+    let nowMs = exchange.milliseconds();
+    let testMs = ((nowMs - nowMs) + 1750123456789i64);
+    let value = exchange.yymmdd(Value::Int(testMs), &[Value::Str("_".into())]);
+    assert!((value.as_str() == Some("25_06_17")));
+    let value2 = exchange.yymmdd(Value::Int(nowMs), &[]);
+    assert!(((value2.len() as i64) == 6i64));
+    let intNum = exchange.parse_to_int(&value2);
+    assert!(((intNum.map_or(f64::NAN, |n| n as f64) > (260000i64 as f64)) && (intNum.map_or(f64::NAN, |n| n as f64) < (360000i64 as f64))));
 }
 pub fn testYyyymmdd() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut nowMs = exchange.milliseconds();
-    let mut testMs = ((nowMs - nowMs) + 1750123456789i64);
-    let mut value = exchange.yyyymmdd(Value::Int(testMs), &[Value::Str("_".into())]);
-    assert!((value == Value::Str("2025_06_17".into())));
-    let mut value2 = exchange.yyyymmdd(Value::Int(nowMs), &[]);
-    assert!((Value::Int((value2.len() as i64)) == Value::Int(10i64)));
-    let mut intNum = Value::from(exchange.parse_to_int(Value::from(Value::from(value2.as_str().unwrap_or_default().replacen("-", "", 1)).as_str().unwrap_or_default().replacen("-", "", 1))));
-    assert!(((intNum.clone().as_f64().unwrap_or(f64::NAN) > (20260000i64 as f64)) && (intNum.clone().as_f64().unwrap_or(f64::NAN) < (20360000i64 as f64))));
+    let nowMs = exchange.milliseconds();
+    let testMs = ((nowMs - nowMs) + 1750123456789i64);
+    let value = exchange.yyyymmdd(Value::Int(testMs), &[Value::Str("_".into())]);
+    assert!((value.as_str() == Some("2025_06_17")));
+    let value2 = exchange.yyyymmdd(Value::Int(nowMs), &[]);
+    assert!(((value2.len() as i64) == 10i64));
+    let intNum = exchange.parse_to_int(value2.as_str().unwrap_or_default().replacen("-", "", 1).as_str().replacen("-", "", 1));
+    assert!(((intNum.map_or(f64::NAN, |n| n as f64) > (20260000i64 as f64)) && (intNum.map_or(f64::NAN, |n| n as f64) < (20360000i64 as f64))));
 }
 pub fn testYmd() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut nowMs = exchange.milliseconds();
-    let mut testMs = ((nowMs - nowMs) + 1750123456789i64);
-    let mut value = exchange.ymd(Value::Int(testMs), &[Value::Str("_".into())]);
-    assert!((value == Value::Str("2025_06_17".into())));
+    let nowMs = exchange.milliseconds();
+    let testMs = ((nowMs - nowMs) + 1750123456789i64);
+    let value = exchange.ymd(Value::Int(testMs), &[Value::Str("_".into())]);
+    assert!((value.as_str() == Some("2025_06_17")));
 }
 pub fn testYmdhms() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut nowMs = exchange.milliseconds();
-    let mut testMs = ((nowMs - nowMs) + 1750123456789i64);
-    let mut value = exchange.ymdhms(Value::Int(testMs), &[Value::Str("_".into())]);
-    assert!(((value == Value::Str("2025-06-17_01:24:16".into())) || (value == Value::Str("2025-06-17_01:24:17".into()))));
+    let nowMs = exchange.milliseconds();
+    let testMs = ((nowMs - nowMs) + 1750123456789i64);
+    let value = exchange.ymdhms(Value::Int(testMs), &[Value::Str("_".into())]);
+    assert!(((value.as_str() == Some("2025-06-17_01:24:16")) || (value.as_str() == Some("2025-06-17_01:24:17"))));
 }
 pub fn testDatetime() {
     testIso8601();

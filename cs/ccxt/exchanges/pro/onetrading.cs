@@ -231,7 +231,7 @@ public partial class onetrading : ccxt.onetrading
             limitResolved = trades.getLimit(symbolResolved, limit);
         }
         List<object> filtered = this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved);
-        Int64 numTrades = (filtered).Count;
+        Int64 numTrades = ((filtered)?.Count ?? 0);
         if ((numTrades == 0L))
         {
             return await this.WatchMyTrades(symbolResolved, since, limitResolved, parameters);
@@ -364,7 +364,7 @@ public partial class onetrading : ccxt.onetrading
         //       [ 'SELL', "0.053698", "0" ]
         //    ]
         //
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleBookDelta(orderbook, deltas[i]);
         }
@@ -411,7 +411,7 @@ public partial class onetrading : ccxt.onetrading
             limitResolved = orders.getLimit(symbolResolved, limit);
         }
         List<object> filtered = this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved);
-        Int64 numOrders = (filtered).Count;
+        Int64 numOrders = ((filtered)?.Count ?? 0);
         if ((numOrders == 0L))
         {
             return await this.WatchOrders(symbolResolved, since, limitResolved, parameters);
@@ -1258,7 +1258,7 @@ public partial class onetrading : ccxt.onetrading
         symbols ??= new List<object>() {};
         parameters ??= new Dictionary<string, object>();
         IList<object> marketIds = new List<object>() {};
-        Int64 numSymbols = (symbols).Count;
+        Int64 numSymbols = ((symbols)?.Count ?? 0);
         if ((numSymbols == 0L))
         {
             IDictionary<string, List<object>> marketsById = this.markets_by_id;
@@ -1281,7 +1281,7 @@ public partial class onetrading : ccxt.onetrading
             subscription = this.safeDict(client.subscriptions, subscriptionHash);
             if ((subscription != null))
             {
-                for (int i = 0; i < (marketIds).Count; i++)
+                for (int i = 0; i < ((marketIds)?.Count ?? 0); i++)
                 {
                     string marketId = ((string)marketIds[i]);
                     bool? marketSubscribed = this.safeBool(subscription, marketId, false);
@@ -1297,7 +1297,7 @@ public partial class onetrading : ccxt.onetrading
             }
         }
         Dictionary<string, object> added = new Dictionary<string, object>() {};
-        for (int i = 0; i < (marketIds).Count; i++)
+        for (int i = 0; i < ((marketIds)?.Count ?? 0); i++)
         {
             string marketId = ((string)marketIds[i]);
             added[marketId] = true;

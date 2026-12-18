@@ -302,7 +302,7 @@ class opinion extends Exchange {
         return Async\await(parent::fetch_outcome($outcomeSymbol));
     }
 
-    public function parse_opinion_market(array $raw, ?string $eventSlug = null): array {
+    public function parse_opinion_market(array $raw, ?string $eventSlug = null): ?array {
         /**
          * @ignore
          * converts a single raw opinion market into one ccxt market with yes/no outcomes
@@ -935,8 +935,7 @@ class opinion extends Exchange {
          */
         $interval = $this->safe_string($this->timeframes, $timeframe);
         if ($interval === null) {
-            $timeframes = $this->extend(array(), $this->timeframes);
-            $supportedKeys = (is_array($timeframes) ? array_keys($timeframes) : array());
+            $supportedKeys = (is_array($this->timeframes) ? array_keys($this->timeframes) : array());
             throw new BadRequest($this->id . ' fetchOHLCV() unsupported timeframe ' . $timeframe . ', supported timeframes are ' . implode(', ', $supportedKeys));
         }
         $outcomeObj = Async\await($this->load_outcome($outcome));
@@ -2001,8 +2000,7 @@ class opinion extends Exchange {
         if (($marketId === null) || ($this->markets === null)) {
             return null;
         }
-        $markets = $this->extend(array(), $this->markets);
-        $marketKeys = (is_array($markets) ? array_keys($markets) : array());
+        $marketKeys = (is_array($this->markets) ? array_keys($this->markets) : array());
         $marketKeysLength = count($marketKeys);
         for ($i = 0; $i < $marketKeysLength; $i++) {
             $market = $this->safe_dict($this->markets, $marketKeys[$i]);

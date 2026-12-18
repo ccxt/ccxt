@@ -8,14 +8,14 @@ use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testMarginModification(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("type".to_string(), Value::Str("add".into())), ("amount".to_string(), exchange.parse_number(Value::Str("0.1".into()), &[])), ("total".to_string(), exchange.parse_number(Value::Str("0.29934828".into()), &[])), ("code".to_string(), Value::Str("USDT".into())), ("symbol".to_string(), Value::Str("ADA/USDT:USDT".into())), ("status".to_string(), Value::Str("ok".into()))]));
-    let mut emptyAllowedFor = vec![Value::Str("status".into()), Value::Str("symbol".into()), Value::Str("code".into()), Value::Str("total".into()), Value::Str("amount".into())];
-    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
-    crate::tests_support::shared::assert_currency_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("code")]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("total".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()), Value::Array(vec![Value::Str("add".into()), Value::Str("reduce".into()), Value::Str("set".into())])]);
-    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("canceled".into()), Value::Str("failed".into())])]);
-    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into())]);
+pub fn testMarginModification(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, method: &str, entry: Option<&ccxt::value::Dict>) {
+    let format = std::sync::Arc::new(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("type".to_string(), Value::Str("add".into())), ("amount".to_string(), exchange.parse_number("0.1", &[])), ("total".to_string(), exchange.parse_number("0.29934828", &[])), ("code".to_string(), Value::Str("USDT".into())), ("symbol".to_string(), Value::Str("ADA/USDT:USDT".into())), ("status".to_string(), Value::Str("ok".into()))]));
+    let emptyAllowedFor = std::sync::Arc::new(vec![Value::Str("status".into()), Value::Str("symbol".into()), Value::Str("code".into()), Value::Str("total".into()), Value::Str("amount".into())]);
+    crate::tests_support::shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    crate::tests_support::shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("code")]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("amount".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("total".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("type".into()), Value::Array(vec![Value::Str("add".into()), Value::Str("reduce".into()), Value::Str("set".into())])]);
+    crate::tests_support::shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("status".into()), Value::Array(vec![Value::Str("ok".into()), Value::Str("pending".into()), Value::Str("canceled".into()), Value::Str("failed".into())])]);
+    crate::tests_support::shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into())]);
 }

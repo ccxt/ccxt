@@ -142,6 +142,7 @@ export class GoViews {
     readonly entryReads = new WeakMap<IRExpr, IRExpr>();
     readonly entries = new WeakMap<IRExpr, string>();
     readonly subscriptionGroups = new WeakMap<Decl, { client: string; key: string }>();
+    readonly subscriptionTargets = new WeakMap<IRExpr, Extract<IRExpr, { kind: 'propGet' }>>();
 
     // The two symbol indexes embed ArrayCache, but only the side index
     // overrides Append. Resolve the writer without changing the stored cache.
@@ -269,6 +270,11 @@ export class GoViews {
             if (thisCall(init, 'safeDict') && !methods.has('safeDict') && !methods.has('createSafeDictionary') && !methods.has('extend')) {
                 this.subscriptionGroup(body, i, decl, init);
             }
+            if (init.kind === 'propGet' && init.prop === 'subscriptions' && init.target.kind === 'varRef'
+                && ((init.target.type.kind === 'class' && init.target.type.name === 'Client')
+                    || (init.target.type.kind === 'struct' && (init.target.type.name === 'default' || init.target.type.name === 'Client')))) {
+                this.subscriptionAlias(body, i, decl, init, methods);
+            }
             if (init.kind === 'propGet' && init.target.kind === 'thisRef'
                 && (caches[init.prop] === 'OrderBookInterface' || caches[init.prop] === 'WsArrayCache' || caches[init.prop] === 'Ticker')) {
                 this.cacheAlias(body, i, decl, init);
@@ -337,6 +343,83 @@ export class GoViews {
         })) return;
         if (row) this.cacheTargets.set(row, field);
         for (const target of targets) this.cacheTargets.set(target, field);
+        for (const write of writeBacks) this.folded.add(write);
+        this.folded.add(decl);
+    }
+
+    // A local alias of client.subscriptions used only for keyed lookups,
+    // paired entry stores or omit deletions must operate on the live owner
+    // rather than snapshotting and replaying stale entries over concurrent updates.
+    private subscriptionAlias(body: IRStmt[], i: number, decl: Decl, field: Extract<IRExpr, { kind: 'propGet' }>, methods: ReadonlyMap<string, IRMethod>): void {
+        const client = (field.target as Extract<IRExpr, { kind: 'varRef' }>).name;
+        const stableClient = body.slice(i + 1).every(s => everyNode(s, n => {
+            if (n.kind === 'varDecl' && n.name === client) return false;
+            if (n.kind === 'assign' && n.target.kind === 'varRef' && n.target.name === client) return false;
+            return true;
+        }));
+        if (!stableClient) return;
+        const targets: IRExpr[] = [];
+        const stores = new Set<IRExpr>();
+        const writeBacks = new Set<IRStmt>();
+        const omits = new Set<IRExpr>();
+        function pairs(block: IRStmt[]): void {
+            for (const [j, s] of block.entries()) {
+                if (s.kind === 'ifStmt') {
+                    pairs(s.thenBody);
+                    if (s.elseBody) pairs(s.elseBody);
+                } else if (s.kind === 'forRange' || s.kind === 'forLoop' || s.kind === 'forOf') {
+                    pairs(s.body);
+                } else if (s.kind === 'exprStmt' && s.expr.kind === 'dictSet' && s.expr.target.kind === 'varRef' && s.expr.target.name === decl.name) {
+                    const next = block[j + 1];
+                    if (next?.kind === 'exprStmt' && next.expr.kind === 'propSet'
+                        && next.expr.target.kind === 'varRef' && next.expr.target.name === client
+                        && next.expr.prop === 'subscriptions'
+                        && next.expr.value.kind === 'varRef' && next.expr.value.name === decl.name) {
+                        stores.add(s.expr);
+                        stores.add(next.expr);
+                        writeBacks.add(next);
+                    }
+                } else if (s.kind === 'exprStmt' && s.expr.kind === 'propSet'
+                    && s.expr.target.kind === 'varRef' && s.expr.target.name === client
+                    && s.expr.prop === 'subscriptions'
+                    && thisCall(s.expr.value, 'omit') && s.expr.value.args.length === 2
+                    && s.expr.value.args[0].kind === 'varRef' && s.expr.value.args[0].name === decl.name) {
+                    omits.add(s.expr.value);
+                }
+            }
+        }
+        pairs(body.slice(i + 1));
+        if (!aliasUses(body, i, decl, (ref, owner) => {
+            if (owner.kind === 'propSet') return stores.has(owner);
+            if (owner.kind === 'methodCall' && omits.has(owner)) return owner.args[0] === ref;
+            if (owner.kind === 'methodCall' && owner.receiver.kind === 'thisRef' && !owner.isImplicitApi && !methods.has(owner.method)
+                && owner.args[0] === ref) {
+                if ((owner.method === 'safeString' || owner.method === 'safeBool') && owner.args.length >= 2 && owner.args.length <= 3) {
+                    targets.push(ref);
+                    return true;
+                }
+                if (owner.method === 'safeValue' && owner.args.length === 2) {
+                    targets.push(ref);
+                    return true;
+                }
+                if (owner.method === 'safeDict' && owner.args.length >= 2 && owner.args.length <= 3
+                    && (!owner.args[2] || (owner.args[2].kind === 'dictLit' && !owner.args[2].entries.length))) {
+                    targets.push(ref);
+                    return true;
+                }
+                if (owner.method === 'safeDict2' && owner.args.length >= 3 && owner.args.length <= 4
+                    && (!owner.args[3] || (owner.args[3].kind === 'dictLit' && !owner.args[3].entries.length))) {
+                    targets.push(ref);
+                    return true;
+                }
+            }
+            if (owner.kind !== 'dictGet' && owner.kind !== 'dictHasKey' && owner.kind !== 'dictKeys' && owner.kind !== 'dictValues' && !(owner.kind === 'dictSet' && stores.has(owner))) return false;
+            if (owner.target !== ref) return false;
+            targets.push(ref);
+            return true;
+        })) return;
+        if (!targets.length && !omits.size) return;
+        for (const target of targets) this.subscriptionTargets.set(target, field);
         for (const write of writeBacks) this.folded.add(write);
         this.folded.add(decl);
     }

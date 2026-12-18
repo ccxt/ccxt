@@ -8,29 +8,31 @@ use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchBalance(mut exchange: Value, mut skippedProperties: Value, mut code: Value) -> Value {
-    let mut method = Value::Str("watchBalance".into());
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
-    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
+pub async fn testWatchBalance(mut exchange: Value, skippedProperties: Value, code: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let code = code.as_str();
+    let method = "watchBalance";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    while (now < ends) {
         let mut response = Value::Map(indexmap::IndexMap::new());
-        let mut success = Value::Bool(true);
+        let mut success = true;
         let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_balance", vec![]).await;
         })).await;
         if let Err(__panic) = __result {
             let e = ccxt::error::CaughtError::from_panic(__panic);
-            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", Value::from(e.clone()));
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                panic!("{}", e);
             }
-            now = Value::Int(exchange.milliseconds());
-            success = Value::Bool(false);
+            now = exchange.milliseconds();
+            success = false;
         }
-        if !(crate::test_helpers::Truthy::truthy(&success.clone())) {
+        if !(success) {
             continue;
         }
-        testBalance(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone());
-        now = Value::Int(exchange.milliseconds());
+        testBalance(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None });
+        now = exchange.milliseconds();
     }
     Value::Null
 }

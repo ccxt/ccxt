@@ -42,12 +42,12 @@ public partial class independentreserve : Exchange
         List<MarketInterface> result = new List<MarketInterface>();
         List<object> baseCurrencyIds = this.safeList(responses, 0);
         List<object> quoteCurrencyIds = this.safeList(responses, 1);
-        for (int i = 0; i < (baseCurrencyIds).Count; i++)
+        for (int i = 0; i < ((baseCurrencyIds)?.Count ?? 0); i++)
         {
             string baseId = this.safeString(baseCurrencyIds, i, "");
             string baseVar = this.safeCurrencyCode(baseId);
             double? minAmount = this.safeNumber(limits, baseId);
-            for (int j = 0; j < (quoteCurrencyIds).Count; j++)
+            for (int j = 0; j < ((quoteCurrencyIds)?.Count ?? 0); j++)
             {
                 string quoteId = this.safeString(quoteCurrencyIds, j, "");
                 string quote = this.safeCurrencyCode(quoteId);
@@ -66,7 +66,7 @@ public partial class independentreserve : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         IList<object> accounts = response;
-        for (int i = 0; i < (accounts).Count; i++)
+        for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(accounts, i);
             string currencyId = this.safeString(balance, "CurrencyCode");
@@ -505,7 +505,7 @@ public partial class independentreserve : Exchange
         //
         Dictionary<string, object> fees = new Dictionary<string, object>() {};
         List<object> rows = response;
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> fee = ((IDictionary<string, object>)rows[i]);
             string currencyId = this.safeString(fee, "CurrencyCode");
@@ -518,7 +518,7 @@ public partial class independentreserve : Exchange
         }
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);

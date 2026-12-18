@@ -48,10 +48,10 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
     }
 
     public CompletableFuture<String> getUrlByMarketType(String symbol, Boolean isPrivate, String method, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getUrlByMarketTypeCore(symbol, isPrivate, method, parameters)).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.getUrlByMarketTypeCore(symbol, isPrivate, method, parameters));
     }
 
-    private Object getUrlByMarketTypeCore(String symbol, Boolean isPrivate, String method, Map<String, Object> parameters) {
+    private String getUrlByMarketTypeCore(String symbol, Boolean isPrivate, String method, Map<String, Object> parameters) {
         if (isPrivate == null) { isPrivate = false; }
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         String accessibility = (((Boolean.TRUE.equals(isPrivate))) ? ("private") : ("public"));
@@ -77,7 +77,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
         }
         isSpot = (java.util.Objects.equals(type, "spot"));
         if (Boolean.TRUE.equals(isPrivate)) {
-            List<Object> unified = (List<Object>) (Object) ((this.isUnifiedEnabled((Map<String, Object>) null)).join());
+            Pair<Boolean, Boolean> unified = (this.isUnifiedEnabled((Map<String, Object>) null)).join();
             Boolean isUnifiedMargin = this.safeBool(unified, 0L, false);
             Boolean isUnifiedAccount = this.safeBool(unified, 1L, false);
             if (((((Boolean.TRUE.equals(isUsdcSettled)) && ((!(Boolean.TRUE.equals(isUnifiedMargin)))))) && ((!(Boolean.TRUE.equals(isUnifiedAccount)))))) {
@@ -638,7 +638,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
@@ -663,10 +663,10 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<Map<String, Object>> watchOHLCVForSymbols(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVForSymbolsCore(symbolsAndTimeframes, since, limit, parameters));
     }
 
-    private Object watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
+    private Map<String, Object> watchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -813,7 +813,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
         Map<String, Object> _d1 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((_d1) == null ? null : (_d1).get(timeframe)));
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            List<Object> parsed = this.parseWsOHLCV((Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i))), market);
+            List<Object> parsed = this.parseWsOHLCV(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), market);
             (stored).append(parsed);
         }
         String messageHash = ((("ohlcv::" + symbol) + "::") + timeframe);
@@ -821,7 +821,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
         (client).resolve(resolveData, messageHash);
     }
 
-    public List<Object> parseWsOHLCV(Map<String, Object> ohlcv, Map<String, Object> market) {
+    public List<Object> parseWsOHLCV(Object ohlcv, Map<String, Object> market) {
         //
         //     {
         //         "start": 1670363160000,
@@ -1086,10 +1086,10 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
     }
@@ -1106,7 +1106,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -1345,7 +1345,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
     }
 
     private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1555,7 +1555,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
                 }
                 parsed = this.parseTrade(rawTrade, null);
             }
-            String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
+            String symbol = (String) (((parsed) == null ? null : (parsed).get((Object) ("symbol"))));
             if (((symbol) == null)) {
                 continue;
             }
@@ -1584,7 +1584,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
     }
 
     private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
@@ -1793,7 +1793,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {object} an array of [liquidation structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure}
      */
     public CompletableFuture<List<Liquidation>> watchLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Liquidation ? (Liquidation) _el : new Liquidation(_el)).collect(Collectors.toList()));
     }
 
     private Object watchLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -1937,7 +1937,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
     }
 
     private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
@@ -2173,7 +2173,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("watchBalance", (Map<String, Object>) null, paramsMarketType, null);
         String subType = (String) (_arr1.first());
         Map<String, Object> paramsSubType = _arr1.second();
-        List<Object> unified = (List<Object>) (Object) ((this.isUnifiedEnabled((Map<String, Object>) null)).join());
+        Pair<Boolean, Boolean> unified = (this.isUnifiedEnabled((Map<String, Object>) null)).join();
         Boolean isUnifiedMargin = this.safeBool(unified, 0L, false);
         Boolean isUnifiedAccount = this.safeBool(unified, 1L, false);
         String url = (this.getUrlByMarketType(null, true, method, paramsSubType)).join();
@@ -2549,10 +2549,10 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
     }
 
     public CompletableFuture<Boolean> authenticate(String url, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(url, parameters)).thenApply(res -> (Boolean) res);
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(url, parameters));
     }
 
-    private Object authenticateCore(String url, Map<String, Object> parameters) {
+    private Boolean authenticateCore(String url, Map<String, Object> parameters) {
         if (parameters == null) { parameters = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String messageHash = "authenticated";
@@ -2571,7 +2571,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit {
             Map<String, Object> message = this.extend(request, parameters);
             this.<Object>watch(url, messageHash, message, messageHash, null);
         }
-        return (future).getFuture().join();
+        return (Boolean) ((future).getFuture().join());
     }
 
     public Boolean handleErrorMessage(Client client, Map<String, Object> message) {
