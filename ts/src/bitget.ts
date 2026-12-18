@@ -3915,7 +3915,7 @@ export default class bitget extends Exchange {
         const isStock = market['stock'];
         const paramsStock = this.omit (paramsProductType, 'stock');
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsStock, 'fetchTicker', false);
-        const isStockOrUta = ((isStock && (market['spot'] === true)) || (uta === true) || this.isCoinFuturesMarket (market));
+        const isStockOrUta = ((isStock && market['spot']) || (uta === true) || this.isCoinFuturesMarket (market));
         if (isStockOrUta) {
             request['category'] = productType;
             const response = await this.publicUtaGetV3MarketTickers (this.extend (request, paramsUTA));
