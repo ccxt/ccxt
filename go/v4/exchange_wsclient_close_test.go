@@ -42,7 +42,8 @@ func TestWSClientCloseWithoutConnectionInitializesNilDisconnected(t *testing.T) 
 func TestBaseExchangeCloseNeverConnected(t *testing.T) {
 	url := "ws://127.0.0.1:1"
 	ws := newNeverConnectedWSClient(url)
-	ex := &BaseExchange{Clients: map[string]any{url: ws}}
+	ex := &BaseExchange{Clients: map[string]*WSClient{url: ws}}
+	pending := ws.Future("ticker")
 	done := make(chan struct{})
 	go func() {
 		ex.Close()
@@ -52,5 +53,13 @@ func TestBaseExchangeCloseNeverConnected(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("BaseExchange.Close blocked on a never-connected client")
+	}
+	select {
+	case result := <-pending:
+		if err, ok := result.Err.(*Error); !ok || err.Type != "ExchangeClosedByUser" {
+			t.Fatalf("pending watch got %v, want ExchangeClosedByUser", result.Err)
+		}
+	default:
+		t.Fatal("BaseExchange.Close returned without rejecting the pending watch")
 	}
 }
