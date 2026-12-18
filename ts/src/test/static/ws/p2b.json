@@ -378,6 +378,59 @@
                         "symbol": "BTC/USDT"
                     }
                 ]
+            },
+            {
+                "description": "watch order book sends a numeric interval as a string and forwards other params",
+                "input": [
+                    "BTC/USDT",
+                    1,
+                    {
+                        "interval": 0.01,
+                        "id": 42
+                    }
+                ],
+                "url": "wss://apiws.p2pb2b.com/",
+                "messages": [
+                    {
+                        "method": "depth.update",
+                        "params": [
+                            true,
+                            {
+                                "asks": [
+                                    ["64080.11", "3.1315"]
+                                ],
+                                "bids": [
+                                    ["64069.88", "2.68583"]
+                                ]
+                            },
+                            "BTC_USDT"
+                        ],
+                        "id": null
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "depth.subscribe",
+                        "params": [
+                            "BTC_USDT",
+                            1,
+                            "0.01"
+                        ],
+                        "id": 42
+                    }
+                ],
+                "parsedResponse": {
+                    "bids": [
+                        [64069.88, 2.68583]
+                    ],
+                    "asks": [
+                        [64080.11, 3.1315]
+                    ],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null,
+                    "symbol": "BTC/USDT"
+                }
             }
         ]
   }

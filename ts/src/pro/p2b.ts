@@ -254,12 +254,12 @@ export default class p2b extends p2bRest {
         const market = this.market (symbol);
         const name = 'depth.subscribe';
         const messageHash = 'orderbook::' + market['symbol'];
-        const [ interval, paramsOmitted ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'interval', '0');
+        const [ interval, paramsOmitted ] = this.handleOptionAndParams (params, 'watchOrderBook', 'interval', '0');
         const limitResolved: Int = (limit === undefined) ? 100 : limit;
         const request = [
             market['id'],
             limitResolved,
-            interval,
+            this.numberToString (interval),
         ];
         const orderbook = await this.subscribe (name, messageHash, request, paramsOmitted) as WsOrderBook;
         return orderbook.limit ();
