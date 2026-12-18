@@ -3068,6 +3068,14 @@ public class BaseExchange implements SharedExchangeSurface {
         return message instanceof byte[];
     }
 
+    public Object decodeBydfiSpot(Object data) {
+        return io.github.ccxt.protobuf.BydfiProtobuf.decode((byte[]) data);
+    }
+
+    public Object decodeBydfiContract(Object data) {
+        return io.github.ccxt.protobuf.BydfiProtobuf.decodeContract((byte[]) data);
+    }
+
     /** Decode a protobuf message. Override in exchange-specific classes if needed. */
     public Object decodeProtoMsg(Object data) {
         throw new RuntimeException(this.id + " decodeProtoMsg is not supported in Java yet");

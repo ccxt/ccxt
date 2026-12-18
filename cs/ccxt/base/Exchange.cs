@@ -1766,6 +1766,18 @@ public partial class BaseExchange
         return false;
     }
 
+    public object decodeBydfiSpot(object data)
+    {
+        var message = global::ccxt.protobuf.bydfi.PushDataV3ApiWrapper.Parser.ParseFrom((byte[])data);
+        return JsonHelper.Deserialize(Google.Protobuf.JsonFormatter.Default.Format(message));
+    }
+
+    public object decodeBydfiContract(object data)
+    {
+        var message = global::ccxt.protobuf.bydfi.contract.ContractWrapper.Parser.ParseFrom((byte[])data);
+        return JsonHelper.Deserialize(Google.Protobuf.JsonFormatter.Default.Format(message));
+    }
+
     public object decodeProtoMsg(object data)
     {
         if (data is byte[] bytes)

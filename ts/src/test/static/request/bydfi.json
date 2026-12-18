@@ -1,0 +1,553 @@
+{
+    "exchange": "bydfi",
+    "skipKeys": [
+        "timestamp",
+        "signature"
+    ],
+    "outputType": "json",
+    "methods": {
+        "fetchOrderBook": [
+            {
+                "description": "Spot order book",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USDT",
+                    5
+                ],
+                "url": "https://api.bydfi.com/api/v3/depth?symbol=BTCUSDT&limit=5",
+                "output": null
+            },
+            {
+                "description": "Swap order book",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USDT:USDT",
+                    5
+                ],
+                "url": "https://api.bydfi.com/api/v1/contract/depth/BTC_USDT?limit=5",
+                "output": null
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "Swap trade ID",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    1
+                ],
+                "url": "https://api.bydfi.com/api/v1/contract/deals/BTC_USDT?limit=1",
+                "output": null
+            },
+            {
+                "description": "Spot trades with only since fill in endTime",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    1700000000000
+                ],
+                "url": "https://api.bydfi.com/api/v3/aggTrades?symbol=BTCUSDT&startTime=1700000000000&endTime=1700003600000",
+                "output": null
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "Spot timestamp in milliseconds",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    null,
+                    2
+                ],
+                "url": "https://api.bydfi.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=2",
+                "output": null
+            },
+            {
+                "description": "Swap OHLCV from column arrays",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    null,
+                    1
+                ],
+                "url": "https://api.bydfi.com/api/v1/contract/kline/BTC_USDT?interval=Min1",
+                "output": null
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "Funding rate interval",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "https://api.bydfi.com/api/v1/contract/funding_rate/BTC_USDT",
+                "output": null
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "Spot balance",
+                "method": "fetchBalance",
+                "input": [],
+                "url": "https://api.bydfi.com/api/v3/account?timestamp=1700000000000&recvWindow=5000&signature=2c26ea9ebdcc872883e56e8103bd95571a15e410f70f05200a0b1694af442c9c",
+                "output": null
+            },
+            {
+                "description": "Account equity includes position margin",
+                "method": "fetchBalance",
+                "input": [
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/account/assets",
+                "output": null
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "Spot limit order",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    50000,
+                    {
+                        "clientOrderId": "test-1"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v3/order?symbol=BTCUSDT&side=BUY&type=LIMIT&quantity=0.001&price=50000&newClientOrderId=test-1&timestamp=1700000000000&recvWindow=5000&signature=7e900903cd4b3cc5a49b8ec18a680cdd959d1bfd438b2b263f939bee41e9d293",
+                "output": null
+            },
+            {
+                "description": "Open a short swap position with a market order",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "sell",
+                    3,
+                    50000,
+                    {
+                        "leverage": 5,
+                        "marginMode": "isolated",
+                        "clientOrderId": "test-2",
+                        "hedged": true
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/create",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":3,\"openType\":1,\"positionMode\":1,\"side\":3,\"price\":50000,\"type\":5,\"externalOid\":\"test-2\",\"leverage\":5}"
+            },
+            {
+                "description": "Cross margin swap order without leverage uses the account setting",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    3,
+                    48000,
+                    {
+                        "marginMode": "cross",
+                        "hedged": true
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/create",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":3,\"openType\":2,\"positionMode\":1,\"side\":1,\"price\":48000,\"type\":1}"
+            },
+            {
+                "description": "Reduce-only order in one-way mode",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    2,
+                    47000,
+                    {
+                        "reduceOnly": true,
+                        "hedged": false
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/create",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":2,\"openType\":2,\"positionMode\":2,\"side\":2,\"reduceOnly\":true,\"price\":47000,\"type\":1}"
+            },
+            {
+                "description": "Swap trigger market order",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "buy",
+                    1,
+                    null,
+                    {
+                        "leverage": 3,
+                        "triggerPrice": 50000,
+                        "triggerDirection": "ascending",
+                        "triggerPriceType": "mark",
+                        "hedged": true
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/planorder/place/v2",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":2,\"positionMode\":1,\"side\":1,\"orderType\":5,\"triggerPrice\":50000,\"triggerType\":1,\"executeCycle\":1,\"trend\":2,\"leverage\":3}"
+            },
+            {
+                "description": "Swap order without hedged reads the account position mode first",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    3,
+                    48000,
+                    {
+                        "marginMode": "cross"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/position/position_mode",
+                "output": null
+            },
+            {
+                "description": "Swap market order without price fetches a reference price first",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "buy",
+                    3,
+                    null,
+                    {
+                        "marginMode": "cross",
+                        "hedged": true
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/contract/ticker?symbol=BTC_USDT",
+                "output": null
+            },
+            {
+                "description": "Swap trigger order with a numeric string triggerType",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    3,
+                    48000,
+                    {
+                        "marginMode": "cross",
+                        "hedged": true,
+                        "triggerPrice": 49000,
+                        "triggerType": "2"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/planorder/place/v2",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":3,\"openType\":2,\"positionMode\":1,\"side\":1,\"price\":48000,\"orderType\":1,\"triggerPrice\":49000,\"triggerType\":2,\"executeCycle\":1,\"trend\":1}"
+            },
+            {
+                "description": "Spot order ignores a type in params and uppercases timeInForce",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    50000,
+                    {
+                        "type": "spot",
+                        "timeInForce": "gtc"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v3/order?symbol=BTCUSDT&side=BUY&type=LIMIT&quantity=0.001&price=50000&timestamp=1700000000000&recvWindow=5000&signature=x",
+                "output": null
+            },
+            {
+                "description": "Swap marginMode wins over openType and lowercase fok is applied",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    3,
+                    50000,
+                    {
+                        "marginMode": "cross",
+                        "openType": 1,
+                        "timeInForce": "fok",
+                        "hedged": true
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/create",
+                "output": "{\"symbol\":\"BTC_USDT\",\"vol\":3,\"openType\":2,\"positionMode\":1,\"side\":1,\"price\":50000,\"type\":4}"
+            }
+        ],
+        "createMarketBuyOrderWithCost": [
+            {
+                "description": "Spot market buy by cost",
+                "method": "createMarketBuyOrderWithCost",
+                "input": [
+                    "BTC/USDT",
+                    40
+                ],
+                "url": "https://api.bydfi.com/api/v3/order?symbol=BTCUSDT&side=BUY&type=MARKET&quoteOrderQty=40&timestamp=1700000000000&recvWindow=5000&signature=b08601c6d9bf829211378188ef2481a4fea00d30bb0c8c5dd92d2f83efe8116a",
+                "output": null
+            }
+        ],
+        "editOrder": [
+            {
+                "description": "Amend a swap order",
+                "method": "editOrder",
+                "input": [
+                    "321",
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    2,
+                    46999
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/change_limit_order",
+                "output": "{\"orderId\":\"321\",\"price\":46999,\"vol\":2}"
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "Cumulative quote amount for a spot order",
+                "method": "fetchOrder",
+                "input": [
+                    "121",
+                    "BTC/USDT"
+                ],
+                "url": "https://api.bydfi.com/api/v3/order?symbol=BTCUSDT&orderId=121&timestamp=1700000000000&recvWindow=5000&signature=fe3aad8d0f1b145adc68eca590fa3cf026f2882f672b4ca7c67237230fcd5d42",
+                "output": null
+            },
+            {
+                "description": "External order ID",
+                "method": "fetchOrder",
+                "input": [
+                    "ignored",
+                    "BTC/USDT:USDT",
+                    {
+                        "clientOrderId": "abc"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/external/BTC_USDT/abc",
+                "output": null
+            }
+        ],
+        "fetchOrders": [
+            {
+                "description": "Canceled trigger order",
+                "method": "fetchOrders",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1700000000000,
+                    10,
+                    {
+                        "trigger": true,
+                        "until": 1700000001000
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/planorder/list/orders?end_time=1700000001000&page_num=1&page_size=10&start_time=1700000000000&symbol=BTC_USDT",
+                "output": null
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "Paginated swap trades",
+                "method": "fetchMyTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1700000000000,
+                    10
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/list/order_deals/v3?page_num=1&page_size=10&start_time=1700000000000&symbol=BTC_USDT",
+                "output": null
+            }
+        ],
+        "fetchOrderTrades": [
+            {
+                "description": "Trades for a swap order",
+                "method": "fetchOrderTrades",
+                "input": [
+                    "44",
+                    "BTC/USDT:USDT"
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/deal_details/44",
+                "output": null
+            }
+        ],
+        "cancelOrders": [
+            {
+                "description": "Individual cancellation results",
+                "method": "cancelOrders",
+                "input": [
+                    [
+                        "99",
+                        "100",
+                        "101"
+                    ],
+                    "BTC/USDT:USDT"
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/cancel",
+                "output": "[\"99\",\"100\",\"101\"]"
+            }
+        ],
+        "createOrders": [
+            {
+                "description": "Partial failure in a batch of orders",
+                "method": "createOrders",
+                "input": [
+                    [
+                        {
+                            "symbol": "BTC/USDT:USDT",
+                            "type": "limit",
+                            "side": "sell",
+                            "amount": 1,
+                            "price": 50000,
+                            "params": {
+                                "leverage": 5
+                            }
+                        },
+                        {
+                            "symbol": "BTC/USDT:USDT",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 2,
+                            "price": 41000,
+                            "params": {
+                                "leverage": 10
+                            }
+                        }
+                    ],
+                    {
+                        "hedged": true
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/submit_batch",
+                "output": "[{\"symbol\":\"BTC_USDT\",\"vol\":1,\"openType\":2,\"positionMode\":1,\"side\":3,\"price\":50000,\"type\":1,\"leverage\":5,\"stpMode\":0},{\"symbol\":\"BTC_USDT\",\"vol\":2,\"openType\":2,\"positionMode\":1,\"side\":1,\"price\":41000,\"type\":1,\"leverage\":10,\"stpMode\":0}]"
+            }
+        ],
+        "fetchDeposits": [
+            {
+                "description": "Pending and completed deposits",
+                "method": "fetchDeposits",
+                "input": [
+                    "USDT"
+                ],
+                "url": "https://api.bydfi.com/api/v3/capital/deposit/hisrec?coin=USDT&timestamp=1700000000000&recvWindow=5000&signature=879de544c8ccff44f47fcf5026ce9eac6d77a8d471440e45980b771e355b8e1f",
+                "output": null
+            },
+            {
+                "description": "Deposits since a date are limited to a 7 day window",
+                "method": "fetchDeposits",
+                "input": [
+                    "USDT",
+                    1700000000000
+                ],
+                "url": "https://api.bydfi.com/api/v3/capital/deposit/hisrec?coin=USDT&startTime=1700000000000&endTime=1700604800000&timestamp=1700000000000&recvWindow=5000&signature=x",
+                "output": null
+            }
+        ],
+        "withdraw": [
+            {
+                "description": "Withdrawal network and memo",
+                "method": "withdraw",
+                "input": [
+                    "USDT",
+                    12,
+                    "TQ3H5VkfYQj3S8PCsH7uc5mK1jP6NAmXfD",
+                    {
+                        "network": "TRC20",
+                        "tag": "memo"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v3/capital/withdraw?coin=USDT&address=TQ3H5VkfYQj3S8PCsH7uc5mK1jP6NAmXfD&amount=12&memo=memo&netWork=TRC20&timestamp=1700000000000&recvWindow=5000&signature=377bdec4c2c606f6979824f0eeb7197fe3f60bf8add43e6a2e3ff1efd7371754",
+                "output": null
+            }
+        ],
+        "transfer": [
+            {
+                "description": "Transfer between accounts",
+                "method": "transfer",
+                "input": [
+                    "USDT",
+                    10,
+                    "spot",
+                    "swap"
+                ],
+                "url": "https://api.bydfi.com/api/v3/capital/transfer?asset=USDT&amount=10&fromAccountType=SPOT&toAccountType=FUTURES&timestamp=1700000000000&recvWindow=5000&signature=9dedc61d4b19567ff5d88137d915e1f7b81bc381d9761e3197d7a60b43e973fa",
+                "output": null
+            }
+        ],
+        "fetchTransfer": [
+            {
+                "description": "Look up a transfer by tranId",
+                "method": "fetchTransfer",
+                "input": [
+                    "x1"
+                ],
+                "url": "https://api.bydfi.com/api/v3/capital/transfer/tranId?tranId=x1&timestamp=1700000000000&recvWindow=5000&signature=34b0ebcf0629ae25874ea7cbd9abe5057414035ec023cacc6d71edc4450d8656",
+                "output": null
+            }
+        ],
+        "fetchTransfers": [
+            {
+                "description": "Array of transfer records",
+                "method": "fetchTransfers",
+                "input": [
+                    "USDT",
+                    1700000000000,
+                    5,
+                    {
+                        "fromAccountType": "spot",
+                        "toAccountType": "swap"
+                    }
+                ],
+                "url": "https://api.bydfi.com/api/v3/capital/transfer?startTime=1700000000000&fromAccountType=SPOT&toAccountType=FUTURES&size=5&timestamp=1700000000000&recvWindow=5000&signature=2858a39ed3886eaa5ab979770ec052985b0757f7fb8dfda2d85070156308a1fe",
+                "output": null
+            }
+        ],
+        "fetchWithdrawals": [
+            {
+                "description": "Withdrawals since a date are limited to a 7 day window",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "USDT",
+                    1700000000000
+                ],
+                "url": "https://api.bydfi.com/api/v3/capital/withdraw/history?coin=USDT&startTime=1700000000000&endTime=1700604800000&timestamp=1700000000000&recvWindow=5000&signature=x",
+                "output": null
+            }
+        ],
+        "fetchClosedOrders": [
+            {
+                "description": "Spot closed orders fetch a full page before filtering by status",
+                "method": "fetchClosedOrders",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    5
+                ],
+                "url": "https://api.bydfi.com/api/v3/allOrders?symbol=BTCUSDT&limit=1000&timestamp=1797259322157&recvWindow=5000&signature=x",
+                "output": null
+            }
+        ],
+        "cancelAllOrders": [
+            {
+                "description": "Swap cancel all orders reads the open orders first",
+                "method": "cancelAllOrders",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "https://api.bydfi.com/api/v1/private/order/list/open_orders?page_num=1&page_size=100&symbol=BTC_USDT",
+                "output": null
+            }
+        ]
+    }
+}

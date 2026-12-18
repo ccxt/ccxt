@@ -408,6 +408,24 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $res;
     }
 
+    function decode_bydfi_spot($msg) {
+        if (!class_exists(\Google\Protobuf\Internal\Message::class)) {
+            throw new NotSupported($this->id . " requires Google Protobuf PHP runtime to decode message. Install it via Composer: composer require google/protobuf");
+        }
+        $wrapper = new \ccxt\protobuf\bydfi\PushDataV3ApiWrapper();
+        $wrapper->mergeFromString($msg);
+        return json_decode($wrapper->serializeToJsonString(), true);
+    }
+
+    function decode_bydfi_contract($msg) {
+        if (!class_exists(\Google\Protobuf\Internal\Message::class)) {
+            throw new NotSupported($this->id . " requires Google Protobuf PHP runtime to decode message. Install it via Composer: composer require google/protobuf");
+        }
+        $wrapper = new \ccxt\protobuf\bydfi\contract\ContractWrapper();
+        $wrapper->mergeFromString($msg);
+        return json_decode($wrapper->serializeToJsonString(), true);
+    }
+
     function decode_proto_msg($msg) {
         if (!class_exists(\Google\Protobuf\Internal\Message::class)) {
             throw new NotSupported(

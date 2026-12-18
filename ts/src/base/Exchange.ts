@@ -172,6 +172,7 @@ type ProxyCallback = (url: Str, method: Str, headers: NullableDict, body: unknow
 type LegacyAgent = { options?: { rejectUnauthorized?: boolean }, proxy?: string | URL };
 type ProxyAgentConstructor = new (url: string) => LegacyAgent;
 let protobufMexc: NullableDict = undefined;
+const bydfiProtobuf: Dict = {};
 let encodeAsAny: ((message: any) => any) | undefined = undefined;
 let AuthInfo: any = undefined;
 let Tx: any = undefined;
@@ -704,6 +705,14 @@ export class BaseExchange {
                 // TODO: handle error
             }
         }
+        if (this.id === 'bydfi') {
+            try {
+                bydfiProtobuf['spot'] = await import ('../protobuf/bydfi/compiled.cjs');
+                bydfiProtobuf['contract'] = await import ('../protobuf/bydfi/contract.cjs');
+            } catch (e) {
+                // Report a missing protobufjs dependency only when a binary frame arrives.
+            }
+        }
     }
 
     uuid5 (namespace: string, name: string): string {
@@ -880,6 +889,24 @@ export class BaseExchange {
 
     binaryToString (binary: Uint8Array): string {
         return this.decode (binary);
+    }
+
+    decodeBydfiSpot (data: unknown): Dict {
+        const protobuf = bydfiProtobuf['spot'];
+        if (protobuf === undefined) {
+            throw new NotSupported (this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
+        }
+        const bytes = (data instanceof ArrayBuffer) ? new Uint8Array (data) : data;
+        return protobuf.default.PushDataV3ApiWrapper.decode (bytes).toJSON ();
+    }
+
+    decodeBydfiContract (data: unknown): Dict {
+        const protobuf = bydfiProtobuf['contract'];
+        if (protobuf === undefined) {
+            throw new NotSupported (this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
+        }
+        const bytes = (data instanceof ArrayBuffer) ? new Uint8Array (data) : data;
+        return protobuf.default.bydfi.contract.ContractWrapper.decode (bytes).toJSON ();
     }
 
     decodeProtoMsg (data: any): Dict {

@@ -826,6 +826,17 @@
             }
         }
     },
+    "bydfi": {
+        "until": "2027-03-31",
+        "skipMethods": {
+            "fetchTickers": {
+                "checkActiveSymbols": "spot and swap tickers come from separate endpoints"
+            },
+            "fetchTrades": {
+                "sideSequence": "spot trades are not sorted"
+            }
+        }
+    },
     "bigone": {
         "skipMethods": {
             "loadMarkets": {

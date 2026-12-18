@@ -307,6 +307,13 @@ public partial class testMainClass : BaseTest
             return value;
         }
         var live = (ex.orderbooks != null && book.symbol != null && ex.orderbooks.ContainsKey(book.symbol)) ? ex.orderbooks[book.symbol] : null;
+        // Copy() preserves the source depth. A shallower view is a separate result,
+        // so substituting the live book would undo the watch method's limit.
+        if (live is ccxt.pro.IOrderBook source && book.bids is ccxt.pro.OrderBookSide viewBids &&
+            source.bids is ccxt.pro.OrderBookSide liveBids && viewBids._depth < liveBids._depth)
+        {
+            return value;
+        }
         return (live != null) ? live : value;
     }
 

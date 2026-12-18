@@ -2790,6 +2790,7 @@ class testMainClass {
             this.testKucoin (),
             this.testKucoinfutures (),
             this.testBitget (),
+            this.testBydfi (),
             this.testMexc (),
             this.testHtx (),
             this.testWoo (),
@@ -3523,6 +3524,32 @@ class testMainClass {
         return true;
     }
 
+    async testBydfi () {
+        const exchange = this.initOfflineExchange ('bydfi');
+        await exchange.loadMarkets ();
+        let spotHeaders: Dict = {};
+        try {
+            await exchange.createOrder ('BTC/USDT', 'limit', 'buy', 1, 50000);
+        } catch (e) {
+            spotHeaders = (exchange.last_request_headers !== undefined && exchange.last_request_headers !== null) ? exchange.last_request_headers : {};
+        }
+        assert (spotHeaders['X-BYDFI-APIKEY'] === 'key', 'bydfi spot API key');
+        assert (!('source' in spotHeaders), 'bydfi spot unexpected broker');
+        let swapHeaders: Dict = {};
+        try {
+            await exchange.createOrder ('BTC/USDT:USDT', 'limit', 'buy', 1, 50000, { 'leverage': 5 });
+        } catch (e) {
+            swapHeaders = (exchange.last_request_headers !== undefined && exchange.last_request_headers !== null) ? exchange.last_request_headers : {};
+        }
+        assert (swapHeaders['ApiKey'] === 'key', 'bydfi swap API key');
+        assert ('Request-Time' in swapHeaders, 'bydfi swap request time');
+        assert ('Signature' in swapHeaders, 'bydfi swap signature');
+        if (!isSync ()) {
+            await close (exchange);
+        }
+        return true;
+    }
+
     async testMexc () {
         const exchange = this.initOfflineExchange ('mexc');
         let reqHeaders: Dict = {};
@@ -3662,7 +3689,7 @@ class testMainClass {
     async testHyperliquid () {
         const exchange = this.initOfflineExchange ('hyperliquid');
         exchange.options['approvedBuilderFee'] = true;
-        const id = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6'.toLowerCase();
+        const id = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6'.toLowerCase ();
         let request: Dict = {};
         try {
             await exchange.createOrder ('SOL/USDC:USDC', 'limit', 'buy', 1, 100);

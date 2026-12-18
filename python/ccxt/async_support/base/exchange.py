@@ -680,6 +680,22 @@ class BaseExchange(SyncExchange):
             del self.clients[client.url]
         self.orderbooks[symbol] = self.order_book()  # clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753
 
+    def decode_bydfi_spot(self, data):
+        try:
+            from google.protobuf.json_format import MessageToDict
+        except ImportError:
+            raise NotSupported(self.id + ' requires protobuf to decode messages, install it with `pip install "protobuf==5.29.5"`')
+        from ccxt.protobuf.bydfi_pb2 import PushDataV3ApiWrapper
+        return MessageToDict(PushDataV3ApiWrapper.FromString(data))
+
+    def decode_bydfi_contract(self, data):
+        try:
+            from google.protobuf.json_format import MessageToDict
+        except ImportError:
+            raise NotSupported(self.id + ' requires protobuf to decode messages, install it with `pip install "protobuf==5.29.5"`')
+        from ccxt.protobuf.bydfi_contract_pb2 import ContractWrapper
+        return MessageToDict(ContractWrapper.FromString(data))
+
     def decode_proto_msg(self, data):
         try:
             from google.protobuf.json_format import MessageToDict
