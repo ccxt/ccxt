@@ -4339,7 +4339,7 @@ export class BaseExchange {
         // reconstruct
         const initialFeatures: Dictionary<NullableDict> = this.features;
         this.features = {};
-        const unifiedMarketTypes = [ 'spot', 'swap', 'future', 'option' ];
+        const unifiedMarketTypes = [ 'spot', 'swap', 'cfd', 'future', 'option' ];
         const subTypes = [ 'linear', 'inverse' ];
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for (let i = 0; i < unifiedMarketTypes.length; i++) {
