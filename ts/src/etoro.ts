@@ -1263,15 +1263,16 @@ export default class etoro extends Exchange {
             if (until === undefined) {
                 return this.parseOHLCVs (candles, market, timeframe, since, limit);
             }
-            const parsed = this.parseOHLCVs (candles, market, timeframe);
-            const filtered = [];
-            for (let i = 0; i < parsed.length; i++) {
-                const candleTimestamp = this.safeInteger (parsed[i], 0);
+            // the raw candles are filtered by until before parsing
+            const filtered: Dict[] = [];
+            for (let i = 0; i < candles.length; i++) {
+                const candle = this.safeDict (candles, i, {});
+                const candleTimestamp = this.parse8601 (this.safeString (candle, 'fromDate'));
                 if ((candleTimestamp !== undefined) && (candleTimestamp < until)) {
-                    filtered.push (parsed[i]);
+                    filtered.push (candle);
                 }
             }
-            return this.filterBySinceLimit (filtered, since, limit, 0);
+            return this.parseOHLCVs (filtered, market, timeframe, since, limit);
         }
         let dataLimit: int = 100;
         if (limit !== undefined) {
