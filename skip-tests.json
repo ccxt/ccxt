@@ -859,9 +859,6 @@
             "loadMarkets": {
                 "precision": "not provided"
             },
-            "fetchCurrencies": {
-                "activeMajorCurrencies": "todo"
-            },
             "orderBook": {
                 "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4893"
             },

@@ -48,6 +48,7 @@ export default class coincheck extends Exchange {
                 'fetchBorrowRatesPerSymbol': false,
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
+                'fetchCurrencies': false,
                 'fetchDeposits': true,
                 'fetchFundingHistory': false,
                 'fetchFundingInterval': false,
@@ -295,6 +296,9 @@ export default class coincheck extends Exchange {
         const quoteId = this.safeString (parts, 1);
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const status = this.safeString (market, 'status');
         return this.safeMarketStructure ({
             'id': id,
