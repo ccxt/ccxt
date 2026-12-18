@@ -99,7 +99,9 @@ class hyperliquid extends Exchange {
                 ),
                 'private' => array(
                     'post' => array(
-                        'exchange' => array( 'cost' => 1 ),
+                        'exchange' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -122,14 +124,14 @@ class hyperliquid extends Exchange {
                 // the whole outcome universe is one cheap outcomeMeta request, so bulk-warming on
                 // a cache miss stays the right trade-off here (the base default is false)
                 'loadAllOutcomes' => true,
-                'sandboxMode' => false,  // outcome markets currently deployed on testnet
+                'sandboxMode' => false,
                 'outcomeQuoteCurrency' => 'USDC',
                 'defaultSlippage' => 0.05,
                 'zeroAddress' => '0x0000000000000000000000000000000000000000',
                 'builderFee' => true,
                 'builder' => '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6',
-                'feeRate' => '0%', // max builder fee rate to approve
-                'feeInt' => 0, // builder fee attached per order, in tenths of a basis point
+                'feeRate' => '0%',
+                'feeInt' => 0,
             ),
             'exceptions' => array(
                 'exact' => array(
@@ -148,7 +150,7 @@ class hyperliquid extends Exchange {
         ));
     }
 
-    public function set_sandbox_mode(bool $enabled) {
+    public function set_sandbox_mode(bool $enabled): void {
         parent::set_sandbox_mode($enabled);
         $this->options['sandboxMode'] = $enabled;
     }
@@ -162,50 +164,50 @@ class hyperliquid extends Exchange {
     public function outcome_encoding(float $outcomeId, float $side): float {
         /**
          * @ignore
-         * computes the encoding for an outcome $side => encoding = 10 * $outcomeId . $side ($side 0 = YES, $side 1 = NO)
+         * computes the encoding for an outcome side: encoding = 10 * outcomeId + side (side 0 = YES, side 1 = NO)
          * @param {int} $outcomeId integer outcome id
-         * @param {int} $side outcome $side, 0 = YES, 1 = NO
-         * @return {int} the outcome $side encoding
+         * @param {int} $side outcome side, 0 = YES, 1 = NO
+         * @return {int} the outcome side encoding
          */
         $outcomeIdInt = $this->parse_to_int($outcomeId);
-        return $this->sum(10 * $outcomeIdInt, $side);
+        return ((10 * $outcomeIdInt) + $side);
     }
 
     public function outcome_asset_id(float $encoding): float {
         /**
          * @ignore
-         * returns the asset id used for orders => 100_000_000 . $encoding, e.g. 100000010
-         * @param {int} $encoding outcome side $encoding
+         * returns the asset id used for orders: 100_000_000 + encoding, e.g. 100000010
+         * @param {int} $encoding outcome side encoding
          * @return {int} the asset id
          */
-        return $this->sum(100000000, $encoding);
+        return (100000000 + $encoding);
     }
 
     public function outcome_coin(float $encoding): string {
         /**
          * @ignore
-         * returns the coin name used in API calls => #<$encoding>, e.g. #10 for outcome 1 side 0
-         * @param {int} $encoding outcome side $encoding
+         * returns the coin name used in API calls: #<encoding>, e.g. #10 for outcome 1 side 0
+         * @param {int} $encoding outcome side encoding
          * @return {string} the coin name
          */
-        return '#' . (string) $this->parse_to_int($encoding);
+        return '#' . ((string) $this->parse_to_int($encoding));
     }
 
     public function outcome_token(float $encoding): string {
         /**
          * @ignore
-         * returns the token name => +<$encoding>, e.g. +10
-         * @param {int} $encoding outcome side $encoding
+         * returns the token name: +<encoding>, e.g. +10
+         * @param {int} $encoding outcome side encoding
          * @return {string} the token name
          */
-        return '+' . (string) $this->parse_to_int($encoding);
+        return '+' . ((string) $this->parse_to_int($encoding));
     }
 
     public function parse_outcome_description(string $description): array {
         /**
          * @ignore
-         * parses a $description string of the form class:priceBinary|underlying:BTC|expiry:20260503-0600|targetPrice:78213|period:1d into a dict
-         * @param {string} $description the raw outcome $description string
+         * parses a description string of the form class:priceBinary|underlying:BTC|expiry:20260503-0600|targetPrice:78213|period:1d into a dict
+         * @param {string} $description the raw outcome description string
          * @return {array} a dict of the parsed key/value pairs
          */
         if (($description === null) || ($description === '')) {
@@ -217,7 +219,7 @@ class hyperliquid extends Exchange {
             $part = $parts[$i];
             $colonIndex = mb_strpos($part, ':');
             if ($colonIndex > -1) {
-                $key = mb_substr($part, 0, $colonIndex - 0);
+                $key = mb_substr($part, 0, $colonIndex);
                 $value = mb_substr($part, $colonIndex + 1);
                 $result[$key] = $value;
             }
@@ -228,13 +230,13 @@ class hyperliquid extends Exchange {
     public function build_outcome_symbol(array $desc, float $side, float $outcomeId): string {
         /**
          * @ignore
-         * builds a human-readable outcome from a parsed description and $side, e.g. BTC_ABOVE_78213_20260503:YES for $side 0 and BTC_ABOVE_78213_20260503:NO for $side 1
+         * builds a human-readable outcome from a parsed description and side, e.g. BTC_ABOVE_78213_20260503:YES for side 0 and BTC_ABOVE_78213_20260503:NO for side 1
          * @param {array} $desc parsed outcome description
-         * @param {int} $side outcome $side, 0 = YES, 1 = NO
+         * @param {int} $side outcome side, 0 = YES, 1 = NO
          * @param {int} $outcomeId integer outcome id
          * @return {string} the outcome
          */
-        $underlying = $this->safe_string($desc, 'underlying', 'OUTCOME' . (string) $outcomeId);
+        $underlying = $this->safe_string($desc, 'underlying', 'OUTCOME' . ((string) $outcomeId));
         $targetPrice = $this->safe_string($desc, 'targetPrice', '');
         $expiry = $this->safe_string($desc, 'expiry', '');
         // Parse expiry: "20260503-0600" → "20260503"
@@ -244,7 +246,7 @@ class hyperliquid extends Exchange {
             $expiryDate = $expiryParts[0];
         }
         $label = 'NO';
-        if ($side === 0) {
+        if (in_array($side, array(0, 0.0), true)) {
             $label = 'YES';
         }
         $base = strtoupper($underlying);
@@ -260,11 +262,11 @@ class hyperliquid extends Exchange {
     public function build_outcome_parent_symbol(array $desc, string $outcomeId, string $name = '', array $question = array()): string {
         /**
          * @ignore
-         * builds a market id (parent outcome without YES/NO) from a parsed description, e.g. BTC_ABOVE_78213_20260503 for priceBinary outcomes or OUTCOME_9345 for non-priceBinary outcomes using the $name field
+         * builds a market id (parent outcome without YES/NO) from a parsed description, e.g. BTC_ABOVE_78213_20260503 for priceBinary outcomes or OUTCOME_9345 for non-priceBinary outcomes using the name field
          * @param {array} $desc parsed outcome description
          * @param {string} $outcomeId outcome id
-         * @param {string} [$name] outcome $name
-         * @param {array} [$question] linked $question object from outcomeMeta
+         * @param {string} [$name] outcome name
+         * @param {array} [$question] linked question object from outcomeMeta
          * @return {string} the parent market outcome
          */
         $underlying = $this->safe_string($desc, 'underlying', '');
@@ -323,9 +325,9 @@ class hyperliquid extends Exchange {
                             $bucketLabel = 'BELOW_' . $thresholds[0];
                         } elseif ($index >= $thresholdsLength) {
                             $lastIdx = $thresholdsLength - 1;
-                            $bucketLabel = 'ABOVE_' . $thresholds[$lastIdx];
+                            $bucketLabel = 'ABOVE_' . $this->safe_string($thresholds, $lastIdx, '');
                         } else {
-                            $bucketLabel = 'BETWEEN_' . $thresholds[$index - 1] . '_' . $thresholds[$index];
+                            $bucketLabel = 'BETWEEN_' . $this->safe_string($thresholds, $index - 1, '') . '_' . $this->safe_string($thresholds, $index, '');
                         }
                         $upperUnderlying = strtoupper($questionUnderlying);
                         return $upperUnderlying . '_' . $bucketLabel . $questionExpiryPart;
@@ -373,13 +375,13 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * Retrieves all Hyperliquid $outcome $markets from outcomeMeta.
-         * Each binary $outcome becomes one CCXT prediction $market with two outcomes => YES and NO.
+         * Retrieves all Hyperliquid outcome markets from outcomeMeta.
+         * Each binary outcome becomes one CCXT prediction market with two outcomes: YES and NO.
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids#outcomes
          *
          * @param {array} [$params] extra parameters
-         * @return {Market[]} array of $market structures
+         * @return {Market[]} array of market structures
          */
         //
         // outcomeMeta response:
@@ -410,7 +412,9 @@ class hyperliquid extends Exchange {
         //   ]
         // }
         //
-        $response = Async\await($this->publicPostInfo($this->extend(array( 'type' => 'outcomeMeta' ), $params)));
+        $response = Async\await($this->publicPostInfo($this->extend(array(
+            'type' => 'outcomeMeta',
+        ), $params)));
         $outcomesList = $this->safe_list($response, 'outcomes', array());
         $questionsList = $this->safe_list($response, 'questions', array());
         $outcomesToQuestions = array();
@@ -418,14 +422,14 @@ class hyperliquid extends Exchange {
             $question = $this->safe_dict($questionsList, $qi, array());
             $fallbackOutcome = $this->safe_integer($question, 'fallbackOutcome');
             if ($fallbackOutcome !== null) {
-                $fallbackKey = (string) $fallbackOutcome;
+                $fallbackKey = ((string) $fallbackOutcome);
                 $outcomesToQuestions[$fallbackKey] = $question;
             }
             $namedOutcomes = $this->safe_list($question, 'namedOutcomes', array());
             for ($ni = 0; $ni < count($namedOutcomes); $ni++) {
                 $namedOutcomeId = $this->safe_integer($namedOutcomes, $ni);
                 if ($namedOutcomeId !== null) {
-                    $namedKey = (string) $namedOutcomeId;
+                    $namedKey = ((string) $namedOutcomeId);
                     $outcomesToQuestions[$namedKey] = $question;
                 }
             }
@@ -440,8 +444,8 @@ class hyperliquid extends Exchange {
         for ($i = 0; $i < count($outcomesList); $i++) {
             $outcomeInfo = $this->safe_dict($outcomesList, $i, array());
             $outcomeId = $this->safe_integer($outcomeInfo, 'outcome', $i);
-            $linkedQuestion = $this->safe_dict($outcomesToQuestions, (string) $outcomeId, array());
-            $market = $this->parse_outcome_market($outcomeInfo, (string) $outcomeId, $outcomeId, $linkedQuestion);
+            $linkedQuestion = $this->safe_dict($outcomesToQuestions, ((string) $outcomeId), array());
+            $market = $this->parse_outcome_market($outcomeInfo, ((string) $outcomeId), $outcomeId, $linkedQuestion);
             $markets[] = $market;
             // Build outcomes dictionary from market outcomes
             $marketOutcomes = $this->safe_list($market, 'outcomes', array());
@@ -460,14 +464,14 @@ class hyperliquid extends Exchange {
         return $markets;
     }
 
-    public function parse_outcome_market(array $outcomeInfo, string $outcomeKey, float $outcomeId, array $question = array()): array {
+    public function parse_outcome_market(array $outcomeInfo, string $outcomeKey, float $outcomeId, array $question = array()): ?array {
         /**
          * @ignore
-         * parses a single binary outcome market into a CCXT market structure with outcomesarray()
-         * @param {array} $outcomeInfo raw entry from outcomeMeta $outcomes array
+         * parses a single binary outcome market into a CCXT market structure with outcomes[]
+         * @param {array} $outcomeInfo raw entry from outcomeMeta outcomes array
          * @param {string} $outcomeKey outcome id as a string
          * @param {int} $outcomeId integer outcome id
-         * @param {array} [$question] linked $question object from outcomeMeta questions array
+         * @param {array} [$question] linked question object from outcomeMeta questions array
          * @return {array} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
          */
         $description = $this->safe_string($outcomeInfo, 'description', '');
@@ -493,7 +497,7 @@ class hyperliquid extends Exchange {
                 if ($expPartsLength >= 2) {
                     $hm = $expParts[1];
                 }
-                $isoStr = mb_substr($ymd, 0, 4 - 0) . '-' . mb_substr($ymd, 4, 6 - 4) . '-' . mb_substr($ymd, 6, 8 - 6) . 'T' . mb_substr($hm, 0, 2 - 0) . ':' . mb_substr($hm, 2, 4 - 2) . ':00Z';
+                $isoStr = mb_substr($ymd, 0, 4) . '-' . mb_substr($ymd, 4, 6 - 4) . '-' . mb_substr($ymd, 6, 8 - 6) . 'T' . mb_substr($hm, 0, 2) . ':' . mb_substr($hm, 2, 4 - 2) . ':00Z';
                 $expiryMs = $this->parse8601($isoStr);
                 $expiryDatetime = $isoStr;
             }
@@ -502,7 +506,7 @@ class hyperliquid extends Exchange {
         $yesLabel = $this->safe_string_upper($this->safe_dict($sideSpecs, 0, array()), 'name', 'YES');
         $noLabel = $this->safe_string_upper($this->safe_dict($sideSpecs, 1, array()), 'name', 'NO');
         $quoteCurrency = $this->safe_string($outcomeInfo, 'quoteToken', $this->safe_string($this->options, 'outcomeQuoteCurrency', 'USDC'));
-        $szDecimals = '4';  // outcomes use 4 decimal places
+        $szDecimals = '4'; // outcomes use 4 decimal places
         $active = true;
         // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         $outcomePrecision = array(
@@ -585,10 +589,22 @@ class hyperliquid extends Exchange {
             'feeSide' => 'get',
             'precision' => $outcomePrecision,
             'limits' => array(
-                'leverage' => array( 'min' => null, 'max' => null ),
-                'amount' => array( 'min' => null, 'max' => null ),
-                'price' => array( 'min' => $this->parse_number('0.00001'), 'max' => $this->parse_number('0.99999') ),
-                'cost' => array( 'min' => $this->parse_number('1'), 'max' => null ),
+                'leverage' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => $this->parse_number('0.00001'),
+                    'max' => $this->parse_number('0.99999'),
+                ),
+                'cost' => array(
+                    'min' => $this->parse_number('1'),
+                    'max' => null,
+                ),
             ),
             'outcomes' => $outcomes,
             'info' => $this->extend($outcomeInfo, array(
@@ -607,7 +623,7 @@ class hyperliquid extends Exchange {
     public function calculate_price_precision(float $midPx, float $szDecimals): float {
         /**
          * @ignore
-         * calculates an appropriate price precision tick size given $midPx and $szDecimals
+         * calculates an appropriate price precision tick size given midPx and szDecimals
          * @param {float} $midPx the mid price
          * @param {int} $szDecimals the number of size decimals
          * @return {float} the price tick size
@@ -618,7 +634,7 @@ class hyperliquid extends Exchange {
         $midStr = $this->number_to_string($midPx);
         $parts = explode('.', $midStr);
         $intPart = $parts[0];
-        $intPartLength = count($intPart);
+        $intPartLength = strlen($intPart);
         $szDecimalsInt = $this->parse_to_int($szDecimals);
         $maxDecimals = $this->parse_to_int(8 - $szDecimalsInt);
         // significantDigits - intPartLength, with significantDigits = max (5, intPartLength)
@@ -641,11 +657,11 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_ticker(string $outcome, $params = array()) {
         /**
-         * fetches a ticker for a single $outcome market using the L2 order book snapshot
+         * fetches a ticker for a single outcome market using the L2 order book snapshot
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot
          *
-         * @param {string} $outcome unified $outcome (e.g. 'BTC_ABOVE_78213_20260503:YES')
+         * @param {string} $outcome unified outcome (e.g. 'BTC_ABOVE_78213_20260503:YES')
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
@@ -669,7 +685,9 @@ class hyperliquid extends Exchange {
         //     }
         //
         // l2Book returns null for coins without an order book; coerce to an empty dict
-        $tickerData = $this->safe_dict(array( 'book' => $response ), 'book', array());
+        $tickerData = $this->safe_dict(array(
+            'book' => $response,
+        ), 'book', array());
         return $this->parse_prediction_ticker($tickerData, $outcomeObj);
     }
 
@@ -679,13 +697,13 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_tickers(?array $outcomes = null, $params = array()) {
         /**
-         * fetches all outcome market $tickers using $allMids then optionally enriches with l2Book
+         * fetches all outcome market tickers using allMids then optionally enriches with l2Book
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-all-$mids-for-all-actively-traded-coins
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-all-mids-for-all-actively-traded-coins
          *
-         * @param {string[]} [$outcomes] filter by outcome ids or $outcomes
+         * @param {string[]} [$outcomes] filter by outcome ids or outcomes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of [prediction $ticker structures](https://docs.ccxt.com/#/?id=prediction-$ticker-structure)
+         * @return {array} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         $requestedOutcomeSymbols = array();
         if ($outcomes !== null) {
@@ -702,7 +720,9 @@ class hyperliquid extends Exchange {
             // no filter — warm the whole outcome set so identities resolve from the cache
             Async\await($this->load_outcomes());
         }
-        $allMidsResponse = Async\await($this->publicPostInfo($this->extend(array( 'type' => 'allMids' ), $params)));
+        $allMidsResponse = Async\await($this->publicPostInfo($this->extend(array(
+            'type' => 'allMids',
+        ), $params)));
         $allMids = $this->info_dict($allMidsResponse);
         //
         // { "mids": { "#10": "0.45", "#11": "0.55", ... } }
@@ -710,13 +730,13 @@ class hyperliquid extends Exchange {
         $mids = $this->safe_dict($allMids, 'mids', $allMids);
         $tickers = array();
         $outcomesMap = ($this->outcomes !== null) ? $this->outcomes : array();
-        $outcomeHandles = is_array($outcomesMap) ? array_keys($outcomesMap) : array();
+        $outcomeHandles = (is_array($outcomesMap) ? array_keys($outcomesMap) : array());
         for ($i = 0; $i < count($outcomeHandles); $i++) {
             $outcomeHandle = $outcomeHandles[$i];
             if ($outcomes !== null && !(is_array($requestedOutcomeSymbols) && array_key_exists($outcomeHandle ?? '', $requestedOutcomeSymbols))) {
                 continue;
             }
-            $outcomeObj = $this->safe_dict($outcomesMap, $outcomeHandle, array());
+            $outcomeObj = $this->safe_outcome($outcomeHandle);
             $info = $this->safe_dict($outcomeObj, 'info', array());
             $coin = $this->safe_string($info, 'coinName');
             $mid = $this->safe_number($mids, $coin);
@@ -724,7 +744,13 @@ class hyperliquid extends Exchange {
                 continue;
             }
             // Build minimal ticker from mid price
-            $ticker = $this->parse_prediction_ticker(array( 'levels' => array( array(), array() ), 'mid' => $mid ), $outcomeObj);
+            $ticker = $this->parse_prediction_ticker(array(
+                'levels' => array(
+                    array(),
+                    array(),
+                ),
+                'mid' => $mid,
+            ), $outcomeObj);
             $tickers[$outcomeHandle] = $ticker;
         }
         return $tickers;
@@ -733,9 +759,9 @@ class hyperliquid extends Exchange {
     public function parse_prediction_ticker(array $raw, ?array $market = null): array {
         /**
          * @ignore
-         * parses a $raw l2Book response (or a synthetic $mid dict) into a unified ticker object
-         * @param {array} $raw l2Book response or array( $mid, time ) object
-         * @param {array} [$market] the $market the ticker belongs to
+         * parses a raw l2Book response (or a synthetic mid dict) into a unified ticker object
+         * @param {array} $raw l2Book response or { mid, time } object
+         * @param {array} [$market] the market the ticker belongs to
          * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         //
@@ -764,7 +790,8 @@ class hyperliquid extends Exchange {
         // Use synthetic mid if no l2Book
         $mid = $this->safe_number($raw, 'mid');
         if ($mid === null && $bid !== null && $ask !== null) {
-            $mid = $this->sum($bid, $ask) / 2;
+            $sum = Precise::string_add($this->number_to_string($bid), $this->number_to_string($ask));
+            $mid = $this->parse_number(Precise::string_div($sum, '2'));
         }
         // day volume lives on the parent market's ctx; resolve it from the outcome's parent market
         $parentSymbol = $this->safe_string($mkt, 'market');
@@ -807,12 +834,12 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * fetches the L2 order book for an $outcome market
+         * fetches the L2 order book for an outcome market
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot
          *
-         * @param {string} $outcome unified $outcome
-         * @param {int} [$limit] max depth $levels (not used by hyperliquid but accepted)
+         * @param {string} $outcome unified outcome
+         * @param {int} [$limit] max depth levels (not used by hyperliquid but accepted)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
          */
@@ -842,13 +869,16 @@ class hyperliquid extends Exchange {
         $asks = array();
         for ($i = 0; $i < count($rawBids); $i++) {
             $entry = $this->safe_dict($rawBids, $i);
-            $bids[] = array( $this->safe_number($entry, 'px'), $this->safe_number($entry, 'sz') );
+            $bids[] = array($this->safe_number($entry, 'px'), $this->safe_number($entry, 'sz'));
         }
         for ($i = 0; $i < count($rawAsks); $i++) {
             $entry = $this->safe_dict($rawAsks, $i);
-            $asks[] = array( $this->safe_number($entry, 'px'), $this->safe_number($entry, 'sz') );
+            $asks[] = array($this->safe_number($entry, 'px'), $this->safe_number($entry, 'sz'));
         }
-        $orderbook = $this->parse_order_book(array( 'bids' => $bids, 'asks' => $asks ), $this->safe_string($outcomeObj, 'outcome', $outcome), $timestamp);
+        $orderbook = $this->parse_order_book(array(
+            'bids' => $bids,
+            'asks' => $asks,
+        ), $this->safe_string($outcomeObj, 'outcome', $outcome), $timestamp);
         return $this->safe_prediction_order_book($orderbook, $outcomeObj);
     }
 
@@ -858,17 +888,17 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_ohlcv(string $outcome, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches candlestick OHLCV data for an $outcome $market
+         * fetches candlestick OHLCV data for an outcome market
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#candle-snapshot
          *
-         * @param {string} $outcome unified $outcome
+         * @param {string} $outcome unified outcome
          * @param {string} $timeframe '1m', '5m', '15m', '1h', '4h', '1d', etc.
          * @param {int} [$since] timestamp in ms of earliest candle
-         * @param {int} [$limit] max number of $candles
+         * @param {int} [$limit] max number of candles
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] end timestamp in ms
-         * @return {int[][]} a list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {int} [$params.until] end timestamp in ms
+         * @return {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
          */
         Async\await($this->load_outcome($outcome));
         $outcomeObj = $this->outcome($outcome);
@@ -881,7 +911,7 @@ class hyperliquid extends Exchange {
             $tf = $this->parse_timeframe($timeframe);
             $candleCount = ($limit !== null) ? $limit : 100;
             $startOffset = $tf * $candleCount * -1000;
-            $shiftedStart = $this->sum($until, $startOffset);
+            $shiftedStart = $this->parse_to_int(($until + $startOffset));
             $startTime = $shiftedStart;
             if ($startTime === null) {
                 throw new ExchangeError($this->id . ' fetchOHLCV() missing startTime');
@@ -926,7 +956,7 @@ class hyperliquid extends Exchange {
          * @ignore
          * parses a single hyperliquid candle object into a CCXT OHLCV tuple
          * @param {array} $ohlcv the raw candle object
-         * @param {array} [$market] the $market the candle belongs to
+         * @param {array} [$market] the market the candle belongs to
          * @return {int[]} a candle ordered as timestamp, open, high, low, close, volume
          */
         //
@@ -959,13 +989,13 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * Fetches spot $balance (outcomes use spot-like $balance).
+         * Fetches spot balance (outcomes use spot-like balance).
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-$balances
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-balances
          *
          * @param {array} [$params] extra parameters
-         * @param {string} [$params->user] wallet address (defaults to $this->walletAddress)
-         * @return {Balances} $balance structure
+         * @param {string} [$params.user] wallet address (defaults to this.walletAddress)
+         * @return {Balances} balance structure
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchBalance', $params);
         $request = array(
@@ -1007,13 +1037,13 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_positions(?array $outcomes = null, $params = array()) {
         /**
-         * fetches the user's outcome $positions; outcome $positions are spot token $balances under the "+<encoding>" $coin form (size and entry notional), the value/entry/mark price/pnl are computed from the current mid prices
+         * fetches the user's outcome positions; outcome positions are spot token balances under the "+<encoding>" coin form (size and entry notional), the value/entry/mark price/pnl are computed from the current mid prices
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-$balances
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot#retrieve-a-users-token-balances
          *
-         * @param {string[]} [$outcomes] filter by outcome ids or $outcomes
+         * @param {string[]} [$outcomes] filter by outcome ids or outcomes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] wallet address
+         * @param {string} [$params.user] wallet address
          * @return {array[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         $requestedOutcomeSymbols = array();
@@ -1041,7 +1071,9 @@ class hyperliquid extends Exchange {
         // value / entry price / pnl, so they are computed from the current mid prices
         $promises = array(
             $this->publicPostInfo($this->extend($request, $paramsPublicAddress)),
-            $this->publicPostInfo(array( 'type' => 'allMids' )),
+            $this->publicPostInfo(array(
+                'type' => 'allMids',
+            )),
         );
         $results = Async\await(Promise\all($promises));
         $response = $this->safe_dict($results, 0);
@@ -1070,7 +1102,9 @@ class hyperliquid extends Exchange {
                     continue;
                 }
             }
-            $enriched = $this->extend($balance, array( 'markPx' => $this->safe_string($mids, $tradeCoin) ));
+            $enriched = $this->extend($balance, array(
+                'markPx' => $this->safe_string($mids, $tradeCoin),
+            ));
             $positions[] = $this->parse_prediction_position($enriched, $outcomeObj);
         }
         return $positions;
@@ -1079,10 +1113,10 @@ class hyperliquid extends Exchange {
     public function parse_prediction_position(array $position, ?array $market = null): array {
         /**
          * @ignore
-         * parses a spot balance entry for an outcome token into a unified $position object
+         * parses a spot balance entry for an outcome token into a unified position object
          * @param {array} $position the raw balance entry
-         * @param {array} [$market] the outcome object the $position belongs to
-         * @return {array} a [prediction $position structure](https://docs.ccxt.com/#/?id=prediction-$position-structure)
+         * @param {array} [$market] the outcome object the position belongs to
+         * @return {array} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
          */
         // `position` is a spotClearinghouseState balance entry ({ coin, total, hold, entryNtl })
         // enriched with the current mid price (markPx); hyperliquid does not return the position
@@ -1096,8 +1130,8 @@ class hyperliquid extends Exchange {
             $entryPrice = $this->parse_number(Precise::string_div($entryNtlStr, $totalStr));
         }
         $markPxStr = $this->safe_string($position, 'markPx');
-        $notional = null;        // current position value = size * mark price
-        $unrealizedPnl = null;   // value - entry notional
+        $notional = null; // current position value = size * mark price
+        $unrealizedPnl = null; // value - entry notional
         if (($markPxStr !== null) && ($totalStr !== null)) {
             $notionalStr = Precise::string_mul($totalStr, $markPxStr);
             $notional = $this->parse_number($notionalStr);
@@ -1136,7 +1170,7 @@ class hyperliquid extends Exchange {
         ));
     }
 
-    public function find_outcome_in_market(array $market, ?string $sideHint = null): array {
+    public function find_outcome_in_market(?array $market, ?string $sideHint = null): array {
         $outcomesList = $this->safe_list($market, 'outcomes', array());
         if ($sideHint !== null && $sideHint !== '') {
             $normalizedHint = strtoupper($sideHint);
@@ -1188,7 +1222,7 @@ class hyperliquid extends Exchange {
             throw new ExchangeError($this->id . ' outcomes not loaded');
         }
         $sideHint = $this->parse_outcome_input_side_hint($outcomeInput);
-        $candidates = array( $outcomeInput );
+        $candidates = array($outcomeInput);
         if (str_starts_with($outcomeInput, '+')) {
             $candidates[] = '#' . mb_substr($outcomeInput, 1);
         }
@@ -1228,7 +1262,7 @@ class hyperliquid extends Exchange {
                 return $found;
             }
         }
-        throw new ArgumentsRequired($this->id . ' cannot resolve outcome from input => ' . $outcomeInput . '. Provide an outcome symbol (e.g. MARKET:YES), outcome id (#<encoding>), or market id with side.');
+        throw new ArgumentsRequired($this->id . ' cannot resolve outcome from input: ' . $outcomeInput . '. Provide an outcome symbol (e.g. MARKET:YES), outcome id (#<encoding>), or market id with side.');
     }
 
     public function create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -1237,22 +1271,22 @@ class hyperliquid extends Exchange {
 
     private function do_create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * creates a limit or $market order for an $outcome $market
+         * creates a limit or market order for an outcome market
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          *
-         * @param {string} $outcome unified $outcome
+         * @param {string} $outcome unified outcome
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount quantity of $outcome tokens
-         * @param {float} [$price] limit $price (0–1 range for prediction markets)
+         * @param {float} $amount quantity of outcome tokens
+         * @param {float} [$price] limit price (0–1 range for prediction markets)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] 'Gtc' | 'Ioc' | 'Alo' (default 'Gtc')
-         * @param {boolean} [$params->postOnly] if true sets timeInForce to 'Alo'
-         * @param {boolean} [$params->reduceOnly] if true, marks the order as reduce only so it can only decrease an existing position
-         * @param {string} [$params->slippage] $slippage for $market orders (default 5%)
-         * @param {string} [$params->clientOrderId] hex cloid
-         * @param {string} [$params->vaultAddress] optional subaccount/vault address to trade on behalf of (master signer must be authorized)
+         * @param {string} [$params.timeInForce] 'Gtc' | 'Ioc' | 'Alo' (default 'Gtc')
+         * @param {boolean} [$params.postOnly] if true sets timeInForce to 'Alo'
+         * @param {boolean} [$params.reduceOnly] if true, marks the order as reduce only so it can only decrease an existing position
+         * @param {string} [$params.slippage] slippage for market orders (default 5%)
+         * @param {string} [$params.clientOrderId] hex cloid
+         * @param {string} [$params.vaultAddress] optional subaccount/vault address to trade on behalf of (master signer must be authorized)
          * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         Async\await($this->initialize_client());
@@ -1299,7 +1333,9 @@ class hyperliquid extends Exchange {
         }
         $sz = $this->amount_to_precision($marketSymbol, $amount);
         $orderType = array(
-            'limit' => array( 'tif' => $tif ),
+            'limit' => array(
+                'tif' => $tif,
+            ),
         );
         $orderObj = array(
             'a' => $assetId,
@@ -1316,7 +1352,7 @@ class hyperliquid extends Exchange {
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $orderAction = array(
             'type' => 'order',
-            'orders' => array( $orderObj ),
+            'orders' => array($orderObj),
             'grouping' => 'na',
         );
         if ($this->safe_bool($this->options, 'approvedBuilderFee', false)) {
@@ -1327,7 +1363,10 @@ class hyperliquid extends Exchange {
             if (!$this->safe_bool($this->options, 'builderFee', true)) {
                 $feeInt = 0;
             }
-            $orderAction['builder'] = array( 'b' => $wallet, 'f' => $feeInt );
+            $orderAction['builder'] = array(
+                'b' => $wallet,
+                'f' => $feeInt,
+            );
         }
         $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress);
         $request = array(
@@ -1393,14 +1432,14 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
          *
-         * @param {string} $id order $id
-         * @param {string} [$outcome] unified $outcome
+         * @param {string} $id order id
+         * @param {string} [$outcome] unified outcome
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientOrderId] cancel by client order $id
-         * @param {string} [$params->vaultAddress] optional subaccount/vault address to cancel on behalf of
-         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @param {string} [$params.clientOrderId] cancel by client order id
+         * @param {string} [$params.vaultAddress] optional subaccount/vault address to cancel on behalf of
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
-        $orders = Async\await($this->cancel_orders(array( $id ), $outcome, $params));
+        $orders = Async\await($this->cancel_orders(array($id), $outcome, $params));
         $first = $this->safe_dict($orders, 0);
         return $first;
     }
@@ -1411,14 +1450,14 @@ class hyperliquid extends Exchange {
 
     private function do_cancel_orders(array $ids, ?string $outcome = null, $params = array()) {
         /**
-         * cancels multiple open $orders
+         * cancels multiple open orders
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-$order-s
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
          *
-         * @param {string[]} $ids $order $ids
-         * @param {string} [$outcome] unified $outcome (required)
+         * @param {string[]} $ids order ids
+         * @param {string} [$outcome] unified outcome (required)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of [prediction $order structures](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $this->check_required_credentials();
         if ($outcome === null) {
@@ -1430,19 +1469,28 @@ class hyperliquid extends Exchange {
         $outcomeInfo = $this->safe_dict($outcomeObj, 'info', array());
         $assetId = $this->safe_integer($outcomeInfo, 'assetId');
         $nonce = $this->incrementing_nonce();
-        $clientOrderIds = $this->safe_string_list($params, array( 'clientOrderId', 'client_id' ));
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'client_id' ));
+        $clientOrderIds = $this->safe_string_list($params, array('clientOrderId', 'client_id'));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'client_id'));
         $cancelReq = array();
-        $cancelAction = array( 'type' => 'cancel', 'cancels' => array() );
+        $cancelAction = array(
+            'type' => 'cancel',
+            'cancels' => array(),
+        );
         if ($clientOrderIds !== null) {
             $cancelAction['type'] = 'cancelByCloid';
             for ($i = 0; $i < count($clientOrderIds); $i++) {
-                $cancelReq[] = array( 'asset' => $assetId, 'cloid' => $clientOrderIds[$i] );
+                $cancelReq[] = array(
+                    'asset' => $assetId,
+                    'cloid' => $clientOrderIds[$i],
+                );
             }
         } else {
             $cancelAction['type'] = 'cancel';
             for ($i = 0; $i < count($ids); $i++) {
-                $cancelReq[] = array( 'a' => $assetId, 'o' => $this->parse_to_numeric($ids[$i]) );
+                $cancelReq[] = array(
+                    'a' => $assetId,
+                    'o' => $this->parse_to_numeric($ids[$i]),
+                );
             }
         }
         $cancelAction['cancels'] = $cancelReq;
@@ -1471,16 +1519,17 @@ class hyperliquid extends Exchange {
             $status = $statuses[$i];
             $error = $this->safe_string($status, 'error');
             if ($error !== null) {
-                throw new OrderNotFound($this->id . ' cancelOrders() failed for ' . $this->safe_string($requestIds, $i, $this->safe_string($requestIds, 0)) . ' => ' . $error);
+                throw new OrderNotFound($this->id . ' cancelOrders() failed for ' . $this->safe_string($requestIds, $i, $this->safe_string($requestIds, 0, '')) . ': ' . $error);
             }
             $success = ($this->safe_string($statuses, $i) === 'success') || ($this->safe_string($status, 'status') === 'success');
             if (!$success) {
-                throw new ExchangeError($this->id . ' cancelOrders() received an unexpected status => ' . $this->json($status));
+                throw new ExchangeError($this->id . ' cancelOrders() received an unexpected status: ' . $this->json($status));
             }
             $requestId = $this->safe_string($requestIds, $i, $this->safe_string($requestIds, 0));
+            $clientOrderId = ($clientOrderIds !== null) ? $requestId : null;
             $order = array(
                 'id' => $requestId,
-                'clientOrderId' => ($clientOrderIds !== null) ? $requestId : null,
+                'clientOrderId' => $clientOrderId,
                 'info' => $status,
                 'status' => 'canceled',
                 'outcome' => $outcomeSymbol,
@@ -1505,23 +1554,28 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-open-orders
          *
-         * @param {string} [$outcome] filter by $outcome
-         * @param {int} [$since] only return orders updated $since this timestamp in ms
+         * @param {string} [$outcome] filter by outcome
+         * @param {int} [$since] only return orders updated since this timestamp in ms
          * @param {int} [$limit] max number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] wallet address
-         * @param {string} [$params->method] 'openOrders' | 'frontendOpenOrders' (default)
-         * @return {array[]} a list of [prediction $order structures](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * @param {string} [$params.user] wallet address
+         * @param {string} [$params.method] 'openOrders' | 'frontendOpenOrders' (default)
+         * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchOpenOrders', $params);
         list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsPublicAddress, 'fetchOpenOrders', 'method', 'frontendOpenOrders');
-        $request = array( 'type' => $method, 'user' => $userAddress );
+        $request = array(
+            'type' => $method,
+            'user' => $userAddress,
+        );
         $rawOrdersResponse = Async\await($this->publicPostInfo($this->extend($request, $paramsMethod)));
         $rawOrders = $this->info_list($rawOrdersResponse);
         $ordersWithStatus = array();
         for ($i = 0; $i < count($rawOrders); $i++) {
             $order = $rawOrders[$i];
-            $ordersWithStatus[] = $this->extend($order, array( 'ccxtStatus' => 'open' ));
+            $ordersWithStatus[] = $this->extend($order, array(
+                'ccxtStatus' => 'open',
+            ));
         }
         $parsed = $this->parse_prediction_orders($ordersWithStatus, null, $since);
         $outcomeHandle = null;
@@ -1543,15 +1597,18 @@ class hyperliquid extends Exchange {
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-historical-orders
          *
-         * @param {string} [$outcome] filter by $outcome
-         * @param {int} [$since] only return orders updated $since this timestamp in ms
+         * @param {string} [$outcome] filter by outcome
+         * @param {int} [$since] only return orders updated since this timestamp in ms
          * @param {int} [$limit] max number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] wallet address
+         * @param {string} [$params.user] wallet address
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchOrders', $params);
-        $request = array( 'type' => 'historicalOrders', 'user' => $userAddress );
+        $request = array(
+            'type' => 'historicalOrders',
+            'user' => $userAddress,
+        );
         $historicalOrdersResponse = Async\await($this->publicPostInfo($this->extend($request, $paramsPublicAddress)));
         $historicalOrders = $this->info_list($historicalOrdersResponse);
         // Deduplicate by oid keeping most recent statusTimestamp
@@ -1575,7 +1632,7 @@ class hyperliquid extends Exchange {
                 }
             }
         }
-        $dedupedValues = is_array($deduped) ? array_values($deduped) : array();
+        $dedupedValues = (is_array($deduped) ? array_values($deduped) : array());
         $parsed = $this->parse_prediction_orders($dedupedValues, null, $since);
         $outcomeHandle = null;
         if ($outcome !== null) {
@@ -1592,20 +1649,23 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * fetches a single order by $id
+         * fetches a single order by id
          *
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-order-status-by-oid-or-cloid
          *
-         * @param {string} $id order $id
-         * @param {string} [$outcome] $outcome
+         * @param {string} $id order id
+         * @param {string} [$outcome] outcome
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] wallet address
-         * @param {string} [$params->clientOrderId] fetch by client order $id instead
-         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?$id=prediction-order-structure)
+         * @param {string} [$params.user] wallet address
+         * @param {string} [$params.clientOrderId] fetch by client order id instead
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         list($userAddress, $paramsAddress) = $this->handle_public_address('fetchOrder', $params);
         $clientOrderId = $this->safe_string($paramsAddress, 'clientOrderId');
-        $request = array( 'type' => 'orderStatus', 'user' => $userAddress );
+        $request = array(
+            'type' => 'orderStatus',
+            'user' => $userAddress,
+        );
         $paramsValue = $paramsAddress;
         if ($clientOrderId !== null) {
             $paramsValue = $this->omit($paramsAddress, 'clientOrderId');
@@ -1623,7 +1683,8 @@ class hyperliquid extends Exchange {
             $outcomeObj = $this->outcome($outcome);
             $expected = $this->safe_string($outcomeObj, 'outcome');
             if ($this->safe_string($parsed, 'outcome') !== $expected) {
-                throw new OrderNotFound($this->id . ' fetchOrder() order ' . $id . ' is not in outcome ' . $expected);
+                $expectedDisplay = ($expected !== null) ? $expected : '';
+                throw new OrderNotFound($this->id . ' fetchOrder() order ' . $id . ' is not in outcome ' . $expectedDisplay);
             }
         }
         return $parsed;
@@ -1632,10 +1693,10 @@ class hyperliquid extends Exchange {
     public function parse_prediction_order(array $order, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw hyperliquid $order object into a unified $order object
-         * @param {array} $order the raw $order object
-         * @param {array} [$market] the $market the $order belongs to
-         * @return {array} a [prediction $order structure](https://docs.ccxt.com/#/?id=prediction-$order-structure)
+         * parses a raw hyperliquid order object into a unified order object
+         * @param {array} $order the raw order object
+         * @param {array} [$market] the market the order belongs to
+         * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         //
         // from frontendOpenOrders:
@@ -1758,13 +1819,13 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_trades(string $outcome, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the most recent public $trades for an $outcome
+         * fetches the most recent public trades for an outcome
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-coins-recent-$trades
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-coins-recent-trades
          *
-         * @param {string} $outcome unified $outcome
-         * @param {int} [$since] only return $trades at or after this timestamp in ms
-         * @param {int} [$limit] the maximum number of $trades to return
+         * @param {string} $outcome unified outcome
+         * @param {int} [$since] only return trades at or after this timestamp in ms
+         * @param {int} [$limit] the maximum number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
@@ -1789,14 +1850,14 @@ class hyperliquid extends Exchange {
         /**
          * fetches the authenticated user's fill history
          *
-         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-$fills
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
          *
-         * @param {string} [$outcome] filter by $outcome
+         * @param {string} [$outcome] filter by outcome
          * @param {int} [$since] start timestamp in ms
          * @param {int} [$limit] max number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->user] wallet address
-         * @param {int} [$params->until] end timestamp in ms
+         * @param {string} [$params.user] wallet address
+         * @param {int} [$params.until] end timestamp in ms
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $outcomeHandle = null;
@@ -1809,7 +1870,9 @@ class hyperliquid extends Exchange {
             Async\await($this->load_outcomes());
         }
         list($userAddress, $paramsPublicAddress) = $this->handle_public_address('fetchMyTrades', $params);
-        $request = array( 'user' => $userAddress );
+        $request = array(
+            'user' => $userAddress,
+        );
         if ($since !== null) {
             $request['type'] = 'userFillsByTime';
             $request['startTime'] = $since;
@@ -1832,10 +1895,10 @@ class hyperliquid extends Exchange {
     public function parse_prediction_trade(array $trade, ?array $market = null): array {
         /**
          * @ignore
-         * parses a single hyperliquid fill into a unified $trade object
+         * parses a single hyperliquid fill into a unified trade object
          * @param {array} $trade the raw fill object
-         * @param {array} [$market] the $market the $trade belongs to
-         * @return {array} a [prediction $trade structure](https://docs.ccxt.com/#/?id=prediction-$trade-structure)
+         * @param {array} [$market] the market the trade belongs to
+         * @return {array} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         //
         // {
@@ -1876,7 +1939,10 @@ class hyperliquid extends Exchange {
         $outcomeSymbol = $this->safe_string($outcomeObj, 'outcome');
         $feeObject = null;
         if ($fee !== null) {
-            $feeObject = array( 'cost' => $fee, 'currency' => $feeCurrency );
+            $feeObject = array(
+                'cost' => $fee,
+                'currency' => $feeCurrency,
+            );
         }
         $cost = null;
         if (($price !== null) && ($amount !== null)) {
@@ -1913,11 +1979,11 @@ class hyperliquid extends Exchange {
 
     private function do_fetch_events($params = array()) {
         /**
-         * Groups outcome markets by their underlying (e.g. BTC_ABOVE_78213) into $event structures. Each $event contains both the YES and NO markets.
+         * Groups outcome markets by their underlying (e.g. BTC_ABOVE_78213) into event structures. Each event contains both the YES and NO markets.
          * @param {array} [$params] extra parameters
-         * @param {string} [$params->query] a single query string to filter by ($matches description/outcome)
-         * @param {string[]} [$params->queries] multiple query strings (alternative to query)
-         * @return {PredictionEvent[]} array of $event structures
+         * @param {string} [$params.query] a single query string to filter by (matches description/outcome)
+         * @param {string[]} [$params.queries] multiple query strings (alternative to query)
+         * @return {PredictionEvent[]} array of event structures
          */
         $this->require_event_query($params);
         $queries = $this->parse_search_queries($params);
@@ -1993,11 +2059,14 @@ class hyperliquid extends Exchange {
             }
         }
         $events = array();
-        $groupKeys = is_array($groupMap) ? array_keys($groupMap) : array();
+        $groupKeys = (is_array($groupMap) ? array_keys($groupMap) : array());
         for ($gi = 0; $gi < count($groupKeys); $gi++) {
             $key = $groupKeys[$gi];
             $groupMarkets = $groupMap[$key];
-            $event = $this->parse_event(array( 'parentSymbol' => $key, 'markets' => $groupMarkets ));
+            $event = $this->parse_event(array(
+                'parentSymbol' => $key,
+                'markets' => $groupMarkets,
+            ));
             $events[] = $event;
         }
         // applyEventFetchParams caches via setEvents (keyed by id/slug/handle) before filtering,
@@ -2008,8 +2077,8 @@ class hyperliquid extends Exchange {
     public function parse_event(array $raw): array {
         /**
          * @ignore
-         * parses a grouped set of outcome $markets into a unified prediction event object
-         * @param {array} $raw a dict with $parentSymbol and $markets entries
+         * parses a grouped set of outcome markets into a unified prediction event object
+         * @param {array} $raw a dict with parentSymbol and markets entries
          * @return {array} an event structure
          */
         $parentSymbol = $this->safe_string($raw, 'parentSymbol');
@@ -2033,7 +2102,7 @@ class hyperliquid extends Exchange {
                 if ($partsLength >= 2) {
                     $hm = $parts[1];
                 }
-                $isoStr = mb_substr($ymd, 0, 4 - 0) . '-' . mb_substr($ymd, 4, 6 - 4) . '-' . mb_substr($ymd, 6, 8 - 6) . 'T' . mb_substr($hm, 0, 2 - 0) . ':' . mb_substr($hm, 2, 4 - 2) . ':00Z';
+                $isoStr = mb_substr($ymd, 0, 4) . '-' . mb_substr($ymd, 4, 6 - 4) . '-' . mb_substr($ymd, 6, 8 - 6) . 'T' . mb_substr($hm, 0, 2) . ':' . mb_substr($hm, 2, 4 - 2) . ':00Z';
                 $expiryMs = $this->parse8601($isoStr);
                 $expiryDatetime = $isoStr;
             }
@@ -2113,7 +2182,7 @@ class hyperliquid extends Exchange {
         return array(
             'r' => '0x' . $r,
             's' => '0x' . $s,
-            'v' => $this->sum(27, $signature['v']), // ecrecover needs v in {27,28}, ecdsa returns the raw {0,1} recovery id
+            'v' => array_sum(array_filter(array(27, $signature['v']), 'is_numeric')),
         );
     }
 
@@ -2121,7 +2190,7 @@ class hyperliquid extends Exchange {
         return $this->sign_hash($this->hash_message($message), mb_substr($privateKey, -64));
     }
 
-    public function construct_phantom_agent(mixed $hash, bool $isTestnet = true): array {
+    public function construct_phantom_agent(string $hash, bool $isTestnet = true): array {
         $source = 'a';
         if ($isTestnet) {
             $source = 'b';
@@ -2132,7 +2201,7 @@ class hyperliquid extends Exchange {
         );
     }
 
-    public function action_hash(array $action, ?string $vaultAddress, float $nonce): mixed {
+    public function action_hash(array $action, ?string $vaultAddress, float $nonce): string {
         $dataBinary = $this->packb($action);
         $dataHex = bin2hex($dataBinary);
         $data = $dataHex;
@@ -2161,8 +2230,14 @@ class hyperliquid extends Exchange {
         );
         $messageTypes = array(
             'Agent' => array(
-                array( 'name' => 'source', 'type' => 'string' ),
-                array( 'name' => 'connectionId', 'type' => 'bytes32' ),
+                array(
+                    'name' => 'source',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'connectionId',
+                    'type' => 'bytes32',
+                ),
             ),
         );
         $msg = $this->eth_encode_structured_data($domain, $messageTypes, $phantomAgent);
@@ -2186,10 +2261,22 @@ class hyperliquid extends Exchange {
     public function build_approve_builder_fee_sig(array $message): array {
         $messageTypes = array(
             'HyperliquidTransaction:ApproveBuilderFee' => array(
-                array( 'name' => 'hyperliquidChain', 'type' => 'string' ),
-                array( 'name' => 'maxFeeRate', 'type' => 'string' ),
-                array( 'name' => 'builder', 'type' => 'address' ),
-                array( 'name' => 'nonce', 'type' => 'uint64' ),
+                array(
+                    'name' => 'hyperliquidChain',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'maxFeeRate',
+                    'type' => 'string',
+                ),
+                array(
+                    'name' => 'builder',
+                    'type' => 'address',
+                ),
+                array(
+                    'name' => 'nonce',
+                    'type' => 'uint64',
+                ),
             ),
         );
         return $this->sign_user_signed_action($messageTypes, $message);
@@ -2202,15 +2289,16 @@ class hyperliquid extends Exchange {
     private function do_approve_builder_fee(string $builder, string $maxFeeRate) {
         /**
          * @ignore
-         * approves the $builder for the given max fee rate, required before orders can carry a $builder attribution
-         * @param {string} $builder the $builder wallet address
-         * @param {string} $maxFeeRate the maximum $builder fee rate to approve, e.g. '0%'
+         * approves the builder for the given max fee rate, required before orders can carry a builder attribution
+         * @param {string} $builder the builder wallet address
+         * @param {string} $maxFeeRate the maximum builder fee rate to approve, e.g. '0%'
          * @return {array} the raw exchange response
          */
         $nonce = $this->incrementing_nonce();
         $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
+        $hyperliquidChain = ($isSandboxMode) ? 'Testnet' : 'Mainnet';
         $payload = array(
-            'hyperliquidChain' => ($isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain' => $hyperliquidChain,
             'maxFeeRate' => $maxFeeRate,
             'builder' => $builder,
             'nonce' => $nonce,
@@ -2266,10 +2354,10 @@ class hyperliquid extends Exchange {
         list($userAux, $paramsUser) = $this->handle_option_string_and_params_2($params, $methodName, 'user', 'subAccountAddress');
         list($user, $paramsAddress) = $this->handle_option_string_and_params($paramsUser, $methodName, 'address', $userAux);
         if ($user !== null && $user !== '') {
-            return array( $user, $paramsAddress );
+            return array($user, $paramsAddress);
         }
         if ($this->walletAddress !== null && $this->walletAddress !== '') {
-            return array( $this->walletAddress, $paramsAddress );
+            return array($this->walletAddress, $paramsAddress);
         }
         throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a user parameter or walletAddress to be set');
     }
@@ -2284,24 +2372,31 @@ class hyperliquid extends Exchange {
         return strtolower($address);
     }
 
-    public function sign(string $path, array $api = array('public'), string $method = 'POST', $params = array()) {
+    public function sign(string $path, array $api = array('public'), string $method = 'POST', $params = array()): array {
         $apiGroup = $api[0];
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
+        $baseUrl = null;
         if ($sandboxMode) {
-            $testUrls = $this->safe_dict($this->urls, 'test', array());
-            $baseUrl = $this->safe_string($testUrls, $apiGroup, $this->safe_string($testUrls, 'public', ''));
+            $testUrls = $this->urls['test'];
+            $baseUrl = $this->safe_string($testUrls, $apiGroup, $testUrls['public']);
         } else {
-            $apiUrls = $this->safe_dict($this->urls, 'api', array());
-            $baseUrl = $this->safe_string($apiUrls, $apiGroup, $this->safe_string($apiUrls, 'public', ''));
+            $baseUrl = $this->safe_string($this->urls['api'], $apiGroup, $this->urls['api']['public']);
         }
         $url = $baseUrl . '/' . $path;
         $headersValue = null;
         $bodyValue = null;
         if ($method === 'POST') {
-            $headersValue = array( 'Content-Type' => 'application/json' );
+            $headersValue = array(
+                'Content-Type' => 'application/json',
+            );
             $bodyValue = $this->json($params);
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyValue,
+            'headers' => $headersValue,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -2332,8 +2427,8 @@ class hyperliquid extends Exchange {
         return null;
     }
 
-    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
-        if (is_array($config) && array_key_exists('byType' ?? '', $config)) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): ?float {
+        if (is_array($config) && array_key_exists('byType', $config)) {
             $type = $this->safe_string($params, 'type');
             $byType = $this->safe_dict($config, 'byType', array());
             if ($type !== null) {
@@ -2342,18 +2437,18 @@ class hyperliquid extends Exchange {
                 }
             }
         }
-        return $this->safe_value($config, 'cost', 1);
+        return $this->safe_number($config, 'cost', 1);
     }
 
     public function info_list(mixed $response): array {
         /**
          * @ignore
-         * narrows an info endpoint $response for a request type that answers with a JSON array
-         * @param {object|array[]|string} $response the info endpoint $response
-         * @return {array[]} the $response array, or an empty array for any other $response
+         * narrows an info endpoint response for a request type that answers with a JSON array
+         * @param {object|array[]|string} $response the info endpoint response
+         * @return {array[]} the response array, or an empty array for any other response
          */
         $result = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+        if (gettype($response) === 'array' && array_is_list($response)) {
             $result = $response;
         }
         return $result;
@@ -2362,11 +2457,11 @@ class hyperliquid extends Exchange {
     public function info_dict(mixed $response): array {
         /**
          * @ignore
-         * narrows an info endpoint $response for a request type that answers with a JSON object
-         * @param {object|array[]|string} $response the info endpoint $response
-         * @return {array} the $response object, or an empty object for any other $response
+         * narrows an info endpoint response for a request type that answers with a JSON object
+         * @param {object|array[]|string} $response the info endpoint response
+         * @return {array} the response object, or an empty object for any other response
          */
-        if ((gettype($response) !== 'string') && (gettype($response) !== 'array' || array_keys($response) !== array_keys(array_keys($response)))) {
+        if ((!is_string($response)) && !(gettype($response) === 'array' && array_is_list($response))) {
             return $response;
         }
         return array();

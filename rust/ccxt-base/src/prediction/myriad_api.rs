@@ -8,23 +8,24 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::myriad::Myriad;
 use crate::exchange::ExchangeRuntime;
 
 impl Myriad {
     /// Auto-generated wrapper for the `myriadPublicGetQuestions` implicit endpoint.
-    pub async fn myriad_public_get_questions(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_questions", optional_args).await
+    pub async fn myriad_public_get_questions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_questions".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetQuestionsId` implicit endpoint.
-    pub async fn myriad_public_get_questions_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_questions_id", optional_args).await
+    pub async fn myriad_public_get_questions_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_questions_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetMarkets` implicit endpoint.
-    pub async fn myriad_public_get_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_markets", optional_args).await
+    pub async fn myriad_public_get_markets(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_markets".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetMarketsId` implicit endpoint.
@@ -38,17 +39,17 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetMarketsIdEvents` implicit endpoint.
-    pub async fn myriad_public_get_markets_id_events(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_markets_id_events", optional_args).await
+    pub async fn myriad_public_get_markets_id_events(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_markets_id_events".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetMarketsIdOrderbook` implicit endpoint.
-    pub async fn myriad_public_get_markets_id_orderbook(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_markets_id_orderbook", optional_args).await
+    pub async fn myriad_public_get_markets_id_orderbook(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_markets_id_orderbook".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetMarketsIdTrades` implicit endpoint.
-    pub async fn myriad_public_get_markets_id_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn myriad_public_get_markets_id_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("myriad_public_get_markets_id_trades", optional_args).await
     }
 
@@ -68,8 +69,8 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetOrders` implicit endpoint.
-    pub async fn myriad_public_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_orders", optional_args).await
+    pub async fn myriad_public_get_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_orders".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetOrdersHash` implicit endpoint.
@@ -78,8 +79,8 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetUsersAddressEvents` implicit endpoint.
-    pub async fn myriad_public_get_users_address_events(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_users_address_events", optional_args).await
+    pub async fn myriad_public_get_users_address_events(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_users_address_events".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetUsersAddressReferrals` implicit endpoint.
@@ -88,8 +89,8 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetUsersAddressPortfolio` implicit endpoint.
-    pub async fn myriad_public_get_users_address_portfolio(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_get_users_address_portfolio", optional_args).await
+    pub async fn myriad_public_get_users_address_portfolio(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_get_users_address_portfolio".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicGetUsersAddressMarkets` implicit endpoint.
@@ -108,8 +109,8 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicPostMarketsQuote` implicit endpoint.
-    pub async fn myriad_public_post_markets_quote(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_post_markets_quote", optional_args).await
+    pub async fn myriad_public_post_markets_quote(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_post_markets_quote".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicPostMarketsClaim` implicit endpoint.
@@ -118,8 +119,8 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicPostOrders` implicit endpoint.
-    pub async fn myriad_public_post_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_post_orders", optional_args).await
+    pub async fn myriad_public_post_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_post_orders".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicPostOrdersCancelBatch` implicit endpoint.
@@ -128,8 +129,8 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicPostOrdersCancelAll` implicit endpoint.
-    pub async fn myriad_public_post_orders_cancel_all(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_post_orders_cancel_all", optional_args).await
+    pub async fn myriad_public_post_orders_cancel_all(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_post_orders_cancel_all".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPublicPostPositionsSplit` implicit endpoint.
@@ -163,8 +164,8 @@ impl Myriad {
     }
 
     /// Auto-generated wrapper for the `myriadPublicDeleteOrdersHash` implicit endpoint.
-    pub async fn myriad_public_delete_orders_hash(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("myriad_public_delete_orders_hash", optional_args).await
+    pub async fn myriad_public_delete_orders_hash(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("myriad_public_delete_orders_hash".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `myriadPrivatePostMarketsQuoteWithFee` implicit endpoint.

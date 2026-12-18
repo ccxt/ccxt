@@ -7,29 +7,31 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testEncode()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            string input = "encode-test";
-            string? encoded = input;
-            string? decoded = exchange.decode(encoded);
-            Assert((decoded == input), ((("decoded should be equal to input, got " + decoded) + " instead of ") + input));
-        }
-        public void testDecode()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            string input = "decode-test";
-            string? encoded = input;
-            string? decoded = exchange.decode(encoded);
-            Assert((decoded == input), ((("decoded should be equal to input, got " + decoded) + " instead of ") + input));
-        }
-        public void testEncodeDecode()
-        {
-            testEncode();
-            testDecode();
-        }
+    public void testEncode()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        string input = "encode-test";
+        string encoded = input;
+        string decoded = exchange.decode(encoded);
+        Assert((decoded == input), ((("decoded should be equal to input, got " + decoded) + " instead of ") + input));
+    }
+
+    public void testDecode()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        string input = "decode-test";
+        string encoded = input;
+        string decoded = exchange.decode(encoded);
+        Assert((decoded == input), ((("decoded should be equal to input, got " + decoded) + " instead of ") + input));
+    }
+
+    public void testEncodeDecode()
+    {
+        testEncode();
+        testDecode();
+    }
 }

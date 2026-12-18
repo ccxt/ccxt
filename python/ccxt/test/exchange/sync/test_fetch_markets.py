@@ -27,7 +27,6 @@ def test_fetch_markets(exchange, skipped_properties):
     detect_market_conflicts(exchange, markets)
     return True
 
-
 def detect_market_conflicts(exchange, market_values):
     # detect if there are markets with different ids for the same symbol
     ids = {}

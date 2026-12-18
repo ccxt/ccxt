@@ -7,23 +7,23 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.cryptocom import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountNotEnabled
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.types import Account, Balances, Bool, CancellationRequest, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingRate, FundingRateHistory, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import AccountNotEnabled
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import RequestTimeout
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import OnMaintenance
-from ccxt.base.errors import InvalidNonce
-from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -36,7 +36,7 @@ class cryptocom(Exchange, ImplicitAPI):
             'name': 'Crypto.com',
             'countries': ['MT'],
             'version': 'v2',
-            'rateLimit': 10,  # 100 requests per second
+            'rateLimit': 10,
             'certified': True,
             'pro': True,
             'has': {
@@ -174,175 +174,449 @@ class cryptocom(Exchange, ImplicitAPI):
                 'base': {
                     'public': {
                         'get': {
-                            'v1/public/get-announcements': {'cost': 1},  # no description of rate limit
+                            'v1/public/get-announcements': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'v1': {
                     'public': {
                         'get': {
-                            'public/auth': {'cost': 10 / 3},
-                            'public/get-instruments': {'cost': 10 / 3},
-                            'public/get-book': {'cost': 1},
-                            'public/get-candlestick': {'cost': 1},
-                            'public/get-trades': {'cost': 1},
-                            'public/get-tickers': {'cost': 1},
-                            'public/get-valuations': {'cost': 1},
-                            'public/get-expired-settlement-price': {'cost': 10 / 3},
-                            'public/get-insurance': {'cost': 1},
-                            'public/get-announcements': {'cost': 1},
-                            'public/get-risk-parameters': {'cost': 1},
+                            'public/auth': {
+                                'cost': 10 / 3,
+                            },
+                            'public/get-instruments': {
+                                'cost': 10 / 3,
+                            },
+                            'public/get-book': {
+                                'cost': 1,
+                            },
+                            'public/get-candlestick': {
+                                'cost': 1,
+                            },
+                            'public/get-trades': {
+                                'cost': 1,
+                            },
+                            'public/get-tickers': {
+                                'cost': 1,
+                            },
+                            'public/get-valuations': {
+                                'cost': 1,
+                            },
+                            'public/get-expired-settlement-price': {
+                                'cost': 10 / 3,
+                            },
+                            'public/get-insurance': {
+                                'cost': 1,
+                            },
+                            'public/get-announcements': {
+                                'cost': 1,
+                            },
+                            'public/get-risk-parameters': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'public/staking/get-conversion-rate': {'cost': 2},
+                            'public/staking/get-conversion-rate': {
+                                'cost': 2,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'private/set-cancel-on-disconnect': {'cost': 10 / 3},
-                            'private/get-cancel-on-disconnect': {'cost': 10 / 3},
-                            'private/user-balance': {'cost': 10 / 3},
-                            'private/user-balance-history': {'cost': 10 / 3},
-                            'private/get-positions': {'cost': 10 / 3},
-                            'private/create-order': {'cost': 2 / 3},
-                            'private/amend-order': {'cost': 4 / 3},  # no description of rate limit
-                            'private/create-order-list': {'cost': 10 / 3},
-                            'private/cancel-order': {'cost': 2 / 3},
-                            'private/cancel-order-list': {'cost': 10 / 3},
-                            'private/cancel-all-orders': {'cost': 2 / 3},
-                            'private/close-position': {'cost': 10 / 3},
-                            'private/get-order-history': {'cost': 100},
-                            'private/get-open-orders': {'cost': 10 / 3},
-                            'private/get-order-detail': {'cost': 1 / 3},
-                            'private/get-trades': {'cost': 100},
-                            'private/change-account-leverage': {'cost': 10 / 3},
-                            'private/get-transactions': {'cost': 10 / 3},
-                            'private/create-subaccount-transfer': {'cost': 10 / 3},
-                            'private/get-subaccount-balances': {'cost': 10 / 3},
-                            'private/get-order-list': {'cost': 10 / 3},
-                            'private/create-withdrawal': {'cost': 10 / 3},
-                            'private/get-currency-networks': {'cost': 10 / 3},
-                            'private/get-deposit-address': {'cost': 10 / 3},
-                            'private/get-accounts': {'cost': 10 / 3},
-                            'private/get-withdrawal-history': {'cost': 10 / 3},
-                            'private/get-deposit-history': {'cost': 10 / 3},
-                            'private/get-fee-rate': {'cost': 2},
-                            'private/get-instrument-fee-rate': {'cost': 2},
-                            'private/get-fee-credit-balances': {'cost': 10 / 3},
-                            'private/fiat/fiat-deposit-info': {'cost': 10 / 3},
-                            'private/fiat/fiat-deposit-history': {'cost': 10 / 3},
-                            'private/fiat/fiat-withdraw-history': {'cost': 10 / 3},
-                            'private/fiat/fiat-create-withdraw': {'cost': 10 / 3},
-                            'private/fiat/fiat-transaction-quota': {'cost': 10 / 3},
-                            'private/fiat/fiat-transaction-limit': {'cost': 10 / 3},
-                            'private/fiat/fiat-get-bank-accounts': {'cost': 10 / 3},
-                            'private/staking/stake': {'cost': 2},
-                            'private/staking/unstake': {'cost': 2},
-                            'private/staking/get-staking-position': {'cost': 2},
-                            'private/staking/get-staking-instruments': {'cost': 2},
-                            'private/staking/get-open-stake': {'cost': 2},
-                            'private/staking/get-stake-history': {'cost': 2},
-                            'private/staking/get-reward-history': {'cost': 2},
-                            'private/staking/convert': {'cost': 2},
-                            'private/staking/get-open-convert': {'cost': 2},
-                            'private/staking/get-convert-history': {'cost': 2},
-                            'private/create-isolated-margin-transfer': {'cost': 10 / 3},
-                            'private/change-isolated-margin-leverage': {'cost': 10 / 3},
-                            'private/bot/create-trading-bot': {'cost': 10 / 3},
-                            'private/bot/update-trading-bot': {'cost': 10 / 3},
-                            'private/bot/terminate-trading-bot': {'cost': 10 / 3},
-                            'private/bot/pause-trading-bot': {'cost': 10 / 3},
-                            'private/bot/resume-trading-bot': {'cost': 10 / 3},
-                            'private/bot/get-trading-bots': {'cost': 10 / 3},
-                            'private/bot/get-trading-bot-executions': {'cost': 10 / 3},
+                            'private/set-cancel-on-disconnect': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-cancel-on-disconnect': {
+                                'cost': 10 / 3,
+                            },
+                            'private/user-balance': {
+                                'cost': 10 / 3,
+                            },
+                            'private/user-balance-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-positions': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-order': {
+                                'cost': 2 / 3,
+                            },
+                            'private/amend-order': {
+                                'cost': 4 / 3,
+                            },
+                            'private/create-order-list': {
+                                'cost': 10 / 3,
+                            },
+                            'private/cancel-order': {
+                                'cost': 2 / 3,
+                            },
+                            'private/cancel-order-list': {
+                                'cost': 10 / 3,
+                            },
+                            'private/cancel-all-orders': {
+                                'cost': 2 / 3,
+                            },
+                            'private/close-position': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-history': {
+                                'cost': 100,
+                            },
+                            'private/get-open-orders': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-detail': {
+                                'cost': 1 / 3,
+                            },
+                            'private/get-trades': {
+                                'cost': 100,
+                            },
+                            'private/change-account-leverage': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-transactions': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-subaccount-transfer': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-subaccount-balances': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-list': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-withdrawal': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-currency-networks': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-deposit-address': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-accounts': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-withdrawal-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-deposit-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-fee-rate': {
+                                'cost': 2,
+                            },
+                            'private/get-instrument-fee-rate': {
+                                'cost': 2,
+                            },
+                            'private/get-fee-credit-balances': {
+                                'cost': 10 / 3,
+                            },
+                            'private/fiat/fiat-deposit-info': {
+                                'cost': 10 / 3,
+                            },
+                            'private/fiat/fiat-deposit-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/fiat/fiat-withdraw-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/fiat/fiat-create-withdraw': {
+                                'cost': 10 / 3,
+                            },
+                            'private/fiat/fiat-transaction-quota': {
+                                'cost': 10 / 3,
+                            },
+                            'private/fiat/fiat-transaction-limit': {
+                                'cost': 10 / 3,
+                            },
+                            'private/fiat/fiat-get-bank-accounts': {
+                                'cost': 10 / 3,
+                            },
+                            'private/staking/stake': {
+                                'cost': 2,
+                            },
+                            'private/staking/unstake': {
+                                'cost': 2,
+                            },
+                            'private/staking/get-staking-position': {
+                                'cost': 2,
+                            },
+                            'private/staking/get-staking-instruments': {
+                                'cost': 2,
+                            },
+                            'private/staking/get-open-stake': {
+                                'cost': 2,
+                            },
+                            'private/staking/get-stake-history': {
+                                'cost': 2,
+                            },
+                            'private/staking/get-reward-history': {
+                                'cost': 2,
+                            },
+                            'private/staking/convert': {
+                                'cost': 2,
+                            },
+                            'private/staking/get-open-convert': {
+                                'cost': 2,
+                            },
+                            'private/staking/get-convert-history': {
+                                'cost': 2,
+                            },
+                            'private/create-isolated-margin-transfer': {
+                                'cost': 10 / 3,
+                            },
+                            'private/change-isolated-margin-leverage': {
+                                'cost': 10 / 3,
+                            },
+                            'private/bot/create-trading-bot': {
+                                'cost': 10 / 3,
+                            },
+                            'private/bot/update-trading-bot': {
+                                'cost': 10 / 3,
+                            },
+                            'private/bot/terminate-trading-bot': {
+                                'cost': 10 / 3,
+                            },
+                            'private/bot/pause-trading-bot': {
+                                'cost': 10 / 3,
+                            },
+                            'private/bot/resume-trading-bot': {
+                                'cost': 10 / 3,
+                            },
+                            'private/bot/get-trading-bots': {
+                                'cost': 10 / 3,
+                            },
+                            'private/bot/get-trading-bot-executions': {
+                                'cost': 10 / 3,
+                            },
                         },
                     },
                 },
                 'v2': {
                     'public': {
                         'get': {
-                            'public/auth': {'cost': 1},
-                            'public/get-instruments': {'cost': 1},
-                            'public/get-book': {'cost': 1},
-                            'public/get-candlestick': {'cost': 1},
-                            'public/get-ticker': {'cost': 1},
-                            'public/get-trades': {'cost': 1},
-                            'public/margin/get-transfer-currencies': {'cost': 1},
-                            'public/margin/get-load-currenices': {'cost': 1},
-                            'public/respond-heartbeat': {'cost': 1},
+                            'public/auth': {
+                                'cost': 1,
+                            },
+                            'public/get-instruments': {
+                                'cost': 1,
+                            },
+                            'public/get-book': {
+                                'cost': 1,
+                            },
+                            'public/get-candlestick': {
+                                'cost': 1,
+                            },
+                            'public/get-ticker': {
+                                'cost': 1,
+                            },
+                            'public/get-trades': {
+                                'cost': 1,
+                            },
+                            'public/margin/get-transfer-currencies': {
+                                'cost': 1,
+                            },
+                            'public/margin/get-load-currenices': {
+                                'cost': 1,
+                            },
+                            'public/respond-heartbeat': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'private/set-cancel-on-disconnect': {'cost': 10 / 3},
-                            'private/get-cancel-on-disconnect': {'cost': 10 / 3},
-                            'private/create-withdrawal': {'cost': 10 / 3},
-                            'private/get-withdrawal-history': {'cost': 10 / 3},
-                            'private/get-currency-networks': {'cost': 10 / 3},
-                            'private/get-deposit-history': {'cost': 10 / 3},
-                            'private/get-deposit-address': {'cost': 10 / 3},
-                            'private/export/create-export-request': {'cost': 10 / 3},
-                            'private/export/get-export-requests': {'cost': 10 / 3},
-                            'private/export/download-export-output': {'cost': 10 / 3},
-                            'private/get-account-summary': {'cost': 10 / 3},
-                            'private/create-order': {'cost': 2 / 3},
-                            'private/cancel-order': {'cost': 2 / 3},
-                            'private/cancel-all-orders': {'cost': 2 / 3},
-                            'private/create-order-list': {'cost': 10 / 3},
-                            'private/get-order-history': {'cost': 10 / 3},
-                            'private/get-open-orders': {'cost': 10 / 3},
-                            'private/get-order-detail': {'cost': 1 / 3},
-                            'private/get-trades': {'cost': 100},
-                            'private/get-accounts': {'cost': 10 / 3},
-                            'private/get-subaccount-balances': {'cost': 10 / 3},
-                            'private/create-subaccount-transfer': {'cost': 10 / 3},
-                            'private/otc/get-otc-user': {'cost': 10 / 3},
-                            'private/otc/get-instruments': {'cost': 10 / 3},
-                            'private/otc/request-quote': {'cost': 100},
-                            'private/otc/accept-quote': {'cost': 100},
-                            'private/otc/get-quote-history': {'cost': 10 / 3},
-                            'private/otc/get-trade-history': {'cost': 10 / 3},
-                            'private/otc/create-order': {'cost': 10 / 3},
+                            'private/set-cancel-on-disconnect': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-cancel-on-disconnect': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-withdrawal': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-withdrawal-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-currency-networks': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-deposit-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-deposit-address': {
+                                'cost': 10 / 3,
+                            },
+                            'private/export/create-export-request': {
+                                'cost': 10 / 3,
+                            },
+                            'private/export/get-export-requests': {
+                                'cost': 10 / 3,
+                            },
+                            'private/export/download-export-output': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-account-summary': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-order': {
+                                'cost': 2 / 3,
+                            },
+                            'private/cancel-order': {
+                                'cost': 2 / 3,
+                            },
+                            'private/cancel-all-orders': {
+                                'cost': 2 / 3,
+                            },
+                            'private/create-order-list': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-open-orders': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-detail': {
+                                'cost': 1 / 3,
+                            },
+                            'private/get-trades': {
+                                'cost': 100,
+                            },
+                            'private/get-accounts': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-subaccount-balances': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-subaccount-transfer': {
+                                'cost': 10 / 3,
+                            },
+                            'private/otc/get-otc-user': {
+                                'cost': 10 / 3,
+                            },
+                            'private/otc/get-instruments': {
+                                'cost': 10 / 3,
+                            },
+                            'private/otc/request-quote': {
+                                'cost': 100,
+                            },
+                            'private/otc/accept-quote': {
+                                'cost': 100,
+                            },
+                            'private/otc/get-quote-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/otc/get-trade-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/otc/create-order': {
+                                'cost': 10 / 3,
+                            },
                         },
                     },
                 },
                 'derivatives': {
                     'public': {
                         'get': {
-                            'public/auth': {'cost': 10 / 3},
-                            'public/get-instruments': {'cost': 10 / 3},
-                            'public/get-book': {'cost': 1},
-                            'public/get-candlestick': {'cost': 1},
-                            'public/get-trades': {'cost': 1},
-                            'public/get-tickers': {'cost': 1},
-                            'public/get-valuations': {'cost': 1},
-                            'public/get-expired-settlement-price': {'cost': 10 / 3},
-                            'public/get-insurance': {'cost': 1},
+                            'public/auth': {
+                                'cost': 10 / 3,
+                            },
+                            'public/get-instruments': {
+                                'cost': 10 / 3,
+                            },
+                            'public/get-book': {
+                                'cost': 1,
+                            },
+                            'public/get-candlestick': {
+                                'cost': 1,
+                            },
+                            'public/get-trades': {
+                                'cost': 1,
+                            },
+                            'public/get-tickers': {
+                                'cost': 1,
+                            },
+                            'public/get-valuations': {
+                                'cost': 1,
+                            },
+                            'public/get-expired-settlement-price': {
+                                'cost': 10 / 3,
+                            },
+                            'public/get-insurance': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'post': {
-                            'private/set-cancel-on-disconnect': {'cost': 10 / 3},
-                            'private/get-cancel-on-disconnect': {'cost': 10 / 3},
-                            'private/user-balance': {'cost': 10 / 3},
-                            'private/user-balance-history': {'cost': 10 / 3},
-                            'private/get-positions': {'cost': 10 / 3},
-                            'private/create-order': {'cost': 2 / 3},
-                            'private/create-order-list': {'cost': 10 / 3},
-                            'private/cancel-order': {'cost': 2 / 3},
-                            'private/cancel-order-list': {'cost': 10 / 3},
-                            'private/cancel-all-orders': {'cost': 2 / 3},
-                            'private/close-position': {'cost': 10 / 3},
-                            'private/convert-collateral': {'cost': 10 / 3},
-                            'private/get-order-history': {'cost': 100},
-                            'private/get-open-orders': {'cost': 10 / 3},
-                            'private/get-order-detail': {'cost': 1 / 3},
-                            'private/get-trades': {'cost': 100},
-                            'private/change-account-leverage': {'cost': 10 / 3},
-                            'private/get-transactions': {'cost': 10 / 3},
-                            'private/create-subaccount-transfer': {'cost': 10 / 3},
-                            'private/get-subaccount-balances': {'cost': 10 / 3},
-                            'private/get-order-list': {'cost': 10 / 3},
+                            'private/set-cancel-on-disconnect': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-cancel-on-disconnect': {
+                                'cost': 10 / 3,
+                            },
+                            'private/user-balance': {
+                                'cost': 10 / 3,
+                            },
+                            'private/user-balance-history': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-positions': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-order': {
+                                'cost': 2 / 3,
+                            },
+                            'private/create-order-list': {
+                                'cost': 10 / 3,
+                            },
+                            'private/cancel-order': {
+                                'cost': 2 / 3,
+                            },
+                            'private/cancel-order-list': {
+                                'cost': 10 / 3,
+                            },
+                            'private/cancel-all-orders': {
+                                'cost': 2 / 3,
+                            },
+                            'private/close-position': {
+                                'cost': 10 / 3,
+                            },
+                            'private/convert-collateral': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-history': {
+                                'cost': 100,
+                            },
+                            'private/get-open-orders': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-detail': {
+                                'cost': 1 / 3,
+                            },
+                            'private/get-trades': {
+                                'cost': 100,
+                            },
+                            'private/change-account-leverage': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-transactions': {
+                                'cost': 10 / 3,
+                            },
+                            'private/create-subaccount-transfer': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-subaccount-balances': {
+                                'cost': 10 / 3,
+                            },
+                            'private/get-order-list': {
+                                'cost': 10 / 3,
+                            },
                         },
                     },
                 },
@@ -422,7 +696,7 @@ class cryptocom(Exchange, ImplicitAPI):
                             'GTD': False,
                         },
                         'hedged': False,
-                        'selfTradePrevention': True,  # todo: implement
+                        'selfTradePrevention': True,
                         'trailing': False,
                         'iceberg': False,
                         'leverage': False,
@@ -505,13 +779,13 @@ class cryptocom(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    '213': InvalidOrder,  # { "id" : 1778510838168, "method" : "private/create-order", "code" : 213, "message" : "Invalid quantity format" }
+                    '213': InvalidOrder,
                     '219': InvalidOrder,
-                    '306': InsufficientFunds,  # { "id" : 1753xxx, "method" : "private/amend-order", "code" : 306, "message" : "INSUFFICIENT_AVAILABLE_BALANCE", "result" : { "client_oid" : "1753xxx", "order_id" : "6530xxx" } }
-                    '314': InvalidOrder,  # { "id" : 1700xxx, "method" : "private/create-order", "code" : 314, "message" : "EXCEEDS_MAX_ORDER_SIZE", "result" : { "client_oid" : "1700xxx", "order_id" : "6530xxx" } }
-                    '315': InvalidOrder,  # { "id" : 1769xxx, "method" : "private/create-order", "code" : 315, "message" : "FAR_AWAY_LIMIT_PRICE", "result" : { "client_oid" : "1769xxx", "order_id" : "6530xxx" } }
-                    '325': InvalidOrder,  # { "id" : 1741xxx, "method" : "private/create-order", "code" : 325, "message" : "EXCEED_DAILY_VOL_LIMIT", "result" : { "client_oid" : "1741xxx", "order_id" : "6530xxx" } }
-                    '415': InvalidOrder,  # { "id" : 1741xxx, "method" : "private/create-order", "code" : 415, "message" : "BELOW_MIN_ORDER_SIZE", "result" : { "client_oid" : "1741xxx", "order_id" : "6530xxx" } }
+                    '306': InsufficientFunds,
+                    '314': InvalidOrder,
+                    '315': InvalidOrder,
+                    '325': InvalidOrder,
+                    '415': InvalidOrder,
                     '10001': ExchangeError,
                     '10002': PermissionDenied,
                     '10003': PermissionDenied,
@@ -523,7 +797,7 @@ class cryptocom(Exchange, ImplicitAPI):
                     '10009': BadRequest,
                     '20001': BadRequest,
                     '20002': InsufficientFunds,
-                    '20005': AccountNotEnabled,  # {"id":"123xxx","method":"private/margin/xxx","code":"20005","message":"ACCOUNT_NOT_FOUND"}
+                    '20005': AccountNotEnabled,
                     '30003': BadSymbol,
                     '30004': BadRequest,
                     '30005': BadRequest,
@@ -547,19 +821,19 @@ class cryptocom(Exchange, ImplicitAPI):
                     '40006': BadRequest,
                     '40007': BadRequest,
                     '40101': AuthenticationError,
-                    '40102': InvalidNonce,  # Nonce value differs by more than 60 seconds from server
-                    '40103': AuthenticationError,  # IP address not whitelisted
-                    '40104': AuthenticationError,  # Disallowed based on user tier
-                    '40107': BadRequest,  # Session subscription limit has been exceeded
+                    '40102': InvalidNonce,
+                    '40103': AuthenticationError,
+                    '40104': AuthenticationError,
+                    '40107': BadRequest,
                     '40401': OrderNotFound,
                     '40801': RequestTimeout,
                     '42901': RateLimitExceeded,
-                    '43005': InvalidOrder,  # Rejected POST_ONLY create-order request (normally happened when exec_inst contains POST_ONLY but time_in_force is NOT GOOD_TILL_CANCEL)
-                    '43003': InvalidOrder,  # FOK order has not been filled and cancelled
-                    '43004': InvalidOrder,  # IOC order has not been filled and cancelled
-                    '43012': BadRequest,  # Canceled due to Self Trade Prevention
+                    '43005': InvalidOrder,
+                    '43003': InvalidOrder,
+                    '43004': InvalidOrder,
+                    '43012': BadRequest,
                     '50001': ExchangeError,
-                    '9010001': OnMaintenance,  # {"code":9010001,"message":"SYSTEM_MAINTENANCE","details":"Crypto.com Exchange is currently under maintenance. Please refer to https://status.crypto.com for more details."}
+                    '9010001': OnMaintenance,
                 },
                 'broad': {},
             },
@@ -581,9 +855,15 @@ class cryptocom(Exchange, ImplicitAPI):
         if skipFetchCurrencies:
             # sub-accounts can't access this endpoint
             return {}
-        response = {}
+        response = self.request_currency_networks(paramsSkipFetchCurrencies)
+        resultData = self.safe_dict(response, 'result', {})
+        currencyMap = self.safe_dict(resultData, 'currency_map', {})
+        enhancedArray = self.add_key_in_array_items(currencyMap, '_coin_id')
+        return self.parse_currencies(enhancedArray)
+
+    def request_currency_networks(self, params: dict = {}) -> dict:
         try:
-            response = self.v1PrivatePostPrivateGetCurrencyNetworks(paramsSkipFetchCurrencies)
+            return self.v1PrivatePostPrivateGetCurrencyNetworks(params)
         except Exception as e:
             erString = self.exception_message(e)
             if erString.find('SYS_ERROR') >= 0:
@@ -591,54 +871,6 @@ class cryptocom(Exchange, ImplicitAPI):
                 # {"code":"10001","msg":"SYS_ERROR"}
                 return {}
             raise e
-            # do nothing
-            # sub-accounts can't access this endpoint
-        #
-        #    {
-        #        "id": "1747502328559",
-        #        "method": "private/get-currency-networks",
-        #        "code": "0",
-        #        "result": {
-        #            "update_time": "1747502281000",
-        #            "currency_map": {
-        #                "USDT": {
-        #                    "full_name": "Tether USD",
-        #                    "default_network": "ETH",
-        #                    "network_list": [
-        #                        {
-        #                            "network_id": "ETH",
-        #                            "withdrawal_fee": "10.00000000",
-        #                            "withdraw_enabled": true,
-        #                            "min_withdrawal_amount": "20.0",
-        #                            "deposit_enabled": true,
-        #                            "confirmation_required": "32"
-        #                        },
-        #                        {
-        #                            "network_id": "CRONOS",
-        #                            "withdrawal_fee": "0.18000000",
-        #                            "withdraw_enabled": true,
-        #                            "min_withdrawal_amount": "0.35",
-        #                            "deposit_enabled": true,
-        #                            "confirmation_required": "15"
-        #                        },
-        #                        {
-        #                            "network_id": "SOL",
-        #                            "withdrawal_fee": "5.31000000",
-        #                            "withdraw_enabled": true,
-        #                            "min_withdrawal_amount": "10.62",
-        #                            "deposit_enabled": true,
-        #                            "confirmation_required": "1"
-        #                        }
-        #                    ]
-        #                }
-        #            }
-        #        }
-        #    }
-        #
-        resultData = self.safe_dict(response, 'result', {})
-        currencyMap = self.safe_dict(resultData, 'currency_map', {})
-        enhancedArray = self.add_key_in_array_items(currencyMap, '_coin_id')
-        return self.parse_currencies(enhancedArray)
 
     def parse_currency(self, currency: dict) -> CurrencyInterface:
         id = self.safe_string(currency, '_coin_id')
@@ -682,13 +914,12 @@ class cryptocom(Exchange, ImplicitAPI):
                     'max': None,
                 },
             },
-            'type': 'crypto',  # only crypto now
+            'type': 'crypto',
             'networks': networks,
         })
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-instruments
 
         retrieves data on all markets for cryptocom
@@ -933,7 +1164,6 @@ class cryptocom(Exchange, ImplicitAPI):
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-tickers
 
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -959,7 +1189,7 @@ class cryptocom(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of order structures to retrieve, default 100 max 100
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms for the ending date filter, default is the current time
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1035,7 +1265,7 @@ class cryptocom(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms for the ending date filter, default is the current time
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -1092,7 +1322,7 @@ class cryptocom(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms for the ending date filter, default is the current time
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1118,7 +1348,7 @@ class cryptocom(Exchange, ImplicitAPI):
             request['start_ts'] = since - duration * 1000
             if limit is not None:
                 countLimit = self.parse_to_int(min(limit, 300))
-                request['end_ts'] = self.sum(since, duration * countLimit * 1000)
+                request['end_ts'] = (since + (duration * countLimit * 1000))
             else:
                 request['end_ts'] = until
         else:
@@ -1151,7 +1381,7 @@ class cryptocom(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-book
 
@@ -1197,7 +1427,9 @@ class cryptocom(Exchange, ImplicitAPI):
         responseResult = self.safe_dict(response, 'result', {})
         data = self.safe_list(responseResult, 'data', [])
         positionBalances = self.safe_list(self.safe_dict(data, 0), 'position_balances', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(positionBalances)):
             balance = self.safe_dict(positionBalances, i)
             currencyId = self.safe_string(balance, 'instrument_name')
@@ -1369,22 +1601,19 @@ class cryptocom(Exchange, ImplicitAPI):
                         request['type'] = 'TAKE_PROFIT_LIMIT'
                     else:
                         request['type'] = 'STOP_LIMIT'
+                elif Precise.string_lt(priceString, triggerPrice):
+                    request['type'] = 'STOP_LIMIT'
                 else:
-                    if Precise.string_lt(priceString, triggerPrice):
-                        request['type'] = 'STOP_LIMIT'
-                    else:
-                        request['type'] = 'TAKE_PROFIT_LIMIT'
+                    request['type'] = 'TAKE_PROFIT_LIMIT'
+            elif side == 'buy':
+                if Precise.string_lt(priceString, triggerPrice):
+                    request['type'] = 'TAKE_PROFIT'
+                else:
+                    request['type'] = 'STOP_LOSS'
+            elif Precise.string_lt(priceString, triggerPrice):
+                request['type'] = 'STOP_LOSS'
             else:
-                if side == 'buy':
-                    if Precise.string_lt(priceString, triggerPrice):
-                        request['type'] = 'TAKE_PROFIT'
-                    else:
-                        request['type'] = 'STOP_LOSS'
-                else:
-                    if Precise.string_lt(priceString, triggerPrice):
-                        request['type'] = 'STOP_LOSS'
-                    else:
-                        request['type'] = 'TAKE_PROFIT'
+                request['type'] = 'TAKE_PROFIT'
         elif isStopLossTrigger:
             if (uppercaseType == 'LIMIT') or (uppercaseType == 'STOP_LIMIT'):
                 request['type'] = 'STOP_LIMIT'
@@ -1399,7 +1628,15 @@ class cryptocom(Exchange, ImplicitAPI):
             request['ref_price'] = self.price_to_precision(symbol, takeProfitPrice)
         else:
             request['type'] = uppercaseType
-        paramsOmitted = self.omit(paramsValue, ['postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'])
+        paramsOmitted = self.omit(paramsValue, [
+            'postOnly',
+            'clientOrderId',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ])
         return self.extend(request, paramsOmitted)
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -1466,7 +1703,7 @@ class cryptocom(Exchange, ImplicitAPI):
             ordersRequests.append(orderRequest)
         contigency = self.safe_string(params, 'contingency_type', 'LIST')
         request = {
-            'contingency_type': contigency,  # or OCO
+            'contingency_type': contigency,
             'order_list': ordersRequests,
         }
         response = self.v1PrivatePostPrivateCreateOrderList(self.extend(request, params))
@@ -1511,12 +1748,19 @@ class cryptocom(Exchange, ImplicitAPI):
         #       } ]
         #   }
         #
-        result = self.safe_value(response, 'result', [])
+        ordersList = self.safe_list(response, 'result')
+        if ordersList is not None:
+            return self.parse_orders(ordersList)
+        result = self.safe_dict(response, 'result', {})
         listId = self.safe_string(result, 'list_id')
         if listId is not None:
-            ocoOrders = [{'order_id': listId}]
+            ocoOrders = [
+                {
+                    'order_id': listId,
+                },
+            ]
             return self.parse_orders(ocoOrders)
-        return self.parse_orders(result)
+        return self.parse_orders(self.add_key_in_array_items(result, 'id'))
 
     def create_advanced_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -1531,7 +1775,7 @@ class cryptocom(Exchange, ImplicitAPI):
         uppercaseType = type.upper()
         request = {
             'instrument_name': market['id'],
-            'side': side.upper(),
+            'side': (side).upper(),
         }
         if (uppercaseType == 'LIMIT') or (uppercaseType == 'STOP_LIMIT') or (uppercaseType == 'TAKE_PROFIT_LIMIT'):
             request['price'] = self.price_to_precision(symbol, price)
@@ -1565,22 +1809,19 @@ class cryptocom(Exchange, ImplicitAPI):
                         request['type'] = 'TAKE_PROFIT_LIMIT'
                     else:
                         request['type'] = 'STOP_LIMIT'
+                elif Precise.string_lt(priceString, triggerPrice):
+                    request['type'] = 'STOP_LIMIT'
                 else:
-                    if Precise.string_lt(priceString, triggerPrice):
-                        request['type'] = 'STOP_LIMIT'
-                    else:
-                        request['type'] = 'TAKE_PROFIT_LIMIT'
+                    request['type'] = 'TAKE_PROFIT_LIMIT'
+            elif side == 'buy':
+                if Precise.string_lt(priceString, triggerPrice):
+                    request['type'] = 'TAKE_PROFIT'
+                else:
+                    request['type'] = 'STOP_LOSS'
+            elif Precise.string_lt(priceString, triggerPrice):
+                request['type'] = 'STOP_LOSS'
             else:
-                if side == 'buy':
-                    if Precise.string_lt(priceString, triggerPrice):
-                        request['type'] = 'TAKE_PROFIT'
-                    else:
-                        request['type'] = 'STOP_LOSS'
-                else:
-                    if Precise.string_lt(priceString, triggerPrice):
-                        request['type'] = 'STOP_LOSS'
-                    else:
-                        request['type'] = 'TAKE_PROFIT'
+                request['type'] = 'TAKE_PROFIT'
         elif isStopLossTrigger:
             if (uppercaseType == 'LIMIT') or (uppercaseType == 'STOP_LIMIT'):
                 request['type'] = 'STOP_LIMIT'
@@ -1605,7 +1846,7 @@ class cryptocom(Exchange, ImplicitAPI):
                 quoteAmount = self.cost_to_precision(symbol, cost)
             elif createMarketBuyOrderRequiresPrice:
                 if price is None:
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend (quote quantity) in the amount argument')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument')
                 else:
                     amountString = self.number_to_string(amount)
                     priceString = self.number_to_string(price)
@@ -1616,7 +1857,15 @@ class cryptocom(Exchange, ImplicitAPI):
             request['notional'] = quoteAmount
         else:
             request['quantity'] = self.amount_to_precision(symbol, amount)
-        paramsOmitted = self.omit(paramsMarketBuy, ['postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'])
+        paramsOmitted = self.omit(paramsMarketBuy, [
+            'postOnly',
+            'clientOrderId',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+        ])
         return self.extend(request, paramsOmitted)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
@@ -1629,8 +1878,8 @@ class cryptocom(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol of the order to edit
         :param str [type]: not used by cryptocom editOrder
         :param str [side]: not used by cryptocom editOrder
-        :param float amount:(mandatory) how much of the currency you want to trade in units of the base currency
-        :param float price:(mandatory) the price for the order, in units of the quote currency, ignored in market orders
+        :param float amount: (mandatory) how much of the currency you want to trade in units of the base currency
+        :param float price: (mandatory) the price for the order, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: the original client order id of the order to edit, required if id is not provided
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -1667,7 +1916,7 @@ class cryptocom(Exchange, ImplicitAPI):
 
         :param str [symbol]: unified market symbol of the orders to cancel
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict} Returns exchange raw message{@link https://docs.ccxt.com/?id=order-structure:
+        :returns dict: Returns exchange raw message{@link https://docs.ccxt.com/?id=order-structure}
         """
         if self.markets is None:
             self.load_markets()
@@ -1677,7 +1926,11 @@ class cryptocom(Exchange, ImplicitAPI):
             market = self.market(symbol)
             request['instrument_name'] = market['id']
         response = self.v1PrivatePostPrivateCancelAllOrders(self.extend(request, params))
-        return [self.safe_order({'info': response})]
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1766,7 +2019,7 @@ class cryptocom(Exchange, ImplicitAPI):
             market = self.market(symbol)
             orderItem = {
                 'instrument_name': market['id'],
-                'order_id': str(id),
+                'order_id': str((id)),
             }
             orderRequests.append(orderItem)
         request = {
@@ -1849,7 +2102,7 @@ class cryptocom(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trade structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms for the ending date filter, default is the current time
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -2026,7 +2279,7 @@ class cryptocom(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-address
 
@@ -2197,15 +2450,24 @@ class cryptocom(Exchange, ImplicitAPI):
         marketId = self.safe_string(ticker, 'i')
         marketResolved = self.safe_market(marketId, market, '_')
         last = self.safe_string(ticker, 'a')
+        symbol = marketResolved['symbol']
+        datetime = self.iso8601(timestamp)
+        high = self.safe_number(ticker, 'h')
+        low = self.safe_number(ticker, 'l')
+        bid = self.safe_number(ticker, 'b')
+        ask = self.safe_number(ticker, 'k')
+        percentage = self.safe_string(ticker, 'c')
+        baseVolume = self.safe_string(ticker, 'v')
+        quoteVolume = self.safe_string(ticker, 'vv') if (marketResolved['quote'] == 'USD') else None
         return self.safe_ticker({
-            'symbol': marketResolved['symbol'],
+            'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': self.iso8601(timestamp),
-            'high': self.safe_number(ticker, 'h'),
-            'low': self.safe_number(ticker, 'l'),
-            'bid': self.safe_number(ticker, 'b'),
+            'datetime': datetime,
+            'high': high,
+            'low': low,
+            'bid': bid,
             'bidVolume': None,
-            'ask': self.safe_number(ticker, 'k'),
+            'ask': ask,
             'askVolume': None,
             'vwap': None,
             'open': None,
@@ -2213,10 +2475,10 @@ class cryptocom(Exchange, ImplicitAPI):
             'last': last,
             'previousClose': None,
             'change': None,
-            'percentage': self.safe_string(ticker, 'c'),
+            'percentage': percentage,
             'average': None,
-            'baseVolume': self.safe_string(ticker, 'v'),
-            'quoteVolume': self.safe_string(ticker, 'vv') if (marketResolved['quote'] == 'USD') else None,
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
         }, marketResolved)
 
@@ -2279,7 +2541,7 @@ class cryptocom(Exchange, ImplicitAPI):
             },
         }, marketResolved)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #         "o": "26949.89",
@@ -2307,7 +2569,7 @@ class cryptocom(Exchange, ImplicitAPI):
             'REJECTED': 'rejected',
             'EXPIRED': 'expired',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
@@ -2315,7 +2577,7 @@ class cryptocom(Exchange, ImplicitAPI):
             'IMMEDIATE_OR_CANCEL': 'IOC',
             'FILL_OR_KILL': 'FOK',
         }
-        return self.safe_string(timeInForces, timeInForce, timeInForce)
+        return self.safe_string(timeInForces, (timeInForce), timeInForce)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -2493,7 +2755,10 @@ class cryptocom(Exchange, ImplicitAPI):
         feeCost = self.safe_number(transaction, 'fee')
         fee = None
         if feeCost is not None:
-            fee = {'currency': code, 'cost': feeCost}
+            fee = {
+                'currency': code,
+                'cost': feeCost,
+            }
         return {
             'info': transaction,
             'id': self.safe_string(transaction, 'id'),
@@ -2519,8 +2784,8 @@ class cryptocom(Exchange, ImplicitAPI):
 
     def custom_handle_margin_mode_and_params(self, methodName: str, params: dict = {}) -> list:
         """
- @ignore
-        marginMode specified by params["marginMode"], self.options["marginMode"], self.options["defaultMarginMode"], params["margin"] = True or self.options["defaultType"] = 'margin'
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Array: the marginMode in lowercase
         """
@@ -2533,12 +2798,11 @@ class cryptocom(Exchange, ImplicitAPI):
         if marginMode is not None:
             if marginMode != 'cross':
                 raise NotSupported(self.id + ' only cross margin is supported')
-        else:
-            if (defaultType == 'margin') or (isMargin):
-                marginMode = 'cross'
+        elif (defaultType == 'margin') or (isMargin):
+            marginMode = 'cross'
         return [marginMode, paramsMarginMode]
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> dict:
         #
         #    {
         #        "full_name": "Alchemix",
@@ -2570,8 +2834,14 @@ class cryptocom(Exchange, ImplicitAPI):
                 networkCode = self.network_id_to_code(networkId, currencyCode)
                 if networkCode is not None:
                     networks[networkCode] = {
-                        'deposit': {'fee': None, 'percentage': None},
-                        'withdraw': {'fee': self.safe_number(networkInfo, 'withdrawal_fee'), 'percentage': False},
+                        'deposit': {
+                            'fee': None,
+                            'percentage': None,
+                        },
+                        'withdraw': {
+                            'fee': self.safe_number(networkInfo, 'withdrawal_fee'),
+                            'percentage': False,
+                        },
                     }
                 if networkListLength == 1:
                     withdrawFees['fee'] = self.safe_number(networkInfo, 'withdrawal_fee')
@@ -2742,7 +3012,7 @@ class cryptocom(Exchange, ImplicitAPI):
             'AUTO_CONVERSION': 'conversion',
             'MANUAL_CONVERSION': 'conversion',
         }
-        return self.safe_string(ledgerType, type, type)
+        return self.safe_string(ledgerType, (type), type)
 
     def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
@@ -2896,7 +3166,7 @@ class cryptocom(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def parse_settlements(self, settlements: list[object], market: Market = None) -> list[dict]:
+    def parse_settlements(self, settlements: list, market: Market = None) -> list[dict]:
         #
         #     [
         #         {
@@ -2913,7 +3183,7 @@ class cryptocom(Exchange, ImplicitAPI):
             result.append(self.parse_settlement(settlementRow, market))
         return result
 
-    def fetch_funding_rate(self, symbol: str, params: dict = {}):
+    def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetches historical funding rates
 
@@ -2926,7 +3196,7 @@ class cryptocom(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'instrument_name': market['id'],
@@ -2998,7 +3268,7 @@ class cryptocom(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of [funding rate structures] to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms for the ending date filter, default is the current time
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -3009,7 +3279,7 @@ class cryptocom(Exchange, ImplicitAPI):
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000)
         market = self.market(symbol)
-        if not self.safe_bool(market, 'swap', False):
+        if not market['swap']:
             raise BadSymbol(self.id + ' fetchFundingRateHistory() supports swap contracts only')
         request = {
             'instrument_name': market['id'],
@@ -3055,7 +3325,7 @@ class cryptocom(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -3174,14 +3444,16 @@ class cryptocom(Exchange, ImplicitAPI):
         symbol = self.safe_symbol(marketId, marketResolved, None, 'contract')
         timestamp = self.safe_integer(position, 'update_timestamp_ms')
         amount = self.safe_string(position, 'quantity')
+        datetime = self.iso8601(timestamp)
+        side = 'long' if Precise.string_gt(amount, '0') else 'short'
         return self.safe_position({
             'info': position,
             'id': None,
             'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': self.iso8601(timestamp),
+            'datetime': datetime,
             'hedged': None,
-            'side': 'long' if Precise.string_gt(amount, '0') else 'short',
+            'side': side,
             'contracts': self.parse_number(Precise.string_abs(amount)),
             'contractSize': marketResolved['contractSize'],
             'entryPrice': None,
@@ -3221,8 +3493,8 @@ class cryptocom(Exchange, ImplicitAPI):
         for i in range(0, len(paramsKeys)):
             key = self.safe_string(paramsKeys, i, '')
             returnString += key
-            value = objectDict[key]
-            if isinstance(value, list):
+            value = self.safe_list(objectDict, key)
+            if value is not None:
                 for j in range(0, len(value)):
                     itemString = self.safe_string(value, j, '')
                     if itemString != '':
@@ -3232,12 +3504,12 @@ class cryptocom(Exchange, ImplicitAPI):
             else:
                 valueString = self.safe_string(objectDict, key)
                 if valueString is not None:
-                    if valueString == 'None':
-                        returnString += 'None'
+                    if valueString == 'undefined':
+                        returnString += 'null'
                     else:
                         returnString += valueString
                 else:
-                    jsonValue = self.json(value)
+                    jsonValue = self.json(objectDict[key])
                     if jsonValue != '""':
                         returnString += jsonValue
         return returnString
@@ -3252,7 +3524,7 @@ class cryptocom(Exchange, ImplicitAPI):
         :param str [side]: not used by cryptocom.closePositions
         :param dict [params]: extra parameters specific to the exchange API endpoint
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str [params.type]: LIMIT or MARKET
         :param number [params.price]: for limit orders only
         :returns dict[]: `A list of position structures <https://docs.ccxt.com/?id=position-structure>`
@@ -3260,7 +3532,7 @@ class cryptocom(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        precisionSymbol = self.safe_string(market, 'symbol', '')
+        precisionSymbol = market['symbol']
         request = {
             'instrument_name': market['id'],
             'type': 'MARKET',
@@ -3323,7 +3595,6 @@ class cryptocom(Exchange, ImplicitAPI):
 
     def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
-
         https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-fee-rate
 
         fetch the trading fees for multiple markets
@@ -3367,7 +3638,7 @@ class cryptocom(Exchange, ImplicitAPI):
         for i in range(0, len(self.symbols)):
             symbol = self.safe_string(self.symbols, i, '')
             market = self.market(symbol)
-            isSwap = self.safe_bool(market, 'swap', False)
+            isSwap = market['swap']
             takerFeeKey = 'effective_spot_taker_rate_bps'
             if isSwap:
                 takerFeeKey = 'effective_deriv_taker_rate_bps'
@@ -3411,7 +3682,7 @@ class cryptocom(Exchange, ImplicitAPI):
         access = api[1]
         apiUrl = self.safe_string(self.urls['api'], type)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + path
         query = self.omit(params, self.extract_params(path))
         if access == 'public':
@@ -3447,9 +3718,14 @@ class cryptocom(Exchange, ImplicitAPI):
             requestHeaders = {
                 'Content-Type': 'application/json',
             }
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         errorCode = self.safe_string(response, 'code')
         if errorCode != '0':
             feedback = self.id + ' ' + body

@@ -7,35 +7,27 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchTradingFeesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchTradingFeesBody(ch, exchange, skippedProperties)
-	return ch
-}
-func testFetchTradingFeesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchTradingFees"
-
-	r := <-exchange.FetchTradingFeesAsync()
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var fees map[string]any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		fees = ccxt.StructResultMap(r.Value, ccxt.TradingFeeInterfaceMapToMap)
-	}
-	var symbols []string = nil
-	if fees != nil {
-		symbols = make([]string, 0, len(fees))
-		for objectKey := range fees {
-			symbols = append(symbols, objectKey)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchTradingFees"
+		outcome1 := <-exchange.FetchTradingFeesAsync()
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
 		}
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, symbols)
-	for i := 0; i < len(symbols); i++ {
-		var symbol string = symbols[i]
-		TestTradingFee(exchange, skippedProperties, method, symbol, exchange.SafeValue(fees, symbol))
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		fees := ccxt.StructResultMap(outcome1.Value, ccxt.TradingFeeInterfaceMapToMap)
+		keys2 := []string{}
+		for key := range fees {
+			keys2 = append(keys2, key)
+		}
+		symbols := keys2
+		AssertNonEmtpyArray(exchange, skippedProperties, method, symbols)
+		for i := 0; i < len(symbols); i++ {
+			symbol := symbols[i]
+			TestTradingFee(exchange, skippedProperties, method, symbol, exchange.SafeValue(fees, symbol))
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

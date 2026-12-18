@@ -13,32 +13,84 @@ function test_filter_by() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    $sample_array = [array(
-    'foo' => 'a',
-), array(
-    'foo' => null,
-), array(
-    'foo' => 'b',
-), array(
-    'foo' => 'a',
-    'bar' => 'b',
-), array(
-    'foo' => 'c',
-), array(
-    'foo' => 'd',
-), array(
-    'foo' => 'b',
-), array(
-    'foo' => 'c',
-), array(
-    'foo' => 'c',
-)];
+    $sample_array = array(
+        array(
+            'foo' => 'a',
+        ),
+        array(
+            'foo' => null,
+        ),
+        array(
+            'foo' => 'b',
+        ),
+        // { }, todo : bugs in py
+        array(
+            'foo' => 'a',
+            'bar' => 'b',
+        ),
+        array(
+            'foo' => 'c',
+        ),
+        array(
+            'foo' => 'd',
+        ),
+        array(
+            'foo' => 'b',
+        ),
+        array(
+            'foo' => 'c',
+        ),
+        array(
+            'foo' => 'c',
+        ),
+    );
     $current_value = $exchange->filter_by($sample_array, 'foo', 'a');
-    $stored_value = [array(
-    'foo' => 'a',
-), array(
-    'foo' => 'a',
-    'bar' => 'b',
-)];
+    $stored_value = array(
+        array(
+            'foo' => 'a',
+        ),
+        array(
+            'foo' => 'a',
+            'bar' => 'b',
+        ),
+    );
     assert_deep_equal($exchange, null, 'testFilterBy', $current_value, $stored_value);
+    // Keep source order and duplicate rows when filtering a large symbol list.
+    $symbols = array(
+        'A',
+        'B',
+        'C',
+        'D',
+        'E',
+        'F',
+        'G',
+        'H',
+        'I',
+        'J',
+        'K',
+        'L',
+        'M',
+        'N',
+        'O',
+        'P',
+    );
+    $rows = array();
+    $expected = array();
+    $first = array(
+        'symbol' => 'P',
+    );
+    $second = array(
+        'symbol' => 'A',
+    );
+    for ($i = 0; $i < 32; $i++) {
+        $rows[] = $first;
+        $rows[] = array(
+            'symbol' => 'Q',
+        );
+        $rows[] = $second;
+        $expected[] = $first;
+        $expected[] = $second;
+    }
+    $selected = $exchange->filter_by_array($rows, 'symbol', $symbols, false);
+    assert_deep_equal($exchange, null, 'testFilterByArray', $selected, $expected);
 }

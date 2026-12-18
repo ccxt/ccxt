@@ -16,21 +16,18 @@ async def example_proxy_url():
     my_ex = ccxt.kucoin()
     my_ex.proxy_url = 'http://188.245.226.105:8090/proxy_url.php?caller=https://ccxt.com&url='
     print(await my_ex.fetch('https://api.ipify.org/'))
-
     await my_ex.close()
 
 async def example_http_proxy():
     my_ex = ccxt.kucoin()
     my_ex.http_proxy = 'http://188.245.226.105:8911'  # "httpProxy" or "httpsProxy" (depending on your proxy protocol)
     print(await my_ex.fetch('https://api.ipify.org/'))
-
     await my_ex.close()
 
 async def example_socks_proxy():
     my_ex = ccxt.kucoin()
     my_ex.socks_proxy = 'socks5://127.0.0.1:1080'  # from protocols: socks, socks5, socks5h
     print(await my_ex.fetch('https://api.ipify.org/'))
-
     await my_ex.close()
 
 async def example_web_sockets():
@@ -43,15 +40,12 @@ async def example_web_sockets():
     #
     # myEx.verbose = true;
     # await myEx.loadHttpProxyAgent ();
-    # await myEx.watch ('ws://188.245.226.105:9876/', 'myip'); # in the incoming logs, confirm that you see the proxy IP in "hello" message
+    # await myEx.watch ('ws://188.245.226.105:9876/', 'myip'); // in the incoming logs, confirm that you see the proxy IP in "hello" message
     #
     print(await my_ex.watch_ticker('BTC/USDT'))
     await my_ex.close()
 
-
 # await example_proxyUrl ();
-    await my_ex.close()
-
 asyncio.run(example_http_proxy())
 
 ```

@@ -6,11 +6,11 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
+use ccxt\AuthenticationError;
 use ccxt\InvalidNonce;
+use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -79,31 +79,29 @@ class okx extends \ccxt\async\okx {
                     //
                     'depth' => 'books',
                 ),
-                'watchBalance' => 'spot', // margin, futures, swap
+                'watchBalance' => 'spot',
                 'watchTicker' => array(
-                    'channel' => 'tickers', // tickers, sprd-tickers, index-tickers, block-tickers
+                    'channel' => 'tickers',
                 ),
                 'watchTickers' => array(
-                    'channel' => 'tickers', // tickers, sprd-tickers, index-tickers, block-tickers
+                    'channel' => 'tickers',
                 ),
                 'watchBidsAsks' => array(
-                    'channel' => 'bbo-tbt', // bbo-tbt (10ms L1), tickers (100ms)
+                    'channel' => 'bbo-tbt',
                 ),
                 'watchOrders' => array(
-                    'type' => 'ANY', // SPOT, MARGIN, SWAP, FUTURES, OPTION, ANY
+                    'type' => 'ANY',
                 ),
                 'watchMyTrades' => array(
-                    'type' => 'ANY', // SPOT, MARGIN, SWAP, FUTURES, OPTION, ANY
+                    'type' => 'ANY',
                 ),
                 'createOrderWs' => array(
-                    'op' => 'batch-orders', // order, batch-orders
+                    'op' => 'batch-orders',
                 ),
                 'editOrderWs' => array(
-                    'op' => 'amend-order', // amend-order, batch-amend-orders
+                    'op' => 'amend-order',
                 ),
-                'ws' => array(
-                    // 'inflate': true,
-                ),
+                'ws' => array(),
             ),
             'streaming' => array(
                 // okex does not support built-in ws protocol-level ping-pong
@@ -123,8 +121,8 @@ class okx extends \ccxt\async\okx {
         }
         $isBusiness = ($access === 'business');
         $isPublic = ($access === 'public');
-        $url = $this->safe_string($this->urls['api'], 'ws', '');
-        if ($isBusiness || (mb_strpos($channel, 'candle') > -1) || ($channel === 'orders-algo')) {
+        $url = $this->urls['api']['ws'];
+        if ($isBusiness || (mb_strpos($channel, 'candle') !== false) || ($channel === 'orders-algo')) {
             return $url . '/business' . $sandboxSuffix;
         } elseif ($isPublic) {
             return $url . '/public' . $sandboxSuffix;
@@ -132,11 +130,15 @@ class okx extends \ccxt\async\okx {
         return $url . '/private' . $sandboxSuffix;
     }
 
-    public function subscribe_multiple(string $access, string $channel, ?array $symbols = null, $params = array()) {
+    public function subscribe_multiple(string $access, string $channel, ?array $symbols = null, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_multiple(...))($access, $channel, $symbols, $params);
     }
 
     private function do_subscribe_multiple(string $access, string $channel, ?array $symbols = null, $params = array()) {
+        if (($symbols === null) && ($access === 'private') && ($channel === 'positions')) {
+            // Account-wide positions use one channel hash, not one subscription per market.
+            return Async\await($this->subscribe($access, $channel, $channel, null, $params));
+        }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -172,7 +174,7 @@ class okx extends \ccxt\async\okx {
         return Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
     }
 
-    public function subscribe(string $access, string $messageHash, string $channel, ?string $symbol, $params = array()) {
+    public function subscribe(string $access, string $messageHash, string $channel, ?string $symbol, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe(...))($access, $messageHash, $channel, $symbol, $params);
     }
 
@@ -192,9 +194,7 @@ class okx extends \ccxt\async\okx {
         }
         $request = array(
             'op' => 'subscribe',
-            'args' => array(
-                $this->deep_extend($firstArgument, $params),
-            ),
+            'args' => array($this->deep_extend($firstArgument, $params)),
         );
         return Async\await($this->watch($url, $messageHashResolved, $request, $messageHashResolved));
     }
@@ -205,18 +205,17 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-trades-channel
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-all-trades-channel
          *
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+        return Async\await($this->watch_trades_for_symbols(array($symbol), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -225,17 +224,16 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-trades-channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-all-trades-channel
          *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-$trades-$channel
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-all-$trades-$channel
-         *
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          * @param {string} $symbols
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, $trades by default. Can be 'trades' and 'trades-all'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @param {string} [$params.channel] the channel to subscribe to, trades by default. Can be 'trades' and 'trades-all'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         $symbolsLength = count($symbols);
         if ($symbolsLength === 0) {
@@ -265,7 +263,9 @@ class okx extends \ccxt\async\okx {
         $access = 'public';
         if ($channel === 'trades-all') {
             $access = 'business';
-            Async\await($this->authenticate(array( 'access' => $access )));
+            Async\await($this->authenticate(array(
+                'access' => $access,
+            )));
         }
         $url = $this->get_url($channel, $access);
         $trades = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
@@ -284,11 +284,11 @@ class okx extends \ccxt\async\okx {
 
     private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
         /**
-         * unWatches from the stream $channel
+         * unWatches from the stream channel
          * @param {string[]} $symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, trades by default. Can be trades, trades-all
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {string} [$params.channel] the channel to subscribe to, trades by default. Can be trades, trades-all
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -314,7 +314,9 @@ class okx extends \ccxt\async\okx {
         $access = 'public';
         if ($channel === 'trades-all') {
             $access = 'business';
-            Async\await($this->authenticate(array( 'access' => $access )));
+            Async\await($this->authenticate(array(
+                'access' => $access,
+            )));
         }
         $url = $this->get_url($channel, $access);
         return Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
@@ -327,14 +329,14 @@ class okx extends \ccxt\async\okx {
     private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
          * unWatches from the stream channel
-         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
-        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         //     {
         //         "arg": { channel: "trades", instId: "BTC-USDT" },
@@ -375,11 +377,10 @@ class okx extends \ccxt\async\okx {
         $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
         for ($i = 0; $i < count($data); $i++) {
             $trade = $this->parse_trade($this->safe_dict($data, $i, array()));
-            $stored = $this->safe_value($this->trades, $symbol);
-            if ($stored === null) {
-                $stored = new ArrayCache($tradesLimit);
-                $this->trades[$symbol] = $stored;
+            if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+                $this->trades[$symbol] = new ArrayCache($tradesLimit);
             }
+            $stored = $this->trades[$symbol];
             $stored->append($trade);
             if ($channel !== null) {
                 $messageHash = $channel . ':' . $symbol;
@@ -398,16 +399,16 @@ class okx extends \ccxt\async\okx {
          *
          * @see https://www.okx.com/docs-v5/en/#public-data-websocket-funding-rate-channel
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $symbolValue = $this->symbol($symbol);
-        $fr = Async\await($this->watch_funding_rates(array( $symbolValue ), $params));
-        return $this->safe_value($fr, $symbolValue);
+        $fr = Async\await($this->watch_funding_rates(array($symbolValue), $params));
+        return $this->safe_dict($fr, $symbolValue);
     }
 
     public function watch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
@@ -418,11 +419,11 @@ class okx extends \ccxt\async\okx {
         /**
          * watch the funding rate for multiple markets
          *
-         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-funding-rate-$channel
+         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-funding-rate-channel
          *
-         * @param {string[]} $symbols a list of unified market $symbols
+         * @param {string[]} $symbols a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rates structures~, indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=funding-rate-structure funding rates structures}, indexed by market symbols
          */
         if ($symbols === null) {
             throw new ArgumentsRequired($this->id . ' watchFundingRates() requires an array of symbols');
@@ -461,7 +462,7 @@ class okx extends \ccxt\async\okx {
         return $this->filter_by_array($this->fundingRates, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_funding_rate(Client $client, array $message) {
+    public function handle_funding_rate(Client $client, array $message): void {
         //
         // "data":[
         //     {
@@ -485,7 +486,7 @@ class okx extends \ccxt\async\okx {
         for ($i = 0; $i < count($data); $i++) {
             $rawfr = $this->safe_dict($data, $i);
             $fundingRate = $this->parse_funding_rate($rawfr);
-            $symbol = $this->safe_string($fundingRate, 'symbol');
+            $symbol = $fundingRate['symbol'];
             if ($symbol !== null) {
                 $this->fundingRates[$symbol] = $fundingRate;
             }
@@ -499,14 +500,13 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
          *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-$market-data-ws-tickers-$channel
-         *
-         * watches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -514,8 +514,10 @@ class okx extends \ccxt\async\okx {
         list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchTicker', 'channel', 'tickers');
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $ticker = Async\await($this->watch_tickers(array( $symbolValue ), $this->extend($paramsChannel, array( 'channel' => $channel ))));
-        return $this->safe_value($ticker, $symbolValue);
+        $ticker = Async\await($this->watch_tickers(array($symbolValue), $this->extend($paramsChannel, array(
+            'channel' => $channel,
+        ))));
+        return $this->safe_dict($ticker, $symbolValue);
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -524,16 +526,15 @@ class okx extends \ccxt\async\okx {
 
     private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
          *
          * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -542,14 +543,13 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-$channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
          *
          * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
          * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -569,14 +569,13 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_mark_price(string $symbol, $params = array()) {
         /**
-         *
-         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-$channel
+         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
          *
          * watches a mark price
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -584,8 +583,10 @@ class okx extends \ccxt\async\okx {
         list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchMarkPrice', 'channel', 'mark-price');
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $ticker = Async\await($this->watch_mark_prices(array( $symbolValue ), $this->extend($paramsChannel, array( 'channel' => $channel ))));
-        return $this->safe_value($ticker, $symbolValue);
+        $ticker = Async\await($this->watch_mark_prices(array($symbolValue), $this->extend($paramsChannel, array(
+            'channel' => $channel,
+        ))));
+        return $this->safe_dict($ticker, $symbolValue);
     }
 
     public function watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
@@ -594,14 +595,13 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_mark_prices(?array $symbols = null, $params = array()) {
         /**
-         *
-         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-$channel
+         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
          *
          * watches mark prices
          * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -621,16 +621,15 @@ class okx extends \ccxt\async\okx {
 
     private function do_un_watch_mark_price(string $symbol, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
          *
          * unWatches a mark price
-         * @param {string} $symbol unified $symbol of the market to stop watching the mark price for
+         * @param {string} $symbol unified symbol of the market to stop watching the mark price for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the channel to unsubscribe from, mark-price by default
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.channel] the channel to unsubscribe from, mark-price by default
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        return Async\await($this->un_watch_mark_prices(array( $symbol ), $params));
+        return Async\await($this->un_watch_mark_prices(array($symbol), $params));
     }
 
     public function un_watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
@@ -639,14 +638,13 @@ class okx extends \ccxt\async\okx {
 
     private function do_un_watch_mark_prices(?array $symbols = null, $params = array()) {
         /**
-         *
-         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-$channel
+         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
          *
          * unWatches mark prices
-         * @param {string[]} [$symbols] unified $symbols of the markets to stop watching the mark price for
+         * @param {string[]} [$symbols] unified symbols of the markets to stop watching the mark price for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to unsubscribe from, mark-price by default
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.channel] the channel to unsubscribe from, mark-price by default
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -679,14 +677,13 @@ class okx extends \ccxt\async\okx {
 
     private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
         /**
-         *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-$channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
          *
          * unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-         * @param {string[]} [$symbols] unified $symbol of the market to fetch the ticker for
+         * @param {string[]} [$symbols] unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -713,7 +710,7 @@ class okx extends \ccxt\async\okx {
         return Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //     {
         //         "arg": { channel: "tickers", instId: "BTC-USDT" },
@@ -768,15 +765,14 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
          *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-$channel
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-$tickers-$channel
-         *
-         * watches best bid & ask for $symbols
+         * watches best bid & ask for symbols
          * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->channel] the $channel to subscribe to, 'bbo-tbt' (default, 10ms L1) or 'tickers' (100ms)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @param {string} [$params.channel] the channel to subscribe to, 'bbo-tbt' (default, 10ms L1) or 'tickers' (100ms)
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -811,7 +807,7 @@ class okx extends \ccxt\async\okx {
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         // tickers
         //
@@ -858,12 +854,12 @@ class okx extends \ccxt\async\okx {
         $data = $this->safe_list($message, 'data', array());
         $ticker = $this->safe_dict($data, 0, array());
         $parsedTicker = $this->parse_ws_bid_ask($ticker, $market);
-        $symbol = $this->safe_string($parsedTicker, 'symbol');
+        $symbol = $parsedTicker['symbol'];
         if ($symbol !== null) {
             $this->bidsasks[$symbol] = $parsedTicker;
+            $messageHash = 'bidask::' . $symbol;
+            $client->resolve($parsedTicker, $messageHash);
         }
-        $messageHash = 'bidask::' . $symbol;
-        $client->resolve($parsedTicker, $messageHash);
     }
 
     public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
@@ -907,7 +903,7 @@ class okx extends \ccxt\async\okx {
         /**
          * watch the public liquidations of a trading pair
          *
-         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-liquidation-orders-$channel
+         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-liquidation-orders-channel
          *
          * @param {string} $symbols
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
@@ -959,7 +955,7 @@ class okx extends \ccxt\async\okx {
         return $this->filter_by_symbols_since_limit($this->liquidations, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_liquidation(Client $client, array $message) {
+    public function handle_liquidation(Client $client, array $message): void {
         //
         //    {
         //        "arg": {
@@ -997,8 +993,8 @@ class okx extends \ccxt\async\okx {
             }
             $cache = $this->liquidations;
             $cache->append($liquidation);
-            $client->resolve(array( $liquidation ), 'liquidations');
-            $client->resolve(array( $liquidation ), 'liquidations::' . $symbol);
+            $client->resolve(array($liquidation), 'liquidations');
+            $client->resolve(array($liquidation), 'liquidations::' . $symbol);
         }
     }
 
@@ -1010,7 +1006,7 @@ class okx extends \ccxt\async\okx {
         /**
          * watch the private liquidations of a trading pair
          *
-         * @see https://www.okx.com/docs-v5/en/#trading-account-websocket-balance-and-position-$channel
+         * @see https://www.okx.com/docs-v5/en/#trading-account-websocket-balance-and-position-channel
          *
          * @param {string[]} $symbols
          * @param {int} [$since] the earliest time in ms to fetch liquidations for
@@ -1022,12 +1018,14 @@ class okx extends \ccxt\async\okx {
             Async\await($this->load_markets());
         }
         $isTrigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         $accessType = 'private';
         if ($isTrigger) {
             $accessType = 'business';
         }
-        Async\await($this->authenticate(array( 'access' => $accessType )));
+        Async\await($this->authenticate(array(
+            'access' => $accessType,
+        )));
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
         $messageHash = 'myLiquidations';
         $messageHashes = array();
@@ -1056,7 +1054,7 @@ class okx extends \ccxt\async\okx {
         return $this->filter_by_symbols_since_limit($this->liquidations, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_my_liquidation(Client $client, array $message) {
+    public function handle_my_liquidation(Client $client, array $message): void {
         //
         //    {
         //        "arg": {
@@ -1106,8 +1104,8 @@ class okx extends \ccxt\async\okx {
             }
             $cache = $this->liquidations;
             $cache->append($liquidation);
-            $client->resolve(array( $liquidation ), 'myLiquidations');
-            $client->resolve(array( $liquidation ), 'myLiquidations::' . $symbol);
+            $client->resolve(array($liquidation), 'myLiquidations');
+            $client->resolve(array($liquidation), 'myLiquidations::' . $symbol);
         }
     }
 
@@ -1208,7 +1206,7 @@ class okx extends \ccxt\async\okx {
          *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1239,15 +1237,17 @@ class okx extends \ccxt\async\okx {
          *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel
          *
-         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
-        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
     }
 
-    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $since, $limit, $params);
     }
 
@@ -1255,17 +1255,17 @@ class okx extends \ccxt\async\okx {
         /**
          * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-$channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel
          *
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $symbolsLength = count($symbolsAndTimeframes);
-        if ($symbolsLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT\', \'1m\'], [\'LTC/USDT\', \'5m\']]');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1307,15 +1307,15 @@ class okx extends \ccxt\async\okx {
         /**
          * unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-$channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel
          *
          * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $symbolsLength = count($symbolsAndTimeframes);
-        if ($symbolsLength === 0 || (gettype($symbolsAndTimeframes[0]) !== 'array' || array_keys($symbolsAndTimeframes[0]) !== array_keys(array_keys($symbolsAndTimeframes[0])))) {
-            throw new ArgumentsRequired($this->id . " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT\', \'1m\'], [\'LTC/USDT\', \'5m\']]');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1343,7 +1343,7 @@ class okx extends \ccxt\async\okx {
         return Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
     }
 
-    public function handle_ohlcv(Client $client, array $message) {
+    public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
         //         "arg": { channel: "candle1m", instId: "BTC-USDT" },
@@ -1374,22 +1374,29 @@ class okx extends \ccxt\async\okx {
         $timeframe = $this->find_timeframe($interval);
         for ($i = 0; $i < count($data); $i++) {
             $parsed = $this->parse_ohlcv($data[$i], $market);
-            $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
-            if ($stored === null) {
+            $messageHash = $channel . ':' . $this->safe_string($market, 'id', '');
+            $messageHashForMulti = 'multi:' . $channel . ':' . $symbol;
+            if (($symbol === null) || ($timeframe === null)) {
                 $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                $stored = new ArrayCacheByTimestamp($limit);
-                if ($symbol !== null && $timeframe !== null) {
-                    $this->ohlcvs[$symbol][$timeframe] = $stored;
-                }
+                $uncached = new ArrayCacheByTimestamp($limit);
+                $uncached->append($parsed);
+                $client->resolve($uncached, $messageHash);
+                $client->resolve(array($symbol, $timeframe, $uncached), $messageHashForMulti);
+                continue;
             }
+            $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
+            if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
+                $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $this->ohlcvs[$symbol][$timeframe] = new ArrayCacheByTimestamp($limit);
+            }
+            $stored = $this->ohlcvs[$symbol][$timeframe];
             $stored->append($parsed);
-            $client->resolve($stored, $channel . ':' . $this->safe_string($market, 'id', ''));
+            $client->resolve($stored, $messageHash);
             // for multiOHLCV we need special object, as opposed to other "multi"
             // methods, because OHLCV response item does not contain symbol
             // or timeframe, thus otherwise it would be unrecognizable
-            $messageHashForMulti = 'multi:' . $channel . ':' . $symbol;
-            $client->resolve(array( $symbol, $timeframe, $stored ), $messageHashForMulti);
+            $client->resolve(array($symbol, $timeframe, $stored), $messageHashForMulti);
         }
     }
 
@@ -1399,21 +1406,20 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {string} [$params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         //
         // channel tiers: bbo-tbt (L1 tick-by-tick), books, books5 (100ms) and books-rpi (400 levels, 100ms) are public;
         // books-l2-tbt needs VIP5 and books50-l2-tbt needs VIP4, both with identity verification
         //
-        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
+        return Async\await($this->watch_order_book_for_symbols(array($symbol), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1422,15 +1428,14 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
          *
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {int} [$limit] 1,5, 400, 50 (l2-tbt, vip4+) or 40000 (vip5+) the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->depth] okx order book $depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {string} [$params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1453,7 +1458,9 @@ class okx extends \ccxt\async\okx {
             if (!$this->check_required_credentials(false)) {
                 throw new AuthenticationError($this->id . ' watchOrderBook/watchOrderBookForSymbols requires authentication for this depth. Add credentials or change the depth option to books or books5');
             }
-            Async\await($this->authenticate(array( 'access' => 'public' )));
+            Async\await($this->authenticate(array(
+                'access' => 'public',
+            )));
         }
         $topics = array();
         $messageHashes = array();
@@ -1478,7 +1485,7 @@ class okx extends \ccxt\async\okx {
         for ($i = 0; $i < count($messageHashes); $i++) {
             if ($this->safe_string($client->subscriptions, $messageHashes[$i]) === 'resync') {
                 // okx sends a snapshot only in reply to a subscribe, so a channel left without a book is unsubscribed first
-                $resyncTopics[] = $topics[$i];
+                $resyncTopics[] = $this->safe_dict($topics, $i);
                 $resyncHashes[] = 'unsubscribe:orderbook:' . $this->safe_string($symbolsNormalized, $i, '');
                 $resyncNeeded = true;
             }
@@ -1500,15 +1507,14 @@ class okx extends \ccxt\async\okx {
 
     private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
          *
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string[]} $symbols unified array of $symbols
+         * @param {string[]} $symbols unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] the maximum amount of order book entries to return
-         * @param {string} [$params->depth] okx order book $depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] the maximum amount of order book entries to return
+         * @param {string} [$params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1556,20 +1562,19 @@ class okx extends \ccxt\async\okx {
 
     private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
          *
          * unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->limit] the maximum amount of order book entries to return
-         * @param {string} [$params->depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
+         * @param {int} [$params.limit] the maximum amount of order book entries to return
+         * @param {string} [$params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
+         * @return {array} A dictionary of {@link https://docs.ccxt.com/?id=order-book-structure order book structures}
          */
-        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
     }
 
-    public function handle_delta(mixed $bookside, mixed $delta) {
+    public function handle_delta(mixed $bookside, mixed $delta): void {
         //
         //     [
         //         "31685", // price
@@ -1583,13 +1588,13 @@ class okx extends \ccxt\async\okx {
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, array $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas): void {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
     }
 
-    public function handle_order_book_message(Client $client, array $message, mixed $orderbook, string $messageHash, ?array $market = null) {
+    public function handle_order_book_message(Client $client, array $message, mixed $orderbook, string $messageHash, ?array $market = null): mixed {
         //
         //     {
         //         "asks": [
@@ -1721,7 +1726,7 @@ class okx extends \ccxt\async\okx {
         //     }
         //
         $arg = $this->safe_dict($message, 'arg', array());
-        $channel = $this->safe_string($arg, 'channel');
+        $channel = $this->safe_string($arg, 'channel', '');
         $action = $this->safe_string($message, 'action');
         $data = $this->safe_list($message, 'data', array());
         $marketId = $this->safe_string($arg, 'instId');
@@ -1737,41 +1742,38 @@ class okx extends \ccxt\async\okx {
         );
         $limit = $this->safe_integer($depths, $channel);
         $messageHash = $channel . ':' . $symbol;
-        if ($action === 'snapshot') {
+        if (($action === 'snapshot') || ($action === 'update')) {
             for ($i = 0; $i < count($data); $i++) {
-                $update = $data[$i];
-                // reset the existing orderbook instead of replacing it: a consumer
-                // holds a reference to the old object and would never see updates
-                // after a re-subscription snapshot
                 if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                    if ($action === 'update') {
+                        break;
+                    }
                     $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
                 }
-                $snapshotBook = $this->orderbooks[$symbol];
-                $timestamp = $this->safe_integer($update, 'ts');
-                // rows are [ price, amount, liquidatedOrders, numOrders ] - store
-                // price and amount only, matching handleDelta, so countOrIdKey
-                // points past the row on purpose
-                $snapshot = $this->parse_order_book($update, $symbol, $timestamp, 'bids', 'asks', 0, 1, 4);
-                $snapshot['nonce'] = $this->safe_integer($update, 'seqId');
-                $snapshotBook->reset($snapshot);
-                if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
-                    break;
-                }
-                $client->resolve($snapshotBook, $messageHash);
-            }
-        } elseif ($action === 'update') {
-            if (is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) {
-                $updatedBook = $this->orderbooks[$symbol];
-                for ($i = 0; $i < count($data); $i++) {
+                $orderbook = $this->orderbooks[$symbol];
+                if ($action === 'snapshot') {
+                    $update = $data[$i];
+                    $timestamp = $this->safe_integer($update, 'ts');
+                    // rows are [ price, amount, liquidatedOrders, numOrders ] - store
+                    // price and amount only, matching handleDelta, so countOrIdKey
+                    // points past the row on purpose
+                    $snapshot = $this->parse_order_book($update, $symbol, $timestamp, 'bids', 'asks', 0, 1, 4);
+                    $snapshot['nonce'] = $this->safe_integer($update, 'seqId');
+                    // Reset in place so consumers keep their reference after a re-subscription snapshot.
+                    $orderbook->reset($snapshot);
+                    if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+                        break;
+                    }
+                } else {
                     $update = $this->safe_dict($data, $i, array());
-                    $this->handle_order_book_message($client, $update, $updatedBook, $messageHash, $market);
+                    $this->handle_order_book_message($client, $update, $orderbook, $messageHash, $market);
                     if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
                         // a nonce gap rejected the future; the channel stays subscribed without a book until the next watch resyncs it
                         $client->subscriptions[$messageHash] = 'resync';
                         break;
                     }
-                    $client->resolve($updatedBook, $messageHash);
                 }
+                $client->resolve($orderbook, $messageHash);
             }
         } elseif (($channel === 'books5') || ($channel === 'bbo-tbt')) {
             // watchBidsAsks reuses bbo-tbt with bidask:: hashes; only reset the
@@ -1797,21 +1799,21 @@ class okx extends \ccxt\async\okx {
         return $message;
     }
 
-    public function authenticate($params = array()) {
+    public function authenticate($params = array()): PromiseInterface {
         return Async\async(self::do_authenticate(...))($params);
     }
 
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
         $access = $this->safe_string($params, 'access', 'private');
-        $paramsOmitted = $this->omit($params, array( 'access' ));
+        $paramsOmitted = $this->omit($params, array('access'));
         $url = $this->get_url('users', $access);
         $messageHash = 'authenticated';
         $client = $this->client($url);
         $future = $client->reusableFuture($messageHash);
-        $authenticated = $this->safe_value($client->subscriptions, $messageHash);
+        $authenticated = $this->safe_bool($client->subscriptions, $messageHash);
         if ($authenticated === null) {
-            $timestamp = (string) $this->seconds();
+            $timestamp = ((string) $this->seconds());
             $method = 'GET';
             $path = '/users/self/verify';
             $auth = $timestamp . $method . $path;
@@ -1829,7 +1831,7 @@ class okx extends \ccxt\async\okx {
                 ),
             );
             // Only add params['access'] to prevent sending custom parameters, such as extraParams.
-            if (is_array($paramsOmitted) && array_key_exists('access' ?? '', $paramsOmitted)) {
+            if (is_array($paramsOmitted) && array_key_exists('access', $paramsOmitted)) {
                 $request['access'] = $paramsOmitted['access'];
             }
             $this->watch($url, $messageHash, $request, $messageHash);
@@ -1843,12 +1845,11 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_balance($params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#trading-account-websocket-account-channel
          *
          * watch balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1857,11 +1858,11 @@ class okx extends \ccxt\async\okx {
         return Async\await($this->subscribe('private', 'account', 'account', null, $params));
     }
 
-    public function handle_balance_and_position(Client $client, array $message) {
+    public function handle_balance_and_position(Client $client, array $message): void {
         $this->handle_my_liquidation($client, $message);
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //     {
         //         arg: {
@@ -1960,18 +1961,18 @@ class okx extends \ccxt\async\okx {
         // in that window invisible to the consumer forever (same class as
         // issue #26773); the free/used/total aggregates are rebuilt from the
         // merged currencies by safeBalance
-        $balance = $this->parseTradingBalance($message);
+        $balance = $this->parse_trading_balance($message);
         if ($this->balance === null) {
             $this->balance = array();
         }
-        $reserved = array( 'free', 'used', 'total' );
-        $keys = is_array($balance) ? array_keys($balance) : array();
+        $reserved = array('free', 'used', 'total');
+        $keys = (is_array($balance) ? array_keys($balance) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($this->in_array($key, $reserved)) {
+            if (in_array($key, $reserved, true)) {
                 continue;
             }
-            $this->balance[$key] = $this->safe_value($balance, $key);
+            $this->balance[$key] = $balance[$key];
         }
         $this->balance = $this->safe_balance($this->balance);
         $client->resolve($this->balance, $channel);
@@ -1982,6 +1983,7 @@ class okx extends \ccxt\async\okx {
         $timestamp = $this->safe_integer($info, 'fillTime');
         $feeMarketId = $this->safe_string($info, 'fillFeeCcy');
         $isTaker = $this->safe_string($info, 'execType', '') === 'T';
+        $takerOrMaker = ($isTaker) ? 'taker' : 'maker';
         return $this->safe_trade(array(
             'info' => $info,
             'timestamp' => $timestamp,
@@ -1990,7 +1992,7 @@ class okx extends \ccxt\async\okx {
             'id' => $this->safe_string($info, 'tradeId'),
             'order' => $this->safe_string($order, 'id'),
             'type' => $this->safe_string($order, 'type'),
-            'takerOrMaker' => ($isTaker) ? 'taker' : 'maker',
+            'takerOrMaker' => $takerOrMaker,
             'side' => $this->safe_string($order, 'side'),
             'price' => $this->safe_number($info, 'fillPx'),
             'amount' => $this->safe_number($info, 'fillSz'),
@@ -2010,21 +2012,21 @@ class okx extends \ccxt\async\okx {
         /**
          * watches information on multiple trades made by the user
          *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-order-$channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-order-channel
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market trades were made in
+         * @param {string} [$symbol] unified market symbol of the market trades were made in
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true if fetching trigger or conditional trades
-         * @param {string} [$params->type] 'spot', 'swap', 'future', 'option', 'ANY', 'SPOT', 'MARGIN', 'SWAP', 'FUTURES' or 'OPTION'
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', for automatically setting the $type to spot margin
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {bool} [$params.trigger] true if fetching trigger or conditional trades
+         * @param {string} [$params.type] 'spot', 'swap', 'future', 'option', 'ANY', 'SPOT', 'MARGIN', 'SWAP', 'FUTURES' or 'OPTION'
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', for automatically setting the type to spot margin
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         // By default, receive order updates from any instrument type
         list($typeOption, $paramsType) = $this->handle_option_string_and_params($params, 'watchMyTrades', 'type', 'ANY');
         $isTrigger = $this->safe_bool_2($paramsType, 'trigger', 'stop', false);
-        $paramsOmitted = $this->omit($paramsType, array( 'trigger', 'stop' ));
+        $paramsOmitted = $this->omit($paramsType, array('trigger', 'stop'));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -2032,7 +2034,9 @@ class okx extends \ccxt\async\okx {
         if ($isTrigger) {
             $access = 'business';
         }
-        Async\await($this->authenticate(array( 'access' => $access )));
+        Async\await($this->authenticate(array(
+            'access' => $access,
+        )));
         $channel = 'orders';
         if ($isTrigger) {
             $channel = 'orders-algo';
@@ -2043,9 +2047,9 @@ class okx extends \ccxt\async\okx {
         $type = $typeOption;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $type = $this->safe_string($market, 'type');
-            $messageHash = $messageHash . '::' . $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
+            $type = $market['type'];
+            $messageHash = $messageHash . '::' . $market['symbol'];
         }
         if ($type === 'future') {
             $type = 'futures';
@@ -2077,11 +2081,10 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         *
-         * @see https://www.okx.com/docs-v5/en/#trading-account-websocket-positions-$channel
+         * @see https://www.okx.com/docs-v5/en/#trading-account-websocket-positions-channel
          *
          * watch all open positions
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {int} [$since] timestamp in ms of the earliest position to fetch
          * @param {int} [$limit] the maximum number of positions to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -2095,30 +2098,14 @@ class okx extends \ccxt\async\okx {
         $request = array(
             'instType' => 'ANY',
         );
-        $channel = 'positions';
-        $newPositions = array();
-        if ($symbolsNormalized === null) {
-            $arg = array(
-                'channel' => 'positions',
-                'instType' => 'ANY',
-            );
-            $args = array( $this->extend($arg, $params) );
-            $nonSymbolRequest = array(
-                'op' => 'subscribe',
-                'args' => $args,
-            );
-            $url = $this->get_url($channel, 'private');
-            $newPositions = Async\await($this->watch($url, $channel, $nonSymbolRequest, $channel));
-        } else {
-            $newPositions = Async\await($this->subscribe_multiple('private', $channel, $symbolsNormalized, $this->extend($request, $params)));
-        }
+        $newPositions = Async\await($this->subscribe_multiple('private', 'positions', $symbolsNormalized, $this->extend($request, $params)));
         if ($this->newUpdates) {
             return $newPositions;
         }
         return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function handle_positions(Client $client, array $message) {
+    public function handle_positions(Client $client, array $message): void {
         //
         //    {
         //        arg: {
@@ -2202,7 +2189,9 @@ class okx extends \ccxt\async\okx {
             $contracts = $this->safe_number($position, 'contracts');
             if ($contracts === 0 && $this->safe_string($rawPosition, 'posSide') === 'net') {
                 $position['side'] = 'long';
-                $shortPosition = $this->extend($this->clone($position), array( 'side' => 'short' ));
+                $shortPosition = $this->extend($this->clone($position), array(
+                    'side' => 'short',
+                ));
                 $cache->append($shortPosition);
                 $newPositions[] = $shortPosition;
             }
@@ -2222,23 +2211,23 @@ class okx extends \ccxt\async\okx {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-order-$channel
+         * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-order-channel
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market the $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} [$symbol] unified market symbol of the market the orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [$params->trigger] true if fetching trigger or conditional $orders
-         * @param {string} [$params->type] 'spot', 'swap', 'future', 'option', 'ANY', 'SPOT', 'MARGIN', 'SWAP', 'FUTURES' or 'OPTION'
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', for automatically setting the $type to spot margin
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {bool} [$params.trigger] true if fetching trigger or conditional orders
+         * @param {string} [$params.type] 'spot', 'swap', 'future', 'option', 'ANY', 'SPOT', 'MARGIN', 'SWAP', 'FUTURES' or 'OPTION'
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', for automatically setting the type to spot margin
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         // By default, receive order updates from any instrument type
         list($typeOption, $paramsType) = $this->handle_option_string_and_params($params, 'watchOrders', 'type', 'ANY');
         $isTrigger = $this->safe_bool_2($paramsType, 'stop', 'trigger', false);
-        $paramsOmitted = $this->omit($paramsType, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($paramsType, array('stop', 'trigger'));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -2246,12 +2235,14 @@ class okx extends \ccxt\async\okx {
         if ($isTrigger) {
             $accessType = 'business';
         }
-        Async\await($this->authenticate(array( 'access' => $accessType )));
+        Async\await($this->authenticate(array(
+            'access' => $accessType,
+        )));
         $market = null;
         $type = $typeOption;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $type = $this->safe_string($market, 'type');
+            $type = $market['type'];
         }
         $symbolResolved = $this->safe_string($market, 'symbol');
         if ($type === 'future') {
@@ -2282,7 +2273,7 @@ class okx extends \ccxt\async\okx {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //     {
         //         "arg":{
@@ -2369,7 +2360,7 @@ class okx extends \ccxt\async\okx {
         }
     }
 
-    public function handle_my_trades(Client $client, array $message) {
+    public function handle_my_trades(Client $client, array $message): void {
         //
         //     {
         //         "arg":{
@@ -2459,7 +2450,7 @@ class okx extends \ccxt\async\okx {
         if ($channel !== null) {
             $messageHash = $channel . '::myTrades';
             $client->resolve($this->myTrades, $messageHash);
-            $tradeSymbols = is_array($symbols) ? array_keys($symbols) : array();
+            $tradeSymbols = (is_array($symbols) ? array_keys($symbols) : array());
             for ($i = 0; $i < count($tradeSymbols); $i++) {
                 $symbolMessageHash = $messageHash . '::' . $tradeSymbols[$i];
                 $client->resolve($this->myTrades, $symbolMessageHash);
@@ -2469,8 +2460,8 @@ class okx extends \ccxt\async\okx {
 
     public function request_id(): int {
         // millisecond timestamp plus 3 random digits stays a safe integer
-        $ts = (string) $this->milliseconds();
-        $randomPart = (string) $this->rand_number(3);
+        $ts = ((string) $this->milliseconds());
+        $randomPart = ((string) $this->rand_number(3));
         return $this->parse_to_int($ts . $randomPart);
     }
 
@@ -2480,49 +2471,48 @@ class okx extends \ccxt\async\okx {
 
     private function do_create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#websocket-api-trade-place-order
          *
          * create a trade order
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float|null} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float|undefined} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} $params->test test order, default false
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {boolean} $params.test test order, default false
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = (string) $this->request_id();
+        $messageHash = ((string) $this->request_id());
         list($op, $paramsOp) = $this->handle_option_string_and_params($params, 'createOrderWs', 'op', 'batch-orders');
         $args = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsOp);
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
         if ($instIdCode !== null) {
-            unset($args['instId']);
+            $args = $this->omit($args, 'instId');
             $args['instIdCode'] = $instIdCode;
         }
         $ordType = $this->safe_string($args, 'ordType');
         if (($ordType === 'trigger') || ($ordType === 'conditional') || ($type === 'oco') || ($type === 'move_order_stop') || ($type === 'iceberg') || ($type === 'twap')) {
-            throw new BadRequest($this->id . ' createOrderWs() does not support algo trading. $this->options["createOrderWs"]["op"] must be either order or batch-order');
+            throw new BadRequest($this->id . ' createOrderWs() does not support algo trading. this.options["createOrderWs"]["op"] must be either order or batch-order');
         }
         if (($op !== 'order') && ($op !== 'batch-orders')) {
-            throw new BadRequest($this->id . ' createOrderWs() does not support algo trading. $this->options["createOrderWs"]["op"] must be either order or privatePostTradeOrder or privatePostTradeOrderAlgo');
+            throw new BadRequest($this->id . ' createOrderWs() does not support algo trading. this.options["createOrderWs"]["op"] must be either order or privatePostTradeOrder or privatePostTradeOrderAlgo');
         }
         $request = array(
             'id' => $messageHash,
             'op' => $op,
-            'args' => array( $args ),
+            'args' => array($args),
         );
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function handle_place_orders(Client $client, array $message) {
+    public function handle_place_orders(Client $client, array $message): void {
         //
         //  batch-orders/order/cancel-order
         //    {
@@ -2567,33 +2557,33 @@ class okx extends \ccxt\async\okx {
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-amend-order
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-amend-multiple-orders
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of the currency you want to trade in units of the base currency
-         * @param {float|null} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float|undefined} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = (string) $this->request_id();
+        $messageHash = ((string) $this->request_id());
         list($op, $paramsOp) = $this->handle_option_string_and_params($params, 'editOrderWs', 'op', 'amend-order');
         $args = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $paramsOp);
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
         if ($instIdCode !== null) {
-            unset($args['instId']);
+            $args = $this->omit($args, 'instId');
             $args['instIdCode'] = $instIdCode;
         }
         $request = array(
             'id' => $messageHash,
             'op' => $op,
-            'args' => array( $args ),
+            'args' => array($args),
         );
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsOp), $messageHash));
     }
@@ -2604,15 +2594,14 @@ class okx extends \ccxt\async\okx {
 
     private function do_cancel_order_ws(string $id, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-cancel-order
          *
          * cancel multiple orders
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $market $symbol, default is null
+         * @param {string} $id order id
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clOrdId] client order $id
-         * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @param {string} [$params.clOrdId] client order id
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new BadRequest($this->id . ' cancelOrderWs() requires a symbol argument');
@@ -2622,9 +2611,9 @@ class okx extends \ccxt\async\okx {
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = (string) $this->request_id();
+        $messageHash = ((string) $this->request_id());
         $clientOrderId = $this->safe_string_2($params, 'clOrdId', 'clientOrderId');
-        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'clOrdId' ));
+        $paramsOmitted = $this->omit($params, array('clientOrderId', 'clOrdId'));
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
         $arg = array(
@@ -2638,7 +2627,7 @@ class okx extends \ccxt\async\okx {
         $request = array(
             'id' => $messageHash,
             'op' => 'cancel-order',
-            'args' => array( $this->extend($arg, $paramsOmitted) ),
+            'args' => array($this->extend($arg, $paramsOmitted)),
         );
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
@@ -2649,14 +2638,13 @@ class okx extends \ccxt\async\okx {
 
     private function do_cancel_orders_ws(array $ids, ?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-cancel-multiple-orders
          *
          * cancel multiple orders
-         * @param {string[]} $ids order $ids
-         * @param {string} $symbol unified $market $symbol, default is null
+         * @param {string[]} $ids order ids
+         * @param {string} $symbol unified market symbol, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $idsLength = count($ids);
         if ($idsLength > 20) {
@@ -2670,7 +2658,7 @@ class okx extends \ccxt\async\okx {
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = (string) $this->request_id();
+        $messageHash = ((string) $this->request_id());
         $args = array();
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
@@ -2697,13 +2685,12 @@ class okx extends \ccxt\async\okx {
 
     private function do_cancel_all_orders_ws(?string $symbol = null, $params = array()) {
         /**
-         *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-mass-cancel-order
          *
          * cancel all open orders of a type. Only applicable to Option in Portfolio Margin mode, and MMP privilege is required.
-         * @param {string} $symbol unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} $symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new BadRequest($this->id . ' cancelAllOrdersWs() requires a symbol argument');
@@ -2717,19 +2704,21 @@ class okx extends \ccxt\async\okx {
             throw new BadRequest($this->id . ' cancelAllOrdersWs is only applicable to Option in Portfolio Margin mode, and MMP privilege is required.');
         }
         $url = $this->get_url('private', 'private');
-        $messageHash = (string) $this->request_id();
+        $messageHash = ((string) $this->request_id());
         $request = array(
             'id' => $messageHash,
             'op' => 'mass-cancel',
-            'args' => array( $this->extend(array(
-                'instType' => 'OPTION',
-                'instFamily' => $market['id'],
-            ), $params) ),
+            'args' => array(
+                $this->extend(array(
+                    'instType' => 'OPTION',
+                    'instFamily' => $market['id'],
+                ), $params),
+            ),
         );
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
-    public function handle_cancel_orders(Client $client, array $message) {
+    public function handle_cancel_orders(Client $client, array $message): void {
         //
         //    {
         //        "id": "1512",
@@ -2758,7 +2747,7 @@ class okx extends \ccxt\async\okx {
         $client->resolve($orders, $messageHash);
     }
 
-    public function handle_cancel_all_orders(Client $client, array $message) {
+    public function handle_cancel_all_orders(Client $client, array $message): void {
         //
         //    {
         //        "id": "1512",
@@ -2786,12 +2775,13 @@ class okx extends \ccxt\async\okx {
         return $message;
     }
 
-    public function handle_authenticate(Client $client, array $message) {
+    public function handle_authenticate(Client $client, array $message): void {
         //
         //     { event: "login", success: true }
         //
-        $future = $this->safe_value($client->futures, 'authenticated');
-        $future->resolve(true);
+        if (is_array($client->futures) && array_key_exists('authenticated', $client->futures)) {
+            $client->reusableFuture('authenticated')->resolve(true);
+        }
     }
 
     public function ping(Client $client): string {
@@ -2800,7 +2790,7 @@ class okx extends \ccxt\async\okx {
         return 'ping';
     }
 
-    public function handle_pong(Client $client, mixed $message) {
+    public function handle_pong(Client $client, string $message): void {
         $client->lastPong = $this->milliseconds();
     }
 
@@ -2843,8 +2833,8 @@ class okx extends \ccxt\async\okx {
             if ($id === null) {
                 // try to parse it from the stringified json inside msg
                 $msg = $this->safe_string($message, 'msg');
-                if ($msg !== null && str_starts_with($msg, 'Illegal request => {')) {
-                    $stringifiedJson = str_replace('Illegal request => ', '', $msg);
+                if ($msg !== null && str_starts_with($msg, 'Illegal request: {')) {
+                    $stringifiedJson = str_replace('Illegal request: ', '', $msg);
                     $parsedJson = $this->parse_json($stringifiedJson);
                     $id = $this->safe_string($parsedJson, 'id');
                 }
@@ -2859,13 +2849,13 @@ class okx extends \ccxt\async\okx {
         return true;
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         if ($message === 'pong') {
             $this->handle_pong($client, $message);
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         if ($this->handle_error_message($client, $message) !== true) {
             return;
         }
@@ -2926,8 +2916,8 @@ class okx extends \ccxt\async\okx {
                 'batch-cancel-orders' => array($this, 'handle_cancel_orders'),
                 'mass-cancel' => array($this, 'handle_cancel_all_orders'),
             );
-            $method = $this->safe_value($methods, $event);
-            if ($method !== null) {
+            if (is_array($methods) && array_key_exists($event ?? '', $methods)) {
+                $method = $methods[$event];
                 $method($client, $message);
             }
         } else {
@@ -2937,12 +2927,12 @@ class okx extends \ccxt\async\okx {
                 return;
             }
             $methods = array(
-                'bbo-tbt' => array($this, 'handle_order_book'), // newly added channel that sends tick-by-tick Level 1 data, all API users can subscribe, public depth channel, verification not required
-                'books' => array($this, 'handle_order_book'), // all API users can subscribe, public depth channel, verification not required
-                'books5' => array($this, 'handle_order_book'), // all API users can subscribe, public depth channel, verification not required, data feeds will be delivered every 100ms (vs. every 200ms now)
-                'books-rpi' => array($this, 'handle_order_book'), // all API users can subscribe, public depth channel, verification not required
-                'books50-l2-tbt' => array($this, 'handle_order_book'), // only users who're VIP4 and above can subscribe, identity verification required before subscription
-                'books-l2-tbt' => array($this, 'handle_order_book'), // only users who're VIP5 and above can subscribe, identity verification required before subscription
+                'bbo-tbt' => array($this, 'handle_order_book'),
+                'books' => array($this, 'handle_order_book'),
+                'books5' => array($this, 'handle_order_book'),
+                'books-rpi' => array($this, 'handle_order_book'),
+                'books50-l2-tbt' => array($this, 'handle_order_book'),
+                'books-l2-tbt' => array($this, 'handle_order_book'),
                 'tickers' => array($this, 'handle_ticker'),
                 'mark-price' => array($this, 'handle_ticker'),
                 'positions' => array($this, 'handle_positions'),
@@ -2959,18 +2949,16 @@ class okx extends \ccxt\async\okx {
                 'liquidation-orders' => array($this, 'handle_liquidation'),
                 'balance_and_position' => array($this, 'handle_balance_and_position'),
             );
-            $method = $this->safe_value($methods, $channel);
-            if ($method === null) {
-                if (mb_strpos($channel, 'candle') === 0) {
-                    $this->handle_ohlcv($client, $message);
-                }
-            } else {
+            if (is_array($methods) && array_key_exists($channel ?? '', $methods)) {
+                $method = $methods[$channel];
                 $method($client, $message);
+            } elseif (mb_strpos($channel, 'candle') === 0) {
+                $this->handle_ohlcv($client, $message);
             }
         }
     }
 
-    public function handle_un_subscription_trades(Client $client, string $symbol, string $channel) {
+    public function handle_un_subscription_trades(Client $client, string $symbol, string $channel): void {
         $subMessageHash = $channel . ':' . $symbol;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
@@ -2979,7 +2967,7 @@ class okx extends \ccxt\async\okx {
         }
     }
 
-    public function handle_unsubscription_order_book(Client $client, string $symbol, string $channel) {
+    public function handle_unsubscription_order_book(Client $client, string $symbol, string $channel): void {
         $subMessageHash = $channel . ':' . $symbol;
         $messageHash = 'unsubscribe:orderbook:' . $symbol;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
@@ -2988,7 +2976,7 @@ class okx extends \ccxt\async\okx {
         }
     }
 
-    public function handle_unsubscription_ohlcv(Client $client, string $symbol, string $channel) {
+    public function handle_unsubscription_ohlcv(Client $client, string $symbol, string $channel): void {
         $tf = str_replace('candle', '', $channel);
         $timeframe = $this->find_timeframe($tf);
         if ($timeframe === null) {
@@ -3005,12 +2993,15 @@ class okx extends \ccxt\async\okx {
         } else {
             $this->clean_unsubscription($client, null, null);
         }
-        if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
-            unset($this->ohlcvs[$symbol][$timeframe]);
-        }
+        $this->clean_cache(array(
+            'topic' => 'ohlcv',
+            'symbolsAndTimeframes' => array(
+                array($symbol, $timeframe),
+            ),
+        ));
     }
 
-    public function handle_unsubscription_ticker(Client $client, string $symbol, string $channel) {
+    public function handle_unsubscription_ticker(Client $client, string $symbol, string $channel): void {
         $subMessageHash = $channel . '::' . $symbol;
         $messageHash = 'unsubscribe:ticker:' . $symbol;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
@@ -3019,7 +3010,7 @@ class okx extends \ccxt\async\okx {
         }
     }
 
-    public function handle_unsubscription_mark_price(Client $client, string $symbol, string $channel) {
+    public function handle_unsubscription_mark_price(Client $client, string $symbol, string $channel): void {
         $subMessageHash = $channel . '::' . $symbol;
         $messageHash = 'unsubscribe:mark-price:' . $symbol;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
@@ -3028,7 +3019,7 @@ class okx extends \ccxt\async\okx {
         }
     }
 
-    public function handle_unsubscription(Client $client, array $message) {
+    public function handle_unsubscription(Client $client, array $message): void {
         //
         // {
         //     "event": "unsubscribe",
@@ -3055,7 +3046,7 @@ class okx extends \ccxt\async\okx {
             $this->handle_unsubscription_order_book($client, $symbol, $channel);
         } elseif ($channel === 'mark-price') {
             $this->handle_unsubscription_mark_price($client, $symbol, $channel);
-        } elseif (mb_strpos($channel, 'tickers') > -1) {
+        } elseif (mb_strpos($channel, 'tickers') !== false) {
             $this->handle_unsubscription_ticker($client, $symbol, $channel);
         } elseif (str_starts_with($channel, 'candle')) {
             $this->handle_unsubscription_ohlcv($client, $symbol, $channel);

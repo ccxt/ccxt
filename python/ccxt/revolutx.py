@@ -6,16 +6,16 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.revolutx import ImplicitAPI
 import math
-from ccxt.base.types import Balances, Bool, Currencies, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, MarketInterface
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currencies, Currency, Int, Market, MarketInterface, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -82,33 +82,59 @@ class revolutx(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        '2.0/public/order-book/{symbol}': {'cost': 1},
-                        '1.0/public/tickers': {'cost': 1},
-                        '1.0/public/candles/{symbol}': {'cost': 1},
-                        '1.0/public/trades/all': {'cost': 1},
-                        '1.0/public/configuration/currencies': {'cost': 1},
-                        '1.0/public/configuration/pairs': {'cost': 1},
+                        '2.0/public/order-book/{symbol}': {
+                            'cost': 1,
+                        },
+                        '1.0/public/tickers': {
+                            'cost': 1,
+                        },
+                        '1.0/public/candles/{symbol}': {
+                            'cost': 1,
+                        },
+                        '1.0/public/trades/all': {
+                            'cost': 1,
+                        },
+                        '1.0/public/configuration/currencies': {
+                            'cost': 1,
+                        },
+                        '1.0/public/configuration/pairs': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
                         '1.0/balances': 1,
-                        '1.0/orders/active': {'cost': 1},
-                        '1.0/orders/historical': {'cost': 1},
-                        '1.0/orders/{venue_order_id}': {'cost': 1},
+                        '1.0/orders/active': {
+                            'cost': 1,
+                        },
+                        '1.0/orders/historical': {
+                            'cost': 1,
+                        },
+                        '1.0/orders/{venue_order_id}': {
+                            'cost': 1,
+                        },
                         '1.0/orders/fills/{venue_order_id}': 1,
-                        '1.0/trades/private/{symbol}': {'cost': 1},
+                        '1.0/trades/private/{symbol}': {
+                            'cost': 1,
+                        },
                         '1.0/transactions': 1,
                     },
                     'post': {
-                        '1.0/orders': {'cost': 1},
+                        '1.0/orders': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        '1.0/orders/{venue_order_id}': {'cost': 1},
+                        '1.0/orders/{venue_order_id}': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
                         '1.0/orders': 1,
-                        '1.0/orders/{venue_order_id}': {'cost': 1},
+                        '1.0/orders/{venue_order_id}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -225,7 +251,7 @@ class revolutx(Exchange, ImplicitAPI):
         apiName = api[0]
         baseApiUrl = self.safe_string(self.urls['api'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         baseUrl = baseApiUrl
         url = baseUrl + '/' + implodedPath
         queryString = ''
@@ -252,23 +278,31 @@ class revolutx(Exchange, ImplicitAPI):
                 'X-Revx-Signature': signature,
             }
             if method == 'POST' or method == 'PUT':
-                requestHeaders = self.extend(requestHeaders, {'Content-Type': 'application/json'})
+                requestHeaders = self.extend(requestHeaders, {
+                    'Content-Type': 'application/json',
+                })
+        elif method == 'GET':
+            queryString = self.urlencode(query)
+            if queryString != '':
+                url += '?' + queryString
         else:
-            if method == 'GET':
-                queryString = self.urlencode(query)
-                if queryString != '':
-                    url += '?' + queryString
-            else:
-                bodyString = self.json(query)
-                requestHeaders = {'Content-Type': 'application/json'}
+            bodyString = self.json(query)
+            requestHeaders = {
+                'Content-Type': 'application/json',
+            }
         headersResult = requestHeaders
         bodyResult = bodyString if (bodyString != '') else None
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersResult,
+        }
 
     def parse_market(self, market: dict) -> MarketInterface:
         """
         parses a market from the exchange's market data
- @ignore
+        @ignore
         :param dict market: the raw market data from the exchange
         :returns dict: a `market structure <https://docs.ccxt.com/?id=market-structure>`
         """
@@ -348,7 +382,7 @@ class revolutx(Exchange, ImplicitAPI):
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.region]: the region to filter markets by(e.g. EEA, UK)
+        :param str [params.region]: the region to filter markets by (e.g. EEA, UK)
         :returns dict[]: an array of `market structures <https://docs.ccxt.com/?id=market-structure>`
         """
         request = {}
@@ -377,14 +411,16 @@ class revolutx(Exchange, ImplicitAPI):
             if (base is None) or (quote is None):
                 continue
             marketId = base + '-' + quote
-            marketData = self.extend(market, {'id': marketId})
+            marketData = self.extend(market, {
+                'id': marketId,
+            })
             result.append(self.parse_market(marketData))
         return result
 
     def parse_currency(self, currency: dict) -> Currency:
         """
         parses a currency from the exchange's currency data
- @ignore
+        @ignore
         :param dict currency: the raw currency data from the exchange
         :returns dict: a `currency structure <https://docs.ccxt.com/?id=currency-structure>`
         """
@@ -452,7 +488,9 @@ class revolutx(Exchange, ImplicitAPI):
         for i in range(0, len(keys)):
             key = keys[i]
             currency = self.safe_dict(currencies, key, {})
-            currencyData = self.extend(currency, {'id': key})
+            currencyData = self.extend(currency, {
+                'id': key,
+            })
             parsed = self.parse_currency(currencyData)
             code = self.safe_string(parsed, 'code', '')
             if code == '':
@@ -463,7 +501,7 @@ class revolutx(Exchange, ImplicitAPI):
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         """
         parses a ticker from the exchange's ticker data
- @ignore
+        @ignore
         :param dict ticker: the raw ticker data from the exchange
         :param dict [market]: the market the ticker is for
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
@@ -516,7 +554,7 @@ class revolutx(Exchange, ImplicitAPI):
 
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.region]: the region to fetch tickers for(e.g. EEA, UK)
+        :param str [params.region]: the region to fetch tickers for (e.g. EEA, UK)
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -590,7 +628,7 @@ class revolutx(Exchange, ImplicitAPI):
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum number of orders to return(1-50, default 50)
+        :param int [limit]: the maximum number of orders to return (1-50, default 50)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.region]: the region to fetch the order book for
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
@@ -621,10 +659,10 @@ class revolutx(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(metadata, 'timestamp')
         return self.parse_order_book(data, symbol, timestamp, 'bids', 'asks', 'price', 'quantity')
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         """
         parses an OHLCV candle from the exchange's candle data
- @ignore
+        @ignore
         :param dict ohlcv: the raw candle data from the exchange
         :param dict [market]: the market the candle is for
         :returns int[]: an `OHLCV structure <https://docs.ccxt.com/?id=ohlcv-structure>`
@@ -644,7 +682,7 @@ class revolutx(Exchange, ImplicitAPI):
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-public-market-data
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
-        :param str timeframe: the length of time each candle represents(e.g. 1m, 5m, 1h, 1d)
+        :param str timeframe: the length of time each candle represents (e.g. 1m, 5m, 1h, 1d)
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum number of candles to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -668,7 +706,7 @@ class revolutx(Exchange, ImplicitAPI):
         if until is not None:
             request['until'] = until
         if since is not None and until is None:
-            request['until'] = self.sum(since, limitValue * duration)
+            request['until'] = (since + (limitValue * duration))
         elif since is None and until is not None:
             request['since'] = until - limitValue * duration
         region = self.safe_string_2(params, 'region', 'region', self.options['region'])
@@ -690,7 +728,7 @@ class revolutx(Exchange, ImplicitAPI):
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         """
         parses a trade from the exchange's public trade data
- @ignore
+        @ignore
         :param dict trade: the raw trade data from the exchange
         :param dict [market]: the market the trade was executed in
         :returns dict: a `trade structure <https://docs.ccxt.com/?id=trade-structure>`
@@ -732,7 +770,7 @@ class revolutx(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum number of trades to return(1-100)
+        :param int [limit]: the maximum number of trades to return (1-100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade to fetch
         :param str [params.cursor]: pagination cursor from the previous response
@@ -793,9 +831,13 @@ class revolutx(Exchange, ImplicitAPI):
         #
         payload = response
         if isinstance(payload, list):
-            payload = {'data': payload}
+            payload = {
+                'data': payload,
+            }
         data = self.safe_list(payload, 'data', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         for i in range(0, len(data)):
             balance = self.safe_dict(data, i, {})
             currency = self.safe_string(balance, 'currency')
@@ -817,7 +859,7 @@ class revolutx(Exchange, ImplicitAPI):
     def parse_order_status(self, status: Str) -> Str:
         """
         parses the order status from the exchange's status to the unified ccxt status
- @ignore
+        @ignore
         :param str status: the exchange-specific order status
         :returns str|None: the unified order status
         """
@@ -836,7 +878,7 @@ class revolutx(Exchange, ImplicitAPI):
     def parse_order(self, order: dict, market: Market = None) -> Order:
         """
         parses an order from the exchange's order data
- @ignore
+        @ignore
         :param dict order: the raw order data from the exchange
         :param dict [market]: the market the order was placed in
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -942,15 +984,15 @@ class revolutx(Exchange, ImplicitAPI):
         :param float amount: how much of the base currency you want to trade
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.clientOrderId]: a custom client order id(UUID)
-        :param float [params.cost]: the order cost in units of the quote currency(alternative to amount)
+        :param str [params.clientOrderId]: a custom client order id (UUID)
+        :param float [params.cost]: the order cost in units of the quote currency (alternative to amount)
         :param str [params.timeInForce]: 'gtc' or 'ioc' for limit orders
         :param str[] [params.executionInstructions]: limit order instructions, e.g. ['post_only'] or ['allow_taker']
-        :param float [params.triggerPrice]: place a conditional order that is submitted once the market reaches self price, as a limit order at `price` for type 'limit' or as a market order for type 'market'
-        :param float [params.stopLossPrice]: place a Take Profit/Stop Loss order with a stop loss leg that triggers at self price
-        :param float [params.takeProfitPrice]: place a Take Profit/Stop Loss order with a take profit leg that triggers at self price
-        :param dict [params.stopLoss]: stop loss leg as *{triggerPrice, price}*, a leg `price` makes it a limit leg
-        :param dict [params.takeProfit]: take profit leg as *{triggerPrice, price}*, a leg `price` makes it a limit leg; with a single leg, type 'limit' and `price` do the same
+        :param float [params.triggerPrice]: place a conditional order that is submitted once the market reaches this price, as a limit order at `price` for type 'limit' or as a market order for type 'market'
+        :param float [params.stopLossPrice]: place a Take Profit/Stop Loss order with a stop loss leg that triggers at this price
+        :param float [params.takeProfitPrice]: place a Take Profit/Stop Loss order with a take profit leg that triggers at this price
+        :param dict [params.stopLoss]: stop loss leg as *{ triggerPrice, price }*, a leg `price` makes it a limit leg
+        :param dict [params.takeProfit]: take profit leg as *{ triggerPrice, price }*, a leg `price` makes it a limit leg; with a single leg, type 'limit' and `price` do the same
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1031,7 +1073,22 @@ class revolutx(Exchange, ImplicitAPI):
             'side': side,
             'order_configuration': orderConfiguration,
         }
-        response = self.privatePost10Orders(self.extend(request, self.omit(params, ['cost', 'quote_size', 'clientOrderId', 'client_order_id', 'timeInForce', 'time_in_force', 'executionInstructions', 'execution_instructions', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit'])))
+        response = self.privatePost10Orders(self.extend(request, self.omit(params, [
+            'cost',
+            'quote_size',
+            'clientOrderId',
+            'client_order_id',
+            'timeInForce',
+            'time_in_force',
+            'executionInstructions',
+            'execution_instructions',
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLoss',
+            'takeProfit',
+        ])))
         #
         #     {
         #         "data": [
@@ -1039,8 +1096,8 @@ class revolutx(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_value(response, 'data', {})
-        orderData = self.safe_dict(data, 0, {}) if isinstance(data, list) else self.safe_dict(response, 'data', {})
+        orders = self.safe_list(response, 'data')
+        orderData = self.safe_dict(orders, 0, {}) if (orders is not None) else self.safe_dict(response, 'data', {})
         venueOrderId = self.safe_string(orderData, 'venue_order_id')
         state = self.safe_string(orderData, 'state')
         order = self.parse_order(self.extend(orderData, {
@@ -1055,13 +1112,13 @@ class revolutx(Exchange, ImplicitAPI):
     def create_trigger_leg_request(self, symbol: str, type: OrderType, price: Num, triggerPrice: Str, leg: dict, singleLeg: bool) -> dict:
         """
         builds the take profit or stop loss leg of a TP/SL order request
- @ignore
+        @ignore
         :param str symbol: unified market symbol
         :param str type: 'limit' or 'market'
         :param float [price]: the createOrder price, used as the limit price of a single limit leg
         :param str [triggerPrice]: the stopLossPrice or takeProfitPrice param
-        :param dict [leg]: the stopLoss or takeProfit param, *{triggerPrice, price}*
-        :param boolean singleLeg: whether the order has only self leg
+        :param dict [leg]: the stopLoss or takeProfit param, *{ triggerPrice, price }*
+        :param boolean singleLeg: whether the order has only this leg
         :returns dict: the leg request
         """
         legTriggerPrice = self.safe_string_2(leg, 'triggerPrice', 'stopPrice', triggerPrice)
@@ -1085,8 +1142,8 @@ class revolutx(Exchange, ImplicitAPI):
 
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
 
-        :param str id: the order id(venue order id)
-        :param str symbol: not used by self exchange
+        :param str id: the order id (venue order id)
+        :param str symbol: not used by this exchange
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1108,7 +1165,7 @@ class revolutx(Exchange, ImplicitAPI):
 
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
 
-        :param str [symbol]: not used by self exchange
+        :param str [symbol]: not used by this exchange
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an empty `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -1123,7 +1180,7 @@ class revolutx(Exchange, ImplicitAPI):
 
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
 
-        :param str id: the order id(venue order id)
+        :param str id: the order id (venue order id)
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -1161,7 +1218,7 @@ class revolutx(Exchange, ImplicitAPI):
 
         :param str|None symbol: unified symbol of the market to fetch open orders for
         :param int [since]: timestamp in ms of the earliest order to fetch
-        :param int [limit]: the maximum number of orders to return(1-300, default 300)
+        :param int [limit]: the maximum number of orders to return (1-300, default 300)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.cursor]: pagination cursor from the previous response
         :param str[] [params.orderStates]: filter by order states, e.g. ['new', 'partially_filled']
@@ -1193,7 +1250,15 @@ class revolutx(Exchange, ImplicitAPI):
         side = self.safe_string(params, 'side')
         if side is not None:
             request['side'] = side
-        response = self.privateGet10OrdersActive(self.extend(request, self.omit(params, ['cursor', 'orderStates', 'order_states', 'orderTypes', 'order_types', 'side', 'trigger'])))
+        response = self.privateGet10OrdersActive(self.extend(request, self.omit(params, [
+            'cursor',
+            'orderStates',
+            'order_states',
+            'orderTypes',
+            'order_types',
+            'side',
+            'trigger',
+        ])))
         #
         #     {
         #         "data": [ { "id": "uuid", "client_order_id": "uuid", "symbol": "BTC/USD", ... } ],
@@ -1215,7 +1280,7 @@ class revolutx(Exchange, ImplicitAPI):
 
         :param str|None symbol: unified symbol of the market to fetch orders for
         :param int [since]: timestamp in ms of the earliest order to fetch, the lookup window is limited to 30 days
-        :param int [limit]: the maximum number of orders to return(1-1900, default 1900)
+        :param int [limit]: the maximum number of orders to return (1-1900, default 1900)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest order to fetch
         :param str [params.cursor]: pagination cursor from the previous response
@@ -1256,7 +1321,15 @@ class revolutx(Exchange, ImplicitAPI):
             orderTypes = ['conditional', 'tpsl']
         if orderTypes is not None:
             request['order_types'] = ','.join(orderTypes)
-        response = self.privateGet10OrdersHistorical(self.extend(request, self.omit(params, ['until', 'cursor', 'orderStates', 'order_states', 'orderTypes', 'order_types', 'trigger'])))
+        response = self.privateGet10OrdersHistorical(self.extend(request, self.omit(params, [
+            'until',
+            'cursor',
+            'orderStates',
+            'order_states',
+            'orderTypes',
+            'order_types',
+            'trigger',
+        ])))
         data = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(data)):
@@ -1266,7 +1339,7 @@ class revolutx(Exchange, ImplicitAPI):
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-        fetches closed(filled, cancelled, rejected) orders for the authenticated user
+        fetches closed (filled, cancelled, rejected) orders for the authenticated user
 
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-account-data
 
@@ -1285,7 +1358,7 @@ class revolutx(Exchange, ImplicitAPI):
     def parse_my_trade(self, trade: dict, market: Market = None) -> Trade:
         """
         parses a trade from the exchange's private trade format
- @ignore
+        @ignore
         :param dict trade: the raw trade data from the exchange
         :param dict [market]: the market the trade was executed in
         :returns dict: a `trade structure <https://docs.ccxt.com/?id=trade-structure>`
@@ -1329,7 +1402,7 @@ class revolutx(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch, the lookup window is limited to 30 days
-        :param int [limit]: the maximum number of trades to return(1-1900, default 1900)
+        :param int [limit]: the maximum number of trades to return (1-1900, default 1900)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade to fetch
         :param str [params.cursor]: pagination cursor from the previous response
@@ -1384,14 +1457,14 @@ class revolutx(Exchange, ImplicitAPI):
 
         https://developer.revolut.com/docs/api/revolut-x-crypto-exchange#tag-trading
 
-        :param str id: the order id(venue order id) to replace
+        :param str id: the order id (venue order id) to replace
         :param str symbol: unified symbol of the market
         :param str type: 'limit' or 'market'
         :param str side: 'buy' or 'sell'
         :param float amount: the new amount
         :param float [price]: the new price
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.clientOrderId]: a custom client order id(UUID)
+        :param str [params.clientOrderId]: a custom client order id (UUID)
         :param float [params.cost]: the new order cost in units of the quote currency
         :param str [params.timeInForce]: e.g. gtc
         :param str[] [params.executionInstructions]: e.g. ['post_only']
@@ -1419,7 +1492,16 @@ class revolutx(Exchange, ImplicitAPI):
             request['time_in_force'] = timeInForce
         if executionInstructions is not None:
             request['execution_instructions'] = executionInstructions
-        response = self.privatePut10OrdersVenueOrderId(self.extend(request, self.omit(params, ['clientOrderId', 'client_order_id', 'cost', 'quote_size', 'timeInForce', 'time_in_force', 'executionInstructions', 'execution_instructions'])))
+        response = self.privatePut10OrdersVenueOrderId(self.extend(request, self.omit(params, [
+            'clientOrderId',
+            'client_order_id',
+            'cost',
+            'quote_size',
+            'timeInForce',
+            'time_in_force',
+            'executionInstructions',
+            'execution_instructions',
+        ])))
         #
         #     {
         #         "data": [
@@ -1427,8 +1509,8 @@ class revolutx(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        data = self.safe_value(response, 'data', {})
-        orderData = self.safe_dict(data, 0, {}) if isinstance(data, list) else self.safe_dict(response, 'data', {})
+        orders = self.safe_list(response, 'data')
+        orderData = self.safe_dict(orders, 0, {}) if (orders is not None) else self.safe_dict(response, 'data', {})
         newVenueOrderId = self.safe_string(orderData, 'venue_order_id')
         state = self.safe_string(orderData, 'state')
         order = self.parse_order(self.extend(orderData, {
@@ -1440,7 +1522,7 @@ class revolutx(Exchange, ImplicitAPI):
         }), market)
         return order
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         statusCode = self.parse_to_int(code)
         if statusCode >= 400:
             if response is None:

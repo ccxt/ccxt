@@ -2804,7 +2804,7 @@ binance.fetchPositionsADLRank (symbols?, params?)
 watches best bid & ask for symbols
 
 **Kind**: instance property of [<code>binance</code>](#binance)  
-**Returns**: Promise<number> The subscription ID for the user data stream
+**Returns**: Promise<void>
 
 **See**: [Binance User Data Stream Documentation](https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/user-data-stream-requests#subscribe-to-user-data-stream-through-signature-subscription-user_data)  
 

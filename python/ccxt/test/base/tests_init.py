@@ -12,9 +12,6 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-from ccxt.base.decimal_to_precision import decimal_to_precision  # noqa E402
-from ccxt.base.decimal_to_precision import number_to_string  # noqa E402
-from ccxt.base.precise import Precise  # noqa E402
 from ccxt.test.base.test_aggregate import test_aggregate  # noqa E402
 from ccxt.test.base.test_decimal_to_precision import test_decimal_to_precision  # noqa E402
 from ccxt.test.base.test_binary_to_base16 import test_binary_to_base16  # noqa E402

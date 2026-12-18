@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::btcbox::Btcbox;
 use crate::exchange::ExchangeRuntime;
 
@@ -18,7 +19,7 @@ impl Btcbox {
     }
 
     /// Auto-generated wrapper for the `publicGetOrders` implicit endpoint.
-    pub async fn public_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_orders", optional_args).await
     }
 
@@ -33,33 +34,33 @@ impl Btcbox {
     }
 
     /// Auto-generated wrapper for the `privatePostBalance` implicit endpoint.
-    pub async fn private_post_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_balance", optional_args).await
+    pub async fn private_post_balance(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_balance".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostOrderHistory` implicit endpoint.
-    pub async fn private_post_order_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_order_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_order_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTradeAdd` implicit endpoint.
-    pub async fn private_post_trade_add(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_trade_add", optional_args).await
+    pub async fn private_post_trade_add(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_trade_add".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTradeCancel` implicit endpoint.
-    pub async fn private_post_trade_cancel(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_trade_cancel", optional_args).await
+    pub async fn private_post_trade_cancel(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_trade_cancel".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTradeList` implicit endpoint.
-    pub async fn private_post_trade_list(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_trade_list(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_trade_list", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTradeView` implicit endpoint.
-    pub async fn private_post_trade_view(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("private_post_trade_view", optional_args).await
+    pub async fn private_post_trade_view(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_trade_view".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostWallet` implicit endpoint.

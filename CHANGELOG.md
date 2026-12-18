@@ -1,3 +1,45 @@
+<a id="v4.5.98"></a>
+# [v4.5.98](https://github.com/ccxt/ccxt/releases/tag/v4.5.98) - 2026-12-17
+
+## What's Changed
+* fix(hyperliquid): map take profit limit and take profit market in parseOrderType by [@FeraTerra](https://github.com/FeraTerra) in [#31556](https://github.com/ccxt/ccxt/pull/31556)
+* fix(bitfinex): default fetchOrderBook to L2 &adding fetchL3OrderBook by [@ttodua](https://github.com/ttodua) in [#30843](https://github.com/ccxt/ccxt/pull/30843)
+* fix(binance): handle listenKeyExpired on the user data stream by [@carlotestor](https://github.com/carlotestor) in [#31555](https://github.com/ccxt/ccxt/pull/31555)
+* fix(modetrade): send the TP/SL algo order shape the venue accepts by [@rayBastard](https://github.com/rayBastard) in [#31552](https://github.com/ccxt/ccxt/pull/31552)
+* fix(playground): remove the unpromoted image when the deploy smoke test fails by [@pcriadoperez](https://github.com/pcriadoperez) in [#31542](https://github.com/ccxt/ccxt/pull/31542)
+* fix(csharp): ignore liveness check on runtime ping-pongs by [@carlosmiei](https://github.com/carlosmiei) in [#31565](https://github.com/ccxt/ccxt/pull/31565)
+* fix(binance): rust build for client.subs by [@carlosmiei](https://github.com/carlosmiei) in [#31569](https://github.com/ccxt/ccxt/pull/31569)
+* fix(python): make orjson optional dependency by [@carlosmiei](https://github.com/carlosmiei) in [#31570](https://github.com/ccxt/ccxt/pull/31570)
+* feat(market): add tokenized type by [@ttodua](https://github.com/ttodua) in [#31480](https://github.com/ccxt/ccxt/pull/31480)
+* docs(python): warn about orjson security vulnerabilities in llms-full… by [@carlosmiei](https://github.com/carlosmiei) in [#31576](https://github.com/ccxt/ccxt/pull/31576)
+* fix(kraken): handleErrors JSON check used safeString on the body string by [@carlotestor](https://github.com/carlotestor) in [#31559](https://github.com/ccxt/ccxt/pull/31559)
+* feat(binance): support 250ms/default stream by [@carlosmiei](https://github.com/carlosmiei) in [#31580](https://github.com/ccxt/ccxt/pull/31580)
+* fix(java): serialize order book snapshot replay with WebSocket frames by [@carlosmiei](https://github.com/carlosmiei) in [#31581](https://github.com/ccxt/ccxt/pull/31581)
+* fix(build): prune the go thread safety test from granular builds by [@rayBastard](https://github.com/rayBastard) in [#31586](https://github.com/ccxt/ccxt/pull/31586)
+* feat(bitstamp): add the missing documented REST endpoints by [@rayBastard](https://github.com/rayBastard) in [#31585](https://github.com/ccxt/ccxt/pull/31585)
+* test: add constants test by [@ttodua](https://github.com/ttodua) in [#31561](https://github.com/ccxt/ccxt/pull/31561)
+* chore: update ast-transpiler 0.0.97 by [@ttodua](https://github.com/ttodua) in [#31590](https://github.com/ccxt/ccxt/pull/31590)
+* fix(htx): handleBalance fix by [@carlosmiei](https://github.com/carlosmiei) in [#31597](https://github.com/ccxt/ccxt/pull/31597)
+* feat(rust): improve json parsing by guess types at runtime by [@carlosmiei](https://github.com/carlosmiei) in [#31591](https://github.com/ccxt/ccxt/pull/31591)
+* refactor(build): shared TS6 Typed IR transpiler for all 6 ports by [@carlotestor](https://github.com/carlotestor) in [#31592](https://github.com/ccxt/ccxt/pull/31592)
+* chore(python): update pinned dependencies for Python 3.15 wheel support  by [@xmatthias](https://github.com/xmatthias) in [#31551](https://github.com/ccxt/ccxt/pull/31551)
+* chore(python): allow cryptography 51.x by [@xmatthias](https://github.com/xmatthias) in [#31608](https://github.com/ccxt/ccxt/pull/31608)
+* fix(rust): granular build by [@carlosmiei](https://github.com/carlosmiei) in [#31610](https://github.com/ccxt/ccxt/pull/31610)
+* feat(hyperliquid): add setFundingPremiumFormulas by [@carlosmiei](https://github.com/carlosmiei) in [#31611](https://github.com/ccxt/ccxt/pull/31611)
+* feat(docs): add backlings to socials by [@carlosmiei](https://github.com/carlosmiei) in [#31612](https://github.com/ccxt/ccxt/pull/31612)
+* docs(alpaca): replace dead doc links in eleven methods by [@rayBastard](https://github.com/rayBastard) in [#31604](https://github.com/ccxt/ccxt/pull/31604)
+* fix(kraken): keep parseOrder average as a string for safeOrder by [@carlotestor](https://github.com/carlotestor) in [#31606](https://github.com/ccxt/ccxt/pull/31606)
+* chore(build): auto-transpile base types in language CI workflows by [@carlotestor](https://github.com/carlotestor) in [#31613](https://github.com/ccxt/ccxt/pull/31613)
+* Performance rust improve by [@carlosmiei](https://github.com/carlosmiei) in [#31614](https://github.com/ccxt/ccxt/pull/31614)
+
+## New Contributors
+* [@FeraTerra](https://github.com/FeraTerra) made their first contribution in [#31556](https://github.com/ccxt/ccxt/pull/31556)
+
+**Full Changelog**: https://github.com/ccxt/ccxt/compare/v4.5.97...v4.5.98
+
+[Changes][v4.5.98]
+
+
 <a id="v4.5.97"></a>
 # [v4.5.97](https://github.com/ccxt/ccxt/releases/tag/v4.5.97) - 2026-12-09
 
@@ -15010,6 +15052,7 @@
 [Changes][4.3.22]
 
 
+[v4.5.98]: https://github.com/ccxt/ccxt/compare/v4.5.97...v4.5.98
 [v4.5.97]: https://github.com/ccxt/ccxt/compare/v4.5.96...v4.5.97
 [v4.5.96]: https://github.com/ccxt/ccxt/compare/v4.5.95...v4.5.96
 [v4.5.95]: https://github.com/ccxt/ccxt/compare/v4.5.94...v4.5.95

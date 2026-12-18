@@ -22,30 +22,27 @@ function watch_positions_continuously($exchange) {
     return Async\async(function () use ($exchange) {
         while (true) {
             try {
-                $positions = \React\Async\await($exchange->watch_positions());
+                $positions = Async\await($exchange->watch_positions());
                 var_dump('Fetched ', $exchange->id, ' - Positions: ', $positions);
-            } catch(Exception $e) {
+            } catch (Exception $e) {
                 var_dump($e);
                 break;
             }
         }
-
     }) ();
 }
-
 
 // start exchanges and fetch OHLCV loop
 function start_exchange($exchange_name, $config) {
     return Async\async(function () use ($exchange_name, $config) {
-        $exchange_class = '\ccxt\async\\'.$exchange_name;
+        $exchange_class = '\\ccxt\\async\\' . $exchange_name;
         $ex = new $exchange_class($config);
-        $promises = [];
+        $promises = array();
         $promises[] = watch_positions_continuously($ex);
-        \React\Async\await(\React\Promise\all($promises));
-        \React\Async\await($ex->close());
+        Async\await(Promise\all($promises));
+        Async\await($ex->close());
     }) ();
 }
-
 
 // main function
 function example() {
@@ -64,18 +61,17 @@ function example() {
                 'secret' => 'YOUR_API_SECRET',
             ),
         );
-        $promises = [];
-        $exchange_ids = is_array($exchanges) ? array_keys($exchanges) : array();
+        $promises = array();
+        $exchange_ids = (is_array($exchanges) ? array_keys($exchanges) : array());
         for ($i = 0; $i < count($exchange_ids); $i++) {
             $exchange_name = $exchange_ids[$i];
             $config = $exchanges[$exchange_name];
             $promises[] = start_exchange($exchange_name, $config);
         }
-        \React\Async\await(\React\Promise\all($promises));
+        Async\await(Promise\all($promises));
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());
 
 ```

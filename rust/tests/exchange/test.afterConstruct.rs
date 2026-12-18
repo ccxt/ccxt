@@ -2,94 +2,74 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testAfterConstruct(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("networks"))) {
-        testOptionsNetworks(exchange.clone(), skippedProperties);
+pub async fn testAfterConstruct(mut exchange: Value, skippedProperties: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    if !(skippedProperties.is_some_and(|d| d.contains_key("networks"))) {
+        testOptionsNetworks(&exchange, skippedProperties);
     }
-    // inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
-    // call in java that the test package cannot resolve
-    let allowedModes: Value = Value::from(vec![Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::TICK_SIZE)]);
-    assert!(exchange.in_array(exchange.as_map().and_then(|__m| __m.get("precisionMode")).cloned().unwrap_or(Value::Null), allowedModes));
+    let allowedModes = Arc::new(vec![Value::Int(SIGNIFICANT_DIGITS), Value::Int(TICK_SIZE)]);
+    assert!({ let __n = &exchange.key_read("precisionMode"); ContainerArg::any_item(&(&allowedModes), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) });
     return Value::Bool(true);
-
-    Value::Null
 }
-pub fn testOptionsNetworks(mut exchange: Value, mut skippedProperties: Value) {
-    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("networks"))) {
-        // only allow these whitelisted unified networkCodes to be repeated
-        let allowedUnifiedAliases: Value = Value::from(vec![Value::Str("BTC".into()), Value::Str("ERC20".into()), Value::Str("ETH".into()), Value::Str("TRX".into()), Value::Str("TRC20".into()), Value::Str("BRC20".into()), Value::Str("CRONOS".into()), Value::Str("CRC20".into()), Value::Str("CRO".into()), Value::Str("BEP20".into()), Value::Str("BSC".into()),
-            Value::Str("HECO".into()), Value::Str("HRC20".into()), Value::Str("HT".into()), Value::Str("OP".into()), Value::Str("OPTIMISM".into()), Value::Str("SOL".into()), Value::Str("POLYGON".into()), Value::Str("MATIC".into()), Value::Str("CARDANO".into()), Value::Str("ADA".into()), Value::Str("ATOM".into()), Value::Str("COSMOS".into())]);
-        // safeDict, not exchange.options['networks']: a direct missing-key access throws
-        // KeyError in Python (e.g. an exchange whose options has no 'networks', like the
-        // hyperliquid prediction market)
-        let networks: Value = exchange.safe_dict(exchange.options(), Value::Str("networks".into()), &[]);
-        if (networks == Value::Null) {
+pub fn testOptionsNetworks(exchange: &Value, skippedProperties: Option<&Dict>) {
+    if !(skippedProperties.is_some_and(|d| d.contains_key("networks"))) {
+        let allowedUnifiedAliases = Arc::new(vec![Value::Str("BTC".into()), Value::Str("ERC20".into()), Value::Str("ETH".into()), Value::Str("TRX".into()), Value::Str("TRC20".into()), Value::Str("BRC20".into()), Value::Str("CRONOS".into()), Value::Str("CRC20".into()), Value::Str("CRO".into()), Value::Str("BEP20".into()), Value::Str("BSC".into()), Value::Str("HECO".into()), Value::Str("HRC20".into()), Value::Str("HT".into()), Value::Str("OP".into()), Value::Str("OPTIMISM".into()), Value::Str("SOL".into()), Value::Str("POLYGON".into()), Value::Str("MATIC".into()), Value::Str("CARDANO".into()), Value::Str("ADA".into()), Value::Str("ATOM".into()), Value::Str("COSMOS".into())]);
+        let networks = exchange.safe_dict(&exchange.options(), Value::Str("networks".into()), &[]);
+        if matches!(&networks, Value::Null) {
             return;
         }
-        // 1) ensure 'networks' dictionary exists in options
-        assert!((matches!(&networks, Value::Dict(_))));
-        if (Value::Int(Value::Array(networks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64).as_f64() == Some(0.0)) {
+        assert!(matches!(&networks, Value::Dict(_)));
+        if ((Value::Arr(Arc::new(networks.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())).len() as i64) == 0i64) {
             return;
         }
-        // 2) ensure 'networksById' dictionary exists in options
-        assert!((matches!(&exchange.options(), Value::Dict(__d) if __d.contains_key("networksById"))));
-        assert!((matches!(&exchange.options().as_map().and_then(|__m| __m.get("networksById")).cloned().unwrap_or(Value::Null), Value::Dict(_))));
-        //
-        let networkCodes: Value = Value::Array(networks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-        // 3) ensure that the same network-id is not assigned to multiple networkCodes
-        let mut collectedNetworkIds: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (networkCodes.len() as i64) } {
-            let networkCode: Value = networkCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            let networkId: Value = networks.as_map().and_then(|__m| networkCode.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
-            if !exchange.in_array(networkCode, allowedUnifiedAliases.clone()) {
-                assert!(!exchange.in_array(networkId.clone(), Value::from(collectedNetworkIds.clone())));
+        assert!(exchange.options().as_map().is_some_and(|d| d.contains_key("networksById")));
+        assert!(matches!(&exchange.options().key_read("networksById"), Value::Dict(_)));
+        let networkCodes = Arc::new(networks.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+        let mut collectedNetworkIds = List::default();
+        for i in 0i64..(networkCodes.len() as i64) {
+            let networkCode = networkCodes.get(i as usize).and_then(Value::as_str);
+            let networkId = networks.read(&Value::from(networkCode));
+            if !({ let __n = Value::from(networkCode); ContainerArg::any_item(&(&allowedUnifiedAliases), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+                assert!(!({ let __n = &networkId; ContainerArg::any_item(&(&collectedNetworkIds), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }));
             }
-            collectedNetworkIds.push(networkId);
+            { let item = networkId; Arc::make_mut(&mut collectedNetworkIds).push(item); };
         }
+        let mut collectedNetworkCodes = List::default();
+        for i in 0i64..(networkCodes.len() as i64) {
+            let networkCodeLower = networkCodes.get(i as usize).and_then(Value::as_str).map(|s| s.to_lowercase());
+            assert!(!({ let __n = &networkCodeLower; ContainerArg::any_item(&(&collectedNetworkCodes), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }));
+            { let item = Value::from(networkCodeLower); Arc::make_mut(&mut collectedNetworkCodes).push(item); };
         }
-        // 4) ensure that there are no same networkCode with different case (uppercase/lowercase)
-        let mut collectedNetworkCodes: Vec<Value> = Vec::new();
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_1: bool = true;
-            while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (networkCodes.len() as i64) } {
-            let networkCodeLower: Value = ((networkCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null))).as_str().map(|__s| Value::Str(__s.to_lowercase().into())).unwrap_or(Value::Null);
-            assert!(!exchange.in_array(networkCodeLower.clone(), Value::from(collectedNetworkCodes.clone())));
-            collectedNetworkCodes.push(networkCodeLower);
-        }
-        }
-        {
-                        let mut i: i64 = 0;
-            let mut __for_first_2: bool = true;
-            while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (networkCodes.len() as i64) } {
-            let networkCode: Value = networkCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            let networkId: Value = networks.as_map().and_then(|__m| networkCode.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
-            // check networkCodeToId
-            let networkIdConverted: Value = crate::live_dispatch::dispatch_network_code_to_id(&exchange, networkCode.as_str(), None);
-            assert!((networkId == networkIdConverted));
-            // ensure it exists in networksById
-            let mut networksById: Value = exchange.safe_dict(exchange.options(), Value::Str("networksById".into()), &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]);
-            assert!((matches!((&networksById, &networkId), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
-            // ensure networkCode matches for networksById (however, it only works if one mapping is set)
-            if !exchange.in_array(networkCode.clone(), allowedUnifiedAliases.clone()) {
-                assert!((networksById.as_map().and_then(|__m| networkId.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) == networkCode));
-                // check networkIdToCode conversion back
-                let networkCodeConverted: Value = Value::from(crate::live_dispatch::dispatch_network_id_to_code(&exchange, networkIdConverted.as_str(), None));
-                assert!((networkCode.as_str() == networkCodeConverted.as_str()));
+        for i in 0i64..(networkCodes.len() as i64) {
+            let networkCode = networkCodes.get(i as usize).and_then(Value::as_str);
+            let networkId = networks.read(&Value::from(networkCode));
+            let networkIdConverted = Value::from(live_dispatch::dispatch_network_code_to_id(exchange, networkCode, None));
+            assert!((&networkId == &networkIdConverted));
+            let networksById = if let Value::Dict(__d) = exchange.safe_dict(&exchange.options(), Value::Str("networksById".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+            assert!(networksById.contains_key(&networkId.to_string()));
+            if !({ let __n = Value::from(networkCode); ContainerArg::any_item(&(&allowedUnifiedAliases), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+                assert!((&(&networksById).read(&networkId) == &Value::from(networkCode)));
+                let networkCodeConverted = Value::from(live_dispatch::dispatch_network_id_to_code(exchange, networkIdConverted.as_str(), None));
+                assert!((&Value::from(networkCode) == &networkCodeConverted));
             }
-        }
         }
     }
 }

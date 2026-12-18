@@ -7,10 +7,10 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.cryptomus import ImplicitAPI
 from ccxt.base.types import Balances, Bool, Currencies, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -22,7 +22,7 @@ class cryptomus(Exchange, ImplicitAPI):
             'id': 'cryptomus',
             'name': 'Cryptomus',
             'countries': ['CA'],
-            'rateLimit': 100,  # todo check
+            'rateLimit': 100,
             'version': 'v2',
             'certified': False,
             'pro': False,
@@ -81,7 +81,7 @@ class cryptomus(Exchange, ImplicitAPI):
                 'fetchConvertTradeHistory': False,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
-                'fetchCurrencies': False,  # v1/exchange/market/assets is nginx 404
+                'fetchCurrencies': False,
                 'fetchDepositAddress': False,
                 'fetchDeposits': False,
                 'fetchDepositsWithdrawals': False,
@@ -122,7 +122,7 @@ class cryptomus(Exchange, ImplicitAPI):
                 'fetchOption': False,
                 'fetchOptionChain': False,
                 'fetchOrder': True,
-                'fetchOrderBook': False,  # v1/exchange/market/order-book is nginx 404
+                'fetchOrderBook': False,
                 'fetchOrders': False,
                 'fetchOrderTrades': False,
                 'fetchPosition': False,
@@ -136,9 +136,9 @@ class cryptomus(Exchange, ImplicitAPI):
                 'fetchSettlementHistory': False,
                 'fetchStatus': False,
                 'fetchTicker': True,
-                'fetchTickers': False,  # v1/exchange/market/tickers is nginx 404; price is per symbol
+                'fetchTickers': False,
                 'fetchTime': False,
-                'fetchTrades': False,  # v1/exchange/market/trades is nginx 404
+                'fetchTrades': False,
                 'fetchTradingFee': False,
                 'fetchTradingFees': True,
                 'fetchTransactions': False,
@@ -166,49 +166,107 @@ class cryptomus(Exchange, ImplicitAPI):
                 },
                 'www': 'https://cryptomus.com',
                 'doc': 'https://doc.cryptomus.com/personal',
-                'fees': 'https://cryptomus.com/tariffs',  # todo check
-                'referral': 'https://app.cryptomus.com/signup/?ref=JRP4yj',  # todo
+                'fees': 'https://cryptomus.com/tariffs',
+                'referral': 'https://app.cryptomus.com/signup/?ref=JRP4yj',
             },
             'api': {
                 'public': {
                     'get': {
-                        'v2/user-api/exchange/markets': {'cost': 1},  # done
-                        'v2/user-api/exchange/markets/price': {'cost': 1},  # done
-                        'v1/exchange/market/assets': {'cost': 1},  # nginx 404
-                        'v1/exchange/market/order-book/{currencyPair}': {'cost': 1},  # nginx 404
-                        'v1/exchange/market/trades/{currencyPair}': {'cost': 1},  # nginx 404
+                        'v2/user-api/exchange/markets': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/exchange/markets/price': {
+                            'cost': 1,
+                        },
+                        'v1/exchange/market/assets': {
+                            'cost': 1,
+                        },
+                        'v1/exchange/market/order-book/{currencyPair}': {
+                            'cost': 1,
+                        },
+                        'v1/exchange/market/trades/{currencyPair}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'v2/user-api/exchange/orders': {'cost': 1},  # done
-                        'v2/user-api/exchange/orders/history': {'cost': 1},  # done
-                        'v2/user-api/exchange/account/balance': {'cost': 1},  # done
-                        'v2/user-api/exchange/account/tariffs': {'cost': 1},  # done
-                        'v2/user-api/payment/services': {'cost': 1},
-                        'v2/user-api/payout/services': {'cost': 1},
-                        'v2/user-api/transaction/list': {'cost': 1},
-                        'v2/user-api/balance': {'cost': 1},
-                        'v2/user-api/convert/direction-list': {'cost': 1},
-                        'v2/user-api/convert/order-list': {'cost': 1},
-                        'v2/user-api/aml/check/balance': {'cost': 1},
-                        'v2/user-api/aml/check/currencies': {'cost': 1},
-                        'v2/user-api/aml/check/packages': {'cost': 1},
-                        'v2/user-api/aml/check/request': {'cost': 1},
-                        'v2/user-api/aml/check/request/{id}': {'cost': 1},
+                        'v2/user-api/exchange/orders': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/exchange/orders/history': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/exchange/account/balance': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/exchange/account/tariffs': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/payment/services': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/payout/services': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/transaction/list': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/balance': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/convert/direction-list': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/convert/order-list': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/aml/check/balance': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/aml/check/currencies': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/aml/check/packages': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/aml/check/request': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/aml/check/request/{id}': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'v2/user-api/exchange/orders': {'cost': 1},  # done
-                        'v2/user-api/exchange/orders/market': {'cost': 1},  # done
-                        'v2/user-api/convert': {'cost': 1},
-                        'v2/user-api/convert/calculate': {'cost': 1},
-                        'v2/user-api/convert/limit': {'cost': 1},
-                        'v2/user-api/aml/check/request': {'cost': 1},
-                        'v2/user-api/aml/check/request/{id}/report/send': {'cost': 1},
+                        'v2/user-api/exchange/orders': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/exchange/orders/market': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/convert': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/convert/calculate': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/convert/limit': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/aml/check/request': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/aml/check/request/{id}/report/send': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'v2/user-api/exchange/orders/{orderId}': {'cost': 1},  # done
-                        'v2/user-api/convert/{orderUuid}': {'cost': 1},
+                        'v2/user-api/exchange/orders/{orderId}': {
+                            'cost': 1,
+                        },
+                        'v2/user-api/convert/{orderUuid}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -257,22 +315,19 @@ class cryptomus(Exchange, ImplicitAPI):
                     'rub': 'RUB',
                 },
                 'fetchOrderBook': {
-                    'level': 0,  # 0, 1, 2, 4 or 5
+                    'level': 0,
                 },
             },
             'commonCurrencies': {},
             'exceptions': {
                 'exact': {
                     '500': ExchangeError,
-                    '6': InsufficientFunds,  # {"code":6,"message":"Insufficient funds."}
+                    '6': InsufficientFunds,
                     'Insufficient funds.': InsufficientFunds,
                     'Minimum amount 15 USDT': InvalidOrder,
-                    # {"code":500,"message":"Server error."}
-                    # {"message":"Minimum amount 15 USDT","state":1}
-                    # {"message":"Insufficient funds. USDT wallet balance is 35.21617400.","state":1}
                 },
                 'broad': {
-                    'Market ': BadSymbol,  # {"code":1,"message":"Market NOPE_USDT doesn't exist."}
+                    'Market ': BadSymbol,
                 },
             },
             'precisionMode': TICK_SIZE,
@@ -340,7 +395,7 @@ class cryptomus(Exchange, ImplicitAPI):
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
             return None
-        fees = self.safe_dict(self.fees, 'trading')
+        fees = self.fees['trading']
         return self.safe_market_structure({
             'id': marketId,
             'symbol': base + '/' + quote,
@@ -526,7 +581,7 @@ class cryptomus(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://doc.cryptomus.com/personal/market-cap/orderbook
 
@@ -577,7 +632,7 @@ class cryptomus(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch(maximum value is 100)
+        :param int [limit]: the maximum amount of trades to fetch (maximum value is 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
@@ -627,8 +682,8 @@ class cryptomus(Exchange, ImplicitAPI):
             'symbol': self.safe_string(market, 'symbol'),
             'side': self.safe_string(trade, 'type'),
             'price': self.safe_string(trade, 'price'),
-            'amount': self.safe_string(trade, 'quote_volume'),  # quote_volume is amount
-            'cost': self.safe_string(trade, 'base_volume'),  # base_volume is cost
+            'amount': self.safe_string(trade, 'quote_volume'),
+            'cost': self.safe_string(trade, 'base_volume'),
             'takerOrMaker': None,
             'type': None,
             'order': None,
@@ -699,10 +754,10 @@ class cryptomus(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit' or for spot
         :param str side: 'buy' or 'sell'
         :param float amount: how much of you want to trade in units of the base currency
-        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders(only for limit orders)
+        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders (only for limit orders)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.cost]: *market buy only* the quote quantity that can be used as an alternative for the amount
-        :param str [params.clientOrderId]: a unique identifier for the order(optional)
+        :param str [params.clientOrderId]: a unique identifier for the order (optional)
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -723,7 +778,6 @@ class cryptomus(Exchange, ImplicitAPI):
         paramsCost = self.omit(paramsOmitted, 'cost')
         costParam = self.safe_string(paramsOmitted, 'cost')
         cost = costParam
-        response: dict
         if type == 'market':
             requiresPriceAndParams = self.handle_option_bool_and_params(paramsCost, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
             paramsMarket = paramsCost
@@ -733,7 +787,7 @@ class cryptomus(Exchange, ImplicitAPI):
                 createMarketBuyOrderRequiresPrice = requiresPriceAndParams[0]
                 if createMarketBuyOrderRequiresPrice:
                     if (price is None) and (costParam is None):
-                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option of param to False and pass the cost to spend in the amount argument')
+                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option of param to false and pass the cost to spend in the amount argument')
                     elif costParam is None:
                         cost = Precise.string_mul(amountToString, priceToString)
                 else:
@@ -741,21 +795,22 @@ class cryptomus(Exchange, ImplicitAPI):
                 request['value'] = cost
             else:
                 request['quantity'] = amountToString
+            #
+            #     {
+            #         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
+            #     }
+            #
             response = self.privatePostV2UserApiExchangeOrdersMarket(self.extend(request, paramsMarket))
+            return self.parse_order(response, market)
         elif type == 'limit':
             if price is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a price parameter for a ' + type + ' order')
             request['quantity'] = amountToString
             request['price'] = price
             response = self.privatePostV2UserApiExchangeOrders(self.extend(request, paramsCost))
+            return self.parse_order(response, market)
         else:
             raise ArgumentsRequired(self.id + ' createOrder() requires a type parameter (limit or market)')
-        #
-        #     {
-        #         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
-        #     }
-        #
-        return self.parse_order(response, market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -764,7 +819,7 @@ class cryptomus(Exchange, ImplicitAPI):
         https://doc.cryptomus.com/personal/exchange/limit-order-cancellation
 
         :param str id: order id
-        :param str symbol: unified symbol of the market the order was made in(not used in cryptomus)
+        :param str symbol: unified symbol of the market the order was made in (not used in cryptomus)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -778,7 +833,9 @@ class cryptomus(Exchange, ImplicitAPI):
         #         "success": true
         #     }
         #
-        return self.safe_order({'info': response})
+        return self.safe_order({
+            'info': response,
+        })
 
     def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -786,9 +843,9 @@ class cryptomus(Exchange, ImplicitAPI):
 
         https://doc.cryptomus.com/personal/exchange/history-of-completed-orders
 
-        :param str symbol: unified market symbol of the market orders were made in(not used in cryptomus)
-        :param int [since]: the earliest time in ms to fetch orders for(not used in cryptomus)
-        :param int [limit]: the maximum number of order structures to retrieve(not used in cryptomus)
+        :param str symbol: unified market symbol of the market orders were made in (not used in cryptomus)
+        :param int [since]: the earliest time in ms to fetch orders for (not used in cryptomus)
+        :param int [limit]: the maximum number of order structures to retrieve (not used in cryptomus)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.direction]: order direction 'buy' or 'sell'
         :param str [params.order_id]: order id
@@ -859,8 +916,8 @@ class cryptomus(Exchange, ImplicitAPI):
         https://doc.cryptomus.com/personal/exchange/list-of-active-orders
 
         :param str symbol: unified market symbol
-        :param int [since]: the earliest time in ms to fetch open orders for(not used in cryptomus)
-        :param int [limit]: the maximum number of  open orders structures to retrieve(not used in cryptomus)
+        :param int [since]: the earliest time in ms to fetch open orders for (not used in cryptomus)
+        :param int [limit]: the maximum number of  open orders structures to retrieve (not used in cryptomus)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.direction]: order direction 'buy' or 'sell'
         :param str [params.order_id]: order id
@@ -874,8 +931,7 @@ class cryptomus(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        request = {
-        }
+        request = {}
         if market is not None:
             request['market'] = market['id']
         response = self.privateGetV2UserApiExchangeOrders(self.extend(request, params))
@@ -1017,7 +1073,7 @@ class cryptomus(Exchange, ImplicitAPI):
             'expired': 'expired',
             'failed': 'failed',
         }
-        return self.safe_string(statuses, status, status)
+        return self.safe_string(statuses, (status), status)
 
     def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
@@ -1102,7 +1158,7 @@ class cryptomus(Exchange, ImplicitAPI):
             }
         return result
 
-    def parse_fee_tiers(self, feeTiers: list[object], market: Market = None) -> dict:
+    def parse_fee_tiers(self, feeTiers: list, market: Market = None) -> dict:
         takerFees = []
         makerFees = []
         for i in range(0, len(feeTiers)):
@@ -1125,7 +1181,7 @@ class cryptomus(Exchange, ImplicitAPI):
         apiName = api[0]
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + endpoint
         if apiName == 'private':
             self.check_required_credentials()
@@ -1145,14 +1201,24 @@ class cryptomus(Exchange, ImplicitAPI):
             signature = self.hash(self.encode(stringToSign), 'md5')
             privateHeaders['sign'] = signature
             privateBody = jsonParams if (method != 'GET') else None
-            return {'url': url, 'method': method, 'body': privateBody, 'headers': privateHeaders}
+            return {
+                'url': url,
+                'method': method,
+                'body': privateBody,
+                'headers': privateHeaders,
+            }
         else:
             query = self.urlencode(paramsOmitted)
             if len(query) != 0:
                 url += '?' + query
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         codeError = self.safe_string(response, 'code')

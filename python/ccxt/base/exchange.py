@@ -4,7 +4,7 @@
 
 # -----------------------------------------------------------------------------
 
-__version__ = '4.5.97'
+__version__ = '4.5.98'
 
 # -----------------------------------------------------------------------------
 
@@ -724,7 +724,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -738,7 +738,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -752,7 +752,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -810,7 +810,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -820,7 +820,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value)
         except Exception:
             pass
@@ -834,7 +834,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -844,7 +844,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.lower()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).lower()
         except Exception:
             pass
@@ -858,7 +858,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -868,7 +868,7 @@ class BaseExchange(object):
                 t = type(value)
                 if t is str and value != '':
                     return value.upper()
-                if t is float or t is int:  # or t is Decimal
+                if t is float or t is int or t is Decimal:
                     return str(value).upper()
         except Exception:
             pass
@@ -933,7 +933,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value)
         return default_value
 
@@ -944,7 +944,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value.lower()
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value).lower()
         return default_value
 
@@ -955,7 +955,7 @@ class BaseExchange(object):
             t = type(value)
             if t is str:
                 return value.upper()
-            if t is float or t is int:
+            if t is float or t is int or t is Decimal:
                 return str(value).upper()
         return default_value
 
@@ -1574,7 +1574,7 @@ class BaseExchange(object):
     def eth_encode_structured_data(domain, messageTypes, message):
         from ccxt.static_dependencies import ethabi
         encodedData = ethabi.encode_typed_data(domain, messageTypes, message)
-        return Exchange.binary_concat(b"\x19\x01", encodedData.header, encodedData.body)
+        return b"\x19\x01" + encodedData.header + encodedData.body
 
     @staticmethod
     def secp256k1_uncompressed_public_key(private_key_bytes):
@@ -2833,12 +2833,12 @@ class BaseExchange(object):
             'name': self.name,
             'countries': self.countries,
             'enableRateLimit': self.enableRateLimit,
-            'rateLimit': self.rateLimit,  # milliseconds = seconds * 1000
+            'rateLimit': self.rateLimit,
             'rateLimiterAlgorithm': self.rateLimiterAlgorithm,
-            'timeout': self.timeout,  # milliseconds = seconds * 1000
-            'certified': self.certified,  # if certified by the CCXT dev team
-            'pro': self.pro,  # if it is integrated with CCXT Pro for WebSocket support
-            'alias': self.alias,  # whether this exchange is an alias to another exchange
+            'timeout': self.timeout,
+            'certified': self.certified,
+            'pro': self.pro,
+            'alias': self.alias,
             'dex': False,
             'has': {
                 'publicAPI': True,
@@ -3100,14 +3100,14 @@ class BaseExchange(object):
                 'accountId': False,
                 'login': False,
                 'password': False,
-                'twofa': False,  # 2-factor authentication (one-time password key)
-                'privateKey': False,  # a "0x"-prefixed hexstring private key for a wallet
-                'walletAddress': False,  # the wallet address "0x"-prefixed hexstring
-                'token': False,  # reserved for HTTP auth in some cases
+                'twofa': False,
+                'privateKey': False,
+                'walletAddress': False,
+                'token': False,
             },
-            'markets': None,  # to be filled manually or by fetchMarkets
-            'currencies': {},  # to be filled manually or by fetchMarkets
-            'timeframes': None,  # redefine if the exchange has.fetchOHLCV
+            'markets': None,
+            'currencies': {},
+            'timeframes': None,
             'fees': {
                 'trading': {
                     'tierBased': None,
@@ -3164,12 +3164,24 @@ class BaseExchange(object):
             'precisionMode': TICK_SIZE,
             'paddingMode': NO_PADDING,
             'limits': {
-                'leverage': {'min': None, 'max': None},
-                'amount': {'min': None, 'max': None},
-                'price': {'min': None, 'max': None},
-                'cost': {'min': None, 'max': None},
+                'leverage': {
+                    'min': None,
+                    'max': None,
+                },
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'price': {
+                    'min': None,
+                    'max': None,
+                },
+                'cost': {
+                    'min': None,
+                    'max': None,
+                },
             },
-            'rollingWindowSize': 60000,  # default 60 seconds, requires rateLimiterAlgorithm to be set as 'rollingWindow'
+            'rollingWindowSize': 60000,
         }
 
     def clean_rest_data(self):
@@ -3208,7 +3220,7 @@ class BaseExchange(object):
 
     def safe_bool_n(self, dictionaryOrList: object, keys: list[NullableIndexType], defaultValue: Bool = None):
         """
- @ignore
+        @ignore
         safely extract boolean value from dictionary or list
         :returns bool | None:
         """
@@ -3219,7 +3231,7 @@ class BaseExchange(object):
 
     def safe_bool_2(self, dictionaryOrList: object, key1: NullableIndexType, key2: NullableIndexType, defaultValue: Bool = None):
         """
- @ignore
+        @ignore
         safely extract boolean value from dictionary or list
         :returns bool | None:
         """
@@ -3233,7 +3245,7 @@ class BaseExchange(object):
 
     def safe_bool(self, dictionaryOrList: object, key: NullableIndexType, defaultValue: Bool = None):
         """
- @ignore
+        @ignore
         safely extract boolean value from dictionary or list
         :returns bool | None:
         """
@@ -3244,7 +3256,7 @@ class BaseExchange(object):
 
     def safe_dict_n(self, dictionaryOrList: object, keys: list[NullableIndexType], defaultValue: dict = None):
         """
- @ignore
+        @ignore
         safely extract a dictionary from dictionary or list
         :returns dict | None:
         """
@@ -3255,7 +3267,7 @@ class BaseExchange(object):
 
     def safe_dict(self, dictionaryOrList: object, key: NullableIndexType, defaultValue: dict = None):
         """
- @ignore
+        @ignore
         safely extract a dictionary from dictionary or list
         :returns dict | None:
         """
@@ -3266,7 +3278,7 @@ class BaseExchange(object):
 
     def safe_dict_2(self, dictionaryOrList: object, key1: NullableIndexType, key2: str, defaultValue: dict = None):
         """
- @ignore
+        @ignore
         safely extract a dictionary from dictionary or list
         :returns dict | None:
         """
@@ -3280,7 +3292,7 @@ class BaseExchange(object):
 
     def safe_list_n(self, dictionaryOrList: object, keys: list[NullableIndexType], defaultValue: list = None):
         """
- @ignore
+        @ignore
         safely extract an Array from dictionary or list
         :returns Array | None:
         """
@@ -3293,7 +3305,7 @@ class BaseExchange(object):
 
     def safe_list_2(self, dictionaryOrList: object, key1: NullableIndexType, key2: str, defaultValue: list = None):
         """
- @ignore
+        @ignore
         safely extract an Array from dictionary or list
         :returns Array | None:
         """
@@ -3307,8 +3319,8 @@ class BaseExchange(object):
 
     def safe_string_list(self, dictionaryOrList: object, keys: list[NullableIndexType]):
         """
- @ignore
-        a value that is a string or a list of strings by API contract, read as a list(a string becomes a one-element list)
+        @ignore
+        a value that is a string or a list of strings by API contract, read as a list (a string becomes a one-element list)
         :returns str[]|None:
         """
         str = self.safe_string_n(dictionaryOrList, keys)
@@ -3318,7 +3330,7 @@ class BaseExchange(object):
 
     def safe_list(self, dictionaryOrList: object, key: NullableIndexType, defaultValue: list = None):
         """
- @ignore
+        @ignore
         safely extract an Array from dictionary or list
         :returns Array | None:
         """
@@ -3331,31 +3343,31 @@ class BaseExchange(object):
 
     def handle_deltas(self, bookside: object, deltas: list[object]):
         for i in range(0, len(deltas)):
-            self.handle_delta(bookside, self.safe_value(deltas, i))
+            self.handle_delta(bookside, deltas[i])
 
     def handle_delta(self, bookside: object, delta: object):
         raise NotSupported(self.id + ' handleDelta not supported yet')
 
     def handle_book_deltas(self, orderbook: object, deltas: list[object]):
         for i in range(0, len(deltas)):
-            self.handle_book_delta(orderbook, self.safe_value(deltas, i))
+            self.handle_book_delta(orderbook, deltas[i])
 
     def handle_book_delta(self, orderbook: object, delta: object):
         raise NotSupported(self.id + ' handleBookDelta not supported yet')
 
-    def handle_deltas_with_keys(self, bookSide: object, deltas: list[object], priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
+    def handle_deltas_with_keys(self, bookSide: object, deltas: list, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
         for i in range(0, len(deltas)):
-            bidAsk = self.parse_order_book_bid_ask(self.safe_value(deltas, i), priceKey, amountKey, countOrIdKey)
+            bidAsk = self.parse_order_book_bid_ask(deltas[i], priceKey, amountKey, countOrIdKey)
             bookSide.storeArray(bidAsk)
 
     def get_cache_index(self, orderbook: dict, deltas: list[object]):
         # return the first index of the cache that can be applied to the orderbook or -1 if not possible.
         return -1
 
-    def arrays_concat(self, arraysOfArrays: list[object]):
+    def arrays_concat(self, arraysOfArrays: list):
         result = []
         for i in range(0, len(arraysOfArrays)):
-            result = self.array_concat(result, arraysOfArrays[i])
+            result = (result + (arraysOfArrays[i] or []))
         return result
 
     def find_timeframe(self, timeframe: Str, timeframes: dict = None):
@@ -3367,7 +3379,7 @@ class BaseExchange(object):
                 return key
         return None
 
-    def check_proxy_url_settings(self, url: Str = None, method: Str = None, headers: object = None, body: object = None):
+    def check_proxy_url_settings(self, url: Str = None, method: Str = None, headers: dict = None, body: object = None):
         usedProxies = []
         proxyUrl = None
         if self.proxyUrl is not None:
@@ -3378,14 +3390,14 @@ class BaseExchange(object):
             proxyUrl = self.proxy_url
         if self.proxyUrlCallback is not None:
             usedProxies.append('proxyUrlCallback')
-            proxyUrl = self.proxyUrlCallback(url, method, headers, body)
+            proxyUrl = self.proxy_url_callback(url, method, headers, body)
         if self.proxy_url_callback is not None:
             usedProxies.append('proxy_url_callback')
             proxyUrl = self.proxy_url_callback(url, method, headers, body)
         # backwards-compatibility
         if self.proxy is not None:
             usedProxies.append('proxy')
-            if callable(self.proxy):
+            if isinstance(self.proxy, str) == 'function':
                 proxyUrl = self.proxy(url, method, headers, body)
             else:
                 proxyUrl = self.proxy
@@ -3401,7 +3413,7 @@ class BaseExchange(object):
             return self.encode_uri_component(targetUrl)
         return targetUrl
 
-    def check_proxy_settings(self, url: Str = None, method: Str = None, headers: object = None, body: object = None):
+    def check_proxy_settings(self, url: Str = None, method: Str = None, headers: dict = None, body: object = None):
         usedProxies = []
         httpProxy = None
         httpsProxy = None
@@ -3416,7 +3428,7 @@ class BaseExchange(object):
         ishttp_proxy_callback_defined = self.value_is_defined(self.http_proxy_callback)
         if ishttpProxyCallbackDefined or ishttp_proxy_callback_defined:
             usedProxies.append('httpProxyCallback')
-            httpProxy = self.httpProxyCallback(url, method, headers, body) if ishttpProxyCallbackDefined else self.http_proxy_callback(url, method, headers, body)
+            httpProxy = self.http_proxy_callback(url, method, headers, body) if ishttpProxyCallbackDefined else self.http_proxy_callback(url, method, headers, body)
         # httpsProxy
         isHttpsProxyDefined = self.value_is_defined(self.httpsProxy)
         isHttps_proxy_defined = self.value_is_defined(self.https_proxy)
@@ -3427,7 +3439,7 @@ class BaseExchange(object):
         ishttps_proxy_callback_defined = self.value_is_defined(self.https_proxy_callback)
         if ishttpsProxyCallbackDefined or ishttps_proxy_callback_defined:
             usedProxies.append('httpsProxyCallback')
-            httpsProxy = self.httpsProxyCallback(url, method, headers, body) if ishttpsProxyCallbackDefined else self.https_proxy_callback(url, method, headers, body)
+            httpsProxy = self.https_proxy_callback(url, method, headers, body) if ishttpsProxyCallbackDefined else self.https_proxy_callback(url, method, headers, body)
         # socksProxy
         isSocksProxyDefined = self.value_is_defined(self.socksProxy)
         isSocks_proxy_defined = self.value_is_defined(self.socks_proxy)
@@ -3438,7 +3450,7 @@ class BaseExchange(object):
         issocks_proxy_callback_defined = self.value_is_defined(self.socks_proxy_callback)
         if issocksProxyCallbackDefined or issocks_proxy_callback_defined:
             usedProxies.append('socksProxyCallback')
-            socksProxy = self.socksProxyCallback(url, method, headers, body) if issocksProxyCallbackDefined else self.socks_proxy_callback(url, method, headers, body)
+            socksProxy = self.socks_proxy_callback(url, method, headers, body) if issocksProxyCallbackDefined else self.socks_proxy_callback(url, method, headers, body)
         # check
         length = len(usedProxies)
         if length > 1:
@@ -3484,7 +3496,7 @@ class BaseExchange(object):
 
     def check_address(self, address: Str = None, code: Str = None, tag: Str = None):
         if address is None:
-            raise InvalidAddress(self.id + ' address is None')
+            raise InvalidAddress(self.id + ' address is undefined')
         # check the address is not the same letter like 'aaaaa' nor too short nor has a space
         uniqChars = (self.unique(self.string_to_chars_array(address)))
         length = len(uniqChars)  # py transpiler trick
@@ -3492,7 +3504,7 @@ class BaseExchange(object):
             raise InvalidAddress(self.id + ' address is invalid or has less than ' + str(self.minFundingAddressLength) + ' characters: "' + str(address) + '"')
         if code is not None:
             tagRequiredCurrencies = self.safe_list(self.options, 'withdrawTagRequiredCurrencies', [])
-            if self.in_array(code, tagRequiredCurrencies):
+            if (code in tagRequiredCurrencies):
                 if tag is None:
                     raise ArgumentsRequired(self.id + ' withdraw() requires params["tag"] for ' + code)
         return address
@@ -3506,7 +3518,7 @@ class BaseExchange(object):
                 result.append(messageHash)
         return result
 
-    def filter_by_limit(self, array: list[object], limit: Int = None, key: IndexType = 'timestamp', fromStart: bool = False):
+    def filter_by_limit(self, array: list, limit: Int = None, key: IndexType = 'timestamp', fromStart: bool = False):
         if limit is not None and limit is not None:
             arrayLength = len(array)
             if arrayLength > 0:
@@ -3519,13 +3531,13 @@ class BaseExchange(object):
                 if fromStart:
                     if ascending:
                         limitResolved = arrayLength if (limit > arrayLength) else limit
-                        return self.array_slice(array, 0, limitResolved)
+                        return array[0:limitResolved]
                 elif not ascending:
-                    return self.array_slice(array, 0, limit)
-                return self.array_slice(array, -limit)
+                    return array[0:limit]
+                return array[-limit:]
         return array
 
-    def filter_by_since_limit(self, array: list[object] | None, since: Int = None, limit: Int = None, key: IndexType = 'timestamp', tail=False):
+    def filter_by_since_limit(self, array: list[object] | None, since: Int = None, limit: Int = None, key: IndexType = 'timestamp', tail: bool = False):
         if array is None:
             return []
         sinceIsDefined = since is not None and since is not None
@@ -3539,13 +3551,13 @@ class BaseExchange(object):
                 if (value is not None) and (value != 0) and (value >= since):
                     result.append(entry)
         if tail and limit is not None:
-            return self.array_slice(result, -limit)
+            return result[-limit:]
         # if the user provided a 'since' argument
         # we want to limit the result starting from the 'since'
         shouldFilterFromStart = not tail and sinceIsDefined
         return self.filter_by_limit(result, limit, key, shouldFilterFromStart)
 
-    def filter_by_value_since_limit(self, array: list[object] | None, field: IndexType, value: Str = None, since: Int = None, limit: Int = None, key='timestamp', tail=False):
+    def filter_by_value_since_limit(self, array: list[object] | None, field: IndexType, value: Str = None, since: Int = None, limit: Int = None, key: str = 'timestamp', tail: bool = False):
         valueIsDefined = self.value_is_defined(value)
         sinceIsDefined = since is not None and since is not None
         parsedArray = self.to_array(array)
@@ -3565,7 +3577,7 @@ class BaseExchange(object):
                 if firstCondition and secondCondition:
                     result.append(entry)
         if tail and limit is not None:
-            return self.array_slice(result, -limit)
+            return result[-limit:]
         return self.filter_by_limit(result, limit, key, sinceIsDefined)
 
     def set_sandbox_mode(self, enabled: bool):
@@ -3612,7 +3624,12 @@ class BaseExchange(object):
         self.options['enableDemoTrading'] = enable
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}):
-        return {'url': None, 'method': None, 'headers': None, 'body': None}
+        return {
+            'url': None,
+            'method': None,
+            'headers': None,
+            'body': None,
+        }
 
     def fetch_accounts(self, params: dict = {}):
         raise NotSupported(self.id + ' fetchAccounts() is not supported yet')
@@ -3886,7 +3903,7 @@ class BaseExchange(object):
         # this method is similar to isInteger, but this is more loyal and does not check for types.
         # i.e. isRoundNumber(1.000) returns true, while isInteger(1.000) returns false
         remainder = self.number_to_string(value % 1)
-        return(remainder == '0') or (remainder == '-0')
+        return (remainder == '0') or (remainder == '-0')
 
     def is_empty_string(self, value: object):
         return not self.value_is_defined(value) or value == ''
@@ -3944,7 +3961,7 @@ class BaseExchange(object):
         refillRate = self.MAX_VALUE
         if self.rateLimit > 0:
             refillRate = 1 / self.rateLimit
-        useLeaky = (self.rollingWindowSize == 0.0) or (self.rateLimiterAlgorithm == 'leakyBucket')
+        useLeaky = (self.rollingWindowSize == 0) or (self.rateLimiterAlgorithm == 'leakyBucket')
         algorithm = 'leakyBucket' if useLeaky else 'rollingWindow'
         defaultBucket = {
             'delay': 0.001,
@@ -3987,15 +4004,14 @@ class BaseExchange(object):
             # if marketType is not filled for this exchange, don't add that in `features`
             if not (marketType in initialFeatures):
                 self.features[marketType] = None
+            elif marketType == 'spot':
+                self.features[marketType] = self.features_mapper(initialFeatures, marketType)
             else:
-                if marketType == 'spot':
-                    self.features[marketType] = self.features_mapper(initialFeatures, marketType)
-                else:
-                    subTypeFeatures = {}
-                    for j in range(0, len(subTypes)):
-                        subType = subTypes[j]
-                        subTypeFeatures[subType] = self.features_mapper(initialFeatures, marketType, subType)
-                    self.features[marketType] = subTypeFeatures
+                subTypeFeatures = {}
+                for j in range(0, len(subTypes)):
+                    subType = subTypes[j]
+                    subTypeFeatures[subType] = self.features_mapper(initialFeatures, marketType, subType)
+                self.features[marketType] = subTypeFeatures
 
     def features_mapper(self, initialFeatures: dict, marketType: str, subType: Str = None):
         featuresObj = self.safe_dict(initialFeatures, marketType)
@@ -4034,32 +4050,33 @@ class BaseExchange(object):
         keys = list(featuresObj.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            featureBlock = featuresObj[key]
-            if not self.in_array(key, ['sandbox']) and featureBlock is not None:
+            featureBlock = self.safe_dict(featuresObj, key)
+            if (key not in ['sandbox']) and featureBlock is not None:
                 # default "symbolRequired" to false to all methods (except `createOrder`)
                 if not ('symbolRequired' in featureBlock):
-                    featureBlock['symbolRequired'] = self.in_array(key, ['createOrder', 'createOrders', 'fetchOHLCV'])
+                    featureBlock['symbolRequired'] = (key in ['createOrder', 'createOrders', 'fetchOHLCV'])
+                    featuresObj[key] = featureBlock
         return featuresObj
 
     def feature_value(self, symbol: str, methodName: Str = None, paramName: Str = None, defaultValue: object = None):
         """
-        self method is a very deterministic to help users to know what feature is supported by the exchange
+        this method is a very deterministic to help users to know what feature is supported by the exchange
         :param str [symbol]: unified symbol
         :param str [methodName]: view currently supported methods: https://docs.ccxt.com/README?id=features
-        :param str [paramName]: unified param value, like: `triggerPrice`, `stopLoss.triggerPrice`(check docs for supported param names)
+        :param str [paramName]: unified param value, like: `triggerPrice`, `stopLoss.triggerPrice` (check docs for supported param names)
         :param dict [defaultValue]: return default value if no result found
         :returns dict: returns feature value
         """
         market = self.market(symbol)
-        return self.feature_value_by_type(self.safe_string(market, 'type', ''), self.safe_string(market, 'subType'), methodName, paramName, defaultValue)
+        return self.feature_value_by_type(market['type'], self.safe_string(market, 'subType'), methodName, paramName, defaultValue)
 
     def feature_value_by_type(self, marketType: str, subType: Str, methodName: Str = None, paramName: Str = None, defaultValue: object = None):
         """
-        self method is a very deterministic to help users to know what feature is supported by the exchange
+        this method is a very deterministic to help users to know what feature is supported by the exchange
         :param str [marketType]: supported only: "spot", "swap", "future"
         :param str [subType]: supported only: "linear", "inverse"
         :param str [methodName]: view currently supported methods: https://docs.ccxt.com/README?id=features
-        :param str [paramName]: unified param value(check docs for supported param names)
+        :param str [paramName]: unified param value (check docs for supported param names)
         :param dict [defaultValue]: return default value if no result found
         :returns dict: returns feature value
         """
@@ -4115,17 +4132,31 @@ class BaseExchange(object):
         # throw an exception for unsupported subKey
         if not (subKey in dictionary):
             return defaultValue  # unsupported subKey, check "exchange.features" for details
-        return self.safe_value(dictionary, subKey)
+        subValue = dictionary[subKey]
+        return None if self.is_empty_string(subValue) else subValue
 
     def orderbook_checksum_message(self, symbol: Str):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' orderbookChecksumMessage() requires a symbol argument')
-        return symbol + ' : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options["watchOrderBook"]["checksum"] = False'
+        return symbol + ' : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options["watchOrderBook"]["checksum"] = false'
 
-    def get_default_options(self):
+    def get_default_options(self) -> dict:
         return {
             # native-chain withdrawals of these currencies may need a destination tag / memo
-            'withdrawTagRequiredCurrencies': ['XRP', 'XLM', 'EOS', 'ATOM', 'HBAR', 'TON', 'KAVA', 'STX', 'XEM', 'IOST', 'OSMO', 'WAXP'],
+            'withdrawTagRequiredCurrencies': [
+                'XRP',
+                'XLM',
+                'EOS',
+                'ATOM',
+                'HBAR',
+                'TON',
+                'KAVA',
+                'STX',
+                'XEM',
+                'IOST',
+                'OSMO',
+                'WAXP',
+            ],
         }
 
     def safe_ledger_entry(self, entry: object, currency: Currency = None):
@@ -4145,9 +4176,8 @@ class BaseExchange(object):
                     direction = 'out'
                 if Precise.string_gt(after, before):
                     direction = 'in'
-        fee = self.safe_value(entry, 'fee')
-        if fee is not None:
-            fee = self.parse_fee_numeric(fee)
+        rawFee = self.safe_dict(entry, 'fee')
+        fee = None if (rawFee is None) else self.parse_fee_numeric(rawFee)
         timestamp = self.safe_integer(entry, 'timestamp')
         info = self.safe_dict(entry, 'info', {})
         return {
@@ -4170,10 +4200,11 @@ class BaseExchange(object):
 
     def safe_currency_structure(self, currency: dict):
         # derive data from networks: deposit, withdraw, active, fee, limits, precision
-        networks = self.safe_dict(currency, 'networks', {})
-        keys = list(networks.keys())
-        length = len(keys)
-        if length != 0:
+        # Skip dictionary checks and key enumeration when no networks were supplied.
+        if 'networks' in currency:
+            networks = self.safe_dict(currency, 'networks', {})
+            keys = list(networks.keys())
+            length = len(keys)
             for i in range(0, length):
                 key = keys[i]
                 network = self.safe_dict(networks, key, {})
@@ -4230,6 +4261,19 @@ class BaseExchange(object):
                     'deposit': self.extend(limitsDepositMain, limitsDepositNew),
                     'withdraw': self.extend(limitsWithdrawMain, limitsWithdrawNew),
                 })
+        # Avoid building nested limits when the exchange already supplied them.
+        defaultLimits = None
+        if not ('limits' in currency):
+            defaultLimits = {
+                'deposit': {
+                    'min': None,
+                    'max': None,
+                },
+                'withdraw': {
+                    'min': None,
+                    'max': None,
+                },
+            }
         return self.extend({
             'info': None,
             'id': None,
@@ -4244,16 +4288,7 @@ class BaseExchange(object):
             'fee': None,
             'fees': {},
             'networks': {},
-            'limits': {
-                'deposit': {
-                    'min': None,
-                    'max': None,
-                },
-                'withdraw': {
-                    'min': None,
-                    'max': None,
-                },
-            },
+            'limits': defaultLimits,
         }, currency)
 
     def safe_market_structure(self, market: dict = None):
@@ -4344,10 +4379,6 @@ class BaseExchange(object):
         marketValues = self.sort_by(self.to_array(markets), 'spot', True, True)
         for i in range(0, len(marketValues)):
             value = self.safe_dict(marketValues, i, {})
-            id = self.safe_string(value, 'id', '')
-            if not (id in marketsById):
-                marketsById[id] = []
-            marketsById[id].append(value)
             # strip undefined-valued keys from the parsed market before deepExtend,
             # otherwise an explicit `taker: undefined` (from safeMarketStructure)
             # would clobber the fee defaults from this.fees['trading'] in the merge
@@ -4367,6 +4398,10 @@ class BaseExchange(object):
                 market['subType'] = 'inverse'
             else:
                 market['subType'] = None
+            id = self.safe_string(market, 'id', '')
+            if not (id in marketsById):
+                marketsById[id] = []
+            marketsById[id].append(market)
             values.append(market)
         self.markets = self.map_to_safe_map(self.index_by(values, 'symbol'))
         self.markets_by_id = self.map_to_safe_map(marketsById)
@@ -4394,7 +4429,7 @@ class BaseExchange(object):
                         'id': self.safe_string_2(market, 'baseId', 'base'),
                         'numericId': self.safe_integer(market, 'baseNumericId'),
                         'code': self.safe_string(market, 'base'),
-                        'precision': self.safe_value_2(marketPrecision, 'base', 'amount', defaultCurrencyPrecision),
+                        'precision': self.safe_number_2(marketPrecision, 'base', 'amount', defaultCurrencyPrecision),
                     })
                     baseCurrencies.append(currency)
                 if 'quote' in market:
@@ -4402,20 +4437,20 @@ class BaseExchange(object):
                         'id': self.safe_string_2(market, 'quoteId', 'quote'),
                         'numericId': self.safe_integer(market, 'quoteNumericId'),
                         'code': self.safe_string(market, 'quote'),
-                        'precision': self.safe_value_2(marketPrecision, 'quote', 'price', defaultCurrencyPrecision),
+                        'precision': self.safe_number_2(marketPrecision, 'quote', 'price', defaultCurrencyPrecision),
                     })
                     quoteCurrencies.append(currency)
             baseCurrencies = self.sort_by(baseCurrencies, 'code', False, '')
             quoteCurrencies = self.sort_by(quoteCurrencies, 'code', False, '')
             self.baseCurrencies = self.map_to_safe_map(self.index_by(baseCurrencies, 'code'))
             self.quoteCurrencies = self.map_to_safe_map(self.index_by(quoteCurrencies, 'code'))
-            groupedCurrencies = self.group_by(self.array_concat(baseCurrencies, quoteCurrencies), 'code')
+            groupedCurrencies = self.group_by((baseCurrencies + quoteCurrencies), 'code')
             codes = list(groupedCurrencies.keys())
             resultingCurrencies = []
             for i in range(0, len(codes)):
                 code = codes[i]
                 groupedCurrenciesCode = self.safe_list(groupedCurrencies, code, [])
-                highestPrecisionCurrency = self.safe_value(groupedCurrenciesCode, 0)
+                highestPrecisionCurrency = groupedCurrenciesCode[0]
                 for j in range(1, len(groupedCurrenciesCode)):
                     currentCurrency = groupedCurrenciesCode[j]
                     currentPrecision = self.safe_number(currentCurrency, 'precision')
@@ -4454,11 +4489,12 @@ class BaseExchange(object):
         self.quoteCurrencies = sourceExchange.quoteCurrencies
         self.codes = sourceExchange.codes
         # check marketHelperProps
-        sourceExchangeHelpers = self.safe_list(sourceExchange.options, 'marketHelperProps', [])
+        sourceOptions = sourceExchange.options
+        sourceExchangeHelpers = self.safe_list(sourceOptions, 'marketHelperProps', [])
         for i in range(0, len(sourceExchangeHelpers)):
             helper = self.safe_string(sourceExchangeHelpers, i, '')
-            if sourceExchange.options[helper] is not None:
-                self.options[helper] = sourceExchange.options[helper]
+            if sourceOptions[helper] is not None:
+                self.options[helper] = sourceOptions[helper]
         return self
 
     def get_describe_for_extended_ws_exchange(self, currentRestInstance: object, parentRestInstance: object, wsBaseDescribe: dict):
@@ -4525,28 +4561,23 @@ class BaseExchange(object):
         parseFilled = (filled is None)
         parseCost = (cost is None)
         parseLastTradeTimeTimestamp = (lastTradeTimeTimestamp is None)
-        fee = self.safe_value(orderDict, 'fee')
+        fee = self.safe_dict(orderDict, 'fee')
         parseFee = (fee is None)
-        parseFees = self.safe_value(orderDict, 'fees') is None
+        parseFees = self.safe_list(orderDict, 'fees') is None
         parseSymbol = symbol is None
         parseSide = side is None
         shouldParseFees = parseFee or parseFees
         tradeFeeCopies = []
         trades = []
-        isTriggerOrSLTpOrder = ((self.safe_string(orderDict, 'triggerPrice') is not None or (self.safe_string(orderDict, 'stopLossPrice') is not None)) or (self.safe_string(orderDict, 'takeProfitPrice') is not None))
         if parseFilled or parseCost or shouldParseFees:
-            # const oldNumber = this.number;
-            # we parse trades as strings here!
-            # i don't think this is needed anymore
-            # (this as any).number = String;
-            firstTrade = self.safe_dict(self.safe_value(orderDict, 'trades'), 0)
-            # parse trades if they haven't already been parsed
-            tradesAreParsed = ((firstTrade is not None) and ('info' in firstTrade) and ('id' in firstTrade))
-            if not tradesAreParsed:
-                trades = self.parse_trades(self.safe_list(orderDict, 'trades', []), market)
-            else:
-                trades = self.safe_list(orderDict, 'trades', [])
-            # this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
+            trades = self.safe_list(orderDict, 'trades', [])
+            # Skip trade parsing for orders with no fills.
+            rawTradesLength = len(trades)
+            if rawTradesLength > 0:
+                firstTrade = self.safe_dict(trades, 0)
+                tradesAreParsed = ((firstTrade is not None) and ('info' in firstTrade) and ('id' in firstTrade))
+                if not tradesAreParsed:
+                    trades = self.parse_trades(trades, market)
             tradesLength = len(trades)
             if tradesLength > 0:
                 if parseFilled:
@@ -4586,11 +4617,15 @@ class BaseExchange(object):
                                 tradeFee = tradeFees[j]
                                 tradeFeeCopies.append(self.extend({}, tradeFee))
                         else:
-                            tradeFee = self.safe_value(trade, 'fee')
+                            tradeFee = self.safe_dict(trade, 'fee')
                             if tradeFee is not None:
                                 tradeFeeCopies.append(self.extend({}, tradeFee))
-        if shouldParseFees:
-            fees = self.array_concat(self.safe_list(orderDict, 'fees', []), tradeFeeCopies)
+        # Skip fee aggregation when neither the order nor its trades report fees.
+        tradeFeeCount = len(tradeFeeCopies)
+        if parseFee and parseFees and (tradeFeeCount == 0):
+            orderDict['fees'] = []
+        elif shouldParseFees:
+            fees = (self.safe_list(orderDict, 'fees', []) + tradeFeeCopies)
             reducedFees = fees
             if self.reduceFees:
                 reducedFees = self.reduce_fees_by_currency(fees)
@@ -4621,44 +4656,21 @@ class BaseExchange(object):
                 remaining = Precise.string_sub(amount, filled)
             elif status == 'closed':
                 remaining = '0'
-        # ensure that the average field is calculated correctly
-        inverse = self.safe_bool(market, 'inverse', False)
-        contractSize = self.number_to_string(self.safe_value(market, 'contractSize', 1))
-        # inverse
-        # price = filled * contract size / cost
-        #
-        # linear
-        # price = cost / (filled * contract size)
-        if average is None:
-            if (filled is not None) and (cost is not None) and Precise.string_gt(filled, '0'):
-                filledTimesContractSize = Precise.string_mul(filled, contractSize)
-                if inverse:
-                    average = Precise.string_div(filledTimesContractSize, cost)
-                else:
-                    average = Precise.string_div(cost, filledTimesContractSize)
-        # similarly
-        # inverse
-        # cost = filled * contract size / price
-        #
-        # linear
-        # cost = filled * contract size * price
-        costPriceExists = (average is not None) or (price is not None)
-        if parseCost and (filled is not None) and costPriceExists:
-            multiplyPrice = None
-            if average is None:
-                multiplyPrice = price
-            else:
-                multiplyPrice = average
-            # contract trading
+        # Defer market lookups and decimal math until we need to derive average or cost.
+        calculateAverage = (average is None) and (filled is not None) and (cost is not None) and Precise.string_gt(filled, '0')
+        calculateCost = parseCost and (filled is not None) and ((average is not None) or (price is not None) or calculateAverage)
+        if calculateAverage or calculateCost:
+            inverse = self.safe_bool(market, 'inverse', False)
+            contractSize = self.number_to_string(self.safe_value(market, 'contractSize', 1))
             filledTimesContractSize = Precise.string_mul(filled, contractSize)
-            if inverse:
-                cost = Precise.string_div(filledTimesContractSize, multiplyPrice)
-            else:
-                cost = Precise.string_mul(filledTimesContractSize, multiplyPrice)
+            if calculateAverage:
+                average = Precise.string_div(filledTimesContractSize, cost) if (inverse) else Precise.string_div(cost, filledTimesContractSize)
+            if parseCost and ((average is not None) or (price is not None)):
+                multiplyPrice = price if (average is None) else average
+                cost = Precise.string_div(filledTimesContractSize, multiplyPrice) if (inverse) else Precise.string_mul(filledTimesContractSize, multiplyPrice)
         # support for market orders
         orderType = self.safe_string(orderDict, 'type')
-        emptyPrice = (price is None) or Precise.string_equals(price, '0')
-        if emptyPrice and (orderType == 'market'):
+        if (orderType == 'market') and ((price is None) or Precise.string_equals(price, '0')):
             price = average
         # we have trades with string values at this point so we will mutate them
         numericTrades = []
@@ -4683,16 +4695,16 @@ class BaseExchange(object):
             numericTrades.append(entry)
         trades = numericTrades
         timeInForce = self.safe_string(orderDict, 'timeInForce')
-        postOnly = self.safe_value(orderDict, 'postOnly')
-        # timeInForceHandling
+        requestedPostOnly = self.safe_bool(orderDict, 'postOnly')
+        postOnly = requestedPostOnly
+        # Only look up trigger prices for market orders missing timeInForce.
         if timeInForce is None:
-            if not isTriggerOrSLTpOrder and (self.safe_string(orderDict, 'type') == 'market'):
+            if (orderType == 'market') and (self.safe_string(orderDict, 'triggerPrice') is None) and (self.safe_string(orderDict, 'stopLossPrice') is None) and (self.safe_string(orderDict, 'takeProfitPrice') is None):
                 timeInForce = 'IOC'
             # allow postOnly override
-            if postOnly is True:
+            if requestedPostOnly is True:
                 timeInForce = 'PO'
-        elif postOnly is None:
-            # timeInForce is not undefined here
+        elif requestedPostOnly is None:
             postOnly = timeInForce == 'PO'
         timestamp = self.safe_integer(orderDict, 'timestamp')
         lastUpdateTimestamp = self.safe_integer(orderDict, 'lastUpdateTimestamp')
@@ -4708,7 +4720,7 @@ class BaseExchange(object):
             'timestamp': timestamp,
             'datetime': datetime,
             'symbol': symbol,
-            'type': self.safe_string(orderDict, 'type'),
+            'type': orderType,
             'side': side,
             'lastTradeTimestamp': lastTradeTimeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -4721,13 +4733,13 @@ class BaseExchange(object):
             'timeInForce': timeInForce,
             'postOnly': postOnly,
             'trades': trades,
-            'reduceOnly': self.safe_value(orderDict, 'reduceOnly'),
-            'stopPrice': triggerPrice,  # ! deprecated, use triggerPrice instead
+            'reduceOnly': self.safe_bool(orderDict, 'reduceOnly'),
+            'stopPrice': triggerPrice,
             'triggerPrice': triggerPrice,
             'takeProfitPrice': takeProfitPrice,
             'stopLossPrice': stopLossPrice,
             'status': status,
-            'fee': self.safe_value(orderDict, 'fee'),
+            'fee': self.safe_dict(orderDict, 'fee'),
         })
 
     def parse_orders(self, orders: list, market: Market = None, since: Int = None, limit: Int = None, params: dict = {}):
@@ -4794,7 +4806,7 @@ class BaseExchange(object):
         else:
             key = 'base'
         # for derivatives, the fee is in 'settle' currency
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             key = 'settle'
         # even if `takerOrMaker` argument was set to 'maker', for 'market' orders we should forcefully override it to 'taker'
         takerOrMakerResolved = 'taker' if (type == 'market') else takerOrMaker
@@ -4842,19 +4854,27 @@ class BaseExchange(object):
         amount = self.safe_string(trade, 'amount')
         price = self.safe_string(trade, 'price')
         cost = self.safe_string(trade, 'cost')
-        if cost is None:
-            # contract trading
+        # Avoid contract lookups and decimal math unless we can derive cost.
+        if (cost is None) and (price is not None) and (amount is not None):
             contractSize = self.safe_string(market, 'contractSize')
-            multiplyPrice = price
-            if contractSize is not None:
+            if contractSize is None:
+                cost = Precise.string_mul(price, amount)
+            else:
                 inverse = self.safe_bool(market, 'inverse', False)
-                if inverse:
-                    multiplyPrice = Precise.string_div('1', price)
-                multiplyPrice = Precise.string_mul(multiplyPrice, contractSize)
-            cost = Precise.string_mul(multiplyPrice, amount)
-        resultFee, resultFees = self.parsed_fee_and_fees(trade)
-        trade['fee'] = resultFee
-        trade['fees'] = resultFees
+                multiplyPrice = Precise.string_div('1', price) if (inverse) else price
+                cost = Precise.string_mul(Precise.string_mul(multiplyPrice, contractSize), amount)
+        # Bypass fee parsing for public trades without fee data.
+        if (self.safe_dict(trade, 'fee') is None) and (self.safe_list(trade, 'fees') is None):
+            emptyFee = {
+                'cost': None,
+                'currency': None,
+            }
+            trade['fee'] = emptyFee
+            trade['fees'] = []
+        else:
+            resultFee, resultFees = self.parsed_fee_and_fees(trade)
+            trade['fee'] = resultFee
+            trade['fees'] = resultFees
         trade['amount'] = self.parse_number(amount)
         trade['price'] = self.parse_number(price)
         trade['cost'] = self.parse_number(cost)
@@ -4875,19 +4895,26 @@ class BaseExchange(object):
             return id
         return None
 
-    def parsed_fee_and_fees(self, container: object):
+    def parsed_fee_and_fees(self, container: dict):
         parsedFees = []
         fee = self.safe_dict(container, 'fee')
         feeDefined = fee is not None
         feesDefined = self.safe_list(container, 'fees') is not None
+        if not feeDefined and not feesDefined:
+            # the common case for public trades: the fee is empty and `fees` is an empty array
+            emptyFee = {
+                'cost': None,
+                'currency': None,
+            }
+            return [emptyFee, parsedFees]
         # parsing only if at least one of them is defined
         if feeDefined or feesDefined:
             feeList = []
-            if feeDefined:
+            if fee is not None:
                 fee = self.parse_fee_numeric(fee)
                 feeList.append(fee)
             # when 'fees' are not set, the single fee is the list, otherwise reparse them
-            rawFees = self.array_concat(self.safe_list(container, 'fees', feeList), [])
+            rawFees = (self.safe_list(container, 'fees', feeList) + [])
             reducedFees = rawFees
             if self.reduceFees:
                 reducedFees = self.reduce_fees_by_currency(rawFees)
@@ -4906,7 +4933,7 @@ class BaseExchange(object):
             }
         return [self.extend({}, fee), parsedFees]
 
-    def parse_fee_numeric(self, fee: object):
+    def parse_fee_numeric(self, fee: dict):
         result = self.extend({}, fee)
         result['cost'] = self.safe_number(result, 'cost')  # ensure numeric
         if 'rate' in result:
@@ -4949,7 +4976,7 @@ class BaseExchange(object):
     def string_to_base16(self, str: object):
         return '0x' + self.binary_to_base16(self.base64_to_binary(self.string_to_base64(str)))
 
-    def reduce_fees_by_currency(self, fees: object):
+    def reduce_fees_by_currency(self, fees: list):
         #
         # this function takes a list of fee structures having the following format
         #
@@ -5007,18 +5034,17 @@ class BaseExchange(object):
                 if cost is None:
                     # omit undefined cost, as it does not make sense, however, don't omit '0' costs, as they still make sense
                     continue
-                if not (feeCurrencyCode in reduced):
-                    reduced[feeCurrencyCode] = {}
+                rates = self.safe_dict(reduced, feeCurrencyCode, {})
                 rateKey = '' if (rate is None) else rate
-                if rateKey in reduced[feeCurrencyCode]:
-                    previousCost = self.safe_string(reduced[feeCurrencyCode][rateKey], 'cost')
+                if rateKey in rates:
+                    previousCost = self.safe_string(rates[rateKey], 'cost')
                     summedRateFee = {
                         'currency': code,
                         'cost': Precise.string_add(previousCost, cost),
                     }
                     if rate is not None:
                         summedRateFee['rate'] = rate
-                    reduced[feeCurrencyCode][rateKey] = summedRateFee
+                    rates[rateKey] = summedRateFee
                 else:
                     newRateFee = {
                         'currency': code,
@@ -5026,13 +5052,14 @@ class BaseExchange(object):
                     }
                     if rate is not None:
                         newRateFee['rate'] = rate
-                    reduced[feeCurrencyCode][rateKey] = newRateFee
+                    rates[rateKey] = newRateFee
+                reduced[feeCurrencyCode] = rates
         result = []
         feeValues = list(reduced.values())
         for i in range(0, len(feeValues)):
             feeValue = self.safe_dict(feeValues, i, {})
             reducedFeeValues = list(feeValue.values())
-            result = self.array_concat(result, reducedFeeValues)
+            result = (result + reducedFeeValues)
         return result
 
     def safe_ticker(self, ticker: dict, market: Market = None):
@@ -5044,7 +5071,8 @@ class BaseExchange(object):
         vwap = self.safe_string(ticker, 'vwap')
         baseVolume = self.safe_string(ticker, 'baseVolume')
         quoteVolume = self.safe_string(ticker, 'quoteVolume')
-        if vwap is None:
+        # Skip decimal division when either volume is missing.
+        if (vwap is None) and (baseVolume is not None) and (quoteVolume is not None):
             vwap = Precise.string_div(self.omit_zero(quoteVolume), baseVolume)
         # calculate open
         if change is not None:
@@ -5156,7 +5184,7 @@ class BaseExchange(object):
     def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}):
         raise NotSupported(self.id + ' watchOHLCV() is not supported yet')
 
-    def convert_trading_view_to_ohlcv(self, ohlcvs: dict, timestamp='t', open='o', high='h', low='l', close='c', volume='v', ms=False):
+    def convert_trading_view_to_ohlcv(self, ohlcvs: dict, timestamp: str = 't', open: str = 'o', high: str = 'h', low: str = 'l', close: str = 'c', volume: str = 'v', ms: bool = False):
         result = []
         timestamps = self.safe_list(ohlcvs, timestamp, [])
         opens = self.safe_list(ohlcvs, open, [])
@@ -5165,17 +5193,18 @@ class BaseExchange(object):
         closes = self.safe_list(ohlcvs, close, [])
         volumes = self.safe_list(ohlcvs, volume, [])
         for i in range(0, len(timestamps)):
+            timestampValue = self.safe_integer(timestamps, i) if ms else self.safe_timestamp(timestamps, i)
             result.append([
-                self.safe_integer(timestamps, i) if ms else self.safe_timestamp(timestamps, i),
-                self.safe_value(opens, i),
-                self.safe_value(highs, i),
-                self.safe_value(lows, i),
-                self.safe_value(closes, i),
-                self.safe_value(volumes, i),
+                timestampValue,
+                self.safe_number(opens, i),
+                self.safe_number(highs, i),
+                self.safe_number(lows, i),
+                self.safe_number(closes, i),
+                self.safe_number(volumes, i),
             ])
         return result
 
-    def convert_ohlcv_to_trading_view(self, ohlcvs: list[list[float]], timestamp='t', open='o', high='h', low='l', close='c', volume='v', ms=False):
+    def convert_ohlcv_to_trading_view(self, ohlcvs: list[list[float]], timestamp: str = 't', open: str = 'o', high: str = 'h', low: str = 'l', close: str = 'c', volume: str = 'v', ms: bool = False):
         result = {}
         result[timestamp] = []
         result[open] = []
@@ -5185,7 +5214,7 @@ class BaseExchange(object):
         result[volume] = []
         for i in range(0, len(ohlcvs)):
             ohlcv = ohlcvs[i]
-            rawTs = self.safe_integer(ohlcvs[i], 0)
+            rawTs = self.safe_integer(ohlcv, 0)
             ts = rawTs
             if not ms and (rawTs is not None):
                 ts = self.parse_to_int(rawTs / 1000)
@@ -5203,8 +5232,8 @@ class BaseExchange(object):
             resultVolume.append(ohlcv[5])
         return result
 
-    def fetch_web_endpoint(self, method: str, endpointMethod: object, returnAsJson: bool, startRegex: Str = None, endRegex: Str = None):
-        options = self.safe_value(self.options, method, {})
+    def fetch_web_endpoint(self, method: str, endpointMethod: str, returnAsJson: bool, startRegex: Str = None, endRegex: Str = None):
+        options = self.safe_dict(self.options, method, {})
         muteOnFailure = self.safe_bool(options, 'webApiMuteFailure', True)
         try:
             # if it was not explicitly disabled, then don't fetch
@@ -5259,7 +5288,7 @@ class BaseExchange(object):
         """
         :param str[]|None symbols: list of unified symbols
         :returns str[]|None: list of exchange-specific market ids
- Overloads: non-None `string[]` input yields `string[]`; optional input yields `Strings`.
+        Overloads: non-null `string[]` input yields `string[]`; optional input yields `Strings`.
         """
         if symbols is None:
             return symbols
@@ -5288,7 +5317,7 @@ class BaseExchange(object):
             result.append(self.market(symbols[i]))
         return result
 
-    def market_symbols(self, symbols: Strings = None, type: Str = None, allowEmpty=True, sameTypeOnly=False, sameSubTypeOnly=False):
+    def market_symbols(self, symbols: Strings = None, type: Str = None, allowEmpty: bool = True, sameTypeOnly: bool = False, sameSubTypeOnly: bool = False):
         """
         :param str[]|None symbols: list of unified symbols
         :param str|None type: filter by market type
@@ -5296,7 +5325,7 @@ class BaseExchange(object):
         :param boolean sameTypeOnly: require all markets to share type
         :param boolean sameSubTypeOnly: require all markets to share linear/inverse subType
         :returns str[]|None: validated unified symbols
- Overloads: `allowEmpty: False` or non-None `string[]` input yields `string[]`; permissive form yields `Strings`.
+        Overloads: `allowEmpty: False` or non-null `string[]` input yields `string[]`; permissive form yields `Strings`.
         """
         if symbols is None:
             if not allowEmpty:
@@ -5311,16 +5340,16 @@ class BaseExchange(object):
         for i in range(0, len(symbols)):
             market = self.market(symbols[i])
             if sameTypeOnly and (marketType is not None):
-                if self.safe_string(market, 'type') != marketType:
+                if market['type'] != marketType:
                     raise BadRequest(self.id + ' symbols must be of the same type, either ' + marketType + ' or ' + market['type'] + '.')
             if sameSubTypeOnly and (isLinearSubType is not None):
-                if self.safe_bool(market, 'linear') != isLinearSubType:
+                if market['linear'] != isLinearSubType:
                     raise BadRequest(self.id + ' symbols must be of the same subType, either linear or inverse.')
-            if type is not None and self.safe_string(market, 'type') != type:
+            if type is not None and market['type'] != type:
                 raise BadRequest(self.id + ' symbols must be of the same type ' + type + '. If the type is incorrect you can change it in options or the params of the request')
-            marketType = self.safe_string(market, 'type')
-            if not self.safe_bool(market, 'spot', False):
-                isLinearSubType = self.safe_bool(market, 'linear')
+            marketType = market['type']
+            if not market['spot']:
+                isLinearSubType = market['linear']
             symbol = self.safe_string(market, 'symbol', symbols[i])
             result.append(symbol)
         return result
@@ -5340,14 +5369,14 @@ class BaseExchange(object):
             result.append(self.parse_order_book_bid_ask(bidasksValue[i], priceKey, amountKey, countOrIdKey))
         return result
 
-    def parse_order_book_bids_asks_l3(self, bidasks: object, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
+    def parse_order_book_bids_asks_l3(self, bidasks: list, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
         bidasksValue = self.to_array(bidasks)
         result = []
         for i in range(0, len(bidasksValue)):
             result.append(self.parse_order_book_bid_ask_l3(bidasksValue[i], priceKey, amountKey, countOrIdKey))
         return result
 
-    def filter_by_key(self, objects: list[object], key: IndexType, value: Str = None):
+    def filter_by_key(self, objects: list, key: IndexType, value: Str = None):
         result = []
         for i in range(0, len(objects)):
             objectValue = self.safe_string(objects[i], key)
@@ -5355,18 +5384,18 @@ class BaseExchange(object):
                 result.append(objects[i])
         return result
 
-    def filter_by_symbol(self, objects: list[object], symbol: Str = None):
+    def filter_by_symbol(self, objects: list, symbol: Str = None):
         return self.filter_by_key(objects, 'symbol', symbol)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: object, market: Market = None):
         if isinstance(ohlcv, list):
             return [
-                self.safe_integer(ohlcv, 0),  # timestamp
-                self.safe_number(ohlcv, 1),  # open
-                self.safe_number(ohlcv, 2),  # high
-                self.safe_number(ohlcv, 3),  # low
-                self.safe_number(ohlcv, 4),  # close
-                self.safe_number(ohlcv, 5),  # volume
+                self.safe_integer(ohlcv, 0),
+                self.safe_number(ohlcv, 1),
+                self.safe_number(ohlcv, 2),
+                self.safe_number(ohlcv, 3),
+                self.safe_number(ohlcv, 4),
+                self.safe_number(ohlcv, 5),
             ]
         return [
             self.safe_integer(ohlcv, 'timestamp'),
@@ -5410,10 +5439,10 @@ class BaseExchange(object):
 
     def network_code_to_id(self, networkCode: Str, currencyCode: Str = None):
         """
- @ignore
-        tries to convert the provided networkCode(a unified network code or one of its aliases) to a network id. In order to achieve self, derived class needs to have 'options->networks' defined.
+        @ignore
+        tries to convert the provided networkCode (a unified network code or one of its aliases) to a network id. In order to achieve this, derived class needs to have 'options->networks' defined.
         :param str networkCode: unified network code
-        :param str currencyCode: unified currency code, but self argument is not required by default, unless there is an exchange(like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
+        :param str currencyCode: unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
         :returns str|None: exchange-specific network id
         """
         if networkCode is None:
@@ -5440,10 +5469,10 @@ class BaseExchange(object):
 
     def network_id_to_code(self, networkId: Str = None, currencyCode: Str = None):
         """
- @ignore
-        tries to convert the provided exchange-specific networkId to an unified network Code. In order to achieve self, derived class needs to have "options['networksById']" defined.
+        @ignore
+        tries to convert the provided exchange-specific networkId to an unified network Code. In order to achieve this, derived class needs to have "options['networksById']" defined.
         :param str networkId: exchange specific network id/title, like: TRON, Trc-20, usdt-erc20, etc
-        :param str|None currencyCode: unified currency code, but self argument is not required by default, unless there is an exchange(like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
+        :param str|None currencyCode: unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
         :returns str|None: unified network code
         """
         if networkId is None:
@@ -5459,7 +5488,7 @@ class BaseExchange(object):
         # if it was not defined by user, we should not set it from 'defaultNetworks', because handleNetworkCodeAndParams is for only request-side and thus we do not fill it with anything. We can only use 'defaultNetworks' after parsing response-side
         return [networkCodeInParams, paramsOmitted]
 
-    def select_network_key_from_networks(self, currencyCode: str, networkCode: Str, indexedNetworkEntries: dict, isIndexedByUnifiedNetworkCode=False):
+    def select_network_key_from_networks(self, currencyCode: str, networkCode: Str, indexedNetworkEntries: dict, isIndexedByUnifiedNetworkCode: bool = False):
         # this method is used against raw & unparse network entries, which are just indexed by network id
         chosenNetworkId = None
         availableNetworkIds = list(indexedNetworkEntries.keys())
@@ -5476,18 +5505,17 @@ class BaseExchange(object):
                     chosenNetworkId = networkIdOrCode
                 else:
                     raise NotSupported(self.id + ' - ' + networkIdOrCode + ' network was not found for ' + currencyCode + ', use one of ' + ', '.join(availableNetworkIds))
+        elif responseNetworksLength == 0:
+            raise NotSupported(self.id + ' - no networks were returned for ' + currencyCode)
         else:
-            if responseNetworksLength == 0:
-                raise NotSupported(self.id + ' - no networks were returned for ' + currencyCode)
-            else:
-                # if networkCode was not provided by user, then we try to use the default network (if it was defined in "defaultNetworks"), otherwise, we just return the first network entry
-                defaultNetworkCode = self.safe_string(self.safe_dict(self.options, 'defaultNetworks', {}), currencyCode, self.safe_string(self.options, 'defaultNetwork'))
-                defaultNetworkId = defaultNetworkCode if isIndexedByUnifiedNetworkCode else self.network_code_to_id(defaultNetworkCode, currencyCode)
-                if defaultNetworkId is None:
-                    raise ExchangeError(self.id + ' selectNetworkKeyFromNetworks() missing defaultNetworkId')
-                if defaultNetworkId in indexedNetworkEntries:
-                    return defaultNetworkId
-                raise NotSupported(self.id + ' - can not determine the default network, please pass param["network"] one from : ' + ', '.join(availableNetworkIds))
+            # if networkCode was not provided by user, then we try to use the default network (if it was defined in "defaultNetworks"), otherwise, we just return the first network entry
+            defaultNetworkCode = self.safe_string(self.safe_dict(self.options, 'defaultNetworks', {}), currencyCode, self.safe_string(self.options, 'defaultNetwork'))
+            defaultNetworkId = defaultNetworkCode if isIndexedByUnifiedNetworkCode else self.network_code_to_id(defaultNetworkCode, currencyCode)
+            if defaultNetworkId is None:
+                raise ExchangeError(self.id + ' selectNetworkKeyFromNetworks() missing defaultNetworkId')
+            if defaultNetworkId in indexedNetworkEntries:
+                return defaultNetworkId
+            raise NotSupported(self.id + ' - can not determine the default network, please pass param["network"] one from : ' + ', '.join(availableNetworkIds))
         return chosenNetworkId
 
     def safe_number_2(self, dictionary: object | None, key1: NullableIndexType, key2: NullableIndexType, d: Num = None):
@@ -5506,7 +5534,7 @@ class BaseExchange(object):
             'nonce': None,
         }
 
-    def parse_order_book_l3(self, orderbook: object | None, symbol: Str, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
+    def parse_order_book_l3(self, orderbook: object | None, symbol: Str, timestamp: Int = None, bidsKey: str = 'bids', asksKey: str = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
         bids = self.parse_order_book_bids_asks_l3(self.safe_list(orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey)
         asks = self.parse_order_book_bids_asks_l3(self.safe_list(orderbook, asksKey, []), priceKey, amountKey, countOrIdKey)
         return {
@@ -5536,28 +5564,29 @@ class BaseExchange(object):
             symbolsLength = len(symbolsNormalized)
         noSymbols = (symbolsNormalized is None) or (symbolsLength == 0)
         if isinstance(response, list):
-            for i in range(0, len(response)):
-                item = self.safe_value(response, i)
+            tierRows = response
+            for i in range(0, len(tierRows)):
+                item = tierRows[i]
                 id = None if (marketIdKey is None) else self.safe_string(item, marketIdKey)
                 market = self.safe_market(id, None, None, 'swap')
                 symbol = self.safe_string(market, 'symbol', '')
-                contract = self.safe_bool(market, 'contract', False)
-                if (contract) and (noSymbols or ((symbolsNormalized is not None) and self.in_array(symbol, symbolsNormalized))):
+                contract = market['contract']
+                if (contract) and (noSymbols or ((symbolsNormalized is not None) and (symbol in symbolsNormalized))):
                     tiers[symbol] = self.parse_market_leverage_tiers(item, market)
         else:
             tiersById = self.extend({}, response)
             keys = list(tiersById.keys())
             for i in range(0, len(keys)):
                 marketId = keys[i]
-                item = self.safe_value(tiersById, marketId)
+                item = tiersById[marketId]
                 market = self.safe_market(marketId, None, None, 'swap')
                 symbol = self.safe_string(market, 'symbol', '')
-                contract = self.safe_bool(market, 'contract', False)
-                if (contract) and (noSymbols or ((symbolsNormalized is not None) and self.in_array(symbol, symbolsNormalized))):
+                contract = market['contract']
+                if (contract) and (noSymbols or ((symbolsNormalized is not None) and (symbol in symbolsNormalized))):
                     tiers[symbol] = self.parse_market_leverage_tiers(item, market)
         return tiers
 
-    def load_trading_limits(self, symbols: Strings = None, reload=False, params: dict = {}):
+    def load_trading_limits(self, symbols: Strings = None, reload: bool = False, params: dict = {}):
         if self.has['fetchTradingLimits'] is not None and self.has['fetchTradingLimits'] is not False:
             if reload or not ('limitsLoaded' in self.options):
                 response = self.fetch_trading_limits(symbols)
@@ -5577,9 +5606,7 @@ class BaseExchange(object):
         # if contractSize is undefined get from market
         contractSize = self.safe_number(position, 'contractSize')
         symbol = self.safe_string(position, 'symbol')
-        market = None
-        if symbol is not None:
-            market = self.safe_value(self.markets, symbol)
+        market = None if (symbol is None) else self.safe_dict(self.markets, symbol)
         if contractSize is None and market is not None:
             contractSize = self.safe_number(market, 'contractSize')
             position['contractSize'] = contractSize
@@ -5629,13 +5656,12 @@ class BaseExchange(object):
                         priceDiff = Precise.string_sub(invEntry, invLiq)
                     else:
                         priceDiff = Precise.string_abs(Precise.string_sub(invEntry, invLiq))
+                elif side == 'long':
+                    priceDiff = Precise.string_sub(entryPriceString, liquidationPriceString)
+                elif side == 'short':
+                    priceDiff = Precise.string_sub(liquidationPriceString, entryPriceString)
                 else:
-                    if side == 'long':
-                        priceDiff = Precise.string_sub(entryPriceString, liquidationPriceString)
-                    elif side == 'short':
-                        priceDiff = Precise.string_sub(liquidationPriceString, entryPriceString)
-                    else:
-                        priceDiff = Precise.string_abs(Precise.string_sub(entryPriceString, liquidationPriceString))
+                    priceDiff = Precise.string_abs(Precise.string_sub(entryPriceString, liquidationPriceString))
             hasPriceDiff = (priceDiff is not None) and Precise.string_gt(priceDiff, '0')
             if (maintenanceMarginString is None) and hasEntryMargin and hasPriceDiff and hasContracts and hasContractSize:
                 lossFromEntry = Precise.string_mul(priceDiff, Precise.string_mul(contractsString, contractSizeString))
@@ -5766,11 +5792,10 @@ class BaseExchange(object):
                             pnlDiff = Precise.string_sub(invEntry, invMark)
                         elif side == 'short':
                             pnlDiff = Precise.string_sub(invMark, invEntry)
-                    else:
-                        if side == 'long':
-                            pnlDiff = Precise.string_sub(markPriceString, entryPriceString)
-                        elif side == 'short':
-                            pnlDiff = Precise.string_sub(entryPriceString, markPriceString)
+                    elif side == 'long':
+                        pnlDiff = Precise.string_sub(markPriceString, entryPriceString)
+                    elif side == 'short':
+                        pnlDiff = Precise.string_sub(entryPriceString, markPriceString)
                     if pnlDiff is not None:
                         candidateUpnl = Precise.string_mul(pnlDiff, totalSize)
                         if Precise.string_eq(candidateUpnl, '0') or Precise.string_ge(Precise.string_abs(candidateUpnl), '0.000001'):
@@ -5818,7 +5843,7 @@ class BaseExchange(object):
                     maintenanceMarginPercentageString = derivedMmp
                     position['maintenanceMarginPercentage'] = self.parse_number(derivedMmp)
             # 5. marginRatio = maintenanceMargin / collateral
-            marginRatio = self.safe_value(position, 'marginRatio')
+            marginRatio = self.safe_string(position, 'marginRatio')
             if (marginRatio is None) and (maintenanceMarginString is not None) and (collateralString is not None):
                 if Precise.string_gt(maintenanceMarginString, '0') and Precise.string_gt(collateralString, '0'):
                     derivedMarginRatio = Precise.string_div(maintenanceMarginString, collateralString, 4)
@@ -5827,7 +5852,7 @@ class BaseExchange(object):
         #
         # PERCENTAGE
         #
-        percentage = self.safe_value(position, 'percentage')
+        percentage = self.safe_string(position, 'percentage')
         if (percentage is None) and (unrealizedPnlString is not None) and (initialMarginString is not None):
             # as it was done in all implementations ( aax, btcex, bybit, deribit, gate, kucoinfutures, phemex )
             percentageString = Precise.string_mul(Precise.string_div(unrealizedPnlString, initialMarginString, 4), '100')
@@ -5921,13 +5946,13 @@ class BaseExchange(object):
 
     def incrementing_nonce(self) -> int:
         """
- @ignore
-        returns a strictly-increasing nonce for venues that reject duplicate nonces per signer
- the unit is whatever nonce() returns — the base default is seconds, so a venue that does not override
- nonce() gets a second-resolution counter that drifts ahead of wall clock under load, while venues
- needing milliseconds override nonce() as hyperliquid does. The counter is per exchange instance,
- so it narrows the duplicate-nonce race but does not remove it across instances or processes.
-        :returns int: a strictly-increasing nonce in the unit returned by nonce()
+        @ignore
+        returns a strictly-increasing nonce for venues that reject duplicate nonces per signer;
+        the unit is whatever nonce () returns — the base default is seconds, so a venue that does not override
+        nonce () gets a second-resolution counter that drifts ahead of wall clock under load, while venues
+        needing milliseconds override nonce () as hyperliquid does. The counter is per exchange instance,
+        so it narrows the duplicate-nonce race but does not remove it across instances or processes.
+        :returns int: a strictly-increasing nonce in the unit returned by nonce ()
         """
         currentNonce = self.nonce()
         self.lock_last_nonce()
@@ -5937,7 +5962,7 @@ class BaseExchange(object):
         self.unlock_last_nonce()
         return result
 
-    def set_headers(self, headers: object):
+    def set_headers(self, headers: dict):
         return headers
 
     def currency_id(self, code: Str):
@@ -5954,7 +5979,7 @@ class BaseExchange(object):
     def market_id(self, symbol: Str):
         market = self.market(symbol)
         if market is not None:
-            return self.safe_string(market, 'id')
+            return market['id']
         return symbol
 
     def symbol(self, symbol: Str):
@@ -5963,6 +5988,7 @@ class BaseExchange(object):
         market = self.market(symbol)
         return self.safe_string(market, 'symbol', symbol)
 
+    # eslint-enable no-unused-vars
     def handle_param_string(self, params: object, paramName: str, defaultValue: Str = None):
         value = self.safe_string(params, paramName, defaultValue)
         paramsOmitted = params
@@ -5970,6 +5996,7 @@ class BaseExchange(object):
             paramsOmitted = self.omit(params, paramName)
         return [value, paramsOmitted]
 
+    # eslint-enable no-unused-vars
     def handle_param_string_2(self, params: object, paramName1: str, paramName2: str, defaultValue: Str = None):
         value = self.safe_string_2(params, paramName1, paramName2, defaultValue)
         paramsOmitted = params
@@ -6005,17 +6032,15 @@ class BaseExchange(object):
             paramsOmitted = self.omit(params, [paramName1, paramName2])
         return [value, paramsOmitted]
 
-    def resolve_path(self, path: object, params: object):
-        return [
-            self.implode_params(path, params),
-            self.omit(params, self.extract_params(path)),
-        ]
+    def resolve_path(self, path: str, params: dict):
+        return [self.implode_params(path, params), self.omit(params, self.extract_params(path))]
 
-    def get_list_from_object_values(self, objects: object, key: str):
+    def get_list_from_object_values(self, objects: dict | list, key: str):
         newArray = self.to_array(objects)
         results = []
         for i in range(0, len(newArray)):
-            results.append(newArray[i][key])
+            item = newArray[i]
+            results.append(item[key])
         return results
 
     def get_list_from_array_index(self, rows: list, index: int):
@@ -6042,28 +6067,50 @@ class BaseExchange(object):
                     results.append(symbol)
         return results
 
-    def filter_by_array(self, objects: dict | list[object] | None, key: str, values: object = None, indexed=True):
+    def filter_by_array(self, objects: dict | list[object] | None, key: str, values: object = None, indexed: bool = True):
         objectsValue = self.to_array(objects)
         # return all of them if no values were passed
-        if (values is None) or (values is None) or (values is False) or (values == ''):
+        if self.is_empty_string(values) or ((isinstance(values, bool)) and (values is False)):
             # return indexed ? this.indexBy (objects, key) : objects;
             if indexed:
                 return self.index_by(objectsValue, key)
             else:
                 return objectsValue
+        # Index large string filters once instead of scanning the values for every row.
+        rowsLength = len(objectsValue)
+        useLookup = False
+        lookup = {}
+        if (rowsLength >= 64) and isinstance(values, list):
+            valuesLength = len(values)
+            if valuesLength >= 16:
+                useLookup = True
+                filters = self.to_array(values)
+                for j in range(0, len(filters)):
+                    candidate = filters[j]
+                    if not isinstance(candidate, str):
+                        useLookup = False
+                        break
+                    # Prefix keys to avoid special object properties and numeric key coercion.
+                    lookup[':' + candidate] = True
         results = []
         for i in range(0, len(objectsValue)):
-            if self.in_array(objectsValue[i][key], values):
-                results.append(objectsValue[i])
+            item = objectsValue[i]
+            fieldValue = item[key]
+            if useLookup and (isinstance(fieldValue, str)):
+                lookupKey = ':' + fieldValue
+                if lookupKey in lookup:
+                    results.append(item)
+            elif (fieldValue in values):
+                results.append(item)
         # return indexed ? this.indexBy (results, key) : results;
         if indexed:
             return self.index_by(results, key)
         return results
 
-    def filter_out_by_array(self, objects: object, key: str, values: object = None, indexed=True):
+    def filter_out_by_array(self, objects: dict | list[object] | None, key: str, values: object = None, indexed: bool = True):
         objectsValue = self.to_array(objects)
         # return all of them if no values were passed
-        if (values is None) or (values is None) or (values is False) or (values == ''):
+        if self.is_empty_string(values) or ((isinstance(values, bool)) and (values is False)):
             # return indexed ? this.indexBy (objects, key) : objects;
             if indexed:
                 return self.index_by(objectsValue, key)
@@ -6071,8 +6118,9 @@ class BaseExchange(object):
                 return objectsValue
         results = []
         for i in range(0, len(objectsValue)):
-            if not self.in_array(objectsValue[i][key], values):
-                results.append(objectsValue[i])
+            item = objectsValue[i]
+            if (item[key] not in values):
+                results.append(item)
         # return indexed ? this.indexBy (results, key) : results;
         if indexed:
             return self.index_by(results, key)
@@ -6092,7 +6140,13 @@ class BaseExchange(object):
         for i in range(0, retriesMaxRetriesOnFailure + 1):
             fetchData = None
             if fetchDataCacheEnabled:
-                fetchData = {'request': None, 'response': {'body': None}, 'error': None}
+                fetchData = {
+                    'request': None,
+                    'response': {
+                        'body': None,
+                    },
+                    'error': None,
+                }
             try:
                 self.set_last_rest_request_timestamp()
                 request = self.sign(path, api, method, paramsMaxRetriesOnFailureDelay)
@@ -6101,7 +6155,9 @@ class BaseExchange(object):
                 self.set_last_request(request)
                 response = self.fetch(request['url'], request['method'], request['headers'], request['body'])
                 if fetchData is not None:
-                    responseData = {'body': response}
+                    responseData = {
+                        'body': response,
+                    }
                     fetchData['response'] = responseData
                     self.add_fetch_cache(fetchData)
                 return response
@@ -6125,14 +6181,13 @@ class BaseExchange(object):
     def request(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}, config: dict = {}):
         return self.fetch2(path, api, method, params, config)
 
-    def load_accounts(self, reload=False, params: dict = {}):
+    def load_accounts(self, reload: bool = False, params: dict = {}):
         if reload:
             self.accounts = self.fetch_accounts(params)
+        elif self.accounts is not None:
+            return self.accounts
         else:
-            if self.accounts is not None:
-                return self.accounts
-            else:
-                self.accounts = self.fetch_accounts(params)
+            self.accounts = self.fetch_accounts(params)
         self.accountsById = self.index_by(self.accounts, 'id')
         return self.accounts
 
@@ -6163,7 +6218,7 @@ class BaseExchange(object):
             if ts is None:
                 raise ExchangeError(self.id + ' buildOHLCVC() missing ts')
             openingTime = int(math.floor(ts / ms)) * ms  # shift to the edge of m/h/d (but not M)
-            if openingTime < since:  # we don't need bars, that have opening time earlier than requested
+            if openingTime < since:
                 continue
             ohlcv_length = len(ohlcvs)
             candle = ohlcv_length - 1
@@ -6177,31 +6232,36 @@ class BaseExchange(object):
                 candleTimestamp = self.safe_integer(candleRow, i_timestamp)
                 if candleTimestamp is None:
                     raise ExchangeError(self.id + ' buildOHLCVC() missing candle timestamp')
-                isNewCandle = openingTime >= self.sum(candleTimestamp, ms)
+                isNewCandle = openingTime >= candleTimestamp + ms
             if isNewCandle:
                 # moved to a new timeframe -> create a new candle from opening trade
                 ohlcvs.append([
-                    openingTime,  # timestamp
-                    price,  # O
-                    price,  # H
-                    price,  # L
-                    price,  # C
-                    trade['amount'],  # V
-                    1,  # count
+                    openingTime,
+                    price,
+                    price,
+                    price,
+                    price,
+                    trade['amount'],
+                    1,
                 ])
             else:
                 # still processing the same timeframe -> update opening trade
-                prevCandle = self.safe_list(ohlcvs, candle)
-                prevHigh = self.safe_number(prevCandle, 2)
-                prevLow = self.safe_number(prevCandle, 3)
-                ohlcvs[candle][i_high] = max(price if (prevHigh is None) else prevHigh, price)
-                ohlcvs[candle][i_low] = min(price if (prevLow is None) else prevLow, price)
-                ohlcvs[candle][i_close] = price
-                ohlcvs[candle][i_volume] = self.sum(self.safe_value(prevCandle, i_volume), trade['amount'])
-                ohlcvs[candle][i_count] = self.sum(self.safe_value(prevCandle, i_count), 1)
+                prevCandle = self.safe_list(ohlcvs, candle, [])
+                prevHigh = self.safe_number(prevCandle, i_high)
+                prevLow = self.safe_number(prevCandle, i_low)
+                highCandidate = price if (prevHigh is None) else prevHigh
+                lowCandidate = price if (prevLow is None) else prevLow
+                high = price if (price > highCandidate) else highCandidate
+                low = lowCandidate if (price > lowCandidate) else price
+                prevCandle[i_high] = high
+                prevCandle[i_low] = low
+                prevCandle[i_close] = price
+                prevCandle[i_volume] = ((prevCandle[5] if isinstance(prevCandle[5], (int, float)) else 0) + (trade['amount'] if isinstance(trade['amount'], (int, float)) else 0))
+                prevCandle[i_count] = ((self.safe_integer(prevCandle, i_count) or 0) + 1)
+                ohlcvs[candle] = prevCandle
         return ohlcvs
 
-    def parse_trading_view_ohlcv(self, ohlcvs: object, market: Market = None, timeframe='1m', since: Int = None, limit: Int = None):
+    def parse_trading_view_ohlcv(self, ohlcvs: dict, market: Market = None, timeframe: str = '1m', since: Int = None, limit: Int = None):
         result = self.convert_trading_view_to_ohlcv(ohlcvs)
         return self.parse_ohlcvs(result, market, timeframe, since, limit)
 
@@ -6223,7 +6283,7 @@ class BaseExchange(object):
             bidAsk.append(countOrId)
         return bidAsk
 
-    def parse_order_book_bid_ask_l3(self, bidask: object, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
+    def parse_order_book_bid_ask_l3(self, bidask: dict | list, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2):
         price = self.safe_float(bidask, priceKey)
         amount = self.safe_float(bidask, amountKey)
         countOrId = self.safe_string(bidask, countOrIdKey)
@@ -6235,9 +6295,11 @@ class BaseExchange(object):
     def safe_currency(self, currencyId: Str = None, currency: Currency = None):
         if (currencyId is None) and (currency is not None):
             return currency
-        if (currencyId is not None) and (self.currencies_by_id is not None) and (currencyId in self.currencies_by_id):
-            if self.currencies_by_id[currencyId] is not None:
-                return self.currencies_by_id[currencyId]
+        # Read a cached currency once instead of checking membership and indexing twice.
+        if (currencyId is not None) and (self.currencies_by_id is not None):
+            cached = self.safe_dict(self.currencies_by_id, currencyId)
+            if cached is not None:
+                return cached
         code = currencyId
         if currencyId is not None:
             upperId = currencyId.upper()
@@ -6288,7 +6350,10 @@ class BaseExchange(object):
                 return result
         if market is not None:
             return market
-        emptyMarket = self.safe_market_structure({'symbol': marketId, 'marketId': marketId})
+        emptyMarket = self.safe_market_structure({
+            'symbol': marketId,
+            'marketId': marketId,
+        })
         if emptyMarket is None:
             raise ExchangeError(self.id + ' safeMarket() failed to build market structure')
         return emptyMarket
@@ -6298,17 +6363,17 @@ class BaseExchange(object):
             return None
         return self.market(symbol)
 
-    def check_required_credentials(self, error=True):
+    def check_required_credentials(self, error: bool = True):
         """
- @ignore
-        :param boolean error: raise an error that a credential is required if True
-        :returns boolean: True if all required credentials have been set, otherwise False or an error is thrown is param error=true
+        @ignore
+        :param boolean error: throw an error that a credential is required if True
+        :returns boolean: True if all required credentials have been set, otherwise False or an error is thrown is param error=True
         """
         keys = list(self.requiredCredentials.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             credentialValue = getattr(self, key)
-            credentialMissing = (credentialValue is None) or (credentialValue is None) or (credentialValue is False) or (credentialValue == '')
+            credentialMissing = self.is_empty_string(credentialValue) or ((isinstance(credentialValue, bool)) and (credentialValue is False))
             if (self.requiredCredentials[key] is True) and credentialMissing:
                 if error:
                     raise AuthenticationError(self.id + ' requires "' + key + '" credential')
@@ -6399,12 +6464,14 @@ class BaseExchange(object):
             raise ExchangeError(self.id + ' fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ' + symbol)
         return rate
 
+    # eslint-enable no-unused-vars
     def require_value(self, value: object, message: Str = None):
         if value is None:
             errorMessage = message if (message is not None) else 'value is required'
             raise ArgumentsRequired(self.id + ' ' + errorMessage)
         return value
 
+    # eslint-enable no-unused-vars
     def handle_option_and_params(self, params: object, methodName: Str, optionName: str, defaultValue: object = None):
         # This method can be used to obtain method specific properties, i.e: this.handleOptionAndParams (params, 'fetchPosition', 'marginMode', 'isolated')
         defaultOptionName = 'default' + self.capitalize(optionName)  # we also need to check the 'defaultXyzWhatever'
@@ -6417,7 +6484,7 @@ class BaseExchange(object):
             # handle routed methods like "watchTrades > watchTradesForSymbols" (or "watchTicker > watchTickers")
             callerMethodName, paramsCallerMethodName = self.handle_param_string(params, 'callerMethodName', methodName)
             # check if exchange has properties for this method
-            exchangeWideMethodOptions = self.safe_value(self.options, callerMethodName)
+            exchangeWideMethodOptions = self.safe_dict(self.options, callerMethodName)
             if exchangeWideMethodOptions is not None:
                 # check if the option is defined inside this method's props
                 value = self.safe_value_2(exchangeWideMethodOptions, optionName, defaultOptionName)
@@ -6429,6 +6496,7 @@ class BaseExchange(object):
                 value = defaultValue
             return [value, paramsCallerMethodName]
 
+    # eslint-enable no-unused-vars
     def handle_option_and_params_2(self, params: object, methodName1: str, optionName1: str, optionName2: str, defaultValue=None):
         value, paramsOption1 = self.handle_option_and_params(params, methodName1, optionName1)
         if value is not None:
@@ -6438,41 +6506,47 @@ class BaseExchange(object):
         # if still undefined, try optionName2
         return self.handle_option_and_params(paramsOption1, methodName1, optionName2, defaultValue)
 
+    # eslint-enable no-unused-vars
     def handle_option_string_and_params(self, params: dict, methodName: Str, optionName: str, defaultValue: Str = None):
         # handleOptionAndParams read as a string; the statically typed ports throw on another type
         value, newParams = self.handle_option_and_params(params, methodName, optionName, defaultValue)
         return [self.check_option_string(methodName, optionName, value), newParams]
 
+    # eslint-enable no-unused-vars
     def handle_option_string_and_params_2(self, params: dict, methodName: str, optionName1: str, optionName2: str, defaultValue: Str = None):
         value, newParams = self.handle_option_and_params_2(params, methodName, optionName1, optionName2, defaultValue)
         return [self.check_option_string(methodName, optionName1, value), newParams]
 
+    # eslint-enable no-unused-vars
     def handle_option_bool_and_params(self, params: dict, methodName: Str, optionName: str, defaultValue: Bool = None):
         # handleOptionAndParams read as a boolean (see checkOptionBool)
         value, newParams = self.handle_option_and_params(params, methodName, optionName, defaultValue)
         return [self.check_option_bool(methodName, optionName, value), newParams]
 
+    # eslint-enable no-unused-vars
     def handle_option_bool_and_params_2(self, params: dict, methodName: str, optionName1: str, optionName2: str, defaultValue: Bool = None):
         value, newParams = self.handle_option_and_params_2(params, methodName, optionName1, optionName2, defaultValue)
         return [self.check_option_bool(methodName, optionName1, value), newParams]
 
+    # eslint-enable no-unused-vars
     def handle_option_integer_and_params(self, params: object, methodName: Str, optionName: str, defaultValue: Int = None):
         # handleOptionAndParams read as an integer; the statically typed ports throw on another type
         value, newParams = self.handle_option_and_params(params, methodName, optionName, defaultValue)
         return [self.check_option_integer(methodName, optionName, value), newParams]
 
+    # eslint-enable no-unused-vars
     def handle_option_integer_and_params_2(self, params: object, methodName: str, optionName1: str, optionName2: str, defaultValue: Int = None):
         value, newParams = self.handle_option_and_params_2(params, methodName, optionName1, optionName2, defaultValue)
         return [self.check_option_integer(methodName, optionName1, value), newParams]
 
     def handle_option(self, methodName: str, optionName: str, defaultValue: object = None):
-        res = self.handle_option_and_params({}, methodName, optionName, defaultValue)
-        return self.safe_value(res, 0)
+        value = self.handle_option_and_params({}, methodName, optionName, defaultValue)[0]
+        return None if self.is_empty_string(value) else value
 
     def handle_market_type_and_params(self, methodName: str, market: Market = None, params: dict = {}, defaultValue: Str = None):
         """
- @ignore
- @param methodName the method calling handleMarketTypeAndParams
+        @ignore
+        @param methodName the method calling handleMarketTypeAndParams
         :param Market market:
         :param dict params:
         :param str [params.type]: type assigned by user
@@ -6492,13 +6566,9 @@ class BaseExchange(object):
         if defaultValue is not None:
             return [defaultValue, params]
         methodOptions = self.safe_dict(self.options, methodName)
-        if methodOptions is not None:
-            if isinstance(methodOptions, str):
-                return [methodOptions, params]
-            else:
-                typeFromMethod = self.safe_string_2(methodOptions, 'defaultType', 'type')
-                if typeFromMethod is not None:
-                    return [typeFromMethod, params]
+        typeFromMethod = self.safe_string_2(methodOptions, 'defaultType', 'type')
+        if typeFromMethod is not None:
+            return [typeFromMethod, params]
         defaultType = self.safe_string_2(self.options, 'defaultType', 'type', 'spot')
         return [defaultType, params]
 
@@ -6515,9 +6585,9 @@ class BaseExchange(object):
         else:
             # at first, check from market object
             if market is not None:
-                if self.safe_bool(market, 'linear', False):
+                if market['linear']:
                     subType = 'linear'
-                elif self.safe_bool(market, 'inverse', False):
+                elif market['inverse']:
                     subType = 'inverse'
             # if it was not defined in market object
             if subType is None:
@@ -6527,9 +6597,9 @@ class BaseExchange(object):
 
     def handle_margin_mode_and_params(self, methodName: str, params: dict = {}, defaultValue: Str = None):
         """
- @ignore
+        @ignore
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Array: the marginMode in lowercase as specified by params["marginMode"], params["defaultMarginMode"] self.options["marginMode"] or self.options["defaultMarginMode"]
+        :returns Array: the marginMode in lowercase as specified by params["marginMode"], params["defaultMarginMode"] this.options["marginMode"] or this.options["defaultMarginMode"]
         """
         return self.handle_option_string_and_params(params, methodName, 'marginMode', defaultValue)
 
@@ -6550,7 +6620,7 @@ class BaseExchange(object):
         keys = list(broadDict.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            if errorString is not None:  # #issues/12698
+            if errorString is not None:
                 if errorString.find(key) >= 0:
                     return key
         return None
@@ -6650,7 +6720,16 @@ class BaseExchange(object):
             if stopLossAmount is not None:
                 stopLossRequest['amount'] = self.parse_to_numeric(stopLossAmount)
             params['stopLoss'] = stopLossRequest
-        paramsOmitted = self.omit(params, ['takeProfitType', 'takeProfitPriceType', 'takeProfitLimitPrice', 'takeProfitAmount', 'stopLossType', 'stopLossPriceType', 'stopLossLimitPrice', 'stopLossAmount'])
+        paramsOmitted = self.omit(params, [
+            'takeProfitType',
+            'takeProfitPriceType',
+            'takeProfitLimitPrice',
+            'takeProfitAmount',
+            'stopLossType',
+            'stopLossPriceType',
+            'stopLossLimitPrice',
+            'stopLossAmount',
+        ])
         return paramsOmitted
 
     def create_spot_orders(self, orders: list[OrderRequest], params: dict = {}):
@@ -6762,8 +6841,8 @@ class BaseExchange(object):
 
     def merge_balance_account(self, result: dict, code: str, account: dict):
         """
- @ignore
-        merges a per-market(isolated margin) account into a flat code-keyed balance dict, summing string fields when the code recurs across markets
+        @ignore
+        merges a per-market (isolated margin) account into a flat code-keyed balance dict, summing string fields when the code recurs across markets
         :param dict result: the code-keyed balance dict being built
         :param str code: unified currency code
         :param dict account: a balance account with string free/used/total/debt
@@ -6832,9 +6911,18 @@ class BaseExchange(object):
 
     def is_leveraged_currency(self, currencyCode: str, checkBaseCoin: Bool = False, existingCurrencies: dict = None):
         leverageSuffixes = [
-            '2L', '2S', '3L', '3S', '4L', '4S', '5L', '5S',  # Leveraged Tokens (LT)
-            'UP', 'DOWN',  # exchange-specific (e.g. BLVT)
-            'BULL', 'BEAR',  # similar
+            '2L',
+            '2S',
+            '3L',
+            '3S',
+            '4L',
+            '4S',
+            '5L',
+            '5S',
+            'UP',
+            'DOWN',
+            'BULL',
+            'BEAR',
         ]
         for i in range(0, len(leverageSuffixes)):
             leverageSuffix = leverageSuffixes[i]
@@ -6859,7 +6947,7 @@ class BaseExchange(object):
         if price is None:
             return None
         market = self.market(symbol)
-        marketSymbol = self.safe_string(market, 'symbol', '')
+        marketSymbol = market['symbol']
         precision = self.safe_dict(market, 'precision', {})
         result = self.decimal_to_precision(price, ROUND, precision['price'], self.precisionMode, self.paddingMode)
         if result == '0':
@@ -6873,7 +6961,7 @@ class BaseExchange(object):
         if amount is None:
             return None
         market = self.market(symbol)
-        marketSymbol = self.safe_string(market, 'symbol', '')
+        marketSymbol = market['symbol']
         precision = self.safe_dict(market, 'precision', {})
         result = self.decimal_to_precision(amount, TRUNCATE, precision['amount'], self.precisionMode, self.paddingMode)
         if result == '0':
@@ -6890,7 +6978,7 @@ class BaseExchange(object):
         precision = self.safe_dict(market, 'precision', {})
         return self.decimal_to_precision(fee, ROUND, precision['price'], self.precisionMode, self.paddingMode)
 
-    def currency_to_precision(self, code: Str, fee: object, networkCode: Str = None):
+    def currency_to_precision(self, code: Str, fee: Num | str, networkCode: Str = None):
         if code is None:
             raise ArgumentsRequired(self.id + ' currencyToPrecision() requires a code argument')
         currency = self.currencies[code]
@@ -6905,7 +6993,7 @@ class BaseExchange(object):
             roundingMode = self.safe_integer(self.options, 'currencyToPrecisionRoundingMode', ROUND)
             return self.decimal_to_precision(fee, roundingMode, precision, self.precisionMode, self.paddingMode)
 
-    def force_string(self, value: object):
+    def force_string(self, value: Num | str):
         if not isinstance(value, str):
             return self.number_to_string(value)
         return value
@@ -6924,9 +7012,9 @@ class BaseExchange(object):
         value = self.safe_string_n(obj, arr)
         return self.parse_number(value, defaultNumber)
 
-    def parse_precision(self, precision: str):
+    def parse_precision(self, precision: str = None):
         """
- @ignore
+        @ignore
         :param str precision: The number of digits to the right of the decimal
         :returns str: a string number equal to 1e-precision
         """
@@ -6950,8 +7038,8 @@ class BaseExchange(object):
 
     def integer_precision_to_amount(self, precision: Str):
         """
- @ignore
-        handles positive & negative numbers too. parsePrecision() does not handle negative numbers, but self method handles
+        @ignore
+        handles positive & negative numbers too. parsePrecision() does not handle negative numbers, but this method handles
         :param str precision: The number of digits to the right of the decimal
         :returns str: a string number equal to 1e-precision
         """
@@ -6980,12 +7068,14 @@ class BaseExchange(object):
         return self.parse_to_int(self.options['timeDifference'])
 
     def implode_hostname(self, url: str):
-        return self.implode_params(url, {'hostname': self.hostname})
+        return self.implode_params(url, {
+            'hostname': self.hostname,
+        })
 
     def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}):
         if self.has['fetchLeverageTiers'] is not None and self.has['fetchLeverageTiers'] is not False:
             market = self.market(symbol)
-            if not self.safe_bool(market, 'contract', False):
+            if not market['contract']:
                 raise BadSymbol(self.id + ' fetchMarketLeverageTiers() supports contract markets only')
             tiers = self.fetch_leverage_tiers([symbol])
             marketTiers = self.safe_list(tiers, symbol)
@@ -6997,20 +7087,27 @@ class BaseExchange(object):
         raise NotSupported(self.id + ' createSubAccount() is not supported yet')
 
     def safe_currency_code(self, currencyId: Str, currency: Currency = None):
-        currencyResolved = self.safe_currency(currencyId, currency)
-        return self.safe_string(currencyResolved, 'code')
+        # Code-only lookups do not need a full currency structure on a cache miss.
+        if currencyId is None:
+            return self.safe_string(currency, 'code')
+        if self.currencies_by_id is not None:
+            cached = self.safe_dict(self.currencies_by_id, currencyId)
+            if cached is not None:
+                return self.safe_string(cached, 'code')
+        code = self.common_currency_code(currencyId.upper())
+        return None if (code == '') else code
 
-    def filter_by_symbol_since_limit(self, array: list[object] | None, symbol: Str = None, since: Int = None, limit: Int = None, tail=False):
+    def filter_by_symbol_since_limit(self, array: list[object] | None, symbol: Str = None, since: Int = None, limit: Int = None, tail: bool = False):
         return self.filter_by_value_since_limit(array, 'symbol', symbol, since, limit, 'timestamp', tail)
 
-    def filter_by_currency_since_limit(self, array: list[object] | None, code: Str = None, since: Int = None, limit: Int = None, tail=False):
+    def filter_by_currency_since_limit(self, array: list[object] | None, code: Str = None, since: Int = None, limit: Int = None, tail: bool = False):
         return self.filter_by_value_since_limit(array, 'currency', code, since, limit, 'timestamp', tail)
 
-    def filter_by_symbols_since_limit(self, array: list[object] | None, symbols: Strings = None, since: Int = None, limit: Int = None, tail=False):
+    def filter_by_symbols_since_limit(self, array: list[object] | None, symbols: Strings = None, since: Int = None, limit: Int = None, tail: bool = False):
         result = self.filter_by_array(array, 'symbol', symbols, False)
         return self.filter_by_since_limit(result, since, limit, 'timestamp', tail)
 
-    def parse_last_prices(self, pricesData: object, symbols: Strings = None, params: dict = {}):
+    def parse_last_prices(self, pricesData: dict | list[dict], symbols: Strings = None, params: dict = {}):
         #
         # the value of tickers is either a dict or a list
         #
@@ -7097,11 +7194,11 @@ class BaseExchange(object):
             results.append(ticker)
         return self.filter_by_array_tickers(results, 'symbol', self.market_symbols(symbols))
 
-    def parse_deposit_addresses(self, addresses: list, codes: Strings = None, indexed=True, params: dict = {}):
+    def parse_deposit_addresses(self, addresses: list, codes: Strings = None, indexed: bool = True, params: dict = {}):
         result = []
         for i in range(0, len(addresses)):
             address = self.extend(self.parse_deposit_address(self.safe_dict(addresses, i, {})), params)
-            if (codes is None) or (self.in_array(self.safe_string(address, 'currency'), codes)):
+            if (codes is None) or ((self.safe_string(address, 'currency') in codes)):
                 result.append(address)
         if indexed:
             result = self.to_array(self.filter_by_array(result, 'currency', None, indexed))
@@ -7152,7 +7249,7 @@ class BaseExchange(object):
         fundingRates = {}
         for i in range(0, len(response)):
             parsed = self.parse_funding_rate(self.safe_dict(response, i, {}))
-            symbol = self.safe_string(parsed, 'symbol')
+            symbol = parsed['symbol']
             if symbol is not None:
                 fundingRates[symbol] = parsed
         return self.index_by(self.filter_by_array(fundingRates, 'symbol', symbols, False), 'symbol')
@@ -7168,7 +7265,7 @@ class BaseExchange(object):
         symbol = self.safe_string(market, 'symbol')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
-    def handle_trigger_prices_and_params(self, symbol: object, params: dict, omitParams=True):
+    def handle_trigger_prices_and_params(self, symbol: Str, params: dict, omitParams: bool = True):
         #
         triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
         triggerPriceStr = None
@@ -7197,7 +7294,7 @@ class BaseExchange(object):
 
     def handle_trigger_direction_and_params(self, params: dict, exchangeSpecificKey: Str = None, allowEmpty: Bool = False):
         """
- @ignore
+        @ignore
         :returns [str, dict]: the trigger-direction value and omited params
         """
         triggerDirection = self.safe_string(params, 'triggerDirection')
@@ -7206,7 +7303,7 @@ class BaseExchange(object):
         # throw exception if:
         # A) if provided value is not unified (support old "up/down" strings too)
         # B) if exchange specific "trigger direction key" (eg. "stopPriceSide") was not provided
-        if not self.in_array(triggerDirection, ['ascending', 'descending', 'up', 'down', 'above', 'below']) and not exchangeSpecificDefined and not allowEmpty:
+        if (triggerDirection not in ['ascending', 'descending', 'up', 'down', 'above', 'below']) and not exchangeSpecificDefined and not allowEmpty:
             raise ArgumentsRequired(self.id + ' createOrder() : trigger orders require params["triggerDirection"] to be either "ascending" or "descending"')
         # if old format was provided, overwrite to new
         if triggerDirection == 'up' or triggerDirection == 'above':
@@ -7226,7 +7323,7 @@ class BaseExchange(object):
 
     def is_post_only(self, isMarketOrder: bool, exchangeSpecificParam: bool, params: dict = {}):
         """
- @ignore
+        @ignore
         :param str type: Order type
         :param boolean exchangeSpecificParam: exchange specific postOnly
         :param dict [params]: exchange specific params
@@ -7250,7 +7347,7 @@ class BaseExchange(object):
 
     def handle_post_only(self, isMarketOrder: bool, exchangeSpecificPostOnlyOption: bool, params: dict = {}):
         """
- @ignore
+        @ignore
         :param str type: Order type
         :param boolean exchangeSpecificBoolean: exchange specific postOnly
         :param dict [params]: exchange specific params
@@ -7313,7 +7410,7 @@ class BaseExchange(object):
             self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            if not self.safe_bool(market, 'contract', False):
+            if not market['contract']:
                 raise BadSymbol(self.id + ' fetchFundingRate() supports contract markets only')
             rates = self.fetch_funding_rates([symbolResolved], params)
             rate = self.safe_dict(rates, symbolResolved)
@@ -7329,7 +7426,7 @@ class BaseExchange(object):
             self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            if not self.safe_bool(market, 'contract', False):
+            if not market['contract']:
                 raise BadSymbol(self.id + ' fetchFundingInterval() supports contract markets only')
             rates = self.fetch_funding_intervals([symbolResolved], params)
             rate = self.safe_dict(rates, symbolResolved)
@@ -7366,7 +7463,7 @@ class BaseExchange(object):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
- @returns {} A list of candles ordered as timestamp, open, high, low, close, None
+        :returns: {} A list of candles ordered as timestamp, open, high, low, close, None
         """
         if self.has['fetchIndexOHLCV'] is not None and self.has['fetchIndexOHLCV'] is not False:
             request = {
@@ -7396,8 +7493,8 @@ class BaseExchange(object):
 
     def handle_time_in_force(self, params: dict = {}):
         """
- @ignore
- Must add timeInForce to self.options to use self method
+        @ignore
+        Must add timeInForce to this.options to use this method
         :returns str: returns the exchange specific value for timeInForce
         """
         timeInForce = self.safe_string_upper(params, 'timeInForce')  # supported values GTC, IOC, PO
@@ -7410,9 +7507,9 @@ class BaseExchange(object):
 
     def convert_type_to_account(self, account: str):
         """
- @ignore
- Must add accountsByType to self.options to use self method
-        :param str account: key for account name in self.options['accountsByType']
+        @ignore
+        Must add accountsByType to this.options to use this method
+        :param str account: key for account name in this.options['accountsByType']
         :returns: the exchange specific account name or the isolated margin id for transfers
         """
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
@@ -7429,15 +7526,15 @@ class BaseExchange(object):
 
     def check_required_argument(self, methodName: str, argument: object, argumentName: str, options: list[str] = []):
         """
- @ignore
+        @ignore
         :param str methodName: the name of the method that the argument is being checked for
         :param str argument: the argument's actual value provided
-        :param str argumentName: the name of the argument being checked(for logging purposes)
+        :param str argumentName: the name of the argument being checked (for logging purposes)
         :param str[] options: a list of options that the argument can be
         :returns None:
         """
         optionsLength = len(options)
-        if (argument is None) or ((optionsLength > 0) and (not(self.in_array(argument, options)))):
+        if (argument is None) or ((optionsLength > 0) and (not ((argument in options)))):
             messageOptions = ', '.join(options)
             message = self.id + ' ' + methodName + '() requires a ' + argumentName + ' argument'
             if messageOptions != '':
@@ -7446,7 +7543,7 @@ class BaseExchange(object):
 
     def check_required_margin_argument(self, methodName: str, symbol: Str, marginMode: str):
         """
- @ignore
+        @ignore
         :param str symbol: unified symbol of the market
         :param str methodName: name of the method that requires a symbol
         :param str marginMode: is either 'isolated' or 'cross'
@@ -7458,22 +7555,23 @@ class BaseExchange(object):
 
     def parse_deposit_withdraw_fees(self, response: object, codes: Strings = None, currencyIdKey: Str = None):
         """
- @ignore
-        :param object[]|dict response: unparsed response from the exchange
+        @ignore
+        :param dict[]|dict response: unparsed response from the exchange
         :param str[]|None codes: the unified currency codes to fetch transactions fees for, returns all currencies when None
         :param str currencyIdKey: *should only be None when response is a dictionary* the object key that corresponds to the currency id
         :returns dict: objects with withdraw and deposit fees, indexed by currency codes
         """
         depositWithdrawFees = {}
         if isinstance(response, list):
-            for i in range(0, len(response)):
-                dictionary = response[i]
+            feeRows = response
+            for i in range(0, len(feeRows)):
+                dictionary = feeRows[i]
                 currencyId = None
                 if currencyIdKey is not None:
                     currencyId = self.safe_string(dictionary, currencyIdKey)
                 currency = self.safe_currency(currencyId)
                 code = self.safe_string(currency, 'code')
-                if (codes is None) or (self.in_array(code, codes)):
+                if (codes is None) or ((code in codes)):
                     depositWithdrawFees[code] = self.parse_deposit_withdraw_fee(dictionary, currency)
             return depositWithdrawFees
         dictResponse = self.extend({}, response)
@@ -7482,7 +7580,7 @@ class BaseExchange(object):
             currencyId = keys[i]
             currency = self.safe_currency(currencyId)
             code = self.safe_string(currency, 'code')
-            if (codes is None) or (self.in_array(code, codes)):
+            if (codes is None) or ((code in codes)):
                 depositWithdrawFees[code] = self.parse_deposit_withdraw_fee(dictResponse[currencyId], currency)
         return depositWithdrawFees
 
@@ -7505,10 +7603,10 @@ class BaseExchange(object):
 
     def assign_default_deposit_withdraw_fees(self, fee: dict, currency: Currency = None):
         """
- @ignore
+        @ignore
         Takes a depositWithdrawFee structure and assigns the default values for withdraw and deposit
         :param dict fee: A deposit withdraw fee structure
-        :param dict currency: A currency structure, the response from self.currency()
+        :param dict currency: A currency structure, the response from this.currency ()
         :returns dict: A deposit withdraw fee structure
         """
         feeDict = self.extend({}, fee)
@@ -7529,11 +7627,11 @@ class BaseExchange(object):
 
     def parse_incomes(self, incomes: list[dict], market: Market = None, since: Int = None, limit: Int = None):
         """
- @ignore
+        @ignore
         parses funding fee info from exchange response
         :param dict[] incomes: each item describes once instance of currency being received or paid
         :param dict market: ccxt market
-        :param int [since]: when defined, the response items are filtered to only include items after self timestamp
+        :param int [since]: when defined, the response items are filtered to only include items after this timestamp
         :param int [limit]: limits the number of items in the response
         :returns dict[]: an array of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
         """
@@ -7546,9 +7644,9 @@ class BaseExchange(object):
 
     def get_market_from_symbols(self, symbols: Strings = None):
         """
-        :param str[]|None symbols: list of unified symbols(first element selects the market)
+        :param str[]|None symbols: list of unified symbols (first element selects the market)
         :returns MarketInterface|None: market structure for the first symbol, or None if symbols is None
- Overloads: non-None `string[]` input yields `MarketInterface`; optional input yields `Market`.
+        Overloads: non-null `string[]` input yields `MarketInterface`; optional input yields `Market`.
         """
         if symbols is None:
             return None
@@ -7563,12 +7661,12 @@ class BaseExchange(object):
     def parse_ws_ohlcvs(self, ohlcvs: list[object], market: Market = None, timeframe: str = '1m', since: Int = None, limit: Int = None):
         results = []
         for i in range(0, len(ohlcvs)):
-            results.append(self.parse_ws_ohlcv(self.safe_value(ohlcvs, i), market))
+            results.append(self.parse_ws_ohlcv(ohlcvs[i], market))
         return results
 
     def fetch_transactions(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         """
- @deprecated
+        @deprecated
         *DEPRECATED* use fetchDepositsWithdrawals instead
         :param str code: unified currency code for the currency of the deposit/withdrawals, default is None
         :param int [since]: timestamp in ms of the earliest deposit/withdrawal, default is None
@@ -7583,21 +7681,21 @@ class BaseExchange(object):
 
     def filter_by_array_positions(self, objects: dict | list[object] | None, key: str, values: object = None):
         """
- @ignore
+        @ignore
         Typed wrapper for filterByArray that returns a list of positions
         """
         return self.to_array(self.filter_by_array(objects, key, values, False))
 
     def filter_by_array_tickers(self, objects: dict | list[object] | None, key: str, values: object = None):
         """
- @ignore
+        @ignore
         Typed wrapper for filterByArray that returns a dictionary of tickers
         """
         return self.index_by(self.filter_by_array(objects, key, values, False), key)
 
-    def filter_by_array_adl_ranks(self, objects: dict | list[object] | None, key: str, values: object = None):
+    def filter_by_array_adl_ranks(self, objects: dict | list[object] | None, key: str, values: Strings = None):
         """
- @ignore
+        @ignore
         Typed wrapper for filterByArray that returns a list of ADL Ranks
         """
         return self.to_array(self.filter_by_array(objects, key, values, False))
@@ -7615,7 +7713,7 @@ class BaseExchange(object):
         maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest = self.handle_option_integer_and_params(params, method, 'maxEntriesPerRequest', maxEntriesPerRequestDefault)
         return [maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest]
 
-    def fetch_paginated_call_dynamic(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}, maxEntriesPerRequest: Int = None, removeRepeated=True):
+    def fetch_paginated_call_dynamic(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}, maxEntriesPerRequest: Int = None, removeRepeated: bool = True):
         maxCallsPaginationCalls, paramsPaginationCalls = self.handle_option_integer_and_params(params, method, 'paginationCalls', 10)
         maxRetriesOption, paramsMaxRetries = self.handle_option_integer_and_params(paramsPaginationCalls, method, 'maxRetries', 3)
         removeRepeatedOption, paramsRemoveRepeated = self.handle_option_bool_and_params(paramsMaxRetries, method, 'removeRepeated', removeRepeated)
@@ -7640,7 +7738,7 @@ class BaseExchange(object):
                     response = getattr(self, method)(symbol, None, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
                     responseLength = len(response)
                     if self.verbose:
-                        backwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
+                        backwardMessage = 'Dynamic pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
                             backwardMessage += ' timestamp ' + self.number_to_string(paginationTimestamp)
                         self.log(backwardMessage)
@@ -7648,7 +7746,7 @@ class BaseExchange(object):
                         shouldBreak = True
                         break
                     errors = 0
-                    result = self.array_concat(result, response)
+                    result = (result + response)
                     firstElement = self.safe_dict(response, 0)
                     paginationTimestamp = self.safe_integer_2(firstElement, 'timestamp', 0)
                     if paginationTimestamp is None:
@@ -7662,7 +7760,7 @@ class BaseExchange(object):
                     forwardResponse = getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
                     responseLength = len(forwardResponse)
                     if self.verbose:
-                        forwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
+                        forwardMessage = 'Dynamic pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
                             forwardMessage += ' timestamp ' + self.number_to_string(paginationTimestamp)
                         self.log(forwardMessage)
@@ -7670,7 +7768,7 @@ class BaseExchange(object):
                         shouldBreak = True
                         break
                     errors = 0
-                    result = self.array_concat(result, forwardResponse)
+                    result = (result + forwardResponse)
                     last = self.safe_dict(forwardResponse, responseLength - 1)
                     lastTimestamp = self.safe_integer(last, 'timestamp', 0)
                     if lastTimestamp is None:
@@ -7698,7 +7796,7 @@ class BaseExchange(object):
         maxRetries = 3
         maxRetriesOption, paramsMaxRetries = self.handle_option_integer_and_params(params, method, 'maxRetries', maxRetries)
         errors = 0
-        while(errors <= maxRetriesOption):
+        while errors <= maxRetriesOption:
             try:
                 if (timeframe is not None and timeframe != '') and method != 'fetchFundingRateHistory':
                     return getattr(self, method)(symbol, timeframe, since, limit, paramsMaxRetries)
@@ -7727,40 +7825,44 @@ class BaseExchange(object):
         maxEntriesPerRequestValue = self.require_value(maxEntriesPerRequestOption, 'fetchPaginatedCallDeterministic() maxEntriesPerRequest is required')
         step = time * self.parse_to_int(maxEntriesPerRequestValue)
         until = self.safe_integer_2(paramsOmitted, 'until', 'till')  # do not omit it here
-        currentSince = current - (maxCallsLimit * step) - 1
+        firstSince = current - (maxCallsLimit * step) - 1
         if since is not None:
             if until is not None:
                 # the recent-window floor below would jump past a fully-historical [ since, until ]
                 # range and return an empty result - requiredCalls is validated against maxCalls
                 # further down, so anchoring at since directly is safe here,
                 # see https://github.com/ccxt/ccxt/issues/26252
-                currentSince = since
+                firstSince = since
             else:
-                currentSince = max(currentSince, since)
+                firstSince = max(firstSince, since)
         else:
-            currentSince = max(currentSince, 1241440531000)  # avoid timestamps older than 2009
+            firstSince = max(firstSince, 1241440531000)  # avoid timestamps older than 2009
         if until is not None:
             if since is None:
                 raise ArgumentsRequired(self.id + ' fetchPaginatedCallDeterministic() requires a since argument when until is set')
-            requiredCalls = self.parse_to_int(int(math.ceil((until - since)) / step))
+            requiredCalls = self.parse_to_int(int(math.ceil((until - since) / step)))
             if requiredCalls > maxCallsLimit:
                 raise BadRequest(self.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + str(maxCallsLimit) + ' required calls is ' + str(requiredCalls))
+        # Measure each page from the same clock reading, overlapping adjacent pages by one millisecond.
+        windowSize = current - firstSince
         for i in range(0, maxCallsLimit):
+            pageOffset = (i * (step - 1)) - windowSize
+            currentSince = pageOffset + current
             if (until is not None) and (currentSince >= until):
                 break
             if currentSince >= current:
                 break
             tasks.append(self.safe_deterministic_call(method, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted))
-            # this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
-            currentSince = self.sum(currentSince, step) - 1
         results = tasks
         result = []
         for i in range(0, len(results)):
-            result = self.array_concat(result, results[i])
+            result = (result + (results[i] or []))
         uniqueResults = self.remove_repeated_elements_from_array(result)
         key = 0 if (method == 'fetchOHLCV') else 'timestamp'
         return self.filter_by_since_limit(uniqueResults, since, limit, key)
 
+    # the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
+    # undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
     def fetch_paginated_call_cursor(self, method: str, symbol: Str | Strings = None, since: Int = None, limit: Int = None, params: dict = {}, cursorReceived: Str = None, cursorSent: Str = None, cursorIncrement: Int = None, maxEntriesPerRequest: Int = None):
         maxCalls = 10
         maxCallsPaginationCalls, paramsPaginationCalls = self.handle_option_integer_and_params(params, method, 'paginationCalls', maxCalls)
@@ -7777,7 +7879,7 @@ class BaseExchange(object):
             try:
                 if cursorValue is not None:
                     if cursorIncrement is not None:
-                        cursorValue = self.sum(self.parse_to_int(cursorValue), cursorIncrement)
+                        cursorValue = (self.parse_to_int(cursorValue) + cursorIncrement)
                     paramsOmitted[cursorSent] = cursorValue
                 response = None
                 if method == 'fetchAccounts':
@@ -7799,12 +7901,12 @@ class BaseExchange(object):
                 responseLength = len(response)
                 if self.verbose:
                     cursorString = self.safe_string(paramsOmitted, cursorSent, '')
-                    cursorMessage = 'Cursor pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength) + ' cursor ' + cursorString
+                    cursorMessage = 'Cursor pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength) + ' cursor ' + cursorString
                     self.log(cursorMessage)
                 if responseLength == 0:
                     shouldBreak = True
                     break
-                result = self.array_concat(result, response)
+                result = (result + response)
                 last = self.safe_dict(response, responseLength - 1)
                 # cursorValue = this.safeValue (last['info'], cursorReceived);
                 cursorValue = None  # search for the cursor
@@ -7852,21 +7954,22 @@ class BaseExchange(object):
                 errors = 0
                 responseLength = len(response)
                 if self.verbose:
-                    incrementalMessage = 'Incremental pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
+                    incrementalMessage = 'Incremental pagination call ' + str((i + 1)) + ' method ' + method + ' response length ' + str(responseLength)
                     self.log(incrementalMessage)
                 if responseLength == 0:
                     shouldBreak = True
                     break
-                result = self.array_concat(result, response)
+                result = (result + response)
             except Exception as e:
                 errors += 1
                 if errors > maxRetriesOption:
                     raise e
             if shouldBreak:
                 break  # go turns a break inside try into a panic that only ends the iteration
-        return self.filter_by_since_limit(self.sort_cursor_paginated_result(result), since, limit, 0 if (method == 'fetchOHLCV') else 'timestamp')
+        key = 0 if (method == 'fetchOHLCV') else 'timestamp'
+        return self.filter_by_since_limit(self.sort_cursor_paginated_result(result), since, limit, key)
 
-    def sort_cursor_paginated_result(self, result: list[object]):
+    def sort_cursor_paginated_result(self, result: list):
         first = self.safe_dict(result, 0)
         if first is not None:
             if 'timestamp' in first:
@@ -7875,7 +7978,7 @@ class BaseExchange(object):
                 return self.sort_by(result, 'id', True)
         return result
 
-    def remove_repeated_elements_from_array(self, input: list[object], fallbackToTimestamp: bool = True):
+    def remove_repeated_elements_from_array(self, input: list, fallbackToTimestamp: bool = True):
         uniqueDic = {}
         uniqueResult = []
         for i in range(0, len(input)):
@@ -7918,7 +8021,7 @@ class BaseExchange(object):
         newDict = {}
         for i in range(0, len(keys)):
             key = keys[i]
-            if not self.in_array(key, removeKeys):
+            if (key not in removeKeys):
                 newDict[key] = dict[key]
         return newDict
 
@@ -7935,8 +8038,8 @@ class BaseExchange(object):
             symbol = self.safe_string(market, 'symbol')
         return self.extend(interest, {
             'symbol': symbol,
-            'baseVolume': self.safe_number(interest, 'baseVolume'),  # deprecated
-            'quoteVolume': self.safe_number(interest, 'quoteVolume'),  # deprecated
+            'baseVolume': self.safe_number(interest, 'baseVolume'),
+            'quoteVolume': self.safe_number(interest, 'quoteVolume'),
             'openInterestAmount': self.safe_number(interest, 'openInterestAmount'),
             'openInterestValue': self.safe_number(interest, 'openInterestValue'),
             'timestamp': self.safe_integer(interest, 'timestamp'),
@@ -7949,11 +8052,11 @@ class BaseExchange(object):
 
     def parse_liquidations(self, liquidations: list[dict], market: Market = None, since: Int = None, limit: Int = None):
         """
- @ignore
+        @ignore
         parses liquidation info from the exchange response
         :param dict[] liquidations: each item describes an instance of a liquidation event
         :param dict market: ccxt market
-        :param int [since]: when defined, the response items are filtered to only include items after self timestamp
+        :param int [since]: when defined, the response items are filtered to only include items after this timestamp
         :param int [limit]: limits the number of items in the response
         :returns dict[]: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
         """
@@ -7968,7 +8071,7 @@ class BaseExchange(object):
     def parse_greeks(self, greeks: dict, market: Market = None):
         raise NotSupported(self.id + ' parseGreeks () is not supported yet')
 
-    def parse_all_greeks(self, greeks: object, symbols: Strings = None, params: dict = {}):
+    def parse_all_greeks(self, greeks: dict | list[dict], symbols: Strings = None, params: dict = {}):
         #
         # the value of greeks is either a dict or a list
         #
@@ -8014,7 +8117,7 @@ class BaseExchange(object):
             info = response[i]
             marketId = None if (symbolKey is None) else self.safe_string(info, symbolKey)
             market = self.safe_market(marketId, None, None, marketTypeResolved)
-            if (symbols is None) or self.in_array(market['symbol'], symbols):
+            if (symbols is None) or (market['symbol'] in symbols):
                 marginModeSymbol = self.safe_string(market, 'symbol', '')
                 marginModeStructures[marginModeSymbol] = self.parse_margin_mode(self.safe_dict(response, i, {}), market)
         return marginModeStructures
@@ -8029,7 +8132,7 @@ class BaseExchange(object):
             info = response[i]
             marketId = None if (symbolKey is None) else self.safe_string(info, symbolKey)
             market = self.safe_market(marketId, None, None, marketTypeResolved)
-            if (symbols is None) or self.in_array(market['symbol'], symbols):
+            if (symbols is None) or (market['symbol'] in symbols):
                 leverageSymbol = self.safe_string(market, 'symbol', '')
                 leverageStructures[leverageSymbol] = self.parse_leverage(self.extend({}, info), market)
         return leverageStructures
@@ -8061,7 +8164,7 @@ class BaseExchange(object):
         currencyCode = self.safe_string(currency, 'code')
         fromConversion = self.filter_by(sorted, 'fromCurrency', currencyCode)
         toConversion = self.filter_by(sorted, 'toCurrency', currencyCode)
-        both = self.array_concat(fromConversion, toConversion)
+        both = (fromConversion + toConversion)
         return self.filter_by_since_limit(both, since, limit)
 
     def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None):
@@ -8162,7 +8265,7 @@ class BaseExchange(object):
         for i in range(0, len(response)):
             marketId = None if (symbolKey is None) else self.safe_string(response[i], symbolKey)
             market = self.safe_market(marketId, None, None, marketType)
-            if (symbols is None) or self.in_array(market['symbol'], symbols):
+            if (symbols is None) or (market['symbol'] in symbols):
                 marginModifications.append(self.parse_margin_modification(self.safe_dict(response, i, {}), market))
         return marginModifications
 
@@ -8220,7 +8323,7 @@ class BaseExchange(object):
 
     def fetch_orders_by_status_ws(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -8237,7 +8340,7 @@ class BaseExchange(object):
         """
         raise NotSupported(self.id + ' unWatchBidsAsks () is not supported yet')
 
-    def clean_unsubscription(self, client: object, subHash: Str, unsubHash: Str, subHashIsPrefix=False):
+    def clean_unsubscription(self, client: object, subHash: Str, unsubHash: Str, subHashIsPrefix: bool = False):
         if (unsubHash is not None) and (unsubHash in client.subscriptions):
             del client.subscriptions[unsubHash]
         if subHash is not None:
@@ -8293,30 +8396,30 @@ class BaseExchange(object):
                 elif topic == 'bidsasks':
                     if symbol in self.bidsasks:
                         del self.bidsasks[symbol]
-        else:
-            if topic == 'myTrades':
-                self.myTrades = None
-            elif topic == 'orders':
-                self.orders = None
-            elif topic == 'positions' and (self.positions is not None):
-                self.positions = None
-                clients = list(self.clients.values())
-                for i in range(0, len(clients)):
-                    client = clients[i]
-                    if 'fetchPositionsSnapshot' in client.futures:
-                        del client.futures['fetchPositionsSnapshot']
-            elif (topic == 'ticker' or topic == 'markPrice') and (self.tickers is not None):
-                tickerSymbols = list(self.tickers.keys())
-                for i in range(0, len(tickerSymbols)):
-                    tickerSymbol = tickerSymbols[i]
-                    if tickerSymbol in self.tickers:
-                        del self.tickers[tickerSymbol]
-            elif topic == 'bidsasks' and (self.bidsasks is not None):
-                bidsaskSymbols = list(self.bidsasks.keys())
-                for i in range(0, len(bidsaskSymbols)):
-                    bidsaskSymbol = bidsaskSymbols[i]
-                    if bidsaskSymbol in self.bidsasks:
-                        del self.bidsasks[bidsaskSymbol]
+        elif topic == 'myTrades':
+            self.myTrades = None
+        elif topic == 'orders':
+            self.orders = None
+        elif topic == 'positions' and (self.positions is not None):
+            self.positions = None
+            clients = list(self.clients.values())
+            for i in range(0, len(clients)):
+                client = clients[i]
+                if 'fetchPositionsSnapshot' in client.futures:
+                    del client.futures['fetchPositionsSnapshot']
+        elif (topic == 'ticker' or topic == 'markPrice') and (self.tickers is not None):
+            tickerSymbols = list(self.tickers.keys())
+            for i in range(0, len(tickerSymbols)):
+                tickerSymbol = tickerSymbols[i]
+                if tickerSymbol in self.tickers:
+                    del self.tickers[tickerSymbol]
+        elif topic == 'bidsasks' and (self.bidsasks is not None):
+            bidsasks = self.bidsasks
+            bidsaskSymbols = list(bidsasks.keys())
+            for i in range(0, len(bidsaskSymbols)):
+                bidsaskSymbol = bidsaskSymbols[i]
+                if bidsaskSymbol in self.bidsasks:
+                    del self.bidsasks[bidsaskSymbol]
 
     def timeframe_from_milliseconds(self, ms: float):
         msInt = self.parse_to_int(ms)
@@ -8328,15 +8431,15 @@ class BaseExchange(object):
         day = 24 * hour
         week = 7 * day
         if msInt % week == 0:
-            return self.parse_to_int(msInt / str(week)) + 'w'
+            return str(self.parse_to_int(msInt / week)) + 'w'
         if msInt % day == 0:
-            return self.parse_to_int(msInt / str(day)) + 'd'
+            return str(self.parse_to_int(msInt / day)) + 'd'
         if msInt % hour == 0:
-            return self.parse_to_int(msInt / str(hour)) + 'h'
+            return str(self.parse_to_int(msInt / hour)) + 'h'
         if msInt % minute == 0:
-            return self.parse_to_int(msInt / str(minute)) + 'm'
+            return str(self.parse_to_int(msInt / minute)) + 'm'
         if msInt % 1000 == 0:
-            return self.parse_to_int(msInt / str(1000)) + 's'
+            return str(self.parse_to_int(msInt / 1000)) + 's'
         return ''
 
     def is_uta_enabled(self, params: dict = {}):
@@ -8367,7 +8470,7 @@ class Exchange(BaseExchange):
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.has['fetchPositionsHistory'] is not None and self.has['fetchPositionsHistory'] is not False:
-            return self.fetchPositionsHistory([symbol], since, limit, params)
+            return self.fetch_positions_history([symbol], since, limit, params)
         else:
             raise NotSupported(self.id + ' fetchPositionHistory () is not supported yet')
 
@@ -8387,19 +8490,19 @@ class Exchange(BaseExchange):
 
     def fetch_positions_for_symbol(self, symbol: str, params: dict = {}):
         """
-        fetches all open positions for specific symbol, unlike fetchPositions(which is designed to work with multiple symbols) so self method might be preffered for one-market position, because of less rate-limit consumption and speed
+        fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
         :param str symbol: unified market symbol
         :param dict params: extra parameters specific to the endpoint
-        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions(long & short) for "two-way"(a.k.a. hedge) mode
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
         """
         raise NotSupported(self.id + ' fetchPositionsForSymbol() is not supported yet')
 
     def fetch_positions_for_symbol_ws(self, symbol: str, params: dict = {}):
         """
-        fetches all open positions for specific symbol, unlike fetchPositions(which is designed to work with multiple symbols) so self method might be preffered for one-market position, because of less rate-limit consumption and speed
+        fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
         :param str symbol: unified market symbol
         :param dict params: extra parameters specific to the endpoint
-        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions(long & short) for "two-way"(a.k.a. hedge) mode
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>` with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
         """
         raise NotSupported(self.id + ' fetchPositionsForSymbol() is not supported yet')
 
@@ -8420,7 +8523,7 @@ class Exchange(BaseExchange):
             self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            tickers = self.fetchMarkPrices([symbolResolved], params)
+            tickers = self.fetch_mark_prices([symbolResolved], params)
             ticker = self.safe_dict(tickers, symbolResolved)
             if ticker is None:
                 raise NullResponse(self.id + ' fetchMarkPrices() could not find a ticker for ' + symbolResolved)
@@ -8472,16 +8575,16 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' cancelOrdersWs() is not supported yet')
 
     def create_limit_buy_order_ws(self, symbol: str, amount: float, price: float, params: dict = {}):
-        return self.createOrderWs(symbol, 'limit', 'buy', amount, price, params)
+        return self.create_order_ws(symbol, 'limit', 'buy', amount, price, params)
 
     def create_limit_order_ws(self, symbol: str, side: OrderSide, amount: float, price: float, params: dict = {}):
-        return self.createOrderWs(symbol, 'limit', side, amount, price, params)
+        return self.create_order_ws(symbol, 'limit', side, amount, price, params)
 
     def create_limit_sell_order_ws(self, symbol: str, amount: float, price: float, params: dict = {}):
-        return self.createOrderWs(symbol, 'limit', 'sell', amount, price, params)
+        return self.create_order_ws(symbol, 'limit', 'sell', amount, price, params)
 
     def create_market_buy_order_ws(self, symbol: str, amount: float, params: dict = {}):
-        return self.createOrderWs(symbol, 'market', 'buy', amount, None, params)
+        return self.create_order_ws(symbol, 'market', 'buy', amount, None, params)
 
     def create_market_order_with_cost_ws(self, symbol: str, side: OrderSide, cost: float, params: dict = {}):
         """
@@ -8493,18 +8596,18 @@ class Exchange(BaseExchange):
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if (self.has['createMarketOrderWithCostWs'] is not None and self.has['createMarketOrderWithCostWs'] is not False) or ((self.has['createMarketBuyOrderWithCostWs'] is not None and self.has['createMarketBuyOrderWithCostWs'] is not False) and (self.has['createMarketSellOrderWithCostWs'] is not None and self.has['createMarketSellOrderWithCostWs'] is not False)):
-            return self.createOrderWs(symbol, 'market', side, cost, 1, params)
+            return self.create_order_ws(symbol, 'market', side, cost, 1, params)
         raise NotSupported(self.id + ' createMarketOrderWithCostWs() is not supported yet')
 
     def create_market_order_ws(self, symbol: str, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
-        return self.createOrderWs(symbol, 'market', side, amount, price, params)
+        return self.create_order_ws(symbol, 'market', side, amount, price, params)
 
     def create_market_sell_order_ws(self, symbol: str, amount: float, params: dict = {}):
-        return self.createOrderWs(symbol, 'market', 'sell', amount, None, params)
+        return self.create_order_ws(symbol, 'market', 'sell', amount, None, params)
 
     def create_order_with_take_profit_and_stop_loss_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfit: Num = None, stopLoss: Num = None, params: dict = {}):
         """
-        create an order with a stop loss or take profit attached(type 3)
+        create an order with a stop loss or take profit attached (type 3)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -8525,7 +8628,7 @@ class Exchange(BaseExchange):
         """
         paramsValue = self.set_take_profit_and_stop_loss_params(symbol, type, side, amount, price, takeProfit, stopLoss, params)
         if self.has['createOrderWithTakeProfitAndStopLossWs'] is not None and self.has['createOrderWithTakeProfitAndStopLossWs'] is not False:
-            return self.createOrderWs(symbol, type, side, amount, price, paramsValue)
+            return self.create_order_ws(symbol, type, side, amount, price, paramsValue)
         raise NotSupported(self.id + ' createOrderWithTakeProfitAndStopLossWs() is not supported yet')
 
     def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
@@ -8543,24 +8646,30 @@ class Exchange(BaseExchange):
     def create_post_only_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createPostOnlyOrderWs'] is None or self.has['createPostOnlyOrderWs'] is False:
             raise NotSupported(self.id + ' createPostOnlyOrderWs() is not supported yet')
-        query = self.extend(params, {'postOnly': True})
-        return self.createOrderWs(symbol, type, side, amount, price, query)
+        query = self.extend(params, {
+            'postOnly': True,
+        })
+        return self.create_order_ws(symbol, type, side, amount, price, query)
 
     def create_reduce_only_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createReduceOnlyOrderWs'] is None or self.has['createReduceOnlyOrderWs'] is False:
             raise NotSupported(self.id + ' createReduceOnlyOrderWs() is not supported yet')
-        query = self.extend(params, {'reduceOnly': True})
-        return self.createOrderWs(symbol, type, side, amount, price, query)
+        query = self.extend(params, {
+            'reduceOnly': True,
+        })
+        return self.create_order_ws(symbol, type, side, amount, price, query)
 
     def create_stop_limit_order_ws(self, symbol: str, side: OrderSide, amount: float, price: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopLimitOrderWs'] is None or self.has['createStopLimitOrderWs'] is False:
             raise NotSupported(self.id + ' createStopLimitOrderWs() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
-        return self.createOrderWs(symbol, 'limit', side, amount, price, query)
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
+        return self.create_order_ws(symbol, 'limit', side, amount, price, query)
 
     def create_stop_loss_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, stopLossPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop loss order(type 2)
+        create a trigger stop loss order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -8572,28 +8681,34 @@ class Exchange(BaseExchange):
         """
         if stopLossPrice is None:
             raise ArgumentsRequired(self.id + ' createStopLossOrderWs() requires a stopLossPrice argument')
-        paramsExtended = self.extend(params, {'stopLossPrice': stopLossPrice})
+        paramsExtended = self.extend(params, {
+            'stopLossPrice': stopLossPrice,
+        })
         if self.has['createStopLossOrderWs'] is not None and self.has['createStopLossOrderWs'] is not False:
-            return self.createOrderWs(symbol, type, side, amount, price, paramsExtended)
+            return self.create_order_ws(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createStopLossOrderWs() is not supported yet')
 
     def create_stop_market_order_ws(self, symbol: str, side: OrderSide, amount: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopMarketOrderWs'] is None or self.has['createStopMarketOrderWs'] is False:
             raise NotSupported(self.id + ' createStopMarketOrderWs() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
-        return self.createOrderWs(symbol, 'market', side, amount, None, query)
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
+        return self.create_order_ws(symbol, 'market', side, amount, None, query)
 
     def create_stop_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
         if self.has['createStopOrderWs'] is None or self.has['createStopOrderWs'] is False:
             raise NotSupported(self.id + ' createStopOrderWs() is not supported yet')
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createStopOrderWs() requires a stopPrice argument')
-        query = self.extend(params, {'stopPrice': triggerPrice})
-        return self.createOrderWs(symbol, type, side, amount, price, query)
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
+        return self.create_order_ws(symbol, type, side, amount, price, query)
 
     def create_take_profit_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfitPrice: Num = None, params: dict = {}):
         """
-        create a trigger take profit order(type 2)
+        create a trigger take profit order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -8605,9 +8720,11 @@ class Exchange(BaseExchange):
         """
         if takeProfitPrice is None:
             raise ArgumentsRequired(self.id + ' createTakeProfitOrderWs() requires a takeProfitPrice argument')
-        paramsExtended = self.extend(params, {'takeProfitPrice': takeProfitPrice})
+        paramsExtended = self.extend(params, {
+            'takeProfitPrice': takeProfitPrice,
+        })
         if self.has['createTakeProfitOrderWs'] is not None and self.has['createTakeProfitOrderWs'] is not False:
-            return self.createOrderWs(symbol, type, side, amount, price, paramsExtended)
+            return self.create_order_ws(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTakeProfitOrderWs() is not supported yet')
 
     def create_trailing_amount_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingAmount: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
@@ -8629,7 +8746,7 @@ class Exchange(BaseExchange):
         if trailingTriggerPrice is not None:
             params['trailingTriggerPrice'] = trailingTriggerPrice
         if self.has['createTrailingAmountOrderWs'] is not None and self.has['createTrailingAmountOrderWs'] is not False:
-            return self.createOrderWs(symbol, type, side, amount, price, params)
+            return self.create_order_ws(symbol, type, side, amount, price, params)
         raise NotSupported(self.id + ' createTrailingAmountOrderWs() is not supported yet')
 
     def create_trailing_percent_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, trailingPercent: Num = None, trailingTriggerPrice: Num = None, params: dict = {}):
@@ -8651,12 +8768,12 @@ class Exchange(BaseExchange):
         if trailingTriggerPrice is not None:
             params['trailingTriggerPrice'] = trailingTriggerPrice
         if self.has['createTrailingPercentOrderWs'] is not None and self.has['createTrailingPercentOrderWs'] is not False:
-            return self.createOrderWs(symbol, type, side, amount, price, params)
+            return self.create_order_ws(symbol, type, side, amount, price, params)
         raise NotSupported(self.id + ' createTrailingPercentOrderWs() is not supported yet')
 
     def create_trigger_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop order(type 1)
+        create a trigger stop order (type 1)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -8668,20 +8785,22 @@ class Exchange(BaseExchange):
         """
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createTriggerOrderWs() requires a triggerPrice argument')
-        paramsExtended = self.extend(params, {'triggerPrice': triggerPrice})
+        paramsExtended = self.extend(params, {
+            'triggerPrice': triggerPrice,
+        })
         if self.has['createTriggerOrderWs'] is not None and self.has['createTriggerOrderWs'] is not False:
-            return self.createOrderWs(symbol, type, side, amount, price, paramsExtended)
+            return self.create_order_ws(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTriggerOrderWs() is not supported yet')
 
     def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
         if amount is None:
             raise ArgumentsRequired(self.id + ' editOrderWs() requires an amount argument')
-        self.cancelOrderWs(id, symbol)
-        return self.createOrderWs(symbol, type, side, amount, price, params)
+        self.cancel_order_ws(id, symbol)
+        return self.create_order_ws(symbol, type, side, amount, price, params)
 
     def fetch_closed_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         if self.has['fetchOrdersWs'] is not None and self.has['fetchOrdersWs'] is not False:
-            orders = self.fetchOrdersWs(symbol, since, limit, params)
+            orders = self.fetch_orders_ws(symbol, since, limit, params)
             return self.filter_by(orders, 'status', 'closed')
         raise NotSupported(self.id + ' fetchClosedOrdersWs() is not supported yet')
 
@@ -8690,7 +8809,7 @@ class Exchange(BaseExchange):
 
     def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         if self.has['fetchOrdersWs'] is not None and self.has['fetchOrdersWs'] is not False:
-            orders = self.fetchOrdersWs(symbol, since, limit, params)
+            orders = self.fetch_orders_ws(symbol, since, limit, params)
             return self.filter_by(orders, 'status', 'open')
         raise NotSupported(self.id + ' fetchOpenOrdersWs() is not supported yet')
 
@@ -8714,7 +8833,7 @@ class Exchange(BaseExchange):
             self.load_markets()
             market = self.market(symbol)
             symbolResolved = market['symbol']
-            tickers = self.fetchTickersWs([symbolResolved], params)
+            tickers = self.fetch_tickers_ws([symbolResolved], params)
             ticker = self.safe_dict(tickers, symbolResolved)
             if ticker is None:
                 raise NullResponse(self.id + ' fetchTickerWs() could not find a ticker for ' + symbolResolved)
@@ -8768,13 +8887,13 @@ class Exchange(BaseExchange):
         })
 
     def edit_limit_buy_order(self, id: str, symbol: str, amount: float, price: Num = None, params: dict = {}):
-        return self.editLimitOrder(id, symbol, 'buy', amount, price, params)
+        return self.edit_limit_order(id, symbol, 'buy', amount, price, params)
 
     def edit_limit_sell_order(self, id: str, symbol: str, amount: float, price: Num = None, params: dict = {}):
-        return self.editLimitOrder(id, symbol, 'sell', amount, price, params)
+        return self.edit_limit_order(id, symbol, 'sell', amount, price, params)
 
     def edit_limit_order(self, id: str, symbol: str, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
-        return self.editOrder(id, symbol, 'limit', side, amount, price, params)
+        return self.edit_order(id, symbol, 'limit', side, amount, price, params)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
         if amount is None:
@@ -8783,8 +8902,10 @@ class Exchange(BaseExchange):
         return self.create_order(symbol, type, side, amount, price, params)
 
     def edit_order_with_client_order_id(self, clientOrderId: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
-        extendedParams = self.extend(params, {'clientOrderId': clientOrderId})
-        return self.editOrder('', symbol, type, side, amount, price, extendedParams)
+        extendedParams = self.extend(params, {
+            'clientOrderId': clientOrderId,
+        })
+        return self.edit_order('', symbol, type, side, amount, price, extendedParams)
 
     def fetch_position(self, symbol: str, params: dict = {}):
         raise NotSupported(self.id + ' fetchPosition() is not supported yet')
@@ -8832,17 +8953,19 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        extendedParams = self.extend(params, {'clientOrderId': clientOrderId})
-        return self.fetchOrder('', symbol, extendedParams)
+        extendedParams = self.extend(params, {
+            'clientOrderId': clientOrderId,
+        })
+        return self.fetch_order('', symbol, extendedParams)
 
     def fetch_order_status(self, id: str, symbol: Str = None, params: dict = {}):
         # TODO: TypeScript: change method signature by replacing
         # Promise<string> with Promise<Order['status']>.
-        order = self.fetchOrder(id, symbol, params)
+        order = self.fetch_order(id, symbol, params)
         return self.safe_string(order, 'status')
 
     def fetch_unified_order(self, order: Order, params: dict = {}):
-        return self.fetchOrder(self.safe_string(order, 'id', ''), self.safe_string(order, 'symbol'), params)
+        return self.fetch_order(self.safe_string(order, 'id', ''), self.safe_string(order, 'symbol'), params)
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         raise NotSupported(self.id + ' createOrder() is not supported yet')
@@ -8930,7 +9053,7 @@ class Exchange(BaseExchange):
 
     def create_trigger_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop order(type 1)
+        create a trigger stop order (type 1)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -8942,14 +9065,16 @@ class Exchange(BaseExchange):
         """
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' createTriggerOrder() requires a triggerPrice argument')
-        paramsExtended = self.extend(params, {'triggerPrice': triggerPrice})
+        paramsExtended = self.extend(params, {
+            'triggerPrice': triggerPrice,
+        })
         if self.has['createTriggerOrder'] is not None and self.has['createTriggerOrder'] is not False:
             return self.create_order(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTriggerOrder() is not supported yet')
 
     def create_stop_loss_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, stopLossPrice: Num = None, params: dict = {}):
         """
-        create a trigger stop loss order(type 2)
+        create a trigger stop loss order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -8961,14 +9086,16 @@ class Exchange(BaseExchange):
         """
         if stopLossPrice is None:
             raise ArgumentsRequired(self.id + ' createStopLossOrder() requires a stopLossPrice argument')
-        paramsExtended = self.extend(params, {'stopLossPrice': stopLossPrice})
+        paramsExtended = self.extend(params, {
+            'stopLossPrice': stopLossPrice,
+        })
         if self.has['createStopLossOrder'] is not None and self.has['createStopLossOrder'] is not False:
             return self.create_order(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createStopLossOrder() is not supported yet')
 
     def create_take_profit_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfitPrice: Num = None, params: dict = {}):
         """
-        create a trigger take profit order(type 2)
+        create a trigger take profit order (type 2)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -8980,14 +9107,16 @@ class Exchange(BaseExchange):
         """
         if takeProfitPrice is None:
             raise ArgumentsRequired(self.id + ' createTakeProfitOrder() requires a takeProfitPrice argument')
-        paramsExtended = self.extend(params, {'takeProfitPrice': takeProfitPrice})
+        paramsExtended = self.extend(params, {
+            'takeProfitPrice': takeProfitPrice,
+        })
         if self.has['createTakeProfitOrder'] is not None and self.has['createTakeProfitOrder'] is not False:
             return self.create_order(symbol, type, side, amount, price, paramsExtended)
         raise NotSupported(self.id + ' createTakeProfitOrder() is not supported yet')
 
     def create_order_with_take_profit_and_stop_loss(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, takeProfit: Num = None, stopLoss: Num = None, params: dict = {}):
         """
-        create an order with a stop loss or take profit attached(type 3)
+        create an order with a stop loss or take profit attached (type 3)
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
@@ -9025,7 +9154,9 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        extendedParams = self.extend(params, {'clientOrderId': clientOrderId})
+        extendedParams = self.extend(params, {
+            'clientOrderId': clientOrderId,
+        })
         return self.cancel_order('', symbol, extendedParams)
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}):
@@ -9039,7 +9170,9 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        extendedParams = self.extend(params, {'clientOrderIds': clientOrderIds})
+        extendedParams = self.extend(params, {
+            'clientOrderIds': clientOrderIds,
+        })
         return self.cancel_orders([], symbol, extendedParams)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}):
@@ -9101,13 +9234,17 @@ class Exchange(BaseExchange):
     def create_post_only_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createPostOnlyOrder'] is None or self.has['createPostOnlyOrder'] is False:
             raise NotSupported(self.id + ' createPostOnlyOrder() is not supported yet')
-        query = self.extend(params, {'postOnly': True})
+        query = self.extend(params, {
+            'postOnly': True,
+        })
         return self.create_order(symbol, type, side, amount, price, query)
 
     def create_reduce_only_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
         if self.has['createReduceOnlyOrder'] is None or self.has['createReduceOnlyOrder'] is False:
             raise NotSupported(self.id + ' createReduceOnlyOrder() is not supported yet')
-        query = self.extend(params, {'reduceOnly': True})
+        query = self.extend(params, {
+            'reduceOnly': True,
+        })
         return self.create_order(symbol, type, side, amount, price, query)
 
     def create_stop_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, triggerPrice: Num = None, params: dict = {}):
@@ -9115,19 +9252,25 @@ class Exchange(BaseExchange):
             raise NotSupported(self.id + ' createStopOrder() is not supported yet')
         if triggerPrice is None:
             raise ArgumentsRequired(self.id + ' create_stop_order() requires a stopPrice argument')
-        query = self.extend(params, {'stopPrice': triggerPrice})
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
         return self.create_order(symbol, type, side, amount, price, query)
 
     def create_stop_limit_order(self, symbol: str, side: OrderSide, amount: float, price: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopLimitOrder'] is None or self.has['createStopLimitOrder'] is False:
             raise NotSupported(self.id + ' createStopLimitOrder() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
         return self.create_order(symbol, 'limit', side, amount, price, query)
 
     def create_stop_market_order(self, symbol: str, side: OrderSide, amount: float, triggerPrice: float, params: dict = {}):
         if self.has['createStopMarketOrder'] is None or self.has['createStopMarketOrder'] is False:
             raise NotSupported(self.id + ' createStopMarketOrder() is not supported yet')
-        query = self.extend(params, {'stopPrice': triggerPrice})
+        query = self.extend(params, {
+            'stopPrice': triggerPrice,
+        })
         return self.create_order(symbol, 'market', side, amount, None, query)
 
     def fetch_trading_fee(self, symbol: str, params: dict = {}):

@@ -57,7 +57,7 @@ export default class luno extends lunoRest {
         const marketId = this.safeString(market, 'id', '');
         const subscriptionHash = '/stream/' + marketId;
         const subscription = { 'symbol': symbolValue };
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' watchTrades() has no websocket url');
         }
@@ -98,20 +98,18 @@ export default class luno extends lunoRest {
         }
         const symbol = this.safeString(subscription, 'symbol', '');
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
-        let stored = this.safeValue(this.trades, symbolValue);
-        if (stored === undefined) {
+        if (!(symbolValue in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache(limit);
-            this.trades[symbolValue] = stored;
+            this.trades[symbolValue] = new ArrayCache(limit);
         }
+        const stored = this.trades[symbolValue];
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = rawTrades[i];
             const trade = this.parseTrade(rawTrade, market);
             stored.append(trade);
         }
-        this.trades[symbolValue] = stored;
         client.resolve(stored, messageHash);
     }
     parseTrade(trade, market = undefined) {
@@ -165,7 +163,7 @@ export default class luno extends lunoRest {
         const marketId = this.safeString(market, 'id', '');
         const subscriptionHash = '/stream/' + marketId;
         const subscription = { 'symbol': symbolValue };
-        const wsUrl = this.safeString(this.urls['api'], 'ws');
+        const wsUrl = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' watchOrderBook() has no websocket url');
         }
@@ -221,7 +219,7 @@ export default class luno extends lunoRest {
         const orderbook = this.orderbooks[symbol];
         const asks = this.safeList(message, 'asks');
         if (asks === undefined) {
-            const inSequence = this.isOrderBookDeltaInSequence(client, message, symbol);
+            const inSequence = this.handleOrderBookSequence(client, message, symbol, orderbook);
             if (!inSequence) {
                 return;
             }
@@ -360,11 +358,12 @@ export default class luno extends lunoRest {
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
     reduceOrderVolume(orderSide, orderId, tradedAmount) {
-        const sideLength = orderSide.length;
-        for (let i = 0; i < sideLength; i++) {
-            const order = orderSide[i];
+        let searching = true;
+        for (let i = 0; searching; i++) {
+            const order = this.safeList(orderSide, i);
+            searching = (order !== undefined);
             const entryId = this.safeString(order, 2);
-            if (entryId === orderId) {
+            if (searching && (entryId === orderId)) {
                 const price = this.safeNumber(order, 0);
                 const currentAmount = this.safeString(order, 1);
                 const remainingAmount = Precise.stringSub(currentAmount, tradedAmount);
@@ -383,15 +382,15 @@ export default class luno extends lunoRest {
     /**
      * @ignore
      * @method
-     * @name luno#isOrderBookDeltaInSequence
+     * @name luno#handleOrderBookSequence
      * @description checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
      * @param {object} client the websocket client the frame arrived on
      * @param {object} message the delta frame
      * @param {string} symbol unified market symbol of the book
+     * @param {object} orderbook the stored book for this symbol
      * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
      */
-    isOrderBookDeltaInSequence(client, message, symbol) {
-        const orderbook = this.orderbooks[symbol];
+    handleOrderBookSequence(client, message, symbol, orderbook) {
         const storedNonce = this.safeInteger(orderbook, 'nonce');
         if (storedNonce === undefined) {
             // no snapshot was received yet, deltas cannot be applied to an
@@ -422,7 +421,7 @@ export default class luno extends lunoRest {
             // deltas until the fresh snapshot resets the book in place
             orderbook['nonce'] = undefined;
             const market = this.market(symbol);
-            const symbolValue = this.safeString(market, 'symbol', '');
+            const symbolValue = market['symbol'];
             const marketId = this.safeString(market, 'id', '');
             const subscriptionHash = '/stream/' + marketId;
             if (subscriptionHash in client.subscriptions) {
@@ -436,15 +435,16 @@ export default class luno extends lunoRest {
         return true;
     }
     handleMessage(client, message) {
-        const subscriptions = Object.values(client.subscriptions);
-        const subscriptionsLength = subscriptions.length;
-        if (subscriptionsLength === 0) {
-            // the subscription was dropped after a sequence gap, ignore the
-            // frames still arriving until the client resubscribes
-            return;
+        const subscriptionsByHash = client.subscriptions;
+        const subscriptions = Object.values(subscriptionsByHash);
+        // After a sequence gap, ignore frames until the stream has a subscription again.
+        for (let i = 0; i < subscriptions.length; i++) {
+            const subscription = this.safeDict(subscriptions, i);
+            if (subscription !== undefined) {
+                this.handleOrderBook(client, message, subscription);
+                this.handleTrades(client, message, subscription);
+                return;
+            }
         }
-        const subscription = this.safeDict(subscriptions, 0, {});
-        this.handleOrderBook(client, message, subscription);
-        this.handleTrades(client, message, subscription);
     }
 }

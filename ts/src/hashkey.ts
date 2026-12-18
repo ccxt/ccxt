@@ -6,7 +6,7 @@ import Exchange from './abstract/hashkey.js';
 import { AccountNotEnabled, AccountSuspended, ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ContractUnavailable, DDoSProtection, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidAddress, InvalidNonce, InvalidOrder, NotSupported, OperationFailed, OperationRejected, OrderImmediatelyFillable, OrderNotFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Fee, NullableDict, FundingRateHistory, LastPrice, LastPrices, Leverage, LeverageTier, LeverageTiers, MarginModification, Int, List, NullableList, Market, MarketType, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, LedgerEntry, FundingRate, FundingRates, DepositAddress, int, Status, Endpoint } from './base/types.js';
+import type { Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Fee, NullableDict, FundingRateHistory, LastPrice, LastPrices, Leverage, LeverageTier, LeverageTiers, MarginModification, Int, List, Market, MarketType, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, LedgerEntry, FundingRate, FundingRates, DepositAddress, int, Status, Endpoint } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -1091,7 +1091,7 @@ export default class hashkey extends Exchange {
                 maxLeverage = this.parseToInt (Precise.stringDiv ('1', minInitialMargin));
             }
         }
-        const tradingFees = this.safeDict (this.fees, 'trading');
+        const tradingFees: Dict = this.fees['trading'];
         let feeKey = 'swap';
         if (isSpot) {
             feeKey = 'spot';
@@ -1376,7 +1376,6 @@ export default class hashkey extends Exchange {
             request['endTime'] = until;
         }
         const [ accountId, paramsAccountId ] = this.handleOptionStringAndParams (paramsUntil, methodName, 'accountId');
-        let response: Dict | List | undefined = undefined;
         if (marketType === 'spot') {
             if (market !== undefined) {
                 request['symbol'] = market['id'];
@@ -1384,7 +1383,7 @@ export default class hashkey extends Exchange {
             if (accountId !== undefined) {
                 request['accountId'] = accountId;
             }
-            response = await this.privateGetApiV1AccountTrades (this.extend (request, paramsAccountId));
+            const response = await this.privateGetApiV1AccountTrades (this.extend (request, paramsAccountId));
             //
             //     [
             //         {
@@ -1414,6 +1413,7 @@ export default class hashkey extends Exchange {
             //         ...
             //     ]
             //
+            return this.parseTrades (response, market, since, limit);
         } else if (marketType === 'swap') {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a symbol argument for swap markets');
@@ -1421,9 +1421,10 @@ export default class hashkey extends Exchange {
             request['symbol'] = this.safeString (market, 'id');
             if (accountId !== undefined) {
                 request['subAccountId'] = accountId;
-                response = await this.privateGetApiV1FuturesSubAccountUserTrades (this.extend (request, paramsAccountId));
+                const response = await this.privateGetApiV1FuturesSubAccountUserTrades (this.extend (request, paramsAccountId));
+                return this.parseTrades (response, market, since, limit);
             } else {
-                response = await this.privateGetApiV1FuturesUserTrades (this.extend (request, paramsAccountId));
+                const response = await this.privateGetApiV1FuturesUserTrades (this.extend (request, paramsAccountId));
                 //
                 //     [
                 //         {
@@ -1443,11 +1444,11 @@ export default class hashkey extends Exchange {
                 //         }
                 //     ]
                 //
+                return this.parseTrades (response, market, since, limit);
             }
         } else {
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets');
         }
-        return this.parseTrades (response as List, market, since, limit);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -1617,7 +1618,7 @@ export default class hashkey extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframeValue, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1721684280000,
@@ -1719,7 +1720,7 @@ export default class hashkey extends Exchange {
         const last = this.safeString (ticker, 'c');
         let baseVolume = this.safeString (ticker, 'v');
         const contractSizeValue = this.safeString (marketResolved, 'contractSize');
-        if ((this.safeBool (marketResolved, 'contract', false)) && (contractSizeValue !== undefined)) {
+        if ((marketResolved['contract']) && (contractSizeValue !== undefined)) {
             // 'v' counts contracts, and a ticker reports base volume
             baseVolume = Precise.stringMul (baseVolume, this.numberToString (contractSizeValue));
         }
@@ -1869,12 +1870,11 @@ export default class hashkey extends Exchange {
         const result: Dict = {
             'info': balance,
         };
-        const balances = this.safeList (balance, 'balances', []) as List;
+        const balances = this.safeList (balance, 'balances', []);
         for (let i = 0; i < balances.length; i++) {
             const balanceEntry = this.safeDict (balances, i);
-            const currencyId = this.safeString (balanceEntry, 'asset');
-            const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const code = this.safeCurrencyCode (this.safeString (balanceEntry, 'asset'));
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balanceEntry, 'total');
             account['free'] = this.safeString (balanceEntry, 'free');
             account['used'] = this.safeString (balanceEntry, 'locked');
@@ -1898,7 +1898,7 @@ export default class hashkey extends Exchange {
         //
         const currencyId = this.safeString (balance, 'asset');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['total'] = this.safeString (balance, 'balance');
         const positionMargin = this.safeString (balance, 'positionMargin');
         const orderMargin = this.safeString (balance, 'orderMargin');
@@ -2124,7 +2124,7 @@ export default class hashkey extends Exchange {
         }
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
         if (networkCode !== undefined) {
-            request['chainType'] = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
+            request['chainType'] = this.networkCodeToId (networkCode, currency['code']);
         }
         const response = await this.privatePostApiV1AccountWithdraw (this.extend (request, paramsNetworkCode));
         //
@@ -2342,7 +2342,7 @@ export default class hashkey extends Exchange {
             label = 'sub';
         }
         const accountType = this.parseAccountType (this.safeString (account, 'accountType'));
-        const type = label + ' ' + accountType;
+        const type = (accountType !== undefined) ? (label + ' ' + accountType) : label;
         return {
             'id': this.safeString (account, 'accountId'),
             'type': type,
@@ -2361,24 +2361,32 @@ export default class hashkey extends Exchange {
         return this.safeString (types, (type as string), type);
     }
 
-    encodeAccountType (type: any) {
-        const types = {
+    encodeAccountType (type: string): int | string {
+        const types: Dict = {
             'spot': '1',
             'swap': '3',
             'custody': '5',
         };
-        return this.safeInteger (types, (type as string), type);
+        const accountType = this.safeInteger (types, type);
+        if (accountType === undefined) {
+            return type;
+        }
+        return accountType;
     }
 
-    encodeFlowType (type: any) {
-        const types = {
+    encodeFlowType (type: string): int | string {
+        const types: Dict = {
             'trade': '1',
             'fee': '3',
             'transfer': '51',
             'deposit': '900',
             'withdraw': '904',
         };
-        return this.safeInteger (types, (type as string), type);
+        const flowType = this.safeInteger (types, type);
+        if (flowType === undefined) {
+            return type;
+        }
+        return flowType;
     }
 
     /**
@@ -2533,12 +2541,12 @@ export default class hashkey extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return await this.createSpotOrder (symbol, type, side, amount, price, params);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             return await this.createSwapOrder (symbol, type, side, amount, price, params);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' createOrder() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }
@@ -2557,7 +2565,7 @@ export default class hashkey extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'spot', false)) {
+        if (!market['spot']) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() is supported for spot markets only');
         }
         const req = {
@@ -2600,12 +2608,12 @@ export default class hashkey extends Exchange {
             throw new NotSupported (this.id + ' createOrder() supports cost parameter for spot market buy orders only');
         }
         const request = this.createSpotOrderRequest (symbol, type, side, amount, price, params);
-        let response: NullableDict = undefined;
         const test = this.safeBool (params, 'test', false);
         if (test) {
-            response = await this.privatePostApiV1SpotOrderTest (request);
+            const response = await this.privatePostApiV1SpotOrderTest (request);
+            return this.parseOrder (response, market);
         } else if (isMarketBuy && (cost === undefined)) {
-            response = await this.privatePostApiV11SpotOrder (request); // the endpoint for market buy orders by amount
+            const response = await this.privatePostApiV11SpotOrder (request); // the endpoint for market buy orders by amount
             //
             //     {
             //         "accountId": "1732885739589466112",
@@ -2625,8 +2633,9 @@ export default class hashkey extends Exchange {
             //         "concentration": ""
             //     }
             //
+            return this.parseOrder (response, market);
         } else {
-            response = await this.privatePostApiV1SpotOrder (request); // the endpoint for market buy orders by cost and other orders
+            const response = await this.privatePostApiV1SpotOrder (request); // the endpoint for market buy orders by cost and other orders
             //
             // market buy
             //     {
@@ -2685,8 +2694,8 @@ export default class hashkey extends Exchange {
             //         "concentration": ""
             //     }
             //
+            return this.parseOrder (response, market);
         }
-        return this.parseOrder (response, market);
     }
 
     createOrderRequest (symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
@@ -2697,12 +2706,12 @@ export default class hashkey extends Exchange {
             throw new ArgumentsRequired (this.id + ' requires a side argument');
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             return this.createSpotOrderRequest (symbol, type, side, amount, price, params);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             return this.createSwapOrderRequest (symbol, type, side, amount, price, params);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }
@@ -2903,14 +2912,12 @@ export default class hashkey extends Exchange {
             ordersRequests.push (orderRequest);
         }
         const firstOrder = this.safeDict (ordersRequests, 0);
-        const firstSymbol = this.safeString (firstOrder, 'symbol');
-        const market = this.market (firstSymbol);
+        const market = this.market (this.safeString (firstOrder, 'symbol'));
         const request: Dict = {
             'orders': ordersRequests,
         };
-        let response: NullableDict = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.privatePostApiV1SpotBatchOrders (this.extend (request, params));
+        if (market['spot']) {
+            const response = await this.privatePostApiV1SpotBatchOrders (this.extend (request, params));
             //
             //     {
             //         "code": 0,
@@ -2938,8 +2945,9 @@ export default class hashkey extends Exchange {
             //         "concentration": ""
             //     }
             //
-        } else if (this.safeBool (market, 'swap', false)) {
-            response = await this.privatePostApiV1FuturesBatchOrders (this.extend (request, params));
+            return this.parseBatchOrders (response);
+        } else if (market['swap']) {
+            const response = await this.privatePostApiV1FuturesBatchOrders (this.extend (request, params));
             //
             //     {
             //         "code": "0000",
@@ -2975,11 +2983,15 @@ export default class hashkey extends Exchange {
             //         ]
             //     }
             //
+            return this.parseBatchOrders (response);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets');
         }
-        const result = this.safeList (response, 'result', []) as List;
+    }
+
+    parseBatchOrders (response: Dict): Order[] {
+        const result = this.safeList (response, 'result', []);
         const responseOrders: List = [];
         for (let i = 0; i < result.length; i++) {
             const responseEntry = this.safeDict (result, i, {});
@@ -3020,9 +3032,8 @@ export default class hashkey extends Exchange {
             market = this.market (symbol);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, params, 'spot');
-        let response: NullableDict = undefined;
         if (marketType === 'spot') {
-            response = await this.privateDeleteApiV1SpotOrder (this.extend (request, paramsMarketType));
+            const response = await this.privateDeleteApiV1SpotOrder (this.extend (request, paramsMarketType));
             //
             //     {
             //         "accountId": "1732885739589466112",
@@ -3039,6 +3050,7 @@ export default class hashkey extends Exchange {
             //         "side": "SELL"
             //     }
             //
+            return this.parseOrder (this.extend ({}, response));
         } else if (marketType === 'swap') {
             const [ isTrigger, paramsTrigger ] = this.handleOptionBoolAndParams2 (paramsMarketType, methodName, 'stop', 'trigger', false);
             if (isTrigger) {
@@ -3049,7 +3061,7 @@ export default class hashkey extends Exchange {
             if (market !== undefined) {
                 request['symbol'] = market['id'];
             }
-            response = await this.privateDeleteApiV1FuturesOrder (this.extend (request, paramsTrigger));
+            const response = await this.privateDeleteApiV1FuturesOrder (this.extend (request, paramsTrigger));
             //
             //     {
             //         "time": "1722432302919",
@@ -3073,10 +3085,10 @@ export default class hashkey extends Exchange {
             //         "liquidationType": ""
             //     }
             //
+            return this.parseOrder (this.extend ({}, response));
         } else {
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets');
         }
-        return this.parseOrder (this.extend ({}, response));
     }
 
     /**
@@ -3107,21 +3119,25 @@ export default class hashkey extends Exchange {
         if (side !== undefined) {
             request['side'] = side;
         }
-        let response: Dict;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.privateDeleteApiV1SpotOpenOrders (this.extend (request, params));
+        if (market['spot']) {
+            const response = await this.privateDeleteApiV1SpotOpenOrders (this.extend (request, params));
             //
             //     { "success": true }
             //
-        } else if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateDeleteApiV1FuturesBatchOrders (this.extend (request, params));
+            return this.parseCanceledBatch (response);
+        } else if (market['swap']) {
+            const response = await this.privateDeleteApiV1FuturesBatchOrders (this.extend (request, params));
             //
             //     { "message": "success", "timestamp": "1723127222198", "code": "0000" }
             //
+            return this.parseCanceledBatch (response);
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets');
         }
+    }
+
+    parseCanceledBatch (response: Dict): Order[] {
         const order = this.safeOrder (response);
         order['info'] = response;
         return [ order ];
@@ -3153,23 +3169,21 @@ export default class hashkey extends Exchange {
         }
         const marketType = 'spot';
         const [ marketTypeOption ] = this.handleMarketTypeAndParams (methodName, market, params, marketType);
-        let response: Dict;
         if (marketTypeOption === 'spot') {
-            response = await this.privateDeleteApiV1SpotCancelOrderByIds (request);
+            const response = await this.privateDeleteApiV1SpotCancelOrderByIds (request);
             //
             //     {
             //         "code": "0000",
             //         "result": []
             //     }
             //
+            return this.parseCanceledBatch (response);
         } else if (marketTypeOption === 'swap') {
-            response = await this.privateDeleteApiV1FuturesCancelOrderByIds (request);
+            const response = await this.privateDeleteApiV1FuturesCancelOrderByIds (request);
+            return this.parseCanceledBatch (response);
         } else {
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketTypeOption + ' type of markets');
         }
-        const order = this.safeOrder (response);
-        order['info'] = response;
-        return [ order ];
     }
 
     /**
@@ -3204,12 +3218,11 @@ export default class hashkey extends Exchange {
             market = this.market (symbol);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, paramsClientOrderId, 'spot');
-        let response: NullableDict = undefined;
         if (marketType === 'spot') {
             if (clientOrderId !== undefined) {
                 request['origClientOrderId'] = clientOrderId;
             }
-            response = await this.privateGetApiV1SpotOrder (this.extend (request, paramsMarketType));
+            const response = await this.privateGetApiV1SpotOrder (this.extend (request, paramsMarketType));
             //
             //     {
             //         "accountId": "1732885739589466112",
@@ -3239,12 +3252,13 @@ export default class hashkey extends Exchange {
             //         "sumFeeAmount": "0"
             //     }
             //
+            return this.parseOrder (this.extend ({}, response));
         } else if (marketType === 'swap') {
             const [ isTrigger, paramsTrigger ] = this.handleOptionBoolAndParams2 (paramsMarketType, methodName, 'stop', 'trigger', false);
             if (isTrigger) {
                 request['type'] = 'STOP';
             }
-            response = await this.privateGetApiV1FuturesOrder (this.extend (request, paramsTrigger));
+            const response = await this.privateGetApiV1FuturesOrder (this.extend (request, paramsTrigger));
             //
             //     {
             //         "time": "1722429951611",
@@ -3268,10 +3282,10 @@ export default class hashkey extends Exchange {
             //         "liquidationType": ""
             //     }
             //
+            return this.parseOrder (this.extend ({}, response));
         } else {
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets');
         }
-        return this.parseOrder (this.extend ({}, response));
     }
 
     /**
@@ -3342,11 +3356,11 @@ export default class hashkey extends Exchange {
         const paramsMethodName: Dict = this.omit (params, 'methodName');
         let market: Market = undefined;
         const request: Dict = {};
-        let response: NullableList = undefined;
         const [ accountId, paramsAccountId ] = this.handleOptionStringAndParams (paramsMethodName, methodNameOption, 'accountId');
         if (accountId !== undefined) {
             request['subAccountId'] = accountId;
-            response = await this.privateGetApiV1SpotSubAccountOpenOrders (this.extend (request, paramsAccountId));
+            const response = await this.privateGetApiV1SpotSubAccountOpenOrders (this.extend (request, paramsAccountId));
+            return this.parseOrders (response, market, since, limit);
         } else {
             if (symbol !== undefined) {
                 market = this.market (symbol);
@@ -3355,7 +3369,7 @@ export default class hashkey extends Exchange {
             if (limit !== undefined) {
                 request['limit'] = limit;
             }
-            response = await this.privateGetApiV1SpotOpenOrders (this.extend (request, paramsAccountId));
+            const response = await this.privateGetApiV1SpotOpenOrders (this.extend (request, paramsAccountId));
             //
             //     [
             //         {
@@ -3384,8 +3398,8 @@ export default class hashkey extends Exchange {
             //         }
             //     ]
             //
+            return this.parseOrders (response, market, since, limit);
         }
-        return this.parseOrders (response, market, since, limit);
     }
 
     /**
@@ -3426,13 +3440,13 @@ export default class hashkey extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response: NullableList = undefined;
         const [ accountId, paramsAccountId ] = this.handleOptionStringAndParams (paramsTrigger, methodNameOption, 'accountId');
         if (accountId !== undefined) {
             request['subAccountId'] = accountId;
-            response = await this.privateGetApiV1FuturesSubAccountOpenOrders (this.extend (request, paramsAccountId));
+            const response = await this.privateGetApiV1FuturesSubAccountOpenOrders (this.extend (request, paramsAccountId));
+            return this.parseOrders (response, market, since, limit);
         } else {
-            response = await this.privateGetApiV1FuturesOpenOrders (this.extend (request, paramsAccountId));
+            const response = await this.privateGetApiV1FuturesOpenOrders (this.extend (request, paramsAccountId));
             // 'LIMIT'
             //     [
             //         {
@@ -3476,8 +3490,8 @@ export default class hashkey extends Exchange {
             //             "stopPrice": "3600"
             //         }
             //     ]
+            return this.parseOrders (response, market, since, limit);
         }
-        return this.parseOrders (response, market, since, limit);
     }
 
     /**
@@ -3524,7 +3538,6 @@ export default class hashkey extends Exchange {
             market = this.market (symbol);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, paramsAccountId, 'spot');
-        let response: NullableList = undefined;
         if (marketType === 'spot') {
             if (market !== undefined) {
                 request['symbol'] = market['id'];
@@ -3532,7 +3545,7 @@ export default class hashkey extends Exchange {
             if (accountId !== undefined) {
                 request['accountId'] = accountId;
             }
-            response = await this.privateGetApiV1SpotTradeOrders (this.extend (request, paramsMarketType));
+            const response = await this.privateGetApiV1SpotTradeOrders (this.extend (request, paramsMarketType));
             //
             //     [
             //         {
@@ -3562,6 +3575,7 @@ export default class hashkey extends Exchange {
             //         ...
             //     ]
             //
+            return this.parseOrders (response, market, since, limit);
         } else if (marketType === 'swap') {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a symbol argument for swap markets');
@@ -3575,9 +3589,10 @@ export default class hashkey extends Exchange {
             }
             if (accountId !== undefined) {
                 request['subAccountId'] = accountId;
-                response = await this.privateGetApiV1FuturesSubAccountHistoryOrders (this.extend (request, paramsTrigger));
+                const response = await this.privateGetApiV1FuturesSubAccountHistoryOrders (this.extend (request, paramsTrigger));
+                return this.parseOrders (response, market, since, limit);
             } else {
-                response = await this.privateGetApiV1FuturesHistoryOrders (this.extend (request, paramsTrigger));
+                const response = await this.privateGetApiV1FuturesHistoryOrders (this.extend (request, paramsTrigger));
                 //
                 //     [
                 //         {
@@ -3603,14 +3618,14 @@ export default class hashkey extends Exchange {
                 //         }
                 //     ]
                 //
+                return this.parseOrders (response, market, since, limit);
             }
         } else {
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets');
         }
-        return this.parseOrders (response, market, since, limit);
     }
 
-    checkTypeParam (methodName: string, params: Dict) {
+    checkTypeParam (methodName: string, params: Dict): void {
         // some hashkey endpoints have a type param for swap markets that defines the type of an order
         // type param is reserved in ccxt for defining the type of the market
         // current method warns user if he provides the exchange specific value in type parameter
@@ -4051,7 +4066,7 @@ export default class hashkey extends Exchange {
         const methodName = 'fetchPosition';
         const methodNameOption = this.safeString (params, 'methodName', methodName);
         const paramsMethodName: Dict = this.omit (params, 'methodName');
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' ' + methodNameOption + '() supports swap markets only');
         }
         const request: Dict = {
@@ -4217,7 +4232,7 @@ export default class hashkey extends Exchange {
             throw new ArgumentsRequired (this.id + ' setMarginMode() marginMode must be either cross or isolated');
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' setMarginMode() supports swap markets only');
         }
         const request: Dict = {
@@ -4262,7 +4277,7 @@ export default class hashkey extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' modifyMarginHelper() supports swap markets only');
         }
         const sideParam = this.safeString (params, 'side');
@@ -4304,6 +4319,7 @@ export default class hashkey extends Exchange {
         const timestamp = this.safeInteger (data, 'timestamp');
         const errorCode = this.safeString (data, 'code');
         const success = errorCode === '0000';
+        const status = (success) ? 'ok' : 'failed';
         return {
             'info': data,
             'symbol': marketResolved['symbol'],
@@ -4312,7 +4328,7 @@ export default class hashkey extends Exchange {
             'amount': undefined,
             'total': this.safeNumber (data, 'margin'),
             'code': marketResolved['settle'],
-            'status': (success) ? 'ok' : 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };
@@ -4338,7 +4354,7 @@ export default class hashkey extends Exchange {
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         //
         //     {
         //         "filters": [
@@ -4453,11 +4469,11 @@ export default class hashkey extends Exchange {
         }
         const market = this.market (symbol);
         const methodName = 'fetchTradingFee';
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             const fees = await this.fetchTradingFees (params);
             const fee = this.safeDict (fees, symbol);
             return fee as TradingFeeInterface;
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market['swap']) {
             const swapResponse = await this.privateGetApiV1FuturesCommissionRate (this.extend ({ 'symbol': market['id'] }, params));
             return this.parseTradingFee (swapResponse, market);
             //
@@ -4469,7 +4485,7 @@ export default class hashkey extends Exchange {
             //     }
             //
         } else {
-            const marketTypeValue = this.safeString (market, 'type', '');
+            const marketTypeValue = market['type'];
             throw new NotSupported (this.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets');
         }
     }
@@ -4509,7 +4525,7 @@ export default class hashkey extends Exchange {
         //         "updateTimestamp": "1722320137809"
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const fee = this.safeDict (data, i, {});
@@ -4581,12 +4597,12 @@ export default class hashkey extends Exchange {
             if ((method === 'POST') && ((path === 'api/v1/spot/batchOrders') || (path === 'api/v1/futures/batchOrders'))) {
                 headersSigned['Content-Type'] = 'application/json';
                 bodySigned = this.json (this.safeList (params, 'orders'));
-                signature = this.hmac (this.encode (this.customUrlencode (additionalParams) as string), this.encode (this.secret), sha256);
+                signature = this.hmac (this.encode (this.customUrlencode (additionalParams)), this.encode (this.secret), sha256);
                 query = this.customUrlencode (this.extend (additionalParams, { 'signature': signature }));
                 url = apiUrl + '/' + path + '?' + query;
             } else {
                 const totalParams = this.extend (additionalParams, params);
-                signature = this.hmac (this.encode (this.customUrlencode (totalParams) as string), this.encode (this.secret), sha256);
+                signature = this.hmac (this.encode (this.customUrlencode (totalParams)), this.encode (this.secret), sha256);
                 totalParams['signature'] = signature;
                 query = this.customUrlencode (totalParams);
                 if (method === 'GET') {
@@ -4608,13 +4624,13 @@ export default class hashkey extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    customUrlencode (params: Dict = {}): Str {
+    customUrlencode (params: Dict = {}): string {
         let result = this.urlencode (params);
         result = result.replace ('%2C', ',');
         return result;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -4622,7 +4638,7 @@ export default class hashkey extends Exchange {
         let responseCodeString = this.safeString (response, 'code');
         const responseCodeInteger = this.safeInteger (response, 'code'); // some codes in response are returned as '0000' others as 0
         if (responseCodeInteger === 0) {
-            const result = this.safeList (response, 'result', []) as List; // for batch methods
+            const result = this.safeList (response, 'result', []); // for batch methods
             for (let i = 0; i < result.length; i++) {
                 const entry = this.safeDict (result, i);
                 const entryCodeInteger = this.safeInteger (entry, 'code');

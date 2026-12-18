@@ -4,6 +4,7 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
+// AUTO_TRANSPILE_ENABLED
 import ccxt from '../../../ccxt.js';
 import testSharedMethods from '../Exchange/base/test.sharedMethods.js';
 function testFilterBy() {
@@ -28,5 +29,20 @@ function testFilterBy() {
         { 'foo': 'a', 'bar': 'b' },
     ];
     testSharedMethods.assertDeepEqual(exchange, undefined, 'testFilterBy', currentValue, storedValue);
+    // Keep source order and duplicate rows when filtering a large symbol list.
+    const symbols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'];
+    const rows = [];
+    const expected = [];
+    const first = { 'symbol': 'P' };
+    const second = { 'symbol': 'A' };
+    for (let i = 0; i < 32; i++) {
+        rows.push(first);
+        rows.push({ 'symbol': 'Q' });
+        rows.push(second);
+        expected.push(first);
+        expected.push(second);
+    }
+    const selected = exchange.filterByArray(rows, 'symbol', symbols, false);
+    testSharedMethods.assertDeepEqual(exchange, undefined, 'testFilterByArray', selected, expected);
 }
 export default testFilterBy;
